@@ -15,41 +15,28 @@ namespace Acacia.Engine.Collections;
 public sealed class SpatialMap3D<T> : IDisposable
     where T : unmanaged
 {
-    private const float DefaultBoundsHalfExtent = 1024f;
-    private const int DefaultMaxLeafElements = 16;
-    private const int DefaultMaxDepth = 8;
-
     private readonly NativeCollectionHandle _handle;
 
-    /// <summary>Create a map with default bounds (-1024..1024 on each axis), max-leaf=16, max-depth=8.</summary>
-    public SpatialMap3D()
-        : this(
-            Aabb3D.FromMinMax(
-                new Vector3(-DefaultBoundsHalfExtent, -DefaultBoundsHalfExtent, -DefaultBoundsHalfExtent),
-                new Vector3(DefaultBoundsHalfExtent, DefaultBoundsHalfExtent, DefaultBoundsHalfExtent)
-            ),
-            DefaultMaxLeafElements,
-            DefaultMaxDepth
-        ) { }
-
-    /// <summary>Create a map with explicit bounds and subdivision configuration.</summary>
+    /// <summary>Create a map with the default <see cref="SpatialMapConfig3D"/>.</summary>
     /// <exception cref="InvalidOperationException">
     /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
     /// </exception>
-    public SpatialMap3D(Aabb3D bounds, int maxLeafElements = DefaultMaxLeafElements, int maxDepth = DefaultMaxDepth)
+    public SpatialMap3D()
+        : this(new SpatialMapConfig3D()) { }
+
+    /// <summary>Create a map whose octree subdivides as <paramref name="config"/> says.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
+    /// </exception>
+    public SpatialMap3D(SpatialMapConfig3D config)
     {
+        ArgumentNullException.ThrowIfNull(config);
         ValueMarshal.EnsureValueSizeFits<T>();
-        if (maxLeafElements <= 0)
-            throw new ArgumentOutOfRangeException(nameof(maxLeafElements), maxLeafElements, "Must be positive.");
-        if (maxDepth < 0)
-            throw new ArgumentOutOfRangeException(nameof(maxDepth), maxDepth, "Must be non-negative.");
-
         ulong raw = NativeMethods.acacia_collections_spatial_map3d_new(
-            bounds.AsFfi(),
-            (uint)maxLeafElements,
-            (uint)maxDepth
+            config.Bounds.AsFfi(),
+            (uint)config.MaxLeafElements,
+            (uint)config.MaxDepth
         );
-
         if (raw == 0)
             throw new InvalidOperationException("Failed to allocate native SpatialMap3D.");
         _handle = new NativeCollectionHandle(raw, static h =>
@@ -64,6 +51,28 @@ public sealed class SpatialMap3D<T> : IDisposable
         );
 
     internal static SpatialMap3D<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
+
+    /// <summary>
+    /// Create a map whose octree subdivides as <paramref name="config"/> says, holding
+    /// <paramref name="elements"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// <c>sizeof(T) &gt; 8</c>, the native allocator returned null, or the native insert failed.
+    /// </exception>
+    public static SpatialMap3D<T> Build(SpatialMapConfig3D config, ReadOnlySpan<(Aabb3D Bounds, T Value)> elements)
+    {
+        var map = new SpatialMap3D<T>(config);
+        try
+        {
+            map.InsertBatch(elements);
+            return map;
+        }
+        catch
+        {
+            map.Dispose();
+            throw;
+        }
+    }
 
     /// <summary>Insert an element with its bounding box. Returns a stable handle for later mutation.</summary>
     /// <exception cref="InvalidOperationException">The native insert call failed.</exception>
@@ -83,6 +92,16 @@ public sealed class SpatialMap3D<T> : IDisposable
                 return new SpatialHandle(ffi.Index, ffi.Generation);
             }
         });
+
+    /// <summary>
+    /// Insert every element of <paramref name="elements"/>, or none of them when the native insert
+    /// fails. Handles are not returned; use <see cref="Insert"/> for elements that move or leave.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The native insert failed.</exception>
+    public void InsertBatch(ReadOnlySpan<(Aabb3D Bounds, T Value)> elements) =>
+        ValueMarshal.InsertBatch(_handle, nameof(SpatialMap3D<T>), elements, static (raw, aabbs, values, count) =>
+            NativeMethods.acacia_collections_spatial_map3d_insert_batch(raw, aabbs, values, count)
+        );
 
     /// <summary>Remove an element by handle. Returns <c>true</c> if removed; <c>false</c> for stale handles.</summary>
     public bool Remove(SpatialHandle handle) => _handle.WithHandle(nameof(SpatialMap3D<T>), raw =>
@@ -172,6 +191,41 @@ public sealed class SpatialMap3D<T> : IDisposable
         );
     }
 
+    /// <summary>
+    /// Find the elements whose AABBs intersect <paramref name="frustum"/>. Writes as many as fit
+    /// into <paramref name="results"/> and returns the total match count, which exceeds
+    /// <c>results.Length</c> when some did not fit.
+    /// </summary>
+    public int QueryFrustum(Frustum frustum, Span<T> results)
+    {
+        FfiFrustum state = FrustumState(frustum);
+        return NativeQuery.IntoSpan<FfiFrustum, ulong, T>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            in state,
+            results,
+            RunFrustum,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
+    /// <summary>
+    /// Clear <paramref name="results"/> and fill it with every element whose AABB intersects
+    /// <paramref name="frustum"/>. Returns the match count.
+    /// </summary>
+    public int QueryFrustum(Frustum frustum, List<T> results)
+    {
+        FfiFrustum state = FrustumState(frustum);
+        return NativeQuery.IntoList<FfiFrustum, ulong, T>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            in state,
+            results,
+            RunFrustum,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
     /// <summary>Rebuild the octree from the current live element set. Invalidates outstanding handles.</summary>
     public void Rebuild() =>
         _handle.WithHandle(nameof(SpatialMap3D<T>), static raw =>
@@ -190,6 +244,9 @@ public sealed class SpatialMap3D<T> : IDisposable
             NativeMethods.acacia_collections_spatial_map3d_len(raw)
         );
 
+    /// <summary>Whether the map holds no elements.</summary>
+    public bool IsEmpty => Count == 0;
+
     /// <summary>Release the native handle.</summary>
     public void Dispose() => _handle.Dispose();
 
@@ -201,6 +258,28 @@ public sealed class SpatialMap3D<T> : IDisposable
         RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         return (center.AsFfi(), RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius)));
     }
+
+    private static FfiFrustum FrustumState(Frustum frustum)
+    {
+        ReadOnlySpan<Plane> planes =
+        [
+            frustum.Left,
+            frustum.Right,
+            frustum.Bottom,
+            frustum.Top,
+            frustum.Near,
+            frustum.Far,
+        ];
+        foreach (Plane plane in planes)
+        {
+            RuntimeReferenceGuards.RequireFinite(plane.Normal, nameof(frustum));
+            RuntimeReferenceGuards.RequireFinite(plane.D, nameof(frustum));
+        }
+        return frustum.AsFfi();
+    }
+
+    private static int RunFrustum(ulong raw, in FfiFrustum frustum, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_spatial_map3d_query_frustum(raw, frustum, buffer, capacity);
 
     private static int RunSphere(ulong raw, in (Vec3 Center, float Radius) query, IntPtr buffer, int capacity) =>
         NativeMethods.acacia_collections_spatial_map3d_query_sphere(raw, query.Center, query.Radius, buffer, capacity);

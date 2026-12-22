@@ -847,6 +847,16 @@ const _: () = {
     assert!(std::mem::size_of::<FfiRayHit>() == 16);
     assert!(std::mem::offset_of!(FfiRayHit, value) == 0);
     assert!(std::mem::offset_of!(FfiRayHit, distance) == 8);
+    assert!(std::mem::size_of::<FfiPlane>() == 16);
+    assert!(std::mem::offset_of!(FfiPlane, normal) == 0);
+    assert!(std::mem::offset_of!(FfiPlane, d) == 12);
+    assert!(std::mem::size_of::<FfiFrustum>() == 96);
+    assert!(std::mem::offset_of!(FfiFrustum, left) == 0);
+    assert!(std::mem::offset_of!(FfiFrustum, right) == 16);
+    assert!(std::mem::offset_of!(FfiFrustum, bottom) == 32);
+    assert!(std::mem::offset_of!(FfiFrustum, top) == 48);
+    assert!(std::mem::offset_of!(FfiFrustum, near) == 64);
+    assert!(std::mem::offset_of!(FfiFrustum, far) == 80);
     assert!(std::mem::size_of::<FfiColliderProps>() == 40);
     assert!(std::mem::offset_of!(FfiColliderProps, collision_membership) == 0);
     assert!(std::mem::offset_of!(FfiColliderProps, collision_mask) == 4);

@@ -35,3 +35,21 @@ pub struct FfiRayHit {
     pub value: u64,
     pub distance: f32,
 }
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiPlane {
+    pub normal: Vec3,
+    pub d: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiFrustum {
+    pub left: FfiPlane,
+    pub right: FfiPlane,
+    pub bottom: FfiPlane,
+    pub top: FfiPlane,
+    pub near: FfiPlane,
+    pub far: FfiPlane,
+}

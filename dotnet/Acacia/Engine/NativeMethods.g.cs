@@ -20282,6 +20282,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Insert count (aabb, value) pairs given as parallel arrays. Returns true on success; false inserts nothing, with the reason as the last error when an input or AABB is invalid.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map3d_insert_batch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_spatial_map3d_insert_batch_native(ulong map, IntPtr aabbs, IntPtr values, int count);
+
+    internal static byte acacia_collections_spatial_map3d_insert_batch(ulong map, IntPtr aabbs, IntPtr values, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map3d_insert_batch_native(map, aabbs, values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map3d_insert_batch_native(map, aabbs, values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map3d_insert_batch", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find all elements whose AABBs intersect the frustum. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map3d_query_frustum")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_spatial_map3d_query_frustum_native(ulong map, FfiFrustum frustum, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_spatial_map3d_query_frustum(ulong map, FfiFrustum frustum, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map3d_query_frustum_native(map, frustum, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map3d_query_frustum_native(map, frustum, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map3d_query_frustum", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Build a KdTree3D from parallel arrays of points and values of the given length. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_kd_tree3d_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree3d_build")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -20524,6 +20572,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Insert count (aabb, value) pairs given as parallel arrays, then rebuild the BVH once. Returns true on success; false inserts nothing, with the reason as the last error when an input or AABB is invalid.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree3d_insert_batch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_bvh_tree3d_insert_batch_native(ulong tree, IntPtr aabbs, IntPtr values, int count);
+
+    internal static byte acacia_collections_bvh_tree3d_insert_batch(ulong tree, IntPtr aabbs, IntPtr values, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree3d_insert_batch_native(tree, aabbs, values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree3d_insert_batch_native(tree, aabbs, values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree3d_insert_batch", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Remove an element by handle. Returns true if removed; out_value receives the removed value when true. Triggers a BVH rebuild.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree3d_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -20642,6 +20714,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree3d_query_aabb", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find all elements whose AABBs overlap a sphere. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree3d_query_sphere")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_bvh_tree3d_query_sphere_native(ulong tree, Vec3 center, float radius, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_bvh_tree3d_query_sphere(ulong tree, Vec3 center, float radius, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree3d_query_sphere_native(tree, center, radius, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree3d_query_sphere_native(tree, center, radius, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree3d_query_sphere", __ffiStart);
         }
     }
 

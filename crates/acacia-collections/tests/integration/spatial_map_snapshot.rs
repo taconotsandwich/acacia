@@ -29,7 +29,7 @@ fn aabb_query_snapshot_for_seeded_200_elements_20_queries() {
     let queries = random_aabbs(&mut rng, 20, 100.0, 30.0);
 
     let map: SpatialMap3D<usize> =
-        SpatialMap3D::from_iter(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
+        SpatialMap3D::build(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
 
     let results: Vec<Vec<usize>> = queries
         .iter()

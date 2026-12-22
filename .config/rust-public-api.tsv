@@ -2031,8 +2031,8 @@ acacia-collections	Acacia.Engine	method	RingBuffer	len	self	script
 acacia-collections	Acacia.Engine	method	RingBuffer	new	assoc	script
 acacia-collections	Acacia.Engine	method	RingBuffer	pop	self|fallible	script
 acacia-collections	Acacia.Engine	method	RingBuffer	push	self|fallible	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	build	assoc	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	clear	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap3D	from_iter	assoc	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	insert	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	insert_batch	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	is_empty	self	script

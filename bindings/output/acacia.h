@@ -138,6 +138,8 @@ typedef struct acacia_spatial_handle acacia_spatial_handle;
 typedef struct acacia_bvh_handle acacia_bvh_handle;
 typedef struct acacia_nearest_result3_d acacia_nearest_result3_d;
 typedef struct acacia_ray_hit acacia_ray_hit;
+typedef struct acacia_plane acacia_plane;
+typedef struct acacia_frustum acacia_frustum;
 typedef struct acacia_collider_props acacia_collider_props;
 typedef struct acacia_box_collider acacia_box_collider;
 typedef struct acacia_sphere_collider acacia_sphere_collider;
@@ -2498,6 +2500,20 @@ struct acacia_nearest_result3_d {
     float distance_sq;
 };
 
+struct acacia_plane {
+    acacia_vec3 normal;
+    float d;
+};
+
+struct acacia_frustum {
+    acacia_plane left;
+    acacia_plane right;
+    acacia_plane bottom;
+    acacia_plane top;
+    acacia_plane near;
+    acacia_plane far;
+};
+
 struct acacia_collider_props {
     uint32_t collision_membership;
     uint32_t collision_mask;
@@ -3953,6 +3969,8 @@ void acacia_collections_spatial_map3d_rebuild(uint64_t map);
 int32_t acacia_collections_spatial_map3d_len(uint64_t map);
 int32_t acacia_collections_spatial_map3d_query_aabb(uint64_t map, acacia_aabb3_d query, uint64_t* out_buf, int32_t buf_len);
 int32_t acacia_collections_spatial_map3d_query_sphere(uint64_t map, acacia_vec3 center, float radius, uint64_t* out_buf, int32_t buf_len);
+uint8_t acacia_collections_spatial_map3d_insert_batch(uint64_t map, const acacia_aabb3_d* aabbs, const uint64_t* values, int32_t count);
+int32_t acacia_collections_spatial_map3d_query_frustum(uint64_t map, acacia_frustum frustum, uint64_t* out_buf, int32_t buf_len);
 uint64_t acacia_collections_kd_tree3d_build(const acacia_vec3* points, const uint64_t* values, int32_t count);
 void acacia_collections_kd_tree3d_dispose(uint64_t tree);
 int32_t acacia_collections_kd_tree3d_len(uint64_t tree);
@@ -3963,11 +3981,13 @@ uint64_t acacia_collections_bvh_tree3d_build(const acacia_aabb3_d* aabbs, const 
 void acacia_collections_bvh_tree3d_dispose(uint64_t tree);
 int32_t acacia_collections_bvh_tree3d_len(uint64_t tree);
 uint8_t acacia_collections_bvh_tree3d_insert(uint64_t tree, acacia_aabb3_d aabb, uint64_t value, acacia_bvh_handle* out_handle);
+uint8_t acacia_collections_bvh_tree3d_insert_batch(uint64_t tree, const acacia_aabb3_d* aabbs, const uint64_t* values, int32_t count);
 uint8_t acacia_collections_bvh_tree3d_remove(uint64_t tree, acacia_bvh_handle handle, uint64_t* out_value);
 void acacia_collections_bvh_tree3d_update(uint64_t tree, acacia_bvh_handle handle, acacia_aabb3_d new_aabb);
 void acacia_collections_bvh_tree3d_clear(uint64_t tree);
 void acacia_collections_bvh_tree3d_rebuild(uint64_t tree);
 int32_t acacia_collections_bvh_tree3d_query_aabb(uint64_t tree, acacia_aabb3_d query, uint64_t* out_buf, int32_t buf_len);
+int32_t acacia_collections_bvh_tree3d_query_sphere(uint64_t tree, acacia_vec3 center, float radius, uint64_t* out_buf, int32_t buf_len);
 int32_t acacia_collections_bvh_tree3d_raycast(uint64_t tree, acacia_vec3 origin, acacia_vec3 direction, float max_distance, acacia_ray_hit* out_buf, int32_t buf_len);
 acacia_status_code acacia_collider_props3d_get(acacia_entity entity, acacia_collider_props* out);
 acacia_status_code acacia_collider_props3d_set(acacia_entity entity, const acacia_collider_props* data);

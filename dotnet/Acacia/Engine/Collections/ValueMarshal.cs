@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Runtime.CompilerServices;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Collections;
 
@@ -44,5 +46,50 @@ internal static class ValueMarshal
         where T : unmanaged
     {
         return Unsafe.ReadUnaligned<T>(ref Unsafe.As<ulong, byte>(ref packed));
+    }
+
+    /// <summary>
+    /// A native batch insert: takes <paramref name="count"/> boxes and packed values as parallel
+    /// arrays and returns nonzero when it inserted them all.
+    /// </summary>
+    internal delegate byte NativeBatchInsert(ulong handle, IntPtr aabbs, IntPtr values, int count);
+
+    /// <summary>
+    /// Packs <paramref name="elements"/> into parallel arrays and hands them to
+    /// <paramref name="insert"/>, which inserts all of them or none.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The native insert refused the batch.</exception>
+    internal static unsafe void InsertBatch<T>(
+        NativeCollectionHandle handle,
+        string ownerType,
+        ReadOnlySpan<(Aabb3D Bounds, T Value)> elements,
+        NativeBatchInsert insert
+    )
+        where T : unmanaged
+    {
+        ulong raw = handle.Acquire(ownerType, out bool retained);
+        FfiAabb3D[] aabbs = ArrayPool<FfiAabb3D>.Shared.Rent(elements.Length);
+        ulong[] values = ArrayPool<ulong>.Shared.Rent(elements.Length);
+        try
+        {
+            for (int i = 0; i < elements.Length; i++)
+            {
+                aabbs[i] = elements[i].Bounds.AsFfi();
+                values[i] = PackValue(elements[i].Value);
+            }
+            fixed (FfiAabb3D* pAabbs = aabbs)
+            fixed (ulong* pValues = values)
+            {
+                if (insert(raw, (IntPtr)pAabbs, (IntPtr)pValues, elements.Length) == 0)
+                    throw new InvalidOperationException($"{ownerType}.InsertBatch failed in native code.");
+            }
+        }
+        finally
+        {
+            ArrayPool<ulong>.Shared.Return(values);
+            ArrayPool<FfiAabb3D>.Shared.Return(aabbs);
+            if (retained)
+                handle.DangerousRelease();
+        }
     }
 }

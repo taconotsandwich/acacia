@@ -112,6 +112,12 @@ public class CollectionsKdTreeTests
             Assert.Equal(3, tree.WithinRadius(Vector3.Zero, 2.5f, radiusList));
             Assert.Equal([1L, 2L, 3L], radiusList.Select(r => r.Value).Order());
             Assert.Equal(3, tree.WithinRadius(Vector3.Zero, 2.5f, one));
+            Assert.False(tree.IsEmpty);
+
+            using KdTree3D<long> empty = KdTree3D<long>.Empty();
+            Assert.True(empty.IsEmpty);
+            Assert.Equal(0, empty.Count);
+            Assert.Null(empty.Nearest(Vector3.Zero));
         }
         finally
         {

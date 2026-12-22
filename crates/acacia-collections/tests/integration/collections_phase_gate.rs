@@ -157,7 +157,7 @@ fn integration_spatial_map_aabb_brute_force_parity() {
     // stays inside the configured root.
     let entities = random_aabbs(&mut rng, 500, 50.0, 0.5, 2.5);
     let map: SpatialMap3D<usize> =
-        SpatialMap3D::from_iter(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
+        SpatialMap3D::build(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
 
     let queries = random_aabbs(&mut rng, 100, 50.0, 2.5, 7.5);
     for q in &queries {
@@ -253,7 +253,7 @@ fn integration_spatial_map_sphere_brute_force_parity() {
     let mut rng = StdRng::seed_from_u64(SEED);
     let entities = random_aabbs(&mut rng, 2_000, 500.0, 0.5, 4.0);
     let map: SpatialMap3D<usize> =
-        SpatialMap3D::from_iter(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
+        SpatialMap3D::build(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
 
     for _ in 0..50 {
         let center = Vec3::new(

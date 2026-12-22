@@ -1184,6 +1184,7 @@
     <Compile Include="Collections/RayHit.cs" />
     <Compile Include="Collections/RingBuffer.cs" />
     <Compile Include="Collections/SpatialMap3D.cs" />
+    <Compile Include="Collections/SpatialMapConfig3D.cs" />
     <Compile Include="Collections/NativeCollectionHandle.cs" />
     <Compile Include="Collections/NativeQuery.cs" />
     <Compile Include="Collections/ValueMarshal.cs" />

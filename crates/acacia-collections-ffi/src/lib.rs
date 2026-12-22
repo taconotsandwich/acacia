@@ -15,8 +15,9 @@ use std::mem::MaybeUninit;
 
 use crate::ffi_types::FfiAabb3D;
 use acacia_core::Aabb3D;
-use acacia_ffi_abi::write_iter;
+use acacia_ffi_abi::{slice, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::report;
 use glam::Vec3;
 
 // ---------------------------------------------------------------------------
@@ -47,6 +48,42 @@ pub(crate) fn validate_aabb(a: FfiAabb3D) -> bool {
     true
 }
 
+/// Reads `count` `(aabb, value)` pairs from parallel arrays, checking every
+/// AABB before any is used so a batch is taken whole or not at all. Returns
+/// `None` with the last error set when `count` is negative, an input is null
+/// or misaligned while `count > 0`, or an AABB is invalid.
+///
+/// # Safety
+///
+/// `aabbs` is null or points to `count` readable `FfiAabb3D` values, and
+/// `values` is null or points to `count` readable `u64` values.
+pub(crate) unsafe fn read_aabb_pairs<'a>(
+    aabbs: *const FfiAabb3D,
+    values: *const u64,
+    count: i32,
+) -> Option<impl Iterator<Item = (Aabb3D, u64)> + 'a> {
+    // SAFETY: the caller passes `aabbs` as `count` readable boxes.
+    let aabbs: &'a [FfiAabb3D] = match unsafe { slice(aabbs, count) } {
+        Ok(aabbs) => aabbs,
+        Err(err) => {
+            report("aabbs", err);
+            return None;
+        }
+    };
+    // SAFETY: the caller passes `values` as `count` readable values.
+    let values: &'a [u64] = match unsafe { slice(values, count) } {
+        Ok(values) => values,
+        Err(err) => {
+            report("values", err);
+            return None;
+        }
+    };
+    if !aabbs.iter().all(|a| validate_aabb(*a)) {
+        return None;
+    }
+    Some(aabbs.iter().zip(values).map(|(a, v)| (aabb_from_ffi(*a), *v)))
+}
+
 pub(crate) fn validate_non_negative_radius(radius: f32) -> bool {
     if !radius.is_finite() || radius < 0.0 {
         set_last_error("radius must be finite and non-negative");
@@ -67,8 +104,9 @@ pub(crate) fn fill<T>(out: &mut [MaybeUninit<T>], items: impl IntoIterator<Item 
 mod spatial_map;
 pub use spatial_map::{
     acacia_collections_spatial_map3d_clear, acacia_collections_spatial_map3d_dispose,
-    acacia_collections_spatial_map3d_insert, acacia_collections_spatial_map3d_len,
-    acacia_collections_spatial_map3d_new, acacia_collections_spatial_map3d_query_aabb,
+    acacia_collections_spatial_map3d_insert, acacia_collections_spatial_map3d_insert_batch,
+    acacia_collections_spatial_map3d_len, acacia_collections_spatial_map3d_new,
+    acacia_collections_spatial_map3d_query_aabb, acacia_collections_spatial_map3d_query_frustum,
     acacia_collections_spatial_map3d_query_sphere, acacia_collections_spatial_map3d_rebuild,
     acacia_collections_spatial_map3d_remove, acacia_collections_spatial_map3d_update,
 };
@@ -82,9 +120,10 @@ pub use kd_tree::{
 mod bvh_tree;
 pub use bvh_tree::{
     acacia_collections_bvh_tree3d_build, acacia_collections_bvh_tree3d_clear, acacia_collections_bvh_tree3d_dispose,
-    acacia_collections_bvh_tree3d_insert, acacia_collections_bvh_tree3d_len, acacia_collections_bvh_tree3d_query_aabb,
-    acacia_collections_bvh_tree3d_raycast, acacia_collections_bvh_tree3d_rebuild, acacia_collections_bvh_tree3d_remove,
-    acacia_collections_bvh_tree3d_update,
+    acacia_collections_bvh_tree3d_insert, acacia_collections_bvh_tree3d_insert_batch,
+    acacia_collections_bvh_tree3d_len, acacia_collections_bvh_tree3d_query_aabb,
+    acacia_collections_bvh_tree3d_query_sphere, acacia_collections_bvh_tree3d_raycast,
+    acacia_collections_bvh_tree3d_rebuild, acacia_collections_bvh_tree3d_remove, acacia_collections_bvh_tree3d_update,
 };
 
 acacia_scripting_core::domain_ffi_exports! {
@@ -100,6 +139,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_collections_spatial_map3d_len,
         acacia_collections_spatial_map3d_query_aabb,
         acacia_collections_spatial_map3d_query_sphere,
+        acacia_collections_spatial_map3d_insert_batch,
+        acacia_collections_spatial_map3d_query_frustum,
         acacia_collections_kd_tree3d_build,
         acacia_collections_kd_tree3d_dispose,
         acacia_collections_kd_tree3d_len,
@@ -116,6 +157,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_collections_bvh_tree3d_rebuild,
         acacia_collections_bvh_tree3d_query_aabb,
         acacia_collections_bvh_tree3d_raycast,
+        acacia_collections_bvh_tree3d_insert_batch,
+        acacia_collections_bvh_tree3d_query_sphere,
     ],
 }
 

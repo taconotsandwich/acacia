@@ -15,6 +15,19 @@ internal static class CollectionsFfiExtensions
 
     internal static Vector3 FromFfi(this Vec3 value) => new(value.X, value.Y, value.Z);
 
+    internal static FfiPlane AsFfi(this Plane plane) => new() { Normal = plane.Normal.AsFfi(), D = plane.D };
+
+    internal static FfiFrustum AsFfi(this Frustum frustum) =>
+        new()
+        {
+            Left = frustum.Left.AsFfi(),
+            Right = frustum.Right.AsFfi(),
+            Bottom = frustum.Bottom.AsFfi(),
+            Top = frustum.Top.AsFfi(),
+            Near = frustum.Near.AsFfi(),
+            Far = frustum.Far.AsFfi(),
+        };
+
     internal static FfiAabb3D AsFfi(this Aabb3D box) =>
         new()
         {

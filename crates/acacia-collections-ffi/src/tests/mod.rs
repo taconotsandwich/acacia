@@ -1,6 +1,8 @@
 use super::*;
 use crate::ffi_types::FfiBvhHandle;
+use crate::ffi_types::FfiFrustum;
 use crate::ffi_types::FfiNearestResult3D;
+use crate::ffi_types::FfiPlane;
 use crate::ffi_types::FfiRayHit;
 use crate::ffi_types::FfiSpatialHandle;
 use acacia_ffi_abi::Out;
@@ -333,4 +335,166 @@ fn bvh_tree_build_empty_is_ok() {
     assert_ne!(tree, 0, "empty bvh should still allocate");
     assert_eq!(acacia_collections_bvh_tree3d_len(tree), 0);
     acacia_collections_bvh_tree3d_dispose(tree);
+}
+
+/// Six planes bounding the cube of half-extent `r` around the origin.
+fn cube_frustum(r: f32) -> FfiFrustum {
+    let plane = |normal: Vec3| FfiPlane { normal, d: r };
+    FfiFrustum {
+        left: plane(Vec3::X),
+        right: plane(-Vec3::X),
+        bottom: plane(Vec3::Y),
+        top: plane(-Vec3::Y),
+        near: plane(Vec3::Z),
+        far: plane(-Vec3::Z),
+    }
+}
+
+#[test]
+fn insert_batch_takes_a_batch_whole_or_not_at_all() {
+    crate::register();
+    let map = acacia_collections_spatial_map3d_new(ffi_aabb(Vec3::splat(-8.0), Vec3::splat(8.0)), 4, 3);
+    let bvh = empty_bvh_tree();
+    let good = [unit_aabb_at(Vec3::ZERO), unit_aabb_at(Vec3::X * 4.0)];
+    let bad = [unit_aabb_at(Vec3::ZERO), ffi_aabb(Vec3::ONE, Vec3::ZERO)];
+    let values = [1u64, 2];
+
+    // SAFETY: each array holds `count` items, and a zero count reads neither pointer.
+    unsafe {
+        assert!(!acacia_collections_spatial_map3d_insert_batch(
+            map,
+            bad.as_ptr(),
+            values.as_ptr(),
+            2
+        ));
+        assert_eq!(peek_last_error(), "AABB min must be <= max componentwise");
+        assert!(!acacia_collections_bvh_tree3d_insert_batch(
+            bvh,
+            bad.as_ptr(),
+            values.as_ptr(),
+            2
+        ));
+        assert_eq!(acacia_collections_spatial_map3d_len(map), 0);
+        assert_eq!(acacia_collections_bvh_tree3d_len(bvh), 0);
+
+        assert!(!acacia_collections_spatial_map3d_insert_batch(
+            map,
+            good.as_ptr(),
+            values.as_ptr(),
+            -1
+        ));
+        assert!(!acacia_collections_bvh_tree3d_insert_batch(
+            bvh,
+            std::ptr::null(),
+            values.as_ptr(),
+            2
+        ));
+        assert!(!acacia_collections_spatial_map3d_insert_batch(
+            0,
+            good.as_ptr(),
+            values.as_ptr(),
+            2
+        ));
+
+        assert!(acacia_collections_spatial_map3d_insert_batch(
+            map,
+            std::ptr::null(),
+            std::ptr::null(),
+            0
+        ));
+        assert!(acacia_collections_spatial_map3d_insert_batch(
+            map,
+            good.as_ptr(),
+            values.as_ptr(),
+            2
+        ));
+        assert!(acacia_collections_bvh_tree3d_insert_batch(
+            bvh,
+            good.as_ptr(),
+            values.as_ptr(),
+            2
+        ));
+    }
+    assert_eq!(acacia_collections_spatial_map3d_len(map), 2);
+    assert_eq!(acacia_collections_bvh_tree3d_len(bvh), 2);
+    acacia_collections_spatial_map3d_dispose(map);
+    acacia_collections_bvh_tree3d_dispose(bvh);
+}
+
+#[test]
+fn query_frustum_refuses_planes_that_are_not_finite() {
+    crate::register();
+    let map = acacia_collections_spatial_map3d_new(ffi_aabb(Vec3::splat(-8.0), Vec3::splat(8.0)), 4, 3);
+    let mut handle = blank_spatial_handle();
+    assert!(acacia_collections_spatial_map3d_insert(
+        map,
+        unit_aabb_at(Vec3::ZERO),
+        5,
+        Out::from(&mut handle),
+    ));
+    let mut out = [0u64; 2];
+    let mut broken = cube_frustum(2.0);
+    broken.far.d = f32::NAN;
+    // SAFETY: `out` holds two slots.
+    unsafe {
+        assert_eq!(
+            acacia_collections_spatial_map3d_query_frustum(map, broken, out.as_mut_ptr(), 2),
+            0
+        );
+        assert_eq!(peek_last_error(), "frustum planes must contain only finite values");
+        broken = cube_frustum(2.0);
+        broken.left.normal.y = f32::INFINITY;
+        assert_eq!(
+            acacia_collections_spatial_map3d_query_frustum(map, broken, out.as_mut_ptr(), 2),
+            0
+        );
+        assert_eq!(
+            acacia_collections_spatial_map3d_query_frustum(map, cube_frustum(2.0), out.as_mut_ptr(), 2),
+            1
+        );
+        assert_eq!(out[0], 5);
+        assert_eq!(
+            acacia_collections_spatial_map3d_query_frustum(0, cube_frustum(2.0), out.as_mut_ptr(), 2),
+            0
+        );
+    }
+    acacia_collections_spatial_map3d_dispose(map);
+}
+
+#[test]
+fn bvh_query_sphere_refuses_a_bad_sphere() {
+    crate::register();
+    let bvh = empty_bvh_tree();
+    let mut handle = blank_bvh_handle();
+    assert!(acacia_collections_bvh_tree3d_insert(
+        bvh,
+        unit_aabb_at(Vec3::ZERO),
+        9,
+        Out::from(&mut handle),
+    ));
+    let mut out = [0u64; 2];
+    // SAFETY: `out` holds two slots.
+    unsafe {
+        let nan = Vec3::new(f32::NAN, 0.0, 0.0);
+        assert_eq!(
+            acacia_collections_bvh_tree3d_query_sphere(bvh, nan, 1.0, out.as_mut_ptr(), 2),
+            0
+        );
+        assert_eq!(peek_last_error(), "sphere center must contain only finite values");
+        assert_eq!(
+            acacia_collections_bvh_tree3d_query_sphere(bvh, Vec3::ZERO, -1.0, out.as_mut_ptr(), 2),
+            0
+        );
+        assert_eq!(peek_last_error(), "radius must be finite and non-negative");
+        assert_eq!(
+            acacia_collections_bvh_tree3d_query_sphere(bvh, Vec3::ZERO, 1.0, out.as_mut_ptr(), -1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_bvh_tree3d_query_sphere(bvh, Vec3::ZERO, 1.0, out.as_mut_ptr(), 2),
+            1
+        );
+        assert_eq!(out[0], 9);
+    }
+    acacia_collections_bvh_tree3d_dispose(bvh);
 }

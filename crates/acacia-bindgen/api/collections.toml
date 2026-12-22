@@ -61,6 +61,36 @@ fields = [
 ]
 doc = "Result of a BvhTree3D raycast query."
 
+[[types]]
+name = "Plane"
+kind = "struct"
+generate_ffi = true
+rust_module = "collections"
+csharp_name = "FfiPlane"
+package = "acacia-collections"
+fields = [
+    { name = "normal", type = "Vec3" },
+    { name = "d", type = "f32" },
+]
+doc = "Plane where normal.dot(p) + d = 0; the half-space normal.dot(p) + d >= 0 is inside."
+
+[[types]]
+name = "Frustum"
+kind = "struct"
+generate_ffi = true
+rust_module = "collections"
+csharp_name = "FfiFrustum"
+package = "acacia-collections"
+fields = [
+    { name = "left", type = "Plane" },
+    { name = "right", type = "Plane" },
+    { name = "bottom", type = "Plane" },
+    { name = "top", type = "Plane" },
+    { name = "near", type = "Plane" },
+    { name = "far", type = "Plane" },
+]
+doc = "View frustum as six inward-facing planes."
+
 # --- SpatialMap3D functions ----------------------------------------------------
 
 [[functions]]
@@ -158,6 +188,28 @@ params = [
     { name = "buf_len", type = "i32" },
 ]
 doc = "Find all elements whose AABBs overlap a sphere. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_spatial_map3d_insert_batch"
+returns = "bool"
+params = [
+    { name = "map", type = "u64" },
+    { name = "aabbs", type = "*const Aabb3D", web_length = "count" },
+    { name = "values", type = "*const u64" },
+    { name = "count", type = "i32" },
+]
+doc = "Insert count (aabb, value) pairs given as parallel arrays. Returns true on success; false inserts nothing, with the reason as the last error when an input or AABB is invalid."
+
+[[functions]]
+name = "acacia_collections_spatial_map3d_query_frustum"
+returns = "i32"
+params = [
+    { name = "map", type = "u64" },
+    { name = "frustum", type = "Frustum" },
+    { name = "out_buf", type = "*mut u64" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all elements whose AABBs intersect the frustum. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
 
 # --- KdTree3D functions --------------------------------------------------------
 
@@ -261,6 +313,17 @@ params = [
 doc = "Insert an element with its bounding box. Returns true on success; out_handle receives the stable handle. Triggers a BVH rebuild."
 
 [[functions]]
+name = "acacia_collections_bvh_tree3d_insert_batch"
+returns = "bool"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "aabbs", type = "*const Aabb3D", web_length = "count" },
+    { name = "values", type = "*const u64" },
+    { name = "count", type = "i32" },
+]
+doc = "Insert count (aabb, value) pairs given as parallel arrays, then rebuild the BVH once. Returns true on success; false inserts nothing, with the reason as the last error when an input or AABB is invalid."
+
+[[functions]]
 name = "acacia_collections_bvh_tree3d_remove"
 returns = "bool"
 params = [
@@ -306,6 +369,18 @@ params = [
     { name = "buf_len", type = "i32" },
 ]
 doc = "Find all elements whose AABBs overlap the query AABB. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_bvh_tree3d_query_sphere"
+returns = "i32"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "center", type = "Vec3" },
+    { name = "radius", type = "f32" },
+    { name = "out_buf", type = "*mut u64" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all elements whose AABBs overlap a sphere. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
 
 [[functions]]
 name = "acacia_collections_bvh_tree3d_raycast"

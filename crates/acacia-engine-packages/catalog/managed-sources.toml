@@ -1243,6 +1243,7 @@ files = [
   "Collections/RayHit.cs",
   "Collections/RingBuffer.cs",
   "Collections/SpatialMap3D.cs",
+  "Collections/SpatialMapConfig3D.cs",
   "Collections/NativeCollectionHandle.cs",
   "Collections/NativeQuery.cs",
   "Collections/ValueMarshal.cs",

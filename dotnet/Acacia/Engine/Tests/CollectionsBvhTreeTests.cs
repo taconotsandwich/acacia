@@ -49,6 +49,17 @@ public class CollectionsBvhTreeTests
     }
 
     [Fact]
+    public void QuerySphere_RejectsInvalidInputsBeforeNativeCall()
+    {
+        var tree = BvhTree3D<int>.WrapBorrowed(123UL);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tree.QuerySphere(new Vector3(float.NaN, 0f, 0f), 1f, new int[1])
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.QuerySphere(Vector3.Zero, -0.01f, new List<int>()));
+    }
+
+    [Fact]
     public void Raycast_RejectsInvalidInputsBeforeNativeCall()
     {
         var tree = BvhTree3D<int>.WrapBorrowed(123UL);
@@ -121,8 +132,30 @@ public class CollectionsBvhTreeTests
             // Insert grows the tree and triggers a native rebuild.
             BvhHandle h = tree.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(9f, 0f, 0f), new Vector3(0.5f)), 4L);
             Assert.Equal(4, tree.Count);
+
+            // Update moves an element: the sphere that found it no longer does.
+            var sphereHits = new List<long>();
+            Assert.Equal(1, tree.QuerySphere(new Vector3(9f, 0f, 0f), 0.25f, sphereHits));
+            Assert.Equal([4L], sphereHits);
+            tree.Update(h, Aabb3D.FromCenterHalfExtents(new Vector3(20f, 0f, 0f), new Vector3(0.5f)));
+            Assert.Equal(0, tree.QuerySphere(new Vector3(9f, 0f, 0f), 0.25f, sphereHits));
+            Assert.Empty(sphereHits);
+            Span<long> one = stackalloc long[1];
+            Assert.Equal(2, tree.QuerySphere(new Vector3(1.5f, 0f, 0f), 1.25f, one));
+
             Assert.True(tree.Remove(h));
             Assert.Equal(3, tree.Count);
+
+            using BvhTree3D<long> batch = BvhTree3D<long>.Empty();
+            Assert.True(batch.IsEmpty);
+            batch.InsertBatch([
+                (Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(0.5f)), 8L),
+                (Aabb3D.FromCenterHalfExtents(new Vector3(4f), new Vector3(0.5f)), 9L),
+            ]);
+            Assert.Equal(2, batch.Count);
+            Assert.False(batch.IsEmpty);
+            Assert.Equal(1, batch.QuerySphere(new Vector3(4f), 0.25f, sphereHits));
+            Assert.Equal([9L], sphereHits);
         }
         finally
         {

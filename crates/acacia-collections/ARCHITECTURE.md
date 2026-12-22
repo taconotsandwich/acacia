@@ -34,8 +34,8 @@ Package: `acacia-collections`. Zone: runtime.
 ## Key types
 
 - `SpatialMap3D<T>`: a slot table indexed by the `u32` a `SpatialHandle`
-  holds, and an octant table. `insert`, `insert_batch`, `remove`,
-  `update`, `clear`, `rebuild`.
+  holds, and an octant table. `new` and `build`, `insert`,
+  `insert_batch`, `remove`, `update`, `clear`, `rebuild`.
 - `KdTree3D<T>`: an arena of nodes with sentinel child links; `build` and
   `empty`.
 - `BvhTree3D<T>`: a slot table with a free list over a `parry3d` `Bvh`;
@@ -95,5 +95,6 @@ Package: `acacia-collections`. Zone: runtime.
 
 ## Entry points
 
-- `SpatialMap3D::new`, `KdTree3D::build`, `BvhTree3D::build`.
+- `SpatialMap3D::new` and `SpatialMap3D::build`, `KdTree3D::build`,
+  `BvhTree3D::build`.
 - `script`: opt-in script surface re-exporting the spatial containers, `SpatialMapConfig3D`, handles and query hits, and `RingBuffer` and `OverflowPolicy` from `acacia-core`, so they sit beside the C# `Collections` twins.

@@ -307,7 +307,7 @@ fn aabb_query_matches_brute_force_on_500_entities() {
     let mut rng = StdRng::seed_from_u64(0xACAC1A_u64);
     let entities = random_aabbs(&mut rng, 500, 500.0, 8.0);
     let map: SpatialMap3D<usize> =
-        SpatialMap3D::from_iter(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
+        SpatialMap3D::build(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
 
     let queries = random_aabbs(&mut rng, 100, 500.0, 50.0);
     for q in &queries {
@@ -329,7 +329,7 @@ fn sphere_query_matches_brute_force_on_2000_entities() {
     let mut rng = StdRng::seed_from_u64(0xBEEF_u64);
     let entities = random_aabbs(&mut rng, 2_000, 500.0, 4.0);
     let map: SpatialMap3D<usize> =
-        SpatialMap3D::from_iter(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
+        SpatialMap3D::build(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
 
     for _ in 0..50 {
         let center = Vec3::new(
@@ -384,7 +384,7 @@ proptest! {
             max_depth: 5,
         };
         let map: SpatialMap3D<usize> =
-            SpatialMap3D::from_iter(config, elements.iter().copied().zip(0..));
+            SpatialMap3D::build(config, elements.iter().copied().zip(0..));
         let mut tree_hits: Vec<usize> = map.query_aabb(query).copied().collect();
         tree_hits.sort();
         let mut brute: Vec<usize> = elements

@@ -6,17 +6,22 @@
 
 use acacia_collections_ffi::ffi_types::FfiAabb3D;
 use acacia_collections_ffi::ffi_types::FfiBvhHandle;
+use acacia_collections_ffi::ffi_types::FfiFrustum;
 use acacia_collections_ffi::ffi_types::FfiNearestResult3D;
+use acacia_collections_ffi::ffi_types::FfiPlane;
 use acacia_collections_ffi::ffi_types::FfiRayHit;
 use acacia_collections_ffi::ffi_types::FfiSpatialHandle;
 use acacia_collections_ffi::{
     acacia_collections_bvh_tree3d_build, acacia_collections_bvh_tree3d_dispose, acacia_collections_bvh_tree3d_insert,
-    acacia_collections_bvh_tree3d_len, acacia_collections_bvh_tree3d_query_aabb, acacia_collections_bvh_tree3d_raycast,
-    acacia_collections_kd_tree3d_build, acacia_collections_kd_tree3d_dispose, acacia_collections_kd_tree3d_k_nearest,
-    acacia_collections_kd_tree3d_len, acacia_collections_kd_tree3d_nearest, acacia_collections_spatial_map3d_dispose,
-    acacia_collections_spatial_map3d_insert, acacia_collections_spatial_map3d_len,
+    acacia_collections_bvh_tree3d_insert_batch, acacia_collections_bvh_tree3d_len,
+    acacia_collections_bvh_tree3d_query_aabb, acacia_collections_bvh_tree3d_query_sphere,
+    acacia_collections_bvh_tree3d_raycast, acacia_collections_kd_tree3d_build, acacia_collections_kd_tree3d_dispose,
+    acacia_collections_kd_tree3d_k_nearest, acacia_collections_kd_tree3d_len, acacia_collections_kd_tree3d_nearest,
+    acacia_collections_spatial_map3d_dispose, acacia_collections_spatial_map3d_insert,
+    acacia_collections_spatial_map3d_insert_batch, acacia_collections_spatial_map3d_len,
     acacia_collections_spatial_map3d_new, acacia_collections_spatial_map3d_query_aabb,
-    acacia_collections_spatial_map3d_query_sphere, acacia_collections_spatial_map3d_remove,
+    acacia_collections_spatial_map3d_query_frustum, acacia_collections_spatial_map3d_query_sphere,
+    acacia_collections_spatial_map3d_remove,
 };
 use acacia_ffi_abi::Out;
 use glam::Vec3;
@@ -317,4 +322,90 @@ fn a_second_dispose_is_a_no_op() {
     acacia_collections_spatial_map3d_dispose(map);
     acacia_collections_spatial_map3d_dispose(0);
     assert_eq!(acacia_collections_spatial_map3d_len(map), 0);
+}
+
+/// Six inward-facing planes bounding the cube of half-extent `r` around `c`.
+fn box_frustum(c: Vec3, r: f32) -> FfiFrustum {
+    let plane = |normal: Vec3| FfiPlane {
+        normal,
+        d: r - normal.dot(c),
+    };
+    FfiFrustum {
+        left: plane(Vec3::X),
+        right: plane(-Vec3::X),
+        bottom: plane(Vec3::Y),
+        top: plane(-Vec3::Y),
+        near: plane(Vec3::Z),
+        far: plane(-Vec3::Z),
+    }
+}
+
+#[test]
+fn spatial_map_insert_batch_then_query_frustum_round_trip() {
+    acacia_collections_ffi::register();
+    let map = acacia_collections_spatial_map3d_new(world_bounds(), 2, 4);
+    let aabbs = [
+        unit_aabb_at(Vec3::ZERO),
+        unit_aabb_at(Vec3::new(1.0, 1.0, 0.0)),
+        unit_aabb_at(Vec3::splat(60.0)),
+        unit_aabb_at(Vec3::splat(-60.0)),
+    ];
+    let values = [1u64, 2, 3, 4];
+    let mut buf = [0u64; 8];
+    // SAFETY: the arrays hold four items and `buf` eight slots.
+    unsafe {
+        assert!(acacia_collections_spatial_map3d_insert_batch(
+            map,
+            aabbs.as_ptr(),
+            values.as_ptr(),
+            4
+        ));
+        assert_eq!(acacia_collections_spatial_map3d_len(map), 4);
+
+        let n = acacia_collections_spatial_map3d_query_frustum(map, box_frustum(Vec3::ZERO, 3.0), buf.as_mut_ptr(), 8);
+        assert_eq!(sorted(buf[..n as usize].to_vec()), vec![1, 2]);
+        let far = box_frustum(Vec3::splat(60.0), 2.0);
+        assert_eq!(
+            acacia_collections_spatial_map3d_query_frustum(map, far, buf.as_mut_ptr(), 8),
+            1
+        );
+        assert_eq!(buf[0], 3);
+        let count =
+            acacia_collections_spatial_map3d_query_frustum(map, box_frustum(Vec3::ZERO, 100.0), buf.as_mut_ptr(), 1);
+        assert_eq!(count, 4);
+    }
+    acacia_collections_spatial_map3d_dispose(map);
+}
+
+#[test]
+fn bvh_tree_insert_batch_then_query_sphere_round_trip() {
+    acacia_collections_ffi::register();
+    // SAFETY: a zero count reads neither pointer.
+    let tree = unsafe { acacia_collections_bvh_tree3d_build(std::ptr::null(), std::ptr::null(), 0) };
+    let aabbs = [
+        unit_aabb_at(Vec3::ZERO),
+        unit_aabb_at(Vec3::new(2.0, 0.0, 0.0)),
+        unit_aabb_at(Vec3::splat(30.0)),
+    ];
+    let values = [10u64, 20, 30];
+    let mut buf = [0u64; 4];
+    // SAFETY: the arrays hold three items and `buf` four slots.
+    unsafe {
+        assert!(acacia_collections_bvh_tree3d_insert_batch(
+            tree,
+            aabbs.as_ptr(),
+            values.as_ptr(),
+            3
+        ));
+        assert_eq!(acacia_collections_bvh_tree3d_len(tree), 3);
+
+        let n = acacia_collections_bvh_tree3d_query_sphere(tree, Vec3::new(1.0, 0.0, 0.0), 0.75, buf.as_mut_ptr(), 4);
+        assert_eq!(sorted(buf[..n as usize].to_vec()), vec![10, 20]);
+        let n = acacia_collections_bvh_tree3d_query_sphere(tree, Vec3::splat(30.0), 0.1, buf.as_mut_ptr(), 4);
+        assert_eq!(n, 1);
+        assert_eq!(buf[0], 30);
+        let count = acacia_collections_bvh_tree3d_query_sphere(tree, Vec3::ZERO, 100.0, std::ptr::null_mut(), 0);
+        assert_eq!(count, 3);
+    }
+    acacia_collections_bvh_tree3d_dispose(tree);
 }

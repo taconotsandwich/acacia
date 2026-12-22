@@ -71,8 +71,8 @@ impl<T: Clone> SpatialMap3D<T> {
         }
     }
 
-    /// Create a spatial map and bulk-insert all elements.
-    pub fn from_iter(config: SpatialMapConfig3D, elements: impl IntoIterator<Item = (Aabb3D, T)>) -> Self {
+    /// Create a spatial map holding `elements`.
+    pub fn build(config: SpatialMapConfig3D, elements: impl IntoIterator<Item = (Aabb3D, T)>) -> Self {
         let mut map = Self::new(config);
         for (aabb, value) in elements {
             map.insert(aabb, value);

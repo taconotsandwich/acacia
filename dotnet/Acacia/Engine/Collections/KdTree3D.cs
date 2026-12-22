@@ -23,6 +23,12 @@ public sealed class KdTree3D<T> : IDisposable
 
     internal static KdTree3D<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
+    /// <summary>Create a tree with no points.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
+    /// </exception>
+    public static KdTree3D<T> Empty() => Build([]);
+
     /// <summary>
     /// Build a k-d tree from a sequence of <c>(Position, Value)</c> pairs. The input is consumed
     /// once; subsequent edits to the source span do not affect the tree.
@@ -165,6 +171,9 @@ public sealed class KdTree3D<T> : IDisposable
     /// <summary>Number of points in the tree.</summary>
     public int Count =>
         _handle.WithHandle(nameof(KdTree3D<T>), static raw => NativeMethods.acacia_collections_kd_tree3d_len(raw));
+
+    /// <summary>Whether the tree holds no points.</summary>
+    public bool IsEmpty => Count == 0;
 
     /// <summary>Release the native handle.</summary>
     public void Dispose() => _handle.Dispose();
