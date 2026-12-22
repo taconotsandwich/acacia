@@ -80,7 +80,7 @@ public sealed class GeometryTests
     }
 
     [Fact]
-    public void ClosestPointsBetweenSegments_CrossingSkewAndClamped()
+    public void SegmentClosestPoints_CrossingSkewAndClamped()
     {
         Assert.Equal(
             (Vector3.Zero, new Vector3(0f, 0f, 2f)),
@@ -111,7 +111,7 @@ public sealed class GeometryTests
     }
 
     [Fact]
-    public void ClosestPointsBetweenSegments_ParallelAndDegenerate()
+    public void SegmentClosestPoints_ParallelAndDegenerate()
     {
         var (first, second) = Geometry3D.ClosestPointsBetweenSegments(
             Vector3.Zero,
