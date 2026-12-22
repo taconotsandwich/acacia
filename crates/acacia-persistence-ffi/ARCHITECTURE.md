@@ -63,8 +63,8 @@ Package: `acacia-persistence`. Zone: runtime.
 ## Dependencies
 
 - `acacia-storage`, `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `serde_json`.
-  Dependent: `acacia-runtime` (`acacia-persistence`).
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `serde_json`,
+  `thiserror`. Dependent: `acacia-runtime` (`acacia-persistence`).
 
 ## Features
 
