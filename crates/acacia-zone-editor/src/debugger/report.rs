@@ -52,25 +52,10 @@ pub struct ZoneDebugQueryRequest {
 }
 
 /// Failure decoding a zone inspection query payload.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ZoneDebugQueryError {
-    InvalidJson(serde_json::Error),
-}
-
-impl std::fmt::Display for ZoneDebugQueryError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidJson(error) => write!(f, "invalid zone inspection query JSON: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for ZoneDebugQueryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidJson(error) => Some(error),
-        }
-    }
+    #[error("invalid zone inspection query JSON: {0}")]
+    InvalidJson(#[source] serde_json::Error),
 }
 
 impl ZoneDebugQueryRequest {
