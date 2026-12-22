@@ -138,8 +138,8 @@ Package: `acacia-networking`. Zone: runtime.
   area, those of the shared layers over `script_support`: a replicated script
   and its loopback sessions.
 - `tests/native_script_rpc.rs` needs `native-script-replication`.
-- Benches `replication_sparse`, `replication_delta_dense`,
-  `authority_validation`; the `smoke` example.
+- Benches `replication_sparse` and `replication_dense`, over the script path of
+  `benches/support/`; `authority_validation`; the `smoke` example.
 - Steps: `breadth.acacia-net`, `breadth.acacia-net.dimensions`; those of
   `.config/just/verify/net.just` (`net.core`, `net.replication`, ...); the
   `formal.reachability.net-smoke-example` and bench reachability steps.

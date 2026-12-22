@@ -28,17 +28,17 @@ formal-reachability-loader-eviction-allocations:
 formal-reachability-net-authority-validation:
     cargo check -p acacia-net --bench authority_validation --features authority --locked
 
-# compile the reviewed dense replication delta benchmark configuration
+# compile the reviewed dense replication benchmark configuration
 [private, group("quality")]
-[metadata("id=formal.reachability.net-replication-delta-dense", "timeout=740", "host=per-host")]
-formal-reachability-net-replication-delta-dense:
-    cargo check -p acacia-net --bench replication_delta_dense --features replication --locked
+[metadata("id=formal.reachability.net-replication-dense", "timeout=740", "host=per-host")]
+formal-reachability-net-replication-dense:
+    cargo check -p acacia-net --bench replication_dense --features native-script-replication --locked
 
 # compile the reviewed sparse replication benchmark configuration
 [private, group("quality")]
 [metadata("id=formal.reachability.net-replication-sparse", "timeout=740", "host=per-host")]
 formal-reachability-net-replication-sparse:
-    cargo check -p acacia-net --bench replication_sparse --features replication --locked
+    cargo check -p acacia-net --bench replication_sparse --features native-script-replication --locked
 
 # compile the reviewed insecure network example configuration
 [private, group("quality")]
