@@ -7,7 +7,7 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Wrapper-level tests for <see cref="BvhTree{T}"/>. End-to-end FFI behavior is exercised
+/// Wrapper-level tests for <see cref="BvhTree3D{T}"/>. End-to-end FFI behavior is exercised
 /// by the cross-crate Phase 9 integration suite.
 /// </summary>
 public class CollectionsBvhTreeTests
@@ -44,14 +44,14 @@ public class CollectionsBvhTreeTests
     public void Build_OversizedValueType_Throws()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            BvhTree<Matrix4x4>.Build(ReadOnlySpan<(Aabb3D, Matrix4x4)>.Empty)
+            BvhTree3D<Matrix4x4>.Build(ReadOnlySpan<(Aabb3D, Matrix4x4)>.Empty)
         );
     }
 
     [Fact]
     public void Raycast_RejectsInvalidInputsBeforeNativeCall()
     {
-        var tree = BvhTree<int>.WrapBorrowed(123UL);
+        var tree = BvhTree3D<int>.WrapBorrowed(123UL);
         var results = new RayHit<int>[1];
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -77,7 +77,7 @@ public class CollectionsBvhTreeTests
             (Aabb3D.FromCenterHalfExtents(new Vector3(6f, 0f, 0f), new Vector3(0.5f)), 3),
         };
 
-        var tree = BvhTree<long>.Build(elements);
+        var tree = BvhTree3D<long>.Build(elements);
         try
         {
             Assert.Equal(3, tree.Count);

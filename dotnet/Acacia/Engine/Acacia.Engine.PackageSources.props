@@ -1174,16 +1174,16 @@
     <Compile Include="Cloth/ClothSkinningCoefficient.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS;'))))">
-    <Compile Include="Collections/BvhTree.cs" />
+    <Compile Include="Collections/BvhTree3D.cs" />
     <Compile Include="Collections/CollectionsFfiExtensions.cs" />
     <Compile Include="Collections/BvhHandle.cs" />
     <Compile Include="Collections/SpatialHandle.cs" />
-    <Compile Include="Collections/KdTree.cs" />
-    <Compile Include="Collections/NearestResult.cs" />
+    <Compile Include="Collections/KdTree3D.cs" />
+    <Compile Include="Collections/NearestResult3D.cs" />
     <Compile Include="Collections/OverflowPolicy.cs" />
     <Compile Include="Collections/RayHit.cs" />
     <Compile Include="Collections/RingBuffer.cs" />
-    <Compile Include="Collections/SpatialMap.cs" />
+    <Compile Include="Collections/SpatialMap3D.cs" />
     <Compile Include="Collections/NativeCollectionHandle.cs" />
     <Compile Include="Collections/ValueMarshal.cs" />
   </ItemGroup>

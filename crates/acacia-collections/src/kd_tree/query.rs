@@ -5,9 +5,9 @@ use glam::Vec3;
 use smallvec::SmallVec;
 
 use super::build::component;
-use super::{KdTree, NIL, NearestResult, Node};
+use super::{KdTree3D, NIL, NearestResult3D, Node};
 
-pub(super) fn nearest<'a, T>(tree: &'a KdTree<T>, query: Vec3) -> Option<NearestResult<'a, T>> {
+pub(super) fn nearest<'a, T>(tree: &'a KdTree3D<T>, query: Vec3) -> Option<NearestResult3D<'a, T>> {
     if tree.root == NIL {
         return None;
     }
@@ -15,7 +15,7 @@ pub(super) fn nearest<'a, T>(tree: &'a KdTree<T>, query: Vec3) -> Option<Nearest
     nearest_recursive(&tree.nodes, tree.root, query, &mut best);
     best.map(|(idx, dist_sq)| {
         let node = &tree.nodes[idx as usize];
-        NearestResult {
+        NearestResult3D {
             value: &node.value,
             position: node.position,
             distance_sq: dist_sq,
@@ -49,7 +49,7 @@ fn nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, best: &mut Opt
     }
 }
 
-pub(super) fn k_nearest<'a, T>(tree: &'a KdTree<T>, query: Vec3, k: usize) -> Vec<NearestResult<'a, T>> {
+pub(super) fn k_nearest<'a, T>(tree: &'a KdTree3D<T>, query: Vec3, k: usize) -> Vec<NearestResult3D<'a, T>> {
     if k == 0 || tree.root == NIL {
         return Vec::new();
     }
@@ -60,10 +60,10 @@ pub(super) fn k_nearest<'a, T>(tree: &'a KdTree<T>, query: Vec3, k: usize) -> Ve
     k_nearest_recursive(&tree.nodes, tree.root, query, &mut heap);
 
     let mut sorted = heap.into_sorted_ascending();
-    let mut out: Vec<NearestResult<'a, T>> = Vec::with_capacity(sorted.len());
+    let mut out: Vec<NearestResult3D<'a, T>> = Vec::with_capacity(sorted.len());
     for (idx, d2) in sorted.drain(..) {
         let node = &tree.nodes[idx as usize];
-        out.push(NearestResult {
+        out.push(NearestResult3D {
             value: &node.value,
             position: node.position,
             distance_sq: d2,
@@ -97,10 +97,10 @@ fn k_nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, heap: &mut B
 }
 
 pub(super) fn within_radius_collect<'a, T>(
-    tree: &'a KdTree<T>,
+    tree: &'a KdTree3D<T>,
     query: Vec3,
     radius: f32,
-    out: &mut SmallVec<[NearestResult<'a, T>; 8]>,
+    out: &mut SmallVec<[NearestResult3D<'a, T>; 8]>,
 ) {
     if tree.root == NIL || radius < 0.0 {
         return;
@@ -110,10 +110,10 @@ pub(super) fn within_radius_collect<'a, T>(
 }
 
 pub(super) fn within_radius_into_vec<'a, T>(
-    tree: &'a KdTree<T>,
+    tree: &'a KdTree3D<T>,
     query: Vec3,
     radius: f32,
-    out: &mut Vec<NearestResult<'a, T>>,
+    out: &mut Vec<NearestResult3D<'a, T>>,
 ) {
     if tree.root == NIL || radius < 0.0 {
         return;
@@ -127,7 +127,7 @@ fn within_radius_recursive_smallvec<'a, T>(
     idx: u32,
     query: Vec3,
     r2: f32,
-    out: &mut SmallVec<[NearestResult<'a, T>; 8]>,
+    out: &mut SmallVec<[NearestResult3D<'a, T>; 8]>,
 ) {
     if idx == NIL {
         return;
@@ -135,7 +135,7 @@ fn within_radius_recursive_smallvec<'a, T>(
     let node = &nodes[idx as usize];
     let d2 = (query - node.position).length_squared();
     if d2 <= r2 {
-        out.push(NearestResult {
+        out.push(NearestResult3D {
             value: &node.value,
             position: node.position,
             distance_sq: d2,
@@ -161,7 +161,7 @@ fn within_radius_recursive_vec<'a, T>(
     idx: u32,
     query: Vec3,
     r2: f32,
-    out: &mut Vec<NearestResult<'a, T>>,
+    out: &mut Vec<NearestResult3D<'a, T>>,
 ) {
     if idx == NIL {
         return;
@@ -169,7 +169,7 @@ fn within_radius_recursive_vec<'a, T>(
     let node = &nodes[idx as usize];
     let d2 = (query - node.position).length_squared();
     if d2 <= r2 {
-        out.push(NearestResult {
+        out.push(NearestResult3D {
             value: &node.value,
             position: node.position,
             distance_sq: d2,

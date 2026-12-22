@@ -32,7 +32,7 @@ pub(crate) const NIL: u32 = u32::MAX;
 
 /// Result of a nearest-neighbor query.
 #[derive(Clone, Debug)]
-pub struct NearestResult<'a, T> {
+pub struct NearestResult3D<'a, T> {
     /// Reference to the stored value.
     pub value: &'a T,
     /// Position of the matched point.
@@ -43,14 +43,14 @@ pub struct NearestResult<'a, T> {
 
 /// A static k-d tree over 3D points with associated values.
 ///
-/// Built once via [`KdTree::build`]; the tree is read-only afterward. Queries
+/// Built once via [`KdTree3D::build`]; the tree is read-only afterward. Queries
 /// take `&self` and may run in parallel.
-pub struct KdTree<T> {
+pub struct KdTree3D<T> {
     pub(crate) nodes: Vec<Node<T>>,
     pub(crate) root: u32,
 }
 
-impl<T: Clone> KdTree<T> {
+impl<T: Clone> KdTree3D<T> {
     /// Build a k-d tree from a set of positioned values.
     ///
     /// Construction splits at the median along cycling axes (X, Y, Z, X, ...).
@@ -78,7 +78,7 @@ impl<T: Clone> KdTree<T> {
     }
 
     /// Find the nearest point to `query`. Returns `None` if the tree is empty.
-    pub fn nearest(&self, query: Vec3) -> Option<NearestResult<'_, T>> {
+    pub fn nearest(&self, query: Vec3) -> Option<NearestResult3D<'_, T>> {
         query::nearest(self, query)
     }
 
@@ -86,15 +86,15 @@ impl<T: Clone> KdTree<T> {
     ///
     /// Returns fewer than `k` results if the tree has fewer than `k` points.
     /// Returns an empty result when `k == 0`.
-    pub fn k_nearest(&self, query: Vec3, k: usize) -> Vec<NearestResult<'_, T>> {
+    pub fn k_nearest(&self, query: Vec3, k: usize) -> Vec<NearestResult3D<'_, T>> {
         query::k_nearest(self, query, k)
     }
 
     /// Iterate over all points within `radius` of `query`, unordered.
     ///
-    /// For zero-allocation hot paths prefer [`KdTree::within_radius_into`].
-    pub fn within_radius<'a>(&'a self, query: Vec3, radius: f32) -> impl Iterator<Item = NearestResult<'a, T>> {
-        let mut buf: SmallVec<[NearestResult<'a, T>; 8]> = SmallVec::new();
+    /// For zero-allocation hot paths prefer [`KdTree3D::within_radius_into`].
+    pub fn within_radius<'a>(&'a self, query: Vec3, radius: f32) -> impl Iterator<Item = NearestResult3D<'a, T>> {
+        let mut buf: SmallVec<[NearestResult3D<'a, T>; 8]> = SmallVec::new();
         query::within_radius_collect(self, query, radius, &mut buf);
         buf.into_iter()
     }
@@ -105,7 +105,7 @@ impl<T: Clone> KdTree<T> {
     /// This method does **not** clear `out` first; existing contents are
     /// preserved. Callers that want a fresh result list must clear the buffer
     /// before calling.
-    pub fn within_radius_into<'a>(&'a self, query: Vec3, radius: f32, out: &mut Vec<NearestResult<'a, T>>) -> usize {
+    pub fn within_radius_into<'a>(&'a self, query: Vec3, radius: f32, out: &mut Vec<NearestResult3D<'a, T>>) -> usize {
         let before = out.len();
         query::within_radius_into_vec(self, query, radius, out);
         out.len() - before

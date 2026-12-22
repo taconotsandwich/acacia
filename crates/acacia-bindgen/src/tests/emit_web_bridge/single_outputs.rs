@@ -180,7 +180,7 @@ fn full_api_arrays_away_from_their_length_declare_it() {
         ("acacia_entity_get_children_batch", "out_children", "count"),
         ("acacia_transform3d_get_position_batch", "out", "count"),
         ("acacia_transform2d_get_rotation_batch", "out", "count"),
-        ("acacia_collections_kd_tree_build", "points", "count"),
+        ("acacia_collections_kd_tree3d_build", "points", "count"),
         ("acacia_node_find_tags_batch", "offsets", "count"),
         ("acacia_node_find_tags_batch", "out", "count"),
         ("acacia_save_write", "metadata_keys", "metadata_count"),

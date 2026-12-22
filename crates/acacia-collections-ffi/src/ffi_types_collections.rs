@@ -23,7 +23,7 @@ pub struct FfiBvhHandle {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiNearestResult {
+pub struct FfiNearestResult3D {
     pub value: u64,
     pub position: Vec3,
     pub distance_sq: f32,

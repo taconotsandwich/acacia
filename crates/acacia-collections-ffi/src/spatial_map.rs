@@ -1,6 +1,6 @@
 use crate::ffi_types::FfiAabb3D;
 use crate::ffi_types::FfiSpatialHandle;
-use acacia_collections::{SpatialHandle, SpatialMap, SpatialMapConfig};
+use acacia_collections::{SpatialHandle, SpatialMap3D, SpatialMapConfig3D};
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -9,7 +9,7 @@ use glam::Vec3;
 
 use super::{aabb_from_ffi, fill, validate_aabb, validate_non_negative_radius, vec3_is_finite};
 
-static MAPS: SyncHandleTable<SpatialMap<u64>> = SyncHandleTable::new();
+static MAPS: SyncHandleTable<SpatialMap3D<u64>> = SyncHandleTable::new();
 
 fn spatial_handle_from_ffi(h: FfiSpatialHandle) -> SpatialHandle {
     acacia_collections::engine::spatial_handle_from_raw_parts(h.index, h.generation)
@@ -20,12 +20,16 @@ fn spatial_handle_to_ffi(h: SpatialHandle) -> FfiSpatialHandle {
     FfiSpatialHandle { index, generation }
 }
 
-/// Allocate a new `SpatialMap<u64>` with the given root bounds and
+/// Allocate a new `SpatialMap3D<u64>` with the given root bounds and
 /// subdivision configuration. Returns its handle, or `0` with the reason as
-/// the last error; dispose with [`acacia_collections_spatial_map_dispose`].
+/// the last error; dispose with [`acacia_collections_spatial_map3d_dispose`].
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_new(bounds: FfiAabb3D, max_leaf_elements: u32, max_depth: u32) -> u64 {
+pub extern "C" fn acacia_collections_spatial_map3d_new(
+    bounds: FfiAabb3D,
+    max_leaf_elements: u32,
+    max_depth: u32,
+) -> u64 {
     acacia_ffi_abi::guard(|| {
         if !validate_aabb(bounds) {
             return 0;
@@ -34,21 +38,21 @@ pub extern "C" fn acacia_collections_spatial_map_new(bounds: FfiAabb3D, max_leaf
             set_last_error("max leaf elements must be positive");
             return 0;
         }
-        let config = SpatialMapConfig {
+        let config = SpatialMapConfig3D {
             bounds: aabb_from_ffi(bounds),
             max_leaf_elements,
             max_depth,
         };
-        MAPS.insert_or_error(SpatialMap::new(config), "every container handle is in use")
+        MAPS.insert_or_error(SpatialMap3D::new(config), "every container handle is in use")
     })
 }
 
-/// Free a `SpatialMap<u64>` previously returned by
-/// [`acacia_collections_spatial_map_new`]. A handle that is not live, `0`
+/// Free a `SpatialMap3D<u64>` previously returned by
+/// [`acacia_collections_spatial_map3d_new`]. A handle that is not live, `0`
 /// included, is a no-op.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_dispose(map: u64) {
+pub extern "C" fn acacia_collections_spatial_map3d_dispose(map: u64) {
     acacia_ffi_abi::guard(|| {
         let _ = MAPS.remove(map);
     })
@@ -59,7 +63,7 @@ pub extern "C" fn acacia_collections_spatial_map_dispose(map: u64) {
 /// `map` is not live or `out_handle` is null.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_insert(
+pub extern "C" fn acacia_collections_spatial_map3d_insert(
     map: u64,
     aabb: FfiAabb3D,
     value: u64,
@@ -88,7 +92,7 @@ pub extern "C" fn acacia_collections_spatial_map_insert(
 /// `out_value`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_remove(
+pub extern "C" fn acacia_collections_spatial_map3d_remove(
     map: u64,
     handle: FfiSpatialHandle,
     out_value: Out<'_, u64>,
@@ -115,7 +119,7 @@ pub extern "C" fn acacia_collections_spatial_map_remove(
 /// or a `map` that is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_update(map: u64, handle: FfiSpatialHandle, new_aabb: FfiAabb3D) {
+pub extern "C" fn acacia_collections_spatial_map3d_update(map: u64, handle: FfiSpatialHandle, new_aabb: FfiAabb3D) {
     acacia_ffi_abi::guard(|| {
         MAPS.with_mut(map, |map| {
             if validate_aabb(new_aabb) {
@@ -128,9 +132,9 @@ pub extern "C" fn acacia_collections_spatial_map_update(map: u64, handle: FfiSpa
 /// Remove all elements from the map. No-op when `map` is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_clear(map: u64) {
+pub extern "C" fn acacia_collections_spatial_map3d_clear(map: u64) {
     acacia_ffi_abi::guard(|| {
-        MAPS.with_mut(map, SpatialMap::clear);
+        MAPS.with_mut(map, SpatialMap3D::clear);
     })
 }
 
@@ -138,9 +142,9 @@ pub extern "C" fn acacia_collections_spatial_map_clear(map: u64) {
 /// outstanding element handles. No-op when `map` is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_rebuild(map: u64) {
+pub extern "C" fn acacia_collections_spatial_map3d_rebuild(map: u64) {
     acacia_ffi_abi::guard(|| {
-        MAPS.with_mut(map, SpatialMap::rebuild);
+        MAPS.with_mut(map, SpatialMap3D::rebuild);
     })
 }
 
@@ -148,7 +152,7 @@ pub extern "C" fn acacia_collections_spatial_map_rebuild(map: u64) {
 /// not live. Result is clamped to `i32::MAX` for absurdly large collections.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_len(map: u64) -> i32 {
+pub extern "C" fn acacia_collections_spatial_map3d_len(map: u64) -> i32 {
     acacia_ffi_abi::guard(|| {
         MAPS.with_mut(map, |map| map.len().min(i32::MAX as usize) as i32)
             .unwrap_or(0)
@@ -166,7 +170,7 @@ pub extern "C" fn acacia_collections_spatial_map_len(map: u64) -> i32 {
 /// `out_buf` is null or points to `buf_len` writable `u64` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
+pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_aabb(
     map: u64,
     query: FfiAabb3D,
     out_buf: *mut u64,
@@ -205,7 +209,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
 /// `out_buf` is null or points to `buf_len` writable `u64` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
+pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_sphere(
     map: u64,
     center: Vec3,
     radius: f32,

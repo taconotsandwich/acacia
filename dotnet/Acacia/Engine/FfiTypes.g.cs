@@ -1384,7 +1384,7 @@ internal struct FfiBvhHandle
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiNearestResult
+internal struct FfiNearestResult3D
 {
     public ulong Value;
     public Vec3 Position;

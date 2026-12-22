@@ -188,7 +188,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "FfiBillboardRenderer" => Some("acacia-rendering3d"),
         "FfiShapePoint" => Some("acacia-terrain2d"),
         "FfiCamera2D" => Some("acacia-rendering2d"),
-        "FfiAabb3D" | "FfiSpatialHandle" | "FfiBvhHandle" | "FfiNearestResult" | "FfiRayHit" => {
+        "FfiAabb3D" | "FfiSpatialHandle" | "FfiBvhHandle" | "FfiNearestResult3D" | "FfiRayHit" => {
             Some("acacia-collections")
         }
         "ColliderProps"

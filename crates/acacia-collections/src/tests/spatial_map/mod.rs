@@ -6,7 +6,7 @@ fn cube_at(min: Vec3, size: f32) -> Aabb3D {
 
 #[test]
 fn empty_map_is_empty() {
-    let map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     assert_eq!(map.len(), 0);
     assert!(map.is_empty());
     let q = Aabb3D::from_min_max(Vec3::splat(-10.0), Vec3::splat(10.0));
@@ -16,7 +16,7 @@ fn empty_map_is_empty() {
 
 #[test]
 fn insert_then_query_finds_element() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let aabb = cube_at(Vec3::new(1.0, 2.0, 3.0), 0.5);
     let _h = map.insert(aabb, 42);
     let mut hits: Vec<u32> = map.query_aabb(aabb).copied().collect();
@@ -26,7 +26,7 @@ fn insert_then_query_finds_element() {
 
 #[test]
 fn insert_then_remove_clears_element() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let aabb = cube_at(Vec3::ZERO, 1.0);
     let h = map.insert(aabb, 7);
     assert_eq!(map.len(), 1);
@@ -37,7 +37,7 @@ fn insert_then_remove_clears_element() {
 
 #[test]
 fn remove_with_stale_handle_returns_none() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let aabb = cube_at(Vec3::ZERO, 1.0);
     let h = map.insert(aabb, 7);
     assert_eq!(map.remove(h), Some(7));
@@ -50,8 +50,8 @@ fn remove_with_handle_from_other_map_returns_none() {
     // has generation 1. A handle issued by `b` (slot 0, generation 0)
     // refers to a slot index that exists in `a` but with a different
     // generation — `a.remove(h_b)` must return `None`.
-    let mut a: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
-    let mut b: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut a: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
+    let mut b: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let h_b = b.insert(cube_at(Vec3::ZERO, 1.0), 2);
     let h_a0 = a.insert(cube_at(Vec3::ZERO, 1.0), 1);
     let _ = a.remove(h_a0);
@@ -61,7 +61,7 @@ fn remove_with_handle_from_other_map_returns_none() {
 
 #[test]
 fn insert_out_of_bounds_stores_in_root() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let aabb = cube_at(Vec3::splat(10_000.0), 5.0);
     let _h = map.insert(aabb, 13);
     assert_eq!(map.len(), 1);
@@ -71,7 +71,7 @@ fn insert_out_of_bounds_stores_in_root() {
 
 #[test]
 fn zero_volume_query_aabb_finds_containing_element() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let elem = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
     let _h = map.insert(elem, 5);
     let point = Vec3::new(0.25, 0.0, -0.5);
@@ -82,7 +82,7 @@ fn zero_volume_query_aabb_finds_containing_element() {
 
 #[test]
 fn update_moves_element_to_new_location() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let old_aabb = cube_at(Vec3::new(-200.0, -200.0, -200.0), 1.0);
     let new_aabb = cube_at(Vec3::new(300.0, 300.0, 300.0), 1.0);
     let h = map.insert(old_aabb, 4);
@@ -95,7 +95,7 @@ fn update_moves_element_to_new_location() {
 
 #[test]
 fn clear_drops_all_elements() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     for i in 0..50 {
         map.insert(cube_at(Vec3::splat(i as f32), 0.5), i);
     }
@@ -108,7 +108,7 @@ fn clear_drops_all_elements() {
 
 #[test]
 fn rebuild_preserves_live_elements() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let mut handles = Vec::new();
     for i in 0..100u32 {
         let aabb = cube_at(Vec3::new(i as f32, 0.0, 0.0), 0.5);
@@ -138,7 +138,7 @@ fn rebuild_preserves_live_elements() {
 
 #[test]
 fn query_sphere_matches_containing_element() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let aabb = cube_at(Vec3::new(5.0, 0.0, 0.0), 1.0);
     let _h = map.insert(aabb, 11);
     let hits: Vec<u32> = map.query_sphere(Vec3::new(5.5, 0.5, 0.5), 0.1).copied().collect();
@@ -148,7 +148,7 @@ fn query_sphere_matches_containing_element() {
 
 #[test]
 fn query_aabb_into_is_append_mode() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let aabb = cube_at(Vec3::ZERO, 1.0);
     map.insert(aabb, 1);
     let sentinel = 999u32;
@@ -162,7 +162,7 @@ fn query_aabb_into_is_append_mode() {
 
 #[test]
 fn query_sphere_into_is_append_mode() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let aabb = cube_at(Vec3::ZERO, 1.0);
     map.insert(aabb, 7);
     let sentinel = 999u32;
@@ -191,14 +191,14 @@ fn box_frustum(r: f32) -> Frustum {
 
 #[test]
 fn insert_batch_inserts_all() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     map.insert_batch((0..5u32).map(|i| (cube_at(Vec3::splat(i as f32), 0.5), i)));
     assert_eq!(map.len(), 5);
 }
 
 #[test]
 fn query_sphere_negative_radius_is_empty() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     map.insert(cube_at(Vec3::ZERO, 1.0), 1);
     assert_eq!(map.query_sphere(Vec3::ZERO, -1.0).count(), 0);
 }
@@ -207,7 +207,7 @@ fn query_sphere_negative_radius_is_empty() {
 fn queries_skip_dead_slots() {
     // Two elements share the root octant; removing one leaves a dead slot
     // that every query type must skip without yielding it.
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let h = map.insert(cube_at(Vec3::new(0.0, 0.0, 0.0), 0.5), 1);
     map.insert(cube_at(Vec3::new(0.2, 0.0, 0.0), 0.5), 2);
     assert!(map.remove(h).is_some());
@@ -226,7 +226,7 @@ fn query_frustum_culls_and_recurses_on_subdivided_tree() {
     // Spread elements widely so the octree subdivides into children, then a
     // small box frustum near the origin must cull far children, recurse into
     // near ones, and return only elements inside the frustum.
-    let mut map: SpatialMap<i32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<i32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     for x in -5..=5 {
         for y in -5..=5 {
             let id = x * 100 + y;
@@ -250,7 +250,7 @@ fn query_frustum_culls_and_recurses_on_subdivided_tree() {
 
 #[test]
 fn update_no_op_and_relocate_branches() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     // Out-of-range handle: `slots.get` is None, silent no-op.
     map.update(SpatialHandle::from_raw_parts(9999, 0), cube_at(Vec3::ZERO, 1.0));
     // Removed handle: generation mismatch, silent no-op.
@@ -294,7 +294,8 @@ fn random_aabbs(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> 
 fn aabb_query_matches_brute_force_on_500_entities() {
     let mut rng = StdRng::seed_from_u64(0xACAC1A_u64);
     let entities = random_aabbs(&mut rng, 500, 500.0, 8.0);
-    let map: SpatialMap<usize> = SpatialMap::from_iter(SpatialMapConfig::default(), entities.iter().copied().zip(0..));
+    let map: SpatialMap3D<usize> =
+        SpatialMap3D::from_iter(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
 
     let queries = random_aabbs(&mut rng, 100, 500.0, 50.0);
     for q in &queries {
@@ -315,7 +316,8 @@ fn aabb_query_matches_brute_force_on_500_entities() {
 fn sphere_query_matches_brute_force_on_2000_entities() {
     let mut rng = StdRng::seed_from_u64(0xBEEF_u64);
     let entities = random_aabbs(&mut rng, 2_000, 500.0, 4.0);
-    let map: SpatialMap<usize> = SpatialMap::from_iter(SpatialMapConfig::default(), entities.iter().copied().zip(0..));
+    let map: SpatialMap3D<usize> =
+        SpatialMap3D::from_iter(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
 
     for _ in 0..50 {
         let center = Vec3::new(
@@ -364,13 +366,13 @@ proptest! {
         elements in prop::collection::vec(arb_aabb(), 0..50),
         query in arb_aabb(),
     ) {
-        let config = SpatialMapConfig {
+        let config = SpatialMapConfig3D {
             bounds: Aabb3D::from_min_max(Vec3::splat(-128.0), Vec3::splat(128.0)),
             max_leaf_elements: 4,
             max_depth: 5,
         };
-        let map: SpatialMap<usize> =
-            SpatialMap::from_iter(config, elements.iter().copied().zip(0..));
+        let map: SpatialMap3D<usize> =
+            SpatialMap3D::from_iter(config, elements.iter().copied().zip(0..));
         let mut tree_hits: Vec<usize> = map.query_aabb(query).copied().collect();
         tree_hits.sort();
         let mut brute: Vec<usize> = elements
@@ -398,7 +400,7 @@ fn unit_frustum() -> Frustum {
 
 #[test]
 fn frustum_query_excludes_outside_elements() {
-    let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let inside = cube_at(Vec3::new(-0.25, -0.25, -0.25), 0.1);
     let outside = cube_at(Vec3::new(50.0, 50.0, 50.0), 0.1);
     map.insert(inside, 1);

@@ -16,10 +16,10 @@ pub mod handle;
 pub mod kd_tree;
 pub mod spatial_map;
 
-pub use bvh_tree::{BvhTree, RayHit};
+pub use bvh_tree::{BvhTree3D, RayHit};
 pub use handle::{BvhHandle, SpatialHandle};
-pub use kd_tree::{KdTree, NearestResult};
-pub use spatial_map::{SpatialMap, SpatialMapConfig};
+pub use kd_tree::{KdTree3D, NearestResult3D};
+pub use spatial_map::{SpatialMap3D, SpatialMapConfig3D};
 
 pub mod engine;
 pub mod script;

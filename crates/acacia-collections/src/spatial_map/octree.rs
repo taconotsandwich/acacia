@@ -3,7 +3,7 @@ use glam::Vec3;
 
 use acacia_core::Aabb3D;
 
-use super::SpatialMapConfig;
+use super::SpatialMapConfig3D;
 
 /// Index of the root octant in `octants`.
 pub(super) const ROOT: u32 = 0;
@@ -96,7 +96,7 @@ fn side(min: f32, max: f32, center: f32) -> Option<usize> {
 
 /// Octree storage shared across `mod.rs` and `query.rs`.
 pub(super) struct Octree<T> {
-    pub(super) config: SpatialMapConfig,
+    pub(super) config: SpatialMapConfig3D,
     pub(super) slots: Vec<Slot<T>>,
     pub(super) free_slots: Vec<u32>,
     pub(super) octants: Vec<Octant>,
@@ -104,7 +104,7 @@ pub(super) struct Octree<T> {
 }
 
 impl<T: Clone> Octree<T> {
-    pub(super) fn new(config: SpatialMapConfig) -> Self {
+    pub(super) fn new(config: SpatialMapConfig3D) -> Self {
         let root = Octant::leaf(config.bounds, 0);
         Self {
             config,

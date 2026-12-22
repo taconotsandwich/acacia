@@ -1,7 +1,7 @@
 use crate::ffi_types::FfiAabb3D;
 use crate::ffi_types::FfiBvhHandle;
 use crate::ffi_types::FfiRayHit;
-use acacia_collections::{BvhHandle, BvhTree};
+use acacia_collections::{BvhHandle, BvhTree3D};
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -10,7 +10,7 @@ use glam::Vec3;
 
 use super::{aabb_from_ffi, fill, validate_aabb, vec3_is_finite, vec3_is_nonzero};
 
-static TREES: SyncHandleTable<BvhTree<u64>> = SyncHandleTable::new();
+static TREES: SyncHandleTable<BvhTree3D<u64>> = SyncHandleTable::new();
 
 fn bvh_handle_from_ffi(h: FfiBvhHandle) -> BvhHandle {
     acacia_collections::engine::bvh_handle_from_raw_parts(h.index, h.generation)
@@ -21,9 +21,9 @@ fn bvh_handle_to_ffi(h: BvhHandle) -> FfiBvhHandle {
     FfiBvhHandle { index, generation }
 }
 
-/// Build a `BvhTree<u64>` from `count` (aabb, value) pairs given as parallel
+/// Build a `BvhTree3D<u64>` from `count` (aabb, value) pairs given as parallel
 /// arrays. Returns its handle; dispose with
-/// [`acacia_collections_bvh_tree_dispose`]. Returns `0` when `count` is
+/// [`acacia_collections_bvh_tree3d_dispose`]. Returns `0` when `count` is
 /// negative, an input is null or misaligned while `count > 0`, or an AABB is
 /// invalid; the last error says which.
 ///
@@ -33,7 +33,7 @@ fn bvh_handle_to_ffi(h: BvhHandle) -> FfiBvhHandle {
 /// `values` is null or points to `count` readable `u64` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
+pub unsafe extern "C" fn acacia_collections_bvh_tree3d_build(
     aabbs: *const FfiAabb3D,
     values: *const u64,
     count: i32,
@@ -59,16 +59,16 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
             return 0;
         }
         let iter = aabbs.iter().zip(values.iter()).map(|(a, v)| (aabb_from_ffi(*a), *v));
-        TREES.insert_or_error(BvhTree::build(iter), "every container handle is in use")
+        TREES.insert_or_error(BvhTree3D::build(iter), "every container handle is in use")
     })
 }
 
-/// Free a `BvhTree<u64>` previously returned by
-/// [`acacia_collections_bvh_tree_build`]. A handle that is not live, `0`
+/// Free a `BvhTree3D<u64>` previously returned by
+/// [`acacia_collections_bvh_tree3d_build`]. A handle that is not live, `0`
 /// included, is a no-op.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_bvh_tree_dispose(tree: u64) {
+pub extern "C" fn acacia_collections_bvh_tree3d_dispose(tree: u64) {
     acacia_ffi_abi::guard(|| {
         let _ = TREES.remove(tree);
     })
@@ -78,7 +78,7 @@ pub extern "C" fn acacia_collections_bvh_tree_dispose(tree: u64) {
 /// not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_bvh_tree_len(tree: u64) -> i32 {
+pub extern "C" fn acacia_collections_bvh_tree3d_len(tree: u64) -> i32 {
     acacia_ffi_abi::guard(|| {
         TREES
             .with_mut(tree, |tree| tree.len().min(i32::MAX as usize) as i32)
@@ -91,7 +91,7 @@ pub extern "C" fn acacia_collections_bvh_tree_len(tree: u64) -> i32 {
 /// rebuild.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_bvh_tree_insert(
+pub extern "C" fn acacia_collections_bvh_tree3d_insert(
     tree: u64,
     aabb: FfiAabb3D,
     value: u64,
@@ -120,7 +120,11 @@ pub extern "C" fn acacia_collections_bvh_tree_insert(
 /// `false` when `tree` is not live. Triggers a BVH rebuild.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_bvh_tree_remove(tree: u64, handle: FfiBvhHandle, out_value: Out<'_, u64>) -> bool {
+pub extern "C" fn acacia_collections_bvh_tree3d_remove(
+    tree: u64,
+    handle: FfiBvhHandle,
+    out_value: Out<'_, u64>,
+) -> bool {
     acacia_ffi_abi::guard(|| {
         TREES
             .with_mut(tree, |tree| {
@@ -144,7 +148,7 @@ pub extern "C" fn acacia_collections_bvh_tree_remove(tree: u64, handle: FfiBvhHa
 /// or a `tree` that is not live. Triggers a BVH rebuild.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_bvh_tree_update(tree: u64, handle: FfiBvhHandle, new_aabb: FfiAabb3D) {
+pub extern "C" fn acacia_collections_bvh_tree3d_update(tree: u64, handle: FfiBvhHandle, new_aabb: FfiAabb3D) {
     acacia_ffi_abi::guard(|| {
         TREES.with_mut(tree, |tree| {
             if validate_aabb(new_aabb) {
@@ -157,9 +161,9 @@ pub extern "C" fn acacia_collections_bvh_tree_update(tree: u64, handle: FfiBvhHa
 /// Remove all elements from the BVH. No-op when `tree` is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_bvh_tree_clear(tree: u64) {
+pub extern "C" fn acacia_collections_bvh_tree3d_clear(tree: u64) {
     acacia_ffi_abi::guard(|| {
-        TREES.with_mut(tree, BvhTree::clear);
+        TREES.with_mut(tree, BvhTree3D::clear);
     })
 }
 
@@ -167,9 +171,9 @@ pub extern "C" fn acacia_collections_bvh_tree_clear(tree: u64) {
 /// not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_bvh_tree_rebuild(tree: u64) {
+pub extern "C" fn acacia_collections_bvh_tree3d_rebuild(tree: u64) {
     acacia_ffi_abi::guard(|| {
-        TREES.with_mut(tree, BvhTree::rebuild);
+        TREES.with_mut(tree, BvhTree3D::rebuild);
     })
 }
 
@@ -184,7 +188,7 @@ pub extern "C" fn acacia_collections_bvh_tree_rebuild(tree: u64) {
 /// `out_buf` is null or points to `buf_len` writable `u64` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_bvh_tree_query_aabb(
+pub unsafe extern "C" fn acacia_collections_bvh_tree3d_query_aabb(
     tree: u64,
     query: FfiAabb3D,
     out_buf: *mut u64,
@@ -224,7 +228,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_query_aabb(
 /// `out_buf` is null or points to `buf_len` writable `FfiRayHit` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_bvh_tree_raycast(
+pub unsafe extern "C" fn acacia_collections_bvh_tree3d_raycast(
     tree: u64,
     origin: Vec3,
     direction: Vec3,

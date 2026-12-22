@@ -840,10 +840,10 @@ const _: () = {
     assert!(std::mem::size_of::<FfiBvhHandle>() == 8);
     assert!(std::mem::offset_of!(FfiBvhHandle, index) == 0);
     assert!(std::mem::offset_of!(FfiBvhHandle, generation) == 4);
-    assert!(std::mem::size_of::<FfiNearestResult>() == 24);
-    assert!(std::mem::offset_of!(FfiNearestResult, value) == 0);
-    assert!(std::mem::offset_of!(FfiNearestResult, position) == 8);
-    assert!(std::mem::offset_of!(FfiNearestResult, distance_sq) == 20);
+    assert!(std::mem::size_of::<FfiNearestResult3D>() == 24);
+    assert!(std::mem::offset_of!(FfiNearestResult3D, value) == 0);
+    assert!(std::mem::offset_of!(FfiNearestResult3D, position) == 8);
+    assert!(std::mem::offset_of!(FfiNearestResult3D, distance_sq) == 20);
     assert!(std::mem::size_of::<FfiRayHit>() == 16);
     assert!(std::mem::offset_of!(FfiRayHit, value) == 0);
     assert!(std::mem::offset_of!(FfiRayHit, distance) == 8);

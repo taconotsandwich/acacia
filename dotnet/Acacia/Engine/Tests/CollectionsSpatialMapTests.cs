@@ -8,7 +8,7 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Wrapper-level tests for <see cref="SpatialMap{T}"/>. End-to-end FFI behavior is exercised
+/// Wrapper-level tests for <see cref="SpatialMap3D{T}"/>. End-to-end FFI behavior is exercised
 /// by the cross-crate Phase 9 integration suite. Tests here cover layout, marshaling, argument
 /// validation, and dispose semantics that do not require the native library to be loaded.
 /// </summary>
@@ -135,9 +135,9 @@ public class CollectionsSpatialMapTests
     public void Constructor_NegativeArguments_Throw()
     {
         Aabb3D b = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxLeafElements: -1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxLeafElements: 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxDepth: -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap3D<long>(b, maxLeafElements: -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap3D<long>(b, maxLeafElements: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap3D<long>(b, maxDepth: -1));
     }
 
     [Fact]
@@ -145,13 +145,13 @@ public class CollectionsSpatialMapTests
     {
         Aabb3D b = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
         // Vector3 is 12 bytes, exceeding the 8-byte u64 budget.
-        Assert.Throws<InvalidOperationException>(() => new SpatialMap<Vector3>(b));
+        Assert.Throws<InvalidOperationException>(() => new SpatialMap3D<Vector3>(b));
     }
 
     [Fact]
     public void QuerySphere_RejectsInvalidInputsBeforeNativeCall()
     {
-        var map = SpatialMap<int>.WrapBorrowed(123UL);
+        var map = SpatialMap3D<int>.WrapBorrowed(123UL);
         int[] results = new int[1];
 
         Assert.Throws<ArgumentOutOfRangeException>(() => map.QuerySphere(new Vector3(float.NaN, 0f, 0f), 1f, results));
@@ -181,7 +181,7 @@ public class CollectionsSpatialMapTests
         if (!CollectionsFfiAvailability.SpatialMapIsAvailable)
             return;
 
-        var map = new SpatialMap<long>(Aabb3D.FromMinMax(new Vector3(-10f), new Vector3(10f)));
+        var map = new SpatialMap3D<long>(Aabb3D.FromMinMax(new Vector3(-10f), new Vector3(10f)));
         try
         {
             var unit = new Vector3(0.5f);

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Acacia.Engine.Collections;
 
 /// <summary>
-/// A stable, generational handle to an element in a <see cref="SpatialMap{T}"/>.
+/// A stable, generational handle to an element in a <see cref="SpatialMap3D{T}"/>.
 /// Layout-compatible with the native <c>FfiSpatialHandle</c> struct.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]

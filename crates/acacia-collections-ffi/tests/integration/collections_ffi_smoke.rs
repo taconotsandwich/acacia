@@ -6,17 +6,17 @@
 
 use acacia_collections_ffi::ffi_types::FfiAabb3D;
 use acacia_collections_ffi::ffi_types::FfiBvhHandle;
-use acacia_collections_ffi::ffi_types::FfiNearestResult;
+use acacia_collections_ffi::ffi_types::FfiNearestResult3D;
 use acacia_collections_ffi::ffi_types::FfiRayHit;
 use acacia_collections_ffi::ffi_types::FfiSpatialHandle;
 use acacia_collections_ffi::{
-    acacia_collections_bvh_tree_build, acacia_collections_bvh_tree_dispose, acacia_collections_bvh_tree_insert,
-    acacia_collections_bvh_tree_len, acacia_collections_bvh_tree_query_aabb, acacia_collections_bvh_tree_raycast,
-    acacia_collections_kd_tree_build, acacia_collections_kd_tree_dispose, acacia_collections_kd_tree_k_nearest,
-    acacia_collections_kd_tree_len, acacia_collections_kd_tree_nearest, acacia_collections_spatial_map_dispose,
-    acacia_collections_spatial_map_insert, acacia_collections_spatial_map_len, acacia_collections_spatial_map_new,
-    acacia_collections_spatial_map_query_aabb, acacia_collections_spatial_map_query_sphere,
-    acacia_collections_spatial_map_remove,
+    acacia_collections_bvh_tree3d_build, acacia_collections_bvh_tree3d_dispose, acacia_collections_bvh_tree3d_insert,
+    acacia_collections_bvh_tree3d_len, acacia_collections_bvh_tree3d_query_aabb, acacia_collections_bvh_tree3d_raycast,
+    acacia_collections_kd_tree3d_build, acacia_collections_kd_tree3d_dispose, acacia_collections_kd_tree3d_k_nearest,
+    acacia_collections_kd_tree3d_len, acacia_collections_kd_tree3d_nearest, acacia_collections_spatial_map3d_dispose,
+    acacia_collections_spatial_map3d_insert, acacia_collections_spatial_map3d_len,
+    acacia_collections_spatial_map3d_new, acacia_collections_spatial_map3d_query_aabb,
+    acacia_collections_spatial_map3d_query_sphere, acacia_collections_spatial_map3d_remove,
 };
 use acacia_ffi_abi::Out;
 use glam::Vec3;
@@ -45,15 +45,15 @@ fn blank_spatial_handle() -> FfiSpatialHandle {
     }
 }
 
-fn blank_nearest() -> FfiNearestResult {
-    FfiNearestResult {
+fn blank_nearest() -> FfiNearestResult3D {
+    FfiNearestResult3D {
         value: 0,
         position: Vec3::NAN,
         distance_sq: f32::NAN,
     }
 }
 
-// ----- SpatialMap ----------------------------------------------------------
+// ----- SpatialMap3D ----------------------------------------------------------
 
 #[test]
 fn spatial_map_insert_query_remove_round_trip() {
@@ -61,7 +61,7 @@ fn spatial_map_insert_query_remove_round_trip() {
     // SAFETY: `map` is a live handle from `spatial_map_new`, disposed once at
     // the end; every buffer is a live local of the stated length.
     unsafe {
-        let map = acacia_collections_spatial_map_new(world_bounds(), 8, 4);
+        let map = acacia_collections_spatial_map3d_new(world_bounds(), 8, 4);
         assert_ne!(map, 0);
 
         // Insert three elements clustered around the origin.
@@ -73,15 +73,15 @@ fn spatial_map_insert_query_remove_round_trip() {
         let mut handles = Vec::new();
         for (aabb, value) in inputs {
             let mut handle = blank_spatial_handle();
-            let ok = acacia_collections_spatial_map_insert(map, aabb, value, Out::from(&mut handle));
+            let ok = acacia_collections_spatial_map3d_insert(map, aabb, value, Out::from(&mut handle));
             assert!(ok, "insert should succeed");
             handles.push(handle);
         }
-        assert_eq!(acacia_collections_spatial_map_len(map), 3);
+        assert_eq!(acacia_collections_spatial_map3d_len(map), 3);
 
         // AABB query around the origin should find values 100 and 200, not 300.
         let mut buf = [0u64; 8];
-        let n = acacia_collections_spatial_map_query_aabb(
+        let n = acacia_collections_spatial_map3d_query_aabb(
             map,
             ffi_aabb(Vec3::splat(-2.0), Vec3::splat(2.0)),
             buf.as_mut_ptr(),
@@ -92,7 +92,7 @@ fn spatial_map_insert_query_remove_round_trip() {
 
         // Sphere query at (50,50,50) radius 2 should find only 300.
         let mut sphere_buf = [0u64; 8];
-        let n_sphere = acacia_collections_spatial_map_query_sphere(
+        let n_sphere = acacia_collections_spatial_map3d_query_sphere(
             map,
             Vec3::new(50.0, 50.0, 50.0),
             2.0,
@@ -104,16 +104,16 @@ fn spatial_map_insert_query_remove_round_trip() {
 
         // Remove the middle element via FFI and verify the count drops.
         let mut removed = 0_u64;
-        let removed_ok = acacia_collections_spatial_map_remove(map, handles[1], Out::from(&mut removed));
+        let removed_ok = acacia_collections_spatial_map3d_remove(map, handles[1], Out::from(&mut removed));
         assert!(removed_ok);
         assert_eq!(removed, 200);
-        assert_eq!(acacia_collections_spatial_map_len(map), 2);
+        assert_eq!(acacia_collections_spatial_map3d_len(map), 2);
 
         // Second remove with the same handle must report failure (stale).
-        let stale_ok = acacia_collections_spatial_map_remove(map, handles[1], Out::from(&mut removed));
+        let stale_ok = acacia_collections_spatial_map3d_remove(map, handles[1], Out::from(&mut removed));
         assert!(!stale_ok);
 
-        acacia_collections_spatial_map_dispose(map);
+        acacia_collections_spatial_map3d_dispose(map);
     }
 }
 
@@ -123,11 +123,11 @@ fn spatial_map_query_truncates_to_buffer_capacity() {
     // SAFETY: `map` is a live handle from `spatial_map_new`, disposed once at
     // the end; `buf` is a live local of the stated length.
     unsafe {
-        let map = acacia_collections_spatial_map_new(world_bounds(), 4, 3);
+        let map = acacia_collections_spatial_map3d_new(world_bounds(), 4, 3);
         for i in 0..6u64 {
             let mut handle = blank_spatial_handle();
             let aabb = unit_aabb_at(Vec3::new(i as f32 * 0.25, 0.0, 0.0));
-            assert!(acacia_collections_spatial_map_insert(
+            assert!(acacia_collections_spatial_map3d_insert(
                 map,
                 aabb,
                 i,
@@ -137,13 +137,13 @@ fn spatial_map_query_truncates_to_buffer_capacity() {
         // Buffer can only hold 3 results; the query should write at most 3.
         let mut buf = [0u64; 3];
         let big_query = ffi_aabb(Vec3::splat(-100.0), Vec3::splat(100.0));
-        let n = acacia_collections_spatial_map_query_aabb(map, big_query, buf.as_mut_ptr(), buf.len() as i32);
+        let n = acacia_collections_spatial_map3d_query_aabb(map, big_query, buf.as_mut_ptr(), buf.len() as i32);
         assert_eq!(n, 3);
-        acacia_collections_spatial_map_dispose(map);
+        acacia_collections_spatial_map3d_dispose(map);
     }
 }
 
-// ----- KdTree --------------------------------------------------------------
+// ----- KdTree3D --------------------------------------------------------------
 
 #[test]
 fn kd_tree_build_nearest_k_nearest_round_trip() {
@@ -161,13 +161,13 @@ fn kd_tree_build_nearest_k_nearest_round_trip() {
     // the end; the input and output buffers are live locals of the stated
     // lengths.
     unsafe {
-        let tree = acacia_collections_kd_tree_build(points.as_ptr(), values.as_ptr(), points.len() as i32);
+        let tree = acacia_collections_kd_tree3d_build(points.as_ptr(), values.as_ptr(), points.len() as i32);
         assert_ne!(tree, 0);
-        assert_eq!(acacia_collections_kd_tree_len(tree), 5);
+        assert_eq!(acacia_collections_kd_tree3d_len(tree), 5);
 
         // Nearest to (0.1, 0.0, 0.0) should be value 10 (the origin).
         let mut single = blank_nearest();
-        let ok = acacia_collections_kd_tree_nearest(tree, Vec3::new(0.1, 0.0, 0.0), Out::from(&mut single));
+        let ok = acacia_collections_kd_tree3d_nearest(tree, Vec3::new(0.1, 0.0, 0.0), Out::from(&mut single));
         assert!(ok);
         assert_eq!(single.value, 10);
         assert_eq!(single.position, Vec3::ZERO);
@@ -175,20 +175,20 @@ fn kd_tree_build_nearest_k_nearest_round_trip() {
 
         // K-nearest with k=3 from the origin should return values 10, 20, 30
         // or 40 in some order with 10 first (it's exactly at origin).
-        let mut knear_buf = [FfiNearestResult {
+        let mut knear_buf = [FfiNearestResult3D {
             value: 0,
             position: Vec3::ZERO,
             distance_sq: 0.0,
         }; 4];
         let count =
-            acacia_collections_kd_tree_k_nearest(tree, Vec3::ZERO, 3, knear_buf.as_mut_ptr(), knear_buf.len() as i32);
+            acacia_collections_kd_tree3d_k_nearest(tree, Vec3::ZERO, 3, knear_buf.as_mut_ptr(), knear_buf.len() as i32);
         assert_eq!(count, 3);
         assert_eq!(knear_buf[0].value, 10);
         // Distances are non-decreasing.
         assert!(knear_buf[0].distance_sq <= knear_buf[1].distance_sq);
         assert!(knear_buf[1].distance_sq <= knear_buf[2].distance_sq);
 
-        acacia_collections_kd_tree_dispose(tree);
+        acacia_collections_kd_tree3d_dispose(tree);
     }
 }
 
@@ -197,16 +197,16 @@ fn kd_tree_nearest_on_empty_returns_false() {
     acacia_collections_ffi::register();
     // SAFETY: `tree` is a live handle from `kd_tree_build`, disposed once.
     unsafe {
-        let tree = acacia_collections_kd_tree_build(std::ptr::null(), std::ptr::null(), 0);
+        let tree = acacia_collections_kd_tree3d_build(std::ptr::null(), std::ptr::null(), 0);
         assert_ne!(tree, 0);
         let mut single = blank_nearest();
-        let ok = acacia_collections_kd_tree_nearest(tree, Vec3::ZERO, Out::from(&mut single));
+        let ok = acacia_collections_kd_tree3d_nearest(tree, Vec3::ZERO, Out::from(&mut single));
         assert!(!ok);
-        acacia_collections_kd_tree_dispose(tree);
+        acacia_collections_kd_tree3d_dispose(tree);
     }
 }
 
-// ----- BvhTree -------------------------------------------------------------
+// ----- BvhTree3D -------------------------------------------------------------
 
 #[test]
 fn bvh_tree_build_insert_query_raycast_round_trip() {
@@ -222,27 +222,27 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
     // the end; the input and output buffers are live locals of the stated
     // lengths.
     unsafe {
-        let tree = acacia_collections_bvh_tree_build(aabbs.as_ptr(), values.as_ptr(), aabbs.len() as i32);
+        let tree = acacia_collections_bvh_tree3d_build(aabbs.as_ptr(), values.as_ptr(), aabbs.len() as i32);
         assert_ne!(tree, 0);
-        assert_eq!(acacia_collections_bvh_tree_len(tree), 2);
+        assert_eq!(acacia_collections_bvh_tree3d_len(tree), 2);
 
         // Insert a third box.
         let mut handle = FfiBvhHandle {
             index: 0,
             generation: 0,
         };
-        let inserted = acacia_collections_bvh_tree_insert(
+        let inserted = acacia_collections_bvh_tree3d_insert(
             tree,
             ffi_aabb(Vec3::new(9.0, -1.0, 0.0), Vec3::new(11.0, 1.0, 1.0)),
             3,
             Out::from(&mut handle),
         );
         assert!(inserted);
-        assert_eq!(acacia_collections_bvh_tree_len(tree), 3);
+        assert_eq!(acacia_collections_bvh_tree3d_len(tree), 3);
 
         // AABB query covering the second box only.
         let mut buf = [0u64; 8];
-        let n = acacia_collections_bvh_tree_query_aabb(
+        let n = acacia_collections_bvh_tree3d_query_aabb(
             tree,
             ffi_aabb(Vec3::new(4.5, -0.5, 0.25), Vec3::new(5.5, 0.5, 0.75)),
             buf.as_mut_ptr(),
@@ -257,7 +257,7 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
             value: 0,
             distance: 0.0,
         }; 8];
-        let nhits = acacia_collections_bvh_tree_raycast(
+        let nhits = acacia_collections_bvh_tree3d_raycast(
             tree,
             Vec3::new(-5.0, 0.0, 0.5),
             Vec3::new(1.0, 0.0, 0.0),
@@ -273,16 +273,16 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
             assert!(w[0].distance <= w[1].distance);
         }
 
-        acacia_collections_bvh_tree_dispose(tree);
+        acacia_collections_bvh_tree3d_dispose(tree);
     }
 }
 
 #[test]
 fn a_second_dispose_is_a_no_op() {
     acacia_collections_ffi::register();
-    let map = acacia_collections_spatial_map_new(world_bounds(), 4, 3);
-    acacia_collections_spatial_map_dispose(map);
-    acacia_collections_spatial_map_dispose(map);
-    acacia_collections_spatial_map_dispose(0);
-    assert_eq!(acacia_collections_spatial_map_len(map), 0);
+    let map = acacia_collections_spatial_map3d_new(world_bounds(), 4, 3);
+    acacia_collections_spatial_map3d_dispose(map);
+    acacia_collections_spatial_map3d_dispose(map);
+    acacia_collections_spatial_map3d_dispose(0);
+    assert_eq!(acacia_collections_spatial_map3d_len(map), 0);
 }

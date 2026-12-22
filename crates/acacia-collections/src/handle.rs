@@ -1,4 +1,4 @@
-/// A stable handle to an element in a `SpatialMap`.
+/// A stable handle to an element in a `SpatialMap3D`.
 ///
 /// Handles are generational: when an element is removed and its slot is later
 /// reused, the slot's generation is bumped. A lookup with a stale handle
@@ -34,7 +34,7 @@ impl SpatialHandle {
     }
 }
 
-/// A stable handle to an element in a `BvhTree`.
+/// A stable handle to an element in a `BvhTree3D`.
 ///
 /// Distinct from `SpatialHandle` so the type system prevents using a handle
 /// from one container with another. Generational semantics match

@@ -29,7 +29,7 @@ use octree::Octree;
 
 /// Configuration governing octree subdivision.
 #[derive(Clone, Copy, Debug)]
-pub struct SpatialMapConfig {
+pub struct SpatialMapConfig3D {
     /// World-space bounds of the root octant. Elements outside these bounds
     /// are stored at the root (not rejected, just not spatially pruned).
     pub bounds: Aabb3D,
@@ -40,7 +40,7 @@ pub struct SpatialMapConfig {
     pub max_depth: u32,
 }
 
-impl Default for SpatialMapConfig {
+impl Default for SpatialMapConfig3D {
     fn default() -> Self {
         Self {
             bounds: Aabb3D::from_min_max(Vec3::splat(-1024.0), Vec3::splat(1024.0)),
@@ -59,20 +59,20 @@ impl Default for SpatialMapConfig {
 ///
 /// `rebuild` invalidates all outstanding handles by clearing and re-inserting
 /// every element.
-pub struct SpatialMap<T> {
+pub struct SpatialMap3D<T> {
     inner: Octree<T>,
 }
 
-impl<T: Clone> SpatialMap<T> {
+impl<T: Clone> SpatialMap3D<T> {
     /// Create an empty spatial map with the given configuration.
-    pub fn new(config: SpatialMapConfig) -> Self {
+    pub fn new(config: SpatialMapConfig3D) -> Self {
         Self {
             inner: Octree::new(config),
         }
     }
 
     /// Create a spatial map and bulk-insert all elements.
-    pub fn from_iter(config: SpatialMapConfig, elements: impl IntoIterator<Item = (Aabb3D, T)>) -> Self {
+    pub fn from_iter(config: SpatialMapConfig3D, elements: impl IntoIterator<Item = (Aabb3D, T)>) -> Self {
         let mut map = Self::new(config);
         for (aabb, value) in elements {
             map.insert(aabb, value);

@@ -15,40 +15,40 @@ internal static class CollectionsFfiAvailability
     public static bool SpatialMapIsAvailable =>
         NativeFfiFixture.IsAvailable(
             "collections.spatial-map",
-            "acacia_collections_spatial_map_new",
-            "acacia_collections_spatial_map_insert",
-            "acacia_collections_spatial_map_remove",
-            "acacia_collections_spatial_map_update",
-            "acacia_collections_spatial_map_query_aabb",
-            "acacia_collections_spatial_map_query_sphere",
-            "acacia_collections_spatial_map_rebuild",
-            "acacia_collections_spatial_map_clear",
-            "acacia_collections_spatial_map_len",
-            "acacia_collections_spatial_map_dispose"
+            "acacia_collections_spatial_map3d_new",
+            "acacia_collections_spatial_map3d_insert",
+            "acacia_collections_spatial_map3d_remove",
+            "acacia_collections_spatial_map3d_update",
+            "acacia_collections_spatial_map3d_query_aabb",
+            "acacia_collections_spatial_map3d_query_sphere",
+            "acacia_collections_spatial_map3d_rebuild",
+            "acacia_collections_spatial_map3d_clear",
+            "acacia_collections_spatial_map3d_len",
+            "acacia_collections_spatial_map3d_dispose"
         );
 
     public static bool KdTreeIsAvailable =>
         NativeFfiFixture.IsAvailable(
             "collections.kd-tree",
-            "acacia_collections_kd_tree_build",
-            "acacia_collections_kd_tree_nearest",
-            "acacia_collections_kd_tree_k_nearest",
-            "acacia_collections_kd_tree_within_radius",
-            "acacia_collections_kd_tree_len",
-            "acacia_collections_kd_tree_dispose"
+            "acacia_collections_kd_tree3d_build",
+            "acacia_collections_kd_tree3d_nearest",
+            "acacia_collections_kd_tree3d_k_nearest",
+            "acacia_collections_kd_tree3d_within_radius",
+            "acacia_collections_kd_tree3d_len",
+            "acacia_collections_kd_tree3d_dispose"
         );
 
     public static bool BvhTreeIsAvailable =>
         NativeFfiFixture.IsAvailable(
             "collections.bvh-tree",
-            "acacia_collections_bvh_tree_build",
-            "acacia_collections_bvh_tree_insert",
-            "acacia_collections_bvh_tree_remove",
-            "acacia_collections_bvh_tree_query_aabb",
-            "acacia_collections_bvh_tree_raycast",
-            "acacia_collections_bvh_tree_rebuild",
-            "acacia_collections_bvh_tree_clear",
-            "acacia_collections_bvh_tree_len",
-            "acacia_collections_bvh_tree_dispose"
+            "acacia_collections_bvh_tree3d_build",
+            "acacia_collections_bvh_tree3d_insert",
+            "acacia_collections_bvh_tree3d_remove",
+            "acacia_collections_bvh_tree3d_query_aabb",
+            "acacia_collections_bvh_tree3d_raycast",
+            "acacia_collections_bvh_tree3d_rebuild",
+            "acacia_collections_bvh_tree3d_clear",
+            "acacia_collections_bvh_tree3d_len",
+            "acacia_collections_bvh_tree3d_dispose"
         );
 }

@@ -1672,57 +1672,57 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_world_collision_distance();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_bvh_tree_build();
+        fn acacia_collections_bvh_tree3d_build();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_bvh_tree_clear();
+        fn acacia_collections_bvh_tree3d_clear();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_bvh_tree_dispose();
+        fn acacia_collections_bvh_tree3d_dispose();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_bvh_tree_insert();
+        fn acacia_collections_bvh_tree3d_insert();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_bvh_tree_len();
+        fn acacia_collections_bvh_tree3d_len();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_bvh_tree_query_aabb();
+        fn acacia_collections_bvh_tree3d_query_aabb();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_bvh_tree_raycast();
+        fn acacia_collections_bvh_tree3d_raycast();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_bvh_tree_rebuild();
+        fn acacia_collections_bvh_tree3d_rebuild();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_bvh_tree_remove();
+        fn acacia_collections_bvh_tree3d_remove();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_bvh_tree_update();
+        fn acacia_collections_bvh_tree3d_update();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_kd_tree_build();
+        fn acacia_collections_kd_tree3d_build();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_kd_tree_dispose();
+        fn acacia_collections_kd_tree3d_dispose();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_kd_tree_k_nearest();
+        fn acacia_collections_kd_tree3d_k_nearest();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_kd_tree_len();
+        fn acacia_collections_kd_tree3d_len();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_kd_tree_nearest();
+        fn acacia_collections_kd_tree3d_nearest();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_kd_tree_within_radius();
+        fn acacia_collections_kd_tree3d_within_radius();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_spatial_map_clear();
+        fn acacia_collections_spatial_map3d_clear();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_spatial_map_dispose();
+        fn acacia_collections_spatial_map3d_dispose();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_spatial_map_insert();
+        fn acacia_collections_spatial_map3d_insert();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_spatial_map_len();
+        fn acacia_collections_spatial_map3d_len();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_spatial_map_new();
+        fn acacia_collections_spatial_map3d_new();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_spatial_map_query_aabb();
+        fn acacia_collections_spatial_map3d_query_aabb();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_spatial_map_query_sphere();
+        fn acacia_collections_spatial_map3d_query_sphere();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_spatial_map_rebuild();
+        fn acacia_collections_spatial_map3d_rebuild();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_spatial_map_remove();
+        fn acacia_collections_spatial_map3d_remove();
         #[cfg(feature = "acacia-collections")]
-        fn acacia_collections_spatial_map_update();
+        fn acacia_collections_spatial_map3d_update();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_collider2d_get_type();
         #[cfg(feature = "acacia-physics3d")]
@@ -5847,57 +5847,57 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_world_collision_distance as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_bvh_tree_build as *const () as usize);
+    black_box(acacia_collections_bvh_tree3d_build as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_bvh_tree_clear as *const () as usize);
+    black_box(acacia_collections_bvh_tree3d_clear as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_bvh_tree_dispose as *const () as usize);
+    black_box(acacia_collections_bvh_tree3d_dispose as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_bvh_tree_insert as *const () as usize);
+    black_box(acacia_collections_bvh_tree3d_insert as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_bvh_tree_len as *const () as usize);
+    black_box(acacia_collections_bvh_tree3d_len as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_bvh_tree_query_aabb as *const () as usize);
+    black_box(acacia_collections_bvh_tree3d_query_aabb as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_bvh_tree_raycast as *const () as usize);
+    black_box(acacia_collections_bvh_tree3d_raycast as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_bvh_tree_rebuild as *const () as usize);
+    black_box(acacia_collections_bvh_tree3d_rebuild as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_bvh_tree_remove as *const () as usize);
+    black_box(acacia_collections_bvh_tree3d_remove as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_bvh_tree_update as *const () as usize);
+    black_box(acacia_collections_bvh_tree3d_update as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_kd_tree_build as *const () as usize);
+    black_box(acacia_collections_kd_tree3d_build as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_kd_tree_dispose as *const () as usize);
+    black_box(acacia_collections_kd_tree3d_dispose as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_kd_tree_k_nearest as *const () as usize);
+    black_box(acacia_collections_kd_tree3d_k_nearest as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_kd_tree_len as *const () as usize);
+    black_box(acacia_collections_kd_tree3d_len as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_kd_tree_nearest as *const () as usize);
+    black_box(acacia_collections_kd_tree3d_nearest as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_kd_tree_within_radius as *const () as usize);
+    black_box(acacia_collections_kd_tree3d_within_radius as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_spatial_map_clear as *const () as usize);
+    black_box(acacia_collections_spatial_map3d_clear as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_spatial_map_dispose as *const () as usize);
+    black_box(acacia_collections_spatial_map3d_dispose as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_spatial_map_insert as *const () as usize);
+    black_box(acacia_collections_spatial_map3d_insert as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_spatial_map_len as *const () as usize);
+    black_box(acacia_collections_spatial_map3d_len as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_spatial_map_new as *const () as usize);
+    black_box(acacia_collections_spatial_map3d_new as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_spatial_map_query_aabb as *const () as usize);
+    black_box(acacia_collections_spatial_map3d_query_aabb as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_spatial_map_query_sphere as *const () as usize);
+    black_box(acacia_collections_spatial_map3d_query_sphere as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_spatial_map_rebuild as *const () as usize);
+    black_box(acacia_collections_spatial_map3d_rebuild as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_spatial_map_remove as *const () as usize);
+    black_box(acacia_collections_spatial_map3d_remove as *const () as usize);
     #[cfg(feature = "acacia-collections")]
-    black_box(acacia_collections_spatial_map_update as *const () as usize);
+    black_box(acacia_collections_spatial_map3d_update as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_collider2d_get_type as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]

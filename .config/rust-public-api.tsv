@@ -1988,36 +1988,36 @@ acacia-cloth	Acacia.Engine	field	ClothSkinningCoefficient	collision_sphere_dista
 acacia-cloth	Acacia.Engine	field	ClothSkinningCoefficient	max_distance		script
 acacia-cloth	Acacia.Engine	struct	ClothSkinningCoefficient		pub_fields=max_distance,collision_sphere_distance	script
 acacia-collections	Acacia.Engine	enum	OverflowPolicy			script
-acacia-collections	Acacia.Engine	field	NearestResult	distance_sq		script
-acacia-collections	Acacia.Engine	field	NearestResult	position		script
-acacia-collections	Acacia.Engine	field	NearestResult	value		script
+acacia-collections	Acacia.Engine	field	NearestResult3D	distance_sq		script
+acacia-collections	Acacia.Engine	field	NearestResult3D	position		script
+acacia-collections	Acacia.Engine	field	NearestResult3D	value		script
 acacia-collections	Acacia.Engine	field	RayHit	distance		script
 acacia-collections	Acacia.Engine	field	RayHit	value		script
-acacia-collections	Acacia.Engine	field	SpatialMapConfig	bounds		script
-acacia-collections	Acacia.Engine	field	SpatialMapConfig	max_depth		script
-acacia-collections	Acacia.Engine	field	SpatialMapConfig	max_leaf_elements		script
-acacia-collections	Acacia.Engine	method	BvhTree	build	assoc	script
-acacia-collections	Acacia.Engine	method	BvhTree	clear	self	script
-acacia-collections	Acacia.Engine	method	BvhTree	empty	assoc	script
-acacia-collections	Acacia.Engine	method	BvhTree	insert	self	script
-acacia-collections	Acacia.Engine	method	BvhTree	insert_batch	self	script
-acacia-collections	Acacia.Engine	method	BvhTree	is_empty	self	script
-acacia-collections	Acacia.Engine	method	BvhTree	len	self	script
-acacia-collections	Acacia.Engine	method	BvhTree	query_aabb	self	script
-acacia-collections	Acacia.Engine	method	BvhTree	query_aabb_into	self	script
-acacia-collections	Acacia.Engine	method	BvhTree	query_sphere	self	script
-acacia-collections	Acacia.Engine	method	BvhTree	raycast	self	script
-acacia-collections	Acacia.Engine	method	BvhTree	rebuild	self	script
-acacia-collections	Acacia.Engine	method	BvhTree	remove	self|fallible	script
-acacia-collections	Acacia.Engine	method	BvhTree	update	self	script
-acacia-collections	Acacia.Engine	method	KdTree	build	assoc	script
-acacia-collections	Acacia.Engine	method	KdTree	empty	assoc	script
-acacia-collections	Acacia.Engine	method	KdTree	is_empty	self	script
-acacia-collections	Acacia.Engine	method	KdTree	k_nearest	self	script
-acacia-collections	Acacia.Engine	method	KdTree	len	self	script
-acacia-collections	Acacia.Engine	method	KdTree	nearest	self|fallible	script
-acacia-collections	Acacia.Engine	method	KdTree	within_radius	self	script
-acacia-collections	Acacia.Engine	method	KdTree	within_radius_into	self	script
+acacia-collections	Acacia.Engine	field	SpatialMapConfig3D	bounds		script
+acacia-collections	Acacia.Engine	field	SpatialMapConfig3D	max_depth		script
+acacia-collections	Acacia.Engine	field	SpatialMapConfig3D	max_leaf_elements		script
+acacia-collections	Acacia.Engine	method	BvhTree3D	build	assoc	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	clear	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	empty	assoc	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	insert	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	insert_batch	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	is_empty	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	len	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	query_aabb	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	query_aabb_into	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	query_sphere	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	raycast	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	rebuild	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	remove	self|fallible	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	update	self	script
+acacia-collections	Acacia.Engine	method	KdTree3D	build	assoc	script
+acacia-collections	Acacia.Engine	method	KdTree3D	empty	assoc	script
+acacia-collections	Acacia.Engine	method	KdTree3D	is_empty	self	script
+acacia-collections	Acacia.Engine	method	KdTree3D	k_nearest	self	script
+acacia-collections	Acacia.Engine	method	KdTree3D	len	self	script
+acacia-collections	Acacia.Engine	method	KdTree3D	nearest	self|fallible	script
+acacia-collections	Acacia.Engine	method	KdTree3D	within_radius	self	script
+acacia-collections	Acacia.Engine	method	KdTree3D	within_radius_into	self	script
 acacia-collections	Acacia.Engine	method	RingBuffer	back	self|fallible	script
 acacia-collections	Acacia.Engine	method	RingBuffer	capacity	self	script
 acacia-collections	Acacia.Engine	method	RingBuffer	clear	self	script
@@ -2028,30 +2028,30 @@ acacia-collections	Acacia.Engine	method	RingBuffer	len	self	script
 acacia-collections	Acacia.Engine	method	RingBuffer	new	assoc	script
 acacia-collections	Acacia.Engine	method	RingBuffer	pop	self|fallible	script
 acacia-collections	Acacia.Engine	method	RingBuffer	push	self|fallible	script
-acacia-collections	Acacia.Engine	method	SpatialMap	clear	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	from_iter	assoc	script
-acacia-collections	Acacia.Engine	method	SpatialMap	insert	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	insert_batch	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	is_empty	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	len	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	new	assoc	script
-acacia-collections	Acacia.Engine	method	SpatialMap	query_aabb	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	query_aabb_into	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	query_frustum	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	query_sphere	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	query_sphere_into	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	rebuild	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	remove	self|fallible	script
-acacia-collections	Acacia.Engine	method	SpatialMap	update	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	clear	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	from_iter	assoc	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	insert	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	insert_batch	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	is_empty	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	len	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	new	assoc	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	query_aabb	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	query_aabb_into	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	query_frustum	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	query_sphere	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	query_sphere_into	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	rebuild	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	remove	self|fallible	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	update	self	script
 acacia-collections	Acacia.Engine	struct	BvhHandle			script
-acacia-collections	Acacia.Engine	struct	BvhTree			script
-acacia-collections	Acacia.Engine	struct	KdTree			script
-acacia-collections	Acacia.Engine	struct	NearestResult		pub_fields=value,position,distance_sq	script
+acacia-collections	Acacia.Engine	struct	BvhTree3D			script
+acacia-collections	Acacia.Engine	struct	KdTree3D			script
+acacia-collections	Acacia.Engine	struct	NearestResult3D		pub_fields=value,position,distance_sq	script
 acacia-collections	Acacia.Engine	struct	RayHit		pub_fields=value,distance	script
 acacia-collections	Acacia.Engine	struct	RingBuffer			script
 acacia-collections	Acacia.Engine	struct	SpatialHandle			script
-acacia-collections	Acacia.Engine	struct	SpatialMap			script
-acacia-collections	Acacia.Engine	struct	SpatialMapConfig		pub_fields=bounds,max_leaf_elements,max_depth	script
+acacia-collections	Acacia.Engine	struct	SpatialMap3D			script
+acacia-collections	Acacia.Engine	struct	SpatialMapConfig3D		pub_fields=bounds,max_leaf_elements,max_depth	script
 acacia-collections	Acacia.Engine	variant	OverflowPolicy	Error	unit	script
 acacia-collections	Acacia.Engine	variant	OverflowPolicy	OverwriteOldest	unit	script
 acacia-core	Acacia.Engine	const	Aabb3D	EMPTY		script

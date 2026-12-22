@@ -43,24 +43,24 @@ pub(crate) struct Slot<T> {
 /// so games can mutate the tree without juggling parry's internal indices.
 /// Mutating methods rebuild the underlying BVH eagerly; see the module-level
 /// docs for the rationale.
-pub struct BvhTree<T> {
+pub struct BvhTree3D<T> {
     bvh: Bvh,
     slots: Vec<Slot<T>>,
     free_slots: Vec<u32>,
     live: usize,
     /// Maps the compact leaf key handed to parry during the last rebuild back to
     /// the stable slot index. Index `k` (the parry leaf key) holds the slot that
-    /// the `k`-th live element occupies. See [`BvhTree::rebuild_bvh`].
+    /// the `k`-th live element occupies. See [`BvhTree3D::rebuild_bvh`].
     leaf_to_slot: Vec<u32>,
 }
 
-impl<T: Clone> Default for BvhTree<T> {
+impl<T: Clone> Default for BvhTree3D<T> {
     fn default() -> Self {
         Self::empty()
     }
 }
 
-impl<T: Clone> BvhTree<T> {
+impl<T: Clone> BvhTree3D<T> {
     /// Build a BVH from a set of AABB-tagged elements.
     pub fn build(elements: impl IntoIterator<Item = (Aabb3D, T)>) -> Self {
         let mut tree = Self::empty();
