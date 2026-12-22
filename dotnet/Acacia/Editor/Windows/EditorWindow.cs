@@ -72,8 +72,7 @@ public abstract class EditorWindow
 
     internal void AssetOpened(string assetId, string path) => OnAssetOpened(assetId, path);
 
-    public void Repaint() =>
-        EditorApi.Invoke(Routes.EDITOR_WINDOW_WINDOWS_REPAINT, EditorApi.Arg("window", this));
+    public void Repaint() => EditorApi.Invoke(Routes.EDITOR_WINDOW_WINDOWS_REPAINT, EditorApi.Arg("window", this));
 
     public void Close() => EditorApi.Invoke(Routes.EDITOR_WINDOW_WINDOWS_CLOSE, EditorApi.Arg("window", this));
 

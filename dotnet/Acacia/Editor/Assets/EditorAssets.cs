@@ -33,10 +33,7 @@ public static class EditorAssets
         EditorApi.Invoke<AssetPreview>(Routes.EDITOR_SESSION_ASSETS_GET_PREVIEW, EditorApi.Arg("id", id));
 
     public static AssetDependencyInfo GetDependencies(AssetId id) =>
-        EditorApi.Invoke<AssetDependencyInfo>(
-            Routes.EDITOR_SESSION_ASSETS_GET_DEPENDENCIES,
-            EditorApi.Arg("id", id)
-        );
+        EditorApi.Invoke<AssetDependencyInfo>(Routes.EDITOR_SESSION_ASSETS_GET_DEPENDENCIES, EditorApi.Arg("id", id));
 
     /// <summary>
     /// Start importing one project asset. Read its id with
@@ -50,10 +47,7 @@ public static class EditorAssets
         );
 
     public static AssetRefreshResult Refresh(AssetRefreshOptions options) =>
-        EditorApi.Invoke<AssetRefreshResult>(
-            Routes.EDITOR_SESSION_ASSETS_REFRESH,
-            EditorApi.Arg("options", options)
-        );
+        EditorApi.Invoke<AssetRefreshResult>(Routes.EDITOR_SESSION_ASSETS_REFRESH, EditorApi.Arg("options", options));
 
     /// <summary>
     /// Start importing an asset's source file again, even where its cached

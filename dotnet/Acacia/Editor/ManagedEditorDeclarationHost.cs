@@ -82,17 +82,11 @@ internal sealed partial class ManagedEditorDeclarationHost
                     SearchCommands(RequiredString(request, "query"))
                 ),
                 Routes.EDITOR_WINDOW_COMMANDS_REGISTER_MENU_ITEM => RegisterMenuItem(request),
-                Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS => EditorHostResponse.Success(
-                    MenuItems()
-                ),
+                Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS => EditorHostResponse.Success(MenuItems()),
                 Routes.EDITOR_WINDOW_COMMANDS_REGISTER_SHORTCUT => RegisterShortcut(request),
-                Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS => EditorHostResponse.Success(
-                    Shortcuts()
-                ),
+                Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS => EditorHostResponse.Success(Shortcuts()),
                 Routes.EDITOR_WINDOW_CREATE_MENU_REGISTER => RegisterCreateEntry(request),
-                Routes.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES => EditorHostResponse.Success(
-                    CreateEntries()
-                ),
+                Routes.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES => EditorHostResponse.Success(CreateEntries()),
                 Routes.EDITOR_WINDOW_TOOLS_REGISTER => RegisterTool(request),
                 Routes.EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS => EditorHostResponse.Success(Tools()),
                 Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_REGISTER => RegisterAssetAction(request),

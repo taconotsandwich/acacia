@@ -23,10 +23,7 @@ public static class EditorProfiler
             : EditorApi.Invoke<ProfilerSnapshot>(Routes.EDITOR_SESSION_PROFILER_GET_SNAPSHOT);
 
     public static ProfilerFrame GetFrame(ulong frameId) =>
-        EditorApi.Invoke<ProfilerFrame>(
-            Routes.EDITOR_SESSION_PROFILER_GET_FRAME,
-            EditorApi.Arg("frameId", frameId)
-        );
+        EditorApi.Invoke<ProfilerFrame>(Routes.EDITOR_SESSION_PROFILER_GET_FRAME, EditorApi.Arg("frameId", frameId));
 
     public static IReadOnlyList<ProfilerFrame> GetFrames(ProfilerFrameRange range) =>
         EditorApi.Invoke<IReadOnlyList<ProfilerFrame>>(
@@ -41,8 +38,5 @@ public static class EditorProfiler
     public static void Resume() => EditorApi.Invoke(Routes.EDITOR_SESSION_PROFILER_RESUME);
 
     public static string ExportChromeTrace(ProfilerFrameRange range) =>
-        EditorApi.Invoke<string>(
-            Routes.EDITOR_SESSION_PROFILER_EXPORT_CHROME_TRACE,
-            EditorApi.Arg("range", range)
-        );
+        EditorApi.Invoke<string>(Routes.EDITOR_SESSION_PROFILER_EXPORT_CHROME_TRACE, EditorApi.Arg("range", range));
 }

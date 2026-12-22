@@ -16,9 +16,7 @@ public static class EditorCommands
         EditorApi.Invoke(Routes.EDITOR_WINDOW_COMMANDS_EXECUTE, EditorApi.Arg("context", context));
 
     public static IReadOnlyList<CommandDescriptor> GetRegisteredCommands() =>
-        EditorApi.Invoke<IReadOnlyList<CommandDescriptor>>(
-            Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS
-        );
+        EditorApi.Invoke<IReadOnlyList<CommandDescriptor>>(Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS);
 
     public static IReadOnlyList<CommandDescriptor> Search(string query) =>
         EditorApi.Invoke<IReadOnlyList<CommandDescriptor>>(
@@ -27,18 +25,13 @@ public static class EditorCommands
         );
 
     public static void RegisterMenuItem(MenuItemDescriptor descriptor) =>
-        EditorApi.Invoke(
-            Routes.EDITOR_WINDOW_COMMANDS_REGISTER_MENU_ITEM,
-            EditorApi.Arg("descriptor", descriptor)
-        );
+        EditorApi.Invoke(Routes.EDITOR_WINDOW_COMMANDS_REGISTER_MENU_ITEM, EditorApi.Arg("descriptor", descriptor));
 
     public static void RegisterShortcut(ShortcutBinding shortcut) =>
         EditorApi.Invoke(Routes.EDITOR_WINDOW_COMMANDS_REGISTER_SHORTCUT, EditorApi.Arg("shortcut", shortcut));
 
     public static IReadOnlyList<MenuItemDescriptor> GetRegisteredMenuItems() =>
-        EditorApi.Invoke<IReadOnlyList<MenuItemDescriptor>>(
-            Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS
-        );
+        EditorApi.Invoke<IReadOnlyList<MenuItemDescriptor>>(Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS);
 
     public static IReadOnlyList<ShortcutBinding> GetRegisteredShortcuts() =>
         EditorApi.Invoke<IReadOnlyList<ShortcutBinding>>(Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS);
