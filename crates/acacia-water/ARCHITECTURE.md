@@ -91,7 +91,7 @@ Package: `acacia-water`. Zone: runtime.
 ## Dependencies
 
 - Always `acacia-core`, `glam`. `runtime`: `acacia-ecs`, `acacia-app`,
-  `acacia-node`, `acacia-api-desc`, `serde`. `physics-3d`:
+  `acacia-node`, `acacia-api-desc`, `serde`, `thiserror`. `physics-3d`:
   `acacia-physics3d`. `runtime-render`: `acacia-gpu` (`compute`),
   `acacia-rhi`, `acacia-render`, `acacia-material`, `acacia-light3d`,
   `acacia-shader`, `bytemuck`, `tracing`. Build: `acacia-wgsl-minify`.
