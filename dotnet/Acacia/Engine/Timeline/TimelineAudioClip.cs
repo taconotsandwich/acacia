@@ -24,7 +24,7 @@ public sealed class TimelineAudioClip : TimelineClip
     public float FadeOutSeconds { get; set; }
 
     /// <summary>Construct an audio clip with timing and a sound reference.</summary>
-    public TimelineAudioClip(TimelineClipId id, float startTime, float duration, AssetRef<AudioClipAsset> sound)
+    internal TimelineAudioClip(TimelineClipId id, float startTime, float duration, AssetRef<AudioClipAsset> sound)
         : base(id, startTime, duration)
     {
         Sound = sound;

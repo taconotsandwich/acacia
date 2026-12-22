@@ -12,7 +12,7 @@ public sealed class TimelineMarker
     private readonly ReadOnlyDictionary<string, string> _payloadView;
 
     /// <summary>Construct a marker with a stable id, registered type id, time, and payload.</summary>
-    public TimelineMarker(
+    internal TimelineMarker(
         TimelineMarkerId id,
         MarkerTypeId typeId,
         float time,

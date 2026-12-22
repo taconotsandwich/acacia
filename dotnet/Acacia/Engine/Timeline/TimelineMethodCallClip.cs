@@ -13,7 +13,7 @@ public sealed class TimelineMethodCallClip : TimelineClip
     public string MethodName { get; }
 
     /// <summary>Construct a method-call clip at a fire time.</summary>
-    public TimelineMethodCallClip(TimelineClipId id, float startTime, string componentTypeName, string methodName)
+    internal TimelineMethodCallClip(TimelineClipId id, float startTime, string componentTypeName, string methodName)
         : base(id, startTime, 0f)
     {
         ArgumentException.ThrowIfNullOrEmpty(componentTypeName);

@@ -37,7 +37,7 @@ public partial class TimelinePlayer
 
     /// <summary>
     /// Authored timeline asset that <see cref="Start"/> loads and binds, unless code already
-    /// assigned a timeline with <see cref="SetTimeline"/>.
+    /// assigned a timeline with <see cref="SetTimeline(TimelineAsset, TimelineBindingSet)"/>.
     /// </summary>
     public AssetRef<TimelineAsset> TimelineAssetRef
     {

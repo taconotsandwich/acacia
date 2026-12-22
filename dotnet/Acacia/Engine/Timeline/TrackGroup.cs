@@ -11,7 +11,7 @@ public sealed class TrackGroup
     private readonly TimelineTrackId[] _trackIds;
 
     /// <summary>Construct a group with a stable id, display name, and member track ids.</summary>
-    public TrackGroup(TimelineGroupId id, string name, IEnumerable<TimelineTrackId> trackIds)
+    internal TrackGroup(TimelineGroupId id, string name, IEnumerable<TimelineTrackId> trackIds)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(trackIds);

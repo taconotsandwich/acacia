@@ -22,7 +22,7 @@ public sealed class TimelineAnimationOverrideClip : TimelineClip
     public string ParameterName { get; }
 
     /// <summary>Construct an override clip with timing, curve, and the target parameter name.</summary>
-    public TimelineAnimationOverrideClip(
+    internal TimelineAnimationOverrideClip(
         TimelineClipId id,
         float startTime,
         float duration,

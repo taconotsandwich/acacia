@@ -80,6 +80,26 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
     }
 
     [Fact]
+    public void APlayerAndItsBindingsTakeALoadedTimelineAsset()
+    {
+        AssetId id = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.EditorAuthored);
+        var asset = Assert.IsType<TimelineAsset>(DataBridge.GetCached(id));
+        var slot = new TimelineBindingId("Intro");
+        var bindings = new TimelineBindingSet().BindTimeline(slot, asset);
+        var player = TimelineTestPlayers.Create();
+
+        player.SetTimeline(asset, bindings);
+
+        Assert.Same(asset.Timeline, player.Timeline);
+        Assert.True(bindings.TryGetTimeline(slot, out TimelineDefinition bound));
+        Assert.Same(asset.Timeline, bound);
+        Assert.Throws<ArgumentException>(() => player.SetTimeline(new TimelineAsset(), bindings));
+        Assert.Throws<ArgumentException>(() => bindings.BindTimeline(slot, new TimelineAsset()));
+        Assert.Throws<ArgumentNullException>(() => player.SetTimeline((TimelineAsset)null!, bindings));
+        Assert.Throws<ArgumentNullException>(() => bindings.BindTimeline(slot, (TimelineAsset)null!));
+    }
+
+    [Fact]
     public void MissingRequiredAssignment_ReportsDiagnosticAndDoesNotPlay()
     {
         AssetId timelineId = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.FullSchema);
