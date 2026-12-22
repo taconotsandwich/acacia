@@ -4,7 +4,6 @@
 //! bytes does not.
 
 use std::collections::VecDeque;
-use std::fmt;
 use std::hash::{DefaultHasher, Hasher};
 use std::io;
 use std::iter::repeat_n;
@@ -21,46 +20,30 @@ use acacia_audio_codec::stream::decoder::{AudioDecoder, open_bytes};
 use acacia_audio_session_editor::output::{PreviewOutputError, codec_of};
 
 /// Failure when computing, loading, or scheduling waveform peaks.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum WaveformError {
+    #[error("The clip has no channels.")]
     NoChannels,
-    Decode(AudioError),
-    ReadFile { path: PathBuf, source: io::Error },
-    Codec(PreviewOutputError),
-    OpenDecoder { path: PathBuf, source: AudioError },
-    SpawnWorker(io::Error),
+    #[error("{0}")]
+    Decode(#[source] AudioError),
+    #[error("{}: {source}", .path.display())]
+    ReadFile {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{0}")]
+    Codec(#[from] PreviewOutputError),
+    #[error("{}: {source}", .path.display())]
+    OpenDecoder {
+        path: PathBuf,
+        #[source]
+        source: AudioError,
+    },
+    #[error("Could not start on the waveform: {0}")]
+    SpawnWorker(#[source] io::Error),
+    #[error("The waveform stopped unexpectedly.")]
     WorkerStopped,
-}
-
-impl From<PreviewOutputError> for WaveformError {
-    fn from(error: PreviewOutputError) -> Self {
-        Self::Codec(error)
-    }
-}
-
-impl fmt::Display for WaveformError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoChannels => write!(f, "The clip has no channels."),
-            Self::Decode(error) => write!(f, "{error}"),
-            Self::ReadFile { path, source } => write!(f, "{}: {source}", path.display()),
-            Self::Codec(error) => write!(f, "{error}"),
-            Self::OpenDecoder { path, source } => write!(f, "{}: {source}", path.display()),
-            Self::SpawnWorker(error) => write!(f, "Could not start on the waveform: {error}"),
-            Self::WorkerStopped => write!(f, "The waveform stopped unexpectedly."),
-        }
-    }
-}
-
-impl std::error::Error for WaveformError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Decode(error) | Self::OpenDecoder { source: error, .. } => Some(error),
-            Self::ReadFile { source, .. } | Self::SpawnWorker(source) => Some(source),
-            Self::Codec(error) => Some(error),
-            Self::NoChannels | Self::WorkerStopped => None,
-        }
-    }
 }
 
 /// How many frames to decode between looks at whether anyone still wants them.

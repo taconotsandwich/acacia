@@ -5,8 +5,6 @@
 
 mod window;
 
-use std::fmt;
-
 use acacia_audio_source_graph::authoring::{AudioGraphDescriptorKeys, AudioGraphSchema};
 use acacia_editor_rs::{EditorContext, EditorContextError, graph_schema, json};
 use acacia_graph::{GraphDiagnostics, GraphDocument, GraphSchema, GraphSchemaProvider};
@@ -34,39 +32,15 @@ impl GraphSchemaProvider for AudioGraphEditorSchema {
 }
 
 /// Failure when creating an audio graph asset through the editor's graph routes.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum AudioGraphCreateError {
-    EditorContext(EditorContextError),
+    #[error("{0}")]
+    EditorContext(#[from] EditorContextError),
+    #[error("Route '{route}' did not answer with an asset id: {reply}")]
     MissingAssetId {
         route: &'static str,
         reply: serde_json::Value,
     },
-}
-
-impl From<EditorContextError> for AudioGraphCreateError {
-    fn from(error: EditorContextError) -> Self {
-        Self::EditorContext(error)
-    }
-}
-
-impl fmt::Display for AudioGraphCreateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EditorContext(source) => write!(f, "{source}"),
-            Self::MissingAssetId { route, reply } => {
-                write!(f, "Route '{route}' did not answer with an asset id: {reply}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for AudioGraphCreateError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorContext(source) => Some(source),
-            Self::MissingAssetId { .. } => None,
-        }
-    }
 }
 
 /// Create the audio graph `name` under `assets/graphs/`, select it and open it

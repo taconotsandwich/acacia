@@ -4,7 +4,6 @@
 //! the running graph as it is, sounding.
 
 use std::collections::HashMap;
-use std::fmt;
 use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -26,53 +25,22 @@ use acacia_graph::{GraphCompileError, GraphDocument};
 use acacia_audio_session_editor::output::{PreviewOutput, load_clip_into_bank, preview_output};
 
 /// Failure when compiling a graph for audition or starting the audition worker.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum GraphAuditionError {
+    #[error("{}", first_error(.0))]
     Compile(GraphCompileError),
-    InvalidDefinition(GraphError),
-    MissingAsset {
-        key: String,
-    },
+    #[error("{0}")]
+    InvalidDefinition(#[from] GraphError),
+    #[error("The project has no asset {key}.")]
+    MissingAsset { key: String },
+    #[error("{source}")]
     LocateAsset {
         key: String,
+        #[source]
         source: Box<dyn std::error::Error + Send + Sync>,
     },
-    SpawnWorker(io::Error),
-}
-
-impl From<GraphError> for GraphAuditionError {
-    fn from(error: GraphError) -> Self {
-        Self::InvalidDefinition(error)
-    }
-}
-
-impl From<io::Error> for GraphAuditionError {
-    fn from(error: io::Error) -> Self {
-        Self::SpawnWorker(error)
-    }
-}
-
-impl fmt::Display for GraphAuditionError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Compile(failure) => write!(f, "{}", first_error(failure)),
-            Self::InvalidDefinition(error) => write!(f, "{error}"),
-            Self::MissingAsset { key } => write!(f, "The project has no asset {key}."),
-            Self::LocateAsset { source, .. } => write!(f, "{source}"),
-            Self::SpawnWorker(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for GraphAuditionError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidDefinition(error) => Some(error),
-            Self::LocateAsset { source, .. } => Some(source.as_ref()),
-            Self::SpawnWorker(error) => Some(error),
-            Self::Compile(_) | Self::MissingAsset { .. } => None,
-        }
-    }
+    #[error("{0}")]
+    SpawnWorker(#[from] io::Error),
 }
 
 const BANK: &str = "graph-audition";

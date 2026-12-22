@@ -1,4 +1,3 @@
-use std::fmt;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -27,40 +26,12 @@ fn manifest() -> serde_json::Value {
 }
 
 /// Failure while preparing the MIDI close benchmark workload files.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum MidiWorkloadError {
-    IO(io::Error),
-    Json(serde_json::Error),
-}
-
-impl From<io::Error> for MidiWorkloadError {
-    fn from(error: io::Error) -> Self {
-        Self::IO(error)
-    }
-}
-
-impl From<serde_json::Error> for MidiWorkloadError {
-    fn from(error: serde_json::Error) -> Self {
-        Self::Json(error)
-    }
-}
-
-impl fmt::Display for MidiWorkloadError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::IO(error) => write!(f, "{error}"),
-            Self::Json(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for MidiWorkloadError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::IO(error) => Some(error),
-            Self::Json(error) => Some(error),
-        }
-    }
+    #[error("{0}")]
+    IO(#[from] io::Error),
+    #[error("{0}")]
+    Json(#[from] serde_json::Error),
 }
 
 pub fn prepare(destination: &Path) -> Result<(), MidiWorkloadError> {
