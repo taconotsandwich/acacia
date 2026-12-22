@@ -29,6 +29,7 @@ host = [
     "dep:acacia-lightbake",
     "dep:acacia-node",
     "dep:glam",
+    "dep:thiserror",
     "dep:toml",
     "dep:uuid",
 ]
@@ -106,6 +107,7 @@ acacia-world-hydrate = { path = "../acacia-world-hydrate" }
 criterion = { workspace = true, optional = true }
 glam = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 
