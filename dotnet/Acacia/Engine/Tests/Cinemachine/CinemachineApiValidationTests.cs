@@ -1,8 +1,8 @@
-using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Curves;
+using Acacia.Engine.Mathematics;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -107,9 +107,6 @@ public class CinemachineApiValidationTests
             Valid3DVCam(v => v.OutputChannel = (CameraChannel)0).Evaluate()
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => Valid2DVCam(v => v.Zoom = 0f).Evaluate());
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Valid2DVCam(v => v.BackgroundColor = new Vector4(0f, 0f, 0f, 2f)).Evaluate()
-        );
     }
 
     private static VirtualCamera3D Valid3DVCam(Action<VirtualCamera3D> invalidate)
@@ -129,7 +126,7 @@ public class CinemachineApiValidationTests
         var vcam = DetachedScripts.Create<VirtualCamera2D>();
         vcam.OutputChannel = CameraChannel.Default;
         vcam.Zoom = 1f;
-        vcam.BackgroundColor = new Vector4(0f, 0f, 0f, 1f);
+        vcam.BackgroundColor = Color.Black;
         invalidate(vcam);
         return vcam;
     }

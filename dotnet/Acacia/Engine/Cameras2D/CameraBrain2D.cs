@@ -1,6 +1,7 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Curves;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering2D;
 
 namespace Acacia.Engine.Cameras2D;
@@ -134,7 +135,8 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
         {
             Transform2D.SetWorldPose(new NodePose2D(state.Position, state.Rotation, Vector2.One));
             camera.Zoom = state.Zoom;
-            camera.BackgroundColor = state.BackgroundColor;
+            Color background = state.BackgroundColor;
+            camera.BackgroundColor = new Vector4(background.R, background.G, background.B, background.A);
         }
     }
 

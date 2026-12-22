@@ -2,6 +2,7 @@ using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Curves;
+using Acacia.Engine.Mathematics;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -14,7 +15,7 @@ public class CameraBrain2DResolveTests
             Position = position,
             Rotation = 0f,
             Zoom = 1f,
-            BackgroundColor = new Vector4(0f, 0f, 0f, 1f),
+            BackgroundColor = Color.Black,
         };
 
     private static CameraCandidate2D Candidate(int priority, ulong entityBits, Vector2 position) =>

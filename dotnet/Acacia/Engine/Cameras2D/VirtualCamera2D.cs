@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Cameras2D;
 
@@ -21,8 +22,16 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     /// <summary>Orthographic zoom factor. Larger values zoom in.</summary>
     public float Zoom = 1f;
 
+    // Script fields store colors as RGBA vectors; BackgroundColor reads and writes them as a Color.
+    [SerializeField]
+    private Vector4 _backgroundColor = new(0f, 0f, 0f, 1f);
+
     /// <summary>2D camera background color.</summary>
-    public Vector4 BackgroundColor = new(0f, 0f, 0f, 1f);
+    public Color BackgroundColor
+    {
+        get => new(_backgroundColor.X, _backgroundColor.Y, _backgroundColor.Z, _backgroundColor.W);
+        set => _backgroundColor = new Vector4(value.R, value.G, value.B, value.A);
+    }
 
     /// <summary>All currently enabled 2D virtual cameras.</summary>
     internal static IReadOnlyList<VirtualCamera2D> All => Registry.All;
@@ -40,7 +49,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     {
         CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
         RuntimeReferenceGuards.RequirePositive(Zoom, nameof(Zoom));
-        RuntimeReferenceGuards.RequireFiniteUnitColor(BackgroundColor, nameof(BackgroundColor));
+        Color backgroundColor = BackgroundColor;
         EntityGuards.EnsureAlive(Entity);
 
         if (Transform2D is null)
@@ -53,7 +62,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
             Position = Transform2D.WorldPosition,
             Rotation = Transform2D.WorldRotation,
             Zoom = Zoom,
-            BackgroundColor = BackgroundColor,
+            BackgroundColor = backgroundColor,
         };
     }
 

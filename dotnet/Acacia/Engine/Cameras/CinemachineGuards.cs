@@ -78,10 +78,6 @@ internal static class CinemachineGuards
             state.Zoom,
             $"{name}.{nameof(global::Acacia.Engine.Cameras2D.CameraState2D.Zoom)}"
         );
-        RuntimeReferenceGuards.RequireFiniteUnitColor(
-            state.BackgroundColor,
-            $"{name}.{nameof(global::Acacia.Engine.Cameras2D.CameraState2D.BackgroundColor)}"
-        );
     }
 #endif
 
