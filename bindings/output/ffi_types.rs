@@ -221,6 +221,17 @@ pub struct FfiParticleParameterValue {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiSplineTangentMode(pub u8);
+
+impl FfiSplineTangentMode {
+    pub const LINEAR: Self = Self(0);
+    pub const AUTO: Self = Self(1);
+    pub const CONTINUOUS: Self = Self(2);
+    pub const BROKEN: Self = Self(3);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiClockState {
     pub elapsed_secs: f64,

@@ -3264,6 +3264,20 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_sphere_collider_get();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_sphere_collider_set();
+        fn acacia_spline2d_closest_point();
+        #[cfg(feature = "dimension-2d")]
+        fn acacia_spline2d_get();
+        fn acacia_spline2d_length();
+        fn acacia_spline2d_sample();
+        fn acacia_spline2d_split();
+        fn acacia_spline2d_validate();
+        fn acacia_spline3d_closest_point();
+        #[cfg(feature = "dimension-3d")]
+        fn acacia_spline3d_get();
+        fn acacia_spline3d_length();
+        fn acacia_spline3d_sample();
+        fn acacia_spline3d_split();
+        fn acacia_spline3d_validate();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_atlas_id();
         #[cfg(feature = "acacia-rendering2d")]
@@ -7439,6 +7453,20 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_sphere_collider_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_sphere_collider_set as *const () as usize);
+    black_box(acacia_spline2d_closest_point as *const () as usize);
+    #[cfg(feature = "dimension-2d")]
+    black_box(acacia_spline2d_get as *const () as usize);
+    black_box(acacia_spline2d_length as *const () as usize);
+    black_box(acacia_spline2d_sample as *const () as usize);
+    black_box(acacia_spline2d_split as *const () as usize);
+    black_box(acacia_spline2d_validate as *const () as usize);
+    black_box(acacia_spline3d_closest_point as *const () as usize);
+    #[cfg(feature = "dimension-3d")]
+    black_box(acacia_spline3d_get as *const () as usize);
+    black_box(acacia_spline3d_length as *const () as usize);
+    black_box(acacia_spline3d_sample as *const () as usize);
+    black_box(acacia_spline3d_split as *const () as usize);
+    black_box(acacia_spline3d_validate as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_atlas_id as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]

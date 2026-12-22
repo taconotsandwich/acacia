@@ -1,0 +1,223 @@
+# Splines: stateless sampling over a managed spline's points, and the copy of
+# a node's spline component the managed side holds.
+
+[[types]]
+name = "SplineTangentMode"
+namespace = "Acacia.Engine.Curves"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Linear", "Auto", "Continuous", "Broken"]
+doc = "How a spline point shapes the curve through it: straight toward its neighbours, smoothed from them, or by its own tangents."
+
+[[types]]
+name = "FfiSplinePoint2D"
+kind = "struct"
+fields = [
+    { name = "position", type = "Vec2" },
+    { name = "in_tangent", type = "Vec2" },
+    { name = "out_tangent", type = "Vec2" },
+    { name = "mode", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
+]
+
+[[types]]
+name = "FfiSplinePoint3D"
+kind = "struct"
+fields = [
+    { name = "position", type = "Vec3" },
+    { name = "in_tangent", type = "Vec3" },
+    { name = "out_tangent", type = "Vec3" },
+    { name = "roll", type = "f32" },
+    { name = "mode", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
+]
+
+[[types]]
+name = "FfiSplineSample2D"
+kind = "struct"
+fields = [
+    { name = "position", type = "Vec2" },
+    { name = "tangent", type = "Vec2" },
+    { name = "rotation", type = "f32" },
+]
+
+[[types]]
+name = "FfiSplineSample3D"
+kind = "struct"
+fields = [
+    { name = "position", type = "Vec3" },
+    { name = "tangent", type = "Vec3" },
+    { name = "rotation", type = "Quat" },
+]
+
+[[types]]
+name = "FfiSplineNearest2D"
+kind = "struct"
+fields = [
+    { name = "fraction", type = "f32" },
+    { name = "position", type = "Vec2" },
+    { name = "distance", type = "f32" },
+]
+
+[[types]]
+name = "FfiSplineNearest3D"
+kind = "struct"
+fields = [
+    { name = "fraction", type = "f32" },
+    { name = "position", type = "Vec3" },
+    { name = "distance", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_spline2d_validate"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiSplinePoint2D" },
+    { name = "count", type = "u32" },
+]
+doc = "Check that 2D spline points are finite, carry known tangent modes and are few enough."
+
+[[functions]]
+name = "acacia_spline2d_length"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiSplinePoint2D" },
+    { name = "count", type = "u32" },
+    { name = "closed", type = "u8" },
+    { name = "out_length", type = "*mut f32" },
+]
+doc = "The length of a 2D spline."
+
+[[functions]]
+name = "acacia_spline2d_sample"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiSplinePoint2D" },
+    { name = "count", type = "u32" },
+    { name = "closed", type = "u8" },
+    { name = "at", type = "f32" },
+    { name = "by_distance", type = "u8" },
+    { name = "out_sample", type = "*mut FfiSplineSample2D" },
+]
+doc = "The position, unit tangent and rotation of a 2D spline at a fraction, or at a distance along it when by_distance is nonzero."
+
+[[functions]]
+name = "acacia_spline2d_closest_point"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiSplinePoint2D" },
+    { name = "count", type = "u32" },
+    { name = "closed", type = "u8" },
+    { name = "position", type = "Vec2" },
+    { name = "out_found", type = "*mut u8" },
+    { name = "out_nearest", type = "*mut FfiSplineNearest2D" },
+]
+doc = "The nearest place on a 2D spline to position; out_found is 0 for a spline without a segment."
+
+[[functions]]
+name = "acacia_spline2d_split"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiSplinePoint2D" },
+    { name = "count", type = "u32" },
+    { name = "closed", type = "u8" },
+    { name = "fraction", type = "f32" },
+    { name = "out_points", type = "*mut FfiSplinePoint2D" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "A 2D spline's points with one inserted at fraction that keeps its shape; out_count is 0 when it cannot split, and a null out_points only asks for the count."
+
+[[functions]]
+name = "acacia_spline2d_get"
+package = "dimension-2d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_points", type = "*mut FfiSplinePoint2D" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32", web_single_value = true },
+    { name = "out_closed", type = "*mut u8", web_single_value = true },
+]
+doc = "Copy an entity's Spline2D component; a null out_points only asks for the point count."
+
+[[functions]]
+name = "acacia_spline3d_validate"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiSplinePoint3D" },
+    { name = "count", type = "u32" },
+]
+doc = "Check that 3D spline points are finite, carry known tangent modes and are few enough."
+
+[[functions]]
+name = "acacia_spline3d_length"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiSplinePoint3D" },
+    { name = "count", type = "u32" },
+    { name = "closed", type = "u8" },
+    { name = "out_length", type = "*mut f32" },
+]
+doc = "The length of a 3D spline."
+
+[[functions]]
+name = "acacia_spline3d_sample"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiSplinePoint3D" },
+    { name = "count", type = "u32" },
+    { name = "closed", type = "u8" },
+    { name = "at", type = "f32" },
+    { name = "by_distance", type = "u8" },
+    { name = "out_sample", type = "*mut FfiSplineSample3D" },
+]
+doc = "The position, unit tangent and rotation of a 3D spline at a fraction, or at a distance along it when by_distance is nonzero."
+
+[[functions]]
+name = "acacia_spline3d_closest_point"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiSplinePoint3D" },
+    { name = "count", type = "u32" },
+    { name = "closed", type = "u8" },
+    { name = "position", type = "Vec3" },
+    { name = "out_found", type = "*mut u8" },
+    { name = "out_nearest", type = "*mut FfiSplineNearest3D" },
+]
+doc = "The nearest place on a 3D spline to position; out_found is 0 for a spline without a segment."
+
+[[functions]]
+name = "acacia_spline3d_split"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiSplinePoint3D" },
+    { name = "count", type = "u32" },
+    { name = "closed", type = "u8" },
+    { name = "fraction", type = "f32" },
+    { name = "out_points", type = "*mut FfiSplinePoint3D" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "A 3D spline's points with one inserted at fraction that keeps its shape; out_count is 0 when it cannot split, and a null out_points only asks for the count."
+
+[[functions]]
+name = "acacia_spline3d_get"
+package = "dimension-3d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_points", type = "*mut FfiSplinePoint3D" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32", web_single_value = true },
+    { name = "out_closed", type = "*mut u8", web_single_value = true },
+]
+doc = "Copy an entity's Spline3D component; a null out_points only asks for the point count."

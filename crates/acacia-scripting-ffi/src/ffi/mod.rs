@@ -11,6 +11,7 @@ pub mod node;
 pub mod node_asset;
 pub mod profiler;
 pub mod script;
+pub mod spline;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod zone;
 pub mod zone_queries;

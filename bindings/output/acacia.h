@@ -226,6 +226,12 @@ typedef struct acacia_b_vec3 acacia_b_vec3;
 typedef struct acacia_rigidbody3_d acacia_rigidbody3_d;
 typedef struct acacia_b_vec2 acacia_b_vec2;
 typedef struct acacia_rigidbody2_d acacia_rigidbody2_d;
+typedef struct acacia_ffi_spline_point2_d acacia_ffi_spline_point2_d;
+typedef struct acacia_ffi_spline_point3_d acacia_ffi_spline_point3_d;
+typedef struct acacia_ffi_spline_sample2_d acacia_ffi_spline_sample2_d;
+typedef struct acacia_ffi_spline_sample3_d acacia_ffi_spline_sample3_d;
+typedef struct acacia_ffi_spline_nearest2_d acacia_ffi_spline_nearest2_d;
+typedef struct acacia_ffi_spline_nearest3_d acacia_ffi_spline_nearest3_d;
 typedef struct acacia_terrain_physics acacia_terrain_physics;
 typedef struct acacia_terrain_settings acacia_terrain_settings;
 typedef struct acacia_ffi_shape_point acacia_ffi_shape_point;
@@ -436,6 +442,12 @@ typedef uint8_t acacia_reflection_probe_update;
 typedef uint8_t acacia_reflection_probe_influence;
 #define ACACIA_REFLECTION_PROBE_INFLUENCE_BOX 0
 #define ACACIA_REFLECTION_PROBE_INFLUENCE_SPHERE 1
+
+typedef uint8_t acacia_spline_tangent_mode;
+#define ACACIA_SPLINE_TANGENT_MODE_LINEAR 0
+#define ACACIA_SPLINE_TANGENT_MODE_AUTO 1
+#define ACACIA_SPLINE_TANGENT_MODE_CONTINUOUS 2
+#define ACACIA_SPLINE_TANGENT_MODE_BROKEN 3
 
 typedef uint8_t acacia_tween_error;
 #define ACACIA_TWEEN_ERROR_INVALID_TIME 0
@@ -2481,6 +2493,28 @@ struct acacia_raycast_hit2_d_ffi {
     uint64_t entity;
 };
 
+struct acacia_ffi_spline_point2_d {
+    acacia_vec2 position;
+    acacia_vec2 in_tangent;
+    acacia_vec2 out_tangent;
+    uint8_t mode;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+};
+
+struct acacia_ffi_spline_sample2_d {
+    acacia_vec2 position;
+    acacia_vec2 tangent;
+    float rotation;
+};
+
+struct acacia_ffi_spline_nearest2_d {
+    float fraction;
+    acacia_vec2 position;
+    float distance;
+};
+
 struct acacia_vec3 {
     float x;
     float y;
@@ -2583,6 +2617,23 @@ struct acacia_raycast_hit_ffi {
     uint64_t entity;
 };
 
+struct acacia_ffi_spline_point3_d {
+    acacia_vec3 position;
+    acacia_vec3 in_tangent;
+    acacia_vec3 out_tangent;
+    float roll;
+    uint8_t mode;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+};
+
+struct acacia_ffi_spline_nearest3_d {
+    float fraction;
+    acacia_vec3 position;
+    float distance;
+};
+
 struct acacia_quat {
     float x;
     float y;
@@ -2600,6 +2651,12 @@ struct acacia_ragdoll_bone_binding {
 
 struct acacia_root_motion_delta {
     acacia_vec3 translation;
+    acacia_quat rotation;
+};
+
+struct acacia_ffi_spline_sample3_d {
+    acacia_vec3 position;
+    acacia_vec3 tangent;
     acacia_quat rotation;
 };
 
@@ -4790,6 +4847,18 @@ acacia_status_code acacia_script_register_rpc(acacia_script_type_id script_type,
 acacia_status_code acacia_script_register_network_contract(acacia_script_type_id script_type, uint64_t network_type);
 acacia_status_code acacia_native_script_method_lookup(const uint8_t* type_ptr, int32_t type_len, const uint8_t* method_ptr, int32_t method_len, uint32_t* out_match, uint64_t* out_script_type, uint8_t* out_has_method);
 acacia_status_code acacia_native_script_invoke_method(acacia_entity entity, acacia_script_type_id script_type, const uint8_t* method_ptr, int32_t method_len);
+acacia_status_code acacia_spline2d_validate(const acacia_ffi_spline_point2_d* points, uint32_t count);
+acacia_status_code acacia_spline2d_length(const acacia_ffi_spline_point2_d* points, uint32_t count, uint8_t closed, float* out_length);
+acacia_status_code acacia_spline2d_sample(const acacia_ffi_spline_point2_d* points, uint32_t count, uint8_t closed, float at, uint8_t by_distance, acacia_ffi_spline_sample2_d* out_sample);
+acacia_status_code acacia_spline2d_closest_point(const acacia_ffi_spline_point2_d* points, uint32_t count, uint8_t closed, acacia_vec2 position, uint8_t* out_found, acacia_ffi_spline_nearest2_d* out_nearest);
+acacia_status_code acacia_spline2d_split(const acacia_ffi_spline_point2_d* points, uint32_t count, uint8_t closed, float fraction, acacia_ffi_spline_point2_d* out_points, uint32_t capacity, uint32_t* out_count);
+acacia_status_code acacia_spline2d_get(acacia_entity entity, acacia_ffi_spline_point2_d* out_points, uint32_t capacity, uint32_t* out_count, uint8_t* out_closed);
+acacia_status_code acacia_spline3d_validate(const acacia_ffi_spline_point3_d* points, uint32_t count);
+acacia_status_code acacia_spline3d_length(const acacia_ffi_spline_point3_d* points, uint32_t count, uint8_t closed, float* out_length);
+acacia_status_code acacia_spline3d_sample(const acacia_ffi_spline_point3_d* points, uint32_t count, uint8_t closed, float at, uint8_t by_distance, acacia_ffi_spline_sample3_d* out_sample);
+acacia_status_code acacia_spline3d_closest_point(const acacia_ffi_spline_point3_d* points, uint32_t count, uint8_t closed, acacia_vec3 position, uint8_t* out_found, acacia_ffi_spline_nearest3_d* out_nearest);
+acacia_status_code acacia_spline3d_split(const acacia_ffi_spline_point3_d* points, uint32_t count, uint8_t closed, float fraction, acacia_ffi_spline_point3_d* out_points, uint32_t capacity, uint32_t* out_count);
+acacia_status_code acacia_spline3d_get(acacia_entity entity, acacia_ffi_spline_point3_d* out_points, uint32_t capacity, uint32_t* out_count, uint8_t* out_closed);
 acacia_status_code acacia_sprite_renderer_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_sprite_renderer_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_sprite_renderer_set_color(acacia_entity entity, const acacia_color* color);
