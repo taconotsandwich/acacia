@@ -23,6 +23,7 @@ pub use crate::NodePose3D;
 pub use crate::PersistenceError;
 pub use crate::PhysicsEventPhase;
 pub use crate::Plane;
+pub use crate::Random;
 pub use crate::Ray;
 pub use crate::Rect;
 pub use crate::RectInt;

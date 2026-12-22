@@ -37,6 +37,7 @@ mod ray;
 mod rect;
 mod rect_int;
 mod ring_buffer;
+mod seeded_random;
 mod setting;
 mod skin;
 pub mod slot_map;
@@ -76,6 +77,7 @@ pub use ray::Ray;
 pub use rect::Rect;
 pub use rect_int::RectInt;
 pub use ring_buffer::{OverflowPolicy, RingBuffer};
+pub use seeded_random::Random;
 pub use setting::{
     SettingBlend, SettingBlock, SettingEnumValue, SettingError, SettingErrorCode, SettingField, SettingOverride,
     SettingRange, SettingSchema, SettingValue, SettingValueKind,

@@ -2259,6 +2259,19 @@ acacia-core	Acacia.Engine	method	Plane	signed_distance	self	script
 acacia-core	Acacia.Engine	method	PlaybackHandle	is_valid	self	script
 acacia-core	Acacia.Engine	method	PlaybackOwner	value	self	script
 acacia-core	Acacia.Engine	method	PlaybackResult	is_terminal	self	script
+acacia-core	Acacia.Engine	method	Random	inside_unit_circle	self	script
+acacia-core	Acacia.Engine	method	Random	inside_unit_sphere	self	script
+acacia-core	Acacia.Engine	method	Random	new	assoc	script
+acacia-core	Acacia.Engine	method	Random	next_u32	self	script
+acacia-core	Acacia.Engine	method	Random	next_u64	self	script
+acacia-core	Acacia.Engine	method	Random	on_unit_circle	self	script
+acacia-core	Acacia.Engine	method	Random	on_unit_sphere	self	script
+acacia-core	Acacia.Engine	method	Random	range	self	script
+acacia-core	Acacia.Engine	method	Random	range_int	self	script
+acacia-core	Acacia.Engine	method	Random	rotation	self	script
+acacia-core	Acacia.Engine	method	Random	set_state	self	script
+acacia-core	Acacia.Engine	method	Random	state	self	script
+acacia-core	Acacia.Engine	method	Random	value	self	script
 acacia-core	Acacia.Engine	method	Ray	get_point	self	script
 acacia-core	Acacia.Engine	method	Ray	new	assoc	script
 acacia-core	Acacia.Engine	method	Rect	area	self	script
@@ -2346,6 +2359,7 @@ acacia-core	Acacia.Engine	struct	Plane		pub_fields=normal,d	script
 acacia-core	Acacia.Engine	struct	PlaybackHandle			script
 acacia-core	Acacia.Engine	struct	PlaybackOwner			script
 acacia-core	Acacia.Engine	struct	PlaybackStatus		pub_fields=result,contribution	script
+acacia-core	Acacia.Engine	struct	Random			script
 acacia-core	Acacia.Engine	struct	Ray		pub_fields=origin,direction	script
 acacia-core	Acacia.Engine	struct	Rect		pub_fields=x,y,width,height	script
 acacia-core	Acacia.Engine	struct	RectInt			script

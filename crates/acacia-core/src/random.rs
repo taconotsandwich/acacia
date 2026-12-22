@@ -3,7 +3,7 @@
 //! Shared by CPU simulation, procedural waves, and lightmap baking so all
 //! backends agree bit-for-bit on integer-to-float mapping and 64-bit mixing.
 
-const SPLITMIX64_GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
+pub(crate) const SPLITMIX64_GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
 const SPLITMIX64_MUL1: u64 = 0xBF58_476D_1CE4_E5B9;
 const SPLITMIX64_MUL2: u64 = 0x94D0_49BB_1331_11EB;
 
