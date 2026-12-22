@@ -18,62 +18,28 @@ use acacia_render::material::{
 };
 
 /// Error validating, reading, or applying overrides on an [`AuthoredMaterialAsset`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum AuthoredMaterialError {
+    #[error("material binding signature does not match its shader")]
     BindingSignatureMismatch,
+    #[error("material override binding signature does not match its shader")]
     OverrideBindingSignatureMismatch,
+    #[error("material shader has no property with key {key:#018x}")]
     UnknownProperty { key: u64 },
+    #[error("material shader property-key collision for {key:#018x}")]
     PropertyKeyCollision { key: u64 },
+    #[error("material property '{name}' is {}, not the requested value kind", .actual.as_str())]
     PropertyKindMismatch { name: String, actual: MaterialPropertyKind },
+    #[error("material property '{name}' is {}, not the override value kind", .actual.as_str())]
     OverrideKindMismatch { name: String, actual: MaterialPropertyKind },
-    Value(MaterialPropertyValueError),
+    #[error("{0}")]
+    Value(#[from] MaterialPropertyValueError),
+    #[error("material uniform payload is shorter than its shader layout")]
     ShortUniformPayload,
+    #[error("material texture payload is shorter than its shader layout")]
     ShortTexturePayload,
+    #[error("material instance has no texture payload for '{name}'")]
     MissingTexturePayload { name: String },
-}
-
-impl std::fmt::Display for AuthoredMaterialError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::BindingSignatureMismatch => f.write_str("material binding signature does not match its shader"),
-            Self::OverrideBindingSignatureMismatch => {
-                f.write_str("material override binding signature does not match its shader")
-            }
-            Self::UnknownProperty { key } => write!(f, "material shader has no property with key {key:#018x}"),
-            Self::PropertyKeyCollision { key } => write!(f, "material shader property-key collision for {key:#018x}"),
-            Self::PropertyKindMismatch { name, actual } => write!(
-                f,
-                "material property '{name}' is {}, not the requested value kind",
-                actual.as_str()
-            ),
-            Self::OverrideKindMismatch { name, actual } => write!(
-                f,
-                "material property '{name}' is {}, not the override value kind",
-                actual.as_str()
-            ),
-            Self::Value(error) => error.fmt(f),
-            Self::ShortUniformPayload => f.write_str("material uniform payload is shorter than its shader layout"),
-            Self::ShortTexturePayload => f.write_str("material texture payload is shorter than its shader layout"),
-            Self::MissingTexturePayload { name } => {
-                write!(f, "material instance has no texture payload for '{name}'")
-            }
-        }
-    }
-}
-
-impl std::error::Error for AuthoredMaterialError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Value(error) => Some(error),
-            _ => None,
-        }
-    }
-}
-
-impl From<MaterialPropertyValueError> for AuthoredMaterialError {
-    fn from(error: MaterialPropertyValueError) -> Self {
-        Self::Value(error)
-    }
 }
 
 pub use gpu::{

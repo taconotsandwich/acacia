@@ -9,20 +9,11 @@ use std::sync::{Weak, mpsc};
 use std::task::{Context, Poll, Waker};
 use std::thread::ThreadId;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ReflectionBakeRequestError {
+    #[error("reflection bake request IDs exhausted")]
     RequestIdsExhausted,
 }
-
-impl std::fmt::Display for ReflectionBakeRequestError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::RequestIdsExhausted => f.write_str("reflection bake request IDs exhausted"),
-        }
-    }
-}
-
-impl std::error::Error for ReflectionBakeRequestError {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReflectionBakeError {
@@ -112,40 +103,18 @@ pub(super) fn fail_queued(world: &mut World, error: &str) {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(super) enum ReflectionBakeReadbackError {
+    #[error("Reflection bake readback changed render threads.")]
     WrongThread,
+    #[error("Reflection bake readback is already retired.")]
     AlreadyRetired,
+    #[error("Reflection bake readback is unavailable.")]
     Unavailable,
-    Gpu(acacia_gpu::GpuError),
+    #[error("{0}")]
+    Gpu(#[from] acacia_gpu::GpuError),
+    #[error("{0}")]
     InvalidProbeData(&'static str),
-}
-
-impl std::fmt::Display for ReflectionBakeReadbackError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::WrongThread => f.write_str("Reflection bake readback changed render threads."),
-            Self::AlreadyRetired => f.write_str("Reflection bake readback is already retired."),
-            Self::Unavailable => f.write_str("Reflection bake readback is unavailable."),
-            Self::Gpu(error) => error.fmt(f),
-            Self::InvalidProbeData(message) => f.write_str(message),
-        }
-    }
-}
-
-impl std::error::Error for ReflectionBakeReadbackError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Gpu(error) => Some(error),
-            _ => None,
-        }
-    }
-}
-
-impl From<acacia_gpu::GpuError> for ReflectionBakeReadbackError {
-    fn from(error: acacia_gpu::GpuError) -> Self {
-        Self::Gpu(error)
-    }
 }
 
 type ReadbackFuture = Pin<Box<dyn Future<Output = Result<ReflectionProbeData, ReflectionBakeReadbackError>>>>;
