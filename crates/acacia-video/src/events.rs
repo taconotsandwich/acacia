@@ -20,6 +20,7 @@ pub const VIDEO_EVENT_DISCRIMINANTS_VERSION: u32 = 0;
 /// order the codes were assigned in -- the two differ because renumbering a
 /// code that has already crossed the boundary is not worth a tidier list.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum VideoEventKind {
     /// A source began loading on this surface. Its generation is the event's.
     SourceLoading,
