@@ -1290,6 +1290,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
+ "acacia-graph",
  "acacia-script-cs",
  "acacia-script-fields",
  "acacia-script-time",
