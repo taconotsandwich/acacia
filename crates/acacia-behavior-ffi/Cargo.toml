@@ -18,6 +18,10 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# The lifecycle tests author their graphs from the editor's schema and compile them
+# with the importer's compiler, so the brain runs the asset bytes a project imports.
+acacia-behavior = { path = "../acacia-behavior", features = ["graph-authoring"] }
+acacia-graph = { path = "../acacia-graph" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness"] }
 acacia-script-time = { path = "../acacia-script-time" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }

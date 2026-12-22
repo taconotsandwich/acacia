@@ -19,7 +19,7 @@ Package: none. Zone: dev.
 | `tests/integration/main.rs` | Integration harness gating each suite and sharing `editor_registry` |
 | `tests/integration/animation3d_rendering3d` | Animation panel 3D clip pose and IK asset preview suites |
 | `tests/integration/audio_play` | Audio in Play alongside input and Game View rendering |
-| `tests/integration/behavior_authored.rs` | Authored C# behavior scripts and CoreCLR host fixtures |
+| `tests/integration/behavior_authored.rs` | Graphs authored from the editor schema run by a C# `AgentBrain` under CoreCLR, through the `acacia-behavior-ffi` lifecycle fixture it mounts |
 | `tests/integration/core_vertical.rs` | Runtime and authoring vertical slice across audio, input, 3D physics, and 3D rendering |
 | `tests/integration/editor_physics3d` | Live 3D physics authoring, clock stepping, and enter hooks |
 | `tests/integration/editor_rendering_dimensions` | 2D/3D camera asset fields, rows, renderers, and live targets; new renderer and feature assets compile to the defaults their packages register |

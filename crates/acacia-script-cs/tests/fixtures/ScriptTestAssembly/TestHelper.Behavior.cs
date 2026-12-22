@@ -6,10 +6,45 @@ namespace ScriptTestAssembly;
 
 public static partial class TestHelper
 {
-    [UnmanagedCallersOnly(EntryPoint = "create_behavior_lifecycle_brain")]
-    public static ulong CreateBehaviorLifecycleBrain()
+    private static AssetRef<BehaviorGraphAsset> _authoredGraph;
+
+    /// <summary>
+    /// Loads a compiled graph asset the way an imported one loads, and keeps it for the next brain or
+    /// graph replacement.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "cache_authored_behavior_graph")]
+    public static unsafe int CacheAuthoredBehaviorGraph(byte* payload, int length)
     {
-        return AllocBehaviorLifecycleBrain(BehaviorLifecycleBrain.CacheGraph("Busy"));
+        EnsureGeneratedRuntime();
+        var id = AssetId.New();
+        _authoredGraph = AssetRef<BehaviorGraphAsset>.From(id);
+        return DataBridge.CacheDataAsset(id, new ReadOnlySpan<byte>(payload, length));
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "create_authored_behavior_brain")]
+    public static ulong CreateAuthoredBehaviorBrain()
+    {
+        EnsureGeneratedRuntime();
+        MarkScriptThread();
+        BehaviorLifecycleBrain.Events.Clear();
+        BehaviorLifecycleBrain.ThrowOnTaskExit = false;
+        BehaviorLifecycleBrain.LastLeafDelta = 0f;
+        BehaviorLifecycleBrain.RegionConditions = 0;
+        return MarshalHelper.Alloc(new BehaviorLifecycleBrain());
+    }
+
+    /// <summary>
+    /// Gives a brain the graph asset loaded last. A brain holds its graph in its script blob, so it can
+    /// take one only once attached.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "assign_behavior_lifecycle_brain_graph")]
+    public static int AssignBehaviorLifecycleBrainGraph(ulong gcHandle)
+    {
+        MarkScriptThread();
+        if (MarshalHelper.GetBehaviour(gcHandle) is not BehaviorLifecycleBrain brain)
+            return -1;
+        brain.Graph = _authoredGraph;
+        return 0;
     }
 
     [UnmanagedCallersOnly(EntryPoint = "take_behavior_lifecycle_events")]
@@ -83,6 +118,7 @@ public static partial class TestHelper
         }
     }
 
+    /// <summary>Replaces the brain's graph with the graph asset loaded last.</summary>
     [UnmanagedCallersOnly(EntryPoint = "swap_behavior_lifecycle_brain")]
     public static int SwapBehaviorLifecycleBrain(ulong gcHandle)
     {
@@ -91,7 +127,7 @@ public static partial class TestHelper
             return -1;
         try
         {
-            return brain.SetGraph(BehaviorLifecycleBrain.CacheGraph("Replacement")) ? 0 : -3;
+            return brain.SetGraph(_authoredGraph) ? 0 : -3;
         }
         catch
         {

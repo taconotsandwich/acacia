@@ -48,6 +48,8 @@ Package: `acacia-behavior`. Zone: runtime.
 - `acacia-behavior`, `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-script-fields`, `acacia-ecs`,
   `acacia-core`. Dependent: `acacia-runtime`.
+- The lifecycle tests also use `acacia-graph` and the `graph-authoring`
+  feature of `acacia-behavior`, to author and compile their graphs.
 
 ## Testing
 
@@ -55,7 +57,10 @@ Package: `acacia-behavior`. Zone: runtime.
   cleanup, and the `clock`, `detach` and `lifecycle` modules.
 - `tests/script_lifecycle/`: CoreCLR-hosted `AgentBrain` lifecycle and
   parallel-region tests using `acacia-script-cs::test_harness` and
-  `ScriptTestAssembly`.
+  `ScriptTestAssembly`. `tests/script_lifecycle/fixture.rs` authors each
+  graph from the editor schema with `Author`, compiles it with
+  `BehaviorGraphCompiler` and loads the asset bytes into the brain, as an
+  import does; `acacia-editor-integration` mounts the same file.
 - Steps: `breadth.acacia-behavior-ffi`; `behavior.scheduling.native-abi`,
   `behavior.scheduling.script-lifecycle`,
   `behavior.native-managed.owner-cleanup`,

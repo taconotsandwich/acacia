@@ -52,7 +52,7 @@ fn agent_brain_runs_gameplay_and_body_regions_in_parallel() {
             "leave:Pivot".to_owned(),
         ]
     };
-    let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateBehaviorRegionsBrain");
+    let mut brain = Brain::new(runtime, &assembly_dll, &regions_graph(&assembly_dll));
     let locomotion = start(&mut brain);
 
     // A gameplay transition leaves the body's activation alone, and the reverse.
@@ -142,11 +142,11 @@ fn agent_brain_runs_gameplay_and_body_regions_in_parallel() {
     assert_eq!(shapes(&brain.events()), teardown("Reset"));
     start(&mut brain);
     attack_and_pivot(&mut brain);
-    assert_eq!(brain.within_world(|brain| (brain.swap)(brain.gc_handle)), 0);
+    assert_eq!(brain.replace_graph(&lifecycle_graph(&assembly_dll, "Replacement")), 0);
     assert_eq!(shapes(&brain.update()), teardown("Replaced"));
 
     // Releasing the owner reaches the typed task and nothing else.
-    let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateBehaviorRegionsBrain");
+    let mut brain = Brain::new(runtime, &assembly_dll, &regions_graph(&assembly_dll));
     start(&mut brain);
     let running = attack_and_pivot(&mut brain);
     assert_eq!(
@@ -239,7 +239,7 @@ fn agent_brain_matches_a_natively_driven_execution() {
     let _serial = serial();
     let runtime = shared_host().runtime();
     let set_conditions = condition_setter(runtime, &assembly_dll);
-    let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateBehaviorRegionsBrain");
+    let mut brain = Brain::new(runtime, &assembly_dll, &regions_graph(&assembly_dll));
     brain.update();
 
     let mut native = NativelyDriven {
