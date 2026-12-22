@@ -19,6 +19,8 @@ pub use crate::NetworkCredentials;
 pub use crate::NetworkListener;
 #[cfg(feature = "quic")]
 pub use crate::NetworkServerIdentity;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+pub use crate::NetworkServerOptions;
 #[cfg(feature = "quic")]
 pub use crate::QuicClientTrust;
 #[cfg(feature = "quic")]
@@ -30,8 +32,6 @@ pub use crate::Replicated;
 #[cfg(feature = "rpc")]
 pub use crate::RpcTarget;
 pub use crate::Sender;
-#[cfg(any(feature = "quic", feature = "websocket"))]
-pub use crate::ServerListeners;
 pub use crate::SessionRole;
 pub use crate::TransportConfig;
 #[cfg(feature = "websocket")]

@@ -35,7 +35,7 @@ use crate::core::transport::TransportConfig;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 use crate::core::transport::TransportError;
 #[cfg(any(feature = "quic", feature = "websocket"))]
-use crate::core::transport::listeners::{NetworkListener, ServerListeners};
+use crate::core::transport::listeners::{NetworkListener, NetworkServerOptions};
 use crate::core::transport::loopback::{LoopbackFabric, LoopbackFaults};
 #[cfg(feature = "quic")]
 use crate::core::transport::quic::{NetworkServerIdentity, QuicEndpointConfig};
@@ -328,11 +328,11 @@ pub fn websocket_transport(
 }
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
-pub fn server_listeners_with_auth(
+pub fn server_options_with_auth(
     listeners: Vec<NetworkListener>,
     authenticator: Arc<dyn AuthHandler>,
-) -> Result<ServerListeners, TransportError> {
-    ServerListeners::with_auth(listeners, authenticator)
+) -> Result<NetworkServerOptions, TransportError> {
+    NetworkServerOptions::with_auth(listeners, authenticator)
 }
 
 #[cfg(feature = "quic")]

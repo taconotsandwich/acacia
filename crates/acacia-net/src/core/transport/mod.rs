@@ -121,7 +121,7 @@ pub struct TransportConfig {
 
 pub(crate) enum TransportConfigKind {
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    Listeners(listeners::ServerListeners),
+    Listeners(listeners::NetworkServerOptions),
     #[cfg(feature = "websocket")]
     WebSocket {
         config: websocket::WebSocketServerConfig,
@@ -146,9 +146,9 @@ pub(crate) enum TransportConfigKind {
 
 impl TransportConfig {
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    pub fn listeners(listeners: listeners::ServerListeners) -> Self {
+    pub fn listeners(options: listeners::NetworkServerOptions) -> Self {
         Self {
-            kind: TransportConfigKind::Listeners(listeners),
+            kind: TransportConfigKind::Listeners(options),
         }
     }
 
@@ -221,7 +221,7 @@ pub enum TransportChoice {
     /// Any opaque [`TransportConfig`].
     Config(TransportConfig),
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    Listeners(listeners::ServerListeners),
+    Listeners(listeners::NetworkServerOptions),
     /// Native QUIC with explicit identity, trust, and application credentials.
     #[cfg(feature = "quic")]
     Quic(quic::QuicEndpointConfig),
@@ -357,7 +357,7 @@ pub(crate) struct EndpointFactory {
 
 enum EndpointChoice {
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    Listeners(listeners::ServerListeners),
+    Listeners(listeners::NetworkServerOptions),
     #[cfg(feature = "websocket")]
     WebSocket {
         config: websocket::WebSocketServerConfig,

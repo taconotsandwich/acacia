@@ -3,7 +3,7 @@ use std::{io::Read, net::SocketAddr, time::Duration};
 use acacia::http::{ExecutionKind, HttpResponse, HttpServer, HttpServerOptions, Method, StatusCode};
 use acacia::networking::{
     JoinTicketAuthenticator, JoinTicketSigningKey, JoinTicketValidationOptions, NetSession,
-    NetworkListener, QuicLocalDevelopmentIdentity, ServerListeners, WebSocketServerSecurity,
+    NetworkListener, NetworkServerOptions, QuicLocalDevelopmentIdentity, WebSocketServerSecurity,
 };
 use acacia::script::{script, ScriptCtx, Start, Update};
 
@@ -78,19 +78,19 @@ impl Start for NativeServerProbe {
                     .collect(),
             )
             .expect("browser origin allowlist");
-        let listeners = ServerListeners::new(
+        let options = NetworkServerOptions::new(
             vec![
                 NetworkListener::quic(address, identity.server_identity()),
                 websocket,
             ],
             auth,
         )
-        .expect("shared server listeners");
+        .expect("shared server options");
         let session = cx.resource::<NetSession>().expect("networking package");
         self.messages = Some(Messages::new(&session));
         session
-            .start_server_listeners(listeners, Duration::from_secs(5))
-            .expect("server listeners");
+            .start_server_with_options(options, Duration::from_secs(5))
+            .expect("server start");
         let http = cx
             .resource::<HttpServer>()
             .expect("Rust HTTP server resource");

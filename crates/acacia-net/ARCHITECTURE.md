@@ -25,7 +25,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/net.rs`, `src/core/net/` | `NetSession`, `ConnectionId`, `NetEvent`, `SessionRole`, `SessionState`, `SessionGeneration` |
 | `src/core/plugin.rs` | `NetPlugin`: per-type senders and inboxes; installs `net_drain` and `net_flush` |
 | `src/core/runtime.rs`, `src/core/runtime/` | The network driver and its bounded command, inbox and event queues |
-| `src/core/transport/` | `TransportConfig`, `NetworkListener`, `ServerListeners`, `WebSocketServerSecurity`, QUIC, WebSocket, loopback |
+| `src/core/transport/` | `TransportConfig`, `NetworkListener`, `NetworkServerOptions`, `WebSocketServerSecurity`, QUIC, WebSocket, loopback |
 | `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError`, and postcard payloads; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator`, `AuthorityPlugin` (`net_validate`) |

@@ -132,29 +132,21 @@ impl NetSession {
     }
 
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    pub fn start_server_listeners(
+    pub fn start_server_with_options(
         &self,
-        listeners: crate::core::transport::listeners::ServerListeners,
+        options: crate::core::transport::listeners::NetworkServerOptions,
         timeout: Duration,
     ) -> Result<(), NetError> {
-        self.start_server_with_and_wait(
-            listeners.primary_address(),
-            TransportConfig::listeners(listeners),
-            timeout,
-        )
+        self.start_server_with_and_wait(options.primary_address(), TransportConfig::listeners(options), timeout)
     }
 
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    pub fn start_host_listeners(
+    pub fn start_host_with_options(
         &self,
-        listeners: crate::core::transport::listeners::ServerListeners,
+        options: crate::core::transport::listeners::NetworkServerOptions,
         timeout: Duration,
     ) -> Result<(), NetError> {
-        self.start_host_with_and_wait(
-            listeners.primary_address(),
-            TransportConfig::listeners(listeners),
-            timeout,
-        )
+        self.start_host_with_and_wait(options.primary_address(), TransportConfig::listeners(options), timeout)
     }
 
     fn start_authority_and_wait(

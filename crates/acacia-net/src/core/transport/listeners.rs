@@ -85,12 +85,12 @@ impl NetworkListener {
 }
 
 #[derive(Clone)]
-pub struct ServerListeners {
+pub struct NetworkServerOptions {
     listeners: Vec<NetworkListener>,
     authenticator: Arc<dyn AuthHandler>,
 }
 
-impl ServerListeners {
+impl NetworkServerOptions {
     pub fn new(listeners: Vec<NetworkListener>, authenticator: JoinTicketAuthenticator) -> Result<Self, NetError> {
         Self::with_auth(listeners, Arc::new(authenticator)).map_err(|error| NetError::Transport(error.to_string()))
     }

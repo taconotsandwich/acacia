@@ -5,7 +5,7 @@ use acacia_net::TransportConfig;
 use acacia_net::core::transport::listeners::{MAX_SERVER_LISTENERS, NetworkListener};
 #[cfg(feature = "websocket")]
 use acacia_net::core::transport::websocket::WebSocketServerSecurity;
-use acacia_net::engine::server_listeners_with_auth;
+use acacia_net::engine::server_options_with_auth;
 
 use super::authority::start_authority;
 use super::support::{bad_arg, reject_managed_play_service_start, status_invalid};
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_net_server_start(
                 out_validator_lease,
                 |authenticator| {
                     TransportConfig::listeners(
-                        server_listeners_with_auth(listeners, authenticator).expect("listener count validated"),
+                        server_options_with_auth(listeners, authenticator).expect("listener count validated"),
                     )
                 },
             )
