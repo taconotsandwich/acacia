@@ -89,8 +89,8 @@ pub(super) fn plan(
 
 /// The one canvas on a window that answers for its focus navigation: the one
 /// holding focus, and where none does, the one nearest the front -- which is
-/// what lets a first Tab reach a window nobody has touched yet. A canvas a
-/// host's modal scope or active modal OSK covers answers for nothing.
+/// what lets a first Tab reach a window nobody has touched yet. A canvas
+/// something modal or the active modal OSK covers answers for nothing.
 pub(super) fn answering_canvas(
     world: &World,
     store: &UIDocumentStore,

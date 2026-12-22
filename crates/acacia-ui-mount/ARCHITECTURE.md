@@ -63,8 +63,8 @@ Package: `acacia-ui`. Zone: runtime.
    Unanchored `<dialog>` keeps CSS top-layer positioning; modal `<dialog>`
    adds a viewport `::backdrop`. A closed authored popup is hidden by the
    UA sheet's rules; the runtime's own hint and picker boxes by the `hidden` attribute.
-5. Focus is one element per window; a `modal` scope traps focus inside it,
-   and `UIFocusModality` is kept apart from which element holds focus.
+5. A window has one focus. A `modal` scope traps it, then gives it back to the
+   canvas it took it from; `UIFocusModality` is apart from what holds it.
 6. `src/systems/scroll.rs` owns all scroll offsets, clamped to content
    extent minus viewport; virtual-list extent spans all rows plus inset.
    Scroll glide, fling, and smooth scroll motion run through `UIMotionPort`.
@@ -76,7 +76,7 @@ Package: `acacia-ui`. Zone: runtime.
    (`UITreeView::is_shown`). Each element `Entity` maps to an opaque
    `WindowAccessibilityNodeId` on `UIDocumentStore`, retired with its
    generation. An `inert` subtree leaves the tree, as does all outside an
-   open modal popup; a canvas a host modal scope covers publishes nothing.
+   open modal popup; a canvas something modal covers publishes nothing.
 10. Paint never samples an element's render texture directly: it is copied
     once a frame before paint and paint reads the copy.
 11. A non-empty `title` creates one internal `popover="hint"` under the

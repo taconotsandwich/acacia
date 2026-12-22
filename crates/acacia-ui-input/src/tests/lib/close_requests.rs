@@ -47,7 +47,7 @@ fn ask(world: &mut World, canvas: acacia_core::Entity, ask: &str) -> Vec<(Entity
     closed
 }
 
-fn open(world: &mut World, canvas: acacia_core::Entity, selector: &str, modal: bool) -> Entity {
+pub(super) fn open(world: &mut World, canvas: acacia_core::Entity, selector: &str, modal: bool) -> Entity {
     let popup = node_index(world, canvas, selector);
     let open = if modal {
         acacia_ui_mount::try_presentation_open_modal

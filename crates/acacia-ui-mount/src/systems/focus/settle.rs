@@ -20,10 +20,12 @@ use crate::systems::controls::{field_edit, is_within_disabled_control};
 use crate::systems::inert::is_inert;
 use crate::systems::layout::with_optional_resource;
 use crate::systems::mount::routing_order;
+use crate::systems::window_hit::window_canvases;
 
+use super::order::walk_root;
 use super::{
     FocusHandoff, UIFocusModality, UIFocusScopeFrame, active_trap, contains, default_focus, flush_field_commit,
-    hand_focus, is_focusable, may_take, push_focus_change, seat_focus,
+    hand_focus, is_focusable, may_take, modal_popup, push_focus_change,
 };
 
 fn window_modifiers_for(world: &World, window: WindowId) -> UIActionModifiers {
@@ -66,6 +68,12 @@ pub fn settle(world: &mut World) {
             .collect()
     };
     let canvas_ids: Vec<Entity> = canvases.iter().map(|&(entity, _, _)| entity).collect();
+    let modifiers_on = |window| {
+        canvases
+            .iter()
+            .find(|&&(_, on, _)| on == window)
+            .map_or(UIActionModifiers::EMPTY, |&(_, _, modifiers)| modifiers)
+    };
     with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, stream_queue| {
         let mut stream = stream_queue.map(UIActionSink::new);
         for &(entity, _, modifiers) in &canvases {
@@ -73,18 +81,10 @@ pub fn settle(world: &mut World) {
                 settle_state(world, state, stream.as_mut(), entity, modifiers);
             });
         }
-        release_covered(world, stream.as_mut(), &canvas_ids, |window| {
-            canvases
-                .iter()
-                .find(|&&(_, w, _)| w == window)
-                .map_or(UIActionModifiers::EMPTY, |&(_, _, mods)| mods)
-        });
-        restore_uncovered(world, stream.as_mut(), &canvas_ids, |window| {
-            canvases
-                .iter()
-                .find(|&&(_, w, _)| w == window)
-                .map_or(UIActionModifiers::EMPTY, |&(_, _, mods)| mods)
-        });
+        release_covered(world, stream.as_mut(), &canvas_ids, modifiers_on);
+        for (window, canvases) in routing_order(world) {
+            give_back(world, stream.as_mut(), window, &canvases, modifiers_on(window));
+        }
     });
 }
 
@@ -182,8 +182,9 @@ pub fn settle_owners(world: &mut World, order: &[(WindowId, Vec<Entity>)], took:
 ///
 /// A canvas a modal scope covers lets go of focus first, so the scope's own
 /// canvas keeps what the scope seated however near the front the covered one
-/// is drawn; and one nothing covers any more takes back what it let go of
-/// where nothing else on the window holds focus.
+/// is drawn. A canvas that loses focus to a modal scope remembers where it
+/// was, and takes it back once the scope is gone and nothing else on the
+/// window holds focus.
 pub fn settle_window_owner(
     world: &mut World,
     mut stream: Option<&mut UIActionSink<'_>>,
@@ -193,55 +194,47 @@ pub fn settle_window_owner(
     modifiers: UIActionModifiers,
 ) {
     release_covered(world, stream.as_deref_mut(), canvases, |_| modifiers);
-    let keeper = holder.or_else(|| {
-        let store = world.get_resource::<UIDocumentStore>()?;
-        canvases.iter().copied().find(|&canvas| {
-            store
-                .get(canvas)
-                .is_some_and(|state| state.focused_node.is_some() || state.logical_focus.is_some())
-        })
-    });
+    let (keeper, to_scope) = {
+        let Some(store) = world.get_resource::<UIDocumentStore>() else {
+            return;
+        };
+        let keeper = holder.or_else(|| focus_holder(&store, canvases));
+        (
+            keeper,
+            keeper.is_some_and(|canvas| in_modal_scope(world, &store, canvas)),
+        )
+    };
     for &other in canvases {
-        if Some(other) == keeper {
-            continue;
+        if Some(other) != keeper {
+            let_go(world, stream.as_deref_mut(), other, window, modifiers, to_scope);
         }
-        UIDocumentStore::with_instance_mut(world, other, |world, state| {
-            let Some(previous) = seat_focus(world, state, None, UIFocusModality::Programmatic) else {
-                return;
-            };
-            flush_field_commit(world, state, stream.as_deref_mut(), other, window, modifiers);
-            push_focus_change(
-                world,
-                state,
-                stream.as_deref_mut(),
-                other,
-                window,
-                modifiers,
-                previous.map(|node| UIActionSource::new(world, state, node)),
-                None,
-            );
-        });
     }
-    restore_uncovered(world, stream, canvases, |_| modifiers);
+    give_back(world, stream, window, canvases, modifiers);
 }
 
-/// Whether a modal scope up on a host of `canvas`, however far out, keeps the
-/// window's keys from it: one the element it is mounted at is outside.
+/// Whether something modal keeps the window's keys from `canvas`: a modal
+/// popup open in front of it, or a modal scope up on a host of it, however far
+/// out, that the element it is mounted at is outside.
 ///
-/// A modal scope owns the keys of its whole window, not only of its own
-/// canvas, and a canvas mounted outside it is behind it as surely as the
-/// host's own elements there are. One mounted inside it is part of it.
+/// A modal popup owns the keys of its whole window, not only of its own
+/// canvas, so everything behind it lets go: other canvases on the window as
+/// surely as the rest of its own document. A canvas mounted inside it is part
+/// of it.
 pub fn covered(world: &World, store: &UIDocumentStore, canvas: Entity) -> bool {
     let views = UIWorldViews::new(world);
+    let modal = modal_canvas(&views, store, canvas);
     let mut current = canvas;
     // No chain of hosts is longer than there are canvases, whatever a cycle
     // of mounts says.
     for _ in 0..store.iter().count() {
-        let Some(mount) = store.get(current).and_then(|state| state.mount) else {
+        if modal == Some(current) {
             return false;
+        }
+        let Some(mount) = store.get(current).and_then(|state| state.mount) else {
+            break;
         };
         let Some(host) = store.get(mount.target.host) else {
-            return false;
+            break;
         };
         let view = views.tree(host);
         let outside = |trap| {
@@ -254,14 +247,59 @@ pub fn covered(world: &World, store: &UIDocumentStore, canvas: Entity) -> bool {
         }
         current = mount.target.host;
     }
-    false
+    modal.is_some()
 }
 
-/// Let go of the focus each of `canvases` that a modal scope covers holds,
-/// remembering the element it was on.
+/// The canvas holding the modal popup nearest the front of `canvas`'s window,
+/// among those not drawn behind `canvas`.
 ///
-/// The element is remembered by its identity rather than its place, so focus
-/// never comes back onto whatever took that place while it was covered.
+/// Popups are drawn over the window canvas they are under and everything
+/// mounted in it, so of those only the front one counts, and a window canvas
+/// drawn in front of it is not behind it.
+fn modal_canvas(views: &UIWorldViews<'_>, store: &UIDocumentStore, canvas: Entity) -> Option<Entity> {
+    let is_modal = |canvas: Entity| {
+        store
+            .get(canvas)
+            .is_some_and(|state| modal_popup(views.tree(state)).is_some())
+    };
+    if !store.iter().any(|(&entity, _)| is_modal(entity)) {
+        return None;
+    }
+    let mut root = canvas;
+    for _ in 0..store.iter().count() {
+        match store.get(root).and_then(|state| state.mount) {
+            Some(mount) => root = mount.target.host,
+            None => break,
+        }
+    }
+    let canvases = window_canvases(store, store.get(root)?.target_window)?;
+    let reach = canvases.iter().position(|&entity| entity == root)?;
+    canvases[..=reach].iter().copied().find(|&entity| is_modal(entity))
+}
+
+/// The canvas nearest the front of `canvases` that holds focus.
+fn focus_holder(store: &UIDocumentStore, canvases: &[Entity]) -> Option<Entity> {
+    canvases
+        .iter()
+        .copied()
+        .find(|&canvas| store.get(canvas).is_some_and(holds_focus))
+}
+
+fn holds_focus(state: &MountedUIInstance) -> bool {
+    state.focused_node.is_some() || state.logical_focus.is_some()
+}
+
+/// Whether what `canvas` has focused is inside a modal scope, on it or on a
+/// host of it.
+fn in_modal_scope(world: &World, store: &UIDocumentStore, canvas: Entity) -> bool {
+    let views = UIWorldViews::new(world);
+    store
+        .get(walk_root(&views, store, canvas))
+        .is_some_and(|state| active_trap(views.tree(state)).is_some())
+}
+
+/// Let go of the focus each of `canvases` that something modal covers holds,
+/// remembering the element it was on.
 fn release_covered(
     world: &mut World,
     mut stream: Option<&mut UIActionSink<'_>>,
@@ -269,108 +307,120 @@ fn release_covered(
     modifiers: impl Fn(WindowId) -> UIActionModifiers,
 ) {
     for &canvas in canvases {
-        let is_covered = world
-            .get_resource::<UIDocumentStore>()
-            .is_some_and(|store| covered(world, &store, canvas));
-        if !is_covered {
-            continue;
-        }
-        UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-            let held = state.focused_node;
-            let Some(previous) = hand_focus(
-                world,
-                state,
-                None,
-                UIFocusModality::Programmatic,
-                FocusHandoff::SET_ASIDE,
-            ) else {
+        let window = {
+            let Some(store) = world.get_resource::<UIDocumentStore>() else {
                 return;
             };
-            if let (Some(mount), Some(held)) = (state.mount.as_mut(), held) {
-                mount.covered_focus = Some(held);
+            let Some(state) = store.get(canvas).filter(|state| holds_focus(state)) else {
+                continue;
+            };
+            if !covered(world, &store, canvas) {
+                continue;
             }
-            let window = state.target_window;
-            flush_field_commit(world, state, stream.as_deref_mut(), canvas, window, modifiers(window));
-            push_focus_change(
-                world,
-                state,
-                stream.as_deref_mut(),
-                canvas,
-                window,
-                modifiers(window),
-                previous.map(|node| UIActionSource::new(world, state, node)),
-                None,
-            );
-        });
+            state.target_window
+        };
+        let_go(world, stream.as_deref_mut(), canvas, window, modifiers(window), true);
     }
 }
 
-/// Give each of `canvases` that nothing covers any more the focus a modal
-/// scope took from it, where nothing on its window has taken focus since and
-/// the element is still there to take it.
-fn restore_uncovered(
+/// Blur `canvas`, remembering the element focus was on where it goes `to_scope`,
+/// a modal scope that hands it back.
+///
+/// The element is remembered by its identity rather than its place, so focus
+/// never comes back onto whatever took that place in the meantime.
+fn let_go(
     world: &mut World,
     mut stream: Option<&mut UIActionSink<'_>>,
-    canvases: &[Entity],
-    modifiers: impl Fn(WindowId) -> UIActionModifiers,
+    canvas: Entity,
+    window: WindowId,
+    modifiers: UIActionModifiers,
+    to_scope: bool,
 ) {
-    for &canvas in canvases {
-        let is_covered = world
-            .get_resource::<UIDocumentStore>()
-            .is_some_and(|store| covered(world, &store, canvas));
-        if is_covered {
-            continue;
-        }
-        let (held, window) = {
-            let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
-                continue;
-            };
-            let Some(state) = store.get_mut(canvas) else {
-                continue;
-            };
-            let Some(held) = state.mount.as_mut().and_then(|mount| mount.covered_focus.take()) else {
-                continue;
-            };
-            (held, state.target_window)
+    UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+        let held = state.focused_node;
+        let handoff = if to_scope {
+            FocusHandoff::SET_ASIDE
+        } else {
+            FocusHandoff::default()
         };
-        let taken = world.get_resource::<UIDocumentStore>().is_some_and(|store| {
-            store.iter().any(|(_, other)| {
-                other.target_window == window && (other.focused_node.is_some() || other.logical_focus.is_some())
-            })
-        });
-        if taken {
-            continue;
+        let Some(previous) = hand_focus(world, state, None, UIFocusModality::Programmatic, handoff) else {
+            return;
+        };
+        if to_scope {
+            state.set_aside_focus = held.or(state.set_aside_focus);
         }
-        UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+        flush_field_commit(world, state, stream.as_deref_mut(), canvas, window, modifiers);
+        push_focus_change(
+            world,
+            state,
+            stream,
+            canvas,
+            window,
+            modifiers,
+            previous.map(|node| UIActionSource::new(world, state, node)),
+            None,
+        );
+    });
+}
+
+/// Give focus back to the canvas nearest the front of `canvases`, one window's,
+/// that a modal scope took it from, where nothing on the window holds focus
+/// and the element is still there to take it.
+///
+/// While focus is inside a modal scope every canvas goes on remembering. Where
+/// it is anywhere else, somebody moved it there since, and only a canvas still
+/// covered remembers.
+fn give_back(
+    world: &mut World,
+    mut stream: Option<&mut UIActionSink<'_>>,
+    window: WindowId,
+    canvases: &[Entity],
+    modifiers: UIActionModifiers,
+) {
+    let (waiting, taken) = {
+        let Some(store) = world.get_resource::<UIDocumentStore>() else {
+            return;
+        };
+        let remembers = |canvas: Entity| store.get(canvas).is_some_and(|state| state.set_aside_focus.is_some());
+        let mut waiting: Vec<Entity> = canvases
+            .iter()
+            .copied()
+            .filter(|&canvas| remembers(canvas) && !covered(world, &store, canvas))
+            .collect();
+        // A scope still up has the window's keys before anything outside it.
+        waiting.sort_by_key(|&canvas| !in_modal_scope(world, &store, canvas));
+        let holder = focus_holder(&store, canvases);
+        if waiting.is_empty() || holder.is_some_and(|canvas| in_modal_scope(world, &store, canvas)) {
+            return;
+        }
+        (waiting, holder.is_some())
+    };
+    for canvas in waiting {
+        let given = UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+            let held = state.set_aside_focus.take()?;
             let node = state.resolve(world, held).ok().filter(|&node| {
                 let views = UIWorldViews::new(world);
                 let view = views.tree(state);
-                is_focusable(view, node) && may_take(view, Some(node))
-            });
-            let Some(node) = node else {
-                return;
-            };
-            let Some(previous) = hand_focus(
-                world,
-                state,
-                Some(node),
-                UIFocusModality::Programmatic,
-                FocusHandoff::HANDED_BACK,
-            ) else {
-                return;
-            };
-            flush_field_commit(world, state, stream.as_deref_mut(), canvas, window, modifiers(window));
+                !taken && is_focusable(view, node) && may_take(view, Some(node))
+            })?;
+            let handoff = FocusHandoff::HANDED_BACK;
+            let previous = hand_focus(world, state, Some(node), UIFocusModality::Programmatic, handoff)?;
+            flush_field_commit(world, state, stream.as_deref_mut(), canvas, window, modifiers);
             push_focus_change(
                 world,
                 state,
                 stream.as_deref_mut(),
                 canvas,
                 window,
-                modifiers(window),
+                modifiers,
                 previous.map(|node| UIActionSource::new(world, state, node)),
                 Some(UIActionSource::new(world, state, node)),
             );
+            Some(())
         });
+        if given.flatten().is_some() {
+            return;
+        }
     }
 }
 

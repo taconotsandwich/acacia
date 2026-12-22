@@ -237,6 +237,9 @@ pub struct MountedUIInstance {
     pub focus_modality: UIFocusModality,
     /// Modal focus scopes, innermost last.
     pub focus_scopes: Vec<UIFocusScopeFrame>,
+    /// Element a modal scope on another canvas took focus from, which focus
+    /// goes back to once that scope goes away.
+    pub(crate) set_aside_focus: Option<Entity>,
     /// Clipboard read the focused text input is waiting for, if any.
     pub pending_paste: Option<crate::canvas_state::UIPendingPaste>,
     /// Focused field currently being typed into.
@@ -397,6 +400,7 @@ impl MountedUIInstance {
             focus_visible: false,
             focus_modality: UIFocusModality::default(),
             focus_scopes: Vec::new(),
+            set_aside_focus: None,
             pending_paste: None,
             typed_field: None,
             focused_field_commit: None,

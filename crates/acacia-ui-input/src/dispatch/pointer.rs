@@ -160,8 +160,7 @@ pub(super) fn report(
 /// press, and leaves focus where it was otherwise. Focus is mirrored onto
 /// `PseudoState::FOCUS` in the pseudo pass so `:focus` keeps resolving, and
 /// the window it is on takes it from its other canvases once the frame is
-/// routed. Nothing takes focus on a canvas a modal scope up on one of its
-/// hosts has `covered`.
+/// routed. Nothing takes focus on a canvas something modal has `covered`.
 pub(super) fn press(
     world: &mut World,
     state: &mut MountedUIInstance,

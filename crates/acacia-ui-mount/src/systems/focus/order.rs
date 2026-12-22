@@ -173,7 +173,7 @@ fn mounted_at(store: &UIDocumentStore) -> BTreeMap<Entity, Vec<(Entity, Entity)>
 /// nearest from it outward that has a modal scope up, since focus may not
 /// leave that, and failing that the one the window holds at the root of its
 /// chain of hosts.
-fn walk_root(views: &UIWorldViews<'_>, store: &UIDocumentStore, canvas: Entity) -> Entity {
+pub(super) fn walk_root(views: &UIWorldViews<'_>, store: &UIDocumentStore, canvas: Entity) -> Entity {
     let mut current = canvas;
     let mut seen = vec![canvas];
     while let Some(state) = store.get(current) {

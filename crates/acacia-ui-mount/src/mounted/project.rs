@@ -321,6 +321,9 @@ impl MountedUIInstance {
                 frame.restore = None;
             }
         }
+        if self.set_aside_focus.is_some_and(holds) {
+            self.set_aside_focus = None;
+        }
         if self.hovered_node.is_some_and(holds) {
             self.hovered_node = None;
         }

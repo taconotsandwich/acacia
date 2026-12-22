@@ -26,10 +26,6 @@ pub struct CanvasMount {
     /// Where it was in the last paint of its window, or `None` while it was
     /// not drawn.
     pub layers: Option<MountLayers>,
-    /// The element that held focus here when a modal scope up on a host took
-    /// the window's keys from this canvas, which focus goes back to once
-    /// nothing covers it.
-    pub(crate) covered_focus: Option<Entity>,
 }
 
 impl CanvasMount {
@@ -38,7 +34,6 @@ impl CanvasMount {
             target,
             placement: None,
             layers: None,
-            covered_focus: None,
         }
     }
 }

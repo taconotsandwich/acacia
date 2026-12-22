@@ -11,8 +11,9 @@
 //! subtree written as an `acacia-focus-scope` groups what is inside it:
 //! `autofocus` names the element the scope starts on, and a scope written `modal` keeps
 //! focus inside itself for as long as it is there, off every canvas mounted
-//! outside it as well, handing focus back to wherever it took it from once it
-//! goes away.
+//! outside it as well, handing focus back to wherever it took it from, on any
+//! canvas of the window, once it goes away. An open modal popup is such a scope,
+//! and keeps focus off every canvas behind it.
 //!
 //! How focus arrived is a fact of its own, kept apart from where focus is. A
 //! ring belongs to focus a person navigated to rather than to focus a pointer
