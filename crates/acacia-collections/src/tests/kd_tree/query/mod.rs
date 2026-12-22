@@ -1,4 +1,6 @@
 use super::*;
+use crate::kd_tree::{KdTree3D, NearestResult3D};
+use glam::Vec3;
 
 fn small_tree() -> KdTree3D<u32> {
     KdTree3D::build([

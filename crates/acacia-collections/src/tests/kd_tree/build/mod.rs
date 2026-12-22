@@ -1,4 +1,5 @@
-use super::*;
+use crate::kd_tree::KdTree3D;
+use glam::Vec3;
 
 #[test]
 fn build_two_points_does_not_panic() {

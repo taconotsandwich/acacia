@@ -1,45 +1,41 @@
 #[cfg(test)]
 use alloc::vec;
 use alloc::vec::Vec;
-use glam::Vec3;
-use smallvec::SmallVec;
 
-use super::build::component;
-use super::{KdTree3D, NIL, NearestResult3D, Node};
+use super::{NIL, Node, PointTree};
+use crate::space::Space;
 
-pub(super) fn nearest<'a, T>(tree: &'a KdTree3D<T>, query: Vec3) -> Option<NearestResult3D<'a, T>> {
-    if tree.root == NIL {
-        return None;
-    }
+/// The node nearest `query` and its squared distance, or `None` when the tree
+/// is empty.
+pub(super) fn nearest<S: Space, T>(tree: &PointTree<S, T>, query: S::Point) -> Option<(u32, f32)> {
     let mut best: Option<(u32, f32)> = None;
     nearest_recursive(&tree.nodes, tree.root, query, &mut best);
-    best.map(|(idx, dist_sq)| {
-        let node = &tree.nodes[idx as usize];
-        NearestResult3D {
-            value: &node.value,
-            position: node.position,
-            distance_sq: dist_sq,
-        }
-    })
+    best
 }
 
-fn nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, best: &mut Option<(u32, f32)>) {
+/// The signed distance from `query` to the splitting plane of `node`, and
+/// the node's children nearest and farthest from `query`.
+fn split<S: Space, T>(node: &Node<S, T>, query: S::Point) -> (f32, u32, u32) {
+    let axis = node.axis as usize;
+    let diff = S::coordinate(query, axis) - S::coordinate(node.position, axis);
+    if diff <= 0.0 {
+        (diff, node.left, node.right)
+    } else {
+        (diff, node.right, node.left)
+    }
+}
+
+fn nearest_recursive<S: Space, T>(nodes: &[Node<S, T>], idx: u32, query: S::Point, best: &mut Option<(u32, f32)>) {
     if idx == NIL {
         return;
     }
     let node = &nodes[idx as usize];
-    let d2 = (query - node.position).length_squared();
+    let d2 = S::distance_sq(query, node.position);
     if best.is_none_or(|(_, b)| d2 < b) {
         *best = Some((idx, d2));
     }
 
-    let diff = component(query, node.axis) - component(node.position, node.axis);
-    let (near, far) = if diff <= 0.0 {
-        (node.left, node.right)
-    } else {
-        (node.right, node.left)
-    };
-
+    let (diff, near, far) = split(node, query);
     nearest_recursive(nodes, near, query, best);
     // Pruning: only descend into the far side if the splitting hyperplane
     // is closer than the current best distance. `diff * diff` is the squared
@@ -49,48 +45,31 @@ fn nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, best: &mut Opt
     }
 }
 
-pub(super) fn k_nearest<'a, T>(
-    tree: &'a KdTree3D<T>,
-    query: Vec3,
-    k: usize,
-) -> impl Iterator<Item = NearestResult3D<'a, T>> + 'a {
+/// The `k` nodes nearest `query` with their squared distances, by ascending
+/// distance.
+pub(super) fn k_nearest<S: Space, T>(tree: &PointTree<S, T>, query: S::Point, k: usize) -> Vec<(u32, f32)> {
     // The heap never holds more than the tree, so a huge `k` from a script
     // costs no more than `k == len`.
     let k = k.min(tree.nodes.len());
-    let mut sorted = Vec::new();
-    if k > 0 && tree.root != NIL {
-        // Max-heap keyed by squared distance: the root holds the *farthest*
-        // of the current best k, so once the heap is full a new candidate can
-        // be rejected by comparing against the root only.
-        let mut heap: BoundedMaxHeap = BoundedMaxHeap::new(k);
-        k_nearest_recursive(&tree.nodes, tree.root, query, &mut heap);
-        sorted = heap.into_sorted_ascending();
+    if k == 0 {
+        return Vec::new();
     }
-    sorted.into_iter().map(move |(idx, d2)| {
-        let node = &tree.nodes[idx as usize];
-        NearestResult3D {
-            value: &node.value,
-            position: node.position,
-            distance_sq: d2,
-        }
-    })
+    // Max-heap keyed by squared distance: the root holds the *farthest* of
+    // the current best k, so once the heap is full a new candidate can be
+    // rejected by comparing against the root only.
+    let mut heap = BoundedMaxHeap::new(k);
+    k_nearest_recursive(&tree.nodes, tree.root, query, &mut heap);
+    heap.into_sorted_ascending()
 }
 
-fn k_nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, heap: &mut BoundedMaxHeap) {
+fn k_nearest_recursive<S: Space, T>(nodes: &[Node<S, T>], idx: u32, query: S::Point, heap: &mut BoundedMaxHeap) {
     if idx == NIL {
         return;
     }
     let node = &nodes[idx as usize];
-    let d2 = (query - node.position).length_squared();
-    heap.try_push(idx, d2);
+    heap.try_push(idx, S::distance_sq(query, node.position));
 
-    let diff = component(query, node.axis) - component(node.position, node.axis);
-    let (near, far) = if diff <= 0.0 {
-        (node.left, node.right)
-    } else {
-        (node.right, node.left)
-    };
-
+    let (diff, near, far) = split(node, query);
     k_nearest_recursive(nodes, near, query, heap);
     // Pruning: when the heap is full, prune any far subtree whose splitting
     // plane is already farther than our worst current candidate.
@@ -100,97 +79,39 @@ fn k_nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, heap: &mut B
     }
 }
 
-pub(super) fn within_radius_collect<'a, T>(
-    tree: &'a KdTree3D<T>,
-    query: Vec3,
+/// Hand every node within `radius` of `query` to `found` with its squared
+/// distance, unordered. A negative radius finds nothing.
+pub(super) fn within_radius<S: Space, T>(
+    tree: &PointTree<S, T>,
+    query: S::Point,
     radius: f32,
-    out: &mut SmallVec<[NearestResult3D<'a, T>; 8]>,
+    found: &mut impl FnMut(u32, f32),
 ) {
-    if tree.root == NIL || radius < 0.0 {
+    if radius < 0.0 {
         return;
     }
-    let r2 = radius * radius;
-    within_radius_recursive_smallvec(&tree.nodes, tree.root, query, r2, out);
+    within_radius_recursive(&tree.nodes, tree.root, query, radius * radius, found);
 }
 
-pub(super) fn within_radius_into_vec<'a, T>(
-    tree: &'a KdTree3D<T>,
-    query: Vec3,
-    radius: f32,
-    out: &mut Vec<NearestResult3D<'a, T>>,
-) {
-    if tree.root == NIL || radius < 0.0 {
-        return;
-    }
-    let r2 = radius * radius;
-    within_radius_recursive_vec(&tree.nodes, tree.root, query, r2, out);
-}
-
-fn within_radius_recursive_smallvec<'a, T>(
-    nodes: &'a [Node<T>],
+fn within_radius_recursive<S: Space, T>(
+    nodes: &[Node<S, T>],
     idx: u32,
-    query: Vec3,
+    query: S::Point,
     r2: f32,
-    out: &mut SmallVec<[NearestResult3D<'a, T>; 8]>,
+    found: &mut impl FnMut(u32, f32),
 ) {
     if idx == NIL {
         return;
     }
     let node = &nodes[idx as usize];
-    let d2 = (query - node.position).length_squared();
+    let d2 = S::distance_sq(query, node.position);
     if d2 <= r2 {
-        out.push(NearestResult3D {
-            value: &node.value,
-            position: node.position,
-            distance_sq: d2,
-        });
+        found(idx, d2);
     }
-    let diff = component(query, node.axis) - component(node.position, node.axis);
-    let plane_d2 = diff * diff;
-    if diff <= 0.0 {
-        within_radius_recursive_smallvec(nodes, node.left, query, r2, out);
-        if plane_d2 <= r2 {
-            within_radius_recursive_smallvec(nodes, node.right, query, r2, out);
-        }
-    } else {
-        within_radius_recursive_smallvec(nodes, node.right, query, r2, out);
-        if plane_d2 <= r2 {
-            within_radius_recursive_smallvec(nodes, node.left, query, r2, out);
-        }
-    }
-}
-
-fn within_radius_recursive_vec<'a, T>(
-    nodes: &'a [Node<T>],
-    idx: u32,
-    query: Vec3,
-    r2: f32,
-    out: &mut Vec<NearestResult3D<'a, T>>,
-) {
-    if idx == NIL {
-        return;
-    }
-    let node = &nodes[idx as usize];
-    let d2 = (query - node.position).length_squared();
-    if d2 <= r2 {
-        out.push(NearestResult3D {
-            value: &node.value,
-            position: node.position,
-            distance_sq: d2,
-        });
-    }
-    let diff = component(query, node.axis) - component(node.position, node.axis);
-    let plane_d2 = diff * diff;
-    if diff <= 0.0 {
-        within_radius_recursive_vec(nodes, node.left, query, r2, out);
-        if plane_d2 <= r2 {
-            within_radius_recursive_vec(nodes, node.right, query, r2, out);
-        }
-    } else {
-        within_radius_recursive_vec(nodes, node.right, query, r2, out);
-        if plane_d2 <= r2 {
-            within_radius_recursive_vec(nodes, node.left, query, r2, out);
-        }
+    let (diff, near, far) = split(node, query);
+    within_radius_recursive(nodes, near, query, r2, found);
+    if diff * diff <= r2 {
+        within_radius_recursive(nodes, far, query, r2, found);
     }
 }
 

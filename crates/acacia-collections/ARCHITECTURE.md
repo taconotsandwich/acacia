@@ -26,18 +26,20 @@ Package: `acacia-collections`. Zone: runtime.
 |---|---|
 | `handle` | `SpatialHandle`, `BvhHandle`: generational index and generation handles |
 | `engine` | Cross-crate raw FFI handle conversions (`spatial_handle_*`, `bvh_handle_*`) |
-| `spatial_map` | `SpatialMap3D`, `SpatialMapConfig3D`; the octree storage in `src/spatial_map/octree.rs` and the traversals in `src/spatial_map/query.rs` |
-| `kd_tree` | `KdTree3D`, `NearestResult3D`; construction in `src/kd_tree/build.rs`, search in `src/kd_tree/query.rs` |
+| `space` | The private `Space` trait: a dimension's point and bounds types and the operations the trees run on them, so each tree algorithm is written once |
+| `spatial_map` | `SpatialMap3D`, `SpatialMapConfig3D`; the region tree storage in `src/spatial_map/tree.rs` and the traversal in `src/spatial_map/query.rs`, both generic over `Space` |
+| `kd_tree` | `KdTree3D`, `NearestResult3D` over the generic `PointTree`; construction in `src/kd_tree/build.rs`, search in `src/kd_tree/query.rs` |
 | `bvh_tree` | `BvhTree3D`, `RayHit`; traversal in `src/bvh_tree/query.rs` |
 | `src/script.rs` | Explicit opt-in script API re-exports, `RingBuffer` and `OverflowPolicy` from `acacia-core` among them |
 
 ## Key types
 
-- `SpatialMap3D<T>`: a slot table indexed by the `u32` a `SpatialHandle`
-  holds, and an octant table. `new` and `build`, `insert`,
+- `SpatialMap3D<T>`: a `RegionTree` of a slot table indexed by the `u32`
+  a `SpatialHandle` holds, and a node table where a split node's children
+  sit next to each other. `new` and `build`, `insert`,
   `insert_batch`, `remove`, `update`, `clear`, `rebuild`.
-- `KdTree3D<T>`: an arena of nodes with sentinel child links; `build` and
-  `empty`.
+- `KdTree3D<T>`: a `PointTree`, an arena of nodes with sentinel child
+  links; `build` and `empty`.
 - `BvhTree3D<T>`: a slot table with a free list over a `parry3d` `Bvh`;
   `build`, `insert`, `insert_batch`, `remove`, `update`, `rebuild`.
 - Every multi-result query comes in two forms: one returns an iterator, and

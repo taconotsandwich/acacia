@@ -3,15 +3,15 @@
 //! The store keeps two parallel tables:
 //!
 //! - A slot table indexed by stable `u32`s — the indices `SpatialHandle`
-//!   refers to. Each slot owns the element's AABB, value, generation, and the
-//!   octant currently holding it.
-//! - An octant table where every entry knows its bounds, depth, optional 8
+//!   refers to. Each slot owns the element's bounds, value, generation, and
+//!   the node currently holding it.
+//! - A node table where every entry knows its bounds, depth, optional
 //!   children, and the slot indices it currently holds.
 //!
-//! Insertion descends from the root and stops at the deepest octant whose
+//! Insertion descends from the root and stops at the deepest node whose
 //! single child fully contains the element. This is the standard non-loose
 //! octree placement strategy; elements straddling the center plane stay at the
-//! parent.
+//! parent. The tree in `tree.rs` is written once over [`crate::space::Space`].
 
 #[cfg(test)]
 use alloc::vec;
@@ -20,12 +20,13 @@ use glam::Vec3;
 use smallvec::SmallVec;
 
 use crate::handle::SpatialHandle;
+use crate::space::Space3D;
 use acacia_core::{Aabb3D, Frustum};
 
-mod octree;
 mod query;
+mod tree;
 
-use octree::Octree;
+use tree::RegionTree;
 
 /// Configuration governing octree subdivision.
 #[derive(Clone, Copy, Debug)]
@@ -60,14 +61,14 @@ impl Default for SpatialMapConfig3D {
 /// `rebuild` invalidates all outstanding handles by clearing and re-inserting
 /// every element.
 pub struct SpatialMap3D<T> {
-    inner: Octree<T>,
+    inner: RegionTree<Space3D, T>,
 }
 
 impl<T: Clone> SpatialMap3D<T> {
     /// Create an empty spatial map with the given configuration.
     pub fn new(config: SpatialMapConfig3D) -> Self {
         Self {
-            inner: Octree::new(config),
+            inner: RegionTree::new(config.bounds, config.max_leaf_elements, config.max_depth),
         }
     }
 
@@ -116,21 +117,7 @@ impl<T: Clone> SpatialMap3D<T> {
     /// pairs are re-inserted into a fresh tree, so slot indices and
     /// generations are reassigned from scratch.
     pub fn rebuild(&mut self) {
-        let config = self.inner.config;
-        let mut pairs: Vec<(Aabb3D, T)> = Vec::with_capacity(self.inner.len());
-        for slot in &self.inner.slots {
-            if !slot.alive {
-                continue;
-            }
-            if let Some(v) = slot.value.as_ref() {
-                pairs.push((slot.aabb, v.clone()));
-            }
-        }
-        let mut fresh = Octree::new(config);
-        for (aabb, value) in pairs {
-            fresh.insert(aabb, value);
-        }
-        self.inner = fresh;
+        self.inner.rebuild();
     }
 
     /// Number of elements currently stored.
@@ -145,19 +132,22 @@ impl<T: Clone> SpatialMap3D<T> {
 
     /// Iterate over all elements whose AABBs overlap `query`.
     pub fn query_aabb(&self, query: Aabb3D) -> impl Iterator<Item = &T> + '_ {
-        let buf: SmallVec<[&T; 8]> = query::collect_aabb_smallvec(&self.inner, query);
+        let buf: SmallVec<[&T; 8]> = query::collect_smallvec(&self.inner, &|b: &Aabb3D| b.intersects(&query));
         buf.into_iter()
     }
 
     /// Iterate over all elements whose AABBs overlap a sphere.
     pub fn query_sphere(&self, center: Vec3, radius: f32) -> impl Iterator<Item = &T> + '_ {
-        let buf: SmallVec<[&T; 8]> = query::collect_sphere_smallvec(&self.inner, center, radius);
+        let mut buf: SmallVec<[&T; 8]> = SmallVec::new();
+        if radius >= 0.0 {
+            buf = query::collect_smallvec(&self.inner, &|b: &Aabb3D| b.intersects_sphere(center, radius));
+        }
         buf.into_iter()
     }
 
     /// Iterate over all elements whose AABBs intersect `frustum`.
     pub fn query_frustum<'a>(&'a self, frustum: &Frustum) -> impl Iterator<Item = &'a T> + use<'a, T> {
-        let buf: SmallVec<[&'a T; 8]> = query::collect_frustum_smallvec(&self.inner, frustum);
+        let buf: SmallVec<[&'a T; 8]> = query::collect_smallvec(&self.inner, &|b: &Aabb3D| frustum.intersects_aabb(b));
         buf.into_iter()
     }
 
@@ -165,7 +155,7 @@ impl<T: Clone> SpatialMap3D<T> {
     /// appended by this call (not the final length of `out`).
     pub fn query_aabb_into<'a>(&'a self, query: Aabb3D, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
-        query::collect_aabb(&self.inner, query, out);
+        query::collect(&self.inner, &|b: &Aabb3D| b.intersects(&query), out);
         out.len() - before
     }
 
@@ -173,7 +163,9 @@ impl<T: Clone> SpatialMap3D<T> {
     /// appended by this call.
     pub fn query_sphere_into<'a>(&'a self, center: Vec3, radius: f32, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
-        query::collect_sphere(&self.inner, center, radius, out);
+        if radius >= 0.0 {
+            query::collect(&self.inner, &|b: &Aabb3D| b.intersects_sphere(center, radius), out);
+        }
         out.len() - before
     }
 
@@ -181,7 +173,7 @@ impl<T: Clone> SpatialMap3D<T> {
     /// appended by this call.
     pub fn query_frustum_into<'a>(&'a self, frustum: &Frustum, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
-        query::collect_frustum(&self.inner, frustum, out);
+        query::collect(&self.inner, &|b: &Aabb3D| frustum.intersects_aabb(b), out);
         out.len() - before
     }
 }
