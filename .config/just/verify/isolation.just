@@ -102,7 +102,7 @@ isolation-obj-featureless-build:
 
 # runtime no-default-features build
 [private, group("feature-isolation")]
-[metadata("id=isolation.runtime-featureless-build", "timeout=300", "host=per-host")]
+[metadata("id=isolation.runtime-featureless-build", "timeout=300", "host=per-host", "resource=acacia-runtime-bin")]
 isolation-runtime-featureless-build:
     cargo build -p acacia-runtime --no-default-features --locked
 
@@ -356,7 +356,7 @@ isolation-cli-nostd-export: import-fixture-worker
 
 # runtime render3d-without-animation link
 [private, group("feature-isolation")]
-[metadata("id=isolation.runtime-render3d-build", "timeout=600", "host=per-host", "packages=acacia-rendering3d")]
+[metadata("id=isolation.runtime-render3d-build", "timeout=600", "host=per-host", "resource=acacia-runtime-bin", "packages=acacia-rendering3d")]
 isolation-runtime-render3d-build:
     cargo build -p acacia-runtime --no-default-features --features acacia-rendering3d --locked
 
