@@ -7,11 +7,13 @@ use std::{
 
 use acacia_asset::{ImportTarget, ProjectImportStore, hash_file};
 use acacia_core::{Aabb3D, AssetId};
+use acacia_editor_protocol::jobs::JobStatus;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::Deserialize;
 
 use super::{
-    cli_support::{acacia_bin, decode_hex},
+    cli_support::{acacia_bin, decode_hex, recorded_job},
+    command_output::{finished, run_cli, write_project},
     support,
 };
 
@@ -327,6 +329,35 @@ fn rejected_model_inputs_publish_no_import_state() {
             );
         }
     }
+}
+
+#[test]
+#[ignore = "Requires the staged acacia-import-worker fixture via ACACIA_IMPORT_FIXTURE_WORKER_PATH"]
+fn an_import_prints_the_report_its_job_record_keeps() {
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    write_project(project);
+    let arguments = ["import", "--json"];
+    let (stdout, stderr) = finished(run_cli(project, &arguments), 1, &arguments);
+    assert_eq!(stdout, "");
+    let job = recorded_job(project).unwrap();
+    assert_eq!(job.status, JobStatus::Failed);
+    assert_eq!(
+        stderr,
+        format!("error: {}\n", job.result.unwrap()["error"]["message"].as_str().unwrap())
+    );
+
+    support::stage_import_worker_beside(Path::new(acacia_bin()));
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    write_project(project);
+    fs::create_dir(project.join("assets")).unwrap();
+    let (stdout, _) = finished(run_cli(project, &arguments), 0, &arguments);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["executedCount"], 0);
+    let job = recorded_job(project).unwrap();
+    assert_eq!(job.status, JobStatus::Succeeded);
+    assert_eq!(job.result.unwrap()["value"], report);
 }
 
 fn write_import_project(project: &Path) {
