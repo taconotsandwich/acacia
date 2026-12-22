@@ -250,6 +250,18 @@ pub enum ComputeDispatchError {
     #[error("unsupported compute binding '{name}': {reason}")]
     UnsupportedBinding { name: String, reason: String },
 
+    #[error("invalid indirect arguments compute buffer handle")]
+    InvalidIndirectBuffer,
+
+    #[error("indirect dispatch reads a compute buffer that is not IndirectArguments")]
+    IndirectBufferNotIndirectArguments,
+
+    #[error("indirect arguments offset {offset} is not a multiple of 4")]
+    MisalignedIndirectOffset { offset: u64 },
+
+    #[error("indirect arguments at offset {offset} do not fit in a {size}-byte buffer")]
+    IndirectArgumentsOutOfRange { offset: u64, size: u64 },
+
     #[error("GPU error during compute dispatch: {0}")]
     Gpu(#[from] GpuError),
 }

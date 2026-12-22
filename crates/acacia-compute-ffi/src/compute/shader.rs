@@ -1,6 +1,9 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, utf8};
-use acacia_gpu::compute_shader::dispatch::{ComputeDispatchQueue, PendingDispatch};
+use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
+use acacia_gpu::compute_shader::dispatch::{
+    ComputeDispatchQueue, ComputeDispatchSize, PendingDispatch, check_indirect_arguments,
+};
 use acacia_gpu::compute_shader::{ComputeShaderEntry, ComputeShaderRegistry};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_rhi::Handle;
@@ -168,45 +171,85 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
     })
 }
 
+/// Queue `size` for kernel `kernel_index` of compute shader `handle`, after
+/// checking the kernel exists. Both dispatch exports end here.
+fn queue_dispatch(handle: u64, kernel_index: i32, size: ComputeDispatchSize) -> StatusCode {
+    if kernel_index < 0 {
+        set_last_error("negative kernel index");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world_mut(|world| {
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+        let kernel_count = world.resource::<ComputeShaderRegistry>().kernel_count(h);
+        if kernel_count == 0 {
+            set_last_error("invalid shader handle");
+            return StatusCode::InvalidArgument;
+        }
+        if (kernel_index as usize) >= kernel_count {
+            set_last_error("kernel index out of range");
+            return StatusCode::InvalidArgument;
+        }
+        if let ComputeDispatchSize::Indirect { buffer, offset } = size
+            && let Err(error) = check_indirect_arguments(&world.resource::<ComputeBufferRegistry>(), buffer, offset)
+        {
+            set_last_error(&error.to_string());
+            return StatusCode::InvalidArgument;
+        }
+
+        world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
+            shader_handle: h,
+            kernel_index: kernel_index as usize,
+            size,
+        });
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
 /// Queue a compute shader dispatch (executed later by the render system).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_dispatch(handle: u64, kernel_index: i32, x: i32, y: i32, z: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if kernel_index < 0 {
-            set_last_error("negative kernel index");
-            return StatusCode::InvalidArgument;
-        }
         if x <= 0 || y <= 0 || z <= 0 {
             set_last_error("dispatch group counts must be positive");
             return StatusCode::InvalidArgument;
         }
+        queue_dispatch(
+            handle,
+            kernel_index,
+            ComputeDispatchSize::Groups([x as u32, y as u32, z as u32]),
+        )
+    })
+}
 
-        match with_world_mut(|world| {
-            let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            let kernel_count = world.resource::<ComputeShaderRegistry>().kernel_count(h);
-            if kernel_count == 0 {
-                set_last_error("invalid shader handle");
-                return StatusCode::InvalidArgument;
-            }
-            if (kernel_index as usize) >= kernel_count {
-                set_last_error("kernel index out of range");
-                return StatusCode::InvalidArgument;
-            }
-
-            world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
-                shader_handle: h,
-                kernel_index: kernel_index as usize,
-                groups: [x as u32, y as u32, z as u32],
-            });
-            StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+/// Queue a compute shader dispatch whose workgroup counts the GPU reads when
+/// it runs: three `u32`s at `args_offset` bytes into the `IndirectArguments`
+/// compute buffer `args_buffer`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_compute_shader_dispatch_indirect(
+    handle: u64,
+    kernel_index: i32,
+    args_buffer: u64,
+    args_offset: u32,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let buffer: Handle<ComputeBufferEntry> = Handle::from_bits(args_buffer).unwrap_or(Handle::PLACEHOLDER);
+        queue_dispatch(
+            handle,
+            kernel_index,
+            ComputeDispatchSize::Indirect {
+                buffer,
+                offset: u64::from(args_offset),
+            },
+        )
     })
 }
 

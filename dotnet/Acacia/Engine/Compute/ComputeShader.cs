@@ -10,6 +10,8 @@ namespace Acacia.Engine.Compute;
 /// </summary>
 public sealed class ComputeShader : IDisposable
 {
+    private const int IndirectArgumentsSize = 3 * sizeof(uint);
+
     private ulong _handle;
     private bool _disposed;
     private readonly bool _ownsInstance;
@@ -234,6 +236,43 @@ public sealed class ComputeShader : IDisposable
                 threadGroupsZ
             ),
             "failed to dispatch compute shader"
+        );
+    }
+
+    /// <summary>
+    /// Dispatch a compute shader kernel with workgroup counts the GPU reads when the dispatch runs:
+    /// three <see cref="uint"/> values, X, Y and Z, at <paramref name="argsOffset"/> bytes into
+    /// <paramref name="argsBuffer"/>.
+    /// </summary>
+    /// <param name="kernelIndex">Index from FindKernel.</param>
+    /// <param name="argsBuffer">A buffer of type <see cref="ComputeBufferType.IndirectArguments"/>.</param>
+    /// <param name="argsOffset">Byte offset of the counts, a multiple of 4.</param>
+    public void DispatchIndirect(int kernelIndex, ComputeBuffer argsBuffer, uint argsOffset = 0)
+    {
+        ThrowIfDisposed();
+        RequireKernelIndex(kernelIndex);
+        ArgumentNullException.ThrowIfNull(argsBuffer);
+        if (argsBuffer.BufferType != ComputeBufferType.IndirectArguments)
+            throw new ArgumentException(
+                "Indirect dispatch reads its workgroup counts from an IndirectArguments buffer.",
+                nameof(argsBuffer)
+            );
+        if (argsOffset % sizeof(uint) != 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(argsOffset),
+                argsOffset,
+                "Indirect arguments offset must be a multiple of 4."
+            );
+        if ((ulong)argsOffset + IndirectArgumentsSize > (ulong)argsBuffer.ByteLength)
+            throw new ArgumentOutOfRangeException(
+                nameof(argsOffset),
+                argsOffset,
+                $"Three workgroup counts at this offset do not fit in a {argsBuffer.ByteLength}-byte buffer."
+            );
+        ulong handle = Handle;
+        ThrowIfFailed(
+            NativeMethods.acacia_compute_shader_dispatch_indirect(handle, kernelIndex, argsBuffer.Handle, argsOffset),
+            "failed to dispatch compute shader indirectly"
         );
     }
 

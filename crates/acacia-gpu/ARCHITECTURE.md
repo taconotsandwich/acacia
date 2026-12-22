@@ -33,7 +33,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; on macOS `GpuDevice::import_nv12_surface` pairs a decoder surface's own R8/RG8 plane textures in one immutable slot, sampled in place; exported texture memory |
 | `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`, `request_gpu_texture`), script `AsyncGpuReadback`/`GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
 | `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry`, and `RenderTextureRegistry`; internal `GraphicsRuntimeInfo` |
-| `compute_shader`, `compute_buffer` | With `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry`; `compute_shader::dispatch` holds `ComputeDispatchQueue`, `execute_compute_dispatches`, and `record_compute_dispatch_into_pass` for `RenderGraph` compute passes |
+| `compute_shader`, `compute_buffer` | With `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry`; `compute_shader::dispatch` holds `ComputeDispatchQueue` of `PendingDispatch`es sized by `ComputeDispatchSize` (fixed or indirect workgroup counts), `check_indirect_arguments`, `execute_compute_dispatches`, and `record_compute_dispatch_into_pass` for `RenderGraph` compute passes |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
 | `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only state (`RenderTextureState`, `RuntimeTextureState`) and RHI/u8/depth/storage format conversions |
 | `test_helpers` | Hidden: the process-wide test device (`try_init_gpu`), `ACACIA_REQUIRE_GPU`, probe classification, exit teardown |
@@ -101,6 +101,12 @@ Package: `acacia-rendering`. Zone: runtime.
    reading it cannot submit work.
 10. A surface in linear color space keeps an sRGB swapchain format; gamma
     takes the same layout without sRGB.
+11. An indirect dispatch reads its three `u32` workgroup counts from an
+    `IndirectArguments` compute buffer at a 4-byte aligned offset.
+    `check_indirect_arguments` runs when the FFI queues it and again when
+    `execute_compute_dispatches` runs it, since the buffer may be
+    destroyed in between; a failed dispatch leaves the ones after it
+    queued.
 
 ## Dependencies
 

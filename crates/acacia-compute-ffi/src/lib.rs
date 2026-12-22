@@ -15,8 +15,8 @@ pub use parameters::{
     acacia_compute_shader_set_texture, acacia_compute_shader_set_vector,
 };
 pub use shader::{
-    acacia_compute_shader_destroy, acacia_compute_shader_dispatch, acacia_compute_shader_find_kernel,
-    acacia_compute_shader_instantiate,
+    acacia_compute_shader_destroy, acacia_compute_shader_dispatch, acacia_compute_shader_dispatch_indirect,
+    acacia_compute_shader_find_kernel, acacia_compute_shader_instantiate,
 };
 
 pub fn register() {
@@ -46,6 +46,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_compute_shader_set_vector,
         acacia_compute_shader_destroy,
         acacia_compute_shader_dispatch,
+        acacia_compute_shader_dispatch_indirect,
         acacia_compute_shader_find_kernel,
         acacia_compute_shader_instantiate,
     ],

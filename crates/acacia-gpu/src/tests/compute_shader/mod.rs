@@ -1,4 +1,7 @@
-use super::dispatch::{ComputeDispatchContext, ComputeDispatchQueue, PendingDispatch, execute_compute_dispatches};
+use super::dispatch::{
+    ComputeDispatchContext, ComputeDispatchQueue, ComputeDispatchSize, PendingDispatch, check_indirect_arguments,
+    execute_compute_dispatches,
+};
 use super::*;
 use crate::compute_buffer::ComputeBufferRegistry;
 use crate::runtime_texture::RuntimeTextureRegistry;

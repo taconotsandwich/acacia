@@ -182,6 +182,24 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
+    public void ComputeShader_DispatchIndirectRejectsArgumentsThatCannotHoldThreeCountsBeforeNativeCall()
+    {
+        var shader = ComputeShader.WrapBorrowed(123);
+        var args = ComputeBuffer.WrapBorrowed(456, count: 4, stride: sizeof(uint), ComputeBufferType.IndirectArguments);
+        var plain = ComputeBuffer.WrapBorrowed(789, count: 4, stride: sizeof(uint));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(-1, args));
+        Assert.Throws<ArgumentNullException>(() => shader.DispatchIndirect(0, null!));
+        Assert.Throws<ArgumentException>(() => shader.DispatchIndirect(0, plain));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(0, args, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(0, args, 8));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(0, args, uint.MaxValue - 3));
+
+        shader.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => shader.DispatchIndirect(0, args));
+    }
+
+    [Fact]
     public void AsyncGpuReadback_RejectsMismatchedReadbackShapeBeforeNativeCall()
     {
         var request = new GpuReadbackRequest(123, byteLength: 8);

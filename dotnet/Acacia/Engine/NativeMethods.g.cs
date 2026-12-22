@@ -21891,6 +21891,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
+    /// <summary>Queue a compute shader kernel dispatch whose workgroup counts the GPU reads from three u32s at args_offset bytes into an IndirectArguments compute buffer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_dispatch_indirect")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_shader_dispatch_indirect_native(ulong handle, int kernel_index, ulong args_buffer, uint args_offset);
+
+    internal static StatusCode acacia_compute_shader_dispatch_indirect(ulong handle, int kernel_index, ulong args_buffer, uint args_offset)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_dispatch_indirect_native(handle, kernel_index, args_buffer, args_offset);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_dispatch_indirect_native(handle, kernel_index, args_buffer, args_offset);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_dispatch_indirect", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
     /// <summary>Destroy a compute shader.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

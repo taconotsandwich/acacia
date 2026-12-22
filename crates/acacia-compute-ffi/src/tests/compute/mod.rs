@@ -252,3 +252,25 @@ fn readback_request_texture_validates_arguments_and_requires_gpu_resources() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn indirect_dispatch_checks_its_kernel_before_queueing() {
+    assert_eq!(
+        acacia_compute_shader_dispatch_indirect(123, -1, 0, 0),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "negative kernel index");
+
+    let mut world = setup_world();
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    enter_world(&mut world, |_| {
+        let (status, args) = out_value(|out| acacia_compute_buffer_create(3, 4, 1, out));
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            acacia_compute_shader_dispatch_indirect(123, 0, args, 0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "invalid shader handle");
+    })
+    .expect("no world is bound");
+}
