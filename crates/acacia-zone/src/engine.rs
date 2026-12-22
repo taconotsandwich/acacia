@@ -6,7 +6,7 @@ use acacia_loader::{AssetServer, Handle};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_node::NodeComponentRegistry;
 
-use crate::{ZoneError, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneQuery};
+use crate::{ZoneError, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneType};
 #[cfg(feature = "dimension-2d")]
 use crate::{ZoneQuery2D, ZoneSnapshot2D};
 #[cfg(feature = "dimension-3d")]
@@ -68,6 +68,26 @@ pub fn publish_zone_profile(
 /// Decode a `ZoneProfile` document against `registry`.
 pub fn decode_zone_profile(bytes: &[u8], registry: &ZoneOverrideRegistry) -> Result<ZoneProfile, ZoneError> {
     ZoneProfile::decode_bytes(bytes, registry)
+}
+
+/// Encode `profile` as the document [`decode_zone_profile`] and the profile
+/// loader read.
+#[cfg(any(feature = "authoring", test))]
+pub fn encode_zone_profile(profile: &ZoneProfile) -> Result<Vec<u8>, ZoneError> {
+    profile.encode_bytes()
+}
+
+/// Set the override `binding` names in `profile` to `value`, replacing any
+/// value the profile held for that type. Scripts only read profiles; the
+/// editor and the engine build them through these functions.
+pub fn insert_zone_override<T>(profile: &mut ZoneProfile, binding: &ZoneType<T>, value: T) -> Result<(), ZoneError> {
+    profile.insert(binding, value)
+}
+
+/// Remove the override `binding` names from `profile`, returning whether the
+/// profile held one.
+pub fn remove_zone_override<T>(profile: &mut ZoneProfile, binding: &ZoneType<T>) -> Result<bool, ZoneError> {
+    profile.remove(binding)
 }
 
 #[cfg(feature = "dimension-2d")]

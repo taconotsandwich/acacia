@@ -9,7 +9,7 @@ use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_zone::ZoneProfile;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{Zones, encode_zone_profile};
 use glam::Vec3;
 use std::ptr::{null, null_mut};
 
@@ -248,7 +248,7 @@ fn missing_component_and_null_pointers_are_reported() {
 fn a_new_profile_starts_loading_through_the_asset_server_and_keeps_id_without_one() {
     let mut world = server_world();
     let next_id = AssetId::new();
-    let empty = ZoneProfile::new().encode().unwrap();
+    let empty = encode_zone_profile(&ZoneProfile::default()).unwrap();
     let loaded = world
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(next_id, &empty);

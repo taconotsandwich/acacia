@@ -6,7 +6,7 @@ use acacia_core::{
 };
 use acacia_ecs::{Name, World, WorldTransform3D};
 use acacia_inspection::InspectionProvider;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{Zones, insert_zone_override};
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode, ZoneShape3D};
 use acacia_zone_editor::debugger::report::{ZONE_INSPECTION_DOMAIN, ZoneDebugQueryRequest, ZoneDebugSourceKind};
 use acacia_zone_editor::runtime::ZoneInspectionProvider;
@@ -55,7 +55,8 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     block
         .set("weight", SettingOverride::set(SettingValue::F32(0.75)))
         .unwrap();
-    let profile = ZoneProfile::new().with(&binding, block).unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, &binding, block).unwrap();
     let handle = acacia_zone::engine::publish_zone_profile(&profile, &world, profile_id).unwrap();
 
     let ent = world.spawn();

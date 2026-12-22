@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_core::SettingBlend;
 use acacia_loader::Handle;
 use acacia_render::engine::RhiRenderGraph;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{Zones, insert_zone_override};
 use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
 
@@ -63,31 +63,35 @@ fn view_at(world: &mut World, point: ZonePoint, layers: u32) {
 /// curve.
 fn dim_grey_look(world: &World) -> ZoneProfile {
     let registry = world.resource::<ZoneOverrideRegistry>();
-    ZoneProfile::new()
-        .with(
-            &registry.register().unwrap(),
-            BloomOverride {
-                threshold: SettingOverride::set(2.0),
-                intensity: SettingOverride::set(0.0),
-                ..BloomOverride::default()
-            },
-        )
-        .unwrap()
-        .with(
-            &registry.register().unwrap(),
-            ColorGradingOverride {
-                saturation: SettingOverride::set(0.0),
-                ..ColorGradingOverride::default()
-            },
-        )
-        .unwrap()
-        .with(
-            &registry.register().unwrap(),
-            TonemapOverride {
-                contrast: SettingOverride::set(2.0),
-            },
-        )
-        .unwrap()
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(
+        &mut profile,
+        &registry.register().unwrap(),
+        BloomOverride {
+            threshold: SettingOverride::set(2.0),
+            intensity: SettingOverride::set(0.0),
+            ..BloomOverride::default()
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &registry.register().unwrap(),
+        ColorGradingOverride {
+            saturation: SettingOverride::set(0.0),
+            ..ColorGradingOverride::default()
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &registry.register().unwrap(),
+        TonemapOverride {
+            contrast: SettingOverride::set(2.0),
+        },
+    )
+    .unwrap();
+    profile
 }
 
 #[test]
@@ -157,14 +161,16 @@ fn a_global_2d_zone_tunes_the_views_of_2d_cameras_only() {
             .resource::<acacia_zone::ZoneOverrideRegistry>()
             .register()
             .unwrap();
-        ZoneProfile::new()
-            .with(
-                &binding,
-                TonemapOverride {
-                    contrast: SettingOverride::set(0.5),
-                },
-            )
-            .unwrap()
+        let mut profile = ZoneProfile::default();
+        insert_zone_override(
+            &mut profile,
+            &binding,
+            TonemapOverride {
+                contrast: SettingOverride::set(0.5),
+            },
+        )
+        .unwrap();
+        profile
     });
     world.add_component(zone, Zone2D::default().with_profile(profile));
     let tonemap = AcaciaTonemapFeature::new();
@@ -203,23 +209,26 @@ fn passes_that_run(world: &World, features: &[&dyn acacia_render::engine::Native
 /// A zone that switches bloom and grading off.
 fn plain_look(world: &World) -> ZoneProfile {
     let registry = world.resource::<ZoneOverrideRegistry>();
-    ZoneProfile::new()
-        .with(
-            &registry.register().unwrap(),
-            BloomOverride {
-                enabled: SettingOverride::set(false),
-                ..BloomOverride::default()
-            },
-        )
-        .unwrap()
-        .with(
-            &registry.register().unwrap(),
-            ColorGradingOverride {
-                enabled: SettingOverride::set(false),
-                ..ColorGradingOverride::default()
-            },
-        )
-        .unwrap()
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(
+        &mut profile,
+        &registry.register().unwrap(),
+        BloomOverride {
+            enabled: SettingOverride::set(false),
+            ..BloomOverride::default()
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &registry.register().unwrap(),
+        ColorGradingOverride {
+            enabled: SettingOverride::set(false),
+            ..ColorGradingOverride::default()
+        },
+    )
+    .unwrap();
+    profile
 }
 
 #[test]
@@ -266,29 +275,31 @@ fn a_zone_cannot_add_an_effect_the_renderer_switches_off() {
     });
     let tonemap = AcaciaTonemapFeature::new();
     let mut world = zoned_world();
-    let switched_on = ZoneProfile::new()
-        .with(
-            &world
-                .resource::<acacia_zone::ZoneOverrideRegistry>()
-                .register()
-                .unwrap(),
-            BloomOverride {
-                enabled: SettingOverride::set(true),
-                ..BloomOverride::default()
-            },
-        )
-        .unwrap()
-        .with(
-            &world
-                .resource::<acacia_zone::ZoneOverrideRegistry>()
-                .register()
-                .unwrap(),
-            ColorGradingOverride {
-                enabled: SettingOverride::set(true),
-                ..ColorGradingOverride::default()
-            },
-        )
-        .unwrap();
+    let mut switched_on = ZoneProfile::default();
+    insert_zone_override(
+        &mut switched_on,
+        &world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        BloomOverride {
+            enabled: SettingOverride::set(true),
+            ..BloomOverride::default()
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut switched_on,
+        &world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        ColorGradingOverride {
+            enabled: SettingOverride::set(true),
+            ..ColorGradingOverride::default()
+        },
+    )
+    .unwrap();
     spawn_zone(&mut world, switched_on, 1.0);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
 
@@ -441,32 +452,36 @@ fn camera_render_overrides_layer_between_renderer_and_zone_for_shared_post_effec
     // Zone disables bloom and re-enables color grading while overriding contrast/saturation.
     let profile = {
         let registry = world.resource::<ZoneOverrideRegistry>();
-        ZoneProfile::new()
-            .with(
-                &registry.register().unwrap(),
-                BloomOverride {
-                    enabled: SettingOverride::set(false),
-                    threshold: SettingOverride::set(2.2),
-                    ..BloomOverride::default()
-                },
-            )
-            .unwrap()
-            .with(
-                &registry.register().unwrap(),
-                ColorGradingOverride {
-                    enabled: SettingOverride::set(true),
-                    saturation: SettingOverride::set(0.25),
-                    ..ColorGradingOverride::default()
-                },
-            )
-            .unwrap()
-            .with(
-                &registry.register().unwrap(),
-                TonemapOverride {
-                    contrast: SettingOverride::set(1.8),
-                },
-            )
-            .unwrap()
+        let mut profile = ZoneProfile::default();
+        insert_zone_override(
+            &mut profile,
+            &registry.register().unwrap(),
+            BloomOverride {
+                enabled: SettingOverride::set(false),
+                threshold: SettingOverride::set(2.2),
+                ..BloomOverride::default()
+            },
+        )
+        .unwrap();
+        insert_zone_override(
+            &mut profile,
+            &registry.register().unwrap(),
+            ColorGradingOverride {
+                enabled: SettingOverride::set(true),
+                saturation: SettingOverride::set(0.25),
+                ..ColorGradingOverride::default()
+            },
+        )
+        .unwrap();
+        insert_zone_override(
+            &mut profile,
+            &registry.register().unwrap(),
+            TonemapOverride {
+                contrast: SettingOverride::set(1.8),
+            },
+        )
+        .unwrap();
+        profile
     };
     spawn_zone(&mut world, profile, 1.0);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);

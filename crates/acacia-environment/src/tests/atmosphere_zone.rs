@@ -2,26 +2,24 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_loader::Handle;
+#[cfg(feature = "authoring")]
+use acacia_zone::engine::encode_zone_profile;
+use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone3D, ZoneProfile};
 
 fn world(value: AtmosphereOverride, weight: f32) -> World {
     let mut world = World::new();
     acacia_zone::engine::Zones::install(&mut world);
     crate::zone_overrides::ZoneOverrides::register(&mut world);
+    let binding = world
+        .resource::<acacia_zone::ZoneOverrideRegistry>()
+        .register()
+        .unwrap();
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(&mut authored, &binding, value).unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &profile,
-        ZoneProfile::new()
-            .with(
-                &world
-                    .resource::<acacia_zone::ZoneOverrideRegistry>()
-                    .register()
-                    .unwrap(),
-                value
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let zone = world.spawn();
     world.insert(zone, Zone3D::default().with_profile(profile).with_weight(weight));
     world.insert(zone, WorldTransform3D::default());
@@ -55,8 +53,8 @@ fn disabled_and_invalid_overrides_preserve_valid_medium_semantics() {
         .resource::<acacia_zone::ZoneOverrideRegistry>()
         .register()
         .unwrap();
-    let mut checked = ZoneProfile::new();
-    assert!(checked.insert(&binding, invalid).is_err());
+    let mut checked = ZoneProfile::default();
+    assert!(insert_zone_override(&mut checked, &binding, invalid).is_err());
     assert_eq!(checked.type_names().count(), 0);
 }
 
@@ -76,24 +74,21 @@ fn registered_profile_roundtrips_and_blends_authored_atmosphere_fields() {
         ground_albedo: SettingOverride::set(Vec3::splat(0.4)),
         ..Default::default()
     };
-    let document = ZoneProfile::new()
-        .with(
-            &app.world
-                .resource::<acacia_zone::ZoneOverrideRegistry>()
-                .register()
-                .unwrap(),
-            value.clone(),
-        )
-        .unwrap()
-        .encode()
+    let mut authored = ZoneProfile::default();
+    let binding = app
+        .world
+        .resource::<acacia_zone::ZoneOverrideRegistry>()
+        .register()
         .unwrap();
+    insert_zone_override(&mut authored, &binding, value.clone()).unwrap();
+    let document = encode_zone_profile(&authored).unwrap();
     let registry = app.world.resource::<acacia_zone::ZoneOverrideRegistry>();
     let loaded = acacia_zone::engine::decode_zone_profile(&document, &registry).unwrap();
     assert_eq!(
         loaded.get(&registry.register::<AtmosphereOverride>().unwrap()).unwrap(),
         Some(value.clone())
     );
-    assert_eq!(loaded.encode().unwrap(), document);
+    assert_eq!(encode_zone_profile(&loaded).unwrap(), document);
     let base = Atmosphere::default();
     let blended = at_point(&world(value.clone(), 0.5), &base, Vec3::ZERO, u32::MAX).unwrap();
     assert_eq!(blended.sea_level, base.sea_level * 0.5 + value.sea_level.value * 0.5);

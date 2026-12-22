@@ -7,7 +7,8 @@ use glam::{Quat, Vec2, Vec3};
 
 use super::zone_api::{
     self, Zone2D, Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery2D, ZoneQuery3D, ZoneQueryBuffer, ZoneShape2D,
-    ZoneShape3D, ZoneSnapshot2D, ZoneSnapshot3D, engine::Zones,
+    ZoneShape3D, ZoneSnapshot2D, ZoneSnapshot3D,
+    engine::{Zones, insert_zone_override},
 };
 use acacia_core::SettingOverride;
 
@@ -97,106 +98,123 @@ fn full_profile(world: &World, b: &BenchBindings, offset: f32, idx: usize) -> Zo
         _ => "reverb_outdoor",
     };
     let listener_mask = 1_u32 << (idx % 4);
-    ZoneProfile::new()
-        .with(&b.fog, fog(offset))
-        .unwrap()
-        .with(
-            &b.bloom,
-            RenderBloom {
-                enabled: SettingOverride::set(idx.is_multiple_of(2)),
-                threshold: SettingOverride::set(0.8 + offset),
-                intensity: SettingOverride::set(0.4 + offset * 0.5),
-                scatter: SettingOverride::set(0.5),
-            },
-        )
-        .unwrap()
-        .with(
-            &b.color_grading,
-            RenderColorGrading {
-                enabled: SettingOverride::set(true),
-                post_exposure: SettingOverride::set(offset - 0.5),
-                contrast: SettingOverride::set(1.0 + offset * 0.2),
-                saturation: SettingOverride::set(1.0),
-                temperature: SettingOverride::set(0.1),
-                tint: SettingOverride::set(-0.05),
-            },
-        )
-        .unwrap()
-        .with(
-            &b.tonemap,
-            RenderTonemap {
-                contrast: SettingOverride::set(1.0 + offset * 0.1),
-            },
-        )
-        .unwrap()
-        .with(
-            &b.dof,
-            RenderDepthOfField {
-                enabled: SettingOverride::set(idx.is_multiple_of(3)),
-                max_blur_radius: SettingOverride::set(4.0 + offset * 2.0),
-            },
-        )
-        .unwrap()
-        .with(
-            &b.motion_blur,
-            RenderMotionBlur {
-                enabled: SettingOverride::set(false),
-                amount: SettingOverride::set(0.25),
-                max_blur_radius: SettingOverride::set(8.0),
-            },
-        )
-        .unwrap()
-        .with(
-            &b.contact_shadow,
-            RenderContactShadow {
-                length: SettingOverride::set(0.5 + offset * 0.5),
-                max_distance: SettingOverride::set(12.0),
-                thickness: SettingOverride::set(0.15),
-            },
-        )
-        .unwrap()
-        .with(
-            &b.exposure,
-            RenderExposure {
-                ev100: SettingOverride::set(10.0 + offset * 2.0),
-                compensation: SettingOverride::set(0.25),
-                min_ev100: SettingOverride::set(-2.0),
-                max_ev100: SettingOverride::set(16.0),
-            },
-        )
-        .unwrap()
-        .with(
-            &b.atmosphere,
-            RenderAtmosphere {
-                enabled: SettingOverride::set(true),
-                sea_level: SettingOverride::set(0.0),
-                planet_radius: SettingOverride::set(6371.0),
-                thickness: SettingOverride::set(60.0),
-                haze: SettingOverride::set(1.5 + offset),
-                rayleigh: SettingOverride::set(Vec3::new(0.1, 0.2, 0.4)),
-                mie: SettingOverride::set(Vec3::splat(0.05)),
-                ozone: SettingOverride::set(Vec3::new(0.02, 0.04, 0.01)),
-                ground_albedo: SettingOverride::set(Vec3::splat(0.3)),
-            },
-        )
-        .unwrap()
-        .with(
-            &b.clouds,
-            RenderCloudCoverage {
-                coverage: SettingOverride::set(offset.clamp(0.0, 1.0)),
-            },
-        )
-        .unwrap()
-        .with(
-            &b.audio,
-            AudioSend {
-                bus: SettingOverride::set(bus.to_owned()),
-                level: SettingOverride::set(0.3 + offset * 0.6),
-                listener_mask: SettingOverride::set(listener_mask),
-                fade_seconds: SettingOverride::set(0.25),
-            },
-        )
-        .unwrap()
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, &b.fog, fog(offset)).unwrap();
+    insert_zone_override(
+        &mut profile,
+        &b.bloom,
+        RenderBloom {
+            enabled: SettingOverride::set(idx.is_multiple_of(2)),
+            threshold: SettingOverride::set(0.8 + offset),
+            intensity: SettingOverride::set(0.4 + offset * 0.5),
+            scatter: SettingOverride::set(0.5),
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &b.color_grading,
+        RenderColorGrading {
+            enabled: SettingOverride::set(true),
+            post_exposure: SettingOverride::set(offset - 0.5),
+            contrast: SettingOverride::set(1.0 + offset * 0.2),
+            saturation: SettingOverride::set(1.0),
+            temperature: SettingOverride::set(0.1),
+            tint: SettingOverride::set(-0.05),
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &b.tonemap,
+        RenderTonemap {
+            contrast: SettingOverride::set(1.0 + offset * 0.1),
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &b.dof,
+        RenderDepthOfField {
+            enabled: SettingOverride::set(idx.is_multiple_of(3)),
+            max_blur_radius: SettingOverride::set(4.0 + offset * 2.0),
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &b.motion_blur,
+        RenderMotionBlur {
+            enabled: SettingOverride::set(false),
+            amount: SettingOverride::set(0.25),
+            max_blur_radius: SettingOverride::set(8.0),
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &b.contact_shadow,
+        RenderContactShadow {
+            length: SettingOverride::set(0.5 + offset * 0.5),
+            max_distance: SettingOverride::set(12.0),
+            thickness: SettingOverride::set(0.15),
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &b.exposure,
+        RenderExposure {
+            ev100: SettingOverride::set(10.0 + offset * 2.0),
+            compensation: SettingOverride::set(0.25),
+            min_ev100: SettingOverride::set(-2.0),
+            max_ev100: SettingOverride::set(16.0),
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &b.atmosphere,
+        RenderAtmosphere {
+            enabled: SettingOverride::set(true),
+            sea_level: SettingOverride::set(0.0),
+            planet_radius: SettingOverride::set(6371.0),
+            thickness: SettingOverride::set(60.0),
+            haze: SettingOverride::set(1.5 + offset),
+            rayleigh: SettingOverride::set(Vec3::new(0.1, 0.2, 0.4)),
+            mie: SettingOverride::set(Vec3::splat(0.05)),
+            ozone: SettingOverride::set(Vec3::new(0.02, 0.04, 0.01)),
+            ground_albedo: SettingOverride::set(Vec3::splat(0.3)),
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &b.clouds,
+        RenderCloudCoverage {
+            coverage: SettingOverride::set(offset.clamp(0.0, 1.0)),
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &b.audio,
+        AudioSend {
+            bus: SettingOverride::set(bus.to_owned()),
+            level: SettingOverride::set(0.3 + offset * 0.6),
+            listener_mask: SettingOverride::set(listener_mask),
+            fade_seconds: SettingOverride::set(0.25),
+        },
+    )
+    .unwrap();
+    profile
+}
+
+/// A profile holding only a fog override at `offset`.
+fn fog_profile(world: &World, offset: f32) -> ZoneProfile {
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, &binding::<Fog>(world), fog(offset)).unwrap();
+    profile
 }
 
 /// Every zone reaches all eight evaluation points and blends every parameter.
@@ -214,9 +232,7 @@ pub fn crowded_world() -> World {
             .with_priority((index * 7 % 13) as i32 - 6)
             .with_blend_distance(4.0)
             .with_weight(0.5 + offset * 0.5)
-            .with_profile(loaded(
-                ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap(),
-            ));
+            .with_profile(loaded(fog_profile(&world, offset)));
         let entity = world.spawn();
         world.add_component(entity, zone);
         world.add_component(
@@ -246,9 +262,7 @@ pub fn crowded_world_2d() -> World {
             .with_priority((index * 7 % 13) as i32 - 6)
             .with_blend_distance(4.0)
             .with_weight(0.5 + offset * 0.5)
-            .with_profile(loaded(
-                ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap(),
-            ));
+            .with_profile(loaded(fog_profile(&world, offset)));
         let entity = world.spawn();
         world.add_component(entity, zone);
         world.add_component(

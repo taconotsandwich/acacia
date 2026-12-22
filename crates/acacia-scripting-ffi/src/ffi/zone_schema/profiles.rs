@@ -1,19 +1,7 @@
 use super::*;
 
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_zone_profile_create(out: Out<'_, u64>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if out.is_null() {
-            return status(Err(invalid("profile output is null")));
-        }
-        run(|_, host| {
-            out.write(host.insert(HandleData::Profile(ZoneProfile::new()))?);
-            Ok(())
-        })
-    })
-}
-
+/// Copy the loaded zone profile asset behind the asset handle `profile` into a
+/// profile handle that `acacia_zone_profile_get` and the other readers take.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_profile_clone(profile: u64, out: Out<'_, u64>) -> StatusCode {
@@ -22,14 +10,10 @@ pub extern "C" fn acacia_zone_profile_clone(profile: u64, out: Out<'_, u64>) -> 
             return status(Err(invalid("profile output is null")));
         }
         run(|_, host| {
-            let clone = if let Ok(profile) = host.profile(profile) {
-                profile.clone()
-            } else {
-                acacia_scripting_core::assets::loaded_asset::<ZoneProfile>(profile)
-                    .ok_or_else(stale)?
-                    .as_ref()
-                    .clone()
-            };
+            let clone = acacia_scripting_core::assets::loaded_asset::<ZoneProfile>(profile)
+                .ok_or_else(stale)?
+                .as_ref()
+                .clone();
             out.write(host.insert(HandleData::Profile(clone))?);
             Ok(())
         })
@@ -44,30 +28,6 @@ pub extern "C" fn acacia_zone_profile_release(profile: u64) -> StatusCode {
             host.profile(profile)?;
             host.handles.remove(&profile);
             Ok(())
-        })
-    })
-}
-
-/// # Safety
-/// Pointer arguments must reference their stated readable/writable spans for this call.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_zone_profile_insert(
-    profile: u64,
-    binding: u64,
-    data_ptr: *const u8,
-    data_len: u32,
-) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: caller supplies data_len readable bytes.
-        let bytes = match unsafe { input(data_ptr, data_len) } {
-            Ok(value) => value,
-            Err(e) => return status(Err(e)),
-        };
-        run(|_, host| {
-            let binding = host.binding(binding)?.clone();
-            let block = binding.decode_block(bytes)?;
-            host.profile_mut(profile)?.insert(&binding, block)
         })
     })
 }
@@ -104,21 +64,6 @@ pub unsafe extern "C" fn acacia_zone_profile_get(
     })
 }
 
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_zone_profile_remove(profile: u64, binding: u64, removed: Out<'_, u8>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if removed.is_null() {
-            return status(Err(invalid("removed output is null")));
-        }
-        run(|_, host| {
-            let binding = host.binding(binding)?.clone();
-            removed.write(u8::from(host.profile_mut(profile)?.remove(&binding)?));
-            Ok(())
-        })
-    })
-}
-
 /// # Safety
 /// Pointer arguments must reference their stated readable/writable spans for this call.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -144,62 +89,6 @@ pub extern "C" fn acacia_zone_profile_validate(profile: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| run(|_, host| host.profile(profile)?.validate()))
 }
 
-/// # Safety
-/// Pointer arguments must reference their stated readable/writable spans for this call.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_zone_profile_encode(
-    profile: u64,
-    out_ptr: *mut u8,
-    capacity: u32,
-    required: Out<'_, u32>,
-) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        run(|_, host| {
-            #[cfg(not(feature = "authoring"))]
-            {
-                let _ = (host, profile, out_ptr, capacity, required);
-                Err(error(
-                    ZoneErrorCode::UnavailableContent,
-                    "profile encoding requires an authoring host",
-                ))
-            }
-            #[cfg(feature = "authoring")]
-            {
-                let bytes = host.profile(profile)?.encode()?;
-                // SAFETY: caller supplies capacity writable bytes and the required-length slot.
-                unsafe { output(out_ptr, capacity, required, &bytes) }
-            }
-        })
-    })
-}
-
-/// # Safety
-/// Pointer arguments must reference their stated readable/writable spans for this call.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_zone_profile_decode(
-    data_ptr: *const u8,
-    data_len: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if out.is_null() {
-            return status(Err(invalid("profile output is null")));
-        }
-        // SAFETY: caller supplies data_len readable bytes.
-        let bytes = match unsafe { input(data_ptr, data_len) } {
-            Ok(value) => value,
-            Err(e) => return status(Err(e)),
-        };
-        run(|world, host| {
-            let profile = acacia_zone::engine::decode_zone_profile(bytes, &registry(world)?)?;
-            out.write(host.insert(HandleData::Profile(profile))?);
-            Ok(())
-        })
-    })
-}
-
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_profile_load(
@@ -216,29 +105,6 @@ pub extern "C" fn acacia_zone_profile_load(
         };
         run(|world, _| {
             let handle = acacia_zone::engine::load_zone_profile(world, id);
-            out.write(*handle.id().value().as_bytes());
-            Ok(())
-        })
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_zone_profile_publish(
-    profile: u64,
-    asset_id: acacia_ffi_abi::IdIn<'_>,
-    out: acacia_ffi_abi::IdOut<'_>,
-) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if out.is_null() {
-            return status(Err(invalid("asset output is null")));
-        }
-        let id = match acacia_ffi_abi::required(asset_id) {
-            Ok(id) => acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(*id)),
-            Err(e) => return status(Err(invalid(e.to_string()))),
-        };
-        run(|world, host| {
-            let handle = acacia_zone::engine::publish_zone_profile(host.profile(profile)?, world, id)?;
             out.write(*handle.id().value().as_bytes());
             Ok(())
         })

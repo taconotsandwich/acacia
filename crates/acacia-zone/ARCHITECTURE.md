@@ -35,7 +35,7 @@ Package: `acacia-core`. Zone: runtime.
 | `snapshot` | Per-dimension change tracking and the committed snapshots |
 | `query`, `resolve`, `evaluate` | Hits and falloff; ordered and normalized resolution; `Zones::query_3d`, `Zones::evaluate_3d` and the 2D pair |
 | `layer_mask`, `error`, `validation` | `ZoneLayerMask`; `ZoneError`, `ZoneErrorCode`; shape and falloff checks |
-| `src/script.rs`, `src/engine.rs` | Script API re-exports; engine-internal `Zones`, layer lookup, profile load/publish, descriptor registration, snapshot, profile decode and query helpers |
+| `src/script.rs`, `src/engine.rs` | Script API re-exports; engine-internal `Zones`, layer lookup, profile authoring, load/publish, descriptor registration, snapshot, profile decode and query helpers |
 
 ## Key types
 
@@ -44,9 +44,10 @@ Package: `acacia-core`. Zone: runtime.
 - `ZoneType<T>`: a binding of one override type to its inventory slot,
   with the codec of `T` and the type's `ZoneResolveMode`; `bind` gives the
   untyped `SettingBlock` form.
-- `ZoneProfile`: the asset (`TYPE_NAME` `acacia.zone.zoneprofile`). It
-  keeps the stored field tables by type name, the blocks compiled
-  against the inventory, and a revision that advances on each edit.
+- `ZoneProfile`: the asset (`TYPE_NAME` `acacia.zone.zoneprofile`): the
+  stored field tables by type name, the blocks compiled against the
+  inventory, and a revision that advances on each edit. Scripts read it;
+  the editor and engine build it with `engine::insert_zone_override`.
 - `SettingBlock` (core): one type's values, each a `SettingOverride`
   whose `overrides` flag says whether the zone sets that field.
 - `ZoneSnapshot3D` (and 2D): the prepared zones at a revision, global
@@ -113,8 +114,7 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
   keeps every first-party audio (but `acacia-audio-plugin-api`), GPU,
   light, material, physics, post, render, RHI, shader and VFX crate,
   every Rapier crate, and `ash`, `cpal`, `metal`, `naga` and `wgpu` out
-  of the non-dev closure;
-  `zone_geometry_dependencies_use_minimal_pinned_point_queries` keeps
+  of the non-dev closure; `zone_geometry_dependencies_use_minimal_pinned_point_queries` keeps
   `parry2d` and `parry3d` optional, pinned to 0.31.1, and limited to the
   `alloc` and `required-features` features.
 - Edge feature purity (`crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs`)
@@ -129,8 +129,8 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
   `parry` geometry, snapshots and queries. With neither, the registry,
   schemas, profiles and layer masks remain.
 - `authoring`: registries and profiles keep unknown types by default,
-  `ZoneProfile::encode`, and the descriptors' authoring codecs; turns on
-  `authoring` in `acacia-api-desc`, `acacia-binary` and `acacia-node`.
+  `engine::encode_zone_profile`, and the descriptors' authoring codecs;
+  turns on `authoring` in `acacia-api-desc`, `acacia-binary`, `acacia-node`.
 
 ## Testing
 

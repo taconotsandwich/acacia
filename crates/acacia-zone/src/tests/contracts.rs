@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::remove_zone_override;
 use crate::{Zone2D, ZoneErrorCode, ZoneShape2D};
 use acacia_core::{SettingBlock, SettingValue};
 use glam::Vec2;
@@ -28,10 +29,14 @@ fn profile_rejects_foreign_world_reads_and_removals_without_mutating() {
     let second = test_registry();
     let own = binding::<Fog>(&first);
     let foreign = binding::<Fog>(&second);
-    let mut profile = ZoneProfile::new().with(&own, fog(0.5)).unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, &own, fog(0.5)).unwrap();
     let revision = profile.snapshot_revision();
     assert_eq!(profile.get(&foreign).unwrap_err().code, ZoneErrorCode::StaleBinding);
-    assert_eq!(profile.remove(&foreign).unwrap_err().code, ZoneErrorCode::StaleBinding);
+    assert_eq!(
+        remove_zone_override(&mut profile, &foreign).unwrap_err().code,
+        ZoneErrorCode::StaleBinding
+    );
     assert_eq!(profile.get(&own).unwrap(), Some(fog(0.5)));
     assert_eq!(profile.snapshot_revision(), revision);
 }
@@ -70,7 +75,7 @@ fn normalized_vectors_share_weight_with_a_nonzero_base() {
             scalar: SettingOverride::set(scalar),
             vector: SettingOverride::set(vector),
         };
-        let profile = ZoneProfile::new().with(&binding, value).unwrap();
+        let profile = profile_of(&binding, value);
         spawn(
             &mut world,
             Zone3D {

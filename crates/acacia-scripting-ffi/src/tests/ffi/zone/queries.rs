@@ -120,6 +120,7 @@ fn query_buffer_create_reserve_info_and_release_work_without_dimensions() {
 fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
     use acacia_ecs::WorldTransform2D;
     use acacia_loader::Handle;
+    use acacia_zone::engine::insert_zone_override;
     use acacia_zone::{Zone2D, ZoneProfile, ZoneShape2D};
 
     let mut world = World::new();
@@ -161,12 +162,11 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
                 .decode_block(scalar_block_bytes(4.0, 7).as_slice())
                 .unwrap();
             drop(reg);
+            let mut authored = ZoneProfile::default();
+            insert_zone_override(&mut authored, &rust_binding, block).unwrap();
             let profile = Handle::new(AssetId::new());
             assert!(acacia_loader::engine::handle_set_loading(&profile));
-            assert!(acacia_loader::engine::handle_set_loaded(
-                &profile,
-                ZoneProfile::new().with(&rust_binding, block).unwrap()
-            ));
+            assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
 
             let e = world.spawn();
             world.add_component(
@@ -288,6 +288,7 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
 fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
     use acacia_ecs::WorldTransform3D;
     use acacia_loader::Handle;
+    use acacia_zone::engine::insert_zone_override;
     use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
 
     assert_eq!(size_of::<acacia_scripting_core::FfiZoneContributionHeader>(), 56);
@@ -332,12 +333,11 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
                 let block = rust_binding
                     .decode_block(scalar_block_bytes(gain, tag).as_slice())
                     .unwrap();
+                let mut authored = ZoneProfile::default();
+                insert_zone_override(&mut authored, &rust_binding, block).unwrap();
                 let profile = Handle::new(AssetId::new());
                 assert!(acacia_loader::engine::handle_set_loading(&profile));
-                assert!(acacia_loader::engine::handle_set_loaded(
-                    &profile,
-                    ZoneProfile::new().with(&rust_binding, block).unwrap()
-                ));
+                assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
                 let e = world.spawn();
                 world.add_component(
                     e,

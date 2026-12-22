@@ -346,6 +346,7 @@ fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades(
 fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
     use acacia_core::SettingOverride;
     use acacia_post::DepthOfFieldOverride;
+    use acacia_zone::engine::insert_zone_override;
     use acacia_zone::{Zone3D, ZoneProfile};
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
@@ -368,7 +369,9 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
             let mut depth_of_field = DepthOfFieldOverride::default();
             depth_of_field.enabled = SettingOverride::set(true);
             depth_of_field.max_blur_radius = SettingOverride::set(radius);
-            ZoneProfile::new().with(&binding, depth_of_field).unwrap()
+            let mut profile = ZoneProfile::default();
+            insert_zone_override(&mut profile, &binding, depth_of_field).unwrap();
+            profile
         };
         app.world
             .add_component(zone, Zone3D::default().with_profile(loaded(profile(0.1))));

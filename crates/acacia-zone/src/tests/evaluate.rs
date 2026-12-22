@@ -431,14 +431,15 @@ fn color_fields_blend_in_linear_light() {
         batch.commit().unwrap();
         binding
     };
-    let profile = ZoneProfile::new()
-        .with(
-            &binding,
-            ColorTint {
-                tint: SettingOverride::set(acacia_core::Color::WHITE),
-            },
-        )
-        .unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(
+        &mut profile,
+        &binding,
+        ColorTint {
+            tint: SettingOverride::set(acacia_core::Color::WHITE),
+        },
+    )
+    .unwrap();
     let entity = world.spawn();
     world.add_component(
         entity,

@@ -118,8 +118,8 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
 ## Features
 
 - `profiler` (default): links `acacia-profiler`; off, its exports no-op.
-- `authoring`: zone schema encoding; without it those exports report
-  unavailable content.
+- `authoring`: `authoring` in `acacia-zone`, whose registries then keep
+  the profile blocks of types nobody registered.
 - `dimension-2d`, `dimension-3d`: the zone exports, the spline component
   reads, spawn placement and 2D or 3D component probes.
 - `test-support`: the `test_support` module.

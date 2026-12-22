@@ -69,29 +69,32 @@ fn effect_passes(world: &World) -> (bool, bool) {
 }
 
 fn profile(world: &World, enabled: bool) -> ZoneProfile {
-    ZoneProfile::new()
-        .with(
-            &world
-                .resource::<acacia_zone::ZoneOverrideRegistry>()
-                .register()
-                .unwrap(),
-            DepthOfFieldOverride {
-                enabled: SettingOverride::set(enabled),
-                ..Default::default()
-            },
-        )
-        .unwrap()
-        .with(
-            &world
-                .resource::<acacia_zone::ZoneOverrideRegistry>()
-                .register()
-                .unwrap(),
-            MotionBlurOverride {
-                enabled: SettingOverride::set(enabled),
-                ..Default::default()
-            },
-        )
-        .unwrap()
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(
+        &mut profile,
+        &world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        DepthOfFieldOverride {
+            enabled: SettingOverride::set(enabled),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    insert_zone_override(
+        &mut profile,
+        &world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        MotionBlurOverride {
+            enabled: SettingOverride::set(enabled),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    profile
 }
 
 #[test]
@@ -125,24 +128,27 @@ fn camera_effect_settings_blend_and_never_exceed_the_renderers_radius_budget() {
         let registry = world.resource::<acacia_zone::ZoneOverrideRegistry>();
         let dof = registry.register::<DepthOfFieldOverride>().unwrap();
         let blur = registry.register::<MotionBlurOverride>().unwrap();
-        ZoneProfile::new()
-            .with(
-                &dof,
-                DepthOfFieldOverride {
-                    max_blur_radius: SettingOverride::set(0.005),
-                    ..Default::default()
-                },
-            )
-            .unwrap()
-            .with(
-                &blur,
-                MotionBlurOverride {
-                    amount: SettingOverride::set(0.1),
-                    max_blur_radius: SettingOverride::set(0.01),
-                    ..Default::default()
-                },
-            )
-            .unwrap()
+        let mut profile = ZoneProfile::default();
+        insert_zone_override(
+            &mut profile,
+            &dof,
+            DepthOfFieldOverride {
+                max_blur_radius: SettingOverride::set(0.005),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        insert_zone_override(
+            &mut profile,
+            &blur,
+            MotionBlurOverride {
+                amount: SettingOverride::set(0.1),
+                max_blur_radius: SettingOverride::set(0.01),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        profile
     };
     spawn_zone(&mut world, p, 0.5);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
@@ -302,23 +308,26 @@ fn camera_render_overrides_settings_layer_between_renderer_and_zone_for_3d_lens_
         let registry = world.resource::<ZoneOverrideRegistry>();
         let dof = registry.register::<DepthOfFieldOverride>().unwrap();
         let blur = registry.register::<MotionBlurOverride>().unwrap();
-        ZoneProfile::new()
-            .with(
-                &dof,
-                DepthOfFieldOverride {
-                    max_blur_radius: SettingOverride::set(0.004),
-                    ..Default::default()
-                },
-            )
-            .unwrap()
-            .with(
-                &blur,
-                MotionBlurOverride {
-                    amount: SettingOverride::set(0.2),
-                    ..Default::default()
-                },
-            )
-            .unwrap()
+        let mut profile = ZoneProfile::default();
+        insert_zone_override(
+            &mut profile,
+            &dof,
+            DepthOfFieldOverride {
+                max_blur_radius: SettingOverride::set(0.004),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        insert_zone_override(
+            &mut profile,
+            &blur,
+            MotionBlurOverride {
+                amount: SettingOverride::set(0.2),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        profile
     };
     spawn_zone(&mut world, profile, 0.5);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);

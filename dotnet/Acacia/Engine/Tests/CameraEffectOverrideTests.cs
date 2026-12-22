@@ -9,7 +9,7 @@ namespace Acacia.Engine.Tests;
 public sealed class CameraEffectOverrideTests
 {
     [Fact]
-    public void CameraEffectProfilesComposeWithoutDroppingOtherEffects()
+    public void CameraEffectProfilesHoldEveryAuthoredEffect()
     {
         ZoneOverrideRuntimeTests.WithTestWorld(() =>
         {
@@ -27,80 +27,90 @@ public sealed class CameraEffectOverrideTests
             using var contact = ZoneOverrideRegistry.Register<ContactShadowOverride>();
             using var exposure = ZoneOverrideRegistry.Register<ExposureOverride>();
 
-            using var empty = new ZoneProfileAsset();
-            using var p1 = empty.With(contact, new ContactShadowOverride { Length = SettingOverride<float>.Set(1.0f) });
-            using var p2 = p1.With(
-                dof,
-                new DepthOfFieldOverride
-                {
-                    Enabled = SettingOverride<bool>.Set(true),
-                    MaxBlurRadius = SettingOverride<float>.Set(0.01f),
-                }
+            using var loaded = ZoneOverrideRuntimeTests.LoadProfile(
+                ZoneOverrideRuntimeTests.ProfileDocument(
+                    ZoneOverrideRuntimeTests.ProfileBlock(
+                        contact,
+                        new ContactShadowOverride { Length = SettingOverride<float>.Set(1.0f) }
+                    ),
+                    ZoneOverrideRuntimeTests.ProfileBlock(
+                        dof,
+                        new DepthOfFieldOverride
+                        {
+                            Enabled = SettingOverride<bool>.Set(true),
+                            MaxBlurRadius = SettingOverride<float>.Set(0.01f),
+                        }
+                    ),
+                    ZoneOverrideRuntimeTests.ProfileBlock(
+                        blur,
+                        new MotionBlurOverride
+                        {
+                            Enabled = SettingOverride<bool>.Set(false),
+                            Amount = SettingOverride<float>.Set(0.25f),
+                        }
+                    )
+                )
             );
-            using var p3 = p2.With(
-                blur,
-                new MotionBlurOverride
-                {
-                    Enabled = SettingOverride<bool>.Set(false),
-                    Amount = SettingOverride<float>.Set(0.25f),
-                }
-            );
+            var profile = loaded.Asset;
 
-            Assert.Equal(3, p3.TypeNames.Count);
-            Assert.Contains("acacia.material.ContactShadow", p3.TypeNames);
-            Assert.Contains("acacia.post.DepthOfField", p3.TypeNames);
-            Assert.Contains("acacia.post.MotionBlur", p3.TypeNames);
+            Assert.Equal(3, profile.TypeNames.Count);
+            Assert.Contains("acacia.material.ContactShadow", profile.TypeNames);
+            Assert.Contains("acacia.post.DepthOfField", profile.TypeNames);
+            Assert.Contains("acacia.post.MotionBlur", profile.TypeNames);
 
-            var gotContact = Assert.IsType<ContactShadowOverride>(p3.Get(contact));
+            var gotContact = Assert.IsType<ContactShadowOverride>(profile.Get(contact));
             Assert.True(gotContact.Length.Overrides);
             Assert.Equal(1.0f, gotContact.Length.Value);
 
-            var gotDof = Assert.IsType<DepthOfFieldOverride>(p3.Get(dof));
+            var gotDof = Assert.IsType<DepthOfFieldOverride>(profile.Get(dof));
             Assert.True(gotDof.Enabled.Overrides);
             Assert.True(gotDof.Enabled.Value);
             Assert.Equal(0.01f, gotDof.MaxBlurRadius.Value);
 
-            var gotBlur = Assert.IsType<MotionBlurOverride>(p3.Get(blur));
+            var gotBlur = Assert.IsType<MotionBlurOverride>(profile.Get(blur));
             Assert.False(gotBlur.Enabled.Value);
             Assert.Equal(0.25f, gotBlur.Amount.Value);
             Assert.False(gotBlur.MaxBlurRadius.Overrides);
 
-            Assert.True(p3.Remove(dof));
-            Assert.Null(p3.Get(dof));
-            Assert.NotNull(p3.Get(contact));
-            Assert.NotNull(p3.Get(blur));
+            Assert.Null(profile.Get(bloom));
+            Assert.Null(profile.Get(exposure));
         });
     }
 
     [Fact]
-    public void CameraEffectProfilesRejectInvalidValues()
+    public void CameraEffectProfilesWithInvalidValuesDoNotLoad()
     {
         ZoneOverrideRuntimeTests.WithTestWorld(() =>
         {
             using var dof = ZoneOverrideRegistry.Register<DepthOfFieldOverride>();
             using var blur = ZoneOverrideRegistry.Register<MotionBlurOverride>();
 
-            using var profile = new ZoneProfileAsset();
-            foreach (float radius in new[] { -1f, float.NaN })
+            foreach (float radius in new[] { -1f, -0.001f })
             {
-                var err = Assert.Throws<ZoneError>(() =>
-                    profile.Insert(dof, new DepthOfFieldOverride { MaxBlurRadius = SettingOverride<float>.Set(radius) })
+                ZoneOverrideRuntimeTests.AssertProfileRejects(
+                    ZoneOverrideRuntimeTests.ProfileDocument(
+                        ZoneOverrideRuntimeTests.ProfileBlock("acacia.post.DepthOfField", ("max_blur_radius", radius))
+                    ),
+                    "max_blur_radius"
                 );
-                Assert.Equal(ZoneErrorCode.InvalidValue, err.Code);
             }
 
-            foreach (float amount in new[] { 1.01f, float.PositiveInfinity, float.NaN })
+            foreach (float amount in new[] { 1.01f, -0.01f, 2f })
             {
-                var err = Assert.Throws<ZoneError>(() =>
-                    profile.Insert(blur, new MotionBlurOverride { Amount = SettingOverride<float>.Set(amount) })
+                ZoneOverrideRuntimeTests.AssertProfileRejects(
+                    ZoneOverrideRuntimeTests.ProfileDocument(
+                        ZoneOverrideRuntimeTests.ProfileBlock("acacia.post.MotionBlur", ("amount", amount))
+                    ),
+                    "amount"
                 );
-                Assert.Equal(ZoneErrorCode.InvalidValue, err.Code);
             }
 
-            var negErr = Assert.Throws<ZoneError>(() =>
-                profile.Insert(blur, new MotionBlurOverride { MaxBlurRadius = SettingOverride<float>.Set(-1f) })
+            ZoneOverrideRuntimeTests.AssertProfileRejects(
+                ZoneOverrideRuntimeTests.ProfileDocument(
+                    ZoneOverrideRuntimeTests.ProfileBlock("acacia.post.MotionBlur", ("max_blur_radius", -1f))
+                ),
+                "max_blur_radius"
             );
-            Assert.Equal(ZoneErrorCode.InvalidValue, negErr.Code);
         });
     }
 }

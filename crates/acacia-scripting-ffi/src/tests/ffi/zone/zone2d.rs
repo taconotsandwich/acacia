@@ -9,7 +9,7 @@ use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_zone::ZoneProfile;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{Zones, encode_zone_profile};
 use glam::Vec2;
 use std::ptr::{null, null_mut};
 
@@ -275,7 +275,7 @@ fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
     world.insert_resource(AssetServer::new());
     Zones::install(&mut world);
     let next_id = AssetId::new();
-    let empty = ZoneProfile::new().encode().unwrap();
+    let empty = encode_zone_profile(&ZoneProfile::default()).unwrap();
     let loaded = world
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(next_id, &empty);

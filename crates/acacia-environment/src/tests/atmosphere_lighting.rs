@@ -92,29 +92,28 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     use acacia_core::SettingOverride;
     use acacia_loader::Handle;
     use acacia_render::CurrentRenderZones;
-    use acacia_zone::engine::Zones;
+    use acacia_zone::engine::{Zones, insert_zone_override};
     use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
     let (mut world, _, _) = scene();
     acacia_zone::engine::Zones::install(&mut world);
     crate::zone_overrides::ZoneOverrides::register(&mut world);
     let clear = primary(&mut world);
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(
+        &mut authored,
+        &world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        AtmosphereOverride {
+            haze: SettingOverride::set(7.0),
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &profile,
-        ZoneProfile::new()
-            .with(
-                &world
-                    .resource::<acacia_zone::ZoneOverrideRegistry>()
-                    .register()
-                    .unwrap(),
-                AtmosphereOverride {
-                    haze: SettingOverride::set(7.0),
-                    ..Default::default()
-                },
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let zone = world.spawn();
     world.insert(
         zone,

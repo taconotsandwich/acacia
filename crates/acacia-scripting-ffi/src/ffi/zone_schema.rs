@@ -44,12 +44,6 @@ impl ZoneHost {
             _ => Err(stale()),
         }
     }
-    fn profile_mut(&mut self, id: u64) -> Result<&mut ZoneProfile, ZoneError> {
-        match self.handles.get_mut(&id) {
-            Some(HandleData::Profile(value)) => Ok(value),
-            _ => Err(stale()),
-        }
-    }
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

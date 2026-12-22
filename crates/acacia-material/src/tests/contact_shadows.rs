@@ -6,7 +6,7 @@ use acacia_core::SettingOverride;
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::AssetServer;
 use acacia_render::CurrentRenderZones;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{Zones, encode_zone_profile, insert_zone_override};
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::Vec3;
 
@@ -26,16 +26,17 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
         max_distance: SettingOverride::set(10.0),
         thickness: SettingOverride::set(0.3),
     };
-    let document = ZoneProfile::new()
-        .with(
-            &app.world
-                .resource::<acacia_zone::ZoneOverrideRegistry>()
-                .register()
-                .unwrap(),
-            values,
-        )
-        .unwrap();
-    let bytes = document.encode().unwrap();
+    let mut document = ZoneProfile::default();
+    insert_zone_override(
+        &mut document,
+        &app.world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        values,
+    )
+    .unwrap();
+    let bytes = encode_zone_profile(&document).unwrap();
     let profile = app
         .world
         .resource::<AssetServer>()
@@ -99,19 +100,20 @@ fn inherited_contact_parameters_keep_the_renderer_value() {
     let mut app = App::new();
     app.add_plugin(crate::UnlitPlugin);
     acacia_zone::engine::Zones::install(&mut app.world);
-    let profile = ZoneProfile::new()
-        .with(
-            &app.world
-                .resource::<acacia_zone::ZoneOverrideRegistry>()
-                .register()
-                .unwrap(),
-            ContactShadowOverride {
-                length: SettingOverride::set(0.0),
-                ..Default::default()
-            },
-        )
-        .unwrap();
-    let bytes = profile.encode().unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(
+        &mut profile,
+        &app.world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        ContactShadowOverride {
+            length: SettingOverride::set(0.0),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let bytes = encode_zone_profile(&profile).unwrap();
     let profile = app
         .world
         .resource::<AssetServer>()

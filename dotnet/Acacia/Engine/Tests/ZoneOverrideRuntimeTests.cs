@@ -1,7 +1,6 @@
 using Acacia.Engine.Audio;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Mathematics;
-using Acacia.Engine.Serialization;
 using Acacia.Engine.Zones;
 using Xunit;
 
@@ -28,7 +27,7 @@ public sealed partial class ZoneOverrideRuntimeTests
     }
 
     [Fact]
-    public void NativeRoundTripHandlesColorLinearBlendEnumAssetsNamesAndDynamicBlocks()
+    public void LoadedProfilesReadColorEnumAssetsNamesAndDynamicBlocks()
     {
         WithTestWorld(() =>
         {
@@ -46,8 +45,10 @@ public sealed partial class ZoneOverrideRuntimeTests
                 Anchor = SettingOverride<string>.Set("hero"),
             };
 
-            using var profile = new ZoneProfileAsset().With(parity, input);
+            using var loaded = LoadProfile(ProfileDocument(ProfileBlock(parity, input)));
+            var profile = loaded.Asset;
             profile.Validate();
+            Assert.Equal(new[] { "acacia.tests.ParityOverride" }, profile.TypeNames);
             var roundtripped = Assert.IsType<ParityZoneOverride>(profile.Get(parity));
             Assert.Equal(4.5f, roundtripped.Distance.Value);
             Assert.Equal(input.Tint.Value, roundtripped.Tint.Value);
@@ -59,46 +60,32 @@ public sealed partial class ZoneOverrideRuntimeTests
             Assert.True(mid.R > 0.7f);
             Assert.Equal(1.0f, mid.A);
 
-            byte[] wireColor = BinaryValueWriter.EncodeTable(
-                new Dictionary<string, object>
-                {
-                    ["type"] = "acacia.zone.zoneprofile",
-                    ["overrides"] = new object[]
-                    {
-                        new Dictionary<string, object>
-                        {
-                            ["type_name"] = "acacia.tests.ParityOverride",
-                            ["fields"] = new object[]
+            using var partial = LoadProfile(
+                ProfileDocument(
+                    ProfileBlock(
+                        "acacia.tests.ParityOverride",
+                        (
+                            "tint",
+                            new Dictionary<string, object>
                             {
-                                new Dictionary<string, object>
-                                {
-                                    ["name"] = "tint",
-                                    ["overrides"] = true,
-                                    ["value"] = new Dictionary<string, object>
-                                    {
-                                        ["r"] = 0.25f,
-                                        ["g"] = 0.5f,
-                                        ["b"] = 0.75f,
-                                        ["a"] = 1.0f,
-                                    },
-                                },
-                                new Dictionary<string, object>
-                                {
-                                    ["name"] = "mode",
-                                    ["overrides"] = true,
-                                    ["value"] = 2,
-                                },
-                            },
-                        },
-                    },
-                }
+                                ["r"] = 0.25f,
+                                ["g"] = 0.5f,
+                                ["b"] = 0.75f,
+                                ["a"] = 1.0f,
+                            }
+                        ),
+                        ("mode", 2)
+                    )
+                )
             );
-            using var decoded = ZoneProfileAsset.Decode(wireColor);
-            var got = Assert.IsType<ParityZoneOverride>(decoded.Get(parity));
+            var got = Assert.IsType<ParityZoneOverride>(partial.Asset.Get(parity));
             Assert.Equal(new Color(0.25f, 0.5f, 0.75f, 1.0f), got.Tint.Value);
             Assert.Equal(ParitySampleMode.Soft, got.Mode.Value);
+            Assert.False(got.Distance.Overrides);
 
             using var dynamicBinding = ZoneOverrideRegistry.Bind("acacia.tests.ParityOverride");
+            var dynamicBlock = Assert.IsType<SettingBlock>(profile.Get(dynamicBinding));
+            Assert.Equal(new SettingValue.F32(4.5f), dynamicBlock.Get("distance").Value);
             var block = new SettingBlock(dynamicBinding.Schema);
             var before = block.Clone();
             var badEnum = Assert.Throws<SettingError>(() =>
@@ -108,12 +95,7 @@ public sealed partial class ZoneOverrideRuntimeTests
             Assert.Equal(before.Get("mode"), block.Get("mode"));
 
             Assert.Equal(AssetId.Empty, ZoneProfileAsset.Load(AssetId.Empty).Id);
-            var published = profile.Publish(AssetId.Empty);
-            Assert.NotEqual(AssetId.Empty, published.Id);
-            Assert.Equal(published.Id, profile.Publish(published.Id).Id);
-            byte[] encoded = profile.Encode();
-            using var redecoded = ZoneProfileAsset.Decode(encoded);
-            Assert.Equal(profile.Get(parity), redecoded.Get(parity));
+            Assert.Equal(loaded.AssetRef.Id, ZoneProfileAsset.Load(loaded.AssetRef.Id).Id);
         });
     }
 
@@ -178,7 +160,7 @@ public sealed partial class ZoneOverrideRuntimeTests
     }
 
     [Fact]
-    public void AudioReverbSendRegistersWithTheAudioPackageAndRoundTripsWithZoneProfile()
+    public void AudioReverbSendRegistersWithTheAudioPackageAndLoadsFromAZoneProfile()
     {
         var schema = AudioReverbSend.Schema;
         Assert.Equal("acacia.audio.ReverbSend", schema.TypeName);
@@ -212,12 +194,9 @@ public sealed partial class ZoneOverrideRuntimeTests
                 ListenerMask = SettingOverride<uint>.Set(0x0Fu),
                 FadeSeconds = SettingOverride<float>.Set(0.25f),
             };
-            using var profile = new ZoneProfileAsset().With(reverb, send);
-            profile.Validate();
-
-            byte[] encoded = profile.Encode();
-            using var decoded = ZoneProfileAsset.Decode(encoded);
-            var roundtripped = Assert.IsType<AudioReverbSend>(decoded.Get(reverb));
+            using var loaded = LoadProfile(ProfileDocument(ProfileBlock(reverb, send)));
+            loaded.Asset.Validate();
+            var roundtripped = Assert.IsType<AudioReverbSend>(loaded.Asset.Get(reverb));
             Assert.Equal("HallVerb", roundtripped.Bus.Value);
             Assert.Equal(2.5f, roundtripped.Level.Value);
             Assert.Equal(0x0Fu, roundtripped.ListenerMask.Value);

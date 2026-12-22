@@ -2,6 +2,7 @@ use acacia_core::AssetId;
 use acacia_core::{SettingBlend, SettingOverride};
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
+use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D};
 use glam::{Quat, Vec3};
 
@@ -21,20 +22,19 @@ fn zoned_world() -> World {
 
 /// A 10 m box zone at the origin on zone layer 1 that applies `exposure`.
 fn spawn_zone(world: &mut World, exposure: ExposureOverride, weight: f32) {
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(
+        &mut authored,
+        &world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        exposure,
+    )
+    .unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &profile,
-        ZoneProfile::new()
-            .with(
-                &world
-                    .resource::<acacia_zone::ZoneOverrideRegistry>()
-                    .register()
-                    .unwrap(),
-                exposure
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let zone = world.spawn();
     world.add_component(
         zone,

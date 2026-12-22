@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::remove_zone_override;
 use crate::{ZoneErrorCode, ZoneResolveMode};
 use acacia_core::{SettingBlend, SettingBlock, SettingErrorCode, SettingSchema, SettingValue, SettingValueKind};
 
@@ -100,16 +101,14 @@ fn profile_replacement_copy_and_atomic_field_edits() {
     let registry = test_registry();
     let fog_type = binding::<Fog>(&registry);
     let wind_type = binding::<Wind>(&registry);
-    let profile = ZoneProfile::new()
-        .with(&fog_type, fog(0.25))
-        .unwrap()
-        .with(&fog_type, fog(0.75))
-        .unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, &fog_type, fog(0.25)).unwrap();
+    insert_zone_override(&mut profile, &fog_type, fog(0.75)).unwrap();
     assert_eq!(profile.get(&fog_type).unwrap(), Some(fog(0.75)));
     assert_eq!(profile.get(&wind_type).unwrap(), None);
     assert_eq!(profile.type_names().collect::<Vec<_>>(), [Fog::schema().type_name]);
     let mut clone = profile.clone();
-    assert!(clone.remove(&fog_type).unwrap());
+    assert!(remove_zone_override(&mut clone, &fog_type).unwrap());
     assert_eq!(profile.get(&fog_type).unwrap(), Some(fog(0.75)));
     assert_eq!(clone.get(&fog_type).unwrap(), None);
     let dynamic = registry.bind(&Fog::schema().type_name).unwrap();
@@ -129,8 +128,8 @@ fn profile_replacement_copy_and_atomic_field_edits() {
 fn failed_reload_retains_every_profile_and_the_committed_epoch() {
     let registry = test_registry();
     let binding = binding::<Fog>(&registry);
-    let first = ZoneProfile::new().with(&binding, fog(0.25)).unwrap();
-    let second = ZoneProfile::new().with(&binding, fog(0.75)).unwrap();
+    let first = profile_of(&binding, fog(0.25));
+    let second = profile_of(&binding, fog(0.75));
     let before = registry.schemas();
     let batch = registry.begin_registration("zone-tests").unwrap();
     let mut changed = Fog::schema();
@@ -218,8 +217,8 @@ fn derive_infers_color_enum_and_reference_kinds_without_kind_selector() {
         target_asset: SettingOverride::set(asset),
         target_name: SettingOverride::set("spawn".to_owned()),
     };
-    let profile = ZoneProfile::new().with(&binding, value.clone()).unwrap();
-    let decoded = ZoneProfile::decode_bytes(&profile.encode().unwrap(), &registry).unwrap();
+    let profile = profile_of(&binding, value.clone());
+    let decoded = ZoneProfile::decode_bytes(&encode_zone_profile(&profile).unwrap(), &registry).unwrap();
     assert_eq!(decoded.get(&binding).unwrap(), Some(value));
 
     let bad = DerivedKinds {
@@ -227,7 +226,9 @@ fn derive_infers_color_enum_and_reference_kinds_without_kind_selector() {
         ..Default::default()
     };
     assert_eq!(
-        ZoneProfile::new().with(&binding, bad).unwrap_err().code,
+        insert_zone_override(&mut ZoneProfile::default(), &binding, bad)
+            .unwrap_err()
+            .code,
         ZoneErrorCode::InvalidValue
     );
 

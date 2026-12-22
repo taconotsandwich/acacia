@@ -4,7 +4,7 @@ use acacia_core::SettingOverride;
 use acacia_gpu::TexturePool;
 use acacia_loader::Handle;
 use acacia_render::PlannedRenderView;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{Zones, insert_zone_override};
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::{Mat4, Quat, Vec2};
 
@@ -17,23 +17,22 @@ fn qualify(gpu: &GpuDevice) {
     let atmosphere = app.world.spawn();
     app.world.insert(atmosphere, crate::Atmosphere::default());
     let query_point = Vec3::new(1000.0, 1500.0, 0.0);
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(
+        &mut authored,
+        &app.world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        crate::atmosphere_zone::AtmosphereOverride {
+            sea_level: SettingOverride::set(500.0),
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &profile,
-        ZoneProfile::new()
-            .with(
-                &app.world
-                    .resource::<acacia_zone::ZoneOverrideRegistry>()
-                    .register()
-                    .unwrap(),
-                crate::atmosphere_zone::AtmosphereOverride {
-                    sea_level: SettingOverride::set(500.0),
-                    ..Default::default()
-                },
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let zone = app.world.spawn();
     app.world.insert(
         zone,

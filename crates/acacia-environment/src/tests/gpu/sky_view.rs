@@ -277,7 +277,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     use acacia_core::SettingOverride;
     use acacia_loader::Handle;
     use acacia_render::CurrentRenderZones;
-    use acacia_zone::engine::Zones;
+    use acacia_zone::engine::{Zones, insert_zone_override};
     use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
     let make = |haze| {
         let mut app = super::app(gpu);
@@ -310,23 +310,22 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     let expected = render_view(&mut reference, gpu).unwrap();
     let mut app = make(1.0);
     let clear = render_view(&mut app, gpu).unwrap();
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(
+        &mut authored,
+        &app.world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        AtmosphereOverride {
+            haze: SettingOverride::set(4.0),
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &profile,
-        ZoneProfile::new()
-            .with(
-                &app.world
-                    .resource::<acacia_zone::ZoneOverrideRegistry>()
-                    .register()
-                    .unwrap(),
-                AtmosphereOverride {
-                    haze: SettingOverride::set(4.0),
-                    ..Default::default()
-                },
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let zone = app.world.spawn();
     app.world.insert(
         zone,

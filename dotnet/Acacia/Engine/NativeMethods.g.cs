@@ -51824,27 +51824,6 @@ internal static partial class NativeMethods
         }
     }
 
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_create")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_create_native(IntPtr @out);
-
-    internal static StatusCode acacia_zone_profile_create(IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_create_native(@out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_create_native(@out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_create", __ffiStart);
-        }
-    }
-
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_clone")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_zone_profile_clone_native(ulong profile, IntPtr @out);
@@ -51887,27 +51866,6 @@ internal static partial class NativeMethods
         }
     }
 
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_insert")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_insert_native(ulong profile, ulong binding, IntPtr data_ptr, uint data_len);
-
-    internal static StatusCode acacia_zone_profile_insert(ulong profile, ulong binding, IntPtr data_ptr, uint data_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_insert_native(profile, binding, data_ptr, data_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_insert_native(profile, binding, data_ptr, data_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_insert", __ffiStart);
-        }
-    }
-
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_zone_profile_get_native(ulong profile, ulong binding, IntPtr out_ptr, uint capacity, IntPtr required, IntPtr present);
@@ -51926,27 +51884,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_get", __ffiStart);
-        }
-    }
-
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_remove")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_remove_native(ulong profile, ulong binding, IntPtr removed);
-
-    internal static StatusCode acacia_zone_profile_remove(ulong profile, ulong binding, IntPtr removed)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_remove_native(profile, binding, removed);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_remove_native(profile, binding, removed);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_remove", __ffiStart);
         }
     }
 
@@ -51992,48 +51929,6 @@ internal static partial class NativeMethods
         }
     }
 
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_encode")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_encode_native(ulong profile, IntPtr out_ptr, uint capacity, IntPtr required);
-
-    internal static StatusCode acacia_zone_profile_encode(ulong profile, IntPtr out_ptr, uint capacity, IntPtr required)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_encode_native(profile, out_ptr, capacity, required);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_encode_native(profile, out_ptr, capacity, required);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_encode", __ffiStart);
-        }
-    }
-
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_decode")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_decode_native(IntPtr data_ptr, uint data_len, IntPtr @out);
-
-    internal static StatusCode acacia_zone_profile_decode(IntPtr data_ptr, uint data_len, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_decode_native(data_ptr, data_len, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_decode_native(data_ptr, data_len, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_decode", __ffiStart);
-        }
-    }
-
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_zone_profile_load_native(IntPtr asset_id, IntPtr @out);
@@ -52052,27 +51947,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_load", __ffiStart);
-        }
-    }
-
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_publish")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_publish_native(ulong profile, IntPtr asset_id, IntPtr @out);
-
-    internal static StatusCode acacia_zone_profile_publish(ulong profile, IntPtr asset_id, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_publish_native(profile, asset_id, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_publish_native(profile, asset_id, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_publish", __ffiStart);
         }
     }
 

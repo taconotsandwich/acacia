@@ -96,22 +96,20 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     Zones::prepare(&mut world);
     assert_eq!(crate::engine::snapshot_3d(&world).revision(), rev0);
 
-    let p1 = ZoneProfile::new()
-        .with(
-            &mix,
-            AudioMix {
-                wet: SettingOverride::set(0.4),
-                bus: SettingOverride::set(2),
-                tint: SettingOverride::set(Color::WHITE),
-            },
-        )
-        .unwrap();
+    let p1 = profile_of(
+        &mix,
+        AudioMix {
+            wet: SettingOverride::set(0.4),
+            bus: SettingOverride::set(2),
+            tint: SettingOverride::set(Color::WHITE),
+        },
+    );
     let id = AssetId::new();
     world.insert_resource(AssetServer::new());
     Zones::install(&mut world);
     let handle = world
         .resource::<AssetServer>()
-        .load_from_bytes::<ZoneProfile>(id, &p1.encode().unwrap());
+        .load_from_bytes::<ZoneProfile>(id, &encode_zone_profile(&p1).unwrap());
 
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
@@ -188,19 +186,17 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     );
 
     // Asset reload invalidates snapshot even with no ECS edits.
-    let p2 = ZoneProfile::new()
-        .with(
-            &mix,
-            AudioMix {
-                wet: SettingOverride::set(0.8),
-                bus: SettingOverride::set(7),
-                tint: SettingOverride::set(Color::BLACK),
-            },
-        )
-        .unwrap();
+    let p2 = profile_of(
+        &mix,
+        AudioMix {
+            wet: SettingOverride::set(0.8),
+            bus: SettingOverride::set(7),
+            tint: SettingOverride::set(Color::BLACK),
+        },
+    );
     world
         .resource::<AssetServer>()
-        .perform_reload(id, &p2.encode().unwrap())
+        .perform_reload(id, &encode_zone_profile(&p2).unwrap())
         .unwrap();
     Zones::prepare(&mut world);
     let snap3 = crate::engine::snapshot_3d(&world);
@@ -250,7 +246,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
 fn stale_bindings_and_schema_conflicts_fail_loudly() {
     let (mut world, mix) = normalized_world();
     let e = world.spawn();
-    let profile = ZoneProfile::new().with(&mix, AudioMix::default()).unwrap();
+    let profile = profile_of(&mix, AudioMix::default());
     set_zone(
         &mut world,
         e,
@@ -304,7 +300,7 @@ fn stale_bindings_and_schema_conflicts_fail_loudly() {
 #[test]
 fn query_buffer_enforces_capacity_and_never_reallocates() {
     let (mut world, mix) = normalized_world();
-    let profile = loaded(ZoneProfile::new().with(&mix, AudioMix::default()).unwrap());
+    let profile = loaded(profile_of(&mix, AudioMix::default()));
     for _ in 0..3 {
         let e = world.spawn();
         set_zone(
@@ -340,7 +336,7 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
 
     let spawn_mix = |w: &mut World, priority: i32, weight: f32, value: AudioMix| {
         let e = w.spawn();
-        let p = ZoneProfile::new().with(&mix, value).unwrap();
+        let p = profile_of(&mix, value);
         set_zone(
             w,
             e,
@@ -426,16 +422,14 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
     // Also test exact 0.5 Step tie between base and single source (source wins).
     let (mut world2, mix2) = normalized_world();
     let e = world2.spawn();
-    let p = ZoneProfile::new()
-        .with(
-            &mix2,
-            AudioMix {
-                wet: SettingOverride::set(1.0),
-                bus: SettingOverride::set(42),
-                tint: SettingOverride::set(Color::WHITE),
-            },
-        )
-        .unwrap();
+    let p = profile_of(
+        &mix2,
+        AudioMix {
+            wet: SettingOverride::set(1.0),
+            bus: SettingOverride::set(42),
+            tint: SettingOverride::set(Color::WHITE),
+        },
+    );
     set_zone(
         &mut world2,
         e,
@@ -473,18 +467,14 @@ fn defensive_preparation_clamps_negative_blend_and_omits_nonfinite_with_diagnost
     let subscriber = tracing_subscriber::registry().with(WarningSink(logs.clone()));
     tracing::subscriber::with_default(subscriber, || {
         let (mut world, mix) = normalized_world();
-        let profile = loaded(
-            ZoneProfile::new()
-                .with(
-                    &mix,
-                    AudioMix {
-                        wet: SettingOverride::set(1.0),
-                        bus: SettingOverride::set(5),
-                        tint: SettingOverride::set(Color::WHITE),
-                    },
-                )
-                .unwrap(),
-        );
+        let profile = loaded(profile_of(
+            &mix,
+            AudioMix {
+                wet: SettingOverride::set(1.0),
+                bus: SettingOverride::set(5),
+                tint: SettingOverride::set(Color::WHITE),
+            },
+        ));
         let bad_weight = world.spawn();
         set_zone(
             &mut world,

@@ -4180,23 +4180,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-core")]
         fn acacia_zone_profile_clone();
         #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_create();
-        #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_decode();
-        #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_encode();
-        #[cfg(feature = "acacia-core")]
         fn acacia_zone_profile_get();
-        #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_insert();
         #[cfg(feature = "acacia-core")]
         fn acacia_zone_profile_load();
         #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_publish();
-        #[cfg(feature = "acacia-core")]
         fn acacia_zone_profile_release();
-        #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_remove();
         #[cfg(feature = "acacia-core")]
         fn acacia_zone_profile_type_names();
         #[cfg(feature = "acacia-core")]
@@ -8437,23 +8425,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-core")]
     black_box(acacia_zone_profile_clone as *const () as usize);
     #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_create as *const () as usize);
-    #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_decode as *const () as usize);
-    #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_encode as *const () as usize);
-    #[cfg(feature = "acacia-core")]
     black_box(acacia_zone_profile_get as *const () as usize);
-    #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_insert as *const () as usize);
     #[cfg(feature = "acacia-core")]
     black_box(acacia_zone_profile_load as *const () as usize);
     #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_publish as *const () as usize);
-    #[cfg(feature = "acacia-core")]
     black_box(acacia_zone_profile_release as *const () as usize);
-    #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_remove as *const () as usize);
     #[cfg(feature = "acacia-core")]
     black_box(acacia_zone_profile_type_names as *const () as usize);
     #[cfg(feature = "acacia-core")]

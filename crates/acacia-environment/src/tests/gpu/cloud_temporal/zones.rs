@@ -2,28 +2,28 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_core::SettingOverride;
 use acacia_loader::Handle;
+use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
 
 fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight: f32) -> Entity {
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(
+        &mut authored,
+        &fixture
+            .scene
+            .app
+            .world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        crate::cloud_zone::VolumetricCloudsOverride {
+            coverage: SettingOverride::set(coverage),
+        },
+    )
+    .unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &profile,
-        ZoneProfile::new()
-            .with(
-                &fixture
-                    .scene
-                    .app
-                    .world
-                    .resource::<acacia_zone::ZoneOverrideRegistry>()
-                    .register()
-                    .unwrap(),
-                crate::cloud_zone::VolumetricCloudsOverride {
-                    coverage: SettingOverride::set(coverage),
-                },
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let entity = fixture.scene.app.world.spawn();
     fixture.scene.app.world.insert(
         entity,

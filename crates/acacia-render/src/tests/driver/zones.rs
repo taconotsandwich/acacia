@@ -4,6 +4,7 @@ use super::*;
 use acacia_core::SettingOverride;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_loader::Handle;
+use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{
     Zone2D, Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneType,
 };
@@ -71,19 +72,18 @@ impl crate::AcaciaRenderFeature for ZoneFeature {
 impl crate::engine::NativeRenderFeature for ZoneFeature {}
 
 fn profile(world: &World, amount: f32) -> Handle<ZoneProfile> {
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(
+        &mut authored,
+        &binding(world),
+        Look {
+            amount: SettingOverride::set(amount),
+        },
+    )
+    .unwrap();
     let handle = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&handle));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &handle,
-        ZoneProfile::new()
-            .with(
-                &binding(world),
-                Look {
-                    amount: SettingOverride::set(amount),
-                }
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, authored));
     handle
 }
 

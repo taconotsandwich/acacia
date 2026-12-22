@@ -16,7 +16,7 @@ use acacia_loader::Handle;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_zone::ZoneProfile;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{Zones, insert_zone_override};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::collections::HashMap;
 #[cfg(feature = "dimension-2d")]
@@ -106,7 +106,8 @@ fn register_zone_overrides(world: &mut World) {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn profile_handle(bindings: &AudioZoneBindings, send: AudioReverbSend) -> Handle<ZoneProfile> {
-    let profile = ZoneProfile::new().with(&bindings.reverb_send, send).unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, &bindings.reverb_send, send).unwrap();
     let handle = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&handle));
     assert!(acacia_loader::engine::handle_set_loaded(&handle, profile));

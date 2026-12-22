@@ -10433,12 +10433,8 @@ acacia-zone	Acacia.Engine	method	ZoneOverride	encode_fields	trait|fallible	scrip
 acacia-zone	Acacia.Engine	method	ZoneOverride	resolve_mode	trait	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	schema	trait	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	get	self|fallible	script
-acacia-zone	Acacia.Engine	method	ZoneProfile	insert	self|fallible	script
-acacia-zone	Acacia.Engine	method	ZoneProfile	new	assoc	script
-acacia-zone	Acacia.Engine	method	ZoneProfile	remove	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	type_names	self	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	validate	self|fallible	script
-acacia-zone	Acacia.Engine	method	ZoneProfile	with	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	contributions	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	dimension	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	resolve	self|fallible	script

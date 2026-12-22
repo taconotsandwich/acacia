@@ -3,7 +3,7 @@ use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
-use crate::engine::Zones;
+use crate::engine::{Zones, encode_zone_profile, insert_zone_override};
 use crate::{Zone3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType};
 use acacia_core::SettingOverride;
 
@@ -129,14 +129,20 @@ fn test_registry() -> ZoneOverrideRegistry {
 }
 
 fn profile<T: ZoneOverride>(value: T) -> ZoneProfile {
-    let registry = test_registry();
-    ZoneProfile::new().with(&binding::<T>(&registry), value).unwrap()
+    profile_of(&binding::<T>(&test_registry()), value)
+}
+
+/// A profile holding `value` as its one override, under `binding`.
+fn profile_of<T>(binding: &ZoneType<T>, value: T) -> ZoneProfile {
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, binding, value).unwrap();
+    profile
 }
 
 fn bind_profile(world: &World, handle: &Handle<ZoneProfile>) {
     if let Some(profile) = handle.get() {
         let registry = world.resource::<ZoneOverrideRegistry>();
-        let bytes = profile.encode().unwrap();
+        let bytes = encode_zone_profile(&profile).unwrap();
         assert!(acacia_loader::engine::handle_reload_with(
             handle,
             ZoneProfile::decode_bytes(&bytes, &registry).unwrap()

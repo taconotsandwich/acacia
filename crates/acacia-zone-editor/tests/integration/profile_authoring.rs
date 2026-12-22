@@ -596,7 +596,7 @@ fields = [{ name = "secret", overrides = true, value = [1, 2, 3] }]
     let mut world = World::new();
     world.insert_resource(acacia_loader::AssetServer::new());
     acacia_zone::engine::Zones::install(&mut world);
-    let published = ZoneProfile::new();
+    let published = ZoneProfile::default();
     let rt_id = AssetId::new();
     let _ = acacia_zone::engine::publish_zone_profile(&published, &world, rt_id).unwrap();
     let runtime_copy = clone_runtime_profile(&world, rt_id).expect("published profile clones");
