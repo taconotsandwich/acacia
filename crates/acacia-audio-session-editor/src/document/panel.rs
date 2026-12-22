@@ -3,7 +3,6 @@
 //! and no shared list changes.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
 use acacia_editor_rs::ui::{UIEvent, UIPropertyId, UIValue};
 use acacia_editor_rs::{CurveEditorError, CurvePresentError, Document, EditorContextError, EditorDomError};
@@ -16,101 +15,30 @@ use crate::live::LiveError;
 use acacia_audio::AudioError;
 
 /// Failure when presenting an audio panel, handling a UI action, or parsing form input.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum PanelError {
-    Document(DocumentError),
-    Catalog(CatalogError),
-    Live(LiveError),
-    Audio(AudioError),
-    EditorContext(EditorContextError),
-    EditorDom(EditorDomError),
-    CurveEditor(CurveEditorError),
-    CurvePresent(CurvePresentError),
+    #[error("{0}")]
+    Document(#[from] DocumentError),
+    #[error("{0}")]
+    Catalog(#[from] CatalogError),
+    #[error("{0}")]
+    Live(#[from] LiveError),
+    #[error("{0}")]
+    Audio(#[from] AudioError),
+    #[error("{0}")]
+    EditorContext(#[from] EditorContextError),
+    #[error("{0}")]
+    EditorDom(#[from] EditorDomError),
+    #[error("{0}")]
+    CurveEditor(#[from] CurveEditorError),
+    #[error("{0}")]
+    CurvePresent(#[from] CurvePresentError),
+    #[error("The panel document has no element '{id}'")]
     MissingElement { id: String },
+    #[error("'{value}' is not {expected}.")]
     InvalidFieldValue { value: String, expected: String },
+    #[error("{0}")]
     InvalidInput(String),
-}
-
-impl From<DocumentError> for PanelError {
-    fn from(error: DocumentError) -> Self {
-        Self::Document(error)
-    }
-}
-
-impl From<CatalogError> for PanelError {
-    fn from(error: CatalogError) -> Self {
-        Self::Catalog(error)
-    }
-}
-
-impl From<LiveError> for PanelError {
-    fn from(error: LiveError) -> Self {
-        Self::Live(error)
-    }
-}
-
-impl From<AudioError> for PanelError {
-    fn from(error: AudioError) -> Self {
-        Self::Audio(error)
-    }
-}
-
-impl From<EditorContextError> for PanelError {
-    fn from(error: EditorContextError) -> Self {
-        Self::EditorContext(error)
-    }
-}
-
-impl From<EditorDomError> for PanelError {
-    fn from(error: EditorDomError) -> Self {
-        Self::EditorDom(error)
-    }
-}
-
-impl From<CurveEditorError> for PanelError {
-    fn from(error: CurveEditorError) -> Self {
-        Self::CurveEditor(error)
-    }
-}
-
-impl From<CurvePresentError> for PanelError {
-    fn from(error: CurvePresentError) -> Self {
-        Self::CurvePresent(error)
-    }
-}
-
-impl fmt::Display for PanelError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Document(error) => write!(f, "{error}"),
-            Self::Catalog(error) => write!(f, "{error}"),
-            Self::Live(error) => write!(f, "{error}"),
-            Self::Audio(error) => write!(f, "{error}"),
-            Self::EditorContext(error) => write!(f, "{error}"),
-            Self::EditorDom(error) => write!(f, "{error}"),
-            Self::CurveEditor(error) => write!(f, "{error}"),
-            Self::CurvePresent(error) => write!(f, "{error}"),
-            Self::MissingElement { id } => write!(f, "The panel document has no element '{id}'"),
-            Self::InvalidInput(message) => write!(f, "{message}"),
-            Self::InvalidFieldValue { value, expected } => write!(f, "'{value}' is not {expected}."),
-        }
-    }
-}
-
-impl std::error::Error for PanelError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Document(error) => Some(error),
-            Self::Catalog(error) => Some(error),
-            Self::Live(error) => Some(error),
-            Self::Audio(error) => Some(error),
-            Self::EditorContext(error) => Some(error),
-            Self::EditorDom(error) => Some(error),
-            Self::CurveEditor(error) => Some(error),
-            Self::CurvePresent(error) => Some(error),
-            _ => None,
-        }
-    }
 }
 
 /// What a panel works on while it presents or handles an action.

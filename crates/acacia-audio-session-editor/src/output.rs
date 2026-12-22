@@ -1,5 +1,4 @@
 use std::cell::Cell;
-use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,47 +15,16 @@ use acacia_editor_rs::{EditorContext, EditorContextError, EditorEventKind, json}
 use acacia_loader::AssetLoaderPlugin;
 
 /// Failure when following play state or loading a preview clip for editor audition.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum PreviewOutputError {
-    EditorContext(EditorContextError),
+    #[error("{0}")]
+    EditorContext(#[from] EditorContextError),
+    #[error("'.{0}' is not a sound file this editor plays.")]
     UnsupportedExtension(String),
-    Audio(AudioError),
+    #[error("{0}")]
+    Audio(#[from] AudioError),
+    #[error("The clip loaded but holds no sound.")]
     EmptyClip,
-}
-
-impl From<EditorContextError> for PreviewOutputError {
-    fn from(error: EditorContextError) -> Self {
-        Self::EditorContext(error)
-    }
-}
-
-impl From<AudioError> for PreviewOutputError {
-    fn from(error: AudioError) -> Self {
-        Self::Audio(error)
-    }
-}
-
-impl fmt::Display for PreviewOutputError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EditorContext(error) => write!(f, "{error}"),
-            Self::UnsupportedExtension(extension) => {
-                write!(f, "'.{extension}' is not a sound file this editor plays.")
-            }
-            Self::Audio(error) => write!(f, "{error}"),
-            Self::EmptyClip => write!(f, "The clip loaded but holds no sound."),
-        }
-    }
-}
-
-impl std::error::Error for PreviewOutputError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorContext(error) => Some(error),
-            Self::Audio(error) => Some(error),
-            _ => None,
-        }
-    }
 }
 
 /// What previews render to.
