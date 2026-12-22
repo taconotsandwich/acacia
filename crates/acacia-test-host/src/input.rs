@@ -1,5 +1,3 @@
-use std::fmt;
-
 use acacia_test::{TestCommand, TestWindow};
 
 use acacia_input::{
@@ -13,78 +11,34 @@ mod windows;
 #[cfg(feature = "window")]
 pub use windows::report_frame;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum TestInputError {
-    NoWindowPackage {
-        window: u64,
-    },
+    #[error("the test host has no window package")]
+    NoWindowPackage { window: u64 },
+    #[error("the test host has no input state")]
     NoInputState,
-    WindowNotOpen {
-        window: u64,
-    },
-    AmbiguousWindow {
-        selector: TestWindow,
-    },
+    #[error("test window {window} is not open")]
+    WindowNotOpen { window: u64 },
+    #[error("test window {selector:?} is ambiguous; use a window id")]
+    AmbiguousWindow { selector: TestWindow },
+    #[error("test window {selector:?}: expected open={expected}, actual open={actual}")]
     WindowOpenMismatch {
         selector: TestWindow,
         expected: bool,
         actual: bool,
     },
-    WindowSelectorNotOpen {
-        selector: TestWindow,
-    },
-    NonPositiveWindowDimensions {
-        width: u32,
-        height: u32,
-    },
-    InvalidControl(controls::InputControlValidationError),
-    UnknownGamepadButton {
-        button: u32,
-    },
-    UnknownGamepadAxis {
-        axis: u32,
-    },
+    #[error("test window {selector:?} is not open")]
+    WindowSelectorNotOpen { selector: TestWindow },
+    #[error("test window dimensions must be positive")]
+    NonPositiveWindowDimensions { width: u32, height: u32 },
+    #[error("{0}")]
+    InvalidControl(#[from] controls::InputControlValidationError),
+    #[error("unknown gamepad button {button}")]
+    UnknownGamepadButton { button: u32 },
+    #[error("unknown gamepad axis {axis}")]
+    UnknownGamepadAxis { axis: u32 },
+    #[error("command is not an input operation")]
     NotAnInputCommand,
-}
-
-impl fmt::Display for TestInputError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoWindowPackage { .. } => f.write_str("the test host has no window package"),
-            Self::NoInputState => f.write_str("the test host has no input state"),
-            Self::WindowNotOpen { window } => write!(f, "test window {window} is not open"),
-            Self::AmbiguousWindow { selector } => write!(f, "test window {selector:?} is ambiguous; use a window id"),
-            Self::WindowOpenMismatch {
-                selector,
-                expected,
-                actual,
-            } => write!(
-                f,
-                "test window {selector:?}: expected open={expected}, actual open={actual}"
-            ),
-            Self::WindowSelectorNotOpen { selector } => write!(f, "test window {selector:?} is not open"),
-            Self::NonPositiveWindowDimensions { .. } => f.write_str("test window dimensions must be positive"),
-            Self::InvalidControl(error) => error.fmt(f),
-            Self::UnknownGamepadButton { button } => write!(f, "unknown gamepad button {button}"),
-            Self::UnknownGamepadAxis { axis } => write!(f, "unknown gamepad axis {axis}"),
-            Self::NotAnInputCommand => f.write_str("command is not an input operation"),
-        }
-    }
-}
-
-impl std::error::Error for TestInputError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidControl(error) => Some(error),
-            _ => None,
-        }
-    }
-}
-
-impl From<controls::InputControlValidationError> for TestInputError {
-    fn from(error: controls::InputControlValidationError) -> Self {
-        Self::InvalidControl(error)
-    }
 }
 
 pub fn queue(

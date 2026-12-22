@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeMap,
-    fmt, io,
+    io,
     path::{Path, PathBuf},
 };
 
@@ -18,45 +18,26 @@ mod tcp;
 use crate::runtime_host::ApplicationHost;
 pub use tcp::run_packaged_player_tcp;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum PackagedPlayerError {
-    Stdio(WorkerServeError),
-    Bind { port: u16, source: io::Error },
-    ConfigureTransport(io::Error),
+    #[error("{0}")]
+    Stdio(#[source] WorkerServeError),
+    #[error("bind Player test transport: {source}")]
+    Bind {
+        port: u16,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{0}")]
+    ConfigureTransport(#[source] io::Error),
+    #[error("Player test transport did not connect within {timeout_secs} seconds")]
     AcceptTimeout { timeout_secs: u64 },
-    Accept(io::Error),
-    RemoteSetup(TestFailure),
-    Serve(io::Error),
-}
-
-impl fmt::Display for PackagedPlayerError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Stdio(source) => fmt::Display::fmt(source, f),
-            Self::Bind { source, .. } => write!(f, "bind Player test transport: {source}"),
-            Self::ConfigureTransport(source) => fmt::Display::fmt(source, f),
-            Self::AcceptTimeout { timeout_secs } => {
-                write!(f, "Player test transport did not connect within {timeout_secs} seconds")
-            }
-            Self::Accept(source) => write!(f, "accept Player test transport: {source}"),
-            Self::RemoteSetup(source) => fmt::Display::fmt(source, f),
-            Self::Serve(source) => write!(f, "serve Player test transport: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for PackagedPlayerError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Stdio(source) => Some(source),
-            Self::Bind { source, .. }
-            | Self::ConfigureTransport(source)
-            | Self::Accept(source)
-            | Self::Serve(source) => Some(source),
-            Self::RemoteSetup(source) => Some(source),
-            Self::AcceptTimeout { .. } => None,
-        }
-    }
+    #[error("accept Player test transport: {0}")]
+    Accept(#[source] io::Error),
+    #[error("{0}")]
+    RemoteSetup(#[source] TestFailure),
+    #[error("serve Player test transport: {0}")]
+    Serve(#[source] io::Error),
 }
 
 /// Serve Player test sessions over stdio, discovering the packed project data

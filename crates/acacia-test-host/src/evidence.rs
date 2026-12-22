@@ -1,5 +1,5 @@
 use std::{
-    fmt, io,
+    io,
     path::{Component, PathBuf},
     sync::Arc,
 };
@@ -17,54 +17,48 @@ pub use logs::{capture_logs, observes_logs, prepare_frame};
 pub use remote::RemoteEvidence;
 pub use store::{EvidenceStore, FileEvidenceStore, MemoryEvidenceStore};
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EvidenceError {
-    CreateDirectory { path: PathBuf, source: io::Error },
-    Canonicalize { path: PathBuf, source: io::Error },
+    #[error("create test artifact directory: {source}")]
+    CreateDirectory {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{source}")]
+    Canonicalize {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("artifact names must be relative paths without parent components")]
     InvalidArtifactName { name: String },
+    #[error("artifact has no existing parent")]
     NoExistingParent { path: PathBuf },
+    #[error("artifact must remain inside its run directory")]
     EscapesRunDirectory { path: PathBuf },
+    #[error("test artifact already exists: {name}")]
     ArtifactAlreadyExists { name: String },
-    WriteArtifact { path: PathBuf, source: io::Error },
-    ReadArtifact { path: PathBuf, source: io::Error },
-    CopyArtifact { path: PathBuf, source: io::Error },
+    #[error("write test artifact: {source}")]
+    WriteArtifact {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("read test artifact: {source}")]
+    ReadArtifact {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("copy test artifact: {source}")]
+    CopyArtifact {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("runtime command cannot execute after the host has stopped")]
     UnsupportedCommand,
-}
-
-impl fmt::Display for EvidenceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::CreateDirectory { source, .. } => write!(f, "create test artifact directory: {source}"),
-            Self::Canonicalize { source, .. } => fmt::Display::fmt(source, f),
-            Self::InvalidArtifactName { .. } => {
-                f.write_str("artifact names must be relative paths without parent components")
-            }
-            Self::NoExistingParent { .. } => f.write_str("artifact has no existing parent"),
-            Self::EscapesRunDirectory { .. } => f.write_str("artifact must remain inside its run directory"),
-            Self::ArtifactAlreadyExists { name } => write!(f, "test artifact already exists: {name}"),
-            Self::WriteArtifact { source, .. } => write!(f, "write test artifact: {source}"),
-            Self::ReadArtifact { source, .. } => write!(f, "read test artifact: {source}"),
-            Self::CopyArtifact { source, .. } => write!(f, "copy test artifact: {source}"),
-            Self::UnsupportedCommand => f.write_str("runtime command cannot execute after the host has stopped"),
-        }
-    }
-}
-
-impl std::error::Error for EvidenceError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::CreateDirectory { source, .. }
-            | Self::Canonicalize { source, .. }
-            | Self::WriteArtifact { source, .. }
-            | Self::ReadArtifact { source, .. }
-            | Self::CopyArtifact { source, .. } => Some(source),
-            Self::InvalidArtifactName { .. }
-            | Self::NoExistingParent { .. }
-            | Self::EscapesRunDirectory { .. }
-            | Self::ArtifactAlreadyExists { .. }
-            | Self::UnsupportedCommand => None,
-        }
-    }
 }
 
 pub struct Evidence {

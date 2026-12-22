@@ -1,31 +1,13 @@
-use std::{
-    fmt,
-    io::{self, BufRead, Read, Write},
-};
+use std::io::{self, BufRead, Read, Write};
 
 use acacia_test::{ProjectTestWorker, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope};
 
 const MAX_REQUEST_BYTES: u64 = 16 * 1024 * 1024;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum WorkerServeError {
-    IO(io::Error),
-}
-
-impl fmt::Display for WorkerServeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::IO(source) => write!(f, "serve project tests: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for WorkerServeError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::IO(source) => Some(source),
-        }
-    }
+    #[error("serve project tests: {0}")]
+    IO(#[source] io::Error),
 }
 
 pub fn serve_stdio(worker: &mut dyn ProjectTestWorker) -> Result<(), WorkerServeError> {

@@ -1,5 +1,3 @@
-use std::fmt;
-
 #[cfg(all(feature = "player", not(target_arch = "wasm32")))]
 mod player;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
@@ -29,15 +27,22 @@ pub use session::{TestSession, shutdown};
 pub type CaptureFuture<'a> =
     std::pin::Pin<Box<dyn std::future::Future<Output = Result<image::RgbaImage, acacia_test::TestFailure>> + 'a>>;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum HostError {
+    #[error("test host is not active")]
     NotActive,
+    #[error("application test clock is not installed")]
     ClockNotInstalled,
+    #[error("application has no managed script runtime")]
     NoManagedRuntime,
-    Step(acacia_app::TickPanic),
-    Shutdown(acacia_app::ShutdownError),
-    ManagedDispatch(Box<dyn std::error::Error + Send + Sync>),
-    Backend(Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    Step(#[from] acacia_app::TickPanic),
+    #[error("{0}")]
+    Shutdown(#[from] acacia_app::ShutdownError),
+    #[error("{0}")]
+    ManagedDispatch(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    Backend(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl HostError {
@@ -47,44 +52,6 @@ impl HostError {
 
     pub fn backend(error: impl std::error::Error + Send + Sync + 'static) -> Self {
         Self::Backend(Box::new(error))
-    }
-}
-
-impl fmt::Display for HostError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotActive => f.write_str("test host is not active"),
-            Self::ClockNotInstalled => f.write_str("application test clock is not installed"),
-            Self::NoManagedRuntime => f.write_str("application has no managed script runtime"),
-            Self::Step(source) => fmt::Display::fmt(source, f),
-            Self::Shutdown(source) => fmt::Display::fmt(source, f),
-            Self::ManagedDispatch(source) => fmt::Display::fmt(source, f),
-            Self::Backend(source) => fmt::Display::fmt(source, f),
-        }
-    }
-}
-
-impl std::error::Error for HostError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Step(source) => Some(source),
-            Self::Shutdown(source) => Some(source),
-            Self::ManagedDispatch(source) => Some(source.as_ref()),
-            Self::Backend(source) => Some(source.as_ref()),
-            Self::NotActive | Self::ClockNotInstalled | Self::NoManagedRuntime => None,
-        }
-    }
-}
-
-impl From<acacia_app::TickPanic> for HostError {
-    fn from(source: acacia_app::TickPanic) -> Self {
-        Self::Step(source)
-    }
-}
-
-impl From<acacia_app::ShutdownError> for HostError {
-    fn from(source: acacia_app::ShutdownError) -> Self {
-        Self::Shutdown(source)
     }
 }
 

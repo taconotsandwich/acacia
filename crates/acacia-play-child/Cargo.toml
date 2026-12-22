@@ -381,6 +381,7 @@ acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
 acacia-process-supervisor = { path = "../acacia-process-supervisor", features = ["trace"] }
 serde_json.workspace = true
+thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]

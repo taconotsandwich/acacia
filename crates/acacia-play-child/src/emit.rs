@@ -9,7 +9,6 @@
 //! `acacia_script_manifest::ScriptManifestJson` defines, so it is byte-identical
 //! to the same manifest rendered anywhere else.
 
-use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -21,24 +20,30 @@ use acacia_script_host::manifest_json::render_manifest_from_registry;
 use acacia_script_host::registry::RegistryError;
 
 /// Why an emission produced no document.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EmitError {
     /// This image's linked-in records did not register.
-    Registry(RegistryError),
+    #[error("this image's script records did not register: {0}")]
+    Registry(#[source] RegistryError),
     /// The registered manifest did not render as JSON.
-    Render(serde_json::Error),
+    #[error("the manifest document did not render: {0}")]
+    Render(#[source] serde_json::Error),
     /// The document's directory could not be created.
+    #[error("creating the directory {} failed: {source}", .path.display())]
     Directory {
         /// The directory that could not be created.
         path: PathBuf,
         /// What the file system reported.
+        #[source]
         source: io::Error,
     },
     /// The document did not reach the file system.
+    #[error("writing {} failed: {source}", .path.display())]
     Write {
         /// The file that could not be written or renamed onto.
         path: PathBuf,
         /// What the file system reported.
+        #[source]
         source: io::Error,
     },
 }
@@ -80,31 +85,4 @@ fn write_document(path: &Path, text: &str) -> Result<(), EmitError> {
         path: path.to_path_buf(),
         source,
     })
-}
-
-impl fmt::Display for EmitError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Registry(error) => {
-                write!(f, "this image's script records did not register: {error}")
-            }
-            Self::Render(error) => write!(f, "the manifest document did not render: {error}"),
-            Self::Directory { path, source } => {
-                write!(f, "creating the directory {} failed: {source}", path.display())
-            }
-            Self::Write { path, source } => {
-                write!(f, "writing {} failed: {source}", path.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for EmitError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Registry(error) => Some(error),
-            Self::Render(error) => Some(error),
-            Self::Directory { source, .. } | Self::Write { source, .. } => Some(source),
-        }
-    }
 }

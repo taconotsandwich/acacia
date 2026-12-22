@@ -96,7 +96,7 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-editor-manifest`, `acacia-app`, `acacia-runtime`, `acacia-ecs`,
   `acacia-node`, `acacia-asset`, `acacia-loader`, `acacia-inspection`,
   `acacia-project`, `acacia-script-cs`, `acacia-scripting-core`,
-  `acacia-script-fields`, `acacia-scripting-ffi`, `acacia-dylib`;
+  `acacia-script-fields`, `acacia-scripting-ffi`, `acacia-dylib`, `thiserror`;
   optional `acacia-script-host`, `acacia-test`, `acacia-test-host` and
   `acacia-editor`.
 - Dependents: `acacia-play-child`, `acacia-editor-app` and the package

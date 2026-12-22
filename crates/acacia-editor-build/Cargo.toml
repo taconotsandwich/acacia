@@ -9,6 +9,7 @@ publish = false
 acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
+thiserror.workspace = true
 
 [dev-dependencies]
 acacia-ui-core = { path = "../acacia-ui-core" }
