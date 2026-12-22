@@ -38,17 +38,18 @@ fn navigation_bake_describes_the_real_package_alternatives() {
 }
 
 #[test]
-fn navigation_bake_answers_like_every_job_route() {
+fn navigation_bake_answers_with_its_message_and_report() {
     crate::initialize_editor_registry();
     let spec = route_spec(api::EDITOR_SESSION_NAVIGATION_BAKE).unwrap();
     assert_eq!(spec.kind, RouteKind::Job);
     assert!(
-        spec.result.starts_with("object { jobId: u64 | null, message: string"),
+        spec.result.starts_with("object { message: string, result?"),
         "{}",
         spec.result
     );
 
     let bake = route_descriptor(spec);
     assert_eq!(bake.input_schema["properties"]["indices"]["items"]["type"], "integer");
-    assert_eq!(bake.output_schema["properties"]["jobId"]["anyOf"][0]["type"], "integer");
+    assert_eq!(bake.output_schema["properties"]["message"]["type"], "string");
+    assert!(bake.output_schema["properties"].get("jobId").is_none());
 }

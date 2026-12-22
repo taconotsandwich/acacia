@@ -3049,7 +3049,6 @@ acacia-editor-rs	Acacia.Editor	method	EditorHandles	scale_handle	self	script
 acacia-editor-rs	Acacia.Editor	method	EditorHandles	slider	self	script
 acacia-editor-rs	Acacia.Editor	method	EditorLighting	bake_reflections	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorLighting	bake_scene	assoc|fallible	script
-acacia-editor-rs	Acacia.Editor	method	EditorLighting	cancel	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorOverlay	create_panel_content	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorOverlay	on_created	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorOverlay	on_will_be_destroyed	trait|fallible	script
@@ -3598,7 +3597,6 @@ acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	SurfaceRetired	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	TooManyRepaintRequests	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	WindowRetired	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorLightingError	EditorContext	data	script
-acacia-editor-rs	Acacia.Editor	variant	EditorLightingError	MissingJobId	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	AmbiguousRegistration	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	DuplicateWindowId	data	script
 acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	EditorContext	data	script

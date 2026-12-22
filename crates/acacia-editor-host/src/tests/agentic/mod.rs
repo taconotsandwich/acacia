@@ -12,7 +12,7 @@ mod adopting;
 mod agent;
 mod artifacts;
 mod atomic;
-mod baking;
+pub(crate) mod baking;
 mod following;
 mod importing;
 mod job_records;

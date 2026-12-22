@@ -32,8 +32,8 @@ const HOST_JOB: usize = 2;
 /// Every route per kind, live, C#-served and command-line routes included.
 const TOTAL_QUERY: usize = 69;
 const TOTAL_COMMAND: usize = 82;
-const TOTAL_COMMAND_VALUE: usize = 91;
-const TOTAL_JOB: usize = 6;
+const TOTAL_COMMAND_VALUE: usize = 89;
+const TOTAL_JOB: usize = 8;
 
 /// Every route per scope.
 const PROJECT_ROUTES: usize = 11;

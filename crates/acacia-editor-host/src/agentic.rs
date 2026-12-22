@@ -286,7 +286,7 @@ fn list(services: &EditorServices, args: ListArguments) -> Result<Value, Agentic
 
 #[cfg(test)]
 #[path = "tests/agentic/mod.rs"]
-mod tests;
+pub(crate) mod tests;
 
 pub(crate) fn validate_target(services: &EditorServices, target: &SessionTarget) -> Result<(), String> {
     services
