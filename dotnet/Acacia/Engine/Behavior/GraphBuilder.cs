@@ -7,7 +7,7 @@ namespace Acacia.Engine.Behavior;
 /// <see cref="Fsm"/> / <see cref="Bt"/>, populate them through the returned region builders, then
 /// call <see cref="Build"/>. The produced descriptor is pure data.
 /// </summary>
-public sealed class GraphBuilder
+internal sealed class GraphBuilder
 {
     private readonly List<RegionBuilder> _regions = new();
     private readonly HashSet<string> _regionNames = new(StringComparer.Ordinal);

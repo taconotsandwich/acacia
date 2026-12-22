@@ -6,16 +6,16 @@ using Acacia.Engine.CompilerServices;
 namespace Acacia.Engine.Behavior;
 
 /// <summary>
-/// A data asset carrying a behavior-graph <see cref="BehaviorGraphDescriptor"/> plus the metadata an
-/// <c>AgentBrain</c> needs to validate it: the brain type it was authored for (<see cref="TargetBrain"/>)
-/// and the distinct leaf requirements it references (<see cref="RequiredLeaves"/>).
+/// A behavior graph authored in the editor, plus the metadata an <c>AgentBrain</c> needs to validate
+/// it: the brain type it was authored for (<see cref="TargetBrain"/>) and the distinct leaf
+/// requirements it references (<see cref="RequiredLeaves"/>).
 /// </summary>
 /// <remarks>
 /// <para>
 /// The asset is pure data: graph topology and leaf references are serializable, while the executable
-/// logic is bound at runtime through a <see cref="LeafTable"/>. Mirroring <c>AnimationGraphAsset</c>,
-/// it round-trips to and from a compact binary blob via <see cref="ToRuntimeBytes"/> /
-/// <see cref="FromRuntimeBytes"/>, and provides an in-memory constructor for code and tests.
+/// logic is bound at runtime through a <see cref="LeafTable"/>. Graphs come from the editor; scripts
+/// load them and never build one in code. The asset round-trips to and from a compact binary blob via
+/// <see cref="ToRuntimeBytes"/> / <see cref="FromRuntimeBytes"/>.
 /// </para>
 /// </remarks>
 public sealed class BehaviorGraphAsset : AcaciaDataAsset
@@ -33,21 +33,21 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
     private byte[]? _sourceSection;
     private IReadOnlyList<LeafRequirement> _requiredLeaves = Array.Empty<LeafRequirement>();
 
-    /// <summary>Initializes an empty asset (populated by the data-asset loader or by a setter).</summary>
+    /// <summary>Initializes an empty asset, which the data-asset loader populates.</summary>
     public BehaviorGraphAsset() { }
 
     /// <summary>Initializes a new asset from an in-memory descriptor.</summary>
     /// <param name="descriptor">The graph descriptor the asset carries.</param>
     /// <param name="targetBrain">The brain type name the graph is authored for, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="descriptor"/> is <see langword="null"/>.</exception>
-    public BehaviorGraphAsset(BehaviorGraphDescriptor descriptor, string? targetBrain = null)
+    internal BehaviorGraphAsset(BehaviorGraphDescriptor descriptor, string? targetBrain = null)
     {
         Descriptor = descriptor ?? throw new ArgumentNullException(nameof(descriptor));
         TargetBrain = targetBrain;
     }
 
     /// <summary>Gets or sets the graph descriptor. Setting it recomputes <see cref="RequiredLeaves"/>.</summary>
-    public BehaviorGraphDescriptor? Descriptor
+    internal BehaviorGraphDescriptor? Descriptor
     {
         get => _descriptor;
         set

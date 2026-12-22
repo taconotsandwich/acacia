@@ -7,7 +7,7 @@ namespace Acacia.Engine.Behavior;
 /// referenced by name; the <see cref="OnStatus"/> variant fires when a state's body region finishes
 /// with the given status instead of evaluating a condition.
 /// </summary>
-public sealed class TransitionDescriptor
+internal sealed class TransitionDescriptor
 {
     /// <summary>Initializes a new instance of the <see cref="TransitionDescriptor"/> class.</summary>
     public TransitionDescriptor(

@@ -3,7 +3,6 @@
 pub use crate::AbortPolicy;
 pub use crate::BehaviorClock;
 pub use crate::BehaviorGraph;
-pub use crate::BtNode;
 pub use crate::BtNodeKind;
 pub use crate::ExecutionPhase;
 pub use crate::ExitCause;

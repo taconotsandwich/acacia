@@ -3,10 +3,10 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>
-/// A static DSL for constructing <see cref="BtNode"/> trees. Intended to be imported statically
-/// (<c>using static Acacia.Engine.Behavior.Bt;</c>) for terse tree literals in code and tests.
+/// A static DSL for constructing <see cref="BtNode"/> trees in engine tests. Imported statically
+/// (<c>using static Acacia.Engine.Behavior.Bt;</c>) for terse tree literals.
 /// </summary>
-public static class Bt
+internal static class Bt
 {
     /// <summary>Creates a Sequence composite (run children left-to-right, fail-fast).</summary>
     public static BtNode Sequence(params BtNode[] children) =>

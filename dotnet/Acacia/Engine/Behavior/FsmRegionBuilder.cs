@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Builds an FSM region: states and transitions.</summary>
-public sealed class FsmRegionBuilder : RegionBuilder
+internal sealed class FsmRegionBuilder : RegionBuilder
 {
     private readonly string _name;
     private readonly string _initial;
