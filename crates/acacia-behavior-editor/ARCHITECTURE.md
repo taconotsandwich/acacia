@@ -54,8 +54,8 @@ Package: `acacia-behavior`. Zone: tooling.
   `acacia-behavior/graph-authoring`, `acacia-binary`
   (`typed-payload-encoding`), `acacia-editor-rs` (`graph`), `acacia-graph`,
   `acacia-graph-editor` (`inspector`), `acacia-inspection`, `acacia-paths`,
-  `acacia-script-rs`, `base64`, `linkme`, `serde_json`, `uuid`, and
-  `acacia-editor-build` to build.
+  `acacia-script-rs`, `base64`, `linkme`, `serde_json`, `thiserror`,
+  `uuid`, and `acacia-editor-build` to build.
 - Dependents: `acacia-editor-app` (`editor-package-acacia-behavior`, with
   `graph` enabled by `acacia-graph`).
 
