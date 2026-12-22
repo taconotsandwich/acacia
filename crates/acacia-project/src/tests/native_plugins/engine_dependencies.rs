@@ -183,7 +183,7 @@ fn a_renamed_or_inherited_dependency_is_checked_by_its_package() {
     );
     let (_, _, dependency, use_instead) = refusal(&inherited, &inherited_manifest);
     assert_eq!(dependency, "acacia-storage");
-    assert_eq!(use_instead, "`acacia::persistence` with feature `acacia-persistence`");
+    assert_eq!(use_instead, "`acacia` with feature `acacia-persistence`");
 
     let (facade_renamed, facade_renamed_manifest) = project(
         "runtime",
