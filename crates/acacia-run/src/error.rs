@@ -214,15 +214,8 @@ pub enum RunError {
     #[error("expected a Web bundle at {} but index.html was not found", .dir.display())]
     WebBundleNotFound { dir: PathBuf },
 
-    #[error("failed to bind the Web development server on port {port}: {source}")]
-    WebServerBind {
-        port: u16,
-        #[source]
-        source: std::io::Error,
-    },
-
-    #[error("HTTP request headers exceeded limit")]
-    WebHttpHeadersTooLarge,
+    #[error(transparent)]
+    WebServer(#[from] acacia_web_bundle_server::WebBundleServerError),
 
     #[error("failed to open the default browser: {source}")]
     BrowserSpawn {

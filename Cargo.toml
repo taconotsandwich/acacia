@@ -136,6 +136,7 @@ members = [
     "crates/acacia-pkg",
     "crates/acacia-build",
     "crates/acacia-run",
+    "crates/acacia-web-bundle-server",
     "crates/acacia-editor-cli",
     "crates/acacia-import-cli",
     "crates/acacia-console",

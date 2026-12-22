@@ -170,6 +170,10 @@ How they connect:
   through a shared-memory ring (`frame_ring`, `frame_handles`). The child
   serves the trait with `acacia-editor-runtime`'s `native-play`. A
   project's child image is the same `main` plus its script crates.
+- `acacia run` serves a Web bundle from its own process with
+  `acacia-web-bundle-server`, on 127.0.0.1. The inspect relay of
+  `acacia-run` takes the page's WebSocket as the server's
+  `WebBundleRoutes`.
 - The import pipeline in `acacia-import` spawns import workers, writes a
   session token on each worker's stdin, reads its `WorkerHello`, then
   exchanges the length-prefixed JSON frames of `acacia-import-protocol`.

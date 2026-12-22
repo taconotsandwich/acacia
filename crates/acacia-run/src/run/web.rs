@@ -1,18 +1,14 @@
-use std::fs;
-use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
-use std::path::{Component, Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, atomic::AtomicBool};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use acacia_build::{BuildProfile, TargetPlatform};
+use acacia_web_bundle_server::{WebBundleRoutes, WebBundleServer, WebBundleServerOptions};
 
-use super::web_relay::{PrefixedStream, WebInspectRelay};
+use super::web_relay::WebInspectRelay;
 use crate::error::RunError;
-use crate::run::{RunInspectConfig, build_client, check_cancellation};
-
-const MAX_HTTP_HEADER_BYTES: usize = 16 * 1024;
+use crate::run::{CANCELLATION_POLL, RunInspectConfig, build_client, keep_running};
 
 pub(super) fn run_web(
     project_dir: &Path,
@@ -28,351 +24,57 @@ pub(super) fn run_web(
         return Err(RunError::WebBundleNotFound { dir: bundle_dir });
     }
     let bundle_dir = bundle_dir.canonicalize()?;
-    let requested_port = port.unwrap_or(0);
-    let listener = TcpListener::bind(("127.0.0.1", requested_port)).map_err(|source| RunError::WebServerBind {
-        port: requested_port,
-        source,
-    })?;
-    let address = listener.local_addr()?;
 
     let relay = inspect.map(WebInspectRelay::bind).transpose()?;
-    let query = relay.as_ref().map_or_else(String::new, |r| r.player_query_suffix());
-    let url = format!("http://127.0.0.1:{}/{query}", address.port());
+    let result = start_server(&bundle_dir, port, relay.as_ref()).and_then(|server| {
+        let port = server.address().port();
+        let query = relay.as_ref().map_or_else(String::new, |r| r.player_query_suffix());
+        let url = format!("{}{query}", server.url());
 
-    eprintln!("serving Web bundle: {}", bundle_dir.display());
-    if let Some(relay) = &relay {
-        eprintln!("{}", relay.endpoint_announcement());
-        eprintln!(
-            "Web inspect relay WebSocket: ws://127.0.0.1:{}/__acacia/inspect/client",
-            address.port()
-        );
-    }
-    eprintln!("Web player URL: {url}");
-    if open_browser {
-        launch_default_browser(&url)?;
-    }
-
-    let result = serve(listener, &bundle_dir, smoke, relay.as_ref(), cancellation);
+        eprintln!("serving Web bundle: {}", bundle_dir.display());
+        if let Some(relay) = &relay {
+            eprintln!("{}", relay.endpoint_announcement());
+            eprintln!("Web inspect relay WebSocket: ws://127.0.0.1:{port}/__acacia/inspect/client");
+        }
+        eprintln!("Web player URL: {url}");
+        if open_browser {
+            launch_default_browser(&url)?;
+        }
+        serve(server, smoke, cancellation)
+    });
     if let Some(relay) = relay {
         relay.shutdown();
     }
     result
 }
 
-/// Serve `root` until the smoke duration is over or the run is cancelled.
-fn serve(
-    listener: TcpListener,
+fn start_server(
     root: &Path,
-    smoke: Option<Duration>,
+    port: Option<u16>,
     relay: Option<&Arc<WebInspectRelay>>,
-    cancellation: &AtomicBool,
-) -> Result<(), RunError> {
-    listener.set_nonblocking(true)?;
-    let started = Instant::now();
-    loop {
-        check_cancellation(cancellation)?;
-        if let Some(duration) = smoke.filter(|duration| started.elapsed() >= *duration) {
-            eprintln!("Web smoke server completed after {}s", duration.as_secs());
-            return Ok(());
-        }
-        match listener.accept() {
-            Ok((stream, _)) => {
-                // BSD-derived hosts hand the accepted socket the listener's
-                // non-blocking flag, and serving a connection reads it as an
-                // ordinary blocking stream.
-                stream.set_nonblocking(false)?;
-                log_connection_error(serve_connection_with_relay(stream, root, relay));
+) -> Result<WebBundleServer, RunError> {
+    let options = WebBundleServerOptions {
+        port: port.unwrap_or(0),
+        routes: relay.map(|relay| Arc::clone(relay) as Arc<dyn WebBundleRoutes>),
+        ..Default::default()
+    };
+    Ok(WebBundleServer::start(root, options)?)
+}
+
+/// Leaves `server` running until the smoke duration is over or the run is
+/// cancelled, then stops it.
+fn serve(mut server: WebBundleServer, smoke: Option<Duration>, cancellation: &AtomicBool) -> Result<(), RunError> {
+    let ended = match smoke {
+        Some(duration) => keep_running(duration, cancellation)
+            .inspect(|()| eprintln!("Web smoke server completed after {}s", duration.as_secs())),
+        None => loop {
+            if let Err(error) = keep_running(CANCELLATION_POLL, cancellation) {
+                break Err(error);
             }
-            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            Err(err) => return Err(err.into()),
-        }
-    }
-}
-
-fn log_connection_error(result: Result<(), RunError>) {
-    if let Err(err) = result {
-        eprintln!("Web development server request failed: {err}");
-    }
-}
-
-#[cfg(test)]
-fn serve_connection(stream: TcpStream, root: &Path) -> Result<(), RunError> {
-    serve_connection_with_relay(stream, root, None)
-}
-
-fn serve_connection_with_relay(
-    mut stream: TcpStream,
-    root: &Path,
-    relay: Option<&Arc<WebInspectRelay>>,
-) -> Result<(), RunError> {
-    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
-    stream.set_write_timeout(Some(Duration::from_secs(5)))?;
-
-    let Some((raw_head, header_end)) = read_http_head(&mut stream)? else {
-        return Ok(());
+        },
     };
-    let Ok(header_str) = std::str::from_utf8(&raw_head[..header_end]) else {
-        return write_bad_request(&mut stream);
-    };
-    let mut lines = header_str.lines();
-    let Some(request_line) = lines.next() else {
-        return write_bad_request(&mut stream);
-    };
-    if request_line.len() > 8192 {
-        return write_response(&mut stream, 414, "URI Too Long", "text/plain", b"URI too long", false);
-    }
-
-    let mut parts = request_line.split_whitespace();
-    let Some(method) = parts.next() else {
-        return write_bad_request(&mut stream);
-    };
-    let Some(target) = parts.next() else {
-        return write_bad_request(&mut stream);
-    };
-    let Some(version) = parts.next() else {
-        return write_bad_request(&mut stream);
-    };
-    if parts.next().is_some() || !version.starts_with("HTTP/") {
-        return write_bad_request(&mut stream);
-    }
-
-    let mut ws_upgrade = false;
-    for line in lines.take(100) {
-        if line.len() > 8192 {
-            return write_bad_request(&mut stream);
-        }
-        if let Some((name, val)) = line.split_once(':')
-            && name.trim().eq_ignore_ascii_case("upgrade")
-            && val.trim().eq_ignore_ascii_case("websocket")
-        {
-            ws_upgrade = true;
-        }
-    }
-
-    let path_only = target.split(['?', '#']).next().unwrap_or(target);
-    if method == "GET" && ws_upgrade {
-        if path_only == "/__acacia/inspect/player" {
-            if let Some(relay) = relay {
-                relay.handle_player_ws(PrefixedStream::new(raw_head, stream));
-                return Ok(());
-            }
-            return write_response(
-                &mut stream,
-                404,
-                "Not Found",
-                "text/plain; charset=utf-8",
-                b"not found",
-                false,
-            );
-        }
-        if path_only == "/__acacia/inspect/client" {
-            if let Some(relay) = relay {
-                relay.handle_client_ws(PrefixedStream::new(raw_head, stream));
-                return Ok(());
-            }
-            return write_response(
-                &mut stream,
-                404,
-                "Not Found",
-                "text/plain; charset=utf-8",
-                b"not found",
-                false,
-            );
-        }
-    }
-
-    let head_only = match method {
-        "GET" => false,
-        "HEAD" => true,
-        _ => {
-            return write_response(
-                &mut stream,
-                405,
-                "Method Not Allowed",
-                "text/plain; charset=utf-8",
-                b"method not allowed",
-                false,
-            );
-        }
-    };
-
-    let path = match resolve_request_path(root, target) {
-        Ok(path) => path,
-        Err(PathResolutionError::BadRequest) => return write_bad_request(&mut stream),
-        Err(PathResolutionError::Forbidden) => {
-            return write_response(
-                &mut stream,
-                403,
-                "Forbidden",
-                "text/plain; charset=utf-8",
-                b"forbidden",
-                head_only,
-            );
-        }
-        Err(PathResolutionError::NotFound) => {
-            return write_response(
-                &mut stream,
-                404,
-                "Not Found",
-                "text/plain; charset=utf-8",
-                b"not found",
-                head_only,
-            );
-        }
-    };
-    let body = fs::read(&path)?;
-    write_response(&mut stream, 200, "OK", content_type(&path), &body, head_only)
-}
-
-fn read_http_head(stream: &mut TcpStream) -> Result<Option<(Vec<u8>, usize)>, RunError> {
-    let mut raw = Vec::with_capacity(512);
-    let mut chunk = [0u8; 1024];
-    loop {
-        if let Some(end) = find_header_end(&raw) {
-            return Ok(Some((raw, end)));
-        }
-        if raw.len() >= MAX_HTTP_HEADER_BYTES {
-            return Err(RunError::WebHttpHeadersTooLarge);
-        }
-        match stream.read(&mut chunk) {
-            Ok(0) => {
-                if raw.is_empty() {
-                    return Ok(None);
-                }
-                return Ok(Some((raw.clone(), raw.len())));
-            }
-            Ok(n) => raw.extend_from_slice(&chunk[..n]),
-            Err(err) => return Err(err.into()),
-        }
-    }
-}
-
-pub(super) fn find_header_end(buf: &[u8]) -> Option<usize> {
-    if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-        return Some(pos + 4);
-    }
-    buf.windows(2).position(|w| w == b"\n\n").map(|pos| pos + 2)
-}
-
-fn write_bad_request(stream: &mut TcpStream) -> Result<(), RunError> {
-    write_response(
-        stream,
-        400,
-        "Bad Request",
-        "text/plain; charset=utf-8",
-        b"bad request",
-        false,
-    )
-}
-
-fn write_response(
-    stream: &mut TcpStream,
-    status: u16,
-    reason: &str,
-    content_type: &str,
-    body: &[u8],
-    head_only: bool,
-) -> Result<(), RunError> {
-    write!(
-        stream,
-        "HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\nCross-Origin-Resource-Policy: same-origin\r\nConnection: close\r\n\r\n",
-        body.len()
-    )?;
-    if !head_only {
-        stream.write_all(body)?;
-    }
-    stream.flush()?;
-    Ok(())
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PathResolutionError {
-    BadRequest,
-    Forbidden,
-    NotFound,
-}
-
-fn resolve_request_path(root: &Path, target: &str) -> Result<PathBuf, PathResolutionError> {
-    let encoded_path = target.split(['?', '#']).next().unwrap_or(target);
-    if !encoded_path.starts_with('/') {
-        return Err(PathResolutionError::BadRequest);
-    }
-    let decoded = percent_decode(encoded_path).ok_or(PathResolutionError::BadRequest)?;
-    if decoded.contains('\0') || decoded.contains('\\') {
-        return Err(PathResolutionError::BadRequest);
-    }
-
-    let relative = decoded.trim_start_matches('/');
-    let relative = if relative.is_empty() {
-        Path::new("index.html")
-    } else {
-        Path::new(relative)
-    };
-    let mut safe_relative = PathBuf::new();
-    for component in relative.components() {
-        match component {
-            Component::Normal(part) => safe_relative.push(part),
-            Component::CurDir => {}
-            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err(PathResolutionError::Forbidden);
-            }
-        }
-    }
-
-    let candidate = root.join(safe_relative);
-    let candidate = candidate.canonicalize().map_err(|_| PathResolutionError::NotFound)?;
-    if !candidate.starts_with(root) || !candidate.is_file() {
-        return Err(PathResolutionError::Forbidden);
-    }
-    Ok(candidate)
-}
-
-fn percent_decode(value: &str) -> Option<String> {
-    let bytes = value.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'%' {
-            let high = *bytes.get(index + 1)?;
-            let low = *bytes.get(index + 2)?;
-            decoded.push(hex_value(high)? * 16 + hex_value(low)?);
-            index += 3;
-        } else {
-            decoded.push(bytes[index]);
-            index += 1;
-        }
-    }
-    String::from_utf8(decoded).ok()
-}
-
-fn hex_value(value: u8) -> Option<u8> {
-    match value {
-        b'0'..=b'9' => Some(value - b'0'),
-        b'a'..=b'f' => Some(value - b'a' + 10),
-        b'A'..=b'F' => Some(value - b'A' + 10),
-        _ => None,
-    }
-}
-
-fn content_type(path: &Path) -> &'static str {
-    match path.extension().and_then(|extension| extension.to_str()) {
-        Some("html") => "text/html; charset=utf-8",
-        Some("js" | "mjs") => "text/javascript; charset=utf-8",
-        Some("css") => "text/css; charset=utf-8",
-        Some("wasm") => "application/wasm",
-        Some("json") => "application/json; charset=utf-8",
-        Some("png") => "image/png",
-        Some("jpg" | "jpeg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("svg") => "image/svg+xml",
-        Some("woff") => "font/woff",
-        Some("woff2") => "font/woff2",
-        Some("ttf") => "font/ttf",
-        Some("eot") => "application/vnd.ms-fontobject",
-        _ => "application/octet-stream",
-    }
+    server.stop();
+    ended
 }
 
 fn launch_default_browser(url: &str) -> Result<(), RunError> {

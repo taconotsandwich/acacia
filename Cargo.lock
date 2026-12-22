@@ -5088,6 +5088,7 @@ dependencies = [
  "acacia-inspection",
  "acacia-process-supervisor",
  "acacia-project",
+ "acacia-web-bundle-server",
  "tempfile",
  "thiserror 2.0.21",
  "tungstenite",
@@ -6892,6 +6893,14 @@ dependencies = [
  "acacia-water",
  "glam 0.34.2",
  "pollster 1.0.1",
+]
+
+[[package]]
+name = "acacia-web-bundle-server"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

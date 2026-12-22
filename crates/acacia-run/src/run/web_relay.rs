@@ -1,7 +1,7 @@
 //! Bidirectional TCP/WebSocket inspection relay hosted by `acacia run --target web --inspect`.
 
 use std::collections::VecDeque;
-use std::io::{self, Cursor, Read, Write};
+use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
@@ -13,6 +13,7 @@ use acacia_inspection::{
     ENDPOINT_LOG_PREFIX, InspectToken, MAX_FRAME_BYTES, RemoteWireError,
     remote::{FrameReader, WireMessage, decode_frame, encode_frame},
 };
+use acacia_web_bundle_server::{ReplayStream, WebBundleRoutes};
 use tungstenite::{Message, WebSocket};
 
 use crate::error::RunError;
@@ -22,42 +23,6 @@ const POLL_TICK: Duration = Duration::from_millis(15);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 pub(super) const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_PENDING_FRAMES: usize = 256;
-
-/// `TcpStream` wrapped with already-read HTTP upgrade bytes so `tungstenite::accept`
-/// consumes the exact stream without losing pipelined bytes.
-pub(super) struct PrefixedStream {
-    head: Cursor<Vec<u8>>,
-    inner: TcpStream,
-}
-
-impl PrefixedStream {
-    pub(super) fn new(head: Vec<u8>, inner: TcpStream) -> Self {
-        Self {
-            head: Cursor::new(head),
-            inner,
-        }
-    }
-}
-
-impl Read for PrefixedStream {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let pos = self.head.position() as usize;
-        if pos < self.head.get_ref().len() {
-            return self.head.read(buf);
-        }
-        self.inner.read(buf)
-    }
-}
-
-impl Write for PrefixedStream {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.inner.write(buf)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.inner.flush()
-    }
-}
 
 struct RelayHub {
     player_tx: Option<Sender<Vec<u8>>>,
@@ -166,7 +131,7 @@ impl WebInspectRelay {
         )
     }
 
-    pub(super) fn handle_player_ws(self: &Arc<Self>, stream: PrefixedStream) {
+    fn handle_player_ws(self: &Arc<Self>, stream: ReplayStream) {
         let Ok(socket) = tungstenite::accept(stream) else {
             return;
         };
@@ -179,7 +144,7 @@ impl WebInspectRelay {
         }
     }
 
-    pub(super) fn handle_client_ws(self: &Arc<Self>, stream: PrefixedStream) {
+    fn handle_client_ws(self: &Arc<Self>, stream: ReplayStream) {
         let Ok(socket) = tungstenite::accept(stream) else {
             return;
         };
@@ -219,6 +184,17 @@ impl WebInspectRelay {
     }
 }
 
+impl WebBundleRoutes for WebInspectRelay {
+    fn upgrade(self: Arc<Self>, path: &str, stream: ReplayStream) -> Result<(), ReplayStream> {
+        match path {
+            "/__acacia/inspect/player" => self.handle_player_ws(stream),
+            "/__acacia/inspect/client" => self.handle_client_ws(stream),
+            _ => return Err(stream),
+        }
+        Ok(())
+    }
+}
+
 fn accept_client_loop(listener: TcpListener, relay: Arc<WebInspectRelay>) {
     while !relay.stop.load(Ordering::Relaxed) {
         match listener.accept() {
@@ -252,7 +228,7 @@ pub(super) enum ClientPeer {
         reader: FrameReader,
         scratch: Vec<u8>,
     },
-    WebSocket(Box<WebSocket<PrefixedStream>>),
+    WebSocket(Box<WebSocket<ReplayStream>>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -304,7 +280,7 @@ pub(super) fn detect_client_peer(stream: TcpStream, stop: &AtomicBool, deadline:
     let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
     match detect_client_prefix(stop, deadline, |buf| stream.peek(buf))? {
         DetectedPrefix::WebSocket => {
-            let socket = tungstenite::accept(PrefixedStream::new(Vec::new(), stream)).ok()?;
+            let socket = tungstenite::accept(ReplayStream::new(Vec::new(), stream)).ok()?;
             Some(ClientPeer::WebSocket(Box::new(socket)))
         }
         DetectedPrefix::Tcp => Some(ClientPeer::Tcp {
@@ -318,7 +294,7 @@ pub(super) fn detect_client_peer(stream: TcpStream, stop: &AtomicBool, deadline:
 fn pump_client_peer(mut peer: ClientPeer, relay: Arc<WebInspectRelay>) {
     let tcp_ref = match &peer {
         ClientPeer::Tcp { stream, .. } => stream,
-        ClientPeer::WebSocket(sock) => &sock.get_ref().inner,
+        ClientPeer::WebSocket(sock) => sock.get_ref().get_ref(),
     };
     let _ = tcp_ref.set_nonblocking(false);
     let _ = tcp_ref.set_read_timeout(Some(POLL_TICK));
@@ -411,10 +387,10 @@ fn poll_client_frame(peer: &mut ClientPeer) -> Result<Option<Vec<u8>>, RemoteWir
     }
 }
 
-fn pump_player_ws(mut socket: WebSocket<PrefixedStream>, relay: Arc<WebInspectRelay>) {
-    let _ = socket.get_ref().inner.set_nonblocking(false);
-    let _ = socket.get_ref().inner.set_read_timeout(Some(POLL_TICK));
-    let _ = socket.get_ref().inner.set_write_timeout(Some(WRITE_TIMEOUT));
+fn pump_player_ws(mut socket: WebSocket<ReplayStream>, relay: Arc<WebInspectRelay>) {
+    let _ = socket.get_ref().get_ref().set_nonblocking(false);
+    let _ = socket.get_ref().get_ref().set_read_timeout(Some(POLL_TICK));
+    let _ = socket.get_ref().get_ref().set_write_timeout(Some(WRITE_TIMEOUT));
 
     let (tx, rx): (Sender<Vec<u8>>, Receiver<Vec<u8>>) = mpsc::channel();
     relay.hub.lock().unwrap_or_else(|e| e.into_inner()).attach_player(tx);
