@@ -3,7 +3,10 @@ use crate::{
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, agentic::*, routes,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    agentic::*,
+    jobs::{Job, JobId, JobStatus, JobStore},
+    routes,
 };
 use acacia_scripting_tools::{AgenticError, AgenticProvider, AgenticRequest, AgenticToolDescriptor};
 use serde::de::DeserializeOwned;
@@ -12,7 +15,6 @@ use std::path::PathBuf;
 
 mod board;
 mod events;
-mod job_store;
 pub(crate) mod jobs;
 mod output;
 pub(crate) use board::Board;
@@ -58,7 +60,7 @@ pub(crate) fn answer_off_thread(
                 Some("session.status") => Ok(already_over("session.status", board.status(snapshot))),
                 _ => {
                     let artifact = call["artifact"].as_str().unwrap_or_default().to_owned();
-                    job_store::read_artifact(project.as_deref(), call).map(|page| already_over(&artifact, page))
+                    JobStore::read_artifact(project.as_deref(), call).map(|page| already_over(&artifact, page))
                 }
             }
         }),
@@ -72,9 +74,9 @@ fn already_over(id: &str, value: Value) -> Value {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64;
-    json!(AgenticJob {
-        job_id: id.to_owned(),
-        status: AgenticJobStatus::Succeeded,
+    json!(Job {
+        job_id: JobId::from_text(id),
+        status: JobStatus::Succeeded,
         cancellation_requested: false,
         result: Some(json!({"value":value})),
         queued_at_ms: now_ms,

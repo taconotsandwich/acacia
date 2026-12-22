@@ -2,6 +2,7 @@ use super::*;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus,
 };
+use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore};
 use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, AgenticToolKind};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -70,7 +71,7 @@ struct Run {
     max_bytes: usize,
     retained_bytes: usize,
     text_bytes: usize,
-    status: AgenticJobStatus,
+    status: JobStatus,
     cancel: bool,
     cancelled_at: Option<Instant>,
     /// Abandon at the next step without waiting out the grace period.
@@ -90,9 +91,9 @@ impl Run {
         self.abandon || self.cancelled_at.is_some_and(|at| at.elapsed() >= CANCEL_GRACE)
     }
     /// The run as it stands now, handing over its result: the board keeps it.
-    fn posted(&mut self) -> AgenticJob {
-        AgenticJob {
-            job_id: self.id.clone(),
+    fn posted(&mut self) -> Job {
+        Job {
+            job_id: JobId::from_text(self.id.as_str()),
             status: self.status,
             cancellation_requested: self.cancel,
             result: self.result.take(),
@@ -233,7 +234,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     }
     jobs.next += 1;
     let sequence = jobs.next;
-    let id = format!("{}:{sequence}", services.agentic_board.events().id());
+    let id = JobId::new(services.agentic_board.events().id(), sequence).to_string();
     let panel_id = services.session().borrow_mut().enqueue_job_request(
         EditorJobRequest::new(EditorJobKind::Custom("Agentic".into()), &id)
             .with_operation(EditorJobOperation::Background),
@@ -254,7 +255,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
         max_bytes,
         retained_bytes: 0,
         text_bytes: 0,
-        status: AgenticJobStatus::Queued,
+        status: JobStatus::Queued,
         cancel: false,
         cancelled_at: None,
         abandon: false,
@@ -353,7 +354,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         job_id = %run.id,
     )
     .entered();
-    run.status = AgenticJobStatus::Running;
+    run.status = JobStatus::Running;
     let result = if let Some(job) = run.following {
         let Some(outcome) = follow_job(services, run, job) else {
             return;
@@ -450,13 +451,13 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         let cancelled = error.as_ref().is_some_and(|error| error.code == "cancelled")
             || (error.is_none() && run.cancel && !run.calls.is_empty());
         run.status = if abandoned {
-            AgenticJobStatus::Abandoned
+            JobStatus::Abandoned
         } else if cancelled {
-            AgenticJobStatus::Cancelled
+            JobStatus::Cancelled
         } else if error.is_some() {
-            AgenticJobStatus::Failed
+            JobStatus::Failed
         } else {
-            AgenticJobStatus::Succeeded
+            JobStatus::Succeeded
         };
         run.duration_ms = run.started_instant.map(|started| duration_ms(started.elapsed()));
         let value = if run.batch {
@@ -475,10 +476,10 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         if same_project {
             let mut session = services.session().borrow_mut();
             match run.status {
-                AgenticJobStatus::Cancelled => {
+                JobStatus::Cancelled => {
                     session.cancel_job(run.panel_id);
                 }
-                AgenticJobStatus::Abandoned => {
+                JobStatus::Abandoned => {
                     session.cancel_job(run.panel_id);
                     session.push_console_entry(acacia_editor::state::ConsoleEntry::warn(
                         format!(
@@ -488,7 +489,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
                         "agentic",
                     ));
                 }
-                AgenticJobStatus::Failed => {
+                JobStatus::Failed => {
                     session.fail_job(
                         run.panel_id,
                         EditorCommandErrorKind::State,
@@ -613,7 +614,7 @@ fn native_call(
         return Ok(services.agentic_board.status(&services.session().borrow().snapshot()));
     }
     if call.operation == "jobs.artifact" {
-        return super::job_store::read_artifact(services.project_root().as_deref(), call.args.clone());
+        return JobStore::read_artifact(services.project_root().as_deref(), call.args.clone());
     }
     let request = acacia_editor_protocol::agentic::request(&call.operation, call.args.clone())
         .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;

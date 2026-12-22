@@ -2184,7 +2184,6 @@ dependencies = [
  "acacia-editor-theme",
  "acacia-engine-packages",
  "acacia-events",
- "acacia-file-lock",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-import",
@@ -2445,6 +2444,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

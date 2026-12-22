@@ -44,7 +44,6 @@ acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
-acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }

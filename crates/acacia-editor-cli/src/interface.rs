@@ -1,8 +1,11 @@
 use crate::error::EditorCliError as Error;
 use acacia_editor_client::{HostMode, Target, resolve_target};
-use acacia_editor_protocol::agentic::{
-    AgenticJob, AgenticJobStatus, DEFAULT_LIST_LIMIT, DEFAULT_OBSERVE_LIMIT, DEFAULT_RUN_MAX_BYTES, ListArguments,
-    MAX_MESSAGE_BYTES, ObserveArguments, RunArguments,
+use acacia_editor_protocol::{
+    agentic::{
+        DEFAULT_LIST_LIMIT, DEFAULT_OBSERVE_LIMIT, DEFAULT_RUN_MAX_BYTES, ListArguments, MAX_MESSAGE_BYTES,
+        ObserveArguments, RunArguments,
+    },
+    jobs::{Job, JobStatus},
 };
 use clap::{Args, Subcommand};
 use serde_json::{Value, json};
@@ -263,7 +266,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
             if detach || stop || !response.is_success() || operation.as_deref() == Some("jobs.cancel") {
                 output(response)
             } else {
-                let job: AgenticJob = serde_json::to_value(&response.value)
+                let job: Job = serde_json::to_value(&response.value)
                     .and_then(serde_json::from_value)
                     .map_err(Error::InvalidInvocationResponse)?;
                 // A tool that belongs to no run answers finished, under an id
@@ -274,7 +277,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
                     // Print the handle to stderr before waiting so an interrupted
                     // caller can reconnect without replaying its edit.
                     eprintln!("Waiting for invocation {}", job.job_id);
-                    output(client.wait_for_job(&job.job_id).await?)
+                    output(client.wait_for_job(job.job_id.as_str()).await?)
                 }
             }
         }
@@ -302,7 +305,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
                 let value = serde_json::to_value(&response.value)?;
                 cursor = value["cursor"].as_str().map(str::to_owned);
                 output(response)?;
-                if once || AgenticJobStatus::of_page(&value).is_some_and(|status| status.is_terminal()) {
+                if once || JobStatus::of_page(&value).is_some_and(|status| status.is_terminal()) {
                     break;
                 }
             }

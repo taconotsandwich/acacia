@@ -39,7 +39,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `thumbnails`, `model_thumbnails`, `model_meshes`, `model_assets` | Asset previews and model data for tools |
 | `import_watcher`, `lighting_bakes`, `navigation_bakes` | Auto-import (propagating Stage 2 downstream material changes and syncing root `CompiledAssetDiagnostic`s), failed-load retry from source (`EditorServices::request_failed_load_retry`, `EditorSession::take_failed_loads`, `RenderCoordinator::take_failed_loads`, once per object a session), and bakes, as background jobs |
 | `managed_editor`, `editor_events`, `extension_hooks` | Editor code loading, declarations, gizmos, tools, graph extensions, hooks and events |
-| `agentic` | The jobs board, job store and outputs |
+| `agentic` | The jobs board and outputs; job records are written through `acacia-editor-protocol`'s `JobStore` |
 | `dock_windows`, `project_window`, `document_workflow`, `presentation` | Floating windows, project windows, document save decisions, `PresentationProvider`, editor DOM proxy/forwarder (`EditorDomProxy`, `EditorDomForward`, `EditorDomForwarder`, `apply_editor_dom_ops`) |
 | `profiler_projection`, `profiler_metrics_projection`, `frame_diagnostics`, `game_view_metrics` | Profiler rows and frame metrics |
 | `route_samples` | One sample request per host route (`route-samples`) |
@@ -120,7 +120,7 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-project`, `acacia-scripting-build`, `acacia-script-cs`,
   `acacia-script-manifest`, `acacia-scripting-tools`, `acacia-runtime`,
   `acacia-ui-api` (`ecs`), `acacia-ui-mount`, `acacia-events`, `acacia-render`,
-  `acacia-window`, `acacia-file-lock`, `acacia-gpu`, optional `acacia-editor-test-support`.
+  `acacia-window`, `acacia-gpu`, optional `acacia-editor-test-support`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`, package editor crates.
 
 ## Features

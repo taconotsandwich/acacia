@@ -119,7 +119,7 @@ impl EditorClient {
                 let response = self.request(&request).await?;
                 let value = serde_json::to_value(&response.value).map_err(EditorClientError::Json)?;
                 if !response.is_success()
-                    || acacia_editor_protocol::agentic::AgenticJobStatus::of_page(&value)
+                    || acacia_editor_protocol::jobs::JobStatus::of_page(&value)
                         .is_some_and(|status| status.is_terminal())
                     || value["gap"] == true
                     || value["events"].as_array().is_some_and(|events| !events.is_empty())
@@ -155,13 +155,13 @@ impl EditorClient {
                 return Ok(response);
             }
             let value = serde_json::to_value(&response.value).map_err(EditorClientError::Json)?;
-            let job: acacia_editor_protocol::agentic::AgenticJob =
+            let job: acacia_editor_protocol::jobs::Job =
                 serde_json::from_value(value["job"].clone()).map_err(EditorClientError::Json)?;
             if job.status.is_terminal() {
                 let mut response = EditorHostResponse::success(Some(
                     acacia_editor_protocol::EditorHostValue::from_json(value["job"].clone()),
                 ));
-                if job.status != acacia_editor_protocol::agentic::AgenticJobStatus::Succeeded {
+                if job.status != acacia_editor_protocol::jobs::JobStatus::Succeeded {
                     response.error = Some(acacia_editor_protocol::EditorHostError {
                         kind: acacia_editor_protocol::EditorHostErrorKind::State,
                         message: format!("Invocation {id} {:?}", job.status),

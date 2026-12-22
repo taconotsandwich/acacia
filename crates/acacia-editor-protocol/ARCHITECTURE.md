@@ -16,8 +16,10 @@ Package: none. Zone: runtime.
   surface binding. Managed (C#) route names are listed beside them.
 - Merges package route groups from the process-wide `EditorRegistry`
   into `ROUTE_GROUPS` in a fixed order.
-- Defines the three agentic tools and their arguments, limits, job
-  statuses and session registration records.
+- Defines the three agentic tools and their arguments, limits and
+  session registration records.
+- Owns the job model and the on-disk job store (`jobs`): the record a
+  run job leaves in a project, readable after its session ends.
 - Holds the data types both sides of the editor share: asset changes and
   previews, build profiles and targets, editor event kinds, field paths,
   viewport tool and gizmo shapes, and `GizmoIconComponent`, the registry
@@ -39,7 +41,8 @@ Package: none. Zone: runtime.
 | `routes` | `RouteSpec`, `RouteKind`, `RouteSurface`, `RouteBinding`, `RouteRequirement`, `RefreshTarget`, `RouteArgumentError`, `route_specs`, `route_spec`, `route_ids`, `registry_fingerprint`, argument validation |
 | `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed.rs` lists managed route ids; `ROUTE_GROUPS` |
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
-| `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `AgenticJobStatus`, `SessionRegistration`, `sessions_dir`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
+| `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `SessionRegistration`, `sessions_dir`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
+| `jobs` | `Job`, `JobId`, `JobStatus`, `JobStore`: a session's job records and result artifacts under `.acacia/editor/jobs/<session>/` |
 | `callback` | Two-phase byte exchange helpers for managed editor callbacks |
 | `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types; `build` holds the profiles (`BuildProfileId::new` names target, configuration and role), `DirectBuildRequest`, `PlayerBuildCall` and the `BuildReport` with its output and executable paths |
 | `launcher` | `LAUNCHER_LOCK_FILE`, `LAUNCHER_SOCKET_FILE`, `LauncherLock`, `try_acquire_lock`, `LauncherControlGuard`, `send_focus` |
@@ -61,6 +64,10 @@ Package: none. Zone: runtime.
   entries and other extensions.
 - `LinkedPackageEditor`: a registry entry naming a package editor crate
   compiled into the editor process, by its Rust plugin name.
+- `Job`: the record of one run job, with its `JobId` (`<session uuid>:<sequence>`)
+  and `JobStatus`. `JobStore` writes a session's records whole and holds
+  `alive.lock` for the session's life; a reader finds a job its session
+  left unfinished as `Interrupted`.
 - `StartupFiles`: one project's startup directory: `current.json` (the
   latest start), `last.json` (the last start that reached Ready) and
   `editor.lock`. `editor_running` probes the lock.
@@ -97,7 +104,8 @@ Package: none. Zone: runtime.
 
 - `acacia-asset` (`RuntimeRole`, for build profile ids and reports),
   `acacia-core`, `acacia-scripting-tools`, `acacia-file-lock` (the
-  editor lock), `serde`, `serde_json`, `tracing`.
+  editor lock and the job store's session lock), `serde`, `serde_json`,
+  `tracing`, `uuid` (job ids name a session directory).
 - Dependents: every editor crate (`acacia-editor`, `acacia-editor-host`,
   `acacia-editor-client`, `acacia-editor-mcp`, `acacia-editor-cli`,
   `acacia-editor-runtime`, `acacia-editor-rs`, `acacia-play-child`), the
@@ -107,7 +115,8 @@ Package: none. Zone: runtime.
 ## Testing
 
 - `src/tests/`: registry, envelope helpers, asset, build, callback,
-  event, field path, viewport and agentic session types; `src/tests/launcher/`
+  event, field path, viewport, agentic session and job types, and the job
+  store on a temporary project; `src/tests/launcher/`
   covers the launcher lock and control socket; `src/tests/startup/`
   covers the files and lock, snapshot updates and durations, and when the
   report writes.
