@@ -33,10 +33,19 @@ pub trait GizmoScopeTarget3D {
     fn restore_scope(&mut self, restore: Self::Restore);
 }
 
+/// Whether gizmo calls draw in this build. The editor (`authoring`) and
+/// development builds (`debug_assertions`) draw; a release player keeps the
+/// whole API, and every call records nothing.
+pub(crate) const BUILD_DRAWS_GIZMOS: bool = cfg!(any(debug_assertions, feature = "authoring"));
+
 /// Shared internal state backing [`crate::Gizmos2D`] and [`crate::Gizmos3D`].
 #[derive(Clone, Debug)]
 pub(crate) struct GizmoRecorder {
     pub(crate) is_2d: bool,
+    /// False in a release player: [`GizmoRecorder::emit`] then records
+    /// nothing. The host sets it when it creates the resource, so a plugin
+    /// image built another way still follows the host.
+    pub(crate) draws: bool,
     pub(crate) style_stack: Vec<GizmoStyle>,
     pub(crate) matrix_stack: Vec<Mat4>,
     pub(crate) immediate: GroupedBatches,
@@ -54,6 +63,7 @@ impl GizmoRecorder {
     pub(crate) fn new(is_2d: bool) -> Self {
         Self {
             is_2d,
+            draws: BUILD_DRAWS_GIZMOS,
             style_stack: vec![GizmoStyle::DEFAULT],
             matrix_stack: vec![Mat4::IDENTITY],
             immediate: GroupedBatches::default(),
@@ -112,6 +122,9 @@ impl GizmoRecorder {
     where
         F: FnOnce(&mut GizmoPrimitiveBatch, GizmoStyle, Mat4, bool),
     {
+        if !self.draws {
+            return;
+        }
         let style = self.current_style();
         let matrix = self.current_matrix();
         let is_2d = self.is_2d;

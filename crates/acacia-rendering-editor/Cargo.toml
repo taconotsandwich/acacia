@@ -90,7 +90,7 @@ pollster.workspace = true
 
 acacia-binary = { path = "../acacia-binary", features = ["authoring"], optional = true }
 acacia-console = { path = "../acacia-console", features = ["tracing-layer"], optional = true }
-acacia-gizmos = { path = "../acacia-gizmos", optional = true }
+acacia-gizmos = { path = "../acacia-gizmos", features = ["authoring"], optional = true }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }

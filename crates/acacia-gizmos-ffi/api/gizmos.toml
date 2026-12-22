@@ -24,7 +24,7 @@ returns = "StatusCode"
 params = [
     { name = "enabled", type = "u8" },
 ]
-doc = "Enable or disable gizmo collection globally via GizmoConfigStore."
+doc = "Enable or disable gizmo collection globally via GizmoConfig."
 
 [[functions]]
 name = "acacia_gizmos_get_enabled"
@@ -41,7 +41,7 @@ params = [
     { name = "group", type = "u16" },
     { name = "enabled", type = "u8" },
 ]
-doc = "Enable or disable a specific gizmo group in GizmoConfigStore."
+doc = "Enable or disable a specific gizmo group in GizmoConfig."
 
 [[functions]]
 name = "acacia_gizmos_get_group_enabled"
@@ -50,7 +50,7 @@ params = [
     { name = "group", type = "u16" },
     { name = "out_enabled", type = "*mut u8", web_single_value = true },
 ]
-doc = "Read whether a specific gizmo group is enabled in GizmoConfigStore."
+doc = "Read whether a specific gizmo group is enabled in GizmoConfig."
 
 [[functions]]
 name = "acacia_gizmos_set_group_style"

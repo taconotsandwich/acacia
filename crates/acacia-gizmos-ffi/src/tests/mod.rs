@@ -2,7 +2,8 @@ use acacia_core::Color;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_gizmos::{
-    GizmoCommandEncoder, GizmoConfigStore, GizmoDepthMode, GizmoGroup, GizmoPrimitiveBatch, Gizmos2D, Gizmos3D,
+    GizmoCommandEncoder, GizmoConfig, GizmoConfigStore, GizmoDepthMode, GizmoGroup, GizmoPrimitiveBatch, Gizmos2D,
+    Gizmos3D,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -90,8 +91,8 @@ fn config_and_clear_exports_roundtrip_and_validate() {
         );
 
         scope.with_mut(|world| {
-            let cfg = world.resource::<GizmoConfigStore>();
-            let nav = cfg.group(GizmoGroup::NAVIGATION);
+            let cfg = world.resource::<GizmoConfig>();
+            let nav = GizmoConfigStore::of(&cfg).group(GizmoGroup::NAVIGATION);
             assert_eq!(nav.line_width_scale, 2.0);
             assert_eq!(nav.depth_override, Some(GizmoDepthMode::Occluded(0.25)));
         });

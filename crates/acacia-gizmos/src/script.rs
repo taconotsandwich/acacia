@@ -3,8 +3,10 @@
 pub use crate::GizmoAsset2D;
 pub use crate::GizmoAsset3D;
 pub use crate::GizmoCap;
+pub use crate::GizmoConfig;
 pub use crate::GizmoDepthMode;
 pub use crate::GizmoGroup;
+pub use crate::GizmoGroupStyleError;
 pub use crate::GizmoLineJoin;
 pub use crate::GizmoLineStyle;
 pub use crate::GizmoMarkerShape;

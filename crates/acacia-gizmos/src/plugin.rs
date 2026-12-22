@@ -11,7 +11,7 @@ use crate::asset::affine2_to_mat4;
 #[cfg(not(feature = "server"))]
 use crate::asset::{GizmoRenderer2D, GizmoRenderer3D};
 #[cfg(not(feature = "server"))]
-use crate::config::GizmoConfigStore;
+use crate::config::{GizmoConfig, GizmoConfigStore};
 #[cfg(not(feature = "server"))]
 use crate::gizmos2d::Gizmos2D;
 #[cfg(not(feature = "server"))]
@@ -24,16 +24,21 @@ pub const COLLECT_GIZMOS_SET: &str = "CollectGizmos";
 /// Schedule set label for the `Phase::PostRender` gizmo advance/clear system.
 pub const ADVANCE_GIZMOS_SET: &str = "AdvanceGizmos";
 
+/// Marks the plugin installed, and whether this build draws gizmos.
 #[cfg(not(feature = "server"))]
-struct GizmosPluginInstalled;
+struct GizmosPluginInstalled {
+    /// False in a release player: collection then leaves the frame empty.
+    draws: bool,
+}
 
 #[cfg(not(feature = "server"))]
 impl acacia_ecs::Resource for GizmosPluginInstalled {}
 
-/// Installs [`GizmoConfigStore`], [`Gizmos2D`], [`Gizmos3D`], and [`GizmoRenderFrame`],
+/// Installs [`GizmoConfig`], [`Gizmos2D`], [`Gizmos3D`], and [`GizmoRenderFrame`],
 /// collecting primitives in `Phase::PreRender` and ticking timed draws in `Phase::PostRender`.
 ///
 /// Installation is idempotent and becomes a zero-overhead no-op under the `server` feature.
+/// A release player installs the same resources and systems, and they draw nothing.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GizmosPlugin;
 
@@ -43,44 +48,58 @@ impl Plugin for GizmosPlugin {
         let _ = app;
 
         #[cfg(not(feature = "server"))]
-        {
-            if app.world.get_resource::<GizmosPluginInstalled>().is_some() {
-                return;
-            }
-            app.add_resource(GizmosPluginInstalled);
-            if app.world.get_resource::<GizmoConfigStore>().is_none() {
-                app.add_resource(GizmoConfigStore::default());
-            }
-            if app.world.get_resource::<Gizmos2D>().is_none() {
-                app.add_resource(Gizmos2D::default());
-            }
-            if app.world.get_resource::<Gizmos3D>().is_none() {
-                app.add_resource(Gizmos3D::default());
-            }
-            if app.world.get_resource::<GizmoRenderFrame>().is_none() {
-                app.add_resource(GizmoRenderFrame::default());
-            }
-            app.world.register_component::<GizmoRenderer2D>("GizmoRenderer2D");
-            app.world.register_component::<GizmoRenderer3D>("GizmoRenderer3D");
-            app.add_exclusive_system_to_set(Phase::PreRender, COLLECT_GIZMOS_SET, collect_gizmos_system);
-            app.add_exclusive_system_to_set(Phase::PostRender, ADVANCE_GIZMOS_SET, advance_gizmos_system);
-            app.schedule
-                .configure_set_order(Phase::PreRender, "PropagateTransforms", COLLECT_GIZMOS_SET);
-        }
+        install(app, crate::recorder::BUILD_DRAWS_GIZMOS);
     }
+}
+
+/// Installs the gizmo resources and systems once. With `draws` false, the
+/// release configuration, every gizmo call records nothing and collection
+/// leaves the frame empty.
+#[cfg(not(feature = "server"))]
+pub(crate) fn install(app: &mut App, draws: bool) {
+    if app.world.get_resource::<GizmosPluginInstalled>().is_some() {
+        return;
+    }
+    app.add_resource(GizmosPluginInstalled { draws });
+    if app.world.get_resource::<GizmoConfig>().is_none() {
+        app.add_resource(GizmoConfig::default());
+    }
+    if app.world.get_resource::<Gizmos2D>().is_none() {
+        let mut gizmos = Gizmos2D::default();
+        gizmos.recorder.draws = draws;
+        app.add_resource(gizmos);
+    }
+    if app.world.get_resource::<Gizmos3D>().is_none() {
+        let mut gizmos = Gizmos3D::default();
+        gizmos.recorder.draws = draws;
+        app.add_resource(gizmos);
+    }
+    if app.world.get_resource::<GizmoRenderFrame>().is_none() {
+        app.add_resource(GizmoRenderFrame::default());
+    }
+    app.world.register_component::<GizmoRenderer2D>("GizmoRenderer2D");
+    app.world.register_component::<GizmoRenderer3D>("GizmoRenderer3D");
+    app.add_exclusive_system_to_set(Phase::PreRender, COLLECT_GIZMOS_SET, collect_gizmos_system);
+    app.add_exclusive_system_to_set(Phase::PostRender, ADVANCE_GIZMOS_SET, advance_gizmos_system);
+    app.schedule
+        .configure_set_order(Phase::PreRender, "PropagateTransforms", COLLECT_GIZMOS_SET);
 }
 
 #[cfg(not(feature = "server"))]
 fn collect_gizmos_system(world: &mut World) {
+    let draws = world
+        .get_resource::<GizmosPluginInstalled>()
+        .is_some_and(|installed| installed.draws);
     let config = world
-        .get_resource::<GizmoConfigStore>()
+        .get_resource::<GizmoConfig>()
         .as_deref()
+        .map(GizmoConfigStore::of)
         .cloned()
         .unwrap_or_default();
     let mut frame = world.remove_resource::<GizmoRenderFrame>().unwrap_or_default();
     frame.clear();
 
-    if config.is_enabled() {
+    if draws && config.is_enabled() {
         if let Some(g2) = world.get_resource::<Gizmos2D>() {
             crate::engine::collect_gizmos_2d(&g2, &config, &mut frame.batch_2d);
         }

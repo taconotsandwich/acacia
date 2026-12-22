@@ -22,7 +22,7 @@ pub use codec::{
     GIZMO_STREAM_MAGIC, GIZMO_STREAM_VERSION, GizmoCodecError, GizmoCommandDecoder, GizmoCommandEncoder, GizmoOpcode,
     MAX_COMMAND_ELEMENTS, MAX_STACK_DEPTH,
 };
-pub use config::{GizmoConfigStore, GizmoGroupConfig};
+pub use config::{GizmoConfig, GizmoConfigStore, GizmoGroupConfig, GizmoGroupStyleError};
 pub use gizmos2d::{GizmoScope2D, Gizmos2D};
 pub use gizmos3d::{GizmoScope3D, Gizmos3D};
 pub use handles::{HandleChange, HandleInput, HandleState, Handles2D, Handles3D};

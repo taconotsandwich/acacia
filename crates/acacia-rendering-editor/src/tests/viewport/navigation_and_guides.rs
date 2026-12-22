@@ -402,7 +402,7 @@ fn authoring_guides(renderer: &ViewportRenderer) -> OverlayMarks {
 #[test]
 fn hiding_the_camera_gizmos_hides_the_2d_camera_rectangles() {
     use acacia_core::Aabb2D;
-    use acacia_gizmos::{GizmoConfigStore, GizmoGroup};
+    use acacia_gizmos::{GizmoConfig, GizmoGroup};
 
     let mut renderer = ViewportRenderer::new_without_gpu(32, 32);
     let camera = renderer.app.world.spawn();
@@ -415,7 +415,7 @@ fn hiding_the_camera_gizmos_hides_the_2d_camera_rectangles() {
     renderer
         .app
         .world
-        .get_resource_mut::<GizmoConfigStore>()
+        .get_resource_mut::<GizmoConfig>()
         .expect("the World View draws gizmos")
         .set_group_enabled(GizmoGroup::CAMERAS, false);
     assert!(authoring_guides(&renderer).is_empty(), "hiding the cameras hides it");
