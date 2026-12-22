@@ -19,8 +19,8 @@ fn calm(kind: WaterKind) -> WaterSurface {
 }
 
 /// Still water of `kind` resting at world height zero.
-fn still_water(kind: WaterKind) -> WaterSurfaces {
-    let mut surfaces = WaterSurfaces::default();
+fn still_water(kind: WaterKind) -> Water {
+    let mut surfaces = Water::default();
     surfaces.place([(Entity::new(1, 0), &calm(kind), Vec3::ZERO)], 0.0);
     surfaces
 }

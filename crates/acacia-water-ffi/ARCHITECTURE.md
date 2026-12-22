@@ -9,7 +9,8 @@ Package: `acacia-water`. Zone: runtime.
 
 - Reads and writes `WaterSurface` and `Buoyancy` whole, as one plain
   struct each, through `acacia_scripting_core::checked_write`.
-- Samples the water at a batch of world positions with `Water::try_sample`.
+- Samples the water at a batch of world positions with `Water::try_sample`
+  on the world's `Water` resource.
 - Holds no logic: each export converts and calls `acacia-water`.
 
 ## Layout
@@ -33,7 +34,7 @@ Package: `acacia-water`. Zone: runtime.
 2. A write is converted and validated the way a scene load does before
    it touches the world, so an unknown kind or a rejected value leaves
    the component unchanged.
-3. Sampling reads the `WaterSurfaces` the last fixed step left, so an
+3. Sampling reads the `Water` the last fixed step left, so an
    edit to a surface moves the water from the next fixed step on.
 4. `acacia_water_sample` writes `1` to `out_found` and the sample where
    water covers a position, and `0` elsewhere, leaving that sample

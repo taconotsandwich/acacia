@@ -70,5 +70,19 @@ public class WaterApiValidationTests
         Assert.Equal(0, Water.Water.SampleMany(ReadOnlySpan<Vector3>.Empty, Span<WaterSample>.Empty, Span<bool>.Empty));
     }
 
+    [Fact]
+    public void Water_SampleMany_IntoAList_ClearsItOnlyOnceThePositionsAreAccepted()
+    {
+        var samples = new List<WaterSample?> { new WaterSample(1f, Vector3.UnitY, 0f), null };
+
+        Assert.Throws<ArgumentNullException>(() => Water.Water.SampleMany(ReadOnlySpan<Vector3>.Empty, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Water.Water.SampleMany(new[] { new Vector3(float.NaN, 0f, 0f) }, samples)
+        );
+        Assert.Equal(2, samples.Count);
+        Assert.Equal(0, Water.Water.SampleMany(ReadOnlySpan<Vector3>.Empty, samples));
+        Assert.Empty(samples);
+    }
+
     private static Entity TestEntity(ulong bits) => new Entity(bits);
 }

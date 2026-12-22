@@ -11,7 +11,8 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode};
-use acacia_water::{WaterKind, WaterSurface, WaterSurfaces};
+use acacia_water::engine::water_place;
+use acacia_water::{Water, WaterKind, WaterSurface};
 use acacia_water_ffi::{
     FfiWaterSample, FfiWaterSurface, acacia_water_sample, acacia_water_surface_get, acacia_water_surface_set,
 };
@@ -176,14 +177,14 @@ fn a_deferred_surface_write_reads_through_and_flushes() {
 fn sampling_reports_the_water_over_each_position_and_where_there_is_none() {
     let lake = WaterSurface::try_from(small_lake()).unwrap();
     let origin = Vec3::new(10.0, 4.0, 0.0);
-    let mut surfaces = WaterSurfaces::default();
-    surfaces.place([(Entity::new(1, 0), &lake, origin)], 0.5);
+    let mut surfaces = Water::default();
+    water_place(&mut surfaces, [(Entity::new(1, 0), &lake, origin)], 0.5);
     let positions = [
         Vec3::new(12.0, 4.0, 1.0),
         Vec3::new(40.0, 4.0, 0.0),
         Vec3::new(4.0, 0.0, -5.0),
     ];
-    let expected = positions.map(|position| surfaces.sample(position));
+    let expected = positions.map(|position| surfaces.try_sample(position));
 
     let mut world = World::new();
     world.insert_resource(surfaces);
@@ -269,9 +270,9 @@ fn sampling_rejects_missing_buffers_and_accepts_an_empty_batch() {
 #[test]
 fn sampling_initializes_caller_output_storage() {
     let surface = WaterSurface::default().with_wind_speed(0.0);
-    let mut water = WaterSurfaces::default();
-    water.place([(Entity::new(1, 0), &surface, Vec3::Y * 4.0)], 0.0);
-    let expected = FfiWaterSample::from(water.sample(Vec3::ZERO).expect("water covers the position"));
+    let mut water = Water::default();
+    water_place(&mut water, [(Entity::new(1, 0), &surface, Vec3::Y * 4.0)], 0.0);
+    let expected = FfiWaterSample::from(water.try_sample(Vec3::ZERO).expect("water covers the position"));
     let mut world = World::new();
     world.insert_resource(water);
     let (found, sample, status) = enter_world(&mut world, |_| {

@@ -4,7 +4,7 @@
 //! as one plain struct, through
 //! [`acacia_scripting_core::scripted_component`].
 //!
-//! Sampling reads the [`acacia_water::WaterSurfaces`] the last fixed step
+//! Sampling reads the [`acacia_water::Water`] the last fixed step
 //! left, so a surface a script edits moves the water from the next fixed step
 //! on.
 //!
@@ -18,8 +18,8 @@ use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode, report};
-use acacia_water::engine::{self, Water};
-use acacia_water::{Buoyancy, WaterSample, WaterSurface};
+use acacia_water::engine;
+use acacia_water::{Buoyancy, Water, WaterSample, WaterSurface};
 use glam::{Vec2, Vec3};
 
 mod component_probe;
@@ -294,9 +294,10 @@ pub unsafe extern "C" fn acacia_water_sample(
             return StatusCode::Ok;
         }
         read_world(|world| {
+            let water = world.get_resource::<Water>();
             let outputs = out_samples.iter_mut().zip(out_found.iter_mut());
             for (position, (out_sample, out_found)) in positions.iter().zip(outputs) {
-                let hit = Water::try_sample(world, vec3(*position));
+                let hit = water.as_deref().and_then(|water| water.try_sample(vec3(*position)));
                 out_found.write(u8::from(hit.is_some()));
                 if let Some(hit) = hit {
                     out_sample.write(FfiWaterSample::from(hit));

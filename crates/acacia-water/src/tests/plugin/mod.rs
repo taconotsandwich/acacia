@@ -36,7 +36,7 @@ fn the_plugin_registers_the_water_components() {
     for type_id in [ComponentTypeId::of::<WaterSurface>(), ComponentTypeId::of::<Buoyancy>()] {
         assert!(app.world.component_registry().get(type_id).is_some());
     }
-    assert!(app.world.resource::<WaterSurfaces>().is_empty());
+    assert!(app.world.resource::<Water>().is_empty());
 }
 
 #[test]
@@ -64,9 +64,12 @@ fn the_water_moves_with_each_fixed_step() {
         app.update();
         let time = f64::from(step) * f64::from(STEP);
         waves.advance_to(time);
-        let surfaces = app.world.resource::<WaterSurfaces>();
+        let surfaces = app.world.resource::<Water>();
         assert_eq!(surfaces.time(), time);
-        assert_eq!(surfaces.sample(position), Some(waves.sample(2.0, Vec2::new(7.0, 8.0))));
+        assert_eq!(
+            surfaces.try_sample(position),
+            Some(waves.sample(2.0, Vec2::new(7.0, 8.0)))
+        );
     }
 }
 
@@ -75,11 +78,11 @@ fn a_disabled_surface_holds_no_water() {
     let mut app = ticking_app();
     let entity = water_at(&mut app, WaterSurface::default(), Vec3::ZERO);
     app.update();
-    assert_eq!(app.world.resource::<WaterSurfaces>().len(), 1);
+    assert_eq!(app.world.resource::<Water>().len(), 1);
 
     app.world.set_component_enabled::<WaterSurface>(entity, false);
     app.update();
-    let surfaces = app.world.resource::<WaterSurfaces>();
+    let surfaces = app.world.resource::<Water>();
     assert!(surfaces.is_empty());
-    assert_eq!(surfaces.sample(Vec3::ZERO), None);
+    assert_eq!(surfaces.try_sample(Vec3::ZERO), None);
 }

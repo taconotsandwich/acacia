@@ -5,7 +5,7 @@ use acacia_ecs::Component;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::WaterSurfaces;
+use crate::Water;
 
 /// The most columns a [`Buoyancy`] box is cut into along each side.
 pub const MAX_BUOYANCY_RESOLUTION: u32 = 8;
@@ -182,13 +182,7 @@ impl Buoyancy {
 
     /// What the water does to `body` over a step of `dt` s under `gravity`
     /// m/s^2: one push for each column with water over its lower end.
-    pub(crate) fn compute_pushes(
-        &self,
-        body: &FloatingBody,
-        water: &WaterSurfaces,
-        gravity: Vec3,
-        dt: f32,
-    ) -> Vec<WaterPush> {
+    pub(crate) fn compute_pushes(&self, body: &FloatingBody, water: &Water, gravity: Vec3, dt: f32) -> Vec<WaterPush> {
         let side = self.resolution.clamp(1, MAX_BUOYANCY_RESOLUTION);
         let columns = (side * side) as f32;
         let column_volume = self.volume() / columns;
@@ -221,9 +215,9 @@ impl Buoyancy {
 
 /// How much of the column from `a` to `b` is below the water over it, and
 /// the centre of that part, or `None` where the column is dry.
-fn submerged(a: Vec3, b: Vec3, water: &WaterSurfaces) -> Option<(f32, Vec3)> {
+fn submerged(a: Vec3, b: Vec3, water: &Water) -> Option<(f32, Vec3)> {
     let (low, high) = if a.y <= b.y { (a, b) } else { (b, a) };
-    let surface = water.sample((low + high) * 0.5)?.height;
+    let surface = water.try_sample((low + high) * 0.5)?.height;
     let rise = high.y - low.y;
     let fraction = if rise > f32::EPSILON {
         ((surface - low.y) / rise).clamp(0.0, 1.0)

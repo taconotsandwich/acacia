@@ -4,11 +4,11 @@ use acacia_node::NodeComponentRegistry;
 
 use crate::node_descriptor::{register_buoyancy_descriptor, register_water_surface_descriptor};
 use crate::surfaces::{WATER_SURFACES_SET, update_water_surfaces};
-use crate::{Buoyancy, WaterSurface, WaterSurfaces};
+use crate::{Buoyancy, Water, WaterSurface};
 
 /// Registers the water surface and the buoyancy of the bodies in it with
 /// the world and, when the app loads nodes, their authoring descriptors,
-/// and keeps the world's [`WaterSurfaces`] moving on the fixed clock.
+/// and keeps the world's [`Water`] moving on the fixed clock.
 ///
 /// With the `physics-3d` feature the water also pushes the bodies that
 /// carry a [`Buoyancy`], between the 3D physics sync and step. With the
@@ -20,7 +20,7 @@ impl Plugin for WaterPlugin {
     fn build(&self, app: &mut App) {
         app.world.register_component::<WaterSurface>("WaterSurface");
         app.world.register_component::<Buoyancy>("Buoyancy");
-        app.world.insert_resource(WaterSurfaces::default());
+        app.world.insert_resource(Water::default());
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_water_surface_descriptor(registry);
             register_buoyancy_descriptor(registry);

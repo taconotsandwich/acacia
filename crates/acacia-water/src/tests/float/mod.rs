@@ -45,7 +45,7 @@ fn a_world_without_physics_floats_nothing() {
 
     run(&mut app, 2);
 
-    assert_eq!(app.world.resource::<WaterSurfaces>().len(), 1);
+    assert_eq!(app.world.resource::<Water>().len(), 1);
 }
 
 #[test]
@@ -210,7 +210,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
 
     app.update();
 
-    let water = app.world.resource::<WaterSurfaces>();
+    let water = app.world.resource::<Water>();
     let snapshot = FloatingBody {
         position: Vec3::new(0.0, -1.0, 0.0),
         rotation: Quat::IDENTITY,
