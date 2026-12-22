@@ -20,7 +20,7 @@ when omitted, like every entry point that takes one):
 | Selector | Resolves to |
 |---|---|
 | `core` | `acacia-core` alone (`cli,managed-engine`) |
-| `editor-core` | `acacia-editor` closure (`acacia-core,acacia-editor,acacia-input,acacia-rendering,acacia-ui,acacia-window`; adds `managed-editor,editor-app,launcher`) |
+| `editor-core` | `acacia-editor` closure (`acacia-core,acacia-editor,acacia-input,acacia-rendering,acacia-script-rs,acacia-ui,acacia-window`; adds `managed-editor,editor-app,launcher`) |
 | `2d`, `3d` | dimension-focused editor bundles |
 | `headless` | `*` excluding `acacia-editor` (`cli,managed-engine`) |
 | `full` | `acacia-editor` plus every optional package (full headed bundle); the release install's and CI tier runs' profile, never a development one |
@@ -80,9 +80,12 @@ cargo check --locked -p acacia-runtime --no-default-features --features "$runtim
 # When acacia-editor is in $enabled:
 cargo check --locked -p acacia-editor-app --no-default-features --features "$cargo_features"
 
-# Managed C#: pass via env var (or escape `;` as `%3B` in -p:AcaciaEnginePackageDefines=...).
-AcaciaEnginePackageDefines="$managed_defines" dotnet build dotnet/Acacia/Engine/Acacia.Engine.csproj -nologo
-AcaciaEditor=true AcaciaEnginePackageDefines="$managed_defines" dotnet build dotnet/Acacia/Editor/Acacia.Editor.csproj -nologo
+# Managed C#: pass via env var (or escape `;` as `%3B` in -p:AcaciaEnginePackageDefines=...),
+# with an absolute output folder for each selector.
+export AcaciaEnginePackageDefines="$managed_defines"
+export AcaciaDotnetOutputRoot="$PWD/target/dotnet/manual/<selector>"
+dotnet build dotnet/Acacia/Engine/Acacia.Engine.csproj -nologo
+AcaciaEditor=true dotnet build dotnet/Acacia/Editor/Acacia.Editor.csproj -nologo
 ```
 
 Each crate with a feature list above builds with `--no-default-features`
@@ -100,16 +103,18 @@ Notice why `AcaciaEnginePackageDefines` is set in the environment: MSBuild
 splits unescaped `;` on `-p:Name=a;b`, so `-p:` without `%3B` escaping
 drops every package define after the first.
 
-A build with package defines writes to `target/dotnet/filtered/bin`, not
-`target/dotnet/bin`: the repository's `Directory.Build.props` keeps the
-whole engine's outputs, which tests read without building, apart from
-every selection's.
+A build with package defines needs a folder of its own in
+`AcaciaDotnetOutputRoot`; `Directory.Build.props` refuses an
+`Acacia.Engine` build without one. Only the whole engine's plain editor
+build writes to `target/dotnet`, where tests read it without building.
+`just check` picks the folder of each profile itself, under
+`target/dotnet/filtered/`.
 
 ## 3. Staged development bundles (`just bundle`)
 
 ```bash
 just bundle build [<selector>] [--release] [--clean] [--target-platform fedora|steamos|ubuntu|macos] [--package]
-just bundle dev install [<selector>] [--prefix <abs>] [--release] [--clean]
+just bundle dev install <id> [<selector>] [--prefix <abs>] [--release] [--clean] [--target-platform fedora|steamos|ubuntu|macos]
 just bundle dev use <id> [--prefix <abs>]
 just bundle dev list [--prefix <abs>]
 just bundle dev uninstall <id> [--prefix <abs>]
@@ -117,15 +122,16 @@ just bundle dev uninstall <id> [--prefix <abs>]
 
 `just bundle build` builds only the artifacts in `bundle_artifacts` and
 stages `target/dev-app.noindex/acacia.app` on headed macOS or
-`target/dev-bundle/acacia-<platform>` elsewhere. `dev list` marks slots
+`target/dev-bundle/acacia-<platform>` elsewhere. `dev install` builds the
+selector, `core` when omitted, into the slot `<id>`. `dev list` marks slots
 whose selector this checkout no longer resolves as `outdated`.
 
 ## 4. Contracts and generated sync
 
 | Command | Checks or generates |
 |---|---|
-| `just packages [--json]` | Compile/ownership contracts across workspace `Cargo.toml`s (15 feature contexts), all 6 bundled profiles, `crate-ownership-closure`, `engine-dependency-model`, `managed-server-headlessness` and `edge-feature-purity` |
-| `just packages sync [--write] [--json]` | Verifies (or with `--write`, regenerates) package Cargo features, editor links and `dotnet/Acacia/{Engine,Editor}/Acacia.{Engine,Editor}.PackageSources.props`, and the `.PackageSources.props` beside each C# test project, from `catalog/{packages,managed-sources}.toml` |
+| `just packages [--json]` | Compile and ownership contracts across every feature context of the workspace `Cargo.toml`s, every bundled profile, crate ownership, the engine dependency model, managed sources and defines, and the generated files; prints one line per contract |
+| `just packages sync [--write] [--json]` | Verifies (or with `--write`, regenerates) package Cargo features, native links and shader lists, and `dotnet/Acacia/{Engine,Editor}/Acacia.{Engine,Editor}.PackageSources.props`, and the `.PackageSources.props` beside each C# test project, from `catalog/{packages,managed-sources}.toml` |
 | `just packages managed` | Runs `Acacia.PackageContract` to check C# references across every dependency-valid package selection; accepts no profile filter |
 | `just check fast --only fast.engine-package-sync` | Runs `just packages` plus `acacia-dev-catalog package-steps` so verifier steps stay scoped to tested packages |
 
