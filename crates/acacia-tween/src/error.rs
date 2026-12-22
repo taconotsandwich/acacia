@@ -1,36 +1,27 @@
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[repr(u8)]
 pub enum TweenError {
+    #[error("tween time must be finite and nonnegative")]
     InvalidTime,
+    #[error("tween value must be finite; a quaternion must be nonzero")]
     InvalidValue,
+    #[error("tween value type does not match its target")]
     TypeMismatch,
+    #[error("invalid tween composition")]
     InvalidComposition,
+    #[error("tween binding could not be resolved")]
     MissingBinding,
+    #[error("tween capacity exhausted")]
     CapacityExceeded,
+    #[error("tween handle is stale or invalid")]
     InvalidHandle,
+    #[error("another playback owns overlapping target fields")]
     ConflictingTarget,
+    #[error("tween creation is unavailable during session reset")]
     SessionResetInProgress,
+    #[error("tween runtime is already initialized with different capacities")]
     InitializationMismatch,
 }
-
-impl core::fmt::Display for TweenError {
-    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        formatter.write_str(match self {
-            Self::InvalidTime => "tween time must be finite and nonnegative",
-            Self::InvalidValue => "tween value must be finite; a quaternion must be nonzero",
-            Self::TypeMismatch => "tween value type does not match its target",
-            Self::InvalidComposition => "invalid tween composition",
-            Self::MissingBinding => "tween binding could not be resolved",
-            Self::CapacityExceeded => "tween capacity exhausted",
-            Self::InvalidHandle => "tween handle is stale or invalid",
-            Self::SessionResetInProgress => "tween creation is unavailable during session reset",
-            Self::InitializationMismatch => "tween runtime is already initialized with different capacities",
-            Self::ConflictingTarget => "another playback owns overlapping target fields",
-        })
-    }
-}
-
-impl std::error::Error for TweenError {}
 
 pub fn validate_time(value: f64) -> Result<(), TweenError> {
     if value.is_finite() && value >= 0.0 {
