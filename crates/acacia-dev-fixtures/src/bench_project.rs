@@ -1,71 +1,49 @@
 //! Shared fixture-copy and path helpers for benchmark examples.
 
 use std::{
-    fmt, fs, io,
+    fs, io,
     path::{Path, PathBuf},
 };
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum BenchProjectError {
+    #[error("resolve workspace root from CARGO_MANIFEST_DIR")]
     WorkspaceRootNotFound,
-    MissingManifest {
-        path: PathBuf,
-    },
-    MissingAssetsDir {
-        path: PathBuf,
-    },
+    #[error("sample project is missing {}", path.display())]
+    MissingManifest { path: PathBuf },
+    #[error("sample project is missing {}", path.display())]
+    MissingAssetsDir { path: PathBuf },
+    #[error("create project directory {}: {source}", path.display())]
     CreateDir {
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("read directory {}: {source}", path.display())]
     ReadDir {
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("read directory entry in {}: {source}", path.display())]
     ReadDirEntry {
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("inspect file type {}: {source}", path.display())]
     InspectFileType {
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("copy {} to {}: {source}", from.display(), to.display())]
     CopyFile {
         from: PathBuf,
         to: PathBuf,
+        #[source]
         source: io::Error,
     },
-}
-
-impl fmt::Display for BenchProjectError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::WorkspaceRootNotFound => f.write_str("resolve workspace root from CARGO_MANIFEST_DIR"),
-            Self::MissingManifest { path } | Self::MissingAssetsDir { path } => {
-                write!(f, "sample project is missing {}", path.display())
-            }
-            Self::CreateDir { path, source } => write!(f, "create project directory {}: {source}", path.display()),
-            Self::ReadDir { path, source } => write!(f, "read directory {}: {source}", path.display()),
-            Self::ReadDirEntry { path, source } => write!(f, "read directory entry in {}: {source}", path.display()),
-            Self::InspectFileType { path, source } => write!(f, "inspect file type {}: {source}", path.display()),
-            Self::CopyFile { from, to, source } => {
-                write!(f, "copy {} to {}: {source}", from.display(), to.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for BenchProjectError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::CreateDir { source, .. }
-            | Self::ReadDir { source, .. }
-            | Self::ReadDirEntry { source, .. }
-            | Self::InspectFileType { source, .. }
-            | Self::CopyFile { source, .. } => Some(source),
-            Self::WorkspaceRootNotFound | Self::MissingManifest { .. } | Self::MissingAssetsDir { .. } => None,
-        }
-    }
 }
 
 /// Workspace-relative path to the minimal `acacia-core` sample project.

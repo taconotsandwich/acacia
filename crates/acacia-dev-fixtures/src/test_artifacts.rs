@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeSet,
-    fmt, fs,
+    fs,
     io::{self, BufRead as _, BufReader, Read as _, Seek as _},
     path::{Path, PathBuf},
     process::{Command, ExitStatus, Stdio},
@@ -9,233 +9,150 @@ use std::{
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ArtifactError {
+    #[error("start {label} build: {source}")]
     BuildSpawn {
         label: String,
+        #[source]
         source: io::Error,
     },
-    MissingStdoutPipe {
-        label: String,
-    },
+    #[error("{label} build has no stdout pipe")]
+    MissingStdoutPipe { label: String },
+    #[error("read {label} build output: {source}")]
     ReadBuildOutput {
         label: String,
+        #[source]
         source: io::Error,
     },
+    #[error("wait for {label} build: {source}")]
     WaitBuild {
         label: String,
+        #[source]
         source: io::Error,
     },
-    BuildNonZeroExit {
-        label: String,
-        status: ExitStatus,
-    },
-    MissingBuildFinished {
-        label: String,
-        observed: Option<bool>,
-    },
-    MissingArtifactExecutable {
-        label: String,
-    },
+    #[error("{label} build failed with {status}")]
+    BuildNonZeroExit { label: String, status: ExitStatus },
+    #[error("{label} build omitted a successful build-finished message: {observed:?}")]
+    MissingBuildFinished { label: String, observed: Option<bool> },
+    #[error("{label} compiler artifact has no executable path")]
+    MissingArtifactExecutable { label: String },
+    #[error("Cargo build-finished message has no success value")]
     MissingBuildFinishedSuccess,
+    #[error("Cargo emitted more than one build-finished message")]
     DuplicateBuildFinished,
+    #[error("open {label} {}: {source}", path.display())]
     OpenSource {
         label: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("inspect {label} {}: {source}", path.display())]
     InspectSource {
         label: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
-    InvalidSourceFile {
-        label: String,
-        path: PathBuf,
-    },
-    DestinationMissingParent {
-        label: String,
-        path: PathBuf,
-    },
+    #[error("{label} {} is not a nonempty regular file", path.display())]
+    InvalidSourceFile { label: String, path: PathBuf },
+    #[error("{label} destination {} has no parent", path.display())]
+    DestinationMissingParent { label: String, path: PathBuf },
+    #[error("create {label} destination {}: {source}", path.display())]
     CreateDestinationDir {
         label: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("hash {label} source {}: {source}", path.display())]
     HashSource {
         label: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("verify published {label} {}: {source}", path.display())]
     VerifyPublished {
         label: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("rewind {label} source {}: {source}", path.display())]
     RewindSource {
         label: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("create {label} temporary in {}: {source}", dir.display())]
     CreateTemporary {
         label: String,
         dir: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("copy {label} {} to {}: {source}", from.display(), to.display())]
     CopyToTemporary {
         label: String,
         from: PathBuf,
         to: PathBuf,
+        #[source]
         source: io::Error,
     },
-    SourceChangedSize {
-        label: String,
-        path: PathBuf,
-    },
+    #[error("{label} {} changed size during staging", path.display())]
+    SourceChangedSize { label: String, path: PathBuf },
+    #[error("hash staged {label} {}: {source}", path.display())]
     HashStaged {
         label: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
-    StagedDigestMismatch {
-        label: String,
-        path: PathBuf,
-    },
+    #[error("staged {label} does not match its source {}", path.display())]
+    StagedDigestMismatch { label: String, path: PathBuf },
+    #[error("preserve {label} permissions at {}: {source}", path.display())]
     PreservePermissions {
         label: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("synchronize {label} {}: {source}", path.display())]
     SyncTemporary {
         label: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("publish {label} {}: {source}", path.display())]
     PersistExecutable {
         label: String,
         path: PathBuf,
+        #[source]
         source: tempfile::PathPersistError,
     },
+    #[error("canonicalize {label} {}: {source}", path.display())]
     CanonicalizeArtifact {
         label: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("canonicalize {}: {source}", root.display())]
     CanonicalizeRoot {
         root: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("{label} {} escapes {}", path.display(), root.display())]
     ArtifactEscapesRoot {
         label: String,
         path: PathBuf,
         root: PathBuf,
     },
-}
-
-impl fmt::Display for ArtifactError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::BuildSpawn { label, source } => write!(f, "start {label} build: {source}"),
-            Self::MissingStdoutPipe { label } => write!(f, "{label} build has no stdout pipe"),
-            Self::ReadBuildOutput { label, source } => write!(f, "read {label} build output: {source}"),
-            Self::WaitBuild { label, source } => write!(f, "wait for {label} build: {source}"),
-            Self::BuildNonZeroExit { label, status } => write!(f, "{label} build failed with {status}"),
-            Self::MissingBuildFinished { label, observed } => {
-                write!(
-                    f,
-                    "{label} build omitted a successful build-finished message: {observed:?}"
-                )
-            }
-            Self::MissingArtifactExecutable { label } => write!(f, "{label} compiler artifact has no executable path"),
-            Self::MissingBuildFinishedSuccess => f.write_str("Cargo build-finished message has no success value"),
-            Self::DuplicateBuildFinished => f.write_str("Cargo emitted more than one build-finished message"),
-            Self::OpenSource { label, path, source } => write!(f, "open {label} {}: {source}", path.display()),
-            Self::InspectSource { label, path, source } => write!(f, "inspect {label} {}: {source}", path.display()),
-            Self::InvalidSourceFile { label, path } => {
-                write!(f, "{label} {} is not a nonempty regular file", path.display())
-            }
-            Self::DestinationMissingParent { label, path } => {
-                write!(f, "{label} destination {} has no parent", path.display())
-            }
-            Self::CreateDestinationDir { label, path, source } => {
-                write!(f, "create {label} destination {}: {source}", path.display())
-            }
-            Self::HashSource { label, path, source } => write!(f, "hash {label} source {}: {source}", path.display()),
-            Self::VerifyPublished { label, path, source } => {
-                write!(f, "verify published {label} {}: {source}", path.display())
-            }
-            Self::RewindSource { label, path, source } => {
-                write!(f, "rewind {label} source {}: {source}", path.display())
-            }
-            Self::CreateTemporary { label, dir, source } => {
-                write!(f, "create {label} temporary in {}: {source}", dir.display())
-            }
-            Self::CopyToTemporary {
-                label,
-                from,
-                to,
-                source,
-            } => write!(f, "copy {label} {} to {}: {source}", from.display(), to.display()),
-            Self::SourceChangedSize { label, path } => {
-                write!(f, "{label} {} changed size during staging", path.display())
-            }
-            Self::HashStaged { label, path, source } => write!(f, "hash staged {label} {}: {source}", path.display()),
-            Self::StagedDigestMismatch { label, path } => {
-                write!(f, "staged {label} does not match its source {}", path.display())
-            }
-            Self::PreservePermissions { label, path, source } => {
-                write!(f, "preserve {label} permissions at {}: {source}", path.display())
-            }
-            Self::SyncTemporary { label, path, source } => {
-                write!(f, "synchronize {label} {}: {source}", path.display())
-            }
-            Self::PersistExecutable { label, path, source } => {
-                write!(f, "publish {label} {}: {source}", path.display())
-            }
-            Self::CanonicalizeArtifact { label, path, source } => {
-                write!(f, "canonicalize {label} {}: {source}", path.display())
-            }
-            Self::CanonicalizeRoot { root, source } => write!(f, "canonicalize {}: {source}", root.display()),
-            Self::ArtifactEscapesRoot { label, path, root } => {
-                write!(f, "{label} {} escapes {}", path.display(), root.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for ArtifactError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::BuildSpawn { source, .. }
-            | Self::ReadBuildOutput { source, .. }
-            | Self::WaitBuild { source, .. }
-            | Self::OpenSource { source, .. }
-            | Self::InspectSource { source, .. }
-            | Self::CreateDestinationDir { source, .. }
-            | Self::HashSource { source, .. }
-            | Self::VerifyPublished { source, .. }
-            | Self::RewindSource { source, .. }
-            | Self::CreateTemporary { source, .. }
-            | Self::CopyToTemporary { source, .. }
-            | Self::HashStaged { source, .. }
-            | Self::PreservePermissions { source, .. }
-            | Self::SyncTemporary { source, .. }
-            | Self::CanonicalizeArtifact { source, .. }
-            | Self::CanonicalizeRoot { source, .. } => Some(source),
-            Self::PersistExecutable { source, .. } => Some(source),
-            Self::MissingStdoutPipe { .. }
-            | Self::BuildNonZeroExit { .. }
-            | Self::MissingBuildFinished { .. }
-            | Self::MissingArtifactExecutable { .. }
-            | Self::MissingBuildFinishedSuccess
-            | Self::DuplicateBuildFinished
-            | Self::InvalidSourceFile { .. }
-            | Self::DestinationMissingParent { .. }
-            | Self::SourceChangedSize { .. }
-            | Self::StagedDigestMismatch { .. }
-            | Self::ArtifactEscapesRoot { .. } => None,
-        }
-    }
 }
 
 pub struct CargoArtifactSelector<'a> {

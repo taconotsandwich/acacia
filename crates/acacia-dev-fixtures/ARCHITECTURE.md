@@ -78,7 +78,7 @@ Package: none. Zone: dev.
   `acacia-engine-packages` (`scoped_cargo_features` and engine package
   resolution), `acacia-native-libs` (ELF/Mach-O native library collection
   and staging in `cli-workloads`), `serde_json`, `sha2`, `tempfile`,
-  `toml`. Feature `benchmarks` adds the engine crates the examples use, among them `acacia-build`,
+  `thiserror`, `toml`. Feature `benchmarks` adds the engine crates the examples use, among them `acacia-build`,
   `acacia-import`, `acacia-paths`, `acacia-shader`, `acacia-project` and
   `acacia-benchmark-support`.
 - Dependents: `acacia-dev-catalog` (fixture paths and build folders),

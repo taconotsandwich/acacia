@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt, fs, io,
+    fs, io,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -9,108 +9,42 @@ use acacia_dev_support::WorkspaceRootError;
 
 use crate::test_artifacts::{ArtifactError, CargoArtifactSelector, capture_cargo_artifacts, publish_executable};
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ImportArtifactError {
+    #[error("{command} requires exactly the staged source {IMPORT_FIXTURE_WORKER}; received {received:?}")]
     UnexpectedArgs {
         command: &'static str,
         received: Vec<String>,
     },
-    WorkspaceRoot(WorkspaceRootError),
-    ReadStepEnv(std::env::VarError),
-    ParseStepEnv(serde_json::Error),
-    Artifact(ArtifactError),
+    #[error("{0}")]
+    WorkspaceRoot(#[from] WorkspaceRootError),
+    #[error("{STEP_ENV}: {0}")]
+    ReadStepEnv(#[source] std::env::VarError),
+    #[error("{STEP_ENV} is not a JSON object of strings: {0}")]
+    ParseStepEnv(#[source] serde_json::Error),
+    #[error("{0}")]
+    Artifact(#[from] ArtifactError),
+    #[error("{label} build reported {count} executables for {expected:?}")]
     UnexpectedHostCount {
         label: String,
         count: usize,
         expected: Vec<String>,
     },
-    HostMissingDirectory {
-        label: String,
-        path: PathBuf,
-    },
-    NoHostDirectories {
-        label: String,
-    },
+    #[error("{label} {} has no directory to stage beside", path.display())]
+    HostMissingDirectory { label: String, path: PathBuf },
+    #[error("{label} has no libtest host directory to stage into")]
+    NoHostDirectories { label: String },
+    #[error("{label} is missing beside its libtest host at {}: {source}", path.display())]
     MissingStagedWorker {
         label: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
-    InvalidStagedWorker {
-        label: String,
-        path: PathBuf,
-    },
-    StagedWorkerNotExecutable {
-        label: String,
-        path: PathBuf,
-    },
-}
-
-impl fmt::Display for ImportArtifactError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnexpectedArgs { command, received } => write!(
-                f,
-                "{command} requires exactly the staged source {IMPORT_FIXTURE_WORKER}; received {received:?}"
-            ),
-            Self::WorkspaceRoot(error) => error.fmt(f),
-            Self::ReadStepEnv(error) => write!(f, "{STEP_ENV}: {error}"),
-            Self::ParseStepEnv(error) => write!(f, "{STEP_ENV} is not a JSON object of strings: {error}"),
-            Self::Artifact(error) => error.fmt(f),
-            Self::UnexpectedHostCount { label, count, expected } => {
-                write!(f, "{label} build reported {count} executables for {expected:?}")
-            }
-            Self::HostMissingDirectory { label, path } => {
-                write!(f, "{label} {} has no directory to stage beside", path.display())
-            }
-            Self::NoHostDirectories { label } => {
-                write!(f, "{label} has no libtest host directory to stage into")
-            }
-            Self::MissingStagedWorker { label, path, source } => {
-                write!(
-                    f,
-                    "{label} is missing beside its libtest host at {}: {source}",
-                    path.display()
-                )
-            }
-            Self::InvalidStagedWorker { label, path } => {
-                write!(f, "{label} {} is not a nonempty regular file", path.display())
-            }
-            Self::StagedWorkerNotExecutable { label, path } => {
-                write!(f, "{label} {} is not executable", path.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for ImportArtifactError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::WorkspaceRoot(error) => Some(error),
-            Self::ReadStepEnv(error) => Some(error),
-            Self::ParseStepEnv(error) => Some(error),
-            Self::Artifact(error) => Some(error),
-            Self::MissingStagedWorker { source, .. } => Some(source),
-            Self::UnexpectedArgs { .. }
-            | Self::UnexpectedHostCount { .. }
-            | Self::HostMissingDirectory { .. }
-            | Self::NoHostDirectories { .. }
-            | Self::InvalidStagedWorker { .. }
-            | Self::StagedWorkerNotExecutable { .. } => None,
-        }
-    }
-}
-
-impl From<WorkspaceRootError> for ImportArtifactError {
-    fn from(error: WorkspaceRootError) -> Self {
-        Self::WorkspaceRoot(error)
-    }
-}
-
-impl From<ArtifactError> for ImportArtifactError {
-    fn from(error: ArtifactError) -> Self {
-        Self::Artifact(error)
-    }
+    #[error("{label} {} is not a nonempty regular file", path.display())]
+    InvalidStagedWorker { label: String, path: PathBuf },
+    #[error("{label} {} is not executable", path.display())]
+    StagedWorkerNotExecutable { label: String, path: PathBuf },
 }
 
 #[cfg(windows)]
