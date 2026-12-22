@@ -37,29 +37,25 @@ Package: `acacia-tweening`. Zone: runtime.
 - `TweenClip`: a shareable, reusable definition. It compiles once per node
   into a `PreparedClip` (kept in a `OnceLock`), which every play of the clip
   instantiates.
-- `Tween`: the world resource holding every live playback in an
-  `Arena<Playback>`, the per-domain order, pooled node storage, the write
-  and notification queues, the capacity budgets and the request queue.
-  It is the Rust twin of C#'s `Tween` static class: a script reaches it
-  through `ScriptCtx::resource_mut`, as `acacia-runtime` exposes it.
+- `Tween`: the world resource holding every live playback in an `Arena<Playback>`,
+  the per-domain order, pooled node storage, the write and notification queues,
+  the capacity budgets and the request queue; the Rust twin of C#'s `Tween`,
+  which a script reaches through `ScriptCtx::resource_mut`.
 - `TweenHandle`: identity only. Queries read the live playback and report
   nothing once it retired; results come from a wait, an observer or the
   `TweenTerminated` event.
-- `TweenPlugin`: installs the runtime with a `TweenCapacity` and the
-  scheduled systems; also the entry for manual advance, snapshots,
-  statistics and `TweenPlugin::reset`.
+- `TweenPlugin`: installs the runtime with a `TweenCapacity` and the scheduled systems;
+  also the entry for manual advance, snapshots, statistics and `TweenPlugin::reset`.
 
 ## Flow
 
-1. Play: `runtime::admission::play` prepares the clip, compiles a
-   `Playback` into pooled storage, checks open previews for conflicts and
-   reserves the root against `TweenCapacity`. Targets are claimed only when
-   a leaf activates. A script holds the resource but not the world, so its
-   start reserves an arena slot, returns the handle that slot names and
-   queues a `runtime::requests::Request`; `runtime::advance` and the manual
-   advance apply the queue in order before stepping, filling each reserved
-   slot through the same admission. A start the world refuses releases its
-   slot and logs a warning; its handle reads as ended.
+1. Play: `runtime::admission::play` prepares the clip, compiles a `Playback`
+   into pooled storage, checks open previews for conflicts and reserves the
+   root against `TweenCapacity`; targets are claimed when a leaf activates.
+   A script, holding the resource but not the world, reserves an arena slot,
+   gets its handle and queues a `runtime::requests::Request`; every advance
+   admits the queue in order first. A refused start frees its slot and logs a
+   warning, and its handle reads as ended.
 2. Advance: `runtime::schedule::install` adds an exclusive system to
    `EarlyUpdate`, `FixedUpdate`, `Update` and `LateUpdate`; each calls
    `runtime::advance` for the game, real and every custom clock.
@@ -68,9 +64,8 @@ Package: `acacia-tweening`. Zone: runtime.
 3. Write: `stage_writes` samples every active leaf and writes in
    hierarchy depth order, then authored order; retirements become
    notifications and engine events.
-4. Deliver: the `acacia_tween_callbacks` system in `EarlyUpdate` drains
-   the queued callbacks through `runtime::dispatch`, after script time and
-   the early advance.
+4. Deliver: the `acacia_tween_callbacks` system in `EarlyUpdate` drains the queued
+   callbacks through `runtime::dispatch`, after script time and the early advance.
 
 ## Invariants and decisions
 
@@ -78,8 +73,7 @@ Package: `acacia-tweening`. Zone: runtime.
    and allocates no playback. Values are captured when a node activates.
 2. Capacity is fixed at install. `Arena` provisions every slot up front,
    admission past a limit fails with `TweenError::CapacityExceeded`, and
-   initializing again with other limits fails with
-   `TweenError::InitializationMismatch`.
+   initializing again with other limits fails with `TweenError::InitializationMismatch`.
 3. `preflight` refuses a whole domain step before any playhead moves when
    the notification or output budget would overflow; the next scheduled
    step retries from the same state.
@@ -87,28 +81,23 @@ Package: `acacia-tweening`. Zone: runtime.
    `dispatch`; each runs under `catch_unwind`, the rest of the batch still
    runs, and the scheduled system resumes the first panic afterwards.
    Reentrant work goes to a later dispatch.
-5. `TweenConflictPolicy` on a root governs other roots (replace, reject or
-   coexist on a shared target); inside one composition a later authored
-   node takes write precedence.
-6. Reset (`runtime::session`) restores previews, retires every playback
-   and refuses any play meanwhile with
-   `TweenError::SessionResetInProgress`; arena generations survive, so old
-   handles stay stale.
-7. `TweenPreview` is an exclusive editor session: each seek restores the
-   original values and evaluates the clip at that time without advancing
-   any playback; restoring writes the originals back to every surviving
-   target.
-8. Serialized clips hold symbolic targets and callbacks only;
-   `engine::clip_deserialize` refuses concrete runtime descriptors. The
-   codec is engine-only: scripts play clips, they do not author assets.
+5. `TweenConflictPolicy` on a root governs other roots (replace, reject or coexist on a
+   shared target); inside one composition a later authored node takes write precedence.
+6. Reset (`runtime::session`) restores previews, retires every playback and
+   refuses any play meanwhile (`TweenError::SessionResetInProgress`); arena
+   generations survive, so old handles stay stale.
+7. `TweenPreview` is an exclusive editor session: each seek restores the original
+   values and evaluates the clip at that time without advancing any playback;
+   restoring writes the originals back to every surviving target.
+8. Serialized clips hold symbolic targets and callbacks only; `engine::clip_deserialize`
+   refuses concrete runtime descriptors. The codec is engine-only: scripts play clips.
 9. Script-facing methods on `Tween`, `TweenHandle`, `TweenClip` and
    `TweenSequence` touch only the resource they are given, never the
    world or a static, so a script image's copy of this crate runs them
    safely on the host's resource. Each reports at once what it can check
    without the world; the rest surfaces at admission.
-10. `TweenType` is a sealed marker; whether a type fits a target (RGBA
-    colors, vector axes, effect amplitudes) is checked from its shape at
-    run time with `TweenError::TypeMismatch`, as C# checks it.
+10. `TweenType` is a sealed marker; whether a type fits a target (RGBA colors, vector
+    axes, effect amplitudes) is checked at run time (`TweenError::TypeMismatch`), as in C#.
 
 ## Dependencies
 
@@ -118,17 +107,14 @@ Package: `acacia-tweening`. Zone: runtime.
   order). Adapters add `acacia-audio`, `acacia-render2d`,
   `acacia-render3d`, `acacia-render`, `acacia-material`, `acacia-shader`
   and `acacia-ui-api`; `profiler` adds `acacia-profiler`.
-- Dependents: `acacia-runtime` (adds `TweenPlugin` in
-  `crates/acacia-runtime/src/plugins/base/domain.rs`), `acacia`
-  (re-exports it as `tweening`), `acacia-tween-ffi`,
-  `acacia-tweening-editor`, `acacia-rendering2d-editor`,
-  `acacia-rendering3d-editor` and `acacia-audio-session-editor`.
+- Dependents: `acacia-runtime` (adds `TweenPlugin` in `src/plugins/base/domain.rs`),
+  `acacia` (as `tweening`), `acacia-tween-ffi`, `acacia-tweening-editor`,
+  `acacia-rendering2d-editor`, `acacia-rendering3d-editor`, `acacia-audio-session-editor`.
 
 ## Features
 
-- `dimension-2d`, `dimension-3d`: transform targets and world-space
-  writes; turned on by the `acacia` and `acacia-runtime` dimension
-  features.
+- `dimension-2d`, `dimension-3d`: transform targets and world-space writes;
+  turned on by the `acacia` and `acacia-runtime` dimension features.
 - `audio`, `camera-2d`, `camera-3d`, `material`: the matching adapters.
 - `ui`: installs the `UIMotionPort` and orders the late advance between
   `UI_PRE_STYLE_SET` and `UI_STYLE_SET`. Turned on by the matching

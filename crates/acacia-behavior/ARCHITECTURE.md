@@ -139,8 +139,7 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Entry points
 
-- `BehaviorPlugin`, added by `acacia-runtime` in
-  `crates/acacia-runtime/src/plugins/base/domain.rs`.
+- `BehaviorPlugin`, added in `crates/acacia-runtime/src/plugins/base/domain.rs`.
 - `engine::behavior_graph_from_runtime_bytes` and `BehaviorVm`, for the C ABI.
 - `authoring::BehaviorGraphCompiler`, registered by `acacia-graph-import`;
   `authoring::BehaviorGraphSchema` and `authored_revision`, used by
