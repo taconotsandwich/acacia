@@ -1,5 +1,5 @@
 use std::{
-    fmt, fs, io,
+    fs, io,
     path::{Path, PathBuf},
     process::{Command, ExitStatus, Output},
     string::{FromUtf8Error, String},
@@ -9,109 +9,41 @@ use std::{
 use crate::{ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE, EngineBuildIdentity, EngineIdentityError};
 
 /// Why capturing, reading, writing, or validating an engine build identity failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum CaptureError {
-    Canonicalize {
-        path: PathBuf,
-        source: io::Error,
-    },
-    NotCheckoutRoot {
-        root: PathBuf,
-        toplevel: PathBuf,
-    },
-    ReadManifest {
-        path: PathBuf,
-        source: io::Error,
-    },
-    ParseManifest {
-        path: PathBuf,
-        source: toml::de::Error,
-    },
-    MissingPackageVersion {
-        path: PathBuf,
-    },
-    InvalidIdentity(EngineIdentityError),
-    ReadStamp {
-        path: PathBuf,
-        source: io::Error,
-    },
-    ParseStamp {
-        path: PathBuf,
-        source: serde_json::Error,
-    },
-    SerializeIdentity(serde_json::Error),
-    WriteStamp {
-        path: PathBuf,
-        source: io::Error,
-    },
+    #[error("canonicalize {}: {source}", path.display())]
+    Canonicalize { path: PathBuf, source: io::Error },
+    #[error("engine source must be the root of its Git checkout")]
+    NotCheckoutRoot { root: PathBuf, toplevel: PathBuf },
+    #[error("read {}: {source}", path.display())]
+    ReadManifest { path: PathBuf, source: io::Error },
+    #[error("parse {}: {source}", path.display())]
+    ParseManifest { path: PathBuf, source: toml::de::Error },
+    #[error("engine identity package must declare its release version")]
+    MissingPackageVersion { path: PathBuf },
+    #[error("{0}")]
+    InvalidIdentity(#[from] EngineIdentityError),
+    #[error("read engine identity {}: {source}", path.display())]
+    ReadStamp { path: PathBuf, source: io::Error },
+    #[error("invalid engine identity {}: {source}", path.display())]
+    ParseStamp { path: PathBuf, source: serde_json::Error },
+    #[error("serialize engine identity: {0}")]
+    SerializeIdentity(#[source] serde_json::Error),
+    #[error("write engine identity {}: {source}", path.display())]
+    WriteStamp { path: PathBuf, source: io::Error },
+    #[error(
+        "engine identity changed during compilation: expected {expected}, found {actual}; rebuild with stable engine sources"
+    )]
     IdentityChanged {
         expected: EngineBuildIdentity,
         actual: EngineBuildIdentity,
     },
-    GitSpawn(io::Error),
-    GitNonZeroExit {
-        status: ExitStatus,
-        stderr: String,
-    },
-    GitOutputUtf8(FromUtf8Error),
-}
-
-impl From<EngineIdentityError> for CaptureError {
-    fn from(error: EngineIdentityError) -> Self {
-        Self::InvalidIdentity(error)
-    }
-}
-
-impl fmt::Display for CaptureError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Canonicalize { path, source } => write!(formatter, "canonicalize {}: {source}", path.display()),
-            Self::NotCheckoutRoot { .. } => formatter.write_str("engine source must be the root of its Git checkout"),
-            Self::ReadManifest { path, source } => write!(formatter, "read {}: {source}", path.display()),
-            Self::ParseManifest { path, source } => write!(formatter, "parse {}: {source}", path.display()),
-            Self::MissingPackageVersion { .. } => {
-                formatter.write_str("engine identity package must declare its release version")
-            }
-            Self::InvalidIdentity(source) => fmt::Display::fmt(source, formatter),
-            Self::ReadStamp { path, source } => {
-                write!(formatter, "read engine identity {}: {source}", path.display())
-            }
-            Self::ParseStamp { path, source } => {
-                write!(formatter, "invalid engine identity {}: {source}", path.display())
-            }
-            Self::SerializeIdentity(source) => write!(formatter, "serialize engine identity: {source}"),
-            Self::WriteStamp { path, source } => {
-                write!(formatter, "write engine identity {}: {source}", path.display())
-            }
-            Self::IdentityChanged { expected, actual } => write!(
-                formatter,
-                "engine identity changed during compilation: expected {expected}, found {actual}; rebuild with stable engine sources"
-            ),
-            Self::GitSpawn(source) => write!(formatter, "read engine Git identity: {source}"),
-            Self::GitNonZeroExit { stderr, .. } => write!(formatter, "read engine Git identity: {stderr}"),
-            Self::GitOutputUtf8(source) => write!(formatter, "decode engine Git identity output: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for CaptureError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Canonicalize { source, .. }
-            | Self::ReadManifest { source, .. }
-            | Self::ReadStamp { source, .. }
-            | Self::WriteStamp { source, .. }
-            | Self::GitSpawn(source) => Some(source),
-            Self::ParseManifest { source, .. } => Some(source),
-            Self::InvalidIdentity(source) => Some(source),
-            Self::ParseStamp { source, .. } | Self::SerializeIdentity(source) => Some(source),
-            Self::GitOutputUtf8(source) => Some(source),
-            Self::NotCheckoutRoot { .. }
-            | Self::MissingPackageVersion { .. }
-            | Self::IdentityChanged { .. }
-            | Self::GitNonZeroExit { .. } => None,
-        }
-    }
+    #[error("read engine Git identity: {0}")]
+    GitSpawn(#[source] io::Error),
+    #[error("read engine Git identity: {stderr}")]
+    GitNonZeroExit { status: ExitStatus, stderr: String },
+    #[error("decode engine Git identity output: {0}")]
+    GitOutputUtf8(#[source] FromUtf8Error),
 }
 
 /// Source checkouts own their current identity. Exported source distributions

@@ -7,17 +7,19 @@ publish = false
 
 [features]
 default = []
-capture = ["dep:serde_json", "dep:toml"]
+capture = ["dep:serde_json", "dep:toml", "thiserror/std"]
 
 [dependencies]
 tracing = { version = "=0.1.44", default-features = false }
 serde = { version = "=1.0.230", default-features = false, features = ["alloc", "derive"] }
 serde_json = { workspace = true, optional = true }
+thiserror = { version = "=2.0.21", default-features = false }
 toml = { workspace = true, features = ["parse"], optional = true }
 
 [build-dependencies]
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+thiserror.workspace = true
 toml = { workspace = true, features = ["parse"] }
 
 [dev-dependencies]
