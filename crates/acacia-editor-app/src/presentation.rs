@@ -1,6 +1,7 @@
 use std::{any::Any, rc::Rc};
 
 use acacia_core::Entity;
+use acacia_ecs::{Phase, World};
 use acacia_editor_host::{
     presentation::{
         EditorDomForward, EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorDrawItem, PresentationEndpoint,
@@ -9,11 +10,12 @@ use acacia_editor_host::{
     session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle},
 };
 use acacia_scripting_core::StatusCode;
+use acacia_ui::plugin::UI_POST_CURSOR_SET;
 use acacia_ui_api::{
-    UIBindingId, UIBindingWrite, UICollectionChange, UICollectionId, UICollectionKey, UICollectionRecord,
+    DomRect, UIBindingId, UIBindingWrite, UICollectionChange, UICollectionId, UICollectionKey, UICollectionRecord,
     UIDocumentInstanceId, UIScrollAlignment, UITextRange, UIValue,
 };
-use acacia_ui_ffi::{UIDomFallback, bind_dom_fallback};
+use acacia_ui_ffi::{UIDomFallback, bind_dom_fallback, ui_error_status};
 use acacia_ui_mount::UIDrawItem;
 
 fn entity_bits(entity: Entity) -> u64 {
@@ -48,6 +50,16 @@ impl UIDomFallback for ProxyFallback {
 
     fn get_element_by_id(&self, canvas: Entity, id: &str) -> Option<Entity> {
         self.0.get_element_by_id(canvas, id)
+    }
+
+    fn get_bounding_client_rect(&self, canvas: Entity, element: Entity) -> Result<DomRect, StatusCode> {
+        self.0
+            .get_bounding_client_rect(canvas, element)
+            .map_err(ui_error_status)
+    }
+
+    fn scroll_offset(&self, canvas: Entity, element: Entity) -> Result<[f32; 2], StatusCode> {
+        self.0.scroll_offset(canvas, element).map_err(ui_error_status)
     }
 
     fn clear_focus(&self, canvas: Entity) -> Result<bool, StatusCode> {
@@ -484,12 +496,35 @@ impl PresentationEndpoint for EditorPresentation {
     }
 }
 
+const FORWARD_PLACEMENTS_SET: &str = "editor_forward_placements";
+
 pub(crate) fn install(app: &mut acacia_app::App) {
     app.add_resource(EditorDomForwarder::default());
-    app.add_exclusive_system(acacia_ecs::Phase::Update, forward_presentation);
+    app.add_exclusive_system(Phase::Update, forward_presentation);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, FORWARD_PLACEMENTS_SET, forward_placements);
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, UI_POST_CURSOR_SET, FORWARD_PLACEMENTS_SET);
 }
 
-pub fn forward_presentation(world: &mut acacia_ecs::World) {
+/// Tell the session where this frame left the elements it presents to.
+///
+/// Editor code runs in `Update`, before layout, so what a frame moved is
+/// passed on once its layout and semantics settled: the next frame's code
+/// reads it, whether or not that frame moves anything itself.
+pub(crate) fn forward_placements(world: &mut World) {
+    let Some(forward) = world
+        .resources()
+        .borrow_mut::<EditorDomForwarder>()
+        .and_then(|mut forwarder| forwarder.forward_canvases(world))
+    else {
+        return;
+    };
+    if let Some(session) = world.get_resource::<SessionHandle>().as_deref() {
+        session.pass_on_presentation(Box::new(forward));
+    }
+}
+
+pub fn forward_presentation(world: &mut World) {
     let forward = {
         let world = &*world;
         match world.resources().borrow_mut::<EditorDomForwarder>() {

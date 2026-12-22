@@ -1,7 +1,8 @@
 //! Thread-confined DOM proxy held on the editor session thread.
 //!
 //! Answers mount-snapshot lookups (`document_instance`, `root`, `get_element`,
-//! `get_element_by_id`), records typed [`EditorDomOp`] writes for replay on the
+//! `get_element_by_id`) and where an element is (`get_bounding_client_rect`,
+//! `scroll_offset`), records typed [`EditorDomOp`] writes for replay on the
 //! main thread, and buffers forwarded UI events per canvas.
 
 use std::cell::RefCell;
@@ -10,7 +11,8 @@ use std::rc::Rc;
 
 use acacia_core::Entity;
 use acacia_editor_rs::native::EditorDomOp;
-use acacia_ui_api::{UIDocumentInstanceId, UIEvent};
+use acacia_ui_api::{DomRect, UICommandError, UIDocumentInstanceId, UIEvent};
+use acacia_ui_mount::presentation::UIElementPlacement;
 
 use super::forward::{EditorDomForward, ForwardedUIEvent, PresentedCanvas, PresentedDocument};
 
@@ -36,6 +38,20 @@ impl ProxyState {
             .find(|presented| presented.canvas == canvas)?
             .document
             .as_ref()
+    }
+
+    /// Where `element` of `canvas` is (or of any presented canvas when
+    /// `canvas == Entity::PLACEHOLDER`), or `None` when none holds it.
+    fn placement(&self, canvas: Entity, element: Entity) -> Option<UIElementPlacement> {
+        if canvas == Entity::PLACEHOLDER {
+            return self
+                .canvases
+                .iter()
+                .filter_map(|presented| presented.document.as_ref())
+                .find_map(|document| document.placements.get(&element))
+                .copied();
+        }
+        self.document(canvas)?.placements.get(&element).copied()
     }
 }
 
@@ -67,17 +83,28 @@ impl EditorDomProxy {
     /// Whether `element` is known to belong to `canvas` (or any presented
     /// canvas when `canvas == Entity::PLACEHOLDER`).
     pub fn get_element(&self, canvas: Entity, element: Entity) -> bool {
-        let state = self.0.borrow();
-        if canvas == Entity::PLACEHOLDER {
-            return state
-                .canvases
-                .iter()
-                .filter_map(|presented| presented.document.as_ref())
-                .any(|doc| doc.live_entities.contains(&element));
-        }
-        state
-            .document(canvas)
-            .is_some_and(|doc| doc.live_entities.contains(&element))
+        self.0.borrow().placement(canvas, element).is_some()
+    }
+
+    /// The box `element` had on its window when the main thread last settled
+    /// it, in logical window coordinates.
+    pub fn get_bounding_client_rect(&self, canvas: Entity, element: Entity) -> Result<DomRect, UICommandError> {
+        self.0
+            .borrow()
+            .placement(canvas, element)
+            .ok_or(UICommandError::UnknownElement)?
+            .rect
+            .ok_or(UICommandError::WrongValueKind)
+    }
+
+    /// How far `element` had scrolled what it holds when the main thread last
+    /// settled it, in logical pixels.
+    pub fn scroll_offset(&self, canvas: Entity, element: Entity) -> Result<[f32; 2], UICommandError> {
+        self.0
+            .borrow()
+            .placement(canvas, element)
+            .map(|placement| placement.scroll_offset)
+            .ok_or(UICommandError::UnknownElement)
     }
 
     /// Find an element by authored `id` on `canvas`.

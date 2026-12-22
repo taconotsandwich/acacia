@@ -384,7 +384,9 @@ pub(crate) unsafe fn write_entities_out(
     StatusCode::Ok
 }
 
-pub(crate) fn ui_error_status(err: UICommandError) -> StatusCode {
+/// The status `err` crosses the C ABI as, leaving its message in the last
+/// error buffer.
+pub fn ui_error_status(err: UICommandError) -> StatusCode {
     let (msg, status) = match err {
         UICommandError::UnknownElement => ("UI element or canvas not found", StatusCode::EntityDead),
         UICommandError::StaleGeneration => ("UI element handle is stale", StatusCode::EntityDead),

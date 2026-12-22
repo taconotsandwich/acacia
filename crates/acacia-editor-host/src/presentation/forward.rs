@@ -1,7 +1,8 @@
-//! Owning-thread forwarder sending mounted editor canvas metadata and UI events
-//! across to the editor session thread.
+//! Owning-thread forwarder sending mounted editor canvas metadata, where each
+//! element is, and UI events across to the editor session thread.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
@@ -9,7 +10,10 @@ use acacia_events::EngineEventQueue;
 use acacia_ui_api::event_codec::decode_ui_event;
 use acacia_ui_api::{UICodecError, UIDocumentInstanceId, UIEvent};
 use acacia_ui_mount::action_events::UIActionQueueExt;
-use acacia_ui_mount::{UIDocumentStore, UIWorldViews};
+use acacia_ui_mount::presentation::{
+    UIElementPlacement, UIPlacementMark, presentation_placement_mark, presentation_placements,
+};
+use acacia_ui_mount::{MountedUIInstance, UIDocumentStore};
 
 /// One wire-encoded UI event forwarded across threads for a presented canvas.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,8 +44,27 @@ pub(super) struct PresentedDocument {
     pub(super) instance: UIDocumentInstanceId,
     pub(super) generation: u32,
     pub(super) root: Entity,
-    pub(super) elements: HashMap<String, Entity>,
-    pub(super) live_entities: HashSet<Entity>,
+    pub(super) elements: Arc<HashMap<String, Entity>>,
+    /// Every live node of the document, with where it is.
+    pub(super) placements: Arc<HashMap<Entity, UIElementPlacement>>,
+}
+
+impl PresentedDocument {
+    /// The document `state` mounts, sharing the element names of `sent` while
+    /// that is the same mount.
+    fn of(world: &World, state: &MountedUIInstance, sent: Option<&Self>) -> Self {
+        let (instance, generation) = (state.document_instance(), state.generation());
+        let elements = sent
+            .filter(|sent| (sent.instance, sent.generation) == (instance, generation))
+            .map_or_else(|| Arc::new(state.authored_handles(world)), |sent| sent.elements.clone());
+        Self {
+            instance,
+            generation,
+            root: state.root(),
+            elements,
+            placements: Arc::new(presentation_placements(world, state)),
+        }
+    }
 }
 
 /// One delivery from the owning thread to an [`super::EditorDomProxy`]: the
@@ -64,13 +87,17 @@ impl EditorDomForward {
     }
 }
 
-/// Tracks which editor canvases are presented to the session thread and how far
-/// into [`EngineEventQueue`] events have been forwarded.
+/// Tracks which editor canvases are presented to the session thread, what was
+/// last sent of each, and how far into [`EngineEventQueue`] events have been
+/// forwarded.
 #[derive(Debug, Default)]
 pub struct EditorDomForwarder {
     presented: Vec<Entity>,
     cursor: u64,
     sent: Option<Vec<PresentedCanvas>>,
+    /// The live presented canvases `sent` was compared with last, each with
+    /// the mark of its mounted document.
+    marks: Vec<(Entity, Option<UIPlacementMark>)>,
 }
 
 impl Resource for EditorDomForwarder {}
@@ -91,53 +118,72 @@ impl EditorDomForwarder {
     /// Build the delivery that brings the proxy up to date with `world`, or
     /// `None` when nothing changed and no new UI events arrived.
     pub fn forward(&mut self, world: &World) -> Option<EditorDomForward> {
-        let resources = world.resources();
-        let canvases = {
-            let store = resources.borrow::<UIDocumentStore>();
-            self.canvases(world, store.as_deref())
-        };
-        let canvases = (self.sent.as_ref() != Some(&canvases)).then(|| {
-            self.sent = Some(canvases.clone());
-            canvases
-        });
-        let events = match resources.borrow::<EngineEventQueue>() {
+        let canvases = self.canvases(world);
+        let events = match world.resources().borrow::<EngineEventQueue>() {
             Some(queue) => self.events(&queue),
             None => Vec::new(),
         };
         (canvases.is_some() || !events.is_empty()).then_some(EditorDomForward { canvases, events })
     }
 
-    fn canvases(&self, world: &World, store: Option<&UIDocumentStore>) -> Vec<PresentedCanvas> {
-        let sent = self.sent.as_deref().unwrap_or_default();
-        self.presented
+    /// Build the delivery of the canvases and element positions alone, or
+    /// `None` when none changed. UI events wait for [`Self::forward`].
+    pub fn forward_canvases(&mut self, world: &World) -> Option<EditorDomForward> {
+        self.canvases(world).map(|canvases| EditorDomForward {
+            canvases: Some(canvases),
+            events: Vec::new(),
+        })
+    }
+
+    /// The presented canvases, or `None` while they are what was sent last.
+    ///
+    /// Only a canvas whose mark differs is read, and what it reads is sent
+    /// only when it differs from what the session thread already holds.
+    fn canvases(&mut self, world: &World) -> Option<Vec<PresentedCanvas>> {
+        let store = world.resources().borrow::<UIDocumentStore>();
+        let mounted = |canvas| store.as_deref().and_then(|store| store.get(canvas));
+        let marks: Vec<_> = self
+            .presented
             .iter()
-            .filter(|canvas| world.is_alive(**canvas))
-            .map(|&canvas| {
-                let mounted = store.and_then(|store| store.get(canvas));
-                let unchanged = sent.iter().find(|presented| {
-                    presented.canvas == canvas
-                        && presented
-                            .document
-                            .as_ref()
-                            .map(|document| (document.instance, document.generation))
-                            == mounted.map(|state| (state.document_instance(), state.generation()))
-                });
-                unchanged.cloned().unwrap_or_else(|| PresentedCanvas {
-                    canvas,
-                    document: mounted.map(|state| {
-                        let views = UIWorldViews::new(world);
-                        let live_entities: HashSet<Entity> = views.tree(state).pre_order().collect();
-                        PresentedDocument {
-                            instance: state.document_instance(),
-                            generation: state.generation(),
-                            root: state.root(),
-                            elements: state.authored_handles(world),
-                            live_entities,
-                        }
-                    }),
-                })
+            .copied()
+            .filter(|&canvas| world.is_alive(canvas))
+            .map(|canvas| {
+                let mark = mounted(canvas).map(|state| presentation_placement_mark(world, state));
+                (canvas, mark)
             })
-            .collect()
+            .collect();
+        if self.sent.is_some() && self.marks == marks {
+            return None;
+        }
+        let sent = self.sent.as_deref();
+        let mut changed = sent.is_none_or(|sent| {
+            !sent
+                .iter()
+                .map(|presented| presented.canvas)
+                .eq(marks.iter().map(|&(canvas, _)| canvas))
+        });
+        let canvases: Vec<_> = marks
+            .iter()
+            .map(|mark @ &(canvas, _)| {
+                let before = sent.and_then(|sent| sent.iter().find(|presented| presented.canvas == canvas));
+                if let Some(before) = before
+                    && self.marks.contains(mark)
+                {
+                    return before.clone();
+                }
+                let sent = before.and_then(|presented| presented.document.as_ref());
+                let document = mounted(canvas).map(|state| PresentedDocument::of(world, state, sent));
+                changed |= sent != document.as_ref();
+                PresentedCanvas { canvas, document }
+            })
+            .collect();
+        drop(store);
+        self.marks = marks;
+        if !changed {
+            return None;
+        }
+        self.sent = Some(canvases.clone());
+        Some(canvases)
     }
 
     fn events(&mut self, queue: &EngineEventQueue) -> Vec<ForwardedUIEvent> {

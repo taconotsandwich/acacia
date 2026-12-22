@@ -40,8 +40,9 @@ Package: `acacia-ui`. Zone: runtime.
    in `src/lib.rs` and declared in `crates/acacia-bindgen/api/ui.toml`.
 2. Per-call DOM exports run directly against the active thread's ECS world;
    only when no world is entered do they consult the thread-local
-   `UIDomFallback` hook (which returns `Unsupported` for live-world-only
-   operations). Runtime crates hold no cross-thread proxy or forwarder.
+   `UIDomFallback` hook. It answers mount lookups, an element's box and
+   scroll offset, and writes; every other read returns `Unsupported`.
+   Runtime crates hold no cross-thread proxy or forwarder.
 3. A managed listener slot owns the GC handle C# allocated for its
    delegate. `acacia_ui_element_add_event_listener` wraps that handle in a
    `ManagedListener` only when registration succeeds; C# frees a handle on

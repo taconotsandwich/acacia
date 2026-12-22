@@ -12,7 +12,7 @@ pub use fallback::{UIDomFallback, UIDomFallbackGuard, bind_dom_fallback};
 #[path = "ui/helpers.rs"]
 mod helpers;
 
-pub use helpers::{FfiDomRect, FfiUICanvas, FfiUICanvasMount};
+pub use helpers::{FfiDomRect, FfiUICanvas, FfiUICanvasMount, ui_error_status};
 use helpers::{
     bits_to_optional_entity, optional_entity_to_bits, render_mode_to_u8, require_canvas, scale_mode_to_u8,
     screen_match_mode_to_u8, u8_to_render_mode, u8_to_scale_mode, u8_to_screen_match_mode, ui_document_handle,

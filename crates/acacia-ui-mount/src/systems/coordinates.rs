@@ -267,6 +267,32 @@ pub fn absolute_layout_rect(
     Some(Rect { x, y, width, height })
 }
 
+/// Visit every live node from the root down with the border box
+/// [`absolute_layout_rect`] answers for it.
+///
+/// Each node is placed once, in the space its parent hands down, so a reader
+/// of the whole document does not walk every node's ancestors.
+pub fn for_each_layout_rect(
+    view: UITreeView<'_, '_>,
+    layout_tree: &LayoutTree,
+    inline_layout: &InlineLayoutState,
+    mut visit: impl FnMut(Entity, Option<Rect>),
+) {
+    let mut pending = vec![(view.root(), Some(ChildSpace::root()))];
+    while let Some((node, space)) = pending.pop() {
+        let coordinates = space.and_then(|space| node_coordinates(view, layout_tree, inline_layout, node, space));
+        visit(
+            node,
+            coordinates.map(|coordinates| {
+                let [x, y, width, height] = coordinates.canvas_border_box();
+                Rect { x, y, width, height }
+            }),
+        );
+        let space = coordinates.map(ChildSpace::from);
+        pending.extend(view.children(node).iter().map(|&child| (child, space)));
+    }
+}
+
 pub fn absolute_node_coordinates(
     view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,

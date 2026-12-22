@@ -95,6 +95,9 @@ Package: `acacia-editor`. Zone: tooling.
    from `asset-thumbnail-h`, which follows the browser zoom; the Asset
    Preview panel's image and overlay take `asset-preview-x`, `-y`, `-w`
    and `-h` from the panel's own rectangle. The two share no binding.
+9. The session thread gets UI events in `Update` (`forward_presentation`)
+   and element positions once the frame settled (`forward_placements`,
+   after `UI_POST_CURSOR_SET`). A window that stays still sends nothing.
 
 ## Dependencies
 

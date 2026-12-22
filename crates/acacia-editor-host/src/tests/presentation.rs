@@ -8,9 +8,11 @@ use acacia_ecs::World;
 use acacia_events::{EngineEventQueue, entity_to_u64};
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBindingId, UIBindingWrite, UICollectionChange,
-    UICollectionField, UICollectionId, UICollectionKey, UICollectionRecord, UIEventId, UIEventPhase, UIPointerButton,
-    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIValue,
+    UICollectionField, UICollectionId, UICollectionKey, UICollectionRecord, UICommandError, UIEventId, UIEventPhase,
+    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIValue,
 };
+use acacia_ui_mount::dom::ops::{get_bounding_client_rect, scroll_offset};
+use acacia_ui_mount::test_support::systems::{input_canvas, node_index, settle_documents, with_canvas_mut};
 use acacia_ui_mount::{
     MountedUIInstance, UIActionQueueExt, UIActionSource, UIDocumentStore, presentation_binding, presentation_checked,
     presentation_collection, presentation_enabled, presentation_hidden, presentation_number, presentation_state,
@@ -225,4 +227,154 @@ fn recorded_dom_ops_replay_onto_mounted_world() {
         presentation_collection(state, UICollectionId::from_name("rows")).map(|items| items.len()),
         Ok(2)
     );
+}
+
+/// A page that scrolls, with a box in it.
+const SCROLLED: &str = concat!(
+    r#"<!DOCTYPE html><html><head><style>"#,
+    r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
+    r#"#page { width: 200px; height: 100px; overflow: auto; }"#,
+    r#"#box { width: 40px; height: 20px; } #tall { height: 400px; }"#,
+    r#"</style></head><body><div id="page"><div id="box">text</div><div id="tall"></div></div></body></html>"#,
+);
+
+/// [`SCROLLED`] laid out on a window and presented, with a proxy that has
+/// what the first forward sent.
+fn presented_page() -> (World, Entity, EditorDomForwarder, EditorDomProxy) {
+    let (mut world, canvas) = input_canvas(SCROLLED, 400, 300);
+    settle_frame(&mut world);
+    let mut forwarder = EditorDomForwarder::default();
+    let proxy = EditorDomProxy::default();
+    forwarder.present(canvas);
+    proxy.receive(forwarder.forward(&world).expect("the page is sent"));
+    (world, canvas, forwarder, proxy)
+}
+
+fn settle_frame(world: &mut World) {
+    settle_documents(world);
+    acacia_ui_mount::systems::ui_semantics_system(world);
+}
+
+fn scroll_page(world: &mut World, canvas: Entity, down: f32) {
+    let page = node_index(world, canvas, "#page");
+    with_canvas_mut(world, canvas, |world, state| {
+        acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
+            world,
+            state,
+            None,
+            canvas,
+            page,
+            [0.0, down],
+        )
+        .expect("the page scrolls");
+    });
+}
+
+#[test]
+fn the_proxy_answers_where_an_element_is_as_its_world_does() {
+    let (mut world, canvas, mut forwarder, proxy) = presented_page();
+    let page = node_index(&world, canvas, "#page");
+    let boxed = node_index(&world, canvas, "#box");
+    let agrees = |world: &World, proxy: &EditorDomProxy| {
+        let store = world.resource::<UIDocumentStore>();
+        let state = store.get(canvas).expect("the canvas mounts");
+        for element in [page, boxed] {
+            let rect = get_bounding_client_rect(world, state, element);
+            assert!(rect.is_ok(), "the element is laid out");
+            assert_eq!(proxy.get_bounding_client_rect(canvas, element), rect);
+            assert_eq!(proxy.get_bounding_client_rect(Entity::PLACEHOLDER, element), rect);
+            assert_eq!(
+                proxy.scroll_offset(canvas, element),
+                scroll_offset(world, state, element)
+            );
+        }
+    };
+    agrees(&world, &proxy);
+
+    scroll_page(&mut world, canvas, 25.0);
+    settle_frame(&mut world);
+    proxy.receive(forwarder.forward_canvases(&world).expect("a scroll is sent"));
+    assert_eq!(proxy.scroll_offset(canvas, page), Ok([0.0, 25.0]));
+    assert_eq!(
+        proxy.get_bounding_client_rect(canvas, boxed).map(|rect| rect.y),
+        Ok(-25.0)
+    );
+    agrees(&world, &proxy);
+
+    let missing = Entity::new(999, 99);
+    assert_eq!(
+        proxy.get_bounding_client_rect(canvas, missing),
+        Err(UICommandError::UnknownElement)
+    );
+    assert_eq!(
+        proxy.scroll_offset(canvas, missing),
+        Err(UICommandError::UnknownElement)
+    );
+}
+
+#[test]
+fn an_element_no_layout_placed_has_no_box_on_the_session_thread() {
+    let (world, canvas) = mount_world();
+    let mut forwarder = EditorDomForwarder::default();
+    let proxy = EditorDomProxy::default();
+    forwarder.present(canvas);
+    proxy.receive(forwarder.forward(&world).expect("the document is sent"));
+    let go = proxy.get_element_by_id(canvas, "go").expect("authored id");
+    assert_eq!(
+        proxy.get_bounding_client_rect(canvas, go),
+        Err(UICommandError::WrongValueKind)
+    );
+    assert_eq!(proxy.scroll_offset(canvas, go), Ok([0.0, 0.0]));
+}
+
+#[test]
+fn a_window_that_stays_where_it_is_sends_nothing() {
+    let (mut world, canvas, mut forwarder, _proxy) = presented_page();
+    settle_frame(&mut world);
+    assert!(
+        forwarder.forward_canvases(&world).is_none(),
+        "a frame that changes nothing"
+    );
+
+    let boxed = node_index(&world, canvas, "#box");
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        acacia_ui_mount::dom::style::set_inline_style_property(world, state, boxed, "color", "red")
+            .expect("the style is set");
+    });
+    settle_frame(&mut world);
+    assert!(
+        forwarder.forward_canvases(&world).is_none(),
+        "a repaint moves no element"
+    );
+
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        acacia_ui_mount::dom::style::set_inline_style_property(world, state, boxed, "transform", "translate(5px, 0)")
+            .expect("the style is set");
+    });
+    settle_frame(&mut world);
+    assert!(
+        forwarder.forward_canvases(&world).is_some(),
+        "a transform moves an element"
+    );
+    assert!(forwarder.forward_canvases(&world).is_none(), "and is sent once");
+}
+
+#[test]
+fn positions_leave_the_events_to_the_forward_that_carries_them() {
+    let (mut world, canvas, mut forwarder, _proxy) = presented_page();
+    let page = node_index(&world, canvas, "#page");
+    assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
+        canvas,
+        UIActionSource {
+            node: page,
+            ..Default::default()
+        },
+        1,
+        UIEventId::Scroll.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::None),
+    ));
+    assert!(forwarder.forward_canvases(&world).is_none());
+    let delivery = forwarder.forward(&world).expect("the event is still to send");
+    assert_eq!(delivery.events().len(), 1);
 }

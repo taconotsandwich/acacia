@@ -20,8 +20,8 @@ use crate::components::UIElement;
 use crate::ecs_dom::UIWorldViews;
 use crate::mounted::{UICollectionChange, UICollectionRecord, UISelectionKey};
 use crate::presentation::{
-    UIBindingValue, UIBindingWrite, clear_presentation_focus, element_of, element_owner, presentation_element_rect,
-    presentation_number, presentation_text, set_presentation_number, set_presentation_text,
+    UIBindingValue, UIBindingWrite, clear_presentation_focus, dom_rect, element_of, element_owner, node_scroll_offset,
+    presentation_element_rect, presentation_number, presentation_text, set_presentation_number, set_presentation_text,
     try_presentation_close_popup, try_presentation_open_modal, try_presentation_open_popup,
 };
 use crate::systems::controls::{file, is_text_input, panels, picker};
@@ -552,13 +552,7 @@ pub fn get_bounding_client_rect(
     state: &MountedUIInstance,
     element: Entity,
 ) -> Result<DomRect, UICommandError> {
-    let rect = presentation_element_rect(world, state, element)?;
-    Ok(DomRect {
-        x: rect.x,
-        y: rect.y,
-        width: rect.width.get(),
-        height: rect.height.get(),
-    })
+    presentation_element_rect(world, state, element).map(dom_rect)
 }
 
 /// Whether `element` is visible, as `Element::check_visibility` answers.
@@ -584,11 +578,7 @@ pub fn check_visibility(
 pub fn scroll_offset(world: &World, state: &MountedUIInstance, element: Entity) -> Result<[f32; 2], UICommandError> {
     let node = element_of(world, state, element)?;
     let views = UIWorldViews::new(world);
-    let offset = views.tree(state).scroll_offset(node);
-    Ok([
-        if offset[0].is_finite() { offset[0] } else { 0.0 },
-        if offset[1].is_finite() { offset[1] } else { 0.0 },
-    ])
+    Ok(node_scroll_offset(views.tree(state), node))
 }
 
 /// Current scroll extent `[width, height]` of `element` in logical pixels.

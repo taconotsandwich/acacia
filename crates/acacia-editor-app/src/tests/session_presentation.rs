@@ -9,7 +9,7 @@ use acacia_events::{EngineEventQueue, entity_to_u64};
 use acacia_ui_api::{UIEventId, UIEventPhase};
 use acacia_ui_mount::{UIActionQueueExt, UIDocumentStore};
 
-use crate::presentation::forward_presentation;
+use crate::presentation::{forward_placements, forward_presentation};
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -349,6 +349,80 @@ fn input_no_handler_reads_reaches_a_busy_session_without_holding_up_the_frame() 
         presents,
         Some(Some(false)),
         "once free, the session takes in the delivery the frame did not wait for"
+    );
+    thread.stop().unwrap();
+}
+
+/// A panel that scrolls, with a row in it.
+const SCROLLED: &str = concat!(
+    r#"<!DOCTYPE html><html><head><style>"#,
+    r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
+    r#"#panel { width: 200px; height: 100px; overflow: auto; } #row { width: 40px; height: 400px; }"#,
+    r#"</style></head><body><div id="panel"><div id="row"></div></div></body></html>"#,
+);
+
+/// What editor code on the session thread reads through the C exports for the
+/// box of `row` and the scroll of `panel`.
+fn read_positions(handle: &SessionHandle, canvas: Entity, panel: Entity, row: Entity) -> ([f32; 4], [f32; 2]) {
+    use acacia_scripting_core::StatusCode;
+
+    handle
+        .with_services(move |_| {
+            let mut rect = acacia_ui_ffi::FfiDomRect::default();
+            let mut offset = acacia_scripting_core::FfiVec2 { x: 0.0, y: 0.0 };
+            assert_eq!(
+                acacia_ui_ffi::acacia_ui_element_get_bounding_client_rect(
+                    canvas.into(),
+                    row.into(),
+                    (&mut rect).into()
+                ),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_ui_ffi::acacia_ui_element_get_scroll_offset(canvas.into(), panel.into(), (&mut offset).into()),
+                StatusCode::Ok
+            );
+            ([rect.x, rect.y, rect.width, rect.height], [offset.x, offset.y])
+        })
+        .expect("the session thread answers")
+}
+
+#[test]
+fn editor_code_reads_where_an_element_is_on_the_frame_after_it_moved() {
+    use acacia_ui_mount::test_support::systems::{input_canvas, node_index, settle_documents, with_canvas_mut};
+
+    let (thread, _logs) = live_session();
+    let handle = thread.handle();
+    let (mut shell, canvas) = input_canvas(SCROLLED, 400, 300);
+    let mut forwarder = EditorDomForwarder::default();
+    forwarder.present(canvas);
+    shell.insert_resource(forwarder);
+    shell.insert_resource(handle.clone());
+    let panel = node_index(&shell, canvas, "#panel");
+    let row = node_index(&shell, canvas, "#row");
+    forward_presentation(&mut shell);
+    assert_eq!(
+        read_positions(&handle, canvas, panel, row),
+        ([0.0, 0.0, 40.0, 400.0], [0.0, 0.0])
+    );
+
+    with_canvas_mut(&mut shell, canvas, |world, state| {
+        acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
+            world,
+            state,
+            None,
+            canvas,
+            panel,
+            [0.0, 30.0],
+        )
+        .expect("the panel scrolls");
+    });
+    settle_documents(&mut shell);
+    acacia_ui_mount::systems::ui_semantics_system(&mut shell);
+    forward_placements(&mut shell);
+    assert_eq!(
+        read_positions(&handle, canvas, panel, row),
+        ([0.0, -30.0, 40.0, 400.0], [0.0, 30.0])
     );
     thread.stop().unwrap();
 }
