@@ -64,7 +64,7 @@ Package: none. Zone: runtime.
 
 - `acacia-core` (`Fnv1a64`), `acacia-asset` (`ProjectImportStore`, with
   `authoring`), `acacia-audio-plugin-api`; `criterion`, `glam`, `toml`,
-  `serde_json`, `tempfile`; `cc` at build time with `callgrind`.
+  `serde_json`, `tempfile`, `thiserror`; `cc` at build time with `callgrind`.
 - Dependents: many engine crates as a dev-dependency for benches and tests
   (`acacia-ecs`, `acacia-net`, the audio crates, `acacia-test-runner`, ...),
   and optionally through

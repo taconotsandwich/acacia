@@ -6,7 +6,7 @@ pub use instructions::Instructions;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    env, fmt, fs, io,
+    env, fs, io,
     path::{Component, Path, PathBuf},
 };
 
@@ -57,172 +57,95 @@ macro_rules! criterion_parameterized_cases_with_setup {
 }
 
 /// Why loading or querying benchmark sample projects failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum BenchmarkSampleError {
-    InvalidSampleId {
-        id: String,
-    },
-    DuplicateSampleId {
-        id: String,
-    },
+    #[error("invalid benchmark sample id '{id}'")]
+    InvalidSampleId { id: String },
+    #[error("benchmark sample '{id}' was required more than once")]
+    DuplicateSampleId { id: String },
+    #[error("at least one benchmark sample is required")]
     NoSamplesRequired,
-    MissingEnvironment {
-        variable: &'static str,
-    },
+    #[error("{variable} is required for every benchmark process")]
+    MissingEnvironment { variable: &'static str },
+    #[error("parse {variable}: {source}")]
     ParseEnvironment {
         variable: &'static str,
+        #[source]
         source: serde_json::Error,
     },
+    #[error(
+        "{variable} samples do not exactly match this benchmark target: \
+         expected={expected:?}, actual={actual:?}"
+    )]
     SampleSetMismatch {
         variable: &'static str,
         expected: BTreeSet<String>,
         actual: BTreeSet<String>,
     },
-    MissingSampleEntry {
-        variable: &'static str,
-        id: String,
-    },
-    SampleNotRequired {
-        id: String,
-    },
-    NonAbsolutePath {
-        id: String,
-    },
+    #[error("{variable} does not contain required sample '{id}'")]
+    MissingSampleEntry { variable: &'static str, id: String },
+    #[error("sample '{id}' was not required during benchmark setup")]
+    SampleNotRequired { id: String },
+    #[error("benchmark sample '{id}' path must be absolute")]
+    NonAbsolutePath { id: String },
+    #[error("canonicalize benchmark sample '{id}' {}: {source}", path.display())]
     CanonicalizeSample {
         id: String,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
-    NonCanonicalPath {
-        id: String,
-        path: PathBuf,
-    },
-    DirectoryNameMismatch {
-        id: String,
-        path: PathBuf,
-    },
+    #[error("benchmark sample '{id}' path is not canonical: {}", path.display())]
+    NonCanonicalPath { id: String, path: PathBuf },
+    #[error("benchmark sample '{id}' does not match directory {}", path.display())]
+    DirectoryNameMismatch { id: String, path: PathBuf },
+    #[error("read {label} {}: {source}", path.display())]
     ReadFile {
         label: &'static str,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
-    EmptyFile {
-        label: &'static str,
-        path: PathBuf,
-    },
+    #[error("{label} is empty: {}", path.display())]
+    EmptyFile { label: &'static str, path: PathBuf },
+    #[error("parse {}: {source}", path.display())]
     ParseToml {
         path: PathBuf,
+        #[source]
         source: toml::de::Error,
     },
-    MissingStartupWorld {
-        manifest_path: PathBuf,
-    },
-    NonRelativeStartupWorld {
-        relative: String,
-    },
+    #[error("{} has no build.startup_world", manifest_path.display())]
+    MissingStartupWorld { manifest_path: PathBuf },
+    #[error("startup world path is not project-relative: {relative}")]
+    NonRelativeStartupWorld { relative: String },
+    #[error("canonicalize startup world {}: {source}", path.display())]
     CanonicalizeStartupWorld {
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
-    StartupWorldEscapesRoot {
-        path: PathBuf,
-    },
+    #[error("startup world escapes sample root: {}", path.display())]
+    StartupWorldEscapesRoot { path: PathBuf },
+    #[error("open project import store {}: {source}", root.display())]
     OpenImportStore {
         root: PathBuf,
+        #[source]
         source: Box<AssetRegistryError>,
     },
-    NoActiveImportGeneration {
-        root: PathBuf,
-    },
+    #[error("project import store has no active generation: {}", root.display())]
+    NoActiveImportGeneration { root: PathBuf },
+    #[error("serialize asset registry for generation {generation}: {source}")]
     SerializeAssetRegistry {
         generation: String,
+        #[source]
         source: Box<AssetRegistryError>,
     },
+    #[error("{} must use node-file format {expected}", path.display())]
     InvalidNodeFileFormat {
         path: PathBuf,
         expected: i64,
         actual: Option<i64>,
     },
-}
-
-impl fmt::Display for BenchmarkSampleError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidSampleId { id } => write!(f, "invalid benchmark sample id '{id}'"),
-            Self::DuplicateSampleId { id } => write!(f, "benchmark sample '{id}' was required more than once"),
-            Self::NoSamplesRequired => f.write_str("at least one benchmark sample is required"),
-            Self::MissingEnvironment { variable } => {
-                write!(f, "{variable} is required for every benchmark process")
-            }
-            Self::ParseEnvironment { variable, source } => write!(f, "parse {variable}: {source}"),
-            Self::SampleSetMismatch {
-                variable,
-                expected,
-                actual,
-            } => write!(
-                f,
-                "{variable} samples do not exactly match this benchmark target: \
-                 expected={expected:?}, actual={actual:?}"
-            ),
-            Self::MissingSampleEntry { variable, id } => {
-                write!(f, "{variable} does not contain required sample '{id}'")
-            }
-            Self::SampleNotRequired { id } => {
-                write!(f, "sample '{id}' was not required during benchmark setup")
-            }
-            Self::NonAbsolutePath { id } => write!(f, "benchmark sample '{id}' path must be absolute"),
-            Self::CanonicalizeSample { id, path, source } => {
-                write!(f, "canonicalize benchmark sample '{id}' {}: {source}", path.display())
-            }
-            Self::NonCanonicalPath { id, path } => {
-                write!(f, "benchmark sample '{id}' path is not canonical: {}", path.display())
-            }
-            Self::DirectoryNameMismatch { id, path } => {
-                write!(f, "benchmark sample '{id}' does not match directory {}", path.display())
-            }
-            Self::ReadFile { label, path, source } => write!(f, "read {label} {}: {source}", path.display()),
-            Self::EmptyFile { label, path } => write!(f, "{label} is empty: {}", path.display()),
-            Self::ParseToml { path, source } => write!(f, "parse {}: {source}", path.display()),
-            Self::MissingStartupWorld { manifest_path } => {
-                write!(f, "{} has no build.startup_world", manifest_path.display())
-            }
-            Self::NonRelativeStartupWorld { relative } => {
-                write!(f, "startup world path is not project-relative: {relative}")
-            }
-            Self::CanonicalizeStartupWorld { path, source } => {
-                write!(f, "canonicalize startup world {}: {source}", path.display())
-            }
-            Self::StartupWorldEscapesRoot { path } => {
-                write!(f, "startup world escapes sample root: {}", path.display())
-            }
-            Self::OpenImportStore { root, source } => {
-                write!(f, "open project import store {}: {source}", root.display())
-            }
-            Self::NoActiveImportGeneration { root } => {
-                write!(f, "project import store has no active generation: {}", root.display())
-            }
-            Self::SerializeAssetRegistry { generation, source } => {
-                write!(f, "serialize asset registry for generation {generation}: {source}")
-            }
-            Self::InvalidNodeFileFormat { path, expected, .. } => {
-                write!(f, "{} must use node-file format {expected}", path.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for BenchmarkSampleError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ParseEnvironment { source, .. } => Some(source),
-            Self::CanonicalizeSample { source, .. }
-            | Self::ReadFile { source, .. }
-            | Self::CanonicalizeStartupWorld { source, .. } => Some(source),
-            Self::ParseToml { source, .. } => Some(source),
-            Self::OpenImportStore { source, .. } | Self::SerializeAssetRegistry { source, .. } => Some(source.as_ref()),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Clone, Debug)]
