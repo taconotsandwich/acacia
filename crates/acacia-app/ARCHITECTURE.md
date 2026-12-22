@@ -2,8 +2,8 @@
 
 The application shell over the ECS: `App` with its world and schedule,
 plugins and plugin groups, the clock table, frame demand, the settings
-pipeline, exit and shutdown, application signals, native plugin loading,
-and the optional console and profiler plugins.
+pipeline, launch values, exit and shutdown, application signals, native
+plugin loading, and the optional console and profiler plugins.
 
 Package: `acacia-core`. Zone: runtime.
 
@@ -23,6 +23,9 @@ Package: `acacia-core`. Zone: runtime.
   schema types the editor's settings UI reads.
 - Owns the engine's own settings: `PlayerSettings`, `TagSettings`,
   `RenderLayerSettings`, `CollisionSettings` and `ZoneLayerSettings`.
+- Owns `LaunchValues`, the text settings a process is started with and the
+  values it publishes, and the only writer and reader of the line a
+  published value travels on.
 - Owns `AppExit`, the shutdown hooks, `ApplicationFocus` and the
   `ApplicationSignalCursor` that turns focus and exit into edges.
 - Holds no domain logic; render, input, audio and the rest arrive as
@@ -37,6 +40,7 @@ Package: `acacia-core`. Zone: runtime.
 | `time` | `Time`, `TimeState`, `ClockId`, `ClockState`, `ClockError` |
 | `controlled_clock` | `ControlledClock`, `ControlledClockError` |
 | `frame_demand` | `FrameDemand`, `FrameWork` |
+| `launch_values` | `LaunchKey`, `LaunchValues`, `PublishedValue`, `parse_assignment`, `LaunchValueError` |
 | `settings` | Provider trait, registry, schema; file scan and `SettingsDecodeError` in `src/settings/files.rs`, apply in `src/settings/load.rs`, declaration order and `SettingsTableOrderError` in `src/settings/order.rs` |
 | `player_settings` | `PlayerSettings`, `FrameUpdateMode`, `FrameRenderMode`, window and colour options |
 | `layer_settings`, `tag_settings` | Layer, collision and tag settings |
@@ -60,6 +64,10 @@ Package: `acacia-core`. Zone: runtime.
 - `SettingsProvider`: a resource with a `KEY`, a `SCOPE` (project,
   player or user) and a decoder from a value table; `prepare_apply`
   validates before anything is written.
+- `LaunchValues`: a resource of text values by `LaunchKey`. `publish`
+  also queues the value; `drain_published` hands it to the host as a
+  `PublishedValue`, whose `Display` and `parse_line` are the line a
+  process prints and its supervisor reads back. No plugin group adds it.
 
 ## Flow
 
@@ -93,6 +101,11 @@ calls `shutdown`.
 7. Native plugins load in-process and are trusted like project scripts;
    the scripting host is told through `PluginLibraryNotifier`, a pair of
    C function pointers, because this crate does not depend on it.
+8. A `LaunchKey` segment holds no underscore, so a key and its `ACACIA_`
+   environment name map to each other exactly.
+9. A launch value can be a secret: no `LaunchValueError` message and no
+   `Debug` output holds one. `read_env` takes the variables from its
+   caller and never reads the process environment.
 
 ## Dependencies
 
@@ -109,7 +122,8 @@ calls `shutdown`.
 
 ## Features
 
-- `std` (default): file settings, wall-clock time, guarded frames.
+- `std` (default): file settings, wall-clock time, guarded frames,
+  `LaunchValues::read_env`.
 - `authoring`: authored settings files and schema types, with `toml`.
 - `console`: `ConsolePlugin`. `profiler`, `profiler-gpu`,
   `profiler-tracy`, `profiler-tracy-gpu`: `ProfilerPlugin` and the
@@ -122,7 +136,7 @@ calls `shutdown`.
 
 - `src/tests/`: `app` (frames, exit, shutdown, signals, native plugins),
   `time`, `controlled_clock.rs`, `frame_demand`, `settings`,
-  `player_settings`, `layer_settings`, `tag_settings.rs`,
+  `launch_values`, `player_settings`, `layer_settings`, `tag_settings.rs`,
   `plugin_group_tests`, `console_plugin` and `profiler_plugin`.
 - `breadth.acacia-app` runs the default features.
 
