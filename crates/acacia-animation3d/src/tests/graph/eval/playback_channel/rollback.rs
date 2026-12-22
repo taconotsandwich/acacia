@@ -124,7 +124,7 @@ impl Controller {
         (0..count)
             .map(|_| {
                 let (pose, state) = self.advance();
-                let status = followed.map(|handle| self.animator.playback_status(handle));
+                let status = followed.map(|handle| self.animator.query_playback(handle));
                 Update { pose, state, status }
             })
             .collect()
@@ -210,7 +210,7 @@ fn a_checkpoint_on_the_update_before_a_clip_ends_replays_the_then_it_starts() {
     let c = controller.then(b, C, FollowOnOptions::default());
     controller.advances(3);
     let checkpoint = controller.checkpoint();
-    assert_eq!(controller.animator.playback_status(b).result, PlaybackResult::Active);
+    assert_eq!(controller.animator.query_playback(b).result, PlaybackResult::Active);
 
     let updates = assert_replays(&mut controller, [b, c], &checkpoint, 6);
     assert_eq!(updates[0].status[0].result, PlaybackResult::Completed);
@@ -234,7 +234,7 @@ fn a_checkpoint_inside_an_early_fade_replays_the_rest_of_it() {
     // A quarter second left of `b` starts the fade on the second step.
     controller.advances(3);
     let checkpoint = controller.checkpoint();
-    let status = controller.animator.playback_status(b);
+    let status = controller.animator.query_playback(b);
     assert_eq!(status.result, PlaybackResult::Completed);
     assert_eq!(status.contribution, PlaybackContribution::Outgoing);
 
@@ -288,7 +288,7 @@ fn a_checkpoint_holding_every_request_a_channel_can_queue_replays_them() {
     }
     for handle in playing.iter().chain(&queued) {
         assert_ne!(
-            controller.animator.playback_status(*handle).result,
+            controller.animator.query_playback(*handle).result,
             PlaybackResult::Rejected
         );
     }

@@ -149,13 +149,13 @@ fn a_render_frame_applies_no_request_and_advances_nothing() {
     for _ in 0..4 {
         app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);
     }
-    let shown = animator(&mut app, entity).playback_status(handle);
+    let shown = animator(&mut app, entity).query_playback(handle);
     assert_eq!(shown.result, PlaybackResult::Active);
     assert_eq!(shown.contribution, PlaybackContribution::None);
     assert_eq!(animator(&mut app, entity).graph_instance.state, before);
 
     update(&mut app, 0.125);
-    let shown = animator(&mut app, entity).playback_status(handle);
+    let shown = animator(&mut app, entity).query_playback(handle);
     assert_eq!(shown.contribution, PlaybackContribution::Active);
 }
 
@@ -180,7 +180,7 @@ fn a_request_wakes_an_animator_with_nothing_left_to_advance() {
 
     let handle = animator(&mut app, entity).play_state_target(TAGGED, PlayStateOptions::default());
     update(&mut app, 0.125);
-    let shown = animator(&mut app, entity).playback_status(handle);
+    let shown = animator(&mut app, entity).query_playback(handle);
     assert_eq!(shown.result, PlaybackResult::Rejected);
 }
 
@@ -192,7 +192,7 @@ fn a_request_applies_on_an_animator_at_speed_zero() {
     update(&mut app, 0.125);
     let handle = animator(&mut app, entity).play_state_target(TAGGED, PlayStateOptions::default());
     update(&mut app, 0.125);
-    let shown = animator(&mut app, entity).playback_status(handle);
+    let shown = animator(&mut app, entity).query_playback(handle);
     assert_eq!(shown.contribution, PlaybackContribution::Active);
 }
 
@@ -218,7 +218,7 @@ fn a_state_named_by_its_channel_and_index_plays_and_seeks() {
         )
         .expect("a cut with a valid curve plays");
     update(&mut app, 0.0625);
-    let shown = animator(&mut app, entity).playback_status(handle);
+    let shown = animator(&mut app, entity).query_playback(handle);
     assert_eq!(shown.result, PlaybackResult::Active);
     assert_eq!(shown.contribution, PlaybackContribution::Active);
 
@@ -230,7 +230,7 @@ fn a_state_named_by_its_channel_and_index_plays_and_seeks() {
 
     animator(&mut app, entity).release_owner(owner);
     assert_eq!(
-        animator(&mut app, entity).playback_status(handle).result,
+        animator(&mut app, entity).query_playback(handle).result,
         PlaybackResult::Unknown
     );
 }

@@ -181,7 +181,7 @@ fn an_outgoing_montage_stays_in_the_pose_under_its_replacement() {
     assert!((scene.evaluate(&mut animator, &mut scratch, 0.25) + 1.0).abs() < 1e-4);
     assert_eq!(animator.outgoing_montages().len(), 1);
     assert_eq!(
-        animator.playback_status(attack).contribution,
+        animator.query_playback(attack).contribution,
         acacia_core::playback::PlaybackContribution::Outgoing
     );
 
@@ -203,7 +203,7 @@ fn a_cancelled_montage_keeps_contributing_until_its_fade_ends() {
     assert!((scene.evaluate(&mut animator, &mut scratch, 0.25) - 1.0).abs() < 1e-4);
     assert_eq!(scene.evaluate(&mut animator, &mut scratch, 0.25), 0.0);
     assert_eq!(
-        animator.playback_status(handle),
+        animator.query_playback(handle),
         acacia_core::playback::PlaybackStatus {
             result: acacia_core::playback::PlaybackResult::Cancelled,
             contribution: acacia_core::playback::PlaybackContribution::None,
@@ -252,7 +252,7 @@ fn a_failed_montage_asset_ends_its_playback_as_target_lost() {
     );
     scene.evaluate(&mut animator, &mut scratch, 0.25);
     assert_eq!(
-        animator.playback_status(handle).result,
+        animator.query_playback(handle).result,
         acacia_core::playback::PlaybackResult::TargetLost
     );
     assert!(animator.montage_instances().is_empty());

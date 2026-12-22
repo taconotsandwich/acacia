@@ -93,7 +93,9 @@ impl Animator3D {
         &self.playbacks
     }
 
-    pub fn playback_status(&self, handle: PlaybackHandle) -> PlaybackStatus {
+    /// Read a playback's result and what it still contributes. A handle with
+    /// nothing behind it reads [`PlaybackStatus::UNKNOWN`].
+    pub fn query_playback(&self, handle: PlaybackHandle) -> PlaybackStatus {
         self.playbacks.state(handle)
     }
 

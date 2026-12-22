@@ -204,7 +204,7 @@ impl MontagePlayer {
                 break;
             }
         }
-        let status = self.animator.playback_status(self.handle);
+        let status = self.animator.query_playback(self.handle);
         let describe = |instance: &MontageInstance| self.playback(instance);
         MontagePreviewSnapshot {
             time,
@@ -243,7 +243,7 @@ impl MontagePlayer {
             MontagePreviewAction::Interrupt => {
                 let handle = self.play();
                 // A refused interruption leaves the running playback in charge.
-                if self.animator.playback_status(handle).result == PlaybackResult::Rejected {
+                if self.animator.query_playback(handle).result == PlaybackResult::Rejected {
                     self.refused += 1;
                 } else {
                     self.handle = handle;

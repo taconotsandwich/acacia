@@ -23,7 +23,7 @@ fn animator(clip: SpriteAnimationClip) -> (Animator2D, Handle<SpriteAnimationCli
 fn a_finite_clip_reads_completed_after_its_pulse_has_gone() {
     let (mut player, clip) = animator(forward_animation(2, 0.1, 1));
     let playback = player.play_owned(clip, owned());
-    assert_eq!(player.playback_status(playback).result, PlaybackResult::Active);
+    assert_eq!(player.query_playback(playback).result, PlaybackResult::Active);
 
     player.tick(0.25);
     assert!(player.just_finished());
@@ -32,7 +32,7 @@ fn a_finite_clip_reads_completed_after_its_pulse_has_gone() {
 
     assert!(!player.just_finished());
     assert_eq!(
-        player.playback_status(playback),
+        player.query_playback(playback),
         PlaybackStatus {
             result: PlaybackResult::Completed,
             contribution: PlaybackContribution::Active,
@@ -48,17 +48,17 @@ fn a_new_request_interrupts_what_it_replaces_and_withdraws_its_frame() {
     let second = player.play_owned(clip.clone(), owned());
 
     assert_eq!(
-        player.playback_status(first),
+        player.query_playback(first),
         PlaybackStatus {
             result: PlaybackResult::Interrupted,
             contribution: PlaybackContribution::None,
         },
     );
-    assert_eq!(player.playback_status(second).result, PlaybackResult::Active);
+    assert_eq!(player.query_playback(second).result, PlaybackResult::Active);
 
     player.play(clip);
     assert_eq!(
-        player.playback_status(second).result,
+        player.query_playback(second).result,
         PlaybackResult::Interrupted,
         "a direct play takes over too",
     );
@@ -74,13 +74,13 @@ fn a_new_request_withdraws_a_completed_playback_without_changing_its_result() {
     let second = player.play_owned(clip, owned());
 
     assert_eq!(
-        player.playback_status(first),
+        player.query_playback(first),
         PlaybackStatus {
             result: PlaybackResult::Completed,
             contribution: PlaybackContribution::None,
         },
     );
-    assert_eq!(player.playback_status(second).result, PlaybackResult::Active);
+    assert_eq!(player.query_playback(second).result, PlaybackResult::Active);
 }
 
 #[test]
@@ -101,14 +101,14 @@ fn a_rejecting_request_leaves_what_is_running_alone() {
     );
 
     assert_eq!(
-        player.playback_status(rejected),
+        player.query_playback(rejected),
         PlaybackStatus {
             result: PlaybackResult::Rejected,
             contribution: PlaybackContribution::None,
         },
     );
     assert_eq!(
-        player.playback_status(first).result,
+        player.query_playback(first).result,
         PlaybackResult::Active,
         "a paused playback is still running",
     );
@@ -125,7 +125,7 @@ fn a_rejecting_request_leaves_what_is_running_alone() {
         },
     );
     assert_eq!(
-        player.playback_status(admitted).result,
+        player.query_playback(admitted).result,
         PlaybackResult::Active,
         "nothing is running once it has ended",
     );
@@ -145,7 +145,7 @@ fn a_rejecting_request_respects_a_direct_play() {
         },
     );
 
-    assert_eq!(player.playback_status(rejected).result, PlaybackResult::Rejected);
+    assert_eq!(player.query_playback(rejected).result, PlaybackResult::Rejected);
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn stopping_holds_the_frame_and_later_results_do_not_overwrite_it() {
     assert!(!player.is_playing());
     assert_eq!(player.current_frame(), Some(2));
     assert_eq!(
-        player.playback_status(playback),
+        player.query_playback(playback),
         PlaybackStatus {
             result: PlaybackResult::Cancelled,
             contribution: PlaybackContribution::Active,
@@ -169,7 +169,7 @@ fn stopping_holds_the_frame_and_later_results_do_not_overwrite_it() {
     player.resume();
     player.tick(1.0);
     assert_eq!(
-        player.playback_status(playback).result,
+        player.query_playback(playback).result,
         PlaybackResult::Cancelled,
         "the first terminal result is final",
     );
@@ -177,7 +177,7 @@ fn stopping_holds_the_frame_and_later_results_do_not_overwrite_it() {
     let other = player.play_owned(clip, owned());
     player.stop_playback(playback);
     assert!(player.is_playing(), "a stale stop leaves the new one alone");
-    assert_eq!(player.playback_status(other).result, PlaybackResult::Active);
+    assert_eq!(player.query_playback(other).result, PlaybackResult::Active);
 }
 
 #[test]
@@ -188,7 +188,7 @@ fn a_failed_clip_loses_the_playback() {
 
     player.tick(0.1);
     assert_eq!(
-        player.playback_status(playback).result,
+        player.query_playback(playback).result,
         PlaybackResult::Active,
         "a clip that has not loaded yet only holds",
     );
@@ -200,7 +200,7 @@ fn a_failed_clip_loses_the_playback() {
     ));
     player.tick(0.1);
 
-    assert_eq!(player.playback_status(playback), PlaybackStatus::TARGET_LOST);
+    assert_eq!(player.query_playback(playback), PlaybackStatus::TARGET_LOST);
     assert!(!player.is_playing());
 }
 
@@ -213,7 +213,7 @@ fn a_missing_clip_loses_the_playback() {
     assert!(acacia_loader::engine::handle_set_missing(&missing));
     player.tick(0.1);
 
-    assert_eq!(player.playback_status(playback), PlaybackStatus::TARGET_LOST);
+    assert_eq!(player.query_playback(playback), PlaybackStatus::TARGET_LOST);
 }
 
 #[test]
@@ -223,7 +223,7 @@ fn a_clip_with_nothing_to_traverse_loses_the_playback() {
 
     player.tick(0.1);
 
-    assert_eq!(player.playback_status(playback), PlaybackStatus::TARGET_LOST);
+    assert_eq!(player.query_playback(playback), PlaybackStatus::TARGET_LOST);
     assert!(!player.is_playing());
 }
 
@@ -257,14 +257,14 @@ fn seek_speed_and_pause_leave_the_playback_running() {
     player.pause();
     player.tick(1.0);
     assert_eq!(player.time(), 0.35, "a pause holds the playhead");
-    assert_eq!(player.playback_status(playback).result, PlaybackResult::Active);
+    assert_eq!(player.query_playback(playback).result, PlaybackResult::Active);
 
     player.resume();
     player.set_speed(-1.0);
     player.tick(0.5);
     assert_eq!(player.time(), 0.0);
     assert_eq!(
-        player.playback_status(playback).result,
+        player.query_playback(playback).result,
         PlaybackResult::Completed,
         "playing back to the start completes the same way",
     );
@@ -281,7 +281,7 @@ fn seeking_a_completed_playback_does_not_revive_it() {
     player.tick(0.05);
 
     assert!(player.is_playing());
-    assert_eq!(player.playback_status(playback).result, PlaybackResult::Completed);
+    assert_eq!(player.query_playback(playback).result, PlaybackResult::Completed);
 }
 
 #[test]
@@ -300,13 +300,13 @@ fn direction_and_repeat_decide_when_the_playback_completes() {
 
         player.tick(duration - 0.01);
         assert_eq!(
-            player.playback_status(playback).result,
+            player.query_playback(playback).result,
             PlaybackResult::Active,
             "{direction:?} {repeat}",
         );
         player.tick(0.02);
         assert_eq!(
-            player.playback_status(playback).result,
+            player.query_playback(playback).result,
             PlaybackResult::Completed,
             "{direction:?} {repeat}",
         );
@@ -320,7 +320,7 @@ fn an_indefinite_clip_runs_until_stopped() {
 
     player.tick(100.0);
 
-    assert_eq!(player.playback_status(playback).result, PlaybackResult::Active);
+    assert_eq!(player.query_playback(playback).result, PlaybackResult::Active);
 }
 
 #[test]
@@ -330,11 +330,11 @@ fn releasing_a_handle_reclaims_its_result_and_keeps_it_playing() {
 
     player.release_playback(playback);
 
-    assert_eq!(player.playback_status(playback), PlaybackStatus::UNKNOWN);
+    assert_eq!(player.query_playback(playback), PlaybackStatus::UNKNOWN);
     assert!(player.is_playing());
     player.tick(1.0);
     assert!(player.just_finished());
-    assert_eq!(player.playback_status(playback), PlaybackStatus::UNKNOWN);
+    assert_eq!(player.query_playback(playback), PlaybackStatus::UNKNOWN);
 }
 
 #[test]
@@ -348,8 +348,8 @@ fn releasing_the_owner_stops_its_playback_and_reclaims_every_result() {
 
     assert!(!player.is_playing());
     assert_eq!(player.time(), 0.05, "the frame it reached stays");
-    assert_eq!(player.playback_status(finished), PlaybackStatus::UNKNOWN);
-    assert_eq!(player.playback_status(running), PlaybackStatus::UNKNOWN);
+    assert_eq!(player.query_playback(finished), PlaybackStatus::UNKNOWN);
+    assert_eq!(player.query_playback(running), PlaybackStatus::UNKNOWN);
 }
 
 #[test]
@@ -361,7 +361,7 @@ fn releasing_another_owner_leaves_the_playback_running() {
     player.release_owner(PlaybackOwner::NONE);
 
     assert!(player.is_playing());
-    assert_eq!(player.playback_status(playback).result, PlaybackResult::Active);
+    assert_eq!(player.query_playback(playback).result, PlaybackResult::Active);
 }
 
 #[test]
@@ -379,7 +379,7 @@ fn a_reserved_handle_reads_active_until_its_request_applies() {
     let (mut player, clip) = animator(forward_animation(2, 0.1, 0));
     let reserved = player.issue_playback();
     assert_eq!(
-        player.playback_status(reserved),
+        player.query_playback(reserved),
         PlaybackStatus {
             result: PlaybackResult::Active,
             contribution: PlaybackContribution::None,
@@ -391,7 +391,7 @@ fn a_reserved_handle_reads_active_until_its_request_applies() {
 
     assert!(player.is_playing());
     assert_eq!(
-        player.playback_status(reserved).contribution,
+        player.query_playback(reserved).contribution,
         PlaybackContribution::Active
     );
 
@@ -409,6 +409,6 @@ fn results_are_bounded() {
         latest = player.play_owned(clip.clone(), owned());
     }
 
-    assert_eq!(player.playback_status(oldest), PlaybackStatus::UNKNOWN);
-    assert_eq!(player.playback_status(latest).result, PlaybackResult::Active);
+    assert_eq!(player.query_playback(oldest), PlaybackStatus::UNKNOWN);
+    assert_eq!(player.query_playback(latest).result, PlaybackResult::Active);
 }

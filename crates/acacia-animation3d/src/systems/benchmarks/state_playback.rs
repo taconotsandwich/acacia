@@ -238,12 +238,12 @@ impl Scene {
     }
 
     pub(in crate::systems) fn result(&self, handle: PlaybackHandle) -> PlaybackResult {
-        self.animator.playback_status(handle).result
+        self.animator.query_playback(handle).result
     }
 
     #[cfg(all(test, feature = "runtime-render"))]
     pub(in crate::systems) fn shown(&self, handle: PlaybackHandle) -> PlaybackContribution {
-        self.animator.playback_status(handle).contribution
+        self.animator.query_playback(handle).contribution
     }
 
     #[cfg(all(test, feature = "runtime-render"))]

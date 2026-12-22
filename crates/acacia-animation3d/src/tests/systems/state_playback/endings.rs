@@ -108,8 +108,8 @@ fn releasing_an_owner_ends_what_it_played_and_a_later_play_works() {
     scene.evaluate();
 
     scene.animator.release_owner(owner);
-    assert_eq!(scene.animator.playback_status(jump), PlaybackStatus::UNKNOWN);
-    assert_eq!(scene.animator.playback_status(fall), PlaybackStatus::UNKNOWN);
+    assert_eq!(scene.animator.query_playback(jump), PlaybackStatus::UNKNOWN);
+    assert_eq!(scene.animator.query_playback(fall), PlaybackStatus::UNKNOWN);
 
     near(scene.evaluate().y, 1.0);
     assert_eq!(scene.channels(), 0);
@@ -132,7 +132,7 @@ fn releasing_an_owner_drops_its_queued_requests() {
         },
     );
     scene.animator.release_owner(owner);
-    assert_eq!(scene.animator.playback_status(jump), PlaybackStatus::UNKNOWN);
+    assert_eq!(scene.animator.query_playback(jump), PlaybackStatus::UNKNOWN);
     near(scene.evaluate().y, 0.0);
     assert_eq!(scene.channels(), 0);
 }

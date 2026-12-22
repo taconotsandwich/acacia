@@ -147,7 +147,7 @@ pub extern "C" fn acacia_animator2d_query_playback(
     handle: FfiPlaybackHandle,
     out: Out<'_, FfiPlaybackStatus>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| query_owned_playback::<Animator2D>(entity, handle, out, Animator2D::playback_status))
+    acacia_ffi_abi::guard(|| query_owned_playback::<Animator2D>(entity, handle, out, Animator2D::query_playback))
 }
 
 /// Give up a handle. Its result is reclaimed and reads `Unknown`; a playback

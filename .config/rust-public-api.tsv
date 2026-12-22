@@ -10,8 +10,8 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	current_playback	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	is_playing	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	just_finished	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	pause	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	playback_status	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	progress	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	query_playback	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	release_owner	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	release_playback	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	resume	self	script
@@ -72,7 +72,7 @@ acacia-animation3d	Acacia.Engine	method	Animator3D	is_tag_active	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	lod_level	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	lod_mode	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	play_state	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	Animator3D	playback_status	self	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	query_playback	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	release_owner	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	release_playback	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	root_motion_mode	self	script
