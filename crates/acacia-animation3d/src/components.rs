@@ -4,15 +4,21 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_core::AssetState;
-use acacia_core::playback::PlaybackTable;
+use acacia_core::playback::{PlaybackOwner, PlaybackTable};
 use acacia_core::{AssetId, ClockId, Entity};
 use acacia_derive::Component;
 use acacia_loader::{AssetServer, Handle};
+use acacia_value::Value;
+use glam::Vec3;
 
+use crate::engine;
 use crate::graph::eval::GraphInstance;
 use crate::graph::hot_reload::transfer_state;
 use crate::graph::node::AnimationGraph;
-use crate::graph::parameter::{AnimationParameters, ParameterLayout};
+use crate::graph::parameter::{
+    AnimationBool, AnimationFloat, AnimationInt, AnimationParameters, AnimationTrigger, AnimationVector3,
+    ParameterLayout,
+};
 use crate::lod_mode::AnimationLodMode;
 use crate::montage::MontageInstance;
 use crate::root_motion::RootMotionMode;
@@ -367,26 +373,114 @@ impl Animator3D {
         self.lod_level = level;
     }
 
-    // --- Parameter shortcuts (delegate to AnimationParameters + layout) ------
+    // --- Parameters ----------------------------------------------------------
 
-    /// Set a float parameter by name. Returns `true` if the name was found.
-    pub fn set_float(&mut self, layout: &ParameterLayout, name: &str, value: f32) -> bool {
-        self.parameters.set_float(layout, name, value)
+    /// Set a float parameter. False when the graph declares no float of that
+    /// name or `value` is not finite.
+    pub fn set_float(&mut self, parameter: &AnimationFloat, value: f32) -> bool {
+        engine::check_set_float(self, parameter.name(), value)
+            .map(|checked| engine::apply_set_float(self, checked))
+            .is_ok()
     }
 
-    /// Set a bool parameter by name. Returns `true` if the name was found.
-    pub fn set_bool(&mut self, layout: &ParameterLayout, name: &str, value: bool) -> bool {
-        self.parameters.set_bool(layout, name, value)
+    /// Set a bool parameter. False when the graph declares no bool of that name.
+    pub fn set_bool(&mut self, parameter: &AnimationBool, value: bool) -> bool {
+        engine::check_set_bool(self, parameter.name(), value)
+            .map(|checked| engine::apply_set_bool(self, checked))
+            .is_ok()
     }
 
-    /// Set an int parameter by name. Returns `true` if the name was found.
-    pub fn set_int(&mut self, layout: &ParameterLayout, name: &str, value: i32) -> bool {
-        self.parameters.set_int(layout, name, value)
+    /// Set an int parameter. False when the graph declares no int of that name.
+    pub fn set_int(&mut self, parameter: &AnimationInt, value: i32) -> bool {
+        engine::check_set_int(self, parameter.name(), value)
+            .map(|checked| engine::apply_set_int(self, checked))
+            .is_ok()
     }
 
-    /// Set a trigger parameter by name. Returns `true` if the name was found.
-    pub fn set_trigger(&mut self, layout: &ParameterLayout, name: &str) -> bool {
-        self.parameters.set_trigger(layout, name)
+    /// Set a three-component vector parameter. False when the graph declares
+    /// no vector of that name or `value` is not finite.
+    pub fn set_vector3(&mut self, parameter: &AnimationVector3, value: Vec3) -> bool {
+        engine::check_set_vec3(self, parameter.name(), value)
+            .map(|checked| engine::apply_set_vec3(self, checked))
+            .is_ok()
+    }
+
+    /// Fire a trigger parameter; the graph consumes it when a read sees it.
+    /// False when the graph declares no trigger of that name.
+    pub fn trigger(&mut self, parameter: &AnimationTrigger) -> bool {
+        engine::check_set_trigger(self, parameter.name())
+            .map(|checked| engine::apply_set_trigger(self, checked))
+            .is_ok()
+    }
+
+    /// A float parameter's value, or `None` when the graph declares no float
+    /// of that name.
+    pub fn get_float(&self, parameter: &AnimationFloat) -> Option<f32> {
+        self.float_named(parameter.name())
+    }
+
+    /// A bool parameter's value, or `None` when the graph declares no bool of
+    /// that name.
+    pub fn get_bool(&self, parameter: &AnimationBool) -> Option<bool> {
+        self.bool_named(parameter.name())
+    }
+
+    /// An int parameter's value, or `None` when the graph declares no int of
+    /// that name.
+    pub fn get_int(&self, parameter: &AnimationInt) -> Option<i32> {
+        self.int_named(parameter.name())
+    }
+
+    /// A three-component vector parameter's value, or `None` when the graph
+    /// declares no vector of that name.
+    pub fn get_vector3(&self, parameter: &AnimationVector3) -> Option<Vec3> {
+        self.vector3_named(parameter.name())
+    }
+
+    /// Override a float parameter until `owner` is released; when it leaves,
+    /// the value from before returns unless something newer was written.
+    /// False for no owner, an unknown parameter, a value that is not finite,
+    /// or an animator already at [`MAX_PARAMETER_OVERRIDES`].
+    pub fn set_owned_float(&mut self, owner: PlaybackOwner, parameter: &AnimationFloat, value: f32) -> bool {
+        self.set_owned_parameter(owner, parameter.name(), Value::from_f32(value))
+    }
+
+    /// Override a bool parameter until `owner` is released, as
+    /// [`Self::set_owned_float`] does.
+    pub fn set_owned_bool(&mut self, owner: PlaybackOwner, parameter: &AnimationBool, value: bool) -> bool {
+        self.set_owned_parameter(owner, parameter.name(), Value::Bool(value))
+    }
+
+    /// Override an int parameter until `owner` is released, as
+    /// [`Self::set_owned_float`] does.
+    pub fn set_owned_int(&mut self, owner: PlaybackOwner, parameter: &AnimationInt, value: i32) -> bool {
+        self.set_owned_parameter(owner, parameter.name(), Value::Int(i64::from(value)))
+    }
+
+    /// Override a three-component vector parameter until `owner` is released,
+    /// as [`Self::set_owned_float`] does.
+    pub fn set_owned_vector3(&mut self, owner: PlaybackOwner, parameter: &AnimationVector3, value: Vec3) -> bool {
+        self.set_owned_parameter(owner, parameter.name(), Value::Vec3(value))
+    }
+
+    pub(crate) fn float_named(&self, name: &str) -> Option<f32> {
+        let index = self.parameter_layout.float_index(name)?;
+        Some(self.parameters.float(index))
+    }
+
+    pub(crate) fn bool_named(&self, name: &str) -> Option<bool> {
+        let index = self.parameter_layout.bool_index(name)?;
+        Some(self.parameters.bool_val(index))
+    }
+
+    pub(crate) fn int_named(&self, name: &str) -> Option<i32> {
+        let index = self.parameter_layout.int_index(name)?;
+        Some(self.parameters.int(index))
+    }
+
+    pub(crate) fn vector3_named(&self, name: &str) -> Option<Vec3> {
+        let index = self.parameter_layout.vec3_index(name)?;
+        Some(self.parameters.vec3(index))
     }
 
     // --- Tag query -----------------------------------------------------------

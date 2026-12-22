@@ -16,6 +16,7 @@ use crate::clip::{AnimationClip, BoneTrack, LoopMode};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{AnimationRestart, FollowOnOptions, PlayStateOptions, StateTarget};
+use crate::graph::parameter::{AnimationBool, AnimationFloat};
 use crate::montage::{BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement};
 use crate::runtime_plugin::AnimationRuntimePlugin;
 use crate::skeleton::{BoneTransform, Skeleton};
@@ -428,9 +429,8 @@ fn active_nodes_are_those_of_the_states_that_ran() {
 #[test]
 fn a_reading_carries_parameter_values_by_name() {
     let mut scene = scene(true);
-    let layout = scene.animator().parameter_layout.clone();
-    assert!(scene.animator().set_float(&layout, "mix", 0.75));
-    assert!(scene.animator().set_bool(&layout, "armed", true));
+    assert!(scene.animator().set_float(&AnimationFloat::named("mix"), 0.75));
+    assert!(scene.animator().set_bool(&AnimationBool::named("armed"), true));
     scene.animator().speed = 0.5;
     scene.tick(1);
 

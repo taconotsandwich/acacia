@@ -484,8 +484,7 @@ pub fn check_set_float(animator: &Animator3D, name: &str, value: f32) -> Result<
 }
 
 pub fn apply_set_float(animator: &mut Animator3D, (name, value): (String, f32)) {
-    let layout = animator.parameter_layout.clone();
-    animator.set_float(&layout, &name, value);
+    animator.parameters.set_float(&animator.parameter_layout, &name, value);
 }
 
 pub fn check_set_bool(animator: &Animator3D, name: &str, value: bool) -> Result<(String, bool), &'static str> {
@@ -496,8 +495,7 @@ pub fn check_set_bool(animator: &Animator3D, name: &str, value: bool) -> Result<
 }
 
 pub fn apply_set_bool(animator: &mut Animator3D, (name, value): (String, bool)) {
-    let layout = animator.parameter_layout.clone();
-    animator.set_bool(&layout, &name, value);
+    animator.parameters.set_bool(&animator.parameter_layout, &name, value);
 }
 
 pub fn check_set_int(animator: &Animator3D, name: &str, value: i32) -> Result<(String, i32), &'static str> {
@@ -508,8 +506,7 @@ pub fn check_set_int(animator: &Animator3D, name: &str, value: i32) -> Result<(S
 }
 
 pub fn apply_set_int(animator: &mut Animator3D, (name, value): (String, i32)) {
-    let layout = animator.parameter_layout.clone();
-    animator.set_int(&layout, &name, value);
+    animator.parameters.set_int(&animator.parameter_layout, &name, value);
 }
 
 pub fn check_set_trigger(animator: &Animator3D, name: &str) -> Result<String, &'static str> {
@@ -520,8 +517,7 @@ pub fn check_set_trigger(animator: &Animator3D, name: &str) -> Result<String, &'
 }
 
 pub fn apply_set_trigger(animator: &mut Animator3D, name: String) {
-    let layout = animator.parameter_layout.clone();
-    animator.set_trigger(&layout, &name);
+    animator.parameters.set_trigger(&animator.parameter_layout, &name);
 }
 
 pub fn check_set_vec3(animator: &Animator3D, name: &str, value: Vec3) -> Result<(String, Vec3), &'static str> {
@@ -535,8 +531,25 @@ pub fn check_set_vec3(animator: &Animator3D, name: &str, value: Vec3) -> Result<
 }
 
 pub fn apply_set_vec3(animator: &mut Animator3D, (name, value): (String, Vec3)) {
-    let layout = animator.parameter_layout.clone();
-    animator.parameters.set_vec3(&layout, &name, value);
+    animator.parameters.set_vec3(&animator.parameter_layout, &name, value);
+}
+
+/// A parameter's value by name and kind, or `None` when the graph declares no
+/// parameter of that name and kind.
+pub fn animator_get_float(animator: &Animator3D, name: &str) -> Option<f32> {
+    animator.float_named(name)
+}
+
+pub fn animator_get_bool(animator: &Animator3D, name: &str) -> Option<bool> {
+    animator.bool_named(name)
+}
+
+pub fn animator_get_int(animator: &Animator3D, name: &str) -> Option<i32> {
+    animator.int_named(name)
+}
+
+pub fn animator_get_vec3(animator: &Animator3D, name: &str) -> Option<Vec3> {
+    animator.vector3_named(name)
 }
 
 // ---------------------------------------------------------------------------

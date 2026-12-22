@@ -15,6 +15,7 @@ use crate::clip::{AnimationClip, LoopMode};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, SocketAttachment, TransformAnimationTarget3D};
 use crate::graph::eval::SampledClipRange;
 use crate::graph::node::AnimationGraph;
+use crate::graph::parameter::{AnimationFloat, AnimationInt, AnimationTrigger};
 use crate::montage::Montage;
 #[cfg(feature = "runtime-render")]
 use crate::morph::ScriptedMorphWeights;

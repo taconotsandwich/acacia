@@ -451,7 +451,7 @@ fn test_evaluate_single_entity_blend_space_1d_samples_and_blends() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "speed", 0.5));
+    assert!(animator.set_float(&AnimationFloat::named("speed"), 0.5));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData { matrices: Vec::new() };
 

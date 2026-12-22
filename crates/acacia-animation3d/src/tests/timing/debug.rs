@@ -7,6 +7,7 @@ use crate::debug::{AnimatorDebug3D, AnimatorDebugSnapshot, MotionMatchDebug};
 use crate::graph::descriptor::*;
 use crate::graph::node::DEFAULT_STEERING_HALF_LIFE;
 use crate::graph::parameter::AnimationParameters;
+use crate::graph::parameter::{AnimationFloat, AnimationTrigger};
 use crate::motion_matching::database::MotionDatabase;
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 
@@ -103,8 +104,7 @@ fn a_trigger_is_recorded_as_the_evaluation_read_it() {
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     assert!(!recorded(&app, entity).parameters.trigger(0));
     let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
-    let layout = animator.parameter_layout.clone();
-    assert!(animator.set_trigger(&layout, "fire"));
+    assert!(animator.trigger(&AnimationTrigger::named("fire")));
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     let record = recorded(&app, entity);
     assert!(record.parameters.trigger(0));
@@ -268,8 +268,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
 
     // A parameter change is evaluated, and reads the moved transform.
     let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
-    let layout = animator.parameter_layout.clone();
-    assert!(animator.set_float(&layout, "weight", 0.75));
+    assert!(animator.set_float(&AnimationFloat::named("weight"), 0.75));
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     let moved = global_transform_to_mat4(moved.to_world());
     assert_eq!(read_global(&app), Some(moved));

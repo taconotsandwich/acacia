@@ -140,7 +140,7 @@ fn test_evaluate_single_entity_blend_space_1d_blends_root_motion_delta() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "speed", 0.5));
+    assert!(animator.set_float(&AnimationFloat::named("speed"), 0.5));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData { matrices: Vec::new() };
     let mut root_motion = RootMotionDelta::default();
@@ -208,8 +208,8 @@ fn test_evaluate_single_entity_blend_space_2d_blends_root_motion_delta() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "x", 0.5));
-    assert!(animator.set_float(&layout, "y", 0.0));
+    assert!(animator.set_float(&AnimationFloat::named("x"), 0.5));
+    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData { matrices: Vec::new() };
     let mut root_motion = RootMotionDelta::default();
@@ -275,7 +275,7 @@ fn test_evaluate_single_entity_select_outputs_selected_root_motion_delta() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_int(&layout, "choice", 0));
+    assert!(animator.set_int(&AnimationInt::named("choice"), 0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData { matrices: Vec::new() };
     let mut root_motion = RootMotionDelta::default();

@@ -3,6 +3,7 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 use super::*;
 use crate::graph::descriptor::AnimationParameterKind;
 use crate::graph::node::{AnimationGraph, GraphNode};
+use crate::graph::parameter::AnimationFloat;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use acacia_value::Value;
@@ -34,8 +35,7 @@ fn set(animator: &mut Animator3D, owner: PlaybackOwner, value: f32) {
 }
 
 fn set_unowned(animator: &mut Animator3D, value: f32) {
-    let layout = animator.parameter_layout.clone();
-    assert!(animator.set_float(&layout, "speed", value));
+    assert!(animator.set_float(&AnimationFloat::named("speed"), value));
 }
 
 #[test]

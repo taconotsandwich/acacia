@@ -1,4 +1,5 @@
 use super::*;
+use crate::graph::parameter::AnimationFloat;
 use crate::montage::{BlendParams, Montage, MontageSection};
 use acacia_curve::Ease;
 
@@ -142,8 +143,7 @@ fn a_skipped_input_waits_for_the_next_evaluation_and_covers_its_window() {
         let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
         match input {
             Input::Parameter => {
-                let layout = animator.parameter_layout.clone();
-                assert!(animator.set_float(&layout, "rate", 2.0));
+                assert!(animator.set_float(&AnimationFloat::named("rate"), 2.0));
             }
             Input::Speed => animator.speed = 2.0,
             Input::Montage => {

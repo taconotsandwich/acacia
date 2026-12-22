@@ -120,10 +120,10 @@ fn test_animator_from_loading_graph_handle_keeps_handle() {
 fn test_sync_to_graph_remaps_parameters_by_name() {
     let old_layout = make_layout();
     let mut animator = Animator3D::new(AssetId::NIL, 4, &old_layout);
-    assert!(animator.set_float(&old_layout, "speed", 3.5));
-    assert!(animator.set_bool(&old_layout, "grounded", true));
-    assert!(animator.set_int(&old_layout, "combo", 7));
-    assert!(animator.set_trigger(&old_layout, "jump"));
+    assert!(animator.set_float(&AnimationFloat::named("speed"), 3.5));
+    assert!(animator.set_bool(&AnimationBool::named("grounded"), true));
+    assert!(animator.set_int(&AnimationInt::named("combo"), 7));
+    assert!(animator.trigger(&AnimationTrigger::named("jump")));
 
     let mut new_layout = ParameterLayout::default();
     new_layout.float_names.insert("speed".into(), 1);
@@ -151,6 +151,73 @@ fn test_sync_to_graph_remaps_parameters_by_name() {
     assert!(animator.parameters.bools[0]);
     assert_eq!(animator.parameters.ints[0], 7);
     assert!(animator.parameters.triggers[0]);
+}
+
+#[test]
+fn typed_parameters_write_and_read_what_the_graph_declares() {
+    let mut layout = make_layout();
+    layout.vec3_names.insert("aim".into(), 0);
+    let mut animator = Animator3D::new(AssetId::NIL, 0, &layout);
+
+    assert!(animator.set_float(&AnimationFloat::named("speed"), 2.5));
+    assert!(animator.set_bool(&AnimationBool::named("grounded"), true));
+    assert!(animator.set_int(&AnimationInt::named("combo"), -3));
+    assert!(animator.set_vector3(&AnimationVector3::named("aim"), Vec3::new(1.0, 2.0, 3.0)));
+    assert!(animator.trigger(&AnimationTrigger::named("jump")));
+
+    assert_eq!(animator.get_float(&AnimationFloat::named("speed")), Some(2.5));
+    assert_eq!(animator.get_bool(&AnimationBool::named("grounded")), Some(true));
+    assert_eq!(animator.get_int(&AnimationInt::named("combo")), Some(-3));
+    assert_eq!(
+        animator.get_vector3(&AnimationVector3::named("aim")),
+        Some(Vec3::new(1.0, 2.0, 3.0))
+    );
+    assert!(animator.parameters.triggers[0]);
+}
+
+#[test]
+fn typed_parameters_refuse_unknown_names_kinds_and_non_finite_values() {
+    let mut layout = make_layout();
+    layout.vec3_names.insert("aim".into(), 0);
+    let mut animator = Animator3D::new(AssetId::NIL, 0, &layout);
+
+    assert!(!animator.set_float(&AnimationFloat::named("grounded"), 1.0));
+    assert!(!animator.set_float(&AnimationFloat::named("speed"), f32::NAN));
+    assert!(!animator.set_bool(&AnimationBool::named("speed"), true));
+    assert!(!animator.set_int(&AnimationInt::named("missing"), 1));
+    assert!(!animator.set_vector3(&AnimationVector3::named("aim"), Vec3::splat(f32::INFINITY)));
+    assert!(!animator.trigger(&AnimationTrigger::named("speed")));
+
+    assert_eq!(animator.get_float(&AnimationFloat::named("speed")), Some(0.0));
+    assert_eq!(animator.get_float(&AnimationFloat::named("grounded")), None);
+    assert_eq!(animator.get_bool(&AnimationBool::named("speed")), None);
+    assert_eq!(animator.get_int(&AnimationInt::named("speed")), None);
+    assert_eq!(animator.get_vector3(&AnimationVector3::named("speed")), None);
+    assert_eq!(animator.get_vector3(&AnimationVector3::named("aim")), Some(Vec3::ZERO));
+}
+
+#[test]
+fn owned_typed_parameters_leave_with_their_owner() {
+    let owner = acacia_core::engine::playback_owner_from_raw(9);
+    let mut layout = make_layout();
+    layout.vec3_names.insert("aim".into(), 0);
+    let mut animator = Animator3D::new(AssetId::NIL, 0, &layout);
+    assert!(animator.set_float(&AnimationFloat::named("speed"), 1.0));
+
+    assert!(animator.set_owned_float(owner, &AnimationFloat::named("speed"), 4.0));
+    assert!(animator.set_owned_bool(owner, &AnimationBool::named("grounded"), true));
+    assert!(animator.set_owned_int(owner, &AnimationInt::named("combo"), 6));
+    assert!(animator.set_owned_vector3(owner, &AnimationVector3::named("aim"), Vec3::Y));
+    assert!(!animator.set_owned_float(PlaybackOwner::NONE, &AnimationFloat::named("speed"), 2.0));
+    assert!(!animator.set_owned_int(owner, &AnimationInt::named("speed"), 2));
+    assert_eq!(animator.get_float(&AnimationFloat::named("speed")), Some(4.0));
+    assert_eq!(animator.get_vector3(&AnimationVector3::named("aim")), Some(Vec3::Y));
+
+    animator.release_owner(owner);
+    assert_eq!(animator.get_float(&AnimationFloat::named("speed")), Some(1.0));
+    assert_eq!(animator.get_bool(&AnimationBool::named("grounded")), Some(false));
+    assert_eq!(animator.get_int(&AnimationInt::named("combo")), Some(0));
+    assert_eq!(animator.get_vector3(&AnimationVector3::named("aim")), Some(Vec3::ZERO));
 }
 
 #[test]

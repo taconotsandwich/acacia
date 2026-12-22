@@ -4,6 +4,7 @@
 use super::*;
 use crate::graph::descriptor::*;
 use crate::graph::eval::{AnimationSeekEvents, PlayStateOptions, StateTarget};
+use crate::graph::parameter::AnimationFloat;
 use crate::tags::TagEventType;
 use acacia_core::playback::{PlaybackContribution, PlaybackResult};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
@@ -289,7 +290,7 @@ fn reverse_playback_fires_what_it_crosses() {
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("rate".into(), 0);
-    assert!(animator(&mut app, entity).set_float(&layout, "rate", -1.0));
+    assert!(animator(&mut app, entity).set_float(&AnimationFloat::named("rate"), -1.0));
     assert_eq!(update(&mut app, 0.125), vec![("range".to_string(), TagEventType::Exit)]);
     assert_eq!(
         update(&mut app, 0.25),

@@ -44,8 +44,8 @@ fn test_evaluate_single_entity_blend_space_2d_sync_samples_and_advances_cursors(
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "x", 0.5));
-    assert!(animator.set_float(&layout, "y", 0.0));
+    assert!(animator.set_float(&AnimationFloat::named("x"), 0.5));
+    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -247,7 +247,7 @@ fn test_evaluate_single_entity_resets_triggers() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph_with_trigger.state_size, &layout);
-    animator.set_trigger(&layout, "jump");
+    animator.trigger(&AnimationTrigger::named("jump"));
     assert!(animator.parameters.trigger(0));
 
     let mut pose_output = PoseOutput::new(1);
