@@ -117,7 +117,7 @@ fn added_declarations(
     builtin: &ManagedEditorDeclarations,
 ) -> ManagedEditorDeclarations {
     ManagedEditorDeclarations {
-        agentic_tools: Vec::new(),
+        routes: Vec::new(),
         windows: added(&with_fixture.windows, &builtin.windows, |entry| entry.id.clone()),
         commands: added(&with_fixture.commands, &builtin.commands, |entry| entry.id.clone()),
         menu_items: added(&with_fixture.menu_items, &builtin.menu_items, |entry| {

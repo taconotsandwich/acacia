@@ -12,10 +12,10 @@ public sealed class Viewport
 
     public ViewportTool ActiveTool
     {
-        get => EditorApi.Invoke<ViewportTool>(Routes.EDITOR_WINDOW_VIEWPORT_ACTIVE_TOOL, EditorApi.Arg("id", Id));
+        get => EditorApi.Invoke<ViewportTool>(RouteIds.EDITOR_WINDOW_VIEWPORT_ACTIVE_TOOL, EditorApi.Arg("id", Id));
         set =>
             EditorApi.Invoke(
-                Routes.EDITOR_WINDOW_VIEWPORT_ACTIVE_TOOL,
+                RouteIds.EDITOR_WINDOW_VIEWPORT_ACTIVE_TOOL,
                 EditorApi.Arg("id", Id),
                 EditorApi.Arg("value", value)
             );
@@ -23,10 +23,10 @@ public sealed class Viewport
 
     public SnapSettings SnapSettings
     {
-        get => EditorApi.Invoke<SnapSettings>(Routes.EDITOR_WINDOW_VIEWPORT_SNAP_SETTINGS, EditorApi.Arg("id", Id));
+        get => EditorApi.Invoke<SnapSettings>(RouteIds.EDITOR_WINDOW_VIEWPORT_SNAP_SETTINGS, EditorApi.Arg("id", Id));
         set =>
             EditorApi.Invoke(
-                Routes.EDITOR_WINDOW_VIEWPORT_SNAP_SETTINGS,
+                RouteIds.EDITOR_WINDOW_VIEWPORT_SNAP_SETTINGS,
                 EditorApi.Arg("id", Id),
                 EditorApi.Arg("value", value)
             );

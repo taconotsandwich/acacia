@@ -159,7 +159,6 @@
     <Compile Include="SerializationGoldenTests.Tags.cs" />
     <Compile Include="SerializationGoldenTests.TreeHelpers.cs" />
     <Compile Include="SerializationGoldenTests.cs" />
-    <Compile Include="SourceGeneratorTests.Agentic.cs" />
     <Compile Include="SourceGeneratorTests.AggregateInheritance.cs" />
     <Compile Include="SourceGeneratorTests.ClosedGenericAggregate.cs" />
     <Compile Include="SourceGeneratorTests.ComponentEditors.cs" />
@@ -186,6 +185,7 @@
     <Compile Include="SourceGeneratorTests.InspectorAttributes.cs" />
     <Compile Include="SourceGeneratorTests.MangledNames.cs" />
     <Compile Include="SourceGeneratorTests.NativeFormerNames.cs" />
+    <Compile Include="SourceGeneratorTests.Routes.cs" />
     <Compile Include="SourceGeneratorTests.ScriptMethods.cs" />
     <Compile Include="SourceGeneratorTests.SharedHelpers.cs" />
     <Compile Include="SourceGeneratorTests.TypeIdPins.cs" />

@@ -4,6 +4,7 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
 using Acacia.Editor.Graphs;
+using Acacia.Editor.Routes;
 using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
@@ -42,16 +43,18 @@ public sealed class EditorDeclarationTable
     private readonly List<GraphSchemaEntry> _graphSchemas = new();
     private readonly List<GraphLiveAdapterEntry> _graphLiveAdapters = new();
     private readonly List<GraphNodePreviewProviderEntry> _graphNodePreviewProviders = new();
-    private readonly List<Agentic.AgenticToolEntry> _agenticTools = new();
-    internal IReadOnlyList<Agentic.AgenticToolEntry> AgenticTools => _agenticTools;
+    private readonly List<RouteEntry> _routes = new();
+    internal IReadOnlyList<RouteEntry> Routes => _routes;
 
-    public void AgenticTool<TArguments, TResult>(
+    public void Route<TArguments, TResult>(
         string name,
         string description,
-        Agentic.AgenticToolKind kind,
+        RouteScope scope,
+        RouteKind kind,
+        bool agent,
         Func<TArguments, CancellationToken, ValueTask<TResult>> invoke,
         bool returnsVoid = false
-    ) => _agenticTools.Add(Agentic.AgenticToolEntry.Create(name, description, kind, invoke, returnsVoid));
+    ) => _routes.Add(RouteEntry.Create(name, description, scope, kind, agent, invoke, returnsVoid));
 
     private readonly bool _engine;
     private readonly IReadOnlySet<string>? _enginePackages;

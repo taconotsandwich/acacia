@@ -4,39 +4,41 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using Acacia.Shared;
 
-namespace Acacia.Editor.Agentic;
+namespace Acacia.Editor.Routes;
 
-internal sealed record AgenticToolEntry(
-    AgenticDescriptor Descriptor,
+internal sealed record RouteEntry(
+    RouteDescriptor Descriptor,
     Func<JsonElement, CancellationToken, ValueTask<JsonElement>> Invoke
 )
 {
-    public static AgenticToolEntry Create<TArguments, TResult>(
+    public static RouteEntry Create<TArguments, TResult>(
         string name,
         string description,
-        AgenticToolKind kind,
+        RouteScope scope,
+        RouteKind kind,
+        bool agent,
         Func<TArguments, CancellationToken, ValueTask<TResult>> invoke,
         bool returnsVoid = false
     )
     {
-        if (!EditorDeclarationValidation.IsValidAgenticToolName(name))
-            throw new ArgumentException("Invalid agentic tool name", nameof(name));
+        if (EditorDeclarationValidation.RouteNameError(name, scope.ToString()) is { } error)
+            throw new ArgumentException($"Route '{name}': {error}", nameof(name));
         // Each entry owns its serializer metadata so retiring the session releases plugin types.
         var options = new JsonSerializerOptions
         {
-            TypeInfoResolver = new AgenticJsonResolver(),
+            TypeInfoResolver = new RouteJsonResolver(),
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
             RespectNullableAnnotations = true,
             RespectRequiredConstructorParameters = true,
         };
         var schemaOptions = new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true };
-        var descriptor = new AgenticDescriptor(
+        var descriptor = new RouteDescriptor(
             name,
             description,
-            "session",
-            kind == AgenticToolKind.Query ? "query" : "mutation",
-            true,
+            Label(scope),
+            Label(kind),
+            agent,
             options.GetJsonSchemaAsNode(typeof(TArguments), schemaOptions),
             returnsVoid
                 ? new JsonObject { ["type"] = "null" }
@@ -54,7 +56,7 @@ internal sealed record AgenticToolEntry(
             }
             catch (JsonException error)
             {
-                throw new AgenticToolException("invalid_arguments", error.Message);
+                throw new RouteException("invalid_arguments", error.Message);
             }
             var result = await invoke(decoded, cancellation);
             try
@@ -63,8 +65,10 @@ internal sealed record AgenticToolEntry(
             }
             catch (JsonException error)
             {
-                throw new AgenticToolException("invalid_result", error.Message);
+                throw new RouteException("invalid_result", error.Message);
             }
         });
     }
+
+    private static string Label(Enum member) => JsonNamingPolicy.CamelCase.ConvertName(member.ToString());
 }

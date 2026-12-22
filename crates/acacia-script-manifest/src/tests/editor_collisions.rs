@@ -484,6 +484,35 @@ fn settings_page_scope_must_be_project_or_user() {
 }
 
 #[test]
+fn a_route_declares_a_known_scope_and_kind_under_a_route_name() {
+    let name = "Fixture.Editor.Session.Echo";
+    for (name, scope, kind, accepted) in [
+        (name, "launcher", "query", true),
+        (name, "project", "mutation", true),
+        (name, "session", "query", true),
+        (name, "window", "mutation", true),
+        (name, "Session", "query", false),
+        (name, "session", "command", false),
+        ("Fixture Echo", "session", "query", false),
+    ] {
+        let document = json!({"routes":[
+            {"name":name,"description":"","scope":scope,"kind":kind,"agent":false}
+        ]})
+        .to_string();
+
+        let result = parse_declarations(&document);
+
+        assert_eq!(result.is_ok(), accepted, "{name}, {scope}, {kind}: {result:?}");
+        if let Err(error) = result {
+            assert!(
+                matches!(&error, DeclarationError::InvalidRoute { name: refused } if refused == name),
+                "{error}"
+            );
+        }
+    }
+}
+
+#[test]
 fn tool_icon_must_be_a_project_or_package_asset_path() {
     let tool =
         |icon: &str| json!({"tools":[{"id":"game.paint","displayName":"Paint","icon":icon,"order":0}]}).to_string();

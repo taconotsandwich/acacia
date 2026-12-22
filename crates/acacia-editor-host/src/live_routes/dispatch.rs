@@ -65,7 +65,7 @@ pub fn dispatch_request(
             dock_changed: false,
         };
     }
-    if let Some(refusal) = scope_refusal(services, &request.api) {
+    if let Some(refusal) = route_spec(&request.api).and_then(|spec| scope_refusal(services, spec.api, spec.scope)) {
         return RequestOutcome {
             response: EditorHostResponse::error(EditorHostErrorKind::State, refusal),
             dock_changed: false,

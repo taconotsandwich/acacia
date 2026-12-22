@@ -9,11 +9,11 @@ use acacia_editor_protocol::routes::route_gates;
 fn generated_managed_route_file_matches_bindgen_output() {
     crate::initialize_editor_registry();
     let workspace = workspace_root();
-    let generated = workspace.join("dotnet/Acacia/Editor/Routes.g.cs");
+    let generated = workspace.join("dotnet/Acacia/Editor/RouteIds.g.cs");
     let source = fs::read_to_string(generated).unwrap();
     assert!(
         source == acacia_bindgen::emit_editor_routes::emit(route_gates()),
-        "regenerate Routes.g.cs with cargo run -p acacia-editor-cli --bin acacia-editor-routes \
+        "regenerate RouteIds.g.cs with cargo run -p acacia-editor-cli --bin acacia-editor-routes \
          --locked"
     );
 }

@@ -1,5 +1,5 @@
 use crate::routes::{self, RouteSpec, RouteType};
-use acacia_scripting_tools::{RouteDescriptor, RouteKind, RouteScope};
+use acacia_scripting_tools::{RouteDescriptor, RouteKind};
 use serde_json::{Map, json};
 
 pub fn route_descriptor(spec: &RouteSpec) -> RouteDescriptor {
@@ -18,12 +18,7 @@ pub fn route_descriptor(spec: &RouteSpec) -> RouteDescriptor {
     RouteDescriptor {
         name: spec.api.into(),
         description: spec.description.into(),
-        scope: match spec.scope {
-            routes::RouteScope::Launcher => RouteScope::Launcher,
-            routes::RouteScope::Project => RouteScope::Project,
-            routes::RouteScope::Session => RouteScope::Session,
-            routes::RouteScope::Window => RouteScope::Window,
-        },
+        scope: spec.scope,
         kind: if spec.kind == routes::RouteKind::Query {
             RouteKind::Query
         } else {

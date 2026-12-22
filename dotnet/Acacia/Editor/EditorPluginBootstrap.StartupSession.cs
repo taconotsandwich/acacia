@@ -4,6 +4,7 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Graphs;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Routes;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
@@ -148,7 +149,7 @@ internal static partial class EditorPluginBootstrap
                     session._settingsPages = tables.SelectMany(source => source.Table.SettingsPages).ToArray();
                     session.SettingsPages = new ManagedEditorSettingsPageHost(session._settingsPages);
                     session._toolEntries = tables.SelectMany(source => source.Table.Tools).ToArray();
-                    session.Agentic = new Agentic.AgenticTools(tables.SelectMany(source => source.Table.AgenticTools));
+                    session.Routes = new RouteRegistry(tables.SelectMany(source => source.Table.Routes));
                     session._validators = tables.SelectMany(source => source.Table.Validators).ToArray();
                     session._windowShortcuts = tables.SelectMany(source => source.Table.WindowShortcuts).ToArray();
                     session._buildProcessors = new ManagedBuildProcessors(
@@ -177,7 +178,7 @@ internal static partial class EditorPluginBootstrap
                         session._buildProcessors.Types,
                         session._assetPostprocessors.Types,
                         session._graphs,
-                        session.Agentic.Declarations
+                        session.Routes.Declarations
                     );
                 });
                 return session;
@@ -235,7 +236,7 @@ internal static partial class EditorPluginBootstrap
                     _buildProcessors.Types,
                     _assetPostprocessors.Types,
                     _graphs,
-                    Agentic.Declarations
+                    Routes.Declarations
                 );
             });
         }
@@ -283,11 +284,9 @@ internal static partial class EditorPluginBootstrap
             }
 
             var stopped = false;
-            Invoke(() => stopped = Agentic.TryStop());
+            Invoke(() => stopped = Routes.TryStop());
             if (!stopped)
-                throw new InvalidOperationException(
-                    "Agentic tasks are still cancelling; retry retirement after they settle"
-                );
+                throw new InvalidOperationException("Routes are still cancelling; retry retirement after they settle");
 
             var captured = Array.Empty<EditorWindowState>();
             try
@@ -359,7 +358,7 @@ internal static partial class EditorPluginBootstrap
                 _buildProcessors = ManagedBuildProcessors.Empty;
                 _assetPostprocessors = ManagedAssetPostprocessors.Empty;
                 _graphs = ManagedGraphExtensionHost.Empty;
-                Agentic = new(Array.Empty<Agentic.AgenticToolEntry>());
+                Routes = new(Array.Empty<RouteEntry>());
                 _assemblies = Array.Empty<Assembly>();
                 if (_loadContext is not null)
                 {

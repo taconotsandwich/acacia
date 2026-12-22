@@ -6,40 +6,40 @@ namespace Acacia.Editor.Inspection;
 public static class Inspector
 {
     public static InspectorContext Inspect(NodeRef node) =>
-        EditorApi.Invoke<InspectorContext>(Routes.EDITOR_SESSION_INSPECTOR_INSPECT, EditorApi.Arg("node", node));
+        EditorApi.Invoke<InspectorContext>(RouteIds.EDITOR_SESSION_INSPECTOR_INSPECT, EditorApi.Arg("node", node));
 
     public static InspectorContext Inspect(IReadOnlyList<NodeRef> nodes) =>
-        EditorApi.Invoke<InspectorContext>(Routes.EDITOR_SESSION_INSPECTOR_INSPECT, EditorApi.Arg("nodes", nodes));
+        EditorApi.Invoke<InspectorContext>(RouteIds.EDITOR_SESSION_INSPECTOR_INSPECT, EditorApi.Arg("nodes", nodes));
 
     public static IReadOnlyList<ComponentSchema> GetComponentSchemas(NodeRef node) =>
         EditorApi.Invoke<IReadOnlyList<ComponentSchema>>(
-            Routes.EDITOR_SESSION_INSPECTOR_GET_COMPONENT_SCHEMAS,
+            RouteIds.EDITOR_SESSION_INSPECTOR_GET_COMPONENT_SCHEMAS,
             EditorApi.Arg("node", node)
         );
 
     public static IReadOnlyList<ComponentSchema> GetAttachableComponents(NodeRef node) =>
         EditorApi.Invoke<IReadOnlyList<ComponentSchema>>(
-            Routes.EDITOR_SESSION_INSPECTOR_GET_ATTACHABLE_COMPONENTS,
+            RouteIds.EDITOR_SESSION_INSPECTOR_GET_ATTACHABLE_COMPONENTS,
             EditorApi.Arg("node", node)
         );
 
     public static void AttachComponent(NodeRef node, ComponentTypeRef componentType) =>
         EditorApi.Invoke(
-            Routes.EDITOR_SESSION_INSPECTOR_ATTACH_COMPONENT,
+            RouteIds.EDITOR_SESSION_INSPECTOR_ATTACH_COMPONENT,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType)
         );
 
     public static void RemoveComponent(NodeRef node, ComponentTypeRef componentType) =>
         EditorApi.Invoke(
-            Routes.EDITOR_SESSION_INSPECTOR_REMOVE_COMPONENT,
+            RouteIds.EDITOR_SESSION_INSPECTOR_REMOVE_COMPONENT,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType)
         );
 
     public static PropertyValue GetValue(NodeRef node, ComponentTypeRef componentType, PropertyPath path) =>
         EditorApi.Invoke<PropertyValue>(
-            Routes.EDITOR_SESSION_INSPECTOR_GET_VALUE,
+            RouteIds.EDITOR_SESSION_INSPECTOR_GET_VALUE,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType),
             EditorApi.Arg("path", path)
@@ -47,7 +47,7 @@ public static class Inspector
 
     public static void SetValue(NodeRef node, ComponentTypeRef componentType, PropertyPath path, PropertyValue value) =>
         EditorApi.Invoke(
-            Routes.EDITOR_SESSION_INSPECTOR_SET_VALUE,
+            RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUE,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType),
             EditorApi.Arg("path", path),
@@ -56,14 +56,14 @@ public static class Inspector
 
     public static void ResetComponent(NodeRef node, ComponentTypeRef componentType) =>
         EditorApi.Invoke(
-            Routes.EDITOR_SESSION_INSPECTOR_RESET_COMPONENT,
+            RouteIds.EDITOR_SESSION_INSPECTOR_RESET_COMPONENT,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType)
         );
 
     public static void SetSectionEnabled(NodeRef node, string section, bool enabled) =>
         EditorApi.Invoke(
-            Routes.EDITOR_SESSION_INSPECTOR_SET_SECTION_ENABLED,
+            RouteIds.EDITOR_SESSION_INSPECTOR_SET_SECTION_ENABLED,
             EditorApi.Arg("node", node),
             EditorApi.Arg("section", section),
             EditorApi.Arg("enabled", enabled)
@@ -74,7 +74,7 @@ public static class Inspector
     /// any expanded descendant.</summary>
     public static void RevertProperty(NodeRef node, ComponentTypeRef componentType, PropertyPath path) =>
         EditorApi.Invoke(
-            Routes.EDITOR_SESSION_INSPECTOR_REVERT_PROPERTY,
+            RouteIds.EDITOR_SESSION_INSPECTOR_REVERT_PROPERTY,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType),
             EditorApi.Arg("path", path)
@@ -82,5 +82,5 @@ public static class Inspector
 
     /// <summary>Revert every override on the node-asset instance owning the node.</summary>
     public static void RevertAll(NodeRef node) =>
-        EditorApi.Invoke(Routes.EDITOR_SESSION_INSPECTOR_REVERT_ALL, EditorApi.Arg("node", node));
+        EditorApi.Invoke(RouteIds.EDITOR_SESSION_INSPECTOR_REVERT_ALL, EditorApi.Arg("node", node));
 }

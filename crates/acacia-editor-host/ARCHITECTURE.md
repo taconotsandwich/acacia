@@ -110,8 +110,8 @@ Package: `acacia-editor`. Zone: tooling.
     `WorldViewProjection::screen_point` places world points in 2D and 3D.
 15. Only an editor program finds the user's project list; a test's session keeps
     one in a folder of its own, or none.
-16. An agent caller lists and runs only the routes marked `agent`, and tools that
-    are no route. One unmarked step refuses its batch before any step runs.
+16. Script routes obey scope and the `agent` mark as engine routes do; an agent
+    reaches only marked ones. A refused step refuses its batch before any runs.
 
 ## Dependencies
 

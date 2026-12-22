@@ -60,7 +60,7 @@ public sealed class Tilemap3DBrush
     [OnCodeDeinitializing]
     private static void Disconnect() => Current.Changed -= NotifyHost;
 
-    private static void NotifyHost() => EditorApi.Invoke(Routes.EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED);
+    private static void NotifyHost() => EditorApi.Invoke(RouteIds.EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED);
 
     internal void Apply(int tile, int rotation, int paintMode, int axis, int level)
     {

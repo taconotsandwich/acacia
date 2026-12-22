@@ -44,13 +44,13 @@ pub fn declarations_from(entries: &[EditorDeclaration], level: DeclarationLevel)
         plugins.push(entry.plugin);
         match &entry.kind {
             EditorDeclarationKind::AgenticTool(tool) => {
-                document
-                    .agentic_tools
-                    .push(acacia_script_manifest::editor::AgenticToolDeclaration {
-                        name: tool.name.into(),
-                        description: tool.description.into(),
-                        kind: if tool.query { "query" } else { "mutation" }.into(),
-                    })
+                document.routes.push(acacia_script_manifest::editor::RouteDeclaration {
+                    name: tool.name.into(),
+                    description: tool.description.into(),
+                    scope: "session".into(),
+                    kind: if tool.query { "query" } else { "mutation" }.into(),
+                    agent: true,
+                })
             }
             EditorDeclarationKind::Window(window) => document.windows.push(window_of(window)),
             EditorDeclarationKind::Command(command) => document.commands.push(command_of(command)),

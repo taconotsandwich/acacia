@@ -3,10 +3,11 @@ use std::collections::BTreeMap;
 use acacia_editor_protocol::{
     EditorHostValue,
     routes::{
-        LiveArguments, RouteArgumentError, RouteKind, RouteScope, TimelineScrubAction, agentic_route_specs, api,
+        LiveArguments, RouteArgumentError, RouteKind, TimelineScrubAction, agentic_route_specs, api,
         job_finished_value, job_start_value, route_spec, route_specs, validate_live_arguments,
     },
 };
+use acacia_scripting_tools::RouteScope;
 
 /// The label a descriptor and `list` give each scope. An exhaustive match, so a
 /// new scope has to name its label here.

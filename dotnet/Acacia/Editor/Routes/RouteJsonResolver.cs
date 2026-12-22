@@ -4,11 +4,11 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace Acacia.Editor.Agentic;
+namespace Acacia.Editor.Routes;
 
 // The default resolver's process-wide emitted-accessor cache retains collectible
 // plugin types. Build their contracts with session-owned reflection delegates.
-internal sealed class AgenticJsonResolver : IJsonTypeInfoResolver
+internal sealed class RouteJsonResolver : IJsonTypeInfoResolver
 {
     private readonly DefaultJsonTypeInfoResolver _shared = new();
 
@@ -19,7 +19,7 @@ internal sealed class AgenticJsonResolver : IJsonTypeInfoResolver
         var info = JsonTypeInfo.CreateJsonTypeInfo(type, options);
         if (info.Kind == JsonTypeInfoKind.Object)
             return (JsonTypeInfo)
-                typeof(AgenticJsonResolver)
+                typeof(RouteJsonResolver)
                     .GetMethod(nameof(ObjectInfo), BindingFlags.NonPublic | BindingFlags.Static)!
                     .MakeGenericMethod(type)
                     .Invoke(null, [options])!;
@@ -125,7 +125,7 @@ internal sealed class AgenticJsonResolver : IJsonTypeInfoResolver
             else
                 continue;
             var info = (JsonPropertyInfo)
-                typeof(AgenticJsonResolver)
+                typeof(RouteJsonResolver)
                     .GetMethod(nameof(Property), BindingFlags.NonPublic | BindingFlags.Static)!
                     .MakeGenericMethod(memberType)
                     .Invoke(null, [options, member, get, set, ignore])!;

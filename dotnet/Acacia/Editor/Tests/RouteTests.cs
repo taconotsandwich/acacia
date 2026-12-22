@@ -1,54 +1,70 @@
 using System.Text.Json;
-using Acacia.Editor.Agentic;
+using Acacia.Editor.Routes;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
 
-public sealed class AgenticToolTests
+public sealed class RouteTests
 {
-    [AgenticTool("tests.echo", Description = "Echo a typed argument", Kind = AgenticToolKind.Query)]
+    [Route(
+        "Tests.Editor.Session.Echo",
+        Scope = RouteScope.Session,
+        Description = "Echo a typed argument",
+        Kind = RouteKind.Query
+    )]
     internal static string Echo(string value) => value;
 
-    [AgenticTool("tests.fail")]
-    internal static void Fail() => throw new AgenticToolException("expected_failure", "Fixture failure");
+    [Route("Tests.Editor.Session.Fail", Scope = RouteScope.Session)]
+    internal static void Fail() => throw new RouteException("expected_failure", "Fixture failure");
 
     internal sealed record Item(string Name, int Count);
 
-    [AgenticTool("tests.items", Kind = AgenticToolKind.Query)]
+    [Route("Tests.Editor.Session.Items", Scope = RouteScope.Session, Kind = RouteKind.Query)]
     internal static List<Item> Items(List<Item> items) => items;
 
     [Fact]
     public void Generated_declarations_dispatch_and_retire_with_session()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
-            typeof(AgenticToolTests).Assembly.Location,
+            typeof(RouteTests).Assembly.Location,
         ]);
-        var declared = Assert.Single(session.Declarations.AgenticTools, entry => entry.Name == "tests.echo");
-        Assert.Equal("query", declared.Kind);
-        var descriptors = session.Agentic.List();
-        var descriptor = Assert.Single(descriptors, entry => entry.Name == "tests.echo");
+        var declared = Assert.Single(session.Declarations.Routes, entry => entry.Name == "Tests.Editor.Session.Echo");
+        Assert.Equal(("session", "query", true), (declared.Scope, declared.Kind, declared.Agent));
+        var defaults = Assert.Single(session.Declarations.Routes, entry => entry.Name == "Tests.Editor.Session.Fail");
+        Assert.Equal(("mutation", true, ""), (defaults.Kind, defaults.Agent, defaults.Description));
+        var descriptors = session.Routes.List();
+        var descriptor = Assert.Single(descriptors, entry => entry.Name == "Tests.Editor.Session.Echo");
         Assert.Equal("object", descriptor.InputSchema["type"]!.GetValue<string>());
         Assert.False(descriptor.InputSchema["additionalProperties"]!.GetValue<bool>());
         Assert.Equal("string", descriptor.OutputSchema["type"]!.GetValue<string>());
         JsonElement Run(string name, string args) =>
             Call(session, "routeStart", "test", name, args).GetProperty("outcome");
-        Assert.Equal("hello", Run("tests.echo", "{\"value\":\"hello\"}").GetProperty("value").GetString());
-        Assert.Equal("invalid_arguments", Run("tests.echo", "{}").GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal(
+            "hello",
+            Run("Tests.Editor.Session.Echo", "{\"value\":\"hello\"}").GetProperty("value").GetString()
+        );
         Assert.Equal(
             "invalid_arguments",
-            Run("tests.echo", "{\"value\":null}").GetProperty("error").GetProperty("code").GetString()
+            Run("Tests.Editor.Session.Echo", "{}").GetProperty("error").GetProperty("code").GetString()
         );
-        Assert.Equal("expected_failure", Run("tests.fail", "{}").GetProperty("error").GetProperty("code").GetString());
-        var result = Run("tests.items", "{\"items\":[{\"name\":\"kept\",\"count\":3}]}");
+        Assert.Equal(
+            "invalid_arguments",
+            Run("Tests.Editor.Session.Echo", "{\"value\":null}").GetProperty("error").GetProperty("code").GetString()
+        );
+        Assert.Equal(
+            "expected_failure",
+            Run("Tests.Editor.Session.Fail", "{}").GetProperty("error").GetProperty("code").GetString()
+        );
+        var result = Run("Tests.Editor.Session.Items", "{\"items\":[{\"name\":\"kept\",\"count\":3}]}");
         Assert.True(result.TryGetProperty("value", out var items), result.ToString());
         Assert.Equal("kept", items[0].GetProperty("name").GetString());
         Assert.Equal(3, items[0].GetProperty("count").GetInt32());
         session.Dispose();
-        Assert.Empty(session.Agentic.List());
-        Assert.Throws<ObjectDisposedException>(() => Run("tests.echo", "{\"value\":\"late\"}"));
+        Assert.Empty(session.Routes.List());
+        Assert.Throws<ObjectDisposedException>(() => Run("Tests.Editor.Session.Echo", "{\"value\":\"late\"}"));
     }
 
-    [AgenticTool("tests.async")]
+    [Route("Tests.Editor.Session.Async", Scope = RouteScope.Session)]
     internal static async Task<int> Async(CancellationToken cancellation, int value)
     {
         var thread = Environment.CurrentManagedThreadId;
@@ -57,31 +73,31 @@ public sealed class AgenticToolTests
         return value;
     }
 
-    [AgenticTool("tests.valueTask")]
-    internal static async ValueTask<string> ValueTaskTool(string value)
+    [Route("Tests.Editor.Session.ValueTask", Scope = RouteScope.Session)]
+    internal static async ValueTask<string> ValueTaskRoute(string value)
     {
         await Task.Yield();
         return value;
     }
 
-    [AgenticTool("tests.cancel")]
+    [Route("Tests.Editor.Session.Cancel", Scope = RouteScope.Session)]
     internal static async ValueTask Cancel(CancellationToken cancellation) =>
         await Task.Delay(Timeout.Infinite, cancellation);
 
-    [AgenticTool("tests.external")]
+    [Route("Tests.Editor.Session.External", Scope = RouteScope.Session)]
     internal static async Task External(string key) => await (Task)AppDomain.CurrentDomain.GetData(key)!;
 
-    [AgenticTool("tests.stubborn")]
+    [Route("Tests.Editor.Session.Stubborn", Scope = RouteScope.Session)]
     internal static async Task Stubborn(string key)
     {
         await (Task)AppDomain.CurrentDomain.GetData(key)!;
         AppDomain.CurrentDomain.SetData(key, "continued");
     }
 
-    [AgenticTool("tests.offThread")]
+    [Route("Tests.Editor.Session.OffThread", Scope = RouteScope.Session)]
     internal static async Task OffThread() => await Task.Run(Acacia.Editor.Diagnostics.EditorConsole.Clear);
 
-    [AgenticTool("tests.asyncDto")]
+    [Route("Tests.Editor.Session.AsyncDto", Scope = RouteScope.Session)]
     internal static async Task<Item> AsyncDto()
     {
         await Task.Yield();
@@ -96,7 +112,7 @@ public sealed class AgenticToolTests
         string args = "{}"
     ) =>
         JsonSerializer.SerializeToElement(
-            session.InvokeAgentic(
+            session.InvokeRoutes(
                 JsonSerializer.Serialize(
                     new
                     {
@@ -131,9 +147,9 @@ public sealed class AgenticToolTests
     public void Async_results_schemas_and_cancellation_share_the_session_runner()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
-            typeof(AgenticToolTests).Assembly.Location,
+            typeof(RouteTests).Assembly.Location,
         ]);
-        var descriptor = Assert.Single(session.Agentic.List(), entry => entry.Name == "tests.async");
+        var descriptor = Assert.Single(session.Routes.List(), entry => entry.Name == "Tests.Editor.Session.Async");
         Assert.Null(descriptor.InputSchema["properties"]!["cancellation"]);
         Assert.Equal("integer", descriptor.OutputSchema["type"]!.GetValue<string>());
         var key = Guid.NewGuid().ToString();
@@ -141,7 +157,13 @@ public sealed class AgenticToolTests
         AppDomain.CurrentDomain.SetData(key, gate.Task);
         try
         {
-            var gated = Call(session, "routeStart", "gated", "tests.external", JsonSerializer.Serialize(new { key }));
+            var gated = Call(
+                session,
+                "routeStart",
+                "gated",
+                "Tests.Editor.Session.External",
+                JsonSerializer.Serialize(new { key })
+            );
             Assert.Equal("pending", gated.GetProperty("status").GetString());
             gate.SetResult();
             Wait(session, "gated", gated);
@@ -151,15 +173,15 @@ public sealed class AgenticToolTests
             gate.TrySetResult();
             AppDomain.CurrentDomain.SetData(key, null);
         }
-        var result = Call(session, "routeStart", "async", "tests.async", "{\"value\":42}");
+        var result = Call(session, "routeStart", "async", "Tests.Editor.Session.Async", "{\"value\":42}");
         Assert.Equal(42, Wait(session, "async", result).GetProperty("value").GetInt32());
-        result = Call(session, "routeStart", "value", "tests.valueTask", "{\"value\":\"kept\"}");
+        result = Call(session, "routeStart", "value", "Tests.Editor.Session.ValueTask", "{\"value\":\"kept\"}");
         Assert.Equal("kept", Wait(session, "value", result).GetProperty("value").GetString());
-        result = Call(session, "routeStart", "cancel", "tests.cancel");
+        result = Call(session, "routeStart", "cancel", "Tests.Editor.Session.Cancel");
         Assert.Equal("pending", result.GetProperty("status").GetString());
         result = Call(session, "routeCancel", "cancel");
         Assert.Equal("cancelled", Wait(session, "cancel", result).GetProperty("error").GetProperty("code").GetString());
-        result = Call(session, "routeStart", "offThread", "tests.offThread");
+        result = Call(session, "routeStart", "offThread", "Tests.Editor.Session.OffThread");
         Assert.Contains(
             "owning thread",
             Wait(session, "offThread", result).GetProperty("error").GetProperty("message").GetString()
@@ -173,7 +195,7 @@ public sealed class AgenticToolTests
         var gate = new TaskCompletionSource();
         AppDomain.CurrentDomain.SetData(key, gate.Task);
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
-            typeof(AgenticToolTests).Assembly.Location,
+            typeof(RouteTests).Assembly.Location,
         ]);
         try
         {
@@ -181,16 +203,16 @@ public sealed class AgenticToolTests
                 session,
                 "routeStart",
                 "external",
-                "tests.external",
+                "Tests.Editor.Session.External",
                 JsonSerializer.Serialize(new { key })
             );
             Assert.Equal("pending", result.GetProperty("status").GetString());
             Assert.Throws<InvalidOperationException>(() => session.Dispose());
-            Assert.NotEmpty(session.Agentic.List());
+            Assert.NotEmpty(session.Routes.List());
             gate.SetResult();
             Wait(session, "external", result);
             session.Dispose();
-            Assert.Empty(session.Agentic.List());
+            Assert.Empty(session.Routes.List());
         }
         finally
         {
@@ -206,14 +228,16 @@ public sealed class AgenticToolTests
         var gate = new TaskCompletionSource();
         AppDomain.CurrentDomain.SetData(key, gate.Task);
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
-            typeof(AgenticToolTests).Assembly.Location,
+            typeof(RouteTests).Assembly.Location,
         ]);
         try
         {
             var args = JsonSerializer.Serialize(new { key });
             Assert.Equal(
                 "pending",
-                Call(session, "routeStart", "job", "tests.stubborn", args).GetProperty("status").GetString()
+                Call(session, "routeStart", "job", "Tests.Editor.Session.Stubborn", args)
+                    .GetProperty("status")
+                    .GetString()
             );
             Assert.Equal("pending", Call(session, "routeCancel", "job").GetProperty("status").GetString());
             var abandoned = Call(session, "routeAbandon", "job");
@@ -226,11 +250,11 @@ public sealed class AgenticToolTests
 
             gate.SetResult();
             // Another invocation pumping its own work runs nothing of the abandoned one.
-            Wait(session, "other", Call(session, "routeStart", "other", "tests.async", "{\"value\":1}"));
+            Wait(session, "other", Call(session, "routeStart", "other", "Tests.Editor.Session.Async", "{\"value\":1}"));
             Assert.Same(gate.Task, AppDomain.CurrentDomain.GetData(key));
 
             session.Dispose();
-            Assert.Empty(session.Agentic.List());
+            Assert.Empty(session.Routes.List());
         }
         finally
         {
@@ -240,7 +264,7 @@ public sealed class AgenticToolTests
     }
 
     [Fact]
-    public async Task Executed_async_tools_release_their_collectible_code_and_result_types()
+    public async Task Executed_async_routes_release_their_collectible_code_and_result_types()
     {
         var unloaded = ExecuteAndRetire();
         var warnings = new List<string>();
@@ -249,49 +273,74 @@ public sealed class AgenticToolTests
         Assert.False(unloaded.IsAlive);
     }
 
-    [AgenticTool("fixture.echo", Description = "Echo a value.", Kind = AgenticToolKind.Query)]
+    [Route(
+        "Fixture.Editor.Session.Echo",
+        Scope = RouteScope.Session,
+        Description = "Echo a value.",
+        Kind = RouteKind.Query
+    )]
     internal static string FixtureEcho(string value) => value;
 
-    private static string ContractFixture([System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
-        Path.GetFullPath(
-            Path.Combine(
-                Path.GetDirectoryName(source)!,
-                "../../../../crates/acacia-scripting-tools/tests/fixtures/provider_messages.json"
+    [Route(
+        "Fixture.Editor.Window.Refresh",
+        Scope = RouteScope.Window,
+        Kind = RouteKind.Mutation,
+        Agent = false,
+        Description = "Refresh a window."
+    )]
+    internal static void FixtureRefresh() { }
+
+    private static JsonDocument ContractFixture(
+        string name,
+        [System.Runtime.CompilerServices.CallerFilePath] string source = ""
+    ) =>
+        JsonDocument.Parse(
+            File.ReadAllText(
+                Path.Combine(
+                    Path.GetDirectoryName(source)!,
+                    "../../../../crates/acacia-scripting-tools/tests/fixtures",
+                    name
+                )
             )
         );
 
     // The Rust side reads these same messages, in acacia-scripting-tools.
     [Fact]
-    public void Managed_tools_read_and_answer_the_shared_contract_messages()
+    public void Managed_routes_read_and_answer_the_shared_contract_messages()
     {
-        using var fixture = JsonDocument.Parse(File.ReadAllText(ContractFixture()));
+        using var fixture = ContractFixture("provider_messages.json");
         var requests = fixture.RootElement.GetProperty("requests");
         var invocations = fixture.RootElement.GetProperty("invocations");
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
-            typeof(AgenticToolTests).Assembly.Location,
+            typeof(RouteTests).Assembly.Location,
         ]);
         JsonElement Send(JsonElement request) =>
-            JsonSerializer.SerializeToElement(session.InvokeAgentic(request.GetRawText()));
+            JsonSerializer.SerializeToElement(session.InvokeRoutes(request.GetRawText()));
 
-        var expected = fixture.RootElement.GetProperty("descriptors")[0];
-        var listed = (AgenticDescriptor[])session.InvokeAgentic(requests[0].GetRawText());
-        var descriptor = Assert.Single(listed, entry => entry.Name == expected.GetProperty("name").GetString());
-        Assert.Equal(expected.GetProperty("description").GetString(), descriptor.Description);
-        Assert.Equal(expected.GetProperty("scope").GetString(), descriptor.Scope);
-        Assert.Equal(expected.GetProperty("kind").GetString(), descriptor.Kind);
-        Assert.Equal(expected.GetProperty("agent").GetBoolean(), descriptor.Agent);
-        Assert.Equal(
-            expected.GetProperty("inputSchema").GetProperty("type").GetString(),
-            descriptor.InputSchema["type"]!.GetValue<string>()
-        );
-        Assert.Equal(
-            expected.GetProperty("outputSchema").GetProperty("type").GetString(),
-            descriptor.OutputSchema["type"]!.GetValue<string>()
-        );
+        var listed = (RouteDescriptor[])session.InvokeRoutes(requests[0].GetRawText());
+        foreach (var expected in fixture.RootElement.GetProperty("descriptors").EnumerateArray())
+        {
+            var descriptor = Assert.Single(listed, entry => entry.Name == expected.GetProperty("name").GetString());
+            Assert.Equal(expected.GetProperty("description").GetString(), descriptor.Description);
+            Assert.Equal(expected.GetProperty("scope").GetString(), descriptor.Scope);
+            Assert.Equal(expected.GetProperty("kind").GetString(), descriptor.Kind);
+            Assert.Equal(expected.GetProperty("agent").GetBoolean(), descriptor.Agent);
+            Assert.Equal(
+                expected.GetProperty("inputSchema").GetProperty("type").GetString(),
+                descriptor.InputSchema["type"]!.GetValue<string>()
+            );
+            Assert.Equal(
+                expected.GetProperty("outputSchema").GetProperty("type").GetString(),
+                descriptor.OutputSchema["type"]!.GetValue<string>()
+            );
+        }
 
         Assert.True(JsonElement.DeepEquals(invocations[1], Send(requests[1])));
 
-        Assert.Equal("pending", Call(session, "routeStart", "job", "tests.cancel").GetProperty("status").GetString());
+        Assert.Equal(
+            "pending",
+            Call(session, "routeStart", "job", "Tests.Editor.Session.Cancel").GetProperty("status").GetString()
+        );
         Assert.True(JsonElement.DeepEquals(invocations[0], Send(requests[2])));
         var cancelled = Send(requests[3]);
         var deadline = DateTime.UtcNow.AddSeconds(5);
@@ -302,17 +351,42 @@ public sealed class AgenticToolTests
         }
         Assert.True(JsonElement.DeepEquals(invocations[2], cancelled));
 
-        Assert.Equal("pending", Call(session, "routeStart", "job", "tests.cancel").GetProperty("status").GetString());
+        Assert.Equal(
+            "pending",
+            Call(session, "routeStart", "job", "Tests.Editor.Session.Cancel").GetProperty("status").GetString()
+        );
         Assert.True(JsonElement.DeepEquals(invocations[3], Send(requests[4])));
+    }
+
+    // The Rust side holds its own rule to these same names, in acacia-scripting-tools.
+    [Fact]
+    public void A_table_takes_exactly_the_shared_route_names()
+    {
+        using var fixture = ContractFixture("route_names.json");
+        Assert.NotEqual(0, fixture.RootElement.GetArrayLength());
+        foreach (var entry in fixture.RootElement.EnumerateArray())
+        {
+            var name = entry.GetProperty("name").GetString()!;
+            var scope = Enum.Parse<RouteScope>(entry.GetProperty("scope").GetString()!, ignoreCase: true);
+            var refusal = Record.Exception(() =>
+                RouteEntry.Create<Item, string>(name, "", scope, RouteKind.Query, agent: true, (item, _) =>
+                    ValueTask.FromResult(item.Name)
+                )
+            );
+            if (entry.GetProperty("valid").GetBoolean())
+                Assert.Null(refusal);
+            else
+                Assert.StartsWith($"Route '{name}': ", Assert.IsType<ArgumentException>(refusal).Message);
+        }
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static WeakReference ExecuteAndRetire()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
-            typeof(AgenticToolTests).Assembly.Location,
+            typeof(RouteTests).Assembly.Location,
         ]);
-        var result = Wait(session, "dto", Call(session, "routeStart", "dto", "tests.asyncDto"));
+        var result = Wait(session, "dto", Call(session, "routeStart", "dto", "Tests.Editor.Session.AsyncDto"));
         Assert.Equal("unloaded", result.GetProperty("value").GetProperty("name").GetString());
         session.Dispose();
         return session.UnloadedContext!;

@@ -1,4 +1,5 @@
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Routes;
 
 namespace Acacia.Editor;
 
@@ -23,5 +24,5 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<GraphLiveAdapterDeclaration> GraphLiveAdapters,
     IReadOnlyList<GraphNodePreviewProviderDeclaration> GraphNodePreviewProviders,
     IReadOnlyList<string> LoadedPluginAssemblies,
-    IReadOnlyList<Agentic.AgenticDeclaration> AgenticTools
+    IReadOnlyList<RouteDeclaration> Routes
 );

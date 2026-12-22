@@ -16,7 +16,7 @@ internal sealed class ManagedEditorOverlayHost
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
-        if (request.Api != Routes.EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS)
+        if (request.Api != RouteIds.EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS)
         {
             response = EditorHostResponse.Success();
             return false;

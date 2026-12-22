@@ -7,6 +7,6 @@ public static class EditorOverlayRegistry
 
     public static IReadOnlyList<EditorOverlayDescriptor> GetRegisteredOverlays() =>
         EditorApi.Invoke<IReadOnlyList<EditorOverlayDescriptor>>(
-            Routes.EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS
+            RouteIds.EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS
         );
 }

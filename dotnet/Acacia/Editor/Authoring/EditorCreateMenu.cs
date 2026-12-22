@@ -6,5 +6,5 @@ public static class EditorCreateMenu
         EditorApi.NativeHost.Declarations.RegisterCreateEntry(descriptor);
 
     public static IReadOnlyList<NodeCreationDescriptor> GetNodeEntries() =>
-        EditorApi.Invoke<IReadOnlyList<NodeCreationDescriptor>>(Routes.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES);
+        EditorApi.Invoke<IReadOnlyList<NodeCreationDescriptor>>(RouteIds.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES);
 }

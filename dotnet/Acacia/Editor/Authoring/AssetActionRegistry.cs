@@ -6,10 +6,10 @@ public static class AssetActionRegistry
         EditorApi.NativeHost.Declarations.RegisterAssetAction(descriptor, handler);
 
     public static void Execute(AssetActionContext context) =>
-        EditorApi.Invoke(Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE, EditorApi.Arg("context", context));
+        EditorApi.Invoke(RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE, EditorApi.Arg("context", context));
 
     public static IReadOnlyList<AssetActionDescriptor> GetRegisteredActions() =>
         EditorApi.Invoke<IReadOnlyList<AssetActionDescriptor>>(
-            Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
+            RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
         );
 }

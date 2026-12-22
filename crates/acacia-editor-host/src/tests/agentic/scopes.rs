@@ -9,16 +9,34 @@ use crate::managed_editor::{
 };
 use crate::route_samples::request_for;
 use crate::test_support::managed_editor::build_fixture_assembly;
-use routes::{RouteScope, RouteSpec, api};
+use acacia_scripting_tools::RouteScope;
+use routes::{RouteSpec, api};
 use std::collections::BTreeSet;
 
-const WINDOW_SOURCE: &str = r#"
+const EDITOR_SOURCE: &str = r#"
 using Acacia.Editor;
+using Acacia.Editor.Routes;
 using Acacia.Editor.Windows;
 
 [EditorWindow("scope-fixture")]
 public sealed class ScopeFixture : EditorWindow { }
+
+public static class ScopeRoutes
+{
+    [Route("Studio.Editor.Session.Levels.Next", Scope = RouteScope.Session, Kind = RouteKind.Query)]
+    public static int Next(int level) => level + 1;
+
+    [Route("Studio.Editor.Session.Levels.Reset", Scope = RouteScope.Session, Agent = false)]
+    public static string Reset() => "reset";
+
+    [Route("Studio.Editor.Window.Repaint", Scope = RouteScope.Window)]
+    public static string Repaint() => "repainted";
+}
 "#;
+
+const NEXT: &str = "Studio.Editor.Session.Levels.Next";
+const RESET: &str = "Studio.Editor.Session.Levels.Reset";
+const REPAINT: &str = "Studio.Editor.Window.Repaint";
 
 /// An editor with a project and C# editor code open.
 struct Editor {
@@ -41,7 +59,7 @@ impl Editor {
     }
 
     fn load_managed_code(&self) {
-        let assembly = build_fixture_assembly(&managed_editor_dir(), self.directory.path(), WINDOW_SOURCE);
+        let assembly = build_fixture_assembly(&managed_editor_dir(), self.directory.path(), EDITOR_SOURCE);
         let document = CoreClrDeclarationProducer
             .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
             .unwrap();
@@ -72,6 +90,19 @@ impl Editor {
             offset = page["nextOffset"].as_u64();
         }
         listed
+    }
+
+    /// The fixture's own routes `list` names, for a call with `arguments`.
+    fn listed_script_routes(&self, mut arguments: Value) -> Vec<String> {
+        arguments["query"] = json!("Studio.");
+        let page = invoke(&self.services, "list", arguments);
+        assert!(page.is_success(), "{page:?}");
+        serde_json::to_value(page.value).unwrap()["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap().to_owned())
+            .collect()
     }
 
     /// Runs one route to its end, or gives the code it is refused with.
@@ -158,6 +189,50 @@ fn each_editor_serves_the_routes_of_its_scopes_and_refuses_the_others() {
         editor.services.shutdown_with_host();
         shutdown_startup_session().unwrap();
     }
+}
+
+#[test]
+fn a_script_route_is_listed_and_runs_where_its_scope_is_served() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    for headless in [false, true] {
+        let editor = Editor::open(headless);
+        editor.load_managed_code();
+        assert_eq!(editor.run(NEXT, json!({"level":1})), Ok(json!({"value":2})));
+        let describe_window = invoke(&editor.services, "list", json!({"operation":REPAINT}));
+        if headless {
+            assert_eq!(editor.listed_script_routes(json!({})), [NEXT, RESET]);
+            assert_eq!(editor.run(REPAINT, json!({})), Err(json!("wrong_scope")));
+            let refused = serde_json::to_value(describe_window.value).unwrap();
+            assert_eq!(refused["error"]["code"], "wrong_scope", "{refused}");
+        } else {
+            assert_eq!(editor.listed_script_routes(json!({})), [NEXT, RESET, REPAINT]);
+            assert_eq!(editor.run(REPAINT, json!({})), Ok(json!({"value":"repainted"})));
+            assert!(describe_window.is_success(), "{describe_window:?}");
+        }
+        editor.services.shutdown_with_host();
+        shutdown_startup_session().unwrap();
+    }
+}
+
+#[cfg(feature = "acacia-agent")]
+#[test]
+fn an_agent_neither_lists_nor_runs_a_script_route_marked_against_it() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let editor = Editor::open(true);
+    editor.load_managed_code();
+    assert_eq!(editor.listed_script_routes(json!({"caller":"client"})), [NEXT, RESET]);
+    assert_eq!(editor.listed_script_routes(json!({"caller":"agent"})), [NEXT]);
+    let refused = invoke(
+        &editor.services,
+        "run",
+        json!({"operation":RESET,"args":{},"caller":"agent"}),
+    );
+    assert!(!refused.is_success(), "{refused:?}");
+    let refused = serde_json::to_value(refused.value).unwrap();
+    assert_eq!(refused["error"]["code"], "not_for_agents", "{refused}");
+    assert_eq!(editor.run(RESET, json!({})), Ok(json!({"value":"reset"})));
+    editor.services.shutdown_with_host();
+    shutdown_startup_session().unwrap();
 }
 
 #[test]

@@ -19,7 +19,7 @@ git ls-files -z --cached | tr '\0' '\n' | sort -u |
         case $path in
         third_party/* | bindings/output/acacia.h | bindings/output/ffi_retain.rs | \
             bindings/output/ffi_types.rs | bindings/output/layout_assertions.rs | \
-            dotnet/Acacia/Editor/Routes.g.cs | \
+            dotnet/Acacia/Editor/RouteIds.g.cs | \
             dotnet/Acacia/Engine/FfiTypes.g.cs | \
             dotnet/Acacia/Engine/ManagedComponentKinds.g.cs | \
             dotnet/Acacia/Engine/NativeMethods.g.cs | \

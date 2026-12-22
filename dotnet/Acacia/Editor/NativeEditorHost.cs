@@ -40,11 +40,11 @@ internal sealed class NativeEditorHost : IEditorHost
         if (
             !_presentWindows
             && request.Api
-                is Routes.EDITOR_WINDOW_WINDOWS_OPEN
-                    or Routes.EDITOR_WINDOW_WINDOWS_OPEN_NEW
-                    or Routes.EDITOR_WINDOW_WINDOW_REGISTRY_CLOSE
-                    or Routes.EDITOR_WINDOW_WINDOWS_REPAINT
-                    or Routes.EDITOR_WINDOW_WINDOWS_CLOSE
+                is RouteIds.EDITOR_WINDOW_WINDOWS_OPEN
+                    or RouteIds.EDITOR_WINDOW_WINDOWS_OPEN_NEW
+                    or RouteIds.EDITOR_WINDOW_WINDOW_REGISTRY_CLOSE
+                    or RouteIds.EDITOR_WINDOW_WINDOWS_REPAINT
+                    or RouteIds.EDITOR_WINDOW_WINDOWS_CLOSE
         )
         {
             response = EditorHostResponse.Failure(
