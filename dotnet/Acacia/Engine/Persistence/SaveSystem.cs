@@ -11,6 +11,7 @@ public static partial class SaveSystem
     private static IAutoSaveRunner? _autoSaveRunner;
     private static float _autoSaveElapsed;
     private static NativeSaveOperation? _autoSaveWrite;
+    private static IAutoSaveRunner? _autoSaveWriter;
 
     public static void Register<T>()
         where T : class, new()
@@ -183,17 +184,32 @@ public static partial class SaveSystem
     }
 
     // Like the store's own auto-save: while a write it started is still running, time does not
-    // count toward the next one.
+    // count toward the next one. A finished write is reported to the runner that started it while
+    // that runner is still the configured one, before the next write starts.
     internal static void TickAutoSave(float deltaSeconds)
     {
         RuntimeReferenceGuards.RequireNonNegative(deltaSeconds, nameof(deltaSeconds));
 
-        IAutoSaveRunner runner;
+        NativeSaveOperation? ended;
+        IAutoSaveRunner? endedBy;
         lock (AutoSaveGate)
         {
             if (_autoSaveWrite is { IsCompleted: false })
                 return;
+            ended = _autoSaveWrite;
+            endedBy = _autoSaveWriter;
             _autoSaveWrite = null;
+            _autoSaveWriter = null;
+            if (!ReferenceEquals(endedBy, _autoSaveRunner))
+                ended = null;
+        }
+
+        if (ended is not null)
+            endedBy!.Report(ended.Error);
+
+        IAutoSaveRunner runner;
+        lock (AutoSaveGate)
+        {
             if (_autoSaveRunner is null)
                 return;
 
@@ -207,7 +223,10 @@ public static partial class SaveSystem
 
         NativeSaveOperation write = runner.StartWrite();
         lock (AutoSaveGate)
+        {
             _autoSaveWrite = write;
+            _autoSaveWriter = runner;
+        }
     }
 
     internal static void ResetForPlayExit()
@@ -217,6 +236,7 @@ public static partial class SaveSystem
             _autoSaveRunner = null;
             _autoSaveElapsed = 0f;
             _autoSaveWrite = null;
+            _autoSaveWriter = null;
         }
 
         NativeSaveOperation.ForgetAll();
@@ -542,6 +562,7 @@ public static partial class SaveSystem
     {
         float IntervalSeconds { get; }
         NativeSaveOperation StartWrite();
+        void Report(Exception? error);
     }
 
     private sealed class AutoSaveRunner<T> : IAutoSaveRunner
@@ -560,11 +581,28 @@ public static partial class SaveSystem
 
         public NativeSaveOperation StartWrite()
         {
-            T data = _config.DataFactory();
-            ArgumentNullException.ThrowIfNull(data);
-            SaveMetadata? metadata = _config.MetadataFactory?.Invoke();
-            byte[] encoded = Encode(data, out int dataVersion);
-            return StartWriteNativeOperation(_slot, encoded, dataVersion, metadata);
+            _config.OnStarted?.Invoke();
+            try
+            {
+                T data = _config.DataFactory();
+                ArgumentNullException.ThrowIfNull(data);
+                SaveMetadata? metadata = _config.MetadataFactory?.Invoke();
+                byte[] encoded = Encode(data, out int dataVersion);
+                return StartWriteNativeOperation(_slot, encoded, dataVersion, metadata);
+            }
+            catch (Exception error)
+            {
+                _config.OnFailed?.Invoke(error);
+                throw;
+            }
+        }
+
+        public void Report(Exception? error)
+        {
+            if (error is null)
+                _config.OnCompleted?.Invoke();
+            else
+                _config.OnFailed?.Invoke(error);
         }
     }
 

@@ -355,6 +355,14 @@ pub struct AutoSaveConfig<T> {
     pub data_factory: Box<dyn FnMut() -> T + Send + Sync>,
     /// Optional metadata factory invoked alongside `data_factory`.
     pub metadata_factory: Option<Box<dyn FnMut() -> Option<SaveMetadata> + Send + Sync>>,
+    /// Runs when an auto-save starts, before `data_factory`.
+    pub on_started: Option<Box<dyn FnMut() + Send + Sync>>,
+    /// Runs once an auto-save has written its slot.
+    pub on_completed: Option<Box<dyn FnMut() + Send + Sync>>,
+    /// Runs with the error when an auto-save fails, building its payload or
+    /// writing it. Each start ends in `on_completed` or `on_failed`, unless the
+    /// auto-save is configured again first.
+    pub on_failed: Option<AutoSaveFailedCallback>,
 }
 
 impl<T> AutoSaveConfig<T> {
@@ -368,9 +376,15 @@ impl<T> AutoSaveConfig<T> {
             interval_seconds: Self::DEFAULT_INTERVAL_SECONDS,
             data_factory: Box::new(data_factory),
             metadata_factory: None,
+            on_started: None,
+            on_completed: None,
+            on_failed: None,
         }
     }
 }
+
+/// The callback an auto-save runs with the error that failed it.
+pub type AutoSaveFailedCallback = Box<dyn FnMut(&PersistenceError) + Send + Sync>;
 
 /// Type-erased factory invoked on each auto-save tick.
 pub type RawAutoSaveFactory = Box<dyn FnMut() -> Result<SavePayload, PersistenceError> + Send + Sync>;
@@ -383,6 +397,12 @@ pub struct RawAutoSaveConfig {
     pub interval_seconds: f32,
     /// Produces the payload of each tick's write.
     pub payload_factory: RawAutoSaveFactory,
+    /// Runs when an auto-save starts, before `payload_factory`.
+    pub on_started: Option<Box<dyn FnMut() + Send + Sync>>,
+    /// Runs once an auto-save has written its slot.
+    pub on_completed: Option<Box<dyn FnMut() + Send + Sync>>,
+    /// Runs with the error when an auto-save fails.
+    pub on_failed: Option<AutoSaveFailedCallback>,
 }
 
 /// Opaque subscription handle returned by `Options::on_changed`.

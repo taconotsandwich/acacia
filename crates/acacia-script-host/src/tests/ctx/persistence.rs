@@ -425,6 +425,13 @@ fn auto_save_configured_from_another_thread_reaches_the_store() {
             ..SaveMetadata::default()
         })
     }));
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let (started, completed, failed) = (heard.clone(), heard.clone(), heard.clone());
+    config.on_started = Some(Box::new(move || started.lock().unwrap().push("started".to_owned())));
+    config.on_completed = Some(Box::new(move || completed.lock().unwrap().push("completed".to_owned())));
+    config.on_failed = Some(Box::new(move |error| {
+        failed.lock().unwrap().push(format!("failed: {error}"))
+    }));
     let configure = saves.clone();
     thread::spawn(move || configure.configure_auto_save(Some(config)).unwrap())
         .join()
@@ -434,6 +441,13 @@ fn auto_save_configured_from_another_thread_reaches_the_store() {
         let mut auto_save = store.auto_save.lock().unwrap();
         let active = auto_save.as_mut().expect("an auto-save");
         assert_eq!((active.slot.as_str(), active.interval_seconds), ("autosave", 1.5));
+        (active.on_started.as_mut().expect("on_started"))();
+        (active.on_completed.as_mut().expect("on_completed"))();
+        (active.on_failed.as_mut().expect("on_failed"))(&PersistenceError::IO("full".to_owned()));
+        assert_eq!(
+            *heard.lock().unwrap(),
+            ["started", "completed", "failed: I/O error: full"]
+        );
         let payload = (active.payload_factory)().unwrap();
         let written: Volume = acacia_tree::read(&payload.data, acacia_tree::LoadMode::Strict).unwrap();
         assert_eq!(written, Volume { level: 4 });

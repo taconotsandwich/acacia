@@ -109,6 +109,13 @@ Package: `acacia-persistence`. Zone: runtime.
 8. The worker also keeps the error of every failed async write and
    delete, the latest `MAX_FAILED_WRITES`, until `take_failed_writes`, so
    a failure whose task was dropped still reaches the owner's log.
+9. `tick_auto_save` runs the auto-save callbacks on its caller, never
+   under the auto-save lock, so a callback may configure auto-save again:
+   `on_started` before the payload is built, then `on_completed` or
+   `on_failed` once on the first tick after the write ends, or at once
+   when building or starting it fails. A write's end reaches only the
+   configuration that started it, and a callback that configures
+   auto-save again stops the tick from starting a write under the old one.
 
 ## Dependencies
 

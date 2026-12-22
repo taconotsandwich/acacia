@@ -314,6 +314,7 @@ fn without_a_store_the_calls_say_why() {
 #[test]
 fn script_async_saves_status_register_and_auto_save_round_trip() {
     let store = Store::new(4);
+    let heard = std::sync::Arc::new(std::sync::Mutex::new(Vec::<&str>::new()));
     in_script(&store.world, script_persistence_seam(), |ctx| {
         let saves = ctx.save_system();
         assert!(saves.get_storage_status().is_available());
@@ -357,15 +358,21 @@ fn script_async_saves_status_register_and_auto_save_round_trip() {
 
         let mut config = acacia_script_host::ctx::AutoSaveConfig::new("autosave", golden_save);
         config.interval_seconds = 1.0;
+        let (started, completed) = (heard.clone(), heard.clone());
+        config.on_started = Some(Box::new(move || started.lock().unwrap().push("started")));
+        config.on_completed = Some(Box::new(move || completed.lock().unwrap().push("completed")));
         saves.configure_auto_save(Some(config)).expect("configures auto save");
     });
 
     assert!(store.save_system().tick_auto_save(1.0).expect("ticks auto save"));
+    assert_eq!(*heard.lock().unwrap(), ["started"]);
     store
         .save_system()
         .flush(std::time::Duration::from_secs(10))
         .expect("the auto-save write finishes");
     assert!(store.save_system().exists("autosave").expect("exists"));
+    assert!(!store.save_system().tick_auto_save(0.0).expect("ticks auto save"));
+    assert_eq!(*heard.lock().unwrap(), ["started", "completed"]);
 }
 
 #[test]

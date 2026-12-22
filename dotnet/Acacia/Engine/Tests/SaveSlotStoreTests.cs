@@ -315,6 +315,123 @@ public sealed class SaveSlotStoreTests : IDisposable
         Assert.Equal(2, made);
     }
 
+    [Fact]
+    public void AutoSave_ReportsItsStartThenItsEndOnTheTickAfterTheWriteFinishes()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        var heard = new List<string>();
+        SaveSystem.ConfigureAutoSave(LoggedAutoSave("auto", heard, "autosave"));
+
+        SaveSystem.TickAutoSave(1f);
+        Assert.Equal(new[] { "auto started", "auto built" }, heard);
+        SaveSystem.TickAutoSave(0f);
+        Assert.Equal(2, heard.Count);
+
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(0.5f);
+        Assert.Equal(new[] { "auto started", "auto built", "auto completed" }, heard);
+        SaveSystem.TickAutoSave(0.5f);
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(0f);
+        Assert.Equal(new[] { "auto started", "auto built", "auto completed" }, heard.Skip(3));
+    }
+
+    [Fact]
+    public void AutoSave_ReportsAFactoryThatThrowsAndAWriteThatFails()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        var heard = new List<string>();
+        AutoSaveConfig<SlotSave> throwing = LoggedAutoSave("auto", heard, "autosave");
+        throwing.DataFactory = () => throw new InvalidDataException("no data");
+        SaveSystem.ConfigureAutoSave(throwing);
+
+        var thrown = Assert.Throws<InvalidDataException>(() => SaveSystem.TickAutoSave(1f));
+        Assert.Equal(new[] { "auto started", "auto failed: no data" }, heard);
+        Assert.Equal("no data", thrown.Message);
+
+        foreach (string slot in new[] { "a", "b", "c", "d" })
+            SaveSystem.Write(slot, new SlotSave { level = slot });
+        heard.Clear();
+        SaveSystem.ConfigureAutoSave(LoggedAutoSave("auto", heard, "e"));
+        SaveSystem.TickAutoSave(1f);
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(0f);
+
+        Assert.Equal(
+            new[]
+            {
+                "auto started",
+                "auto built",
+                "auto failed: Failed to take save async result: InvalidArgument "
+                    + "(the store already keeps its 4 save slots)",
+            },
+            heard
+        );
+    }
+
+    [Fact]
+    public void AutoSave_ConfiguredAgainHearsNothingOfTheWriteTheLastConfigStarted()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        var heard = new List<string>();
+        SaveSystem.ConfigureAutoSave(LoggedAutoSave("first", heard, "autosave"));
+        SaveSystem.TickAutoSave(1f);
+
+        SaveSystem.ConfigureAutoSave(LoggedAutoSave("second", heard, "autosave"));
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(1f);
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(0f);
+
+        Assert.Equal(
+            new[] { "first started", "first built", "second started", "second built", "second completed" },
+            heard
+        );
+    }
+
+    [Fact]
+    public void AutoSave_TurnedOffByItsOwnCallbackStaysOff()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        var heard = new List<string>();
+        AutoSaveConfig<SlotSave> config = LoggedAutoSave("auto", heard, "autosave");
+        config.OnCompleted = () => SaveSystem.ConfigureAutoSave<SlotSave>(null);
+        SaveSystem.ConfigureAutoSave(config);
+
+        SaveSystem.TickAutoSave(1f);
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(1f);
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(1f);
+
+        Assert.Equal(new[] { "auto started", "auto built" }, heard);
+    }
+
+    // An auto-save of slot each second whose callbacks and data factory note in heard what they
+    // saw, after name.
+    private static AutoSaveConfig<SlotSave> LoggedAutoSave(string name, List<string> heard, string slot) =>
+        new()
+        {
+            Slot = slot,
+            IntervalSeconds = 1f,
+            DataFactory = () =>
+            {
+                heard.Add($"{name} built");
+                return new SlotSave { level = name };
+            },
+            OnStarted = () => heard.Add($"{name} started"),
+            OnCompleted = () => heard.Add($"{name} completed"),
+            OnFailed = error => heard.Add($"{name} failed: {error.Message}"),
+        };
+
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     private static Task Run(Func<Task> body) => body();
