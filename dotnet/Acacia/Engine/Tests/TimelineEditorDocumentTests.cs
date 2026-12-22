@@ -53,7 +53,7 @@ public sealed class TimelineEditorDocumentTests : IDisposable
 
         Assert.Equal(2f, clip.SpeedMultiplier);
         Assert.Equal(0.25f, clip.BlendInDuration);
-        Assert.Equal(ClipExtrapolation.Hold, clip.PostExtrapolation);
+        Assert.Equal(CurveExtrapolation.Clamp, clip.PostExtrapolation);
         Assert.Equal(new[] { 0f, 0.5f, 1f }, clip.Curve.Keys.Select(key => key.Time));
     }
 

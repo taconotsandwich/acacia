@@ -125,7 +125,7 @@ internal static class TimelineAuthoredDocuments
         speed = 1.5
         blend_in = 0.5
         blend_in_curve = "InOutQuad"
-        pre_extrapolation = "Hold"
+        pre_extrapolation = "Clamp"
         post_extrapolation = "Loop"
         interpolation = "Linear"
         keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 2.0, value = [0.0, 2.0, 0.0] }]

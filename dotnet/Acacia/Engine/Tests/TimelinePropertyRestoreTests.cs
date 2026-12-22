@@ -120,7 +120,7 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
     public void FinishingTick_HoldsAnEarlierClipWithPostExtrapolation()
     {
         var track = IntensityTrack(10f, duration: 1f);
-        track.Clips[0].PostExtrapolation = ClipExtrapolation.Hold;
+        track.Clips[0].PostExtrapolation = CurveExtrapolation.Clamp;
         var player = Play(Asset(2f, new[] { track }));
         Frame(0.5f, player);
 

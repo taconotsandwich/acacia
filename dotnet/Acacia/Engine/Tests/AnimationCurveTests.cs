@@ -210,7 +210,7 @@ public class AnimationCurveTests
             2f,
             new Curve<float>(new[] { Kf(0f, 0f), Kf(1f, 1f) }, CurveInterpolation.Step)
         );
-        clip.PostExtrapolation = ClipExtrapolation.Hold;
+        clip.PostExtrapolation = CurveExtrapolation.Clamp;
         var track = Track("Switch", typeId);
         track.AddClip(clip);
         var player = TimelineTestPlayers.Create();

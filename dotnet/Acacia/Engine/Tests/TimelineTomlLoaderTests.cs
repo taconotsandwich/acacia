@@ -403,7 +403,7 @@ public partial class TimelineTomlLoaderTests
                                         ("blend_out", 0.5),
                                         ("blend_in_curve", "InOutSine"),
                                         ("blend_out_curve", "OutQuad"),
-                                        ("pre_extrapolation", "Hold"),
+                                        ("pre_extrapolation", "Clamp"),
                                         ("post_extrapolation", "Loop"),
                                         (
                                             "keyframes",
@@ -428,8 +428,8 @@ public partial class TimelineTomlLoaderTests
         Assert.Equal(0.5f, clip.BlendOutDuration, Tol);
         Assert.Equal(Ease.InOutSine, clip.BlendInCurve);
         Assert.Equal(Ease.OutQuad, clip.BlendOutCurve);
-        Assert.Equal(ClipExtrapolation.Hold, clip.PreExtrapolation);
-        Assert.Equal(ClipExtrapolation.Loop, clip.PostExtrapolation);
+        Assert.Equal(CurveExtrapolation.Clamp, clip.PreExtrapolation);
+        Assert.Equal(CurveExtrapolation.Loop, clip.PostExtrapolation);
     }
 
     // ---------------------------------------------------------------------

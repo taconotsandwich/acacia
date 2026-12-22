@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Timeline;
@@ -18,13 +19,11 @@ internal static class TimelineSampler
     /// <summary>
     /// Local time inside <paramref name="clip"/> after applying its speed multiplier:
     /// <c>u = (timelineTime - StartTime) * SpeedMultiplier</c>. Outside the clip's range, the
-    /// <see cref="ClipExtrapolation"/> mode on that side maps <c>u</c> into the local length
-    /// <c>L = Duration * SpeedMultiplier</c>: <see cref="ClipExtrapolation.Hold"/> clamps to 0
-    /// before the clip and to <c>L</c> after it, <see cref="ClipExtrapolation.Loop"/> wraps into
-    /// <c>[0, L)</c>, and <see cref="ClipExtrapolation.PingPong"/> reflects between 0 and
-    /// <c>L</c>. With <see cref="ClipExtrapolation.None"/>, or on a clip that cannot
-    /// extrapolate, <c>u</c> is returned unmapped. Returns 0 when the clip duration is zero
-    /// (instantaneous event clips).
+    /// <see cref="CurveExtrapolation"/> on that side maps <c>u</c> into <c>[0, L]</c>, where
+    /// <c>L = Duration * SpeedMultiplier</c>, through the curve wrap function
+    /// <c>acacia_curve_wrap_time</c>, as a <see cref="Curve{T}"/> wraps a time into its keyed
+    /// range. With no extrapolation on that side, or on a clip that cannot extrapolate, <c>u</c>
+    /// is returned unmapped. Returns 0 when the clip duration is zero (instantaneous event clips).
     /// </summary>
     public static float ClipLocalTime(TimelineClip clip, float timelineTime)
     {
@@ -33,14 +32,9 @@ internal static class TimelineSampler
             return 0f;
 
         float local = (timelineTime - clip.StartTime) * clip.SpeedMultiplier;
-        float length = clip.Duration * clip.SpeedMultiplier;
-        return ExtrapolationAt(clip, timelineTime) switch
-        {
-            ClipExtrapolation.Hold => timelineTime < clip.StartTime ? 0f : length,
-            ClipExtrapolation.Loop => Repeat(local, length),
-            ClipExtrapolation.PingPong => PingPong(local, length),
-            _ => local,
-        };
+        return ExtrapolationAt(clip, timelineTime) is { } mode
+            ? WrapTime(mode, local, clip.Duration * clip.SpeedMultiplier)
+            : local;
     }
 
     /// <summary>
@@ -54,7 +48,7 @@ internal static class TimelineSampler
         ArgumentNullException.ThrowIfNull(clip);
         if (clip.Duration <= 0f)
             return 0f;
-        if (ExtrapolationAt(clip, timelineTime) != ClipExtrapolation.None)
+        if (ExtrapolationAt(clip, timelineTime) is not null)
             return ClipLocalTime(clip, timelineTime) / (clip.Duration * clip.SpeedMultiplier);
 
         float local = (timelineTime - clip.StartTime) / clip.Duration;
@@ -84,7 +78,7 @@ internal static class TimelineSampler
         }
 
         if (timelineTime < clip.StartTime || timelineTime >= clip.EndTime)
-            return ExtrapolationAt(clip, timelineTime) == ClipExtrapolation.None ? 0f : 1f;
+            return ExtrapolationAt(clip, timelineTime) is null ? 0f : 1f;
 
         float weight = 1f;
 
@@ -214,47 +208,62 @@ internal static class TimelineSampler
         return clip is ITimelineCurveClip && length > 0f && float.IsFinite(length);
     }
 
+    /// <summary>
+    /// True for the modes that map a clip's time: <see cref="CurveExtrapolation.Clamp"/>,
+    /// <see cref="CurveExtrapolation.Loop"/> and <see cref="CurveExtrapolation.PingPong"/>.
+    /// <see cref="CurveExtrapolation.LoopWithOffset"/> and <see cref="CurveExtrapolation.Linear"/>
+    /// wrap time as <c>Loop</c> and <c>Clamp</c> do and differ only in the curve values they give,
+    /// which a clip's time mapping cannot express.
+    /// </summary>
+    internal static bool MapsClipTime(CurveExtrapolation mode) =>
+        mode is CurveExtrapolation.Clamp or CurveExtrapolation.Loop or CurveExtrapolation.PingPong;
+
     /// <summary>True when <paramref name="clip"/> fills the gap before its start.</summary>
-    internal static bool ExtrapolatesBefore(TimelineClip clip) =>
-        Effective(clip, clip.PreExtrapolation) != ClipExtrapolation.None;
+    internal static bool ExtrapolatesBefore(TimelineClip clip) => Effective(clip, clip.PreExtrapolation) is not null;
 
     /// <summary>True when <paramref name="clip"/> fills the gap after its end.</summary>
-    internal static bool ExtrapolatesAfter(TimelineClip clip) =>
-        Effective(clip, clip.PostExtrapolation) != ClipExtrapolation.None;
+    internal static bool ExtrapolatesAfter(TimelineClip clip) => Effective(clip, clip.PostExtrapolation) is not null;
 
     /// <summary>
     /// The mode that maps <paramref name="timelineTime"/> for <paramref name="clip"/>: its
-    /// pre- or post-extrapolation outside its range, and <see cref="ClipExtrapolation.None"/>
-    /// inside it or when the clip cannot extrapolate.
+    /// pre- or post-extrapolation outside its range, and null inside it or when the clip cannot
+    /// extrapolate.
     /// </summary>
-    private static ClipExtrapolation ExtrapolationAt(TimelineClip clip, float timelineTime)
+    private static CurveExtrapolation? ExtrapolationAt(TimelineClip clip, float timelineTime)
     {
         if (timelineTime < clip.StartTime)
             return Effective(clip, clip.PreExtrapolation);
         if (timelineTime >= clip.EndTime)
             return Effective(clip, clip.PostExtrapolation);
-        return ClipExtrapolation.None;
+        return null;
     }
 
-    private static ClipExtrapolation Effective(TimelineClip clip, ClipExtrapolation mode) =>
-        mode is ClipExtrapolation.Hold or ClipExtrapolation.Loop or ClipExtrapolation.PingPong && CanExtrapolate(clip)
-            ? mode
-            : ClipExtrapolation.None;
+    private static CurveExtrapolation? Effective(TimelineClip clip, CurveExtrapolation? mode) =>
+        mode is { } set && MapsClipTime(set) && CanExtrapolate(clip) ? set : null;
 
-    /// <summary>Wrap <paramref name="value"/> into <c>[0, length)</c>, negative values included.</summary>
-    private static float Repeat(float value, float length)
+    /// <summary>
+    /// Map <paramref name="local"/> into <c>[0, length]</c> with <paramref name="mode"/> on both
+    /// sides, through the curve wrap function every <see cref="Curve{T}"/> wraps its stepped
+    /// samples with.
+    /// </summary>
+    private static unsafe float WrapTime(CurveExtrapolation mode, float local, float length)
     {
-        float wrapped = value % length;
-        if (wrapped < 0f)
-            wrapped += length;
-        return wrapped < length ? wrapped : 0f;
-    }
-
-    /// <summary>Reflect <paramref name="value"/> between 0 and <paramref name="length"/>.</summary>
-    private static float PingPong(float value, float length)
-    {
-        float phase = Repeat(value, 2f * length);
-        return phase <= length ? phase : 2f * length - phase;
+        float wrapped = 0f;
+        StatusCode status = NativeMethods.acacia_curve_wrap_time(
+            0f,
+            length,
+            (byte)mode,
+            (byte)mode,
+            local,
+            (IntPtr)(&wrapped)
+        );
+        if (status != StatusCode.Ok)
+            throw new ArgumentOutOfRangeException(
+                nameof(local),
+                local,
+                $"Clip local time cannot be wrapped into [0, {length}] with {mode}: {status}."
+            );
+        return wrapped;
     }
 
     // ------------------------------------------------------------------

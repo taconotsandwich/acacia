@@ -34,7 +34,8 @@ const EASES: &[&str] = &[
     "InOutBounce",
     "Spring",
 ];
-const EXTRAPOLATIONS: &[&str] = &["None", "Hold", "Loop", "PingPong"];
+/// The curve modes that map a clip's time; an empty value, the key left out, is none.
+const EXTRAPOLATIONS: &[&str] = &["", "Clamp", "Loop", "PingPong"];
 const INTERPOLATIONS: &[&str] = &["Step", "Linear", "CubicSpline"];
 const CONTROL_MODES: &[&str] = &["EnableEntity", "SpawnPrefab", "DriveNestedTimeline", "DriveTimeControl"];
 const MARKER_TYPES: &[&str] = &["Signal"];
@@ -187,13 +188,13 @@ pub(super) const CURVE_FIELDS: &[FieldRule] = &[
         "pre_extrapolation",
         "Before clip",
         FieldKind::Choice(EXTRAPOLATIONS),
-        "None",
+        "",
     ),
     optional(
         "post_extrapolation",
         "After clip",
         FieldKind::Choice(EXTRAPOLATIONS),
-        "None",
+        "",
     ),
 ];
 pub(super) const MARKER_FIELDS: &[FieldRule] = &[

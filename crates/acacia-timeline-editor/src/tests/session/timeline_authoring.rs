@@ -304,6 +304,13 @@ fn a_field_takes_only_what_the_runtime_reads() {
     shot.refused("Sideways", |session| {
         session.timeline_edit_field("clip.post_extrapolation", "Sideways")
     });
+    // A clip maps its time only, so the curve modes that change values are not
+    // offered; no extrapolation is the key left out, not a name.
+    for refused in ["LoopWithOffset", "Linear", "None", "Hold"] {
+        shot.refused(refused, |session| {
+            session.timeline_edit_field("clip.pre_extrapolation", refused)
+        });
+    }
     shot.refused("above 0", |session| session.timeline_edit_field("clip.duration", "0"));
     shot.refused("number", |session| session.timeline_edit_field("clip.start", "soon"));
     shot.refused("true or false", |session| {
@@ -318,7 +325,11 @@ fn a_field_takes_only_what_the_runtime_reads() {
             .get("post_extrapolation")
             .is_none()
     );
-    assert_eq!(field_of(&shot.clip().fields, "post_extrapolation").value, "None");
+    assert_eq!(field_of(&shot.clip().fields, "post_extrapolation").value, "");
+    assert_eq!(
+        field_of(&shot.clip().fields, "post_extrapolation").choices,
+        ["", "Clamp", "Loop", "PingPong"]
+    );
 
     // Cycling walks the choices, and a method call has only a start.
     assert!(shot.session.timeline_cycle_field("track.muted").is_success());

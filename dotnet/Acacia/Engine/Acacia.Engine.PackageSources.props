@@ -1965,7 +1965,6 @@
     <Compile Include="Timeline/ITimelineAudioOutput.cs" />
     <Compile Include="Timeline/ITimelineAudioVoice.cs" />
     <Compile Include="Timeline/CallbackFailures.cs" />
-    <Compile Include="Timeline/ClipExtrapolation.cs" />
     <Compile Include="Timeline/Generated/TimelineValidator.g.cs" />
     <Compile Include="Timeline/Generated/TrackBinders.g.cs" />
     <Compile Include="Timeline/Generated/TrackTypeIds.g.cs" />

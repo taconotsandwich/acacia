@@ -161,7 +161,7 @@ fn keys_are_added_moved_edited_and_removed_on_source_history() {
     assert_eq!(clip["interpolation"].as_str(), Some("CubicSpline"));
     assert_eq!(clip["blend_in"].as_float(), Some(0.25));
     assert_eq!(clip["blend_in_curve"].as_str(), Some("InOutSine"));
-    assert_eq!(clip["post_extrapolation"].as_str(), Some("Hold"));
+    assert_eq!(clip["post_extrapolation"].as_str(), Some("Clamp"));
     panel.finish();
 }
 

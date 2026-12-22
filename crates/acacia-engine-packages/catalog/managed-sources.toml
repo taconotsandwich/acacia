@@ -2120,7 +2120,6 @@ files = [
   "Timeline/ITimelineAudioOutput.cs",
   "Timeline/ITimelineAudioVoice.cs",
   "Timeline/CallbackFailures.cs",
-  "Timeline/ClipExtrapolation.cs",
   "Timeline/Generated/TimelineValidator.g.cs",
   "Timeline/Generated/TrackBinders.g.cs",
   "Timeline/Generated/TrackTypeIds.g.cs",

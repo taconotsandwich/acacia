@@ -69,7 +69,7 @@ fn authored() -> String {
                 set(&mut session, "clip.speed", "2");
                 set(&mut session, "clip.blend_in", "0.25");
                 set(&mut session, "clip.blend_in_curve", "InOutSine");
-                set(&mut session, "clip.post_extrapolation", "Hold");
+                set(&mut session, "clip.post_extrapolation", "Clamp");
                 session.scrub_timeline(0.25);
                 let added = session.timeline_add_key_at_playhead("");
                 assert!(added.is_success(), "{added:?}");

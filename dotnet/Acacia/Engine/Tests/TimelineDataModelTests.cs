@@ -29,8 +29,8 @@ public class TimelineDataModelTests
         Assert.Equal(0f, clip.BlendInDuration);
         Assert.Equal(Ease.Linear, clip.BlendOutCurve);
         Assert.Equal(0f, clip.BlendOutDuration);
-        Assert.Equal(ClipExtrapolation.None, clip.PreExtrapolation);
-        Assert.Equal(ClipExtrapolation.None, clip.PostExtrapolation);
+        Assert.Null(clip.PreExtrapolation);
+        Assert.Null(clip.PostExtrapolation);
     }
 
     [Fact]
