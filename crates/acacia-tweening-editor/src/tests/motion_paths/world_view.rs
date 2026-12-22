@@ -149,7 +149,7 @@ fn view(clip: &TweenClip, bindings: Vec<TweenPreviewBinding>, keys: Vec<MotionKe
     TweenMotionView {
         asset_id: "asset".into(),
         revision: "revision".into(),
-        clip: acacia_tween::engine::clip_serialize(&clip).unwrap(),
+        clip: acacia_tween::engine::clip_serialize(clip).unwrap(),
         bindings,
         keys,
     }

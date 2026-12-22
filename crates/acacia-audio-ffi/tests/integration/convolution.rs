@@ -3,6 +3,7 @@ use acacia_audio::{
     AudioSpeakerLayout, engine::AudioState,
 };
 use acacia_audio_ffi::conversions::IntoFfi;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_ffi::{acacia_audio_effect_get_load_state, acacia_audio_effect_set_impulse_response};
 use acacia_core::AssetId;
 use acacia_loader::handle::{Handle, UntypedHandle};

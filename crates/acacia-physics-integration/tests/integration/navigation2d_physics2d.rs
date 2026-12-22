@@ -2,7 +2,7 @@ use acacia_app::App;
 use acacia_core::{Aabb2D, AssetId, BodyType, RectInt};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
-use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{NavMeshSurface2D, NavigationPlugin2D, NavigationWorld2D};
 use acacia_physics2d::Rigidbody2D;
@@ -79,13 +79,13 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
             .iter()
             .all(|&child| { app.world.get_component::<TilemapColliderChild>(child).is_some() })
     );
-    acacia_navigation2d::engine::bake_scene(&mut app.world, 0).unwrap();
+    acacia_navigation2d::engine::bake_scene(&mut app.world, NavAgentTypeId::default()).unwrap();
     let full_center = transform.affine().transform_point2(Vec2::splat(0.5));
     let polygon_center = transform.affine().transform_point2(Vec2::new(1.2, 0.2));
     let polygon_bay = transform.affine().transform_point2(Vec2::new(1.8, 0.8));
     {
         let nav = app.world.resource::<NavigationWorld2D>();
-        let mesh = acacia_navigation2d::engine::query(&nav, 0).unwrap().nav_mesh();
+        let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId::default()).unwrap().nav_mesh();
         assert!(mesh.locate(full_center).is_none());
         assert!(mesh.locate(polygon_center).is_none());
         assert!(mesh.locate(polygon_bay).is_some());
@@ -95,9 +95,9 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
         .get_component_mut::<Rigidbody2D>(entity)
         .unwrap()
         .set_body_type(BodyType::Dynamic);
-    acacia_navigation2d::engine::bake_scene(&mut app.world, 0).unwrap();
+    acacia_navigation2d::engine::bake_scene(&mut app.world, NavAgentTypeId::default()).unwrap();
     let nav = app.world.resource::<NavigationWorld2D>();
-    let mesh = acacia_navigation2d::engine::query(&nav, 0).unwrap().nav_mesh();
+    let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId::default()).unwrap().nav_mesh();
     assert!(mesh.locate(full_center).is_some());
     assert!(mesh.locate(polygon_center).is_some());
 }

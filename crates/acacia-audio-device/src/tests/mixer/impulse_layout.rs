@@ -5,6 +5,7 @@ use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectProcessor};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::effects::chain::impulse_response::prepare_impulse_clip;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::sync::Arc;
