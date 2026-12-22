@@ -33127,30 +33127,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    /// <summary>Route an encoded RPC payload to a single peer or all peers.</summary>
-    [LibraryImport(NetLibName, EntryPoint = "acacia_net_rpc_send")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_rpc_send_native(ulong type_id, byte target_kind, ulong target_conn, IntPtr bytes_ptr, int bytes_len);
-
-    internal static uint acacia_net_rpc_send(ulong type_id, byte target_kind, ulong target_conn, IntPtr bytes_ptr, int bytes_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_net_rpc_send_native(type_id, target_kind, target_conn, bytes_ptr, bytes_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_net_rpc_send_native(type_id, target_kind, target_conn, bytes_ptr, bytes_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_rpc_send", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
     [LibraryImport(NetLibName, EntryPoint = "acacia_net_standalone_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial uint acacia_net_standalone_create_native(IntPtr out_handle);

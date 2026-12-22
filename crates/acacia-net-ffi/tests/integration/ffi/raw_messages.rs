@@ -302,6 +302,75 @@ fn send_recv_raw_bytes_round_trip() {
     assert_eq!(decoded, msg);
 }
 
+#[test]
+fn broadcast_bytes_reaches_every_connected_peer() {
+    let fabric = LoopbackFabric::new();
+    let mut server = boot_app(2211, &fabric);
+    let mut clients = [boot_app(2212, &fabric), boot_app(2213, &fabric)];
+    server.world.resource::<NetSession>().start_server(addr(2211)).unwrap();
+
+    let type_id = ProbeMsg::type_id().value();
+    // The records start out zeroed, so the channel must not be the one numbered zero.
+    let channel = ChannelKind::ReliableUnordered as u8;
+    enter_world(&mut server.world, |_| {
+        assert_eq!(ffi::acacia_net_register_send(type_id, channel), StatusCode::Ok as u32);
+    })
+    .expect("no world is bound");
+    for client in &mut clients {
+        enter_world(&mut client.world, |_| {
+            assert_eq!(ffi::acacia_net_register_recv(type_id, channel), StatusCode::Ok as u32);
+        })
+        .expect("no world is bound");
+        client
+            .world
+            .resource::<NetSession>()
+            .connect(addr(2211))
+            .expect("connect");
+    }
+    for _ in 0..50 {
+        server.update();
+        clients.iter_mut().for_each(App::update);
+    }
+    assert_eq!(server.world.resource::<NetSession>().connections().len(), clients.len());
+
+    let payload = [3u8, 1, 4, 1, 5];
+    enter_world(&mut server.world, |_| {
+        let status = call_broadcast_bytes(type_id, channel, &payload);
+        assert_eq!(status, StatusCode::Ok as u32, "{}", read_error());
+    })
+    .expect("no world is bound");
+    for _ in 0..50 {
+        server.update();
+        clients.iter_mut().for_each(App::update);
+    }
+
+    for client in &mut clients {
+        let server_connection = client.world.resource::<NetSession>().connections()[0];
+        enter_world(&mut client.world, |_| {
+            let mut records = [FfiRawIncoming {
+                from: 0,
+                channel: 0,
+                _pad: [0; 3],
+                payload_offset: 0,
+                payload_len: 0,
+                _reserved: 0,
+            }; 2];
+            let mut received = [0u8; 16];
+            let mut count = 0;
+            let mut used = 0;
+            let status = call_inbox_drain(type_id, &mut records, &mut received, &mut count, &mut used);
+            assert_eq!(status, StatusCode::Ok as u32, "{}", read_error());
+            assert_eq!(count, 1, "the peer holds the message once");
+            assert_eq!(records[0].from, server_connection.0);
+            assert_eq!(records[0].channel, channel);
+            assert_eq!(records[0].payload_offset, 0);
+            assert_eq!(records[0].payload_len as usize, payload.len());
+            assert_eq!(received[..used as usize], payload);
+        })
+        .expect("no world is bound");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 5. The raw-bytes path produces a payload byte-identical to what the
 //    typed Rust `Sender<T>` puts inside the frame.

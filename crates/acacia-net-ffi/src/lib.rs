@@ -81,8 +81,7 @@ pub use interest::{
 };
 pub use messaging::{
     acacia_net_broadcast_bytes, acacia_net_inbox_drain, acacia_net_inbox_len, acacia_net_inbox_next_payload_len,
-    acacia_net_message_type_id_from_path, acacia_net_register_recv, acacia_net_register_send, acacia_net_rpc_send,
-    acacia_net_send_bytes,
+    acacia_net_message_type_id_from_path, acacia_net_register_recv, acacia_net_register_send, acacia_net_send_bytes,
 };
 #[cfg(feature = "quic")]
 pub use quic::{
@@ -164,7 +163,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_net_quic_generate_local_development_identity,
         acacia_net_register_recv,
         acacia_net_register_send,
-        acacia_net_rpc_send,
         acacia_net_script_rpc_send,
         acacia_net_send_bytes,
         #[cfg(any(feature = "quic", feature = "websocket"))]

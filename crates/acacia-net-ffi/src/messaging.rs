@@ -1,5 +1,4 @@
 use acacia_ffi_abi::{self as abi, ArgError, Len, Out};
-use acacia_net::core::channel::ChannelKind;
 use acacia_net::core::error::NetError;
 use acacia_net::core::message::MessageTypeId;
 use acacia_net::core::net::{ConnectionId, NetSession};
@@ -392,93 +391,6 @@ pub extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: Out<'
                 }
                 Err(c) => c,
             }
-        },
-    )
-}
-
-// ---------------------------------------------------------------------------
-// Module-specific FFI entry points
-// ---------------------------------------------------------------------------
-//
-// `acacia_net_rpc_send` takes `Single` and `All` targets. `Owner` / `Others`
-// are not valid FFI targets; managed code resolves those forms to `Single` or
-// `All` before crossing the C ABI.
-
-/// Forward an RPC payload to one or more peers.
-///
-/// `target_kind` encodes the `RpcTarget` discriminant emitted by the C#
-/// source generator:
-/// - `0` (Single): send to `target_conn` only.
-/// - `1` (All): broadcast to every connected peer.
-/// - `2` (Owner): invalid at this ABI boundary. The source generator must
-///   pre-resolve `Owner` to a `ConnectionId` and call with `target_kind = 0`
-///   (`Single`).
-/// - `3` (Others): invalid at this ABI boundary. The source generator must
-///   broadcast through `target_kind = 1` after applying any managed-side
-///   filtering, or send one `Single` call per recipient.
-///
-/// Channel kind is always `ReliableOrdered` for RPCs (RPCs are
-/// reliable + ordered relative to other RPCs on the same wire id). If the
-/// caller needs a different kind they should
-/// use `acacia_net_send_bytes` directly.
-///
-/// # Safety
-///
-/// When `bytes_len` is above zero, `bytes_ptr` must point to that many
-/// initialized bytes that stay unmutated for this call. A zero `bytes_len`
-/// ignores `bytes_ptr`. The pointer is not retained.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_rpc_send(
-    type_id: u64,
-    target_kind: u8,
-    target_conn: u64,
-    bytes_ptr: *const u8,
-    bytes_len: i32,
-) -> u32 {
-    acacia_ffi_abi::guard_or(
-        || acacia_scripting_core::StatusCode::InternalError as u32,
-        || {
-            let len = match payload_len(bytes_len) {
-                Ok(len) => len,
-                Err(code) => return code,
-            };
-            // SAFETY: C# passes `bytes_ptr` as a payload byte array of `bytes_len`
-            // bytes that stays unmutated during the call.
-            let payload = match unsafe { abi::slice(bytes_ptr, len) } {
-                Ok(payload) => payload,
-                Err(err) => return bad_arg("bytes_ptr", err),
-            };
-            // RPCs always use ReliableOrdered. The C# generator that calls this
-            // assumes RPCs preserve issue order; see `RpcTarget` in
-            // `dotnet/Acacia/Engine/Networking/RpcTarget.cs`.
-            let channel = ChannelKind::ReliableOrdered;
-            let type_id = MessageTypeId::from_raw_unchecked(type_id);
-
-            match target_kind {
-        0 /* Single */ => {
-            match with_net(|net| {
-                engine::send_raw(net, ConnectionId(target_conn), type_id, channel, payload)
-                    .map_err(map_net_error)
-            }) {
-                Ok(()) => status_ok(),
-                Err(c) => c,
-            }
-        }
-        1 /* All */ => {
-            match with_net(|net| {
-                engine::broadcast_raw(net, type_id, channel, payload)
-                    .map_err(map_net_error)
-            }) {
-                Ok(()) => status_ok(),
-                Err(c) => c,
-            }
-        }
-        2 /* Owner */ | 3 /* Others */ => status_invalid(
-            "acacia_net_rpc_send: Owner/Others targets must be resolved to Single or All before FFI",
-        ),
-        _ => status_invalid("invalid target_kind (expected 0=Single, 1=All, 2=Owner, 3=Others)"),
-    }
         },
     )
 }

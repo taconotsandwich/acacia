@@ -4498,7 +4498,6 @@ uint32_t acacia_net_broadcast_bytes(uint64_t type_id, uint8_t channel, const uin
 uint32_t acacia_net_inbox_drain(uint64_t type_id, acacia_ffi_raw_incoming* out_records, int32_t capacity, uint8_t* payload_buf, int32_t payload_capacity, int32_t* out_count, int32_t* out_payload_used);
 uint32_t acacia_net_inbox_len(uint64_t type_id, int32_t* out_len);
 uint32_t acacia_net_inbox_next_payload_len(uint64_t type_id, int32_t* out_len);
-uint32_t acacia_net_rpc_send(uint64_t type_id, uint8_t target_kind, uint64_t target_conn, const uint8_t* bytes_ptr, int32_t bytes_len);
 uint32_t acacia_net_standalone_create(uint64_t* out_handle);
 uint32_t acacia_net_standalone_create_quic_server_authenticated(const uint8_t* addr_ptr, int32_t addr_len, const acacia_ffi_byte_slice* certificates, int32_t certificate_count, const uint8_t* private_key_ptr, int32_t private_key_len, const void* validator, void* validator_context, acacia_ffi_standalone_quic_server* out_server);
 uint32_t acacia_net_standalone_tick(uint64_t handle);

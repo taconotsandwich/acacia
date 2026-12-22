@@ -2690,8 +2690,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_net_register_recv();
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
         fn acacia_net_register_send();
-        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
-        fn acacia_net_rpc_send();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_script_rpc_send();
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
@@ -6861,8 +6859,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_net_register_recv as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
     black_box(acacia_net_register_send as *const () as usize);
-    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
-    black_box(acacia_net_rpc_send as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_script_rpc_send as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
