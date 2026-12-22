@@ -1157,7 +1157,6 @@
     <Compile Include="Cameras3D/CameraConfiner3D.cs" />
     <Compile Include="Cameras3D/CameraFollow3D.cs" />
     <Compile Include="Cameras3D/CameraState3D.cs" />
-    <Compile Include="Cameras3D/SplineMath.cs" />
     <Compile Include="Cameras3D/VirtualCamera3D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH;'))))">

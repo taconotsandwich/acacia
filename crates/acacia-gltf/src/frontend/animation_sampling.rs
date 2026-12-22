@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use acacia_curve::engine::CubicSegment;
 use acacia_curve::{CurveInterpolation, CurveKey};
 use acacia_model_import::{CubicSplineMode, ModelBoneTrack, ModelMorphTrack};
 use glam::{Quat, Vec3, Vec4};
@@ -384,29 +385,17 @@ fn eval_morph_cubic(times: &[f32], weights: &[f32], per_key: usize, target: usiz
     let in1 = morph_in(weights, per_key, k1, target);
     let v1 = morph_value(weights, per_key, k1, target);
     let dt = times[k1] - times[k0];
-    let (h00, h10, h01, h11) = hermite_basis(s);
-    v0 * h00 + out0 * (h10 * dt) + v1 * h01 + in1 * (h11 * dt)
+    CubicSegment::hermite(v0, out0 * dt, v1, in1 * dt).value(s)
 }
 
-fn hermite_basis(s: f32) -> (f32, f32, f32, f32) {
-    let s2 = s * s;
-    let s3 = s2 * s;
-    (
-        2.0 * s3 - 3.0 * s2 + 1.0,
-        s3 - 2.0 * s2 + s,
-        -2.0 * s3 + 3.0 * s2,
-        s3 - s2,
-    )
-}
-
+/// glTF `CUBICSPLINE` tangents are per second, so the key spacing `dt`
+/// scales them into the segment's velocities.
 fn hermite_vec3(v0: Vec3, out0: Vec3, v1: Vec3, in1: Vec3, dt: f32, s: f32) -> Vec3 {
-    let (h00, h10, h01, h11) = hermite_basis(s);
-    v0 * h00 + out0 * (h10 * dt) + v1 * h01 + in1 * (h11 * dt)
+    CubicSegment::hermite(v0, out0 * dt, v1, in1 * dt).value(s)
 }
 
 fn hermite_quat(v0: Quat, out0: Quat, v1: Quat, in1: Quat, dt: f32, s: f32) -> Quat {
-    let (h00, h10, h01, h11) = hermite_basis(s);
-    let r = quat_vec4(v0) * h00 + quat_vec4(out0) * (h10 * dt) + quat_vec4(v1) * h01 + quat_vec4(in1) * (h11 * dt);
+    let r = CubicSegment::hermite(quat_vec4(v0), quat_vec4(out0) * dt, quat_vec4(v1), quat_vec4(in1) * dt).value(s);
     Quat::from_vec4(r).normalize()
 }
 

@@ -1,4 +1,4 @@
-use acacia_curve::{CurveInterpolation, Ease};
+use acacia_curve::Ease;
 
 use crate::{TweenError, TweenSettings};
 
@@ -94,35 +94,7 @@ impl TimeWarp {
 
 fn critical_points(settings: &TweenSettings, points: &mut Vec<f64>) -> Result<(), TweenError> {
     if let Some(curve) = &settings.curve {
-        let Some(keys) = curve.as_keys() else {
-            return Ok(());
-        };
-        for pair in keys.windows(2) {
-            points.push(f64::from(pair[0].time));
-            if curve.interpolation == CurveInterpolation::CubicHermite {
-                let [a, b, c, _] = acacia_curve::hermite_coefficients(
-                    pair[0].time,
-                    pair[1].time,
-                    pair[0].value,
-                    pair[1].value,
-                    pair[0].out_tangent.unwrap_or(0.0),
-                    pair[1].in_tangent.unwrap_or(0.0),
-                );
-                let mut root = |time: f64| {
-                    if time > 0. && time < 1. {
-                        points
-                            .push(f64::from(pair[0].time) + time * (f64::from(pair[1].time) - f64::from(pair[0].time)));
-                    }
-                };
-                let discriminant = b * b - 3. * a * c;
-                if a == 0. && b != 0. {
-                    root(-c / (2. * b));
-                } else if a != 0. && discriminant >= 0. {
-                    root((-b + discriminant.sqrt()) / (3. * a));
-                    root((-b - discriminant.sqrt()) / (3. * a));
-                }
-            }
-        }
+        acacia_curve::engine::curve_push_critical_points(curve, points);
         return Ok(());
     }
     acacia_curve::engine::ease_push_critical_points(settings.ease, points).map_err(|_| TweenError::CapacityExceeded)

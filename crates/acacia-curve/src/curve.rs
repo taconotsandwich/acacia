@@ -14,7 +14,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::{CurveError, Ease};
 
 mod value;
-pub use value::{CurveValue, hermite_coefficients};
+pub use value::CurveValue;
+pub(crate) use value::hermite_segment;
 
 /// Maximum number of keys accepted by [`Curve::try_new`] and [`Curve::try_normalized`].
 pub const MAX_CURVE_KEYS: usize = 65_536;

@@ -17,7 +17,7 @@ use glam::Vec2;
 use super::corners::place_corners;
 use super::edges::build_edges;
 use super::fill::build_fill;
-use super::outline::{bezier, clamp_detail, is_straight, normalize_winding, segment_ends};
+use super::outline::{bezier_segment, clamp_detail, is_straight, normalize_winding, segment_ends};
 use super::points::{ShapePoint, segment_count};
 use super::profile::ShapeProfile;
 
@@ -231,6 +231,7 @@ impl FlatOutline {
             .map(|segment| {
                 let (start, end) = segment_ends(&points, segment);
                 let steps = if is_straight(start, end) { 1 } else { detail };
+                let curve = bezier_segment(start, end);
                 let mut samples = vec![start.position];
                 let mut heights = vec![start.height];
                 for step in 1..=steps {
@@ -238,7 +239,7 @@ impl FlatOutline {
                     let (position, height) = if step == steps {
                         (end.position, end.height)
                     } else {
-                        (bezier(start, end, t), start.height + (end.height - start.height) * t)
+                        (curve.value(t), start.height + (end.height - start.height) * t)
                     };
                     let last = samples.len() - 1;
                     if samples[last].distance_squared(position) > MERGE_DISTANCE_SQUARED {

@@ -1210,7 +1210,6 @@ files = [
   "Cameras3D/CameraConfiner3D.cs",
   "Cameras3D/CameraFollow3D.cs",
   "Cameras3D/CameraState3D.cs",
-  "Cameras3D/SplineMath.cs",
   "Cameras3D/VirtualCamera3D.cs",
 ]
 
@@ -3375,7 +3374,6 @@ files = [
   "Cinemachine/CameraBrainResolveTests.cs",
   "Cinemachine/CameraChannelTests.cs",
   "Cinemachine/CameraStateTests.cs",
-  "Cinemachine/SplineMathTests.cs",
   "Cinemachine/VirtualCameraRegistryTests.cs",
 ]
 

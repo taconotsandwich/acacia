@@ -6,6 +6,7 @@ use acacia_value::{
 use glam::{Quat, Vec2, Vec3, Vec4};
 
 use crate::CurveKey;
+use crate::segment::CubicSegment;
 
 /// Value types supported by [`crate::Curve::sample`].
 pub trait CurveValue: Clone {
@@ -19,68 +20,68 @@ pub trait CurveValue: Clone {
     fn validate_hermite_segment(k0: &CurveKey<Self>, k1: &CurveKey<Self>) -> bool;
 }
 
-/// Cubic Hermite polynomial coefficients `[a, b, c, d]` for `((a*t + b)*t + c)*t + d` over `t in [0, 1]`.
-pub fn hermite_coefficients(t0: f32, t1: f32, p: f32, q: f32, out_tangent: f32, in_tangent: f32) -> [f64; 4] {
-    let span = f64::from(t1) - f64::from(t0);
-    let (p, q) = (f64::from(p), f64::from(q));
-    let (m, n) = (span * f64::from(out_tangent), span * f64::from(in_tangent));
-    [2.0 * p - 2.0 * q + m + n, -3.0 * p + 3.0 * q - 2.0 * m - n, m, p]
+/// The `f64` Hermite segments of each lane between two keys whose values have `N` `f32`
+/// lanes. Each tangent is per unit of time, so the span scales it into a velocity per
+/// unit of the segment parameter.
+fn hermite_lanes<T: Copy, const N: usize>(
+    k0: &CurveKey<T>,
+    k1: &CurveKey<T>,
+    zero: T,
+    lanes: impl Fn(T) -> [f32; N],
+) -> [CubicSegment<f64>; N] {
+    let span = f64::from(k1.time) - f64::from(k0.time);
+    let (start, end) = (lanes(k0.value), lanes(k1.value));
+    let start_velocity = lanes(k0.out_tangent.unwrap_or(zero));
+    let end_velocity = lanes(k1.in_tangent.unwrap_or(zero));
+    core::array::from_fn(|lane| {
+        CubicSegment::hermite(
+            f64::from(start[lane]),
+            span * f64::from(start_velocity[lane]),
+            f64::from(end[lane]),
+            span * f64::from(end_velocity[lane]),
+        )
+    })
 }
 
-fn eval_hermite_f64(t0: f32, t1: f32, p: f32, q: f32, out_tangent: f32, in_tangent: f32, alpha: f32) -> f32 {
-    let [a, b, c, d] = hermite_coefficients(t0, t1, p, q, out_tangent, in_tangent);
-    let t = f64::from(alpha);
-    (((a * t + b) * t + c) * t + d) as f32
+/// The Hermite segment between two scalar keys, evaluated in `f64`.
+pub(crate) fn hermite_segment(k0: &CurveKey<f32>, k1: &CurveKey<f32>) -> CubicSegment<f64> {
+    let [segment] = hermite_lanes(k0, k1, 0.0, |value| [value]);
+    segment
 }
 
-fn validate_hermite_scalar_f32(t0: f32, t1: f32, p: f32, q: f32, out_tangent: f32, in_tangent: f32) -> bool {
-    let [a, b, c, d] = hermite_coefficients(t0, t1, p, q, out_tangent, in_tangent);
-    let valid = |t: f64| !(0.0..=1.0).contains(&t) || (((a * t + b) * t + c) * t + d).abs() <= f64::from(f32::MAX);
-    let discriminant = b * b - 3.0 * a * c;
-    if a == 0.0 && b != 0.0 && !valid(-c / (2.0 * b)) {
-        return false;
-    }
-    if a != 0.0
-        && discriminant >= 0.0
-        && (!valid((-b + libm::sqrt(discriminant)) / (3.0 * a)) || !valid((-b - libm::sqrt(discriminant)) / (3.0 * a)))
-    {
-        return false;
-    }
-    true
+/// Each lane of the Hermite segment between two keys at parameter `t`.
+fn hermite_values<T: Copy, const N: usize>(
+    k0: &CurveKey<T>,
+    k1: &CurveKey<T>,
+    zero: T,
+    lanes: impl Fn(T) -> [f32; N],
+    t: f32,
+) -> [f32; N] {
+    hermite_lanes(k0, k1, zero, lanes).map(|segment| segment.value(f64::from(t)) as f32)
 }
 
-#[inline]
-fn catmull_rom_f64(p0: f64, p1: f64, p2: f64, p3: f64, t: f32) -> f64 {
-    let t = f64::from(t);
-    let t2 = t * t;
-    let t3 = t2 * t;
-    0.5 * ((2.0 * p1)
-        + (-p0 + p2) * t
-        + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-        + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+/// Whether every lane of a Hermite segment stays within the `f32` range where it turns.
+fn hermite_lanes_fit<const N: usize>(segments: [CubicSegment<f64>; N]) -> bool {
+    segments.into_iter().all(|segment| {
+        segment
+            .turning_parameters()
+            .all(|u| segment.value(u).abs() <= f64::from(f32::MAX))
+    })
 }
 
-#[inline]
-fn catmull_rom_f32_val(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f32 {
-    let t2 = t * t;
-    let t3 = t2 * t;
-    0.5 * ((2.0 * p1)
-        + (-p0 + p2) * t
-        + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-        + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
-}
-
-#[inline]
-fn hermite_pair(k0: &CurveKey<f32>, k1: &CurveKey<f32>, alpha: f32) -> f32 {
-    eval_hermite_f64(
-        k0.time,
-        k1.time,
-        k0.value,
-        k1.value,
-        k0.out_tangent.unwrap_or(0.0),
-        k1.in_tangent.unwrap_or(0.0),
-        alpha,
-    )
+/// Each lane of the uniform Catmull-Rom segment through `p1..p2` at parameter `t`,
+/// evaluated in `f64`.
+fn catmull_rom_values<T: Copy, const N: usize>(points: [T; 4], lanes: impl Fn(T) -> [f32; N], t: f32) -> [f32; N] {
+    let [p0, p1, p2, p3] = points.map(lanes);
+    core::array::from_fn(|lane| {
+        let segment = CubicSegment::catmull_rom(
+            f64::from(p0[lane]),
+            f64::from(p1[lane]),
+            f64::from(p2[lane]),
+            f64::from(p3[lane]),
+        );
+        segment.value(f64::from(t)) as f32
+    })
 }
 
 impl CurveValue for f32 {
@@ -97,20 +98,14 @@ impl CurveValue for f32 {
         lerp_f32(*a, *b, t)
     }
     fn catmull_rom(p0: &Self, p1: &Self, p2: &Self, p3: &Self, t: f32) -> Self {
-        catmull_rom_f32_val(*p0, *p1, *p2, *p3, t)
+        let [value] = catmull_rom_values([*p0, *p1, *p2, *p3], |value| [value], t);
+        value
     }
     fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, t: f32) -> Self {
-        hermite_pair(k0, k1, t)
+        hermite_segment(k0, k1).value(f64::from(t)) as f32
     }
     fn validate_hermite_segment(k0: &CurveKey<Self>, k1: &CurveKey<Self>) -> bool {
-        validate_hermite_scalar_f32(
-            k0.time,
-            k1.time,
-            k0.value,
-            k1.value,
-            k0.out_tangent.unwrap_or(0.0),
-            k1.in_tangent.unwrap_or(0.0),
-        )
+        hermite_lanes_fit([hermite_segment(k0, k1)])
     }
 }
 
@@ -128,19 +123,17 @@ impl CurveValue for f64 {
         lerp_f64(*a, *b, t)
     }
     fn catmull_rom(p0: &Self, p1: &Self, p2: &Self, p3: &Self, t: f32) -> Self {
-        catmull_rom_f64(*p0, *p1, *p2, *p3, t)
+        CubicSegment::catmull_rom(*p0, *p1, *p2, *p3).value(f64::from(t))
     }
-    fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, alpha: f32) -> Self {
+    fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, t: f32) -> Self {
         let span = f64::from(k1.time) - f64::from(k0.time);
-        let (p, q) = (k0.value, k1.value);
-        let (m, n) = (
+        let segment = CubicSegment::hermite(
+            k0.value,
             span * k0.out_tangent.unwrap_or(0.0),
+            k1.value,
             span * k1.in_tangent.unwrap_or(0.0),
         );
-        let a = 2.0 * p - 2.0 * q + m + n;
-        let b = -3.0 * p + 3.0 * q - 2.0 * m - n;
-        let t = f64::from(alpha);
-        ((a * t + b) * t + m) * t + p
+        segment.value(f64::from(t))
     }
     fn validate_hermite_segment(k0: &CurveKey<Self>, k1: &CurveKey<Self>) -> bool {
         [
@@ -168,27 +161,17 @@ impl CurveValue for Vec2 {
         lerp_vec2(*a, *b, t)
     }
     fn catmull_rom(p0: &Self, p1: &Self, p2: &Self, p3: &Self, t: f32) -> Self {
-        let t2 = t * t;
-        let t3 = t2 * t;
-        ((*p1 * 2.0)
-            + (-*p0 + *p2) * t
-            + (*p0 * 2.0 - *p1 * 5.0 + *p2 * 4.0 - *p3) * t2
-            + (-*p0 + *p1 * 3.0 - *p2 * 3.0 + *p3) * t3)
-            * 0.5
+        Self::from_array(catmull_rom_values(
+            [*p0, *p1, *p2, *p3],
+            |value: Self| value.to_array(),
+            t,
+        ))
     }
     fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, t: f32) -> Self {
-        let m = k0.out_tangent.unwrap_or(Self::ZERO);
-        let n = k1.in_tangent.unwrap_or(Self::ZERO);
-        Self::new(
-            eval_hermite_f64(k0.time, k1.time, k0.value.x, k1.value.x, m.x, n.x, t),
-            eval_hermite_f64(k0.time, k1.time, k0.value.y, k1.value.y, m.y, n.y, t),
-        )
+        Self::from_array(hermite_values(k0, k1, Self::ZERO, |value: Self| value.to_array(), t))
     }
     fn validate_hermite_segment(k0: &CurveKey<Self>, k1: &CurveKey<Self>) -> bool {
-        let m = k0.out_tangent.unwrap_or(Self::ZERO);
-        let n = k1.in_tangent.unwrap_or(Self::ZERO);
-        validate_hermite_scalar_f32(k0.time, k1.time, k0.value.x, k1.value.x, m.x, n.x)
-            && validate_hermite_scalar_f32(k0.time, k1.time, k0.value.y, k1.value.y, m.y, n.y)
+        hermite_lanes_fit(hermite_lanes(k0, k1, Self::ZERO, |value: Self| value.to_array()))
     }
 }
 
@@ -206,29 +189,17 @@ impl CurveValue for Vec3 {
         lerp_vec3(*a, *b, t)
     }
     fn catmull_rom(p0: &Self, p1: &Self, p2: &Self, p3: &Self, t: f32) -> Self {
-        let t2 = t * t;
-        let t3 = t2 * t;
-        ((*p1 * 2.0)
-            + (-*p0 + *p2) * t
-            + (*p0 * 2.0 - *p1 * 5.0 + *p2 * 4.0 - *p3) * t2
-            + (-*p0 + *p1 * 3.0 - *p2 * 3.0 + *p3) * t3)
-            * 0.5
+        Self::from_array(catmull_rom_values(
+            [*p0, *p1, *p2, *p3],
+            |value: Self| value.to_array(),
+            t,
+        ))
     }
     fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, t: f32) -> Self {
-        let m = k0.out_tangent.unwrap_or(Self::ZERO);
-        let n = k1.in_tangent.unwrap_or(Self::ZERO);
-        Self::new(
-            eval_hermite_f64(k0.time, k1.time, k0.value.x, k1.value.x, m.x, n.x, t),
-            eval_hermite_f64(k0.time, k1.time, k0.value.y, k1.value.y, m.y, n.y, t),
-            eval_hermite_f64(k0.time, k1.time, k0.value.z, k1.value.z, m.z, n.z, t),
-        )
+        Self::from_array(hermite_values(k0, k1, Self::ZERO, |value: Self| value.to_array(), t))
     }
     fn validate_hermite_segment(k0: &CurveKey<Self>, k1: &CurveKey<Self>) -> bool {
-        let m = k0.out_tangent.unwrap_or(Self::ZERO);
-        let n = k1.in_tangent.unwrap_or(Self::ZERO);
-        validate_hermite_scalar_f32(k0.time, k1.time, k0.value.x, k1.value.x, m.x, n.x)
-            && validate_hermite_scalar_f32(k0.time, k1.time, k0.value.y, k1.value.y, m.y, n.y)
-            && validate_hermite_scalar_f32(k0.time, k1.time, k0.value.z, k1.value.z, m.z, n.z)
+        hermite_lanes_fit(hermite_lanes(k0, k1, Self::ZERO, |value: Self| value.to_array()))
     }
 }
 
@@ -246,31 +217,17 @@ impl CurveValue for Vec4 {
         lerp_vec4(*a, *b, t)
     }
     fn catmull_rom(p0: &Self, p1: &Self, p2: &Self, p3: &Self, t: f32) -> Self {
-        let t2 = t * t;
-        let t3 = t2 * t;
-        ((*p1 * 2.0)
-            + (-*p0 + *p2) * t
-            + (*p0 * 2.0 - *p1 * 5.0 + *p2 * 4.0 - *p3) * t2
-            + (-*p0 + *p1 * 3.0 - *p2 * 3.0 + *p3) * t3)
-            * 0.5
+        Self::from_array(catmull_rom_values(
+            [*p0, *p1, *p2, *p3],
+            |value: Self| value.to_array(),
+            t,
+        ))
     }
     fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, t: f32) -> Self {
-        let m = k0.out_tangent.unwrap_or(Self::ZERO);
-        let n = k1.in_tangent.unwrap_or(Self::ZERO);
-        Self::new(
-            eval_hermite_f64(k0.time, k1.time, k0.value.x, k1.value.x, m.x, n.x, t),
-            eval_hermite_f64(k0.time, k1.time, k0.value.y, k1.value.y, m.y, n.y, t),
-            eval_hermite_f64(k0.time, k1.time, k0.value.z, k1.value.z, m.z, n.z, t),
-            eval_hermite_f64(k0.time, k1.time, k0.value.w, k1.value.w, m.w, n.w, t),
-        )
+        Self::from_array(hermite_values(k0, k1, Self::ZERO, |value: Self| value.to_array(), t))
     }
     fn validate_hermite_segment(k0: &CurveKey<Self>, k1: &CurveKey<Self>) -> bool {
-        let m = k0.out_tangent.unwrap_or(Self::ZERO);
-        let n = k1.in_tangent.unwrap_or(Self::ZERO);
-        validate_hermite_scalar_f32(k0.time, k1.time, k0.value.x, k1.value.x, m.x, n.x)
-            && validate_hermite_scalar_f32(k0.time, k1.time, k0.value.y, k1.value.y, m.y, n.y)
-            && validate_hermite_scalar_f32(k0.time, k1.time, k0.value.z, k1.value.z, m.z, n.z)
-            && validate_hermite_scalar_f32(k0.time, k1.time, k0.value.w, k1.value.w, m.w, n.w)
+        hermite_lanes_fit(hermite_lanes(k0, k1, Self::ZERO, |value: Self| value.to_array()))
     }
 }
 
@@ -350,25 +307,23 @@ impl CurveValue for Length {
     }
     fn catmull_rom(p0: &Self, p1: &Self, p2: &Self, p3: &Self, t: f32) -> Self {
         if p0.unit == p1.unit && p1.unit == p2.unit && p2.unit == p3.unit {
-            Self::new(catmull_rom_f32_val(p0.value, p1.value, p2.value, p3.value, t), p1.unit)
+            let [value] = catmull_rom_values([*p0, *p1, *p2, *p3], |length| [length.value], t);
+            Self::new(value, p1.unit)
         } else {
             step(p1, p2, t)
         }
     }
     fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, t: f32) -> Self {
         if k0.value.unit == k1.value.unit {
-            let m = k0
-                .out_tangent
-                .filter(|x| x.unit == k0.value.unit)
-                .map_or(0.0, |x| x.value);
-            let n = k1
-                .in_tangent
-                .filter(|x| x.unit == k1.value.unit)
-                .map_or(0.0, |x| x.value);
-            Self::new(
-                eval_hermite_f64(k0.time, k1.time, k0.value.value, k1.value.value, m, n, t),
-                k0.value.unit,
-            )
+            let scalar = |key: &CurveKey<Self>| CurveKey {
+                time: key.time,
+                value: key.value.value,
+                in_tangent: key.in_tangent.filter(|x| x.unit == key.value.unit).map(|x| x.value),
+                out_tangent: key.out_tangent.filter(|x| x.unit == key.value.unit).map(|x| x.value),
+                ease: key.ease,
+            };
+            let value = hermite_segment(&scalar(k0), &scalar(k1)).value(f64::from(t));
+            Self::new(value as f32, k0.value.unit)
         } else {
             step(&k0.value, &k1.value, t)
         }
@@ -394,7 +349,7 @@ impl CurveValue for Value {
     fn catmull_rom(p0: &Self, p1: &Self, p2: &Self, p3: &Self, t: f32) -> Self {
         match (p0, p1, p2, p3) {
             (Self::Float(a), Self::Float(b), Self::Float(c), Self::Float(d)) => {
-                Self::Float(catmull_rom_f64(*a, *b, *c, *d, t))
+                Self::Float(f64::catmull_rom(a, b, c, d, t))
             }
             (Self::Vec2(a), Self::Vec2(b), Self::Vec2(c), Self::Vec2(d)) => {
                 Self::Vec2(Vec2::catmull_rom(a, b, c, d, t))
