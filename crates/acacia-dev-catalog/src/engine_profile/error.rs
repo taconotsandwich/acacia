@@ -1,7 +1,9 @@
-use std::fmt;
+use std::{fmt, io, path::PathBuf};
 
 use acacia_dev_support::WorkspaceRootError;
-use acacia_engine_packages::{EditorBuildPlanError, EditorBuildProfileError, EnginePackageError};
+use acacia_engine_packages::{
+    EditorBuildPlanError, EditorBuildProfileError, EnginePackageError, managed_sources::ManagedSourceError,
+};
 
 use super::ACACIA_ENGINE_PROFILE;
 
@@ -17,6 +19,8 @@ pub enum EngineProfileError {
     ResolveBuildPlan(EditorBuildPlanError),
     ResolveBundledProfile(EditorBuildProfileError),
     WorkspaceRoot(WorkspaceRootError),
+    ManagedSources(ManagedSourceError),
+    ReadDotnetSource { path: PathBuf, source: io::Error },
     SerializePlan(serde_json::Error),
 }
 
@@ -32,6 +36,8 @@ impl fmt::Display for EngineProfileError {
             Self::ResolveBuildPlan(error) => error.fmt(f),
             Self::ResolveBundledProfile(error) => error.fmt(f),
             Self::WorkspaceRoot(error) => error.fmt(f),
+            Self::ManagedSources(error) => error.fmt(f),
+            Self::ReadDotnetSource { path, source } => write!(f, "read {}: {source}", path.display()),
             Self::SerializePlan(error) => write!(f, "serialize engine profile: {error}"),
         }
     }
@@ -45,6 +51,8 @@ impl std::error::Error for EngineProfileError {
             Self::ResolveBuildPlan(error) => Some(error),
             Self::ResolveBundledProfile(error) => Some(error),
             Self::WorkspaceRoot(error) => Some(error),
+            Self::ManagedSources(error) => Some(error),
+            Self::ReadDotnetSource { source, .. } => Some(source),
             Self::SerializePlan(error) => Some(error),
             Self::EmptyPackageId | Self::UnknownPackage { .. } | Self::DuplicatePackage { .. } | Self::EmptyProfile => {
                 None

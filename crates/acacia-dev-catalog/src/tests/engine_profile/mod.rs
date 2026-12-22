@@ -11,6 +11,7 @@ use crate::{
     test_support::{catalog_step, owned},
 };
 
+mod dotnet_tests;
 mod scoped_hosts;
 
 fn workspace_inventory() -> CargoInventory {
@@ -555,7 +556,7 @@ fn apply_to_steps_and_build_groups_emit_rewritten_payloads_and_left_out_reasons(
     left_out.profile_full = true;
 
     let mut steps = vec![rewritten, left_out];
-    apply_to_steps(&mut steps, &inventory, &two_d);
+    apply_to_steps(&mut steps, Path::new("/workspace"), &inventory, &two_d).unwrap();
     assert!(steps[0].rewritten);
     assert_eq!(steps[0].left_out_reason, None);
     assert!(!steps[1].rewritten);
