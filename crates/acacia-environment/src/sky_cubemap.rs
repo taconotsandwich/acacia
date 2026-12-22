@@ -1,7 +1,5 @@
 //! The cubemap sky a scene authors.
 
-use std::fmt;
-
 use acacia_core::AssetId;
 use acacia_ecs::Component;
 use serde::{Deserialize, Serialize};
@@ -51,21 +49,14 @@ impl Default for SkyCubemap {
 }
 
 /// A [`SkyCubemap`] field outside the values a sky accepts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("SkyCubemap {field} must be {requirement}")]
 pub struct InvalidSkyCubemap {
     /// The offending field.
     pub field: &'static str,
     /// What the field must be.
     pub requirement: &'static str,
 }
-
-impl fmt::Display for InvalidSkyCubemap {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "SkyCubemap {} must be {}", self.field, self.requirement)
-    }
-}
-
-impl std::error::Error for InvalidSkyCubemap {}
 
 impl SkyCubemap {
     pub fn positive_x(&self) -> AssetId {

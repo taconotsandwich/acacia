@@ -24,6 +24,7 @@ runtime = [
     "dep:acacia-app",
     "dep:acacia-node",
     "dep:serde",
+    "dep:thiserror",
     "dep:acacia-zone",
 ]
 # What the renderer takes from the scene: the cubemap sky a scene authors
@@ -70,6 +71,7 @@ bytemuck = { workspace = true, optional = true }
 glam.workspace = true
 tracing = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }

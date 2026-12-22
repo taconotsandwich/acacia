@@ -1,6 +1,5 @@
 use acacia_ecs::Component;
 use serde::{Deserialize, Serialize};
-use std::fmt;
 
 /// A homogeneous fog medium, independent of renderer quality.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
@@ -28,15 +27,9 @@ impl Default for VolumetricFog {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("invalid VolumetricFog {0}")]
 pub struct InvalidVolumetricFog(pub &'static str);
-
-impl fmt::Display for InvalidVolumetricFog {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "invalid VolumetricFog {}", self.0)
-    }
-}
-impl std::error::Error for InvalidVolumetricFog {}
 
 impl VolumetricFog {
     pub fn density(&self) -> f32 {

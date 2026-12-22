@@ -107,7 +107,7 @@ With `runtime-render`, in `PreRender`:
 
 - Always `glam`. `runtime`: `acacia-ecs`, `acacia-app`, `acacia-core`,
   `acacia-derive`, `acacia-api-desc`, `acacia-node`, `acacia-zone`,
-  `serde`. `runtime-render`: `acacia-render`, `acacia-render3d`,
+  `serde`, `thiserror`. `runtime-render`: `acacia-render`, `acacia-render3d`,
   `acacia-light3d`, `acacia-material`, `acacia-gpu`, `acacia-rhi`,
   `acacia-shader`, `acacia-image`, `acacia-loader`, `bytemuck`,
   `tracing`. Build: `acacia-wgsl-minify`.
