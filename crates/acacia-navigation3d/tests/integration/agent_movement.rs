@@ -162,6 +162,33 @@ fn agent_reaches_destination_on_flat_nav_mesh() {
 }
 
 #[test]
+fn default_agent_turns_at_120_degrees_per_second() {
+    let mut app = make_test_app();
+    install_flat_nav_mesh(&mut app, 10, 10);
+
+    // The agent starts facing +Z and its first heading lies further away
+    // than one step's turn, so the step turns it by the default rate times
+    // the step instead of snapping it onto its heading.
+    let mut agent = NavMeshAgent3D::default();
+    agent.set_avoidance_enabled(false);
+    agent.set_acceleration(100.0);
+    agent.set_destination(Vec3::new(8.0, 0.0, 5.0));
+    let entity = spawn_agent_entity(&mut app, Vec3::new(1.0, 0.0, 5.0), agent);
+
+    tick(&mut app, 1);
+
+    let rotation = app.world.get_component::<Transform3D>(entity).unwrap().local_rotation();
+    let turned = rotation.angle_between(Quat::IDENTITY);
+    let expected = 120f32.to_radians() * FIXED_DT;
+    assert!(
+        (turned - expected).abs() < 1e-4,
+        "one step turned {} degrees; expected {}",
+        turned.to_degrees(),
+        expected.to_degrees()
+    );
+}
+
+#[test]
 fn agent_with_avoidance_disabled_skips_rvo() {
     let mut app = make_test_app();
     install_flat_nav_mesh(&mut app, 10, 10);

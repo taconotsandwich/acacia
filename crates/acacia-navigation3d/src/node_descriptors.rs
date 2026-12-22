@@ -53,10 +53,10 @@ pub fn register_nav_mesh_surface_3d_descriptor(registry: &mut NodeComponentRegis
 }
 
 pub fn register_nav_mesh_agent_3d_descriptor(registry: &mut NodeComponentRegistry) {
-    // Inspector ranges follow Unity's default NavMeshAgent3D inspector. The
-    // editor (when wired up) reads these via the `FieldAttribute { name:
-    // "Range", arguments: {min, max} }` shape used by the rest of the
-    // codebase.
+    // Inspector ranges follow Unity's default NavMeshAgent3D inspector, with
+    // its degrees given in radians. The editor (when wired up) reads these
+    // via the `FieldAttribute { name: "Range", arguments: {min, max} }`
+    // shape used by the rest of the codebase.
     registry.register_with_default_component_descriptor::<NavMeshAgent3D>(
         "NavMeshAgent3D",
         navigation_descriptor(
@@ -66,7 +66,13 @@ pub fn register_nav_mesh_agent_3d_descriptor(registry: &mut NodeComponentRegistr
             vec![
                 field("agent_type_id", "Agent Type ID", desc::FieldType::U32),
                 field_with_range!("speed", "Speed", desc::FieldType::F32, 0.0, 20.0),
-                field_with_range!("angular_speed", "Angular Speed", desc::FieldType::F32, 0.0, 720.0,),
+                field_with_range!(
+                    "angular_speed",
+                    "Angular Speed",
+                    desc::FieldType::F32,
+                    0.0,
+                    720f32.to_radians(),
+                ),
                 field_with_range!("acceleration", "Acceleration", desc::FieldType::F32, 0.0, 30.0,),
                 field_with_range!("stopping_distance", "Stopping Distance", desc::FieldType::F32, 0.0, 2.0,),
                 field_with_range!("radius", "Radius", desc::FieldType::F32, 0.0, 5.0),

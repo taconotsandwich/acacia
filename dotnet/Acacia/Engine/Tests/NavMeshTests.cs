@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Navigation;
 using Acacia.Engine.Navigation2D;
 using Acacia.Engine.Navigation3D;
@@ -149,7 +150,7 @@ public class NavMeshTests
         var agent = new NavMeshAgent3D(new Entity());
         Assert.Equal(0u, agent.AgentTypeId);
         Assert.Equal(3.5f, agent.Speed);
-        Assert.Equal(120.0f, agent.AngularSpeed);
+        Assert.Equal(120f * AcaciaMath.Deg2Rad, agent.AngularSpeed);
         Assert.Equal(8.0f, agent.Acceleration);
         Assert.Equal(0.1f, agent.StoppingDistance);
         Assert.True(agent.AvoidanceEnabled);
