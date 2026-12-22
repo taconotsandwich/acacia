@@ -5,6 +5,7 @@ use crate::{Observation, SourceLocation, TestDescriptor};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum FailureKind {
     Assertion,
     Script,

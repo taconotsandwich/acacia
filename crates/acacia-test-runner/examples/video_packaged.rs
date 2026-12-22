@@ -98,7 +98,9 @@ pub fn execute(path: &Path, measured: bool) -> Result<(), String> {
         match request.host {
             TestHost::App => Ok(native.clone()),
             TestHost::Player => Ok(player.clone()),
-            TestHost::Editor => Err(TestFailure::assertion("packaged video has no prepared editor image")),
+            host => Err(TestFailure::assertion(format!(
+                "packaged video has no prepared {host:?} image"
+            ))),
         }
     });
     let mut request = TestRunRequest::new(&project);
