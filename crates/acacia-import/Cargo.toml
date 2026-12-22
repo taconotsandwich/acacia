@@ -16,6 +16,7 @@ default = [
     "acacia-core",
     "scripting",
     "scripting-rs",
+    "acacia-agent",
     "acacia-input",
     "acacia-rendering",
     "acacia-compute",
@@ -260,6 +261,7 @@ acacia-tilemap3d = [
 ]
 acacia-navigation = ["acacia-core"]
 acacia-physics = ["acacia-core"]
+acacia-agent = ["acacia-core"]
 
 [dependencies]
 acacia-import-core = { path = "../acacia-import-core", default-features = false }

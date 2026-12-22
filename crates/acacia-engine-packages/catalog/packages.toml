@@ -64,6 +64,19 @@ editor_app_features = ["editor-package-acacia-editor"]
 editor_app_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-rs"]
 
 [[packages]]
+id = "acacia-agent"
+display_name = "Agent Tooling"
+description = "Selects agent tooling for a build: its Cargo feature in the editor app, the editor CLI and acacia-cli, and its C# define."
+kind = "optional"
+domain = "tooling"
+requires = ["acacia-core"]
+crates = []
+runtime_features = []
+import_features = ["acacia-agent"]
+editor_features = ["editor-package-acacia-agent"]
+editor_app_features = ["editor-package-acacia-agent"]
+
+[[packages]]
 id = "acacia-input"
 display_name = "Input"
 description = "Keyboard, mouse, pointer, touch, and gamepad input."

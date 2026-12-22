@@ -19,6 +19,7 @@ default = [
     "input-authoring",
     "node-references",
     "editor-package-acacia-editor",
+    "editor-package-acacia-agent",
     "editor-package-acacia-input",
     "editor-package-acacia-rendering",
     "editor-package-acacia-compute",
@@ -208,6 +209,7 @@ editor-package-acacia-tilemap3d = [
 ]
 editor-package-acacia-navigation = []
 editor-package-acacia-physics = []
+editor-package-acacia-agent = []
 
 [dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }

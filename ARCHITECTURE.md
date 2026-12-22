@@ -78,7 +78,8 @@ that `acacia-engine-packages` compiles in and resolves. An entry has an
 `crates` it owns, its `editor_crates`, and the features each composition
 root gets (`runtime_features`, `server_runtime_features`, the
 `*_feature_entries`, ...). `acacia-core` is the one required package;
-importers such as `acacia-import-gltf` are `tooling`; the
+importers such as `acacia-import-gltf` and the agent tooling package
+`acacia-agent` are `tooling`; the
 `acacia-platform-*` packages are `platform`, over `acacia-platform-build`.
 A project enables packages in `acacia.toml` (`[engine.packages] enabled`),
 and resolution adds their `requires`. `managed-sources.toml`, beside it,
