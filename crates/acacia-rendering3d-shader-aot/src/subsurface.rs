@@ -138,59 +138,36 @@ pub struct Fixture {
 }
 
 /// Why preparing or loading a subsurface oracle fixture failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum SubsurfaceFixtureError {
-    InvalidDestination {
-        path: std::path::PathBuf,
-    },
+    #[error("subsurface oracle preparation requires a fresh absolute directory")]
+    InvalidDestination { path: std::path::PathBuf },
+    #[error("create {}: {source}", path.display())]
     CreateDirectory {
         path: std::path::PathBuf,
         source: std::io::Error,
     },
-    Serialize(serde_json::Error),
+    #[error("serialize subsurface fixture: {0}")]
+    Serialize(#[source] serde_json::Error),
+    #[error("write {}: {source}", path.display())]
     WriteFixture {
         path: std::path::PathBuf,
         source: std::io::Error,
     },
+    #[error("read {}: {source}", path.display())]
     ReadFixture {
         path: std::path::PathBuf,
         source: std::io::Error,
     },
+    #[error("parse {}: {source}", path.display())]
     ParseFixture {
         path: std::path::PathBuf,
         source: serde_json::Error,
     },
+    #[error("prepared subsurface source changed")]
     SourceChanged,
+    #[error("prepared subsurface oracle shape or values are invalid")]
     InvalidSignals,
-}
-
-impl std::fmt::Display for SubsurfaceFixtureError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidDestination { .. } => {
-                f.write_str("subsurface oracle preparation requires a fresh absolute directory")
-            }
-            Self::CreateDirectory { path, source } => write!(f, "create {}: {source}", path.display()),
-            Self::Serialize(source) => write!(f, "serialize subsurface fixture: {source}"),
-            Self::WriteFixture { path, source } => write!(f, "write {}: {source}", path.display()),
-            Self::ReadFixture { path, source } => write!(f, "read {}: {source}", path.display()),
-            Self::ParseFixture { path, source } => write!(f, "parse {}: {source}", path.display()),
-            Self::SourceChanged => f.write_str("prepared subsurface source changed"),
-            Self::InvalidSignals => f.write_str("prepared subsurface oracle shape or values are invalid"),
-        }
-    }
-}
-
-impl std::error::Error for SubsurfaceFixtureError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::CreateDirectory { source, .. }
-            | Self::WriteFixture { source, .. }
-            | Self::ReadFixture { source, .. } => Some(source),
-            Self::Serialize(source) | Self::ParseFixture { source, .. } => Some(source),
-            Self::InvalidDestination { .. } | Self::SourceChanged | Self::InvalidSignals => None,
-        }
-    }
 }
 
 pub fn prepare(destination: &Path) -> Result<(), SubsurfaceFixtureError> {
