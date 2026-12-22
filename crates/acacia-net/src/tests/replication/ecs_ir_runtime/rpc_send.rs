@@ -1,12 +1,11 @@
 use super::rpc::{pair, target};
 use super::*;
-use crate::ffi::{net_status, send_script_rpc_test};
+use crate::engine::ManagedScriptRpc;
 use crate::rpc::{ScriptRpcError, ScriptRpcInbox, script_commands::ScriptRpcRequest};
 use {
     acacia_script_fields::GCHandle,
     acacia_scripting_core::{
-        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId, StatusCode,
-        ffi::world_ptr::{cross_world, enter_world},
+        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
         script_commands::{DeferredWorldScope, flush_core_commands},
     },
 };
@@ -31,41 +30,38 @@ fn fixture() -> (App, acacia_core::Entity, u64) {
     (client, entity, attachment)
 }
 
-fn send(entity: acacia_core::Entity, attachment: u64) -> u32 {
-    send_script_rpc_test(entity.into(), attachment)
+fn send(world: &acacia_ecs::World, entity: acacia_core::Entity, attachment: u64) -> Result<(), ScriptRpcError> {
+    let script = (ScriptTypeId::from_raw_unchecked(2), attachment);
+    ManagedScriptRpc::admit(world, entity, script, 1, None, Vec::new())?.defer(world)
 }
 
 #[test]
 fn managed_sender_reports_readiness_and_shared_queue_pressure_before_flush() {
     let (mut client, entity, attachment) = fixture();
-    let send_in = |scope: &mut DeferredWorldScope<'_>| cross_world(scope.world(), || send(entity, attachment));
-    let sent = enter_world(&mut client.world, |bound| {
-        bound.with_mut(|world| {
-            for commit in [false, true] {
-                let mut scope = DeferredWorldScope::enter(world);
-                for _ in 0..1024 {
-                    assert_eq!(send_in(&mut scope), StatusCode::Ok as u32);
-                }
-                assert_eq!(send_in(&mut scope), net_status::Backpressure);
-                if commit {
-                    scope.commit();
-                } else {
-                    drop(scope);
-                }
-                flush_core_commands(world);
-            }
-            {
-                let mut scope = DeferredWorldScope::enter(world);
-                assert_eq!(send_in(&mut scope), net_status::Backpressure);
-                drop(scope);
-            }
-            world.insert_resource(EcsIrReplicationStatus::default());
-            let mut scope = DeferredWorldScope::enter(world);
-            assert_eq!(send_in(&mut scope), net_status::NotConnected);
+    let world = &mut client.world;
+    let send_in = |scope: &mut DeferredWorldScope<'_>| send(scope.world(), entity, attachment);
+    for commit in [false, true] {
+        let mut scope = DeferredWorldScope::enter(world);
+        for _ in 0..1024 {
+            assert_eq!(send_in(&mut scope), Ok(()));
+        }
+        assert_eq!(send_in(&mut scope), Err(ScriptRpcError::Capacity));
+        if commit {
+            scope.commit();
+        } else {
             drop(scope);
-        })
-    });
-    assert_eq!(sent, Some(()));
+        }
+        flush_core_commands(world);
+    }
+    {
+        let mut scope = DeferredWorldScope::enter(world);
+        assert_eq!(send_in(&mut scope), Err(ScriptRpcError::Capacity));
+        drop(scope);
+    }
+    world.insert_resource(EcsIrReplicationStatus::default());
+    let mut scope = DeferredWorldScope::enter(world);
+    assert_eq!(send_in(&mut scope), Err(ScriptRpcError::PeerNotReady));
+    drop(scope);
 }
 
 #[test]

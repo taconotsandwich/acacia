@@ -39,11 +39,10 @@ fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
             .iter()
             .copied()
             .filter(|name| {
-                *name == "acacia-net"
-                    || (name.starts_with("acacia-")
-                        && name.ends_with("-ffi")
-                        && *name != "acacia-scripting-ffi"
-                        && *name != "acacia-editor-ffi")
+                name.starts_with("acacia-")
+                    && name.ends_with("-ffi")
+                    && *name != "acacia-scripting-ffi"
+                    && *name != "acacia-editor-ffi"
             })
             .collect::<Vec<_>>();
         if crates.is_empty() {
@@ -64,11 +63,7 @@ fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
         };
         for crate_name in crates {
             source.push_str(&cfg_guard);
-            if crate_name == "acacia-net" {
-                source.push_str("    acacia_net::ffi::register();\n");
-            } else {
-                source.push_str(&format!("    {}::register();\n", crate_name.replace('-', "_")));
-            }
+            source.push_str(&format!("    {}::register();\n", crate_name.replace('-', "_")));
         }
     }
     source.push_str(

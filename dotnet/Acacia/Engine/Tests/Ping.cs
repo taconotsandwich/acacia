@@ -4,7 +4,7 @@
 // end-to-end. The "full pipeline" tests (in-process ping/pong over real
 // QUIC, two-process ping/pong, NetEvent surface) require the native
 // `acacia_net` cdylib to be loadable from the test process. That cdylib
-// is produced by the `acacia-net` crate's ffi feature and is *not*
+// is produced by the `acacia-net-cdylib` crate and is *not*
 // available to the bare `dotnet test` host today, so the network-touching
 // tests are skipped in optional mode when `acacia_net` cannot be resolved. The
 // wire-compatibility and pure-managed state-machine tests run
@@ -12,7 +12,7 @@
 //
 // References:
 //   crates/acacia-net/examples/smoke.rs            -- the Rust-side pattern
-//   crates/acacia-net/src/ffi.rs                   -- the C ABI we bind
+//   crates/acacia-net-ffi/src/lib.rs               -- the C ABI we bind
 //   crates/acacia-net/src/core/message.rs          -- the locked Rust hash
 //   dotnet/Acacia/Engine/Networking/AcaciaNet.cs         -- the public managed API
 //   dotnet/Acacia/Engine/Networking/NetSession.cs        -- the session backing

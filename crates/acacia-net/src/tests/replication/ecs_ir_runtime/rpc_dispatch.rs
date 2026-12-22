@@ -1,8 +1,8 @@
 use super::readiness::transfer;
 use super::rpc::{pair, target};
 use super::*;
-use crate::ffi::{capture_script_rpc as capture, take_script_rpc_calls as take_calls};
-use crate::rpc::{ScriptRpcInbox, queue_script_rpc};
+use crate::rpc::{ScriptRpcError, ScriptRpcInbox, queue_script_rpc};
+use crate::test_dispatch::capture::{acknowledge_and_capture, capture, take_acknowledgments, take_calls};
 use {
     acacia_script_fields::GCHandle,
     acacia_scripting_core::{
@@ -123,7 +123,7 @@ fn managed_rpc_input_commands_wait_for_the_host_callback_scope() {
     let (mut server, _) = queued_calls(77);
     server.world.remove_resource::<ScriptDispatchScope>();
     server.world.insert_resource(ScriptDispatcher {
-        dispatch_packet: Some(crate::ffi::acknowledge_and_capture),
+        dispatch_packet: Some(acknowledge_and_capture),
     });
     crate::rpc::dispatch::dispatch_script_rpcs(&mut server.world);
     assert_eq!(server.world.resource::<ScriptRpcInbox>().pending_len(), 2);
@@ -134,8 +134,8 @@ fn managed_rpc_input_commands_wait_for_the_host_callback_scope() {
     // Both calls carry the same tick, so the second acknowledgment is a
     // replay and its caller is told so.
     assert_eq!(
-        crate::ffi::take_acknowledgments(),
-        [0, crate::ffi::net_status::Conflict]
+        take_acknowledgments(),
+        [Some(Ok(())), Some(Err(ScriptRpcError::Replay))]
     );
     let progress = server.world.resource::<crate::replication::ScriptInputProgress>();
     assert_eq!(progress.server.len(), 1);

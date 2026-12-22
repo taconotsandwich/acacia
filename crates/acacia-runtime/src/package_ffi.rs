@@ -52,7 +52,7 @@ pub fn register() {
     #[cfg(feature = "acacia-navigation3d")]
     acacia_navigation3d_ffi::register();
     #[cfg(feature = "acacia-networking")]
-    acacia_net::ffi::register();
+    acacia_net_ffi::register();
     #[cfg(feature = "acacia-http-server")]
     acacia_http_server_ffi::register();
     #[cfg(feature = "acacia-persistence")]

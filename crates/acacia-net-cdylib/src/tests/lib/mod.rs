@@ -1,4 +1,8 @@
-/// Building and running this test proves the `cdylib` facade compiles and
-/// resolves its retention hook against `acacia-net`.
 #[test]
-fn facade_retains_the_parent_exports() {}
+fn retains_the_network_abi() {
+    super::RETAIN_NET_EXPORTS();
+    assert_eq!(
+        acacia_net_ffi::acacia_net_authenticated_abi(),
+        acacia_net_ffi::AUTHENTICATED_ABI
+    );
+}

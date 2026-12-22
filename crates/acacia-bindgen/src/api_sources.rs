@@ -36,7 +36,7 @@ pub const API_SOURCE_DIRS: &[(&str, &str)] = &[
     ("http_server", "crates/acacia-http-server-ffi/api"),
     ("lighting2d", "crates/acacia-light2d-ffi/api"),
     ("line", "crates/acacia-rendering3d-ffi/api"),
-    ("net", "crates/acacia-net/api"),
+    ("net", "crates/acacia-net-ffi/api"),
     ("particles2d", "crates/acacia-particles2d-ffi/api"),
     ("particles3d", "crates/acacia-particles3d-ffi/api"),
     ("physics2d", "crates/acacia-physics2d-ffi/api"),

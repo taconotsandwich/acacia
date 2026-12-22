@@ -604,6 +604,7 @@ acacia-networking = [
     "dep:acacia-net",
     "acacia-net/script-replication",
     "acacia-net/interest",
+    "dep:acacia-net-ffi",
 ]
 acacia-persistence = [
     "acacia-core",
@@ -766,6 +767,7 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 # than an entry in the generated `scripting` feature.
 acacia-fs = { path = "../acacia-fs" }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["quic", "websocket"], optional = true }
+acacia-net-ffi = { path = "../acacia-net-ffi", default-features = false, features = ["quic", "websocket"], optional = true }
 # Native Rust-script host, opt-in behind the `scripting-rs` feature (the
 # `acacia-script-host` engine package). Native-only: the record slices it installs
 # from are a native-target linker section, so it lives with the other
@@ -780,6 +782,7 @@ ctrlc = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 acacia-net = { path = "../acacia-net", default-features = false, optional = true }
+acacia-net-ffi = { path = "../acacia-net-ffi", default-features = false, optional = true }
 raw-window-handle.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true

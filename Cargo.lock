@@ -3813,14 +3813,11 @@ dependencies = [
  "acacia-loader",
  "acacia-net-derive",
  "acacia-node",
- "acacia-script-cs",
  "acacia-script-fields",
  "acacia-script-host",
  "acacia-script-rs",
  "acacia-script-time",
- "acacia-scripting-build",
  "acacia-scripting-core",
- "acacia-scripting-ffi",
  "bytes",
  "criterion",
  "flume",
@@ -3835,7 +3832,6 @@ dependencies = [
  "rustls",
  "serde",
  "sha2",
- "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
@@ -3853,7 +3849,7 @@ dependencies = [
 name = "acacia-net-cdylib"
 version = "0.1.0"
 dependencies = [
- "acacia-net",
+ "acacia-net-ffi",
 ]
 
 [[package]]
@@ -3863,6 +3859,33 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "acacia-net-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-events",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-net",
+ "acacia-node",
+ "acacia-script-cs",
+ "acacia-script-fields",
+ "acacia-script-host",
+ "acacia-script-rs",
+ "acacia-scripting-build",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
+ "serde",
+ "tempfile",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -5098,6 +5121,7 @@ dependencies = [
  "acacia-navigation3d",
  "acacia-navigation3d-ffi",
  "acacia-net",
+ "acacia-net-ffi",
  "acacia-node",
  "acacia-particles2d",
  "acacia-particles2d-ffi",

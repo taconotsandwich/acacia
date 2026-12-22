@@ -2,7 +2,7 @@
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.protocol-unit", "timeout=600", "host=per-host", "kind=libtest")]
 net-protocol-unit:
-    cargo test --locked -p acacia-net --lib --features ffi-quic,insecure-skip-verify,dimension-2d
+    cargo test --locked -p acacia-net --lib --features script-bridge,insecure-skip-verify,dimension-2d
 
 # Rust scripting storage and generated replication bindings
 [private, group("network-integration"), group("network-fast")]
@@ -74,13 +74,13 @@ net-native-node-spawn:
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.native-replication", "timeout=600", "host=per-host", "kind=libtest")]
 net-native-replication:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d -- native_replication::
+    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d -- native_replication::
 
 # native_script_rpc
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.native-script-rpc", "timeout=600", "host=per-host", "kind=libtest")]
 net-native-script-rpc:
-    cargo test --locked -p acacia-net --test native_script_rpc --features ffi-quic,insecure-skip-verify,dimension-2d
+    cargo test --locked -p acacia-net --test native_script_rpc --features script-bridge,insecure-skip-verify,dimension-2d
 
 # Rust-only script transport, input receipts, and reconnect
 [private, group("network-integration"), group("network-fast")]
@@ -158,7 +158,7 @@ net-native-host-assets:
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.websocket-only-sdk", "timeout=600", "host=per-host")]
 net-websocket-only-sdk:
-    cargo check --locked -p acacia-net --no-default-features --features script-bridge,websocket,dimension-2d
+    cargo check --locked -p acacia-net-ffi --no-default-features --features websocket,acacia-net/dimension-2d
 
 # native libraries for network API tests
 [private, group("network-integration"), group("network-fast")]
@@ -213,79 +213,79 @@ net-clr-node-clone:
 [private, group("network-integration")]
 [metadata("id=net.clr-asset-replication", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-networking")]
 net-clr-asset-replication:
-    cargo test --locked -p acacia-net --features ffi-quic,native-script-replication --test clr_replication compiled_clr_asset_replication_preserves_initial_state_before_awake -- --exact
+    cargo test --locked -p acacia-net-ffi --features quic,websocket --test clr_replication compiled_clr_asset_replication_preserves_initial_state_before_awake -- --exact
 
 # authority
 [private, group("network-integration")]
 [metadata("id=net.authority", "timeout=600", "host=per-host", "kind=libtest")]
 net-authority:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d authority::
+    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d authority::
 
 # core
 [private, group("network-integration")]
 [metadata("id=net.core", "timeout=600", "host=per-host", "kind=libtest")]
 net-core:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d net_core::
+    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d net_core::
 
 # ffi
 [private, group("network-integration")]
 [metadata("id=net.ffi", "timeout=600", "host=per-host", "kind=libtest")]
 net-ffi:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d ffi::
+    cargo test --locked -p acacia-net-ffi --test integration --features quic,websocket ffi::
 
 # integration
 [private, group("network-integration")]
 [metadata("id=net.transports", "timeout=600", "host=per-host", "kind=libtest")]
 net-transports:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d cross_module::
+    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d cross_module::
 
 # interpolation
 [private, group("network-integration")]
 [metadata("id=net.interpolation", "timeout=600", "host=per-host", "kind=libtest")]
 net-interpolation:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d interpolation::
+    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d interpolation::
 
 # managed_play_admission
 [private, group("network-integration")]
 [metadata("id=net.managed-admission", "timeout=600", "host=per-host", "kind=libtest")]
 net-managed-admission:
-    cargo test --locked -p acacia-net --test managed_play_admission --features ffi-quic,insecure-skip-verify,dimension-2d
+    cargo test --locked -p acacia-net-ffi --test managed_play_admission --features quic,websocket
 
 # prediction
 [private, group("network-integration")]
 [metadata("id=net.prediction", "timeout=600", "host=per-host", "kind=libtest")]
 net-prediction:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d prediction::
+    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d prediction::
 
 # replication
 [private, group("network-integration")]
 [metadata("id=net.replication", "timeout=600", "host=per-host", "kind=libtest")]
 net-replication:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d replication::
+    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d replication::
 
 # replication_budget
 [private, group("network-integration")]
 [metadata("id=net.replication-budgets", "timeout=600", "host=per-host", "kind=libtest")]
 net-replication-budgets:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d replication_budget::
+    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d replication_budget::
 
 # rpc
 [private, group("network-integration")]
 [metadata("id=net.rpc", "timeout=600", "host=per-host", "kind=libtest")]
 net-rpc:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d rpc::
+    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d rpc::
 
 # schedule_ordering
 [private, group("network-integration")]
 [metadata("id=net.schedule-ordering", "timeout=600", "host=per-host", "kind=libtest")]
 net-schedule-ordering:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d schedule_ordering::
+    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d schedule_ordering::
 
 # w45_review
 [private, group("network-integration")]
 [metadata("id=net.transport-regressions", "timeout=600", "host=per-host", "kind=libtest")]
 net-transport-regressions:
-    cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d w45_review::
+    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d w45_review::
 
 # pinned builder and reusable server runtime bases
 [private, metadata("id=net.server-base-images", "timeout=0", "host=net", "probe=oci-engine", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]

@@ -39,22 +39,16 @@ fn empty_world_completes_readiness_and_disconnect_resets_it() {
     ecs_ir_apply(&mut server.world);
     assert!(ready(&server));
     #[cfg(feature = "script-bridge")]
-    assert_eq!(ffi_ready(&mut server), 1);
+    assert!(crate::engine::replication_peer_ready(&server.world, ConnectionId(7)));
     server
         .world
         .resource::<ReplicationBridgeSession>()
         .disconnect_peer(ConnectionId(7));
     #[cfg(feature = "script-bridge")]
-    assert_eq!(ffi_ready(&mut server), 0);
+    assert!(!crate::engine::replication_peer_ready(&server.world, ConnectionId(7)));
     ecs_ir_apply(&mut server.world);
     assert!(!ready(&server));
     assert_eq!(server.world.resource::<EcsIrReplicationStatus>().connected_peers(), 0);
-}
-
-#[cfg(feature = "script-bridge")]
-fn ffi_ready(app: &mut App) -> u8 {
-    use acacia_scripting_core::ffi::world_ptr::enter_world;
-    enter_world(&mut app.world, |_| crate::ffi::acacia_net_peer_ready(7)).expect("no world is bound")
 }
 
 #[test]

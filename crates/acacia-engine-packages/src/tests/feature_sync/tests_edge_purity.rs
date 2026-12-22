@@ -70,7 +70,7 @@ fn edge_purity_flags_authoring_suffix_and_editor_prefix_features() {
     assert!(is_tooling_feature("editor-runtime"));
     // Capability features stay legal — the real feature-carrying edges the
     // game graph relies on must not trip either predicate.
-    for capability in ["render3d", "lz4", "zstd", "asset-data", "world", "ffi-quic"] {
+    for capability in ["render3d", "lz4", "zstd", "asset-data", "world", "quic"] {
         assert!(!is_tooling_feature(capability), "{capability}");
     }
 

@@ -191,6 +191,7 @@ _lint-runtime *args:
         -p acacia-net \
         -p acacia-net-cdylib \
         -p acacia-net-derive \
+        -p acacia-net-ffi \
         -p acacia-node \
         -p acacia-obj \
         -p acacia-paths \
@@ -343,9 +344,9 @@ _lint-runtime *args:
         --features acacia-model-import/mesh \
         --features acacia-navigation2d/physics-2d \
         --features acacia-navigation3d-ffi/test-fixtures \
-        --features acacia-net/ffi-quic \
         --features acacia-net/insecure-skip-verify \
         --features acacia-net/native-script-replication \
+        --features acacia-net-ffi/quic \
         --features acacia-node/authoring \
         --features acacia-node/dimension-2d \
         --features acacia-node/scripting \

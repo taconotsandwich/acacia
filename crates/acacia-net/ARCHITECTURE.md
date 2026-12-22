@@ -1,9 +1,9 @@
 # acacia-net
 
 The engine's networking: a world-owned `NetSession` over QUIC,
-WebSocket or in-memory transports, typed messages, the game-layer modules
-for replication, prediction, interpolation, interest, authority and RPCs,
-and the C ABI that managed C# code uses.
+WebSocket or in-memory transports, typed messages, and the game-layer
+modules for replication, prediction, interpolation, interest, authority and
+RPCs.
 
 Package: `acacia-networking`. Zone: runtime.
 
@@ -14,8 +14,8 @@ Package: `acacia-networking`. Zone: runtime.
 - Mirrors ECS state between server and clients on two paths: the typed
   Rust path (`ReplicationPlugin`, `#[derive(Replicated)]`) and the ECS-IR
   path that scripts use (`EcsIrReplicationPlugin`).
-- Exposes the `acacia_net_*` C exports in `ffi` (feature `script-bridge`);
-  `acacia-net-cdylib` ships them as a shared library.
+- Holds no C exports: `acacia-net-ffi` owns the `acacia_net_*` ABI that
+  managed C# code uses and reaches this crate through its public items.
 - Leaves anti-cheat to games. Default validators catch obvious violations.
 
 ## Layout
@@ -37,9 +37,8 @@ Package: `acacia-networking`. Zone: runtime.
 | `prediction` | `PredictionPlugin`, `ServerPredictionPlugin`, `PredictionReplicationBridge` |
 | `core::wire`, `core::net_serializable` | NetWire payloads, RPC shapes, per-payload entity mappings and recursion depth |
 | `rpc` | `RpcPlugin`, `RpcTarget`, `send_rpc`, owner checks, script RPCs |
-| `ffi` | The C ABI: session, messaging, ECS-IR bridge, interest, authority, clock, a standalone host |
 | `inspection`, `plugins` | The `acacia.net` inspection provider, which `NetPlugin` registers; `AllPlugins` |
-| `src/engine.rs`, `src/__private.rs`, `src/script.rs` | Cross-crate engine plumbing (`NetMessageEngine`, `ReplicatedEngine`, raw/status helpers), derive expansion targets, and closed script API |
+| `src/engine.rs`, `src/__private.rs`, `src/script.rs` | Cross-crate engine plumbing (`NetMessageEngine`, `ReplicatedEngine`, raw/status helpers, the `script-bridge` operations), derive expansion targets, and closed script API |
 
 ## Key types
 
@@ -92,8 +91,8 @@ Package: `acacia-networking`. Zone: runtime.
 7. Replication, interest and authority drop per-connection state on
    `NetEvent::Disconnected`; interpolation resets its `RenderClock`.
 8. With `script-replication`, every session start passes
-   `enter_managed_play_service_start`; the C exports refuse a start while
-   managed play administration blocks service starts.
+   `enter_managed_play_service_start`, which refuses it while managed play
+   administration blocks service starts.
 9. The verifier that accepts any certificate exists only with
    `insecure-skip-verify` or in tests; the `smoke` example requires it.
 
@@ -103,16 +102,15 @@ Package: `acacia-networking`. Zone: runtime.
   `acacia-binary`, `acacia-inspection`, `acacia-net-derive`. With
   `script-replication`: `acacia-node`, `acacia-loader`,
   `acacia-scripting-core`, `acacia-script-fields`, `acacia-script-time`;
-  `acacia-script-host` with `native-script-replication`; `acacia-ffi-abi`
-  with `script-bridge`.
+  `acacia-script-host` with `native-script-replication`.
 - `postcard`, `serde`, `flume`, `xxhash-rust`, `hmac`, `sha2`; `quinn`,
   `rustls`, `rcgen`, `webpki-roots`, `tokio` with `quic`;
   `tokio-tungstenite`, `tokio-rustls` with `websocket`; `lz4_flex` with
   `compress`.
 - Dependents: `acacia-runtime` (feature `acacia-networking`), which adds
   `NetPlugin`, `InterestPlugin` and `EcsIrReplicationPlugin` in
-  `crates/acacia-runtime/src/plugins/base/domain.rs` and registers `ffi` in
-  `package_ffi.rs`; `acacia` (`networking`); `acacia-net-cdylib`.
+  `crates/acacia-runtime/src/plugins/base/domain.rs`; `acacia`
+  (`networking`); `acacia-net-ffi`.
 
 ## Features
 
@@ -124,8 +122,8 @@ Package: `acacia-networking`. Zone: runtime.
   adds `acacia-script-host` and `network_methods` (whose expansions name
   `acacia-script-rs`, a dev-dependency).
 - `quic`, `websocket`: the transports; without both only loopback is left.
-- `script-bridge`: the `ffi` module; `ffi-quic` adds the authenticated
-  QUIC exports.
+- `script-bridge`: the `engine` operations `acacia-net-ffi` builds the C ABI
+  on; implies `script-replication` and `interest`.
 - `insecure-skip-verify`; `tap` (`RawTap`); `compress` (LZ4 payloads);
   `dimension-2d`, `dimension-3d` (transform validators); `server` (empty).
 
@@ -135,16 +133,16 @@ Package: `acacia-networking`. Zone: runtime.
   area. `cross_module`, `schedule_ordering` and `w45_review` check the shared
   layers over `script_support`, a replicated script and a loopback session;
   `native_replication` uses the same script.
-- `tests/native_script_rpc.rs`, `tests/managed_play_admission.rs`,
-  `tests/clr_replication/` (CoreCLR).
+- `tests/native_script_rpc.rs`: a test binary of its own, built with
+  `native-script-replication`.
 - Benches `replication_sparse`, `replication_delta_dense`,
   `authority_validation`; the `smoke` example.
-- Steps: `breadth.acacia-net`, `breadth.acacia-net.dimensions`,
-  `breadth.acacia-net.ffi-quic`; `.config/just/verify/net.just`
-  (`net.protocol-unit`, `net.core`, `net.replication`, `net.ffi`, ...);
+- Steps: `breadth.acacia-net`, `breadth.acacia-net.dimensions`;
+  `.config/just/verify/net.just` (`net.protocol-unit`, `net.core`,
+  `net.replication`, `net.native-script-rpc`, ...);
   the `formal.reachability.net-smoke-example` and bench reachability steps.
 
 ## Entry points
 
-- `NetPlugin`, `AllPlugins`, module plugins, `NetSession`; `acacia_net_*` exports in `api/net.toml`.
+- `NetPlugin`, `AllPlugins`, module plugins, `NetSession`.
 - `script`: opt-in script surface re-exporting the session (`NetSession`, `ConnectionId`, `SessionRole`), messages (`NetInbox`, `Sender`), transports and server listeners, net errors, auth/QUIC, interest, replication, RPC and the derive macros with `network_methods`.

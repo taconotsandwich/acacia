@@ -31,12 +31,13 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     // Installs its stub presenter in the editor registry, which a process
     // builds once.
     ("acacia-editor-runtime", "presenter_linked"),
-    // Blocks managed-play service starts for the whole process.
-    ("acacia-net", "clr_replication"),
-    ("acacia-net", "managed_play_admission"),
     // Native RPC fixtures pin crate-root script names and their linked
     // method registry through CARGO_CRATE_NAME (Player, RpcOnly, Motion).
     ("acacia-net", "native_script_rpc"),
+    // CoreCLR libtest hosts: each starts the runtime once per process.
+    ("acacia-net-ffi", "clr_replication"),
+    // Blocks managed-play service starts for the whole process.
+    ("acacia-net-ffi", "managed_play_admission"),
     // CoreCLR libtest hosts: each starts the runtime once per process.
     ("acacia-physics3d-ffi", "rigidbody_lookup"),
     // Each starts CoreCLR once per process with its own runtimeconfig.

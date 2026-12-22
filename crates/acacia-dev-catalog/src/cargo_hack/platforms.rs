@@ -224,6 +224,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-net"
         | "acacia-net-cdylib"
         | "acacia-net-derive"
+        | "acacia-net-ffi"
         | "acacia-node"
         | "acacia-paths"
         | "acacia-particles2d-ffi"

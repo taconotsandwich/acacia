@@ -103,7 +103,7 @@ stage() {
 }
 
 stage acacia_http_server -p acacia-http-server-cdylib
-stage acacia_net -p acacia-net-cdylib --features acacia-net/script-bridge
+stage acacia_net -p acacia-net-cdylib
 case "$profile" in
 network)
     stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
