@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Cameras2D;
 
@@ -17,8 +18,8 @@ public struct CameraState2D
     /// <summary>Orthographic zoom factor. Larger values zoom in.</summary>
     public float Zoom;
 
-    /// <summary>RGBA background color used by the 2D camera.</summary>
-    public Vector4 BackgroundColor;
+    /// <summary>Background color used by the 2D camera.</summary>
+    public Color BackgroundColor;
 
     /// <summary>A sensible identity state matching Camera2D defaults.</summary>
     public static CameraState2D Default =>
@@ -27,13 +28,14 @@ public struct CameraState2D
             Position = Vector2.Zero,
             Rotation = 0f,
             Zoom = 1f,
-            BackgroundColor = new Vector4(0f, 0f, 0f, 1f),
+            BackgroundColor = Color.Black,
         };
 
     /// <summary>
     /// Interpolates between two 2D camera states. Rotation uses shortest-arc
     /// interpolation in radians. Values outside [0, 1] are accepted so easing
-    /// curves can overshoot.
+    /// curves can overshoot; the background color, which cannot leave [0, 1], holds
+    /// the end color instead.
     /// </summary>
     public static CameraState2D Lerp(in CameraState2D a, in CameraState2D b, float t)
     {
@@ -46,11 +48,25 @@ public struct CameraState2D
             Position = Vector2.Lerp(a.Position, b.Position, t),
             Rotation = LerpAngle(a.Rotation, b.Rotation, t),
             Zoom = LerpScalar(a.Zoom, b.Zoom, t),
-            BackgroundColor = Vector4.Lerp(a.BackgroundColor, b.BackgroundColor, t),
+            BackgroundColor = LerpColor(a.BackgroundColor, b.BackgroundColor, t),
         };
     }
 
     private static float LerpScalar(float a, float b, float t) => a + (b - a) * t;
+
+    private static Color LerpColor(Color a, Color b, float t)
+    {
+        float clamped = Math.Clamp(t, 0f, 1f);
+        return new Color(
+            LerpChannel(a.R, b.R, clamped),
+            LerpChannel(a.G, b.G, clamped),
+            LerpChannel(a.B, b.B, clamped),
+            LerpChannel(a.A, b.A, clamped)
+        );
+    }
+
+    // Rounding can carry a channel a hair past the end it moves toward.
+    private static float LerpChannel(float a, float b, float t) => Math.Clamp(LerpScalar(a, b, t), 0f, 1f);
 
     private static float LerpAngle(float a, float b, float t)
     {

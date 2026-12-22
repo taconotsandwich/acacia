@@ -1,8 +1,9 @@
-using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Curves;
+using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -70,7 +71,7 @@ public class CinemachineApiValidationTests
     {
         var brain = new CameraBrain3D();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraCandidate3D(1, 0UL, Valid3D));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraCandidate3D(1, default, Valid3D));
         Assert.Throws<ArgumentNullException>(() => brain.Resolve(null!, 0.016f));
         Assert.Throws<ArgumentOutOfRangeException>(() => brain.Resolve(Array.Empty<CameraCandidate3D>(), -0.1f));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -86,7 +87,7 @@ public class CinemachineApiValidationTests
     {
         var brain = new CameraBrain2D();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraCandidate2D(1, 0UL, Valid2D));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraCandidate2D(1, default, Valid2D));
         Assert.Throws<ArgumentNullException>(() => brain.Resolve(null!, 0.016f));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             brain.Resolve(Array.Empty<CameraCandidate2D>(), float.PositiveInfinity)
@@ -107,9 +108,32 @@ public class CinemachineApiValidationTests
             Valid3DVCam(v => v.OutputChannel = (CameraChannel)0).Evaluate()
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => Valid2DVCam(v => v.Zoom = 0f).Evaluate());
+    }
+
+    [Fact]
+    public void VirtualCamera3D_RejectsAnInvalidLens()
+    {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Valid2DVCam(v => v.BackgroundColor = new Vector4(0f, 0f, 0f, 2f)).Evaluate()
+            Valid3DVCam(v => v.Lens = CameraLens.Default with { Aperture = 0f })
         );
+
+        // A detached blob starts zeroed, so a lens that was never written has a zero
+        // sensor, aperture and focus distance, which evaluation rejects.
+        var vcam = DetachedScripts.Create<VirtualCamera3D>();
+        vcam.OutputChannel = CameraChannel.Default;
+        vcam.FieldOfView = 60f;
+        vcam.NearClip = 0.1f;
+        vcam.FarClip = 1000f;
+        Assert.Throws<ArgumentOutOfRangeException>(() => vcam.Evaluate());
+    }
+
+    [Fact]
+    public void CameraState3D_LerpRejectsAnInvalidLens()
+    {
+        CameraState3D invalidLens = Valid3D;
+        invalidLens.Lens = CameraLens.Default with { BladeCount = 2 };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraState3D.Lerp(invalidLens, Valid3D, 0.5f));
     }
 
     private static VirtualCamera3D Valid3DVCam(Action<VirtualCamera3D> invalidate)
@@ -120,6 +144,7 @@ public class CinemachineApiValidationTests
         vcam.NearClip = 0.1f;
         vcam.FarClip = 1000f;
         vcam.Dutch = 0f;
+        vcam.Lens = CameraLens.Default;
         invalidate(vcam);
         return vcam;
     }
@@ -129,7 +154,7 @@ public class CinemachineApiValidationTests
         var vcam = DetachedScripts.Create<VirtualCamera2D>();
         vcam.OutputChannel = CameraChannel.Default;
         vcam.Zoom = 1f;
-        vcam.BackgroundColor = new Vector4(0f, 0f, 0f, 1f);
+        vcam.BackgroundColor = Color.Black;
         invalidate(vcam);
         return vcam;
     }

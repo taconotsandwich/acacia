@@ -4,5 +4,5 @@ internal delegate TState CameraCandidateState<TCandidate, TState>(
     in TCandidate candidate,
     int index,
     out int priority,
-    out ulong entityIndex
+    out Entity camera
 );

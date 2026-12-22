@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Cameras2D;
+using Acacia.Engine.Mathematics;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -12,7 +13,7 @@ public class CameraState2DTests
             Position = new Vector2(0f, 0f),
             Rotation = 0f,
             Zoom = 1f,
-            BackgroundColor = new Vector4(0f, 0f, 0f, 1f),
+            BackgroundColor = Color.Black,
         };
 
     private static CameraState2D SampleB() =>
@@ -21,7 +22,7 @@ public class CameraState2DTests
             Position = new Vector2(10f, -20f),
             Rotation = MathF.PI,
             Zoom = 3f,
-            BackgroundColor = new Vector4(0.2f, 0.4f, 0.6f, 1f),
+            BackgroundColor = new Color(0.2f, 0.4f, 0.6f, 1f),
         };
 
     [Fact]
@@ -31,7 +32,7 @@ public class CameraState2DTests
         Assert.Equal(Vector2.Zero, d.Position);
         Assert.Equal(0f, d.Rotation);
         Assert.Equal(1f, d.Zoom);
-        Assert.Equal(new Vector4(0f, 0f, 0f, 1f), d.BackgroundColor);
+        Assert.Equal(Color.Black, d.BackgroundColor);
     }
 
     [Fact]
@@ -41,7 +42,7 @@ public class CameraState2DTests
 
         Assert.Equal(new Vector2(5f, -10f), r.Position);
         Assert.Equal(2f, r.Zoom, 4);
-        Assert.Equal(new Vector4(0.1f, 0.2f, 0.3f, 1f), r.BackgroundColor);
+        Assert.Equal(new Color(0.1f, 0.2f, 0.3f, 1f), r.BackgroundColor);
     }
 
     [Fact]
@@ -68,5 +69,12 @@ public class CameraState2DTests
 
         Assert.True(r.Position.X > SampleB().Position.X);
         Assert.True(r.Zoom > SampleB().Zoom);
+    }
+
+    [Fact]
+    public void Lerp_BackgroundColorHoldsTheEndColorWhenProgressOvershoots()
+    {
+        Assert.Equal(SampleB().BackgroundColor, CameraState2D.Lerp(SampleA(), SampleB(), 1.5f).BackgroundColor);
+        Assert.Equal(SampleA().BackgroundColor, CameraState2D.Lerp(SampleA(), SampleB(), -0.5f).BackgroundColor);
     }
 }

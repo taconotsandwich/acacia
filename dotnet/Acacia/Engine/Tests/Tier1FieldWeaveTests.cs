@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using Acacia.Engine.Behavior;
 using Acacia.Engine.Cameras3D;
+using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -183,6 +184,14 @@ public class Tier1FieldWeaveTests
         Assert.Equal(60f, fields[nameof(VirtualCamera3D.FieldOfView)].GetProperty("defaultValue").GetSingle());
         Assert.Equal(0.1f, fields[nameof(VirtualCamera3D.NearClip)].GetProperty("defaultValue").GetSingle());
         Assert.Equal(1000f, fields[nameof(VirtualCamera3D.FarClip)].GetProperty("defaultValue").GetSingle());
+
+        // The lens is stored in parts whose initializers must stay CameraLens.Default.
+        CameraLens lens = CameraLens.Default;
+        Assert.Equal(lens.SensorHeight, fields["_lensSensorHeight"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(lens.Aperture, fields["_lensAperture"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(lens.FocusDistance, fields["_lensFocusDistance"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(lens.BladeCount, fields["_lensBladeCount"].GetProperty("defaultValue").GetInt32());
+        Assert.Equal(lens.BladeRotation, fields["_lensBladeRotation"].GetProperty("defaultValue").GetSingle());
     }
 
     [Fact]

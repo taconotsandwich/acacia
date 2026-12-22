@@ -9,7 +9,7 @@ public sealed partial class CameraConfiner3D : AcaciaScript3D, ILateUpdate
     public Vector3 BoundsCenter;
     public Vector3 BoundsSize = new(100.0f, 100.0f, 100.0f);
 
-    public void LateUpdate()
+    void ILateUpdate.LateUpdate()
     {
         Transform3D.WorldPosition = Clamp(Transform3D.WorldPosition, Aabb3D.FromCenterSize(BoundsCenter, BoundsSize));
     }

@@ -8,15 +8,13 @@ namespace Acacia.Engine.Cameras3D;
 /// <summary>
 /// The single resolver that lives on the real camera entity. Each
 /// <see cref="ILateUpdate"/> tick it gathers the enabled virtual cameras, picks the
-/// highest-priority one (tie broken by lowest entity index), drives a
-/// <see cref="CameraBlend3D"/> toward that VCam's state, and writes the result to its
-/// <see cref="TargetCamera"/> (the engine main camera by default).
+/// highest-priority one (tie broken by the lower entity), blends toward that VCam's
+/// state, and writes the result to its <see cref="TargetCamera"/> (the engine main
+/// camera by default).
 /// <para>
-/// The resolve-and-blend logic is factored into the pure, App-free
-/// <see cref="Resolve(IReadOnlyList{CameraCandidate3D}, float)"/> so it can be unit tested
-/// without a running world. The lifecycle method is only the thin glue that gathers
-/// candidates and writes the camera; it is exercised by the registration test and the
-/// standard write APIs rather than by the logic tests.
+/// The resolve-and-blend logic is factored into a pure, App-free resolve step so it can
+/// be unit tested without a running world. The lifecycle method is only the thin glue
+/// that gathers candidates and writes the camera.
 /// </para>
 /// </summary>
 [Icon(EditorIcons.Camera)]
@@ -89,8 +87,8 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
         );
     }
 
-    /// <summary>The entity index of the currently live VCam, or 0 when none is live.</summary>
-    public ulong ActiveVCam => _resolver.ActiveVCam;
+    /// <summary>The entity of the live virtual camera, or the default entity when none is live.</summary>
+    public Entity ActiveCamera => _resolver.ActiveCamera;
 
     /// <summary>True while the brain is blending between two VCams.</summary>
     public bool IsBlending => _resolver.IsBlending;
@@ -103,7 +101,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
 
     /// <summary>
     /// Pure resolution core. Selects the winning candidate (highest priority, then
-    /// lowest entity index), updates the internal blend toward it, advances by
+    /// the lower entity), updates the internal blend toward it, advances by
     /// <paramref name="dt"/>, and returns the output state.
     /// <para>
     /// With zero candidates the brain holds its last output (or
@@ -111,24 +109,21 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// throws — this is the documented no-VCams no-op.
     /// </para>
     /// </summary>
-    public CameraState3D Resolve(IReadOnlyList<CameraCandidate3D> candidates, float dt) =>
+    internal CameraState3D Resolve(IReadOnlyList<CameraCandidate3D> candidates, float dt) =>
         _resolver.Resolve(candidates, dt);
 
     private static CameraState3D ReadAndValidateCandidate(
         in CameraCandidate3D candidate,
         int index,
         out int priority,
-        out ulong entityIndex
+        out Entity camera
     )
     {
         string name = $"{nameof(candidate)}[{index}]";
-        CinemachineGuards.RequireCandidateEntityIndex(
-            candidate.EntityIndex,
-            $"{name}.{nameof(CameraCandidate3D.EntityIndex)}"
-        );
+        CinemachineGuards.RequireCandidateCamera(candidate.Camera, $"{name}.{nameof(CameraCandidate3D.Camera)}");
         CinemachineGuards.RequireCameraState3D(candidate.State, $"{name}.{nameof(CameraCandidate3D.State)}");
         priority = candidate.Priority;
-        entityIndex = candidate.EntityIndex;
+        camera = candidate.Camera;
         return candidate.State;
     }
 
@@ -137,7 +132,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// <see cref="TargetCamera"/> (the main camera by default). Safely no-ops when the
     /// target camera is absent or there are no virtual cameras.
     /// </summary>
-    public void LateUpdate()
+    void ILateUpdate.LateUpdate()
     {
         float dt = Time.DeltaTime;
 
@@ -153,7 +148,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
                 continue;
             if (!ChannelMatches(vcam.OutputChannel, ChannelMask))
                 continue;
-            candidates.Add(new CameraCandidate3D(vcam.Priority, vcam.EntityIndex, vcam.Evaluate()));
+            candidates.Add(new CameraCandidate3D(vcam.Priority, vcam.Entity, vcam.Evaluate()));
         }
 
         if (candidates.Count == 0)
@@ -184,6 +179,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
             camera.Fov = state.FieldOfView * (MathF.PI / 180f);
             camera.Near = state.NearClip;
             camera.Far = state.FarClip;
+            camera.Lens = state.Lens;
         }
     }
 

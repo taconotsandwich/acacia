@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Cameras2D;
 
@@ -12,7 +13,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
 {
     private static readonly VirtualCameraRegistry<VirtualCamera2D> Registry = new();
 
-    /// <summary>Higher priority wins. Ties break by lowest entity index.</summary>
+    /// <summary>Higher priority wins. Ties break by the lower entity.</summary>
     public int Priority;
 
     /// <summary>Channel(s) this vcam broadcasts on. A brain considers it when its ChannelMask overlaps.</summary>
@@ -21,40 +22,34 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     /// <summary>Orthographic zoom factor. Larger values zoom in.</summary>
     public float Zoom = 1f;
 
+    // Script fields store colors as RGBA vectors; BackgroundColor reads and writes them as a Color.
+    [SerializeField]
+    private Vector4 _backgroundColor = new(0f, 0f, 0f, 1f);
+
     /// <summary>2D camera background color.</summary>
-    public Vector4 BackgroundColor = new(0f, 0f, 0f, 1f);
-
-    /// <summary>All currently enabled 2D virtual cameras.</summary>
-    public static IReadOnlyList<VirtualCamera2D> All => Registry.All;
-
-    /// <summary>A stable per-entity sort key used to break priority ties.</summary>
-    public ulong EntityIndex
+    public Color BackgroundColor
     {
-        get
-        {
-            if (Entity.Bits == 0)
-                throw new InvalidEntityException(0, "VirtualCamera2D is not attached to an entity.");
-            return Entity.Bits;
-        }
+        get => new(_backgroundColor.X, _backgroundColor.Y, _backgroundColor.Z, _backgroundColor.W);
+        set => _backgroundColor = new Vector4(value.R, value.G, value.B, value.A);
     }
 
-    /// <inheritdoc/>
-    public void OnEnable() => Registry.Register(this);
+    /// <summary>All currently enabled 2D virtual cameras.</summary>
+    internal static IReadOnlyList<VirtualCamera2D> All => Registry.All;
 
-    /// <inheritdoc/>
-    public void OnDisable() => Registry.Deregister(this);
+    void IOnEnable.OnEnable() => Registry.Register(this);
 
-    /// <inheritdoc/>
-    public void OnDestroy() => Registry.Deregister(this);
+    void IOnDisable.OnDisable() => Registry.Deregister(this);
+
+    void IOnDestroy.OnDestroy() => Registry.Deregister(this);
 
     internal static void ResetForPlayExit() => Registry.Reset();
 
     /// <summary>Compute this VCam's current 2D camera state.</summary>
-    public CameraState2D Evaluate()
+    internal CameraState2D Evaluate()
     {
         CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
         RuntimeReferenceGuards.RequirePositive(Zoom, nameof(Zoom));
-        RuntimeReferenceGuards.RequireFiniteUnitColor(BackgroundColor, nameof(BackgroundColor));
+        Color backgroundColor = BackgroundColor;
         EntityGuards.EnsureAlive(Entity);
 
         if (Transform2D is null)
@@ -67,7 +62,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
             Position = Transform2D.WorldPosition,
             Rotation = Transform2D.WorldRotation,
             Zoom = Zoom,
-            BackgroundColor = BackgroundColor,
+            BackgroundColor = backgroundColor,
         };
     }
 

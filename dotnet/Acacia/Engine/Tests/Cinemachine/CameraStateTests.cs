@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Cameras3D;
+using Acacia.Engine.Rendering3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -15,6 +16,7 @@ public class CameraStateTests
             NearClip = 0.1f,
             FarClip = 500f,
             Dutch = 0f,
+            Lens = new CameraLens(24f, 1.5f, 2f, 5, 0f),
         };
 
     private static CameraState3D SampleB() =>
@@ -26,6 +28,7 @@ public class CameraStateTests
             NearClip = 0.3f,
             FarClip = 1500f,
             Dutch = 40f,
+            Lens = new CameraLens(36f, 5.5f, 12f, 9, 30f),
         };
 
     [Fact]
@@ -40,6 +43,7 @@ public class CameraStateTests
         Assert.Equal(a.NearClip, r.NearClip, 5);
         Assert.Equal(a.FarClip, r.FarClip, 5);
         Assert.Equal(a.Dutch, r.Dutch, 5);
+        Assert.Equal(a.Lens, r.Lens);
         AssertQuatClose(a.Rotation, r.Rotation);
     }
 
@@ -55,6 +59,7 @@ public class CameraStateTests
         Assert.Equal(b.NearClip, r.NearClip, 5);
         Assert.Equal(b.FarClip, r.FarClip, 5);
         Assert.Equal(b.Dutch, r.Dutch, 5);
+        Assert.Equal(b.Lens, r.Lens);
         AssertQuatClose(b.Rotation, r.Rotation);
     }
 
@@ -70,6 +75,20 @@ public class CameraStateTests
         Assert.Equal(20f, r.Dutch, 4); // 0 -> 40
         Assert.Equal(0.2f, r.NearClip, 4); // 0.1 -> 0.3
         Assert.Equal(1000f, r.FarClip, 3); // 500 -> 1500
+        Assert.Equal(30f, r.Lens.SensorHeight, 4); // 24 -> 36
+        Assert.Equal(3.5f, r.Lens.Aperture, 4); // 1.5 -> 5.5
+        Assert.Equal(7f, r.Lens.FocusDistance, 4); // 2 -> 12
+        Assert.Equal(15f, r.Lens.BladeRotation, 4); // 0 -> 30
+    }
+
+    [Fact]
+    public void Lerp_LensBladeCount_SwitchesAtHalf()
+    {
+        var a = SampleA();
+        var b = SampleB();
+
+        Assert.Equal(a.Lens.BladeCount, CameraState3D.Lerp(a, b, 0.49f).Lens.BladeCount);
+        Assert.Equal(b.Lens.BladeCount, CameraState3D.Lerp(a, b, 0.5f).Lens.BladeCount);
     }
 
     [Fact]
@@ -111,6 +130,7 @@ public class CameraStateTests
         Assert.True(d.NearClip > 0f);
         Assert.True(d.FarClip > d.NearClip);
         Assert.True(d.FieldOfView > 0f);
+        Assert.Equal(CameraLens.Default, d.Lens);
     }
 
     private static void AssertQuatClose(Quaternion expected, Quaternion actual)

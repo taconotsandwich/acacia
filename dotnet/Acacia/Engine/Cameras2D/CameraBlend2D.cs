@@ -7,7 +7,7 @@ namespace Acacia.Engine.Cameras2D;
 /// A pure, engine-free two-slot blend interpolator driving a single
 /// <see cref="CameraState2D"/> output.
 /// </summary>
-public sealed class CameraBlend2D
+internal sealed class CameraBlend2D
 {
     private readonly CameraBlendCore<CameraState2D> _core = new(
         CameraState2D.Default,

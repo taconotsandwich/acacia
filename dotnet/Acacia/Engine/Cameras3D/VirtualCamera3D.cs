@@ -1,4 +1,5 @@
 using Acacia.Engine.Cameras;
+using Acacia.Engine.Rendering3D;
 
 namespace Acacia.Engine.Cameras3D;
 
@@ -16,8 +17,7 @@ namespace Acacia.Engine.Cameras3D;
 /// Enabled instances register themselves in a process-wide list via
 /// <see cref="IOnEnable"/>/<see cref="IOnDisable"/> so the brain can enumerate
 /// candidates without scanning the world. <see cref="IOnDestroy"/> also deregisters,
-/// so a VCam destroyed while still enabled does not leak a stale entry in
-/// <see cref="All"/>.
+/// so a VCam destroyed while still enabled does not leak a stale registry entry.
 /// </para>
 /// </summary>
 [Icon(EditorIcons.Camera)]
@@ -27,7 +27,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
 
     // -- Identity --
 
-    /// <summary>Higher priority wins. Ties broken by lowest entity index.</summary>
+    /// <summary>Higher priority wins. Ties broken by the lower entity.</summary>
     public int Priority;
 
     /// <summary>Channel(s) this vcam broadcasts on. A brain considers it when its ChannelMask overlaps.</summary>
@@ -47,36 +47,53 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     /// <summary>Roll angle ("Dutch tilt"), in degrees.</summary>
     public float Dutch = 0f;
 
-    /// <summary>
-    /// All currently enabled virtual cameras, in registration order. The brain reads
-    /// this each frame to gather blend candidates. Exposed read-only; membership is
-    /// managed by the lifecycle callbacks.
-    /// </summary>
-    public static IReadOnlyList<VirtualCamera3D> All => Registry.All;
+    // Script fields cannot hold a CameraLens, so Lens reads and writes its parts. The
+    // initializers are CameraLens.Default.
+    [SerializeField]
+    private float _lensSensorHeight = 24f;
+
+    [SerializeField]
+    private float _lensAperture = 2.8f;
+
+    [SerializeField]
+    private float _lensFocusDistance = 10f;
+
+    [SerializeField]
+    private int _lensBladeCount = 5;
+
+    [SerializeField]
+    private float _lensBladeRotation = 0f;
 
     /// <summary>
-    /// A stable per-entity sort key used to break priority ties (lower wins,
-    /// "created earlier"). Derived from the raw entity bits, matching the
-    /// "lower entity index" rule.
+    /// The physical lens the live camera takes from this virtual camera: sensor, aperture,
+    /// focus and aperture blades.
     /// </summary>
-    public ulong EntityIndex
+    public CameraLens Lens
     {
-        get
+        get => new(_lensSensorHeight, _lensAperture, _lensFocusDistance, _lensBladeCount, _lensBladeRotation);
+        set
         {
-            if (Entity.Bits == 0)
-                throw new InvalidEntityException(0, "VirtualCamera3D is not attached to an entity.");
-            return Entity.Bits;
+            value.Validate(nameof(value));
+            _lensSensorHeight = value.SensorHeight;
+            _lensAperture = value.Aperture;
+            _lensFocusDistance = value.FocusDistance;
+            _lensBladeCount = value.BladeCount;
+            _lensBladeRotation = value.BladeRotation;
         }
     }
 
-    /// <inheritdoc/>
-    public void OnEnable() => Registry.Register(this);
+    /// <summary>
+    /// All currently enabled virtual cameras, in registration order. The brain reads
+    /// this each frame to gather blend candidates; the lifecycle callbacks manage
+    /// membership.
+    /// </summary>
+    internal static IReadOnlyList<VirtualCamera3D> All => Registry.All;
 
-    /// <inheritdoc/>
-    public void OnDisable() => Registry.Deregister(this);
+    void IOnEnable.OnEnable() => Registry.Register(this);
 
-    /// <inheritdoc/>
-    public void OnDestroy() => Registry.Deregister(this);
+    void IOnDisable.OnDisable() => Registry.Deregister(this);
+
+    void IOnDestroy.OnDestroy() => Registry.Deregister(this);
 
     internal static void ResetForPlayExit() => Registry.Reset();
 
@@ -84,7 +101,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     /// Compute this VCam's camera state as a passthrough of the entity's world pose
     /// and configured lens, without a Body/Aim/Noise pipeline.
     /// </summary>
-    public CameraState3D Evaluate()
+    internal CameraState3D Evaluate()
     {
         CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
         CinemachineGuards.RequireFieldOfViewDegrees(FieldOfView, nameof(FieldOfView));
@@ -93,6 +110,8 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
         if (FarClip <= NearClip)
             throw new ArgumentOutOfRangeException(nameof(FarClip), FarClip, "FarClip must be greater than NearClip.");
         RuntimeReferenceGuards.RequireFinite(Dutch, nameof(Dutch));
+        CameraLens lens = Lens;
+        lens.Validate(nameof(Lens));
         EntityGuards.EnsureAlive(Entity);
 
         if (Transform3D is null)
@@ -108,6 +127,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
             NearClip = NearClip,
             FarClip = FarClip,
             Dutch = Dutch,
+            Lens = lens,
         };
     }
 
