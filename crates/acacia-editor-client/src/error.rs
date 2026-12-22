@@ -1,7 +1,7 @@
 use std::fmt;
 use std::path::PathBuf;
 
-use acacia_editor_protocol::editor_lock::HostMode;
+use acacia_editor_protocol::editor_lock::OpenEditor;
 
 /// Failure communicating with, validating, or discovering an editor control socket.
 #[derive(Debug)]
@@ -47,16 +47,17 @@ pub enum EditorClientError {
     ConnectionClosed,
     OversizedOrIncompleteResponse,
     InvalidResponseJson(serde_json::Error),
-    WrongHostMode {
-        expected: HostMode,
-        actual: String,
-    },
-    SessionIdMismatch,
     SessionHasNoProject,
     DifferentProjectOpen,
     MissingTargetSelector,
-    NoMatchingSession {
-        mode: HostMode,
+    /// Nothing holds the lock of `project`.
+    NoOpenEditor {
+        project: PathBuf,
+    },
+    /// `editor` has `project` open and names no socket it answers on.
+    EditorNotAnswering {
+        project: PathBuf,
+        editor: OpenEditor,
     },
     EditorLock {
         project: PathBuf,
@@ -110,23 +111,20 @@ impl fmt::Display for EditorClientError {
             Self::ConnectionClosed => write!(f, "editor closed the control connection"),
             Self::OversizedOrIncompleteResponse => write!(f, "Editor response is oversized or incomplete"),
             Self::InvalidResponseJson(source) => write!(f, "invalid response JSON from editor: {source}"),
-            Self::WrongHostMode { expected, actual } => {
-                write!(f, "Expected a {} host; endpoint reports {actual:?}", expected.as_str())
-            }
-            Self::SessionIdMismatch => write!(
-                f,
-                "The selected editor session changed; select its new identity explicitly"
-            ),
             Self::SessionHasNoProject => write!(f, "The selected session has no open project"),
             Self::DifferentProjectOpen => write!(f, "The selected editor session has a different project open"),
             Self::MissingTargetSelector => write!(f, "Select an editor with --project or --socket"),
-            Self::NoMatchingSession { mode } => {
-                let hint = match mode {
-                    HostMode::Live => "Open this project in the editor, or select its --socket explicitly",
-                    HostMode::Headless => "Start one with acacia editor headless --project <path> run session.start",
-                };
-                write!(f, "No matching {} editor session is running. {hint}", mode.as_str())
-            }
+            Self::NoOpenEditor { project } => write!(
+                f,
+                "No editor has project '{}' open. Open it in the editor, or start a session with \
+                 acacia editor headless --project <path> run session.start",
+                project.display()
+            ),
+            Self::EditorNotAnswering { project, editor } => write!(
+                f,
+                "Project '{}' is open in {editor}, which has no control socket to answer on",
+                project.display()
+            ),
             Self::EditorLock { project, source } => {
                 write!(
                     f,

@@ -33,11 +33,10 @@ async fn open(project: &Path) -> (Session<'_>, StdioClient) {
     let started = success(project, &["editor", "headless", "run", "session.start"]);
     let session = Session {
         project,
-        id: started["session"].as_str().unwrap().into(),
         socket: started["socket"].as_str().unwrap().into(),
     };
     let mut server = McpProcess::command();
-    server.args(["--host", "headless", "--project"]).arg(project);
+    server.arg("--project").arg(project);
     let child = server.spawn().unwrap();
     (session, StdioClient::over(McpProcess { child }).await)
 }

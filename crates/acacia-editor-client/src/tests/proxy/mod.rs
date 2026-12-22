@@ -5,7 +5,7 @@
 //! an editor or an MCP session in the way.
 
 use super::*;
-use acacia_editor_protocol::{editor_lock::HostMode, routes::api};
+use acacia_editor_protocol::routes::api;
 
 use serde_json::{json, Value};
 use tokio::net::UnixListener;
@@ -278,20 +278,12 @@ async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
                 assert_eq!(request.api, api::AGENTIC_RUN);
                 let target = request.target.unwrap();
                 assert_eq!(target.session, "first");
-                assert_eq!(target.mode, "live");
                 assert_eq!(target.project.as_ref(), Some(&expected_project));
                 // The operation was submitted but its acknowledgement is lost.
             }
         }
     });
-    let mut client = EditorClient::targeted(
-        socket,
-        Target {
-            mode: HostMode::Live,
-            project: Some(".".into()),
-            session: None,
-        },
-    );
+    let mut client = EditorClient::targeted(socket, Some(".".into()));
     let error = client
         .invoke(api::AGENTIC_RUN, json!({"operation":"fixture.edit"}))
         .await

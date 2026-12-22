@@ -243,7 +243,6 @@ pub fn request(api: &str, arguments: Value) -> Result<crate::EditorHostRequest, 
 #[serde(deny_unknown_fields)]
 pub struct SessionTarget {
     pub session: String,
-    pub mode: String,
     pub project: Option<std::path::PathBuf>,
 }
 

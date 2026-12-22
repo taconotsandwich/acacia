@@ -3,16 +3,11 @@
 use super::*;
 use crate::{DEFAULT_HTTP_ADDRESS, HttpOptions, HttpTransportError, McpOptions, McpServerError, serve};
 use acacia_editor_client::EditorClientError;
-use acacia_editor_protocol::editor_lock::HostMode;
 
 fn options(project: &Path, http: Option<HttpOptions>) -> McpOptions {
     McpOptions {
         socket: None,
-        target: Target {
-            mode: HostMode::Headless,
-            project: Some(project.to_path_buf()),
-            session: None,
-        },
+        project: Some(project.to_path_buf()),
         http,
     }
 }
@@ -23,10 +18,8 @@ fn a_project_no_editor_has_open_is_an_error() {
     let error = serve(options(project.path(), None)).err().unwrap();
     assert!(
         matches!(
-            error,
-            McpServerError::ResolveTarget(EditorClientError::NoMatchingSession {
-                mode: HostMode::Headless
-            })
+            &error,
+            McpServerError::ResolveTarget(EditorClientError::NoOpenEditor { project: named }) if named == project.path()
         ),
         "{error}"
     );

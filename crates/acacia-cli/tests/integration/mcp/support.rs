@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -21,7 +21,16 @@ pub struct EditorSocket {
 }
 
 impl EditorSocket {
+    /// An editor with no project open.
     pub fn start(path: &Path) -> Self {
+        Self::serve(path, None)
+    }
+
+    pub fn start_on_project(path: &Path, project: &Path) -> Self {
+        Self::serve(path, Some(project.to_path_buf()))
+    }
+
+    fn serve(path: &Path, project: Option<PathBuf>) -> Self {
         let listener = UnixListener::bind(path).unwrap();
         let connections = Arc::new(AtomicUsize::new(0));
         let observed = connections.clone();
@@ -41,7 +50,7 @@ impl EditorSocket {
             loop {
                 let (stream, _) = listener.accept().await.unwrap();
                 let connection = observed.fetch_add(1, Ordering::SeqCst) + 1;
-                served.spawn(serve_connection(stream, connection, identity.clone()));
+                served.spawn(serve_connection(stream, connection, identity.clone(), project.clone()));
             }
         });
         Self { task, connections }
@@ -59,7 +68,12 @@ impl Drop for EditorSocket {
 }
 
 /// Answer one connection's requests until its client hangs up.
-async fn serve_connection(stream: tokio::net::UnixStream, connection: usize, identity: String) {
+async fn serve_connection(
+    stream: tokio::net::UnixStream,
+    connection: usize,
+    identity: String,
+    project: Option<PathBuf>,
+) {
     let mut stream = BufReader::new(stream);
     let mut line = String::new();
     loop {
@@ -69,7 +83,7 @@ async fn serve_connection(stream: tokio::net::UnixStream, connection: usize, ide
         }
         let request: Value = serde_json::from_str(&line).unwrap();
         let value = if request["api"] == "agentic.session" {
-            json!({ "mode": "live", "session": identity, "project": null })
+            json!({ "mode": "live", "session": identity, "project": project })
         } else if request["arguments"]["operation"] == "fixture.async" {
             json!({"jobId":"fixture:1","status":"queued","cancellationRequested":false})
         } else if request["api"] == "observe" && request["arguments"]["jobId"] == "fixture:1" {
@@ -113,7 +127,7 @@ impl McpProcess {
     /// [`Self::start_with_token`], with `ACACIA_EDITOR_MCP_HTTP_READ_TOKEN` too.
     pub fn start_with_tokens(socket: &Path, options: &[&str], token: Option<&str>, read_token: Option<&str>) -> Self {
         let mut command = Self::command();
-        command.args(["--host", "live", "--socket"]).arg(socket).args(options);
+        command.arg("--socket").arg(socket).args(options);
         if let Some(token) = token {
             command.env("ACACIA_EDITOR_MCP_HTTP_TOKEN", token);
         }

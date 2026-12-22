@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
-use acacia_editor_mcp::{DEFAULT_HTTP_ADDRESS, HostMode, HttpOptions, McpOptions, Target, TlsFiles};
+use acacia_editor_mcp::{DEFAULT_HTTP_ADDRESS, HttpOptions, McpOptions, TlsFiles};
 use clap::Args;
 
 use crate::error::CliError;
@@ -16,12 +16,9 @@ use crate::error::CliError;
 /// full control and `ACACIA_EDITOR_MCP_HTTP_READ_TOKEN` grants reading only.
 #[derive(Debug, Args)]
 pub struct McpArgs {
-    /// Kind of editor to reach: live or headless.
-    #[arg(long, value_name = "MODE", value_parser = parse_host_mode)]
-    host: HostMode,
-
-    /// Project whose open editor to reach. When neither this nor --socket is
-    /// given, ACACIA_EDITOR_MCP_PROJECT and ACACIA_EDITOR_MCP_SOCKET are used.
+    /// Project whose open editor to reach, windowed or headless. When neither
+    /// this nor --socket is given, ACACIA_EDITOR_MCP_PROJECT and
+    /// ACACIA_EDITOR_MCP_SOCKET are used.
     #[arg(long, value_name = "PATH")]
     project: Option<PathBuf>,
 
@@ -29,10 +26,6 @@ pub struct McpArgs {
     /// have that project open.
     #[arg(long, value_name = "PATH")]
     socket: Option<PathBuf>,
-
-    /// Editor session to reach when the project has more than one.
-    #[arg(long, value_name = "ID")]
-    session: Option<String>,
 
     /// Serve streamable HTTP instead of stdio, on loopback port 8422 when no
     /// address is given. ACACIA_EDITOR_MCP_HTTP does the same.
@@ -50,14 +43,6 @@ pub struct McpArgs {
     /// Serve other machines without TLS, which sends the bearer token in the clear.
     #[arg(long)]
     allow_plain_http: bool,
-}
-
-fn parse_host_mode(value: &str) -> Result<HostMode, String> {
-    match value {
-        "live" => Ok(HostMode::Live),
-        "headless" => Ok(HostMode::Headless),
-        _ => Err(format!("unknown host '{value}'; expected live or headless")),
-    }
 }
 
 /// What the environment asks this command to serve.
@@ -136,11 +121,7 @@ fn server_options(args: McpArgs, environment: McpEnvironment) -> Result<McpOptio
     }
     Ok(McpOptions {
         socket,
-        target: Target {
-            mode: args.host,
-            project,
-            session: args.session,
-        },
+        project,
         http: address.map(|address| HttpOptions {
             address,
             tls,

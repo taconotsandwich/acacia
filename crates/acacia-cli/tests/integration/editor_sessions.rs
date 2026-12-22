@@ -2,8 +2,11 @@ use acacia_file_lock::{FileLock, TryLockError};
 use serde_json::{Value, json};
 use std::{
     fs,
+    io::{BufRead, BufReader, Write},
+    os::unix::net::UnixListener,
     path::Path,
     process::{Command, Output, Stdio},
+    sync::{Arc, Mutex},
     time::Duration,
 };
 use wait_timeout::ChildExt;
@@ -89,15 +92,11 @@ fn open_editor(project: &Path) -> Option<Value> {
 
 struct Session<'a> {
     project: &'a Path,
-    id: String,
     socket: String,
 }
 impl Drop for Session<'_> {
     fn drop(&mut self) {
-        let _ = run(
-            self.project,
-            &["editor", "headless", "--session", &self.id, "run", "session.stop"],
-        );
+        let _ = run(self.project, &["editor", "headless", "run", "session.stop"]);
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while Path::new(&self.socket).exists() && std::time::Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(25));
@@ -118,7 +117,6 @@ fn a_persistent_headless_session_keeps_its_edits_and_the_project_to_itself() {
     let started = success(project, &["editor", "headless", "run", "session.start"]);
     let session = Session {
         project,
-        id: started["session"].as_str().unwrap().into(),
         socket: started["socket"].as_str().unwrap().into(),
     };
     assert_eq!(started["mode"], "headless");
@@ -128,21 +126,15 @@ fn a_persistent_headless_session_keeps_its_edits_and_the_project_to_itself() {
         Some(json!({
             "pid": pid,
             "mode": "headless",
-            "endpoint": { "session": session.id, "socket": session.socket },
+            "endpoint": { "session": started["session"], "socket": session.socket },
         }))
     );
     let create = "Acacia.Editor.World.WorldNodes.CreateNode";
     let snapshot = "Acacia.Editor.Headless.Snapshot";
     let new_world = "Acacia.Editor.World.WorldDocument.New";
     let batch = json!([{"operation":new_world},{"operation":create,"args":{"options":{"name":"Kept in session","dimension":"general"}}}]).to_string();
-    success(
-        project,
-        &["editor", "headless", "--session", &session.id, "run", "--batch", &batch],
-    );
-    let state = success(
-        project,
-        &["editor", "headless", "--session", &session.id, "run", snapshot],
-    );
+    success(project, &["editor", "headless", "run", "--batch", &batch]);
+    let state = success(project, &["editor", "headless", "run", snapshot]);
     assert!(
         state["result"]["value"]["nodes"]
             .as_array()
@@ -150,21 +142,20 @@ fn a_persistent_headless_session_keeps_its_edits_and_the_project_to_itself() {
             .iter()
             .any(|node| node["name"] == "Kept in session")
     );
-    for second in [
-        vec!["editor", "headless", "run", snapshot],
-        vec!["editor", "headless", "run", "session.start"],
+    let second = run(project, &["editor", "headless", "run", "session.start"]);
+    assert!(!second.status.success());
+    let stderr = String::from_utf8(second.stderr).unwrap();
+    assert!(
+        stderr.contains(&format!("already open in the headless editor with process id {pid}")),
+        "{stderr}"
+    );
+    for live in [
+        vec!["editor", "live", "run", "session.status"],
+        vec!["editor", "live", "--socket", &session.socket, "run", "session.status"],
     ] {
-        let refused = run(project, &second);
-        assert!(!refused.status.success(), "{second:?}");
-        let stderr = String::from_utf8(refused.stderr).unwrap();
-        assert!(
-            stderr.contains(&format!("already open in the headless editor with process id {pid}")),
-            "{second:?}: {stderr}"
-        );
+        let status = success(project, &live);
+        assert_eq!(status["result"]["value"]["session"], started["session"], "{live:?}");
     }
-    let wrong_mode = run(project, &["editor", "live", "--socket", &session.socket, "list"]);
-    assert!(!wrong_mode.status.success());
-    assert!(String::from_utf8_lossy(&wrong_mode.stderr).contains("Expected a live host"));
     let occupied = run(
         project,
         &[
@@ -177,52 +168,20 @@ fn a_persistent_headless_session_keeps_its_edits_and_the_project_to_itself() {
         ],
     );
     assert!(!occupied.status.success());
-    let schema = success(
-        project,
-        &[
-            "editor",
-            "headless",
-            "--session",
-            &session.id,
-            "list",
-            create,
-            "--schema",
-        ],
-    );
+    let schema = success(project, &["editor", "headless", "list", create, "--schema"]);
     assert_eq!(schema["tools"][0]["inputSchema"]["type"], "object");
     let events = success(
         project,
-        &[
-            "editor",
-            "headless",
-            "--session",
-            &session.id,
-            "stream",
-            "operation.completed",
-            "--once",
-        ],
+        &["editor", "headless", "stream", "operation.completed", "--once"],
     );
     assert!(!events["events"].as_array().unwrap().is_empty());
-    let detached = success(
-        project,
-        &[
-            "editor",
-            "headless",
-            "--session",
-            &session.id,
-            "run",
-            snapshot,
-            "--detach",
-        ],
-    );
+    let detached = success(project, &["editor", "headless", "run", snapshot, "--detach"]);
     let id = detached["jobId"].as_str().unwrap();
     let observed = success(
         project,
         &[
             "editor",
             "headless",
-            "--session",
-            &session.id,
             "stream",
             "job.completed",
             "--job-id",
@@ -233,7 +192,12 @@ fn a_persistent_headless_session_keeps_its_edits_and_the_project_to_itself() {
     assert_eq!(observed["job"]["status"], "succeeded");
     assert!(observed["job"]["result"]["value"]["nodes"].is_array());
     let found = success(project, &["editor", "headless", "run", snapshot, "--detach"]);
-    assert!(found["jobId"].as_str().unwrap().starts_with(&session.id));
+    assert!(
+        found["jobId"]
+            .as_str()
+            .unwrap()
+            .starts_with(started["session"].as_str().unwrap())
+    );
     let socket = session.socket.clone();
     drop(session);
     assert!(!Path::new(&socket).exists());
@@ -249,17 +213,22 @@ fn a_persistent_headless_session_keeps_its_edits_and_the_project_to_itself() {
     assert_eq!(open_editor(project), None);
 }
 
-/// The test stands in for the windowed editor by holding the project's lock
+/// Stand in for the windowed editor that has `project` open, by holding its lock
 /// beside the record such an editor writes.
+fn windowed_editor(project: &Path, endpoint: Value) -> (FileLock, Value) {
+    fs::create_dir_all(project.join(EDITOR_DIR)).unwrap();
+    let window = FileLock::try_lock(fs::File::create(project.join(EDITOR_LOCK)).unwrap()).unwrap();
+    let record = json!({ "pid": 4242, "mode": "live", "endpoint": endpoint });
+    fs::write(project.join(EDITOR_RECORD), record.to_string()).unwrap();
+    (window, record)
+}
+
 #[test]
 fn headless_hosts_refuse_a_project_that_a_windowed_editor_has_open() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
     project_fixture(project);
-    fs::create_dir_all(project.join(EDITOR_DIR)).unwrap();
-    let window = FileLock::try_lock(fs::File::create(project.join(EDITOR_LOCK)).unwrap()).unwrap();
-    let record = json!({ "pid": 4242, "mode": "live", "endpoint": null });
-    fs::write(project.join(EDITOR_RECORD), record.to_string()).unwrap();
+    let (window, record) = windowed_editor(project, Value::Null);
     let named = "already open in the windowed editor with process id 4242";
     let snapshot = "Acacia.Editor.Headless.Snapshot";
     let host_socket = project.join("host.sock").display().to_string();
@@ -289,6 +258,53 @@ fn headless_hosts_refuse_a_project_that_a_windowed_editor_has_open() {
 }
 
 #[test]
+fn commands_reach_a_windowed_editor_from_its_project_and_never_stop_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path();
+    project_fixture(project);
+    let socket = project.join("window.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let registration = json!({ "session": "window", "mode": "live", "project": project });
+    let received = Arc::new(Mutex::new(Vec::new()));
+    let requests = received.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = BufReader::new(stream.unwrap());
+            let mut line = String::new();
+            while stream.read_line(&mut line).unwrap() > 0 {
+                let request: Value = serde_json::from_str(&line).unwrap();
+                line.clear();
+                let api = request["api"].as_str().unwrap().to_owned();
+                let value = if api == "agentic.session" {
+                    registration.clone()
+                } else {
+                    json!({ "jobId": "window:1", "status": "succeeded", "cancellationRequested": false })
+                };
+                requests.lock().unwrap().push(api);
+                let reply = json!({ "value": value, "error": null, "message": "", "refreshHints": [] });
+                writeln!(stream.get_mut(), "{reply}").unwrap();
+            }
+        }
+    });
+    let (_window, _) = windowed_editor(project, json!({ "session": "window", "socket": socket }));
+
+    let status = ["run", "session.status"];
+    for command in [
+        [&["editor", "live"], &status[..]].concat(),
+        [&["editor", "headless"], &status[..]].concat(),
+        [&["editor", "headless"], &status[..], &["--detach"]].concat(),
+    ] {
+        assert_eq!(success(project, &command)["jobId"], "window:1", "{command:?}");
+    }
+    let refused = run(project, &["editor", "headless", "run", "session.stop"]);
+    assert!(!refused.status.success());
+    let stderr = String::from_utf8(refused.stderr).unwrap();
+    assert!(stderr.contains("session.stop stops a headless session"), "{stderr}");
+    let received = received.lock().unwrap();
+    assert!(!received.iter().any(|api| api == "agentic.stop"), "{received:?}");
+}
+
+#[test]
 fn killing_a_session_frees_its_project_whatever_its_record_says() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
@@ -310,13 +326,14 @@ fn killing_a_session_frees_its_project_whatever_its_record_says() {
     let left_behind: Value = serde_json::from_slice(&fs::read(project.join(EDITOR_RECORD)).unwrap()).unwrap();
     assert_eq!(left_behind["pid"], started["pid"]);
     let live = run(project, &["editor", "live", "list"]);
-    assert!(String::from_utf8_lossy(&live.stderr).contains("No matching live editor session"));
+    assert!(!live.status.success());
+    let stderr = String::from_utf8_lossy(&live.stderr);
+    assert!(stderr.contains("No editor has project"), "{stderr}");
 
     let again = success(project, &["editor", "headless", "run", "session.start"]);
     assert_eq!(open_editor(project).unwrap()["pid"], again["pid"]);
     drop(Session {
         project,
-        id: again["session"].as_str().unwrap().into(),
         socket: again["socket"].as_str().unwrap().into(),
     });
     assert_eq!(open_editor(project), None);
@@ -355,21 +372,6 @@ fn a_detached_run_starts_a_session_that_stops_itself_when_idle() {
     );
     let second: Value = serde_json::from_slice(&second.stdout).unwrap();
     assert!(second["jobId"].as_str().unwrap().starts_with(session));
-
-    // Naming a session is asking for that one, so missing is an error.
-    let missing = run(
-        project,
-        &[
-            "editor",
-            "headless",
-            "--session",
-            "00000000-0000-0000-0000-000000000000",
-            "run",
-            snapshot,
-            "--detach",
-        ],
-    );
-    assert!(!missing.status.success());
 
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     while open_editor(project).is_some() {
@@ -424,11 +426,10 @@ fn a_world_is_authored_end_to_end_without_a_window() {
     let started = success(project, &["editor", "headless", "run", "session.start"]);
     let session = Session {
         project,
-        id: started["session"].as_str().unwrap().into(),
         socket: started["socket"].as_str().unwrap().into(),
     };
     let on_session = |arguments: &[&str]| {
-        let mut all = vec!["editor", "headless", "--session", &session.id];
+        let mut all = vec!["editor", "headless"];
         all.extend_from_slice(arguments);
         run(project, &all)
     };
@@ -698,7 +699,6 @@ fn persistent_session_log_is_named_after_host_pid_and_captures_warnings_and_cons
     let host_pid = started["pid"].as_u64().expect("session.start reports host pid");
     let session = Session {
         project,
-        id: started["session"].as_str().unwrap().into(),
         socket: started["socket"].as_str().unwrap().into(),
     };
 
@@ -725,14 +725,7 @@ fn persistent_session_log_is_named_after_host_pid_and_captures_warnings_and_cons
     fs::write(project.join(".acacia/editor/jobs"), b"blocker").unwrap();
     let snapshot = success(
         project,
-        &[
-            "editor",
-            "headless",
-            "--session",
-            &session.id,
-            "run",
-            "Acacia.Editor.Headless.Snapshot",
-        ],
+        &["editor", "headless", "run", "Acacia.Editor.Headless.Snapshot"],
     );
     assert_eq!(snapshot["status"], "succeeded", "{snapshot}");
 
@@ -741,8 +734,6 @@ fn persistent_session_log_is_named_after_host_pid_and_captures_warnings_and_cons
         &[
             "editor",
             "headless",
-            "--session",
-            &session.id,
             "run",
             "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
         ],

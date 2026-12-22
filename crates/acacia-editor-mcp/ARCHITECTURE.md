@@ -2,14 +2,14 @@
 
 A Model Context Protocol server that lets an agent drive a running editor
 or a headless authoring session. It forwards each tool call to the
-control socket of the one host it targets. `acacia mcp` serves it.
+control socket of the one editor it targets. `acacia mcp` serves it.
 
 Package: `acacia-agent`. Zone: tooling.
 
 ## Responsibilities
 
-- `serve` resolves the one target host its `McpOptions` name through
-  `resolve_target`, then serves it.
+- `serve` finds the one editor its `McpOptions` name, by its socket or by
+  the project it has open, through `resolve_target`, then serves it.
 - Serves the tools `list`, `run` and `observe` defined by
   `agentic::editor_tool_definitions`, each mapped to the host call of
   the same name.
@@ -24,7 +24,7 @@ Package: `acacia-agent`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root | `McpOptions`, `serve`: the runtime, target resolution, and the stdio transport; re-exports `HostMode` and `Target` of `acacia-editor-client`, which the options hold |
+| crate root | `McpOptions`, `serve`: the runtime, target resolution, and the stdio transport |
 | `error` | `McpServerError` |
 | `server` | `EditorMcpServer`, the `rmcp` handler, and `REQUEST_TIMEOUT` |
 | `tools` | `tool_list`, `build_request`, `ToolRequestError`, `call_tool` and image extraction |

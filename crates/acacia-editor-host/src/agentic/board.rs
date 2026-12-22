@@ -295,7 +295,7 @@ impl Board {
     }
 
     pub(super) fn validate_target(&self, project: Option<&Path>, target: &SessionTarget) -> Result<(), String> {
-        if target.session != self.events().id() || target.mode != self.mode() {
+        if target.session != self.events().id() {
             return Err("The selected editor session changed; reconnect explicitly".into());
         }
         if let Some(expected) = &target.project {

@@ -1,28 +1,17 @@
 use crate::{EditorClient, EditorClientError};
 use acacia_editor_protocol::agentic::SessionRegistration;
-use acacia_editor_protocol::editor_lock::{find_editor, HostMode};
+use acacia_editor_protocol::editor_lock::find_editor;
 use std::path::{Path, PathBuf};
 
+/// What a targeted client expects of the editor behind its socket.
 #[derive(Clone, Debug)]
-pub struct Target {
-    pub mode: HostMode,
-    pub project: Option<PathBuf>,
-    pub session: Option<String>,
+pub(crate) struct Target {
+    /// The project the editor must have open; without one, any editor will do.
+    pub(crate) project: Option<PathBuf>,
 }
 
 impl Target {
     pub(crate) fn validate(&self, record: &SessionRegistration) -> Result<(), EditorClientError> {
-        if record.mode != self.mode.as_str() {
-            return Err(EditorClientError::WrongHostMode {
-                expected: self.mode,
-                actual: record.mode.clone(),
-            });
-        }
-        if let Some(expected) = &self.session {
-            if record.session != *expected {
-                return Err(EditorClientError::SessionIdMismatch);
-            }
-        }
         if let Some(project) = &self.project {
             let actual = record
                 .project
@@ -44,34 +33,22 @@ fn canonical(path: &Path) -> Result<PathBuf, EditorClientError> {
         })
 }
 
-/// The editor `target` names: the one that answers on `socket`, or else the one
-/// that has the project open. The editor's own answer is checked against
-/// `target` before each targeted request.
-pub fn resolve_target(socket: Option<PathBuf>, target: Target) -> Result<EditorClient, EditorClientError> {
+/// The editor that answers on `socket`, or else the one that has `project`
+/// open, windowed or headless. With both, the editor behind the socket must
+/// have that project open, which its own answer tells before each request.
+pub fn resolve_target(socket: Option<PathBuf>, project: Option<PathBuf>) -> Result<EditorClient, EditorClientError> {
     if let Some(socket) = socket {
-        return Ok(EditorClient::targeted(socket, target));
+        return Ok(EditorClient::targeted(socket, project));
     }
-    let project = target
-        .project
-        .as_ref()
-        .ok_or(EditorClientError::MissingTargetSelector)?;
-    let open = find_editor(project).map_err(|source| EditorClientError::EditorLock {
-        project: project.clone(),
-        source,
-    })?;
-    let endpoint = open
-        .and_then(|editor| editor.record)
-        .filter(|record| record.mode == target.mode)
-        .and_then(|record| record.endpoint)
-        .filter(|endpoint| {
-            target
-                .session
-                .as_ref()
-                .is_none_or(|session| *session == endpoint.session)
-        });
-    match endpoint {
-        Some(endpoint) => Ok(EditorClient::targeted(endpoint.socket, target)),
-        None => Err(EditorClientError::NoMatchingSession { mode: target.mode }),
+    let project = project.ok_or(EditorClientError::MissingTargetSelector)?;
+    let editor = match find_editor(&project) {
+        Ok(Some(editor)) => editor,
+        Ok(None) => return Err(EditorClientError::NoOpenEditor { project }),
+        Err(source) => return Err(EditorClientError::EditorLock { project, source }),
+    };
+    match editor.record.as_ref().and_then(|record| record.endpoint.as_ref()) {
+        Some(endpoint) => Ok(EditorClient::targeted(endpoint.socket.clone(), Some(project))),
+        None => Err(EditorClientError::EditorNotAnswering { project, editor }),
     }
 }
 

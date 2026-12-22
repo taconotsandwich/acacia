@@ -196,12 +196,8 @@ fn socket_edits_share_unsaved_live_state_and_keep_headless_state_separate() {
     let mut request = acacia_editor_protocol::agentic::request("run", json!({"operation":routes::api::WORLD_WORLD_NODES_CREATE_NODE,"args":{"options":{"name":"Remote unsaved","dimension":"general"}}})).unwrap();
     request.target = Some(SessionTarget {
         session: identity["session"].as_str().unwrap().into(),
-        mode: "headless".into(),
         project: None,
     });
-    assert!(!exchange(&mut stream, request.clone()).is_success());
-    assert_eq!(live_handle.read().snapshot.nodes.len(), before);
-    request.target.as_mut().unwrap().mode = "live".into();
     let submitted = exchange(&mut stream, request.clone());
     assert!(submitted.is_success());
     let id = serde_json::to_value(submitted.value).unwrap()["jobId"].clone();

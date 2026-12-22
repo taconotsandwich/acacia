@@ -2,7 +2,7 @@
 //! Acacia editor or a headless authoring session.
 //!
 //! It serves MCP through the Rust SDK (`rmcp`) and forwards each tool call to
-//! the control socket of the one host it was told to target. So against a live
+//! the control socket of the one editor it was told to reach. So against a live
 //! editor, tool calls land on the same `EditorSession` the window renders --
 //! edits repaint the window, a rendered frame is the on-screen pixels, and play
 //! drives the visible simulation.
@@ -24,8 +24,6 @@ use std::path::PathBuf;
 use acacia_editor_client::{EditorClient, resolve_target};
 use rmcp::ServiceExt;
 
-pub use acacia_editor_client::Target;
-pub use acacia_editor_protocol::editor_lock::HostMode;
 pub use error::McpServerError;
 pub use http::{DEFAULT_HTTP_ADDRESS, HttpOptions, HttpTransportError, TlsFiles};
 
@@ -33,10 +31,10 @@ use server::EditorMcpServer;
 
 /// What one server serves, and how it is reached.
 pub struct McpOptions {
-    /// The socket to use outright; without one the target's project finds it.
+    /// The socket to use outright; without one, `project` finds the editor.
     pub socket: Option<PathBuf>,
-    /// The host every tool call must reach.
-    pub target: Target,
+    /// The project that the editor of every tool call must have open.
+    pub project: Option<PathBuf>,
     /// Selects the streamable HTTP transport; `None` keeps stdio.
     pub http: Option<HttpOptions>,
 }
@@ -61,7 +59,7 @@ pub fn serve(options: McpOptions) -> Result<(), McpServerError> {
 async fn run(options: McpOptions) -> Result<(), McpServerError> {
     let started = std::time::Instant::now();
     tracing::info!(target: "acacia::mcp", "mcp startup resolving target");
-    let client = resolve_target(options.socket, options.target).map_err(McpServerError::ResolveTarget)?;
+    let client = resolve_target(options.socket, options.project).map_err(McpServerError::ResolveTarget)?;
     tracing::info!(
         target: "acacia::mcp",
         elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,

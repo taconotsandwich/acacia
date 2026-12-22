@@ -1,4 +1,4 @@
-//! What the command line and the environment select: which host, and whether
+//! What the command line and the environment select: which editor, and whether
 //! the streamable HTTP transport is served and where it binds.
 
 use super::*;
@@ -23,35 +23,22 @@ fn options(list: &[&str], environment: &[(&str, &str)]) -> Result<McpOptions, St
     server_options(mcp.args, environment).map_err(|error| error.to_string())
 }
 
-/// [`options`] for a live host on a socket.
-fn live(list: &[&str], environment: &[(&str, &str)]) -> Result<McpOptions, String> {
-    options(&[&["--host=live", "--socket=/host.sock"], list].concat(), environment)
+/// [`options`] for the editor on a socket.
+fn on_socket(list: &[&str], environment: &[(&str, &str)]) -> Result<McpOptions, String> {
+    options(&[&["--socket=/editor.sock"], list].concat(), environment)
 }
 
-/// Where [`live`] has the HTTP transport bind, if it selects it.
+/// Where [`on_socket`] has the HTTP transport bind, if it selects it.
 fn http_address(list: &[&str], environment: &[(&str, &str)]) -> Option<SocketAddr> {
-    live(list, environment).unwrap().http.map(|http| http.address)
+    on_socket(list, environment).unwrap().http.map(|http| http.address)
 }
 
 #[test]
-fn host_mode_and_target_are_explicit() {
-    let error = options(&["--socket=/host.sock"], &[]).err().unwrap();
-    assert!(error.contains("--host"), "{error}");
-    let error = options(&["--host", "headless"], &[]).err().unwrap();
+fn the_editor_is_named_by_its_project_alone_and_never_guessed() {
+    let error = options(&[], &[]).err().unwrap();
     assert!(error.contains("--project") && error.contains("--socket"), "{error}");
-    let options = options(
-        &[
-            "--host=headless",
-            "--project=./game",
-            "--session=known",
-            "--http=127.0.0.1:0",
-        ],
-        &[],
-    )
-    .unwrap();
-    assert_eq!(options.target.mode, HostMode::Headless);
-    assert_eq!(options.target.project, Some(PathBuf::from("./game")));
-    assert_eq!(options.target.session.as_deref(), Some("known"));
+    let options = options(&["--project=./game", "--http=127.0.0.1:0"], &[]).unwrap();
+    assert_eq!(options.project, Some(PathBuf::from("./game")));
     assert_eq!(options.http.unwrap().address.port(), 0);
     assert!(options.socket.is_none());
 }
@@ -98,7 +85,7 @@ fn an_explicit_http_address_is_honored() {
 
 #[test]
 fn tls_and_plain_http_reach_the_transport_only_when_asked_for() {
-    let http = |list: &[&str]| live(list, &[]).unwrap().http.unwrap();
+    let http = |list: &[&str]| on_socket(list, &[]).unwrap().http.unwrap();
     let tls = http(&["--http", "--tls-cert=/cert.pem", "--tls-key=/key.pem"]);
     assert_eq!(
         tls.tls,
@@ -120,7 +107,7 @@ fn tls_needs_both_its_files_and_the_http_transport() {
         &["--http", "--tls-key=/key.pem"],
         &["--tls-cert=/cert.pem", "--tls-key=/key.pem"],
     ] {
-        let error = live(list, &[]).err().unwrap();
+        let error = on_socket(list, &[]).err().unwrap();
         assert!(error.contains("--tls-"), "{error}");
     }
 }
@@ -129,7 +116,7 @@ fn tls_needs_both_its_files_and_the_http_transport() {
 /// would show them in a process listing.
 #[test]
 fn the_tokens_come_from_the_environment() {
-    let http = live(
+    let http = on_socket(
         &["--http"],
         &[
             (McpEnvironment::HTTP_TOKEN, "full"),
@@ -142,59 +129,55 @@ fn the_tokens_come_from_the_environment() {
     assert_eq!(http.token.as_deref(), Some("full"));
     assert_eq!(http.read_only_token.as_deref(), Some("read"));
 
-    let http = live(&["--http"], &[]).unwrap().http.unwrap();
+    let http = on_socket(&["--http"], &[]).unwrap().http.unwrap();
     assert_eq!(http.token, None);
     assert_eq!(http.read_only_token, None);
 }
 
 #[test]
 fn the_socket_comes_from_the_flag_then_the_environment() {
-    let separate = options(&["--host", "live", "--socket", "/one.sock"], &[]).unwrap();
+    let separate = options(&["--socket", "/one.sock"], &[]).unwrap();
     assert_eq!(separate.socket, Some(PathBuf::from("/one.sock")));
-    let joined = options(&["--host=live", "--socket=/two.sock"], &[]).unwrap();
+    let joined = options(&["--socket=/two.sock"], &[]).unwrap();
     assert_eq!(joined.socket, Some(PathBuf::from("/two.sock")));
     let environment = options(
-        &["--host", "live"],
+        &[],
         &[(McpEnvironment::SOCKET, "/three.sock"), (McpEnvironment::HTTP, "")],
     )
     .unwrap();
     assert_eq!(environment.socket, Some(PathBuf::from("/three.sock")));
     assert_eq!(environment.http.unwrap().address, DEFAULT_HTTP_ADDRESS);
-    let both = options(
-        &["--host=live", "--socket=/flag.sock"],
-        &[(McpEnvironment::SOCKET, "/env.sock")],
-    )
-    .unwrap();
+    let both = options(&["--socket=/flag.sock"], &[(McpEnvironment::SOCKET, "/env.sock")]).unwrap();
     assert_eq!(both.socket, Some(PathBuf::from("/flag.sock")));
 }
 
 #[test]
 fn the_project_comes_from_the_flag_then_the_environment() {
-    let separate = options(&["--host", "live", "--project", "/one"], &[]).unwrap();
-    assert_eq!(separate.target.project, Some(PathBuf::from("/one")));
-    let joined = options(&["--host=live", "--project=/two"], &[]).unwrap();
-    assert_eq!(joined.target.project, Some(PathBuf::from("/two")));
-    let environment = options(&["--host=live"], &[(McpEnvironment::PROJECT, "/three")]).unwrap();
-    assert_eq!(environment.target.project, Some(PathBuf::from("/three")));
+    let separate = options(&["--project", "/one"], &[]).unwrap();
+    assert_eq!(separate.project, Some(PathBuf::from("/one")));
+    let joined = options(&["--project=/two"], &[]).unwrap();
+    assert_eq!(joined.project, Some(PathBuf::from("/two")));
+    let environment = options(&[], &[(McpEnvironment::PROJECT, "/three")]).unwrap();
+    assert_eq!(environment.project, Some(PathBuf::from("/three")));
 }
 
-/// A project and a socket together pin a session to the project it must have
+/// A project and a socket together pin an editor to the project it must have
 /// open, but the environment's choice never mixes with the command line's.
 #[test]
 fn the_command_line_replaces_the_environments_whole_target() {
-    let pinned = options(&["--host=live", "--project=/game", "--socket=/flag.sock"], &[]).unwrap();
-    assert_eq!(pinned.target.project, Some(PathBuf::from("/game")));
+    let pinned = options(&["--project=/game", "--socket=/flag.sock"], &[]).unwrap();
+    assert_eq!(pinned.project, Some(PathBuf::from("/game")));
     assert_eq!(pinned.socket, Some(PathBuf::from("/flag.sock")));
 
     let environment = [
         (McpEnvironment::PROJECT, "/env-project"),
         (McpEnvironment::SOCKET, "/env.sock"),
     ];
-    let socket_flag = options(&["--host=live", "--socket=/flag.sock"], &environment).unwrap();
+    let socket_flag = options(&["--socket=/flag.sock"], &environment).unwrap();
     assert_eq!(socket_flag.socket, Some(PathBuf::from("/flag.sock")));
-    assert_eq!(socket_flag.target.project, None);
-    let project_flag = options(&["--host=live", "--project=/flag"], &environment).unwrap();
-    assert_eq!(project_flag.target.project, Some(PathBuf::from("/flag")));
+    assert_eq!(socket_flag.project, None);
+    let project_flag = options(&["--project=/flag"], &environment).unwrap();
+    assert_eq!(project_flag.project, Some(PathBuf::from("/flag")));
     assert_eq!(project_flag.socket, None);
 }
 
@@ -206,16 +189,14 @@ fn a_bad_address_or_unknown_argument_is_refused() {
         (&["--htp"], "--htp"),
         (&["--allow-plain-http=yes"], "--allow-plain-http"),
     ] {
-        let error = live(list, &[]).err().unwrap();
+        let error = on_socket(list, &[]).err().unwrap();
         assert!(error.contains(named), "{error}");
     }
-    let error = live(&[], &[(McpEnvironment::HTTP, "nope")]).err().unwrap();
+    let error = on_socket(&[], &[(McpEnvironment::HTTP, "nope")]).err().unwrap();
     assert!(
         error.contains(McpEnvironment::HTTP) && error.contains("nope"),
         "{error}"
     );
-    assert!(options(&["--host=live", "--socket"], &[]).is_err());
-    assert!(options(&["--host=live", "--project"], &[]).is_err());
-    let error = options(&["--host=wrong", "--socket=x"], &[]).err().unwrap();
-    assert!(error.contains("expected live or headless"), "{error}");
+    assert!(options(&["--socket"], &[]).is_err());
+    assert!(options(&["--project"], &[]).is_err());
 }

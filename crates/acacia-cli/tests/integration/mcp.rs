@@ -4,6 +4,7 @@
 mod http_access;
 pub mod support;
 
+use acacia_editor_protocol::editor_lock::{EditorEndpoint, EditorPresence, HostMode, record_path};
 use acacia_editor_protocol::routes::api;
 use rmcp::model::{CallToolRequestParams, ClientConfig, ProtocolVersion};
 use rmcp::transport::StreamableHttpClientTransport;
@@ -52,6 +53,49 @@ async fn a_new_mcp_connection_observes_retained_job_results_images_and_failures(
     client.shutdown().await;
 }
 
+/// The lock says whether an editor is open: the record a killed one leaves
+/// behind names a socket nobody should be sent to.
+#[tokio::test]
+async fn the_open_editor_is_reached_from_its_project_alone() {
+    for mode in [HostMode::Live, HostMode::Headless] {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path();
+        let start = || {
+            let mut command = McpProcess::command();
+            command.arg("--project").arg(project);
+            McpProcess {
+                child: command.spawn().unwrap(),
+            }
+        };
+        let socket = project.join("editor.sock");
+        let _editor = EditorSocket::start_on_project(&socket, project);
+        let presence = EditorPresence::open(project, mode).unwrap();
+        presence
+            .answer_on(Some(EditorEndpoint {
+                session: "open".into(),
+                socket,
+            }))
+            .unwrap();
+        let mut client = StdioClient::over(start()).await;
+        let listed = client
+            .request("tools/call", json!({"name": "list", "arguments": {}}))
+            .await;
+        assert_eq!(tool_value(&listed["result"])["request"]["api"], api::AGENTIC_LIST);
+        client.shutdown().await;
+
+        let record = std::fs::read(record_path(project)).unwrap();
+        drop(presence);
+        std::fs::write(record_path(project), record).unwrap();
+        let refused = timeout(DEADLINE, start().child.wait_with_output())
+            .await
+            .expect("MCP process waits for an editor that is gone")
+            .unwrap();
+        assert!(!refused.status.success());
+        let stderr = String::from_utf8(refused.stderr).unwrap();
+        assert!(stderr.contains("No editor has project"), "{stderr}");
+    }
+}
+
 #[tokio::test]
 async fn a_job_that_did_not_succeed_is_an_error_however_it_ended() {
     let dir = tempfile::tempdir().unwrap();
@@ -95,7 +139,6 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
         value["request"]["arguments"],
         json!({"operation":api::WORLD_SELECTION_SET,"args":arguments})
     );
-    assert_eq!(value["request"]["target"]["mode"], "live");
     assert!(
         value["request"]["target"]["session"]
             .as_str()
@@ -358,7 +401,7 @@ async fn rust_log_writes_to_stderr_without_corrupting_mcp_stdio() {
     let _editor = EditorSocket::start(&path);
 
     let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_acacia"))
-        .args(["mcp", "--host", "live", "--socket"])
+        .args(["mcp", "--socket"])
         .arg(&path)
         .env("RUST_LOG", "info")
         .stdin(std::process::Stdio::piped())
