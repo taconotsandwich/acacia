@@ -196,3 +196,120 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert!(by_id("html-gone").is_none());
     assert!(by_id("html-gone-child").is_none());
 }
+
+/// Two bound labels: `held` keeps its size whatever it says, and `wide` is as
+/// wide as its text.
+const BOUND_LABELS: &str = r#"<!DOCTYPE html><html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#held { width: 80px; height: 20px; overflow: auto; }
+#wide { width: max-content; height: 20px; }
+</style></head><body>
+<div id="held" acacia-bind-text="held">0:01</div>
+<div id="wide" acacia-bind-text="wide">0:01</div>
+</body></html>"#;
+
+/// [`BOUND_LABELS`] settled under a host that runs a frame only when asked to.
+fn bound_labels_on_demand() -> (World, acacia_core::Entity, acacia_app::FrameDemand) {
+    let (mut world, entity) = input_canvas(BOUND_LABELS, 200, 200);
+    let demand = acacia_app::FrameDemand::new(
+        acacia_app::FrameUpdateMode::OnDemand,
+        acacia_app::FrameRenderMode::OnDemand,
+    );
+    world.insert_resource(demand.clone());
+    assert!(asks_for_a_frame(&mut world, &demand), "a canvas just mounted is news");
+    assert!(!asks_for_a_frame(&mut world, &demand), "a settled canvas asks for nothing");
+    (world, entity, demand)
+}
+
+/// Run one frame's layout and semantics, and answer whether it left the host
+/// asked for another frame.
+fn asks_for_a_frame(world: &mut World, demand: &acacia_app::FrameDemand) -> bool {
+    demand.take_work();
+    ui_style_resolution_system(world);
+    ui_layout_system(world);
+    ui_text_shaping_system(world);
+    ui_semantics_system(world);
+    let asked = demand.take_work();
+    assert_eq!(asked.update, asked.render, "a frame is an update and what shows it");
+    asked.update
+}
+
+fn write_label(world: &mut World, entity: acacia_core::Entity, slot: &str, text: &str) {
+    crate::test_support::systems::with_canvas_mut(world, entity, |world, state| {
+        assert_eq!(
+            crate::set_presentation_binding(
+                world,
+                state,
+                acacia_ui_api::UIBindingId::from_name(slot),
+                crate::UIBindingValue::text(text.to_owned()),
+            ),
+            Ok(true)
+        );
+    });
+}
+
+#[test]
+fn a_write_that_moves_no_box_asks_for_no_frame() {
+    let (mut world, entity, demand) = bound_labels_on_demand();
+
+    for slot in ["held", "wide"] {
+        write_label(&mut world, entity, slot, "0:02");
+        assert!(
+            !asks_for_a_frame(&mut world, &demand),
+            "the frame that applied the write to {slot} drew it, and left nothing to read"
+        );
+        let label = node_index(&world, entity, &format!("#{slot}"));
+        assert_eq!(
+            crate::dom::ops::text_content(&world, &canvas(&world, entity), label).unwrap(),
+            "0:02"
+        );
+    }
+}
+
+#[test]
+fn a_write_that_moves_a_box_asks_for_one_frame() {
+    let (mut world, entity, demand) = bound_labels_on_demand();
+    let wide = node_index(&world, entity, "#wide");
+    let before = node_layout(&world, entity, wide);
+
+    write_label(&mut world, entity, "wide", "a good deal longer");
+    assert!(
+        asks_for_a_frame(&mut world, &demand),
+        "a script reads the box layout moved on the next frame"
+    );
+    assert_ne!(node_layout(&world, entity, wide), before);
+    assert!(
+        !asks_for_a_frame(&mut world, &demand),
+        "the frame asked for moved nothing further"
+    );
+}
+
+/// The label keeps its box, but its text runs over it, so how far a script
+/// can scroll it differs.
+#[test]
+fn a_write_that_moves_the_text_in_a_box_asks_for_one_frame() {
+    let (mut world, entity, demand) = bound_labels_on_demand();
+    let held = node_index(&world, entity, "#held");
+    let extent = |world: &World| crate::dom::ops::scroll_extent(world, &canvas(world, entity), held).unwrap();
+    let (boxed, reach) = (node_layout(&world, entity, held), extent(&world));
+
+    write_label(&mut world, entity, "held", "a good deal longer");
+    assert!(asks_for_a_frame(&mut world, &demand));
+    assert_eq!(node_layout(&world, entity, held), boxed);
+    assert_ne!(extent(&world), reach);
+    assert!(!asks_for_a_frame(&mut world, &demand));
+}
+
+/// Restoring a snapshot lays the canvas out afresh, which places every box
+/// anew: as many as the first layout placed.
+#[test]
+fn a_box_moved_by_a_layout_built_afresh_asks_for_one_frame() {
+    let (mut world, entity, demand) = bound_labels_on_demand();
+
+    write_label(&mut world, entity, "wide", "a good deal longer");
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        state.rebuild_layout_scaffold(world);
+    });
+    assert!(asks_for_a_frame(&mut world, &demand));
+    assert!(!asks_for_a_frame(&mut world, &demand));
+}

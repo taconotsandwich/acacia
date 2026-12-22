@@ -678,7 +678,7 @@ impl MountedUIInstance {
         }
         self.generated.clear();
         self.layout_tree = LayoutTree::new();
-        self.placements = Default::default();
+        self.placements.clear();
         self.structural_readers = Default::default();
         let live_nodes = collect_pre_order(world, self.root);
         let mut taffy_ids = Vec::with_capacity(live_nodes.len());

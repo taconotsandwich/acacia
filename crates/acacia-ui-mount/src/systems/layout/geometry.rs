@@ -15,9 +15,25 @@ pub(crate) struct PlacementState {
     entries: HashMap<Entity, Placement>,
     dirty: HashSet<Entity>,
     revision: u64,
+    box_moves: u64,
 }
 
 impl PlacementState {
+    /// How often the box of an element or of a run of text came out
+    /// different: elsewhere, of another size, or there or gone. Text counts
+    /// because it sets how far the element around it scrolls. The count never
+    /// goes back, whatever is laid out afresh.
+    pub fn box_moves(&self) -> u64 {
+        self.box_moves
+    }
+
+    /// Forget every placement, so each is worked out against a layout tree
+    /// built afresh.
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.dirty.clear();
+    }
+
     pub fn invalidate(&mut self, node: Entity) {
         self.dirty.insert(node);
     }
@@ -211,6 +227,11 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) {
         };
         let changed_space = old.as_ref().map(child_space) != new.as_ref().map(child_space);
         if old.as_ref().map(|old| &old.drawing) != new.as_ref().map(|new| &new.drawing) {
+            state.placements.box_moves = state
+                .placements
+                .box_moves
+                .checked_add(1)
+                .expect("box move count exhausted");
             state.geometry_cache.remove(node);
             state.mark_local(world, node, DirtyFlags::PAINT_DIRTY);
             if world.get::<UIElement>(node).is_some_and(|el| el.tag == "svg") {
