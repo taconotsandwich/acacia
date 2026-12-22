@@ -9,6 +9,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
+ "acacia-behavior",
  "acacia-core",
  "acacia-curve",
  "acacia-dylib",
@@ -503,6 +504,21 @@ dependencies = [
  "postcard",
  "rtrb",
  "serde",
+]
+
+[[package]]
+name = "acacia-behavior"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-script-host",
+ "acacia-tree",
+ "base64",
+ "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]

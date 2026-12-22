@@ -117,6 +117,7 @@ Package: `acacia-behavior`. Zone: runtime.
   `BehaviorPlugin` registers. Turned on by the `editor-host` feature of
   `acacia-runtime`, by `acacia-behavior-editor` and `acacia-graph-editor`.
 - `native-scripts`: the `brain` module and its `script` re-exports.
+  Turned on by the `script` feature of the `acacia` facade.
 
 ## Testing
 
