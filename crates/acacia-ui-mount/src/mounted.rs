@@ -780,7 +780,7 @@ pub(crate) struct UISettledMark {
     pub(crate) canvas: Entity,
     pub(crate) instance: UIDocumentInstanceId,
     pub(crate) generation: u32,
-    pub(crate) revision: u64,
+    pub(crate) box_moves: u64,
     pub(crate) focused: Option<Entity>,
     pub(crate) mount: Option<crate::UICanvasMount>,
     pub(crate) window: acacia_window::WindowId,

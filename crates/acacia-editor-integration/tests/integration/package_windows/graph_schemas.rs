@@ -1,4 +1,4 @@
-//! The acacia-graph package's editor, linked into the editor like any
+//! The acacia-rendering package's editor, linked into the editor like any
 //! package editor: the Shader Graph schema reaches the session through the
 //! extension load, and its connection rule and validation run in its code.
 
@@ -18,7 +18,7 @@ use acacia_editor_host::import_watcher::{build_import_watcher, fixture::rescan};
 pub(super) const ANIMATION_EDITOR: &str = "acacia_animation3d_editor";
 #[cfg(feature = "acacia-behavior")]
 pub(super) const BEHAVIOR_EDITOR: &str = "acacia_behavior_editor";
-const GRAPH_EDITOR: &str = "acacia_graph_editor";
+const RENDERING_EDITOR: &str = "acacia_rendering_editor";
 const TEMPLATE: &str = "acacia.shader.template.unlit";
 
 /// A project that enables `packages`, opened after the edit so its importers
@@ -76,12 +76,12 @@ pub(super) fn port(node: &GraphNode, key: &str) -> String {
 }
 
 #[test]
-fn the_linked_graph_editor_authors_shader_graphs() {
+fn the_linked_rendering_editor_authors_shader_graphs() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("shader-project");
     let services = services(&project, &["acacia-graph"]);
 
-    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[RENDERING_EDITOR]);
     {
         let mut session = services.session().borrow_mut();
         let templates = session.graphs().graph_templates();
@@ -162,7 +162,7 @@ fn a_watcher_rescan_leaves_a_graph_edit_undoable() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("rescan-project");
     let services = services(&project, &["acacia-graph"]);
-    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[RENDERING_EDITOR]);
     {
         let mut session = services.session().borrow_mut();
         let created = session.create_and_select_asset(AssetCreation::Template {
