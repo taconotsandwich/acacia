@@ -12,9 +12,10 @@ Package: none. Zone: tooling.
   graphics backend), state (known, recent, and excluded projects, active
   editor sessions, single-instance `launcher.lock`), launch logs and
   cache, through `LauncherStore`.
-- Enforces one desktop launcher at a time (`instance`): it takes
-  `launcher.lock` and binds the Unix socket `launcher.sock`, on which another
-  launcher or an editor asks it to focus instead of opening a second window.
+- Enforces one desktop launcher at a time (`instance`): it takes `launcher.lock`
+  and serves `launcher.sock`: `list`, `run` and `observe` over the Launcher
+  routes, Focus among them, which only the open app serves and another launcher
+  or an editor runs to bring it forward. Closing stops an editor still starting.
 - Lists projects under the project root and those registered from
   elsewhere, with their engine packages, whether the installed editor
   build supports them, and the checks the inspector shows
@@ -39,7 +40,7 @@ Package: none. Zone: tooling.
 | crate root | `LauncherError` |
 | `config` | `LauncherConfig`, `ProjectRecord`, `EditorSession`, `graphics_backend_label` |
 | `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash` |
-| `instance` | `LauncherInstancePaths`, `LauncherInstance`, `StartLauncherOutcome`, `focus_running` |
+| `instance`, `serve` | `LauncherInstancePaths`, `LauncherInstance` (`take_requests`), `StartLauncherOutcome`, `LauncherRequests`; the socket's answers: `run` runs one route as a finished job, `observe` finds the last 64 |
 | `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project root, scanning, creation, registration, the recent projects (`RecentProject`), reveal, package and template options; `project::checks` holds `ProjectCheck` |
 | `routes` | `dispatch`: the handler of each Launcher route, its arguments, the values it answers (`project_value`, `started_editor_value`) and the error kind of each `LauncherError`; `start_editor` for a host that follows the start itself |
 | `sessions` | `delete_project`, `unregister_project`, `editor_running` |
@@ -130,18 +131,17 @@ weighs each step by how long it took in the project's `last.json`.
 - `acacia-core`, `acacia-paths`, `acacia-project`, `acacia-engine-packages`,
   `acacia-engine-identity` (`ENGINE_VERSION`), `acacia-editor-protocol`
   (`startup`, `editor_lock`, the routes and their wire types),
-  `acacia-process-supervisor`; `objc2-foundation` for the macOS trash, `trash`
-  elsewhere.
+  `acacia-process-supervisor`, `acacia-scripting-tools` (`RouteError`);
+  `objc2-foundation` for the macOS trash, `trash` elsewhere.
 - Dependents: `acacia-launcher-app`, `acacia-launcher-ui`, `acacia-cli`
   (`acacia new`), `acacia-editor-host` (the Launcher routes of its session).
 
 ## Testing
 
 - `src/tests/` per module, on temporary roots through `LauncherStore::at`;
-  `routes` goes through `dispatch`, `launch` runs against fake editors,
-  `StartupReport` snapshots and project locks the tests hold.
-  `src/tests/support.rs` holds the shared helpers, a fake `Trash` and an
-  install whose editor and CLI are this test binary.
+  `routes` goes through `dispatch`, `serve` through the socket's lines, `launch`
+  runs against fake editors, `StartupReport` snapshots and locks the tests hold.
+  `support.rs` holds a fake `Trash` and an install made of this test binary.
 - Step: `breadth.acacia-launcher`.
 
 ## Entry points

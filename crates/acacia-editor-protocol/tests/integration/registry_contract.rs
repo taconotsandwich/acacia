@@ -238,12 +238,13 @@ fn atomic_batches_admit_session_queries_and_undoable_routes_only() {
 }
 
 #[test]
-fn every_route_is_marked_for_agents_but_the_undo_scopes_and_package_publish() {
+fn every_route_is_marked_for_agents_but_the_undo_scopes_package_publish_and_focus() {
     crate::initialize_editor_registry();
     let unmarked: Vec<&str> = route_specs().filter(|spec| !spec.agent).map(|spec| spec.api).collect();
     assert_eq!(
         unmarked,
         [
+            api::LAUNCHER_FOCUS,
             api::EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE,
             api::EDITOR_SESSION_UNDO_END_OPERATION_SCOPE,
             api::PROJECT_PACKAGES_PUBLISH,

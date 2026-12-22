@@ -122,6 +122,7 @@ pub mod launch;
 pub mod presentation;
 pub mod project;
 pub mod routes;
+pub mod serve;
 pub mod sessions;
 pub mod store;
 mod time;

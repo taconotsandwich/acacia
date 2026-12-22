@@ -1,8 +1,8 @@
 #[cfg(unix)]
-use acacia_editor_host::control::{ControlGuard, spawn};
+use acacia_editor_protocol::control::{ControlGuard, spawn};
 
 #[cfg(unix)]
-#[path = "../benches/support/control_shutdown.rs"]
+#[path = "../../acacia-editor-protocol/benches/support/control_shutdown.rs"]
 mod workload;
 
 #[cfg(unix)]

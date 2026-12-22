@@ -31,9 +31,14 @@ use crate::time::iso_8601;
 
 /// Answer `request` for `route`. The caller has matched the two and checked
 /// the shape of the arguments against the route's spec. A start of an editor is
-/// answered once that is ready; a caller with other work follows the
-/// [`start_editor`] of its own instead.
-pub fn dispatch(store: &LauncherStore, route: LauncherRoute, request: &EditorHostRequest) -> EditorHostResponse {
+/// answered once that is ready, or once setting `stop` has stopped that editor;
+/// a caller with other work follows the [`start_editor`] of its own instead.
+pub fn dispatch(
+    store: &LauncherStore,
+    route: LauncherRoute,
+    request: &EditorHostRequest,
+    stop: &AtomicBool,
+) -> EditorHostResponse {
     let fields = &request.arguments;
     let answer = match route {
         LauncherRoute::LauncherLauncherRecentProjects => list(store),
@@ -45,7 +50,11 @@ pub fn dispatch(store: &LauncherStore, route: LauncherRoute, request: &EditorHos
         LauncherRoute::LauncherLauncherSetSettings => set_settings(store, fields),
         LauncherRoute::LauncherLauncherStartEditor => current_program()
             .map_err(EditorHostError::from)
-            .and_then(|program| start_to_ready(store, &program, fields)),
+            .and_then(|program| start_to_ready(store, &program, fields, stop)),
+        LauncherRoute::LauncherFocus => Err(EditorHostError {
+            kind: EditorHostErrorKind::HostFailure,
+            message: format!("'{}' is answered by the open launcher app.", request.api),
+        }),
     };
     match answer {
         Ok(value) => EditorHostResponse::success(value),
@@ -238,8 +247,9 @@ fn start_to_ready(
     store: &LauncherStore,
     program: &Path,
     fields: &BTreeMap<String, EditorHostValue>,
+    stop: &AtomicBool,
 ) -> Result<Option<EditorHostValue>, EditorHostError> {
-    let started = start_editor_beside(store, program, fields)?.follow(&AtomicBool::new(false), &|_, _| {})?;
+    let started = start_editor_beside(store, program, fields)?.follow(stop, &|_, _| {})?;
     Ok(Some(started_editor_value(&started)))
 }
 

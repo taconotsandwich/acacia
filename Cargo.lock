@@ -3341,6 +3341,7 @@ dependencies = [
  "acacia-paths",
  "acacia-process-supervisor",
  "acacia-project",
+ "acacia-scripting-tools",
  "dirs",
  "objc2-foundation 0.3.2",
  "opener",

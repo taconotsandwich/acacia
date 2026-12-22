@@ -327,13 +327,22 @@ fn return_to_launcher_focuses_running_launcher_without_spawning() {
     assert_eq!(spawns, 1);
 
     let focused = Arc::new(AtomicUsize::new(0));
-    let focused_cb = Arc::clone(&focused);
-    let _guard = acacia_editor_protocol::launcher::LauncherControlGuard::bind(
-        socket.clone(),
-        Arc::new(move || {
-            focused_cb.fetch_add(1, Ordering::Relaxed);
-        }),
-    )
+    let _guard = acacia_editor_protocol::control::spawn(socket.clone(), {
+        let focused = Arc::clone(&focused);
+        move |line, _| {
+            assert!(line.contains("Acacia.Launcher.Focus"), "{line}");
+            focused.fetch_add(1, Ordering::Relaxed);
+            acacia_editor_protocol::encode_response_or_fallback(&acacia_editor_protocol::EditorHostResponse::success(
+                Some(acacia_editor_protocol::EditorHostValue::Object(
+                    [(
+                        "status".to_owned(),
+                        acacia_editor_protocol::EditorHostValue::String("succeeded".to_owned()),
+                    )]
+                    .into(),
+                )),
+            ))
+        }
+    })
     .unwrap();
 
     assert!(!try_spawn_or_focus_launcher(&socket, || spawns += 1));

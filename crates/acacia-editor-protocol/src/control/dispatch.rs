@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use acacia_editor::protocol;
+use crate::session_error_json;
 
 const PENDING: u8 = 0;
 const RUNNING: u8 = 1;
@@ -34,7 +34,7 @@ impl QueuedRequest {
         }
         let _span = tracing::info_span!(target: "acacia::editor_host", "control_request").entered();
         let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler(&self.line)))
-            .unwrap_or_else(|_| protocol::session_error_json("live editor request panicked"));
+            .unwrap_or_else(|_| session_error_json("live editor request panicked"));
         let _ = self.reply.send(response);
     }
 }
@@ -59,7 +59,7 @@ pub fn dispatch_request(
     post: impl FnOnce(QueuedRequest) -> Result<(), Box<dyn std::error::Error + Send + Sync>>,
 ) -> String {
     if stop.load(Ordering::SeqCst) {
-        return protocol::session_error_json("editor is shutting down");
+        return session_error_json("editor is shutting down");
     }
     let deadline = Instant::now() + timeout;
     let state = Arc::new(AtomicU8::new(PENDING));
@@ -71,7 +71,7 @@ pub fn dispatch_request(
         state: Arc::clone(&state),
         reply: tx,
     }) {
-        return protocol::session_error_json(&error.to_string());
+        return session_error_json(&error.to_string());
     }
     loop {
         // Prefer an already completed response even if the waiting thread was
@@ -80,13 +80,13 @@ pub fn dispatch_request(
             return reply;
         }
         if stop.load(Ordering::SeqCst) {
-            return protocol::session_error_json("editor is shutting down");
+            return session_error_json("editor is shutting down");
         }
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             let started =
                 state.compare_exchange(PENDING, CANCELLED, Ordering::SeqCst, Ordering::SeqCst) == Err(RUNNING);
-            return protocol::session_error_json(if started {
+            return session_error_json(if started {
                 "editor request started but did not respond in time; its outcome is unknown"
             } else {
                 "editor did not respond in time; queued request cancelled"
@@ -96,7 +96,7 @@ pub fn dispatch_request(
             Ok(reply) => return reply,
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => {
-                return protocol::session_error_json("editor event loop disconnected");
+                return session_error_json("editor event loop disconnected");
             }
         }
     }

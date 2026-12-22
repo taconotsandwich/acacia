@@ -1,5 +1,8 @@
 use super::*;
-use crate::control::{ControlGuard, dispatch::QueuedRequest};
+use acacia_editor_protocol::control::{
+    ControlGuard,
+    dispatch::{QueuedRequest, dispatch_request},
+};
 use std::{path::PathBuf, time::Duration};
 
 impl SessionHandle {
@@ -13,14 +16,14 @@ impl SessionHandle {
     /// routes are rejected and must go through `run`.
     pub fn start_control(&self, path: PathBuf) -> std::io::Result<ControlGuard> {
         let handle = self.clone();
-        let mut control = crate::control::spawn(path, move |line, stop| {
+        let mut control = acacia_editor_protocol::control::spawn(path, move |line, stop| {
             if let Some(board) = &handle.board {
                 board.touch();
             }
             if let Some(reply) = handle.preflight_control(line) {
                 return reply;
             }
-            crate::control::dispatch::dispatch_request(line, stop, Duration::from_secs(10), |request| {
+            dispatch_request(line, stop, Duration::from_secs(10), |request| {
                 handle.post_control(request)
             })
         })?;

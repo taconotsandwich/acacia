@@ -1,5 +1,7 @@
 use serde_json::json;
 
+use acacia_scripting_tools::RouteError;
+
 use super::{AgenticCall, Caller, ListArguments, MAX_MESSAGE_BYTES, RunArguments};
 
 #[test]
@@ -97,4 +99,39 @@ fn an_agent_caller_travels_in_list_and_run_arguments() {
 fn a_build_without_the_agent_package_rejects_an_agent_caller() {
     assert!(serde_json::from_value::<ListArguments>(json!({"caller":"agent"})).is_err());
     assert!(serde_json::from_value::<RunArguments>(json!({"operation":"x","caller":"agent"})).is_err());
+}
+
+fn tools() -> Vec<acacia_scripting_tools::RouteDescriptor> {
+    use acacia_scripting_tools::{RouteDescriptor, RouteKind, RouteScope};
+    ["Alpha.One", "Alpha.Two", "Beta.One"]
+        .map(|name| RouteDescriptor {
+            name: name.into(),
+            description: format!("The {name} tool."),
+            scope: RouteScope::Launcher,
+            kind: RouteKind::Query,
+            agent: true,
+            input_schema: json!({}),
+            output_schema: json!({}),
+        })
+        .to_vec()
+}
+
+#[test]
+fn list_tools_narrows_by_query_and_pages() {
+    crate::ensure_editor_registry_with(|_| {});
+    let list = |args: serde_json::Value| {
+        let args: ListArguments = serde_json::from_value(args).unwrap();
+        super::list_tools(&args, tools(), |tool| tool, |name| RouteError::new("missing", name))
+    };
+    let all = list(json!({"limit": 2})).unwrap();
+    assert_eq!(all["total"], 3);
+    assert_eq!(all["nextOffset"], 2);
+    assert_eq!(all["tools"][0]["name"], "Alpha.One");
+    let rest = list(json!({"limit": 2, "offset": 2})).unwrap();
+    assert_eq!(rest["tools"].as_array().unwrap().len(), 1);
+    assert!(rest["nextOffset"].is_null());
+    assert_eq!(list(json!({"query": "BETA"})).unwrap()["total"], 1);
+    assert!(list(json!({"operation": "Alpha.Two", "schema": true})).unwrap()["tools"][0]["inputSchema"].is_object());
+    assert_eq!(list(json!({"operation": "Nope"})).unwrap_err().message, "Nope");
+    assert_eq!(list(json!({"limit": 0})).unwrap_err().code, "invalid_arguments");
 }

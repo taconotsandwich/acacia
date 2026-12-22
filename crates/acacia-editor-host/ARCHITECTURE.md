@@ -14,7 +14,7 @@ Package: `acacia-editor`. Zone: tooling.
   Import, World on open; Extensions, Layout in `initialize_extensions`).
 - Runs the session thread (`SessionThread` / `SessionHandle`), answering
   queries from snapshots (`SnapshotQueryRouter`), and serves the live control
-  socket (`control`, `live_routes`) for `acacia-editor-mcp` and NDJSON clients.
+  socket (`start_control`, `live_routes`) for `acacia-editor-mcp` and NDJSON clients.
 - Coordinates script, player and platform builds (`BuildService`), auto-import
   (`ImportWatcher`), lighting/navigation bakes and background jobs
   (`BackgroundWorkCoordinator`), Play entry, build gates, Game View
@@ -31,7 +31,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `startup`, `launcher`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, the session's launcher over the launcher's files (`StoreLauncher`), the start of a headless editor (`host_headless`), project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
 | `editor_services`, `background_work`, `editor_starts`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, a job for each editor `Acacia.Launcher.Editor.Start` starts (`EditorStarts`), `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter` |
-| `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`, which names the socket in the project's editor record while it answers. `live_routes` serves a route by its scope, on the session, in the services or in loaded C# editor code (`ControlRoute`); a headless editor refuses the Window scope |
+| `live_routes`, `live_response` | `live_routes` serves a route by its scope, on the session, in the services or in loaded C# editor code (`ControlRoute`); a headless editor refuses the Window scope |
 | `builds`, `script_build`, `play_builds` | `BuildService` and its workers; the play build gate |
 | `play_runtime`, `play_presentation`, `play_input` | Play actions, Game View presentation, device forwarding |
 | `render_coordinator`, `world_view`, `scene_view_mode` | Surface scheduling, readback, World View surfaces (`take_render_pipeline_diagnostics` drained to `"rendering"` console warnings on tick) and their imports (`WorldViewImportStore`, keeping failed decodes, node instances via `canonicalize_project_node_file`), 2D/3D scene mode |
@@ -147,4 +147,4 @@ Package: `acacia-editor`. Zone: tooling.
   `EditorServices::new` in the windowed editor, `EditorServices::headless`
   (subscribed to `logs::console_tracing_layer`) in the headless host.
 - `SessionThread::spawn` for a bare session (internal replay);
-  `control::spawn` for the live control socket.
+  `start_control` for the live socket.

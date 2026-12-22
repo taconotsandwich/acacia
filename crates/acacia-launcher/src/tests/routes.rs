@@ -41,7 +41,7 @@ impl Fixture {
         };
         let mut request = EditorHostRequest::new(api);
         request.arguments = arguments;
-        dispatch(&self.store, route, &request)
+        dispatch(&self.store, route, &request, &AtomicBool::new(false))
     }
 
     /// The JSON the route answers.
@@ -369,7 +369,12 @@ fn a_start_answers_once_its_editor_is_ready_and_a_second_one_is_refused() {
         let program = stand_in_install(fixture.temp.path());
         let arguments = json!({"project": created["path"], "headless": headless});
 
-        let answer = start_to_ready(&fixture.store, &program, &start_arguments(arguments)).unwrap();
+        let started = |arguments| {
+            let stop = AtomicBool::new(false);
+            start_to_ready(&fixture.store, &program, &start_arguments(arguments), &stop)
+        };
+
+        let answer = started(arguments).unwrap();
 
         let result = serde_json::to_value(answer).unwrap();
         let pid = result["pid"].as_u64().unwrap();
@@ -388,7 +393,7 @@ fn a_start_answers_once_its_editor_is_ready_and_a_second_one_is_refused() {
 
         for headless in [true, false] {
             let arguments = json!({"project": created["path"], "headless": headless});
-            let error = start_to_ready(&fixture.store, &program, &start_arguments(arguments)).unwrap_err();
+            let error = started(arguments).unwrap_err();
             assert_eq!(error.kind, EditorHostErrorKind::State);
             assert!(
                 error.message.contains(&format!("process id {pid}")),
@@ -399,6 +404,26 @@ fn a_start_answers_once_its_editor_is_ready_and_a_second_one_is_refused() {
 
         fs::remove_dir_all(&project).unwrap();
         wait_until_gone(pid.try_into().unwrap());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn stopping_a_start_leaves_its_project_closed() {
+    use crate::test_support::stand_in_install;
+
+    for headless in [true, false] {
+        let fixture = Fixture::new();
+        let created = fixture.create("game");
+        let program = stand_in_install(fixture.temp.path());
+        let arguments = start_arguments(json!({"project": created["path"], "headless": headless}));
+
+        let error = start_to_ready(&fixture.store, &program, &arguments, &AtomicBool::new(true)).unwrap_err();
+
+        assert_eq!(error.kind, EditorHostErrorKind::State);
+        assert_eq!(error.message, LauncherError::StartCancelled.to_string());
+        let project = fixture.temp.path().join("projects/game");
+        ensure_closed(&fixture.store.load_config().unwrap().config, &project).unwrap();
     }
 }
 

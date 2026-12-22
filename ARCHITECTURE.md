@@ -186,7 +186,7 @@ How they connect:
   project shader and material compilation in-process before committing
   each generation.
 - On Unix the editor serves a control socket (`control` in
-  `acacia-editor-host`): one NDJSON request, one NDJSON response.
+  `acacia-editor-protocol`): one NDJSON request, one NDJSON response.
   `acacia-editor-client` speaks it for `acacia editor` and the MCP server.
 
 `acacia build` compiles a game's player as a generated host crate that

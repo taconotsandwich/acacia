@@ -54,10 +54,3 @@ pub(in crate::agentic) fn status_descriptor() -> RouteDescriptor {
         output_schema: json!({"type":"object","properties":{"ready":{"type":"boolean"},"projectOpen":{"type":"boolean"},"session":{"type":"string"},"mode":{"type":"string"},"play":{"type":"string"},"scripts":{"type":"string"},"activeJobs":{"type":"integer"},"dirty":{"type":"boolean"},"worldRevision":{"type":"integer"},"assetsRevision":{"type":"integer"}}}),
     }
 }
-
-pub(in crate::agentic) fn read_only_refusal(operation: &str) -> RouteError {
-    RouteError::new(
-        "read_only",
-        format!("{operation} is not a query, and this caller may only read"),
-    )
-}

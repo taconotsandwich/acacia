@@ -42,14 +42,14 @@ fn second_launcher_requests_exit_and_focuses_the_first() {
     first.add_resource(FrameDemand::default());
     first.add_resource(AppExit::default());
     first.add_resource(WindowCommands::default());
-    assert!(super::claim_instance(&mut first, &paths).unwrap());
+    assert!(super::claim_instance(&mut first, &paths, &store).unwrap());
     assert!(!first.world.resource::<AppExit>().is_requested());
 
     let mut second = App::new();
     second.add_resource(FrameDemand::default());
     second.add_resource(AppExit::default());
     second.add_resource(WindowCommands::default());
-    assert!(!super::claim_instance(&mut second, &paths).unwrap());
+    assert!(!super::claim_instance(&mut second, &paths, &store).unwrap());
     assert!(second.world.resource::<AppExit>().is_requested());
 
     first.update();

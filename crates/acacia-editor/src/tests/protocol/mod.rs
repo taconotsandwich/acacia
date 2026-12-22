@@ -1,5 +1,5 @@
 use super::*;
-use acacia_editor_protocol::EditorHostValue;
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostValue};
 
 #[test]
 fn session_dispatch_rejects_bad_shapes() {

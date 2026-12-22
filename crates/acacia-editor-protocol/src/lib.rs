@@ -7,6 +7,8 @@ pub mod __private;
 pub mod assets;
 pub mod build;
 pub mod callback;
+#[cfg(unix)]
+pub mod control;
 pub mod editor_lock;
 pub mod events;
 pub mod field_path;
@@ -334,6 +336,14 @@ pub fn encode_response_or_fallback(response: &EditorHostResponse) -> String {
     encode_response(response).unwrap_or_else(|_| {
         r#"{"value":null,"error":{"kind":"HostFailure","message":"Failed to encode editor response."},"message":"","refreshHints":[]}"#.to_string()
     })
+}
+
+/// An `InvalidArguments` response carrying `message`, encoded.
+pub fn session_error_json(message: &str) -> String {
+    encode_response_or_fallback(&EditorHostResponse::error(
+        EditorHostErrorKind::InvalidArguments,
+        message,
+    ))
 }
 
 /// One or more provider or callback failure messages collected together.

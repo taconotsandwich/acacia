@@ -74,6 +74,7 @@ internal static class RouteIds
     internal const string LAUNCHER_PROJECTS_CREATE = "Acacia.Launcher.Projects.Create";
     internal const string LAUNCHER_PROJECTS_REGISTER = "Acacia.Launcher.Projects.Register";
     internal const string LAUNCHER_PROJECTS_REMOVE = "Acacia.Launcher.Projects.Remove";
+    internal const string LAUNCHER_FOCUS = "Acacia.Launcher.Focus";
     internal const string PROJECT_IMPORT = "Acacia.Project.Import";
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     internal const string EDITOR_SESSION_ASSETS_CREATE_PRIMITIVE_MESH = "Acacia.Editor.Session.Assets.CreatePrimitiveMesh";

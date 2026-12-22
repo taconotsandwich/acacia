@@ -32,16 +32,16 @@ static LAUNCHER: ApplicationPlugin = ApplicationPlugin {
 struct ActiveLauncherInstance(LauncherInstance);
 impl Resource for ActiveLauncherInstance {}
 
-fn claim_instance(app: &mut App, paths: &LauncherInstancePaths) -> std::io::Result<bool> {
+fn claim_instance(app: &mut App, paths: &LauncherInstancePaths, store: &LauncherStore) -> std::io::Result<bool> {
     let waker = app.world.resource::<FrameDemand>().waker();
-    match LauncherInstance::start(paths, Some(waker))? {
+    match LauncherInstance::start(paths, store, Some(waker))? {
         StartLauncherOutcome::Primary(instance) => {
             app.add_resource(ActiveLauncherInstance(instance));
             app.add_shutdown_hook("release launcher instance", |world| {
                 world.remove_resource::<ActiveLauncherInstance>();
                 Ok(())
             });
-            app.add_exclusive_system(Phase::EarlyUpdate, handle_focus_requests);
+            app.add_exclusive_system(Phase::EarlyUpdate, handle_route_requests);
             Ok(true)
         }
         StartLauncherOutcome::FocusedExisting => {
@@ -51,17 +51,21 @@ fn claim_instance(app: &mut App, paths: &LauncherInstancePaths) -> std::io::Resu
     }
 }
 
-fn handle_focus_requests(world: &mut World) {
-    let requested = world
+fn handle_route_requests(world: &mut World) {
+    let Some(requests) = world
         .get_resource::<ActiveLauncherInstance>()
-        .is_some_and(|instance| instance.0.take_focus_requested());
-    if !requested {
+        .map(|instance| instance.0.take_requests())
+    else {
         return;
-    }
-    if let Some(state) = world.get_resource_mut::<LauncherState>() {
+    };
+    if requests.rescan
+        && let Some(state) = world.get_resource_mut::<LauncherState>()
+    {
         state.rescan();
     }
-    if let Some(window) = world.get_resource_mut::<WindowCommands>() {
+    if requests.focus
+        && let Some(window) = world.get_resource_mut::<WindowCommands>()
+    {
         window.focus();
     }
 }
@@ -69,7 +73,7 @@ fn handle_focus_requests(world: &mut World) {
 fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let store = LauncherStore::discover()?;
     match LauncherInstancePaths::discover(store.paths()) {
-        Ok(paths) => match claim_instance(app, &paths) {
+        Ok(paths) => match claim_instance(app, &paths, &store) {
             Ok(true) => {}
             Ok(false) => return Ok(()),
             Err(error) => tracing::warn!(%error, "could not start launcher control instance"),

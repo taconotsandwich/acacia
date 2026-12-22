@@ -50,7 +50,7 @@ impl StoreLauncher {
 
 impl SessionLauncher for StoreLauncher {
     fn dispatch(&self, route: LauncherRoute, request: &EditorHostRequest) -> EditorHostResponse {
-        routes::dispatch(&self.store, route, request)
+        routes::dispatch(&self.store, route, request, &AtomicBool::new(false))
     }
 
     fn start_editor(&self, request: &EditorHostRequest) -> Result<Box<dyn EditorStart>, EditorHostError> {

@@ -66,7 +66,12 @@ fn the_editor_lists_the_projects_the_launcher_lists() {
         panic!("a list of projects: {from_editor:?}");
     };
     assert_eq!(projects.len(), 2);
-    let from_launcher = routes::dispatch(&launcher.store, LauncherRoute::LauncherLauncherRecentProjects, &list);
+    let from_launcher = routes::dispatch(
+        &launcher.store,
+        LauncherRoute::LauncherLauncherRecentProjects,
+        &list,
+        &AtomicBool::new(false),
+    );
     assert_eq!(from_editor.value, from_launcher.value);
 }
 

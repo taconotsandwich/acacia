@@ -1,9 +1,5 @@
 use super::*;
 
-use acacia_editor::host::EditorHost;
-use acacia_editor::protocol::dispatch_session_line;
-use acacia_editor::session::EditorSession;
-
 #[path = "../../../benches/support/control_shutdown.rs"]
 mod shutdown_workload;
 
@@ -56,36 +52,6 @@ fn closing_an_endpoint_does_not_remove_a_replacement_at_its_path() {
     std::fs::write(&socket, "replacement").unwrap();
     drop(guard);
     assert_eq!(std::fs::read_to_string(&socket).unwrap(), "replacement");
-}
-
-#[test]
-fn dispatches_real_editor_commands_over_the_socket() {
-    crate::initialize_editor_registry();
-    let dir = tempfile::tempdir().unwrap();
-    let socket = dir.path().join("editor.sock");
-    // Dispatch each request against a fresh pair on the worker thread. Production
-    // reaches its single window-bound pair through UI-thread storage instead.
-    // This proves the socket framing and shared codec produce correct responses;
-    // cross-request persistence is covered by the CLI session test.
-    let guard = spawn(socket.clone(), |line, _stop| {
-        let host = EditorHost::new();
-        let mut session = EditorSession::new();
-        dispatch_session_line(&host, &mut session, line).json
-    })
-    .unwrap();
-
-    // A route that needs no open project: the headless state snapshot.
-    let reply = round_trip(&socket, r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#);
-    let value: serde_json::Value = serde_json::from_str(reply.trim()).unwrap();
-    assert!(value["error"].is_null(), "unexpected error: {value}");
-    assert!(!value["value"].is_null(), "expected a headless snapshot");
-
-    // A malformed line still gets an error reply (never a dropped connection).
-    let bad = round_trip(&socket, "not json");
-    let bad: serde_json::Value = serde_json::from_str(bad.trim()).unwrap();
-    assert_eq!(bad["error"]["kind"], "InvalidArguments");
-
-    drop(guard);
 }
 
 #[test]

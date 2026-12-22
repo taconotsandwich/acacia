@@ -21,8 +21,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use acacia_editor::protocol::session_error_json;
-use acacia_editor_protocol::editor_lock::{EditorEndpoint, EditorPresence};
+use crate::editor_lock::{EditorEndpoint, EditorPresence};
+use crate::session_error_json;
 
 pub mod dispatch;
 
@@ -90,7 +90,7 @@ pub struct ControlGuard {
 impl ControlGuard {
     /// Name this endpoint, which answers for `session`, in the record of the
     /// editor `presence` stands for, for as long as the guard lives.
-    pub(crate) fn announce(&mut self, presence: EditorPresence, session: String) -> std::io::Result<()> {
+    pub fn announce(&mut self, presence: EditorPresence, session: String) -> std::io::Result<()> {
         let endpoint = EditorEndpoint {
             session,
             socket: std::path::absolute(&self.socket_path)?,
@@ -158,6 +158,40 @@ where
         thread: Some(thread),
         presence: None,
     })
+}
+
+/// Send one request line to the server at `socket_path` and read its reply
+/// line. Returns `Ok(None)` when no server listens there: nothing is at the
+/// path, it is not a socket, or nobody accepts on it. `timeout` bounds each
+/// read and write.
+pub fn call(socket_path: &std::path::Path, line: &str, timeout: Duration) -> std::io::Result<Option<String>> {
+    match std::fs::symlink_metadata(socket_path) {
+        Ok(metadata) if metadata.file_type().is_socket() => {}
+        Ok(_) => return Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    }
+    let mut stream = match UnixStream::connect(socket_path) {
+        Ok(stream) => stream,
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound
+                    | std::io::ErrorKind::ConnectionRefused
+                    | std::io::ErrorKind::ConnectionReset
+            ) =>
+        {
+            return Ok(None);
+        }
+        Err(error) => return Err(error),
+    };
+    stream.set_read_timeout(Some(timeout))?;
+    stream.set_write_timeout(Some(timeout))?;
+    writeln!(stream, "{line}")?;
+    stream.flush()?;
+    let mut reply = String::new();
+    BufReader::new(stream).read_line(&mut reply)?;
+    Ok(Some(reply))
 }
 
 fn prepare_socket(path: &std::path::Path) -> std::io::Result<()> {
@@ -283,7 +317,7 @@ where
                 };
                 line.clear();
                 if let Some(mut reply) = reply {
-                    if reply.len() >= acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES {
+                    if reply.len() >= crate::agentic::MAX_MESSAGE_BYTES {
                         reply = session_error_json("Editor response exceeds 16 MiB; narrow the query or output limit");
                     }
                     reply.push('\n');
