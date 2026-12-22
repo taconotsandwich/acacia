@@ -232,7 +232,7 @@ fn listener(text: &str) -> Result<NetworkListener, NetError> {
 #[cfg(feature = "quic")]
 fn server_identity(text: &str) -> Result<(NetworkServerIdentity, Option<Vec<u8>>), NetError> {
     if text.trim() == "dev" {
-        let development = QuicLocalDevelopmentIdentity::generate_loopback().map_err(identity_error)?;
+        let development = QuicLocalDevelopmentIdentity::generate_detailed("localhost").map_err(identity_error)?;
         return Ok((
             development.server_identity(),
             Some(development.certificate_der().to_vec()),

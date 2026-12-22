@@ -414,28 +414,20 @@ pub struct QuicLocalDevelopmentIdentity {
 impl QuicLocalDevelopmentIdentity {
     /// Generate a self-signed development identity for `server_name` and an
     /// exact pinned client trust policy for the same certificate.
+    ///
+    /// The certificate is valid for `server_name` only, except that one for
+    /// `localhost` is also valid for that name's addresses, `127.0.0.1` and
+    /// `::1`.
     pub fn generate(server_name: impl Into<String>) -> Result<Self, crate::core::error::NetError> {
         Self::generate_detailed(server_name).map_err(QuicConfigError::into_net_error)
     }
 
     pub(crate) fn generate_detailed(server_name: impl Into<String>) -> Result<Self, QuicConfigError> {
-        Self::generate_for(server_name, &[])
-    }
-
-    /// Generate an identity for a server on this machine: the certificate is
-    /// valid for `localhost`, `127.0.0.1` and `::1`.
-    pub(crate) fn generate_loopback() -> Result<Self, QuicConfigError> {
-        Self::generate_for("localhost", &["127.0.0.1", "::1"])
-    }
-
-    /// The certificate is valid for `server_name` and every one of
-    /// `other_names`; the matching trust expects `server_name`.
-    fn generate_for(server_name: impl Into<String>, other_names: &[&str]) -> Result<Self, QuicConfigError> {
         let server_name = validate_server_name(server_name)?;
-        let names: Vec<String> = std::iter::once(server_name.as_str())
-            .chain(other_names.iter().copied())
-            .map(str::to_owned)
-            .collect();
+        let mut names = vec![server_name.clone()];
+        if server_name == "localhost" {
+            names.extend(["127.0.0.1", "::1"].map(str::to_owned));
+        }
         let certified = rcgen::generate_simple_self_signed(names).map_err(QuicConfigError::DevelopmentIdentity)?;
         let certificate_der = certified.cert.der().to_vec();
         let private_key_der = certified.signing_key.serialize_der();
