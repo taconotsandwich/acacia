@@ -113,6 +113,10 @@ impl SceneAssets {
                     .and_then(|handle| handle.get())
                 {
                     self.node_assets.insert(id);
+                    // The UI package's collector names what a UI document uses.
+                    if node.0.is_ui_document() {
+                        continue;
+                    }
                     let mut file = node.0.clone();
                     crate::policy::apply_node_load_policy(world, &mut file);
                     match super::lifecycle::collect_node_asset_refs(registry, &file) {

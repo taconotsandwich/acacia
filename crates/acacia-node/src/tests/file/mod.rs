@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::{
     ComponentPayloadError, NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceEntry,
-    SerializedReferenceTable, try_decode_component_payload,
+    SerializedReferenceTable, UI_DOCUMENT_COMPONENT, try_decode_component_payload,
 };
 
 fn entry(type_id: u64, fixed: Vec<u8>) -> SerializedReferenceEntry {
@@ -147,4 +147,32 @@ fn a_general_node_is_the_smallest_authored_node() {
     let authored: NodeData =
         toml::from_str(&format!("id = \"{id}\"\nname = \"Root\"\ndimension = \"general\"\n")).unwrap();
     assert_eq!(NodeData::general(id, "Root"), authored);
+}
+
+#[test]
+fn a_file_is_a_ui_document_when_any_node_carries_the_document_component() {
+    let mut file = NodeFile {
+        header: NodeHeader {
+            id: Uuid::from_u128(1),
+            name: "menu".to_string(),
+            format_version: NODE_FILE_FORMAT,
+            settings: NodeSettings::default(),
+        },
+        nodes: vec![
+            NodeData::general(Uuid::from_u128(2), "template"),
+            NodeData::general(Uuid::from_u128(3), "html"),
+        ],
+    };
+    assert!(!file.is_ui_document());
+
+    let empty = || acacia_binary::Value::Table(acacia_binary::Table::new());
+    file.nodes[0]
+        .components
+        .insert("acacia.ui.Element".to_string(), empty());
+    assert!(!file.is_ui_document());
+
+    file.nodes[1]
+        .components
+        .insert(UI_DOCUMENT_COMPONENT.to_string(), empty());
+    assert!(file.is_ui_document());
 }

@@ -103,7 +103,7 @@ Package: `acacia-ui`. Zone: runtime.
 - `CssLoader` and `UIVectorImageLoader`, registered in
   `crates/acacia-ui/src/plugin.rs`.
 - `UINodeDocument::{from_node_file, from_node_asset, from_node_bytes,
-  to_node_file, to_node_asset}` and `is_ui_node_file`.
+  to_node_file, to_node_asset}`.
 - `core_authoring_fragment`, merged by `assemble_authoring_manifest` in
   `acacia-ui-compiler`.
 - `script`: opt-in script surface re-exporting `CascadingStyleSheets`.

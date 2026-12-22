@@ -31,8 +31,6 @@ pub use collection::{
 pub use error::UINodeDocumentError;
 pub use text::{UITextSlotDef, writable_text_slot};
 
-/// Component key on the document root `NodeData` carrying document-wide UI data.
-pub const UI_DOCUMENT_COMPONENT: &str = "acacia.ui.Document";
 /// Component key on every UI element `NodeData`.
 pub const UI_ELEMENT_COMPONENT: &str = "acacia.ui.Element";
 /// Component key on every UI text `NodeData`.
@@ -44,13 +42,6 @@ pub const UI_TEMPLATE_COMPONENT: &str = "acacia.ui.Template";
 pub const UI_NODE_NAMESPACE: Uuid = Uuid::from_bytes([
     0x7c, 0x91, 0x4e, 0x2a, 0x3b, 0x5d, 0x4f, 0x82, 0xa1, 0x06, 0xe4, 0x53, 0x98, 0x11, 0xd0, 0x7a,
 ]);
-
-/// Whether `file` is a UI node document (carries [`UI_DOCUMENT_COMPONENT`]).
-pub fn is_ui_node_file(file: &NodeFile) -> bool {
-    file.nodes
-        .iter()
-        .any(|node| node.components.contains_key(UI_DOCUMENT_COMPONENT))
-}
 
 /// Format parsed CSS declarations into a CSS inline-style string.
 pub fn format_inline_style(declarations: &[Declaration]) -> String {

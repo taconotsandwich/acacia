@@ -271,3 +271,49 @@ fn asset_state_change_recollects_while_another_asset_remains_loading() {
         "root transitioning to Loaded must trigger recollection even while another asset stays Loading"
     );
 }
+
+/// A packed node asset whose one node carries `component`, which no registry
+/// describes.
+fn node_asset_bytes(component: &str) -> Vec<u8> {
+    let source = format!(
+        "[node_file]\nid = \"{}\"\nname = \"Asset\"\nformat_version = {NODE_FORMAT}\n\
+         [[node]]\nid = \"{}\"\nname = \"Root\"\ndimension = \"general\"\n\
+         [node.components.\"{component}\"]\nsource = \"menu.html\"\n",
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4()
+    );
+    crate::binary::write::write_binary(&crate::parse_node_file(&source).unwrap()).unwrap()
+}
+
+#[test]
+fn a_ui_document_a_scene_uses_is_not_read_as_a_scene() {
+    let [uses_menu, uses_prefab, menu, prefab] = core::array::from_fn(|_| AssetId::new());
+    let mut app = app_with_entries(&[
+        (uses_menu, "uses-menu", format!("depends:{menu}").into_bytes(), None),
+        (
+            uses_prefab,
+            "uses-prefab",
+            format!("depends:{prefab}").into_bytes(),
+            None,
+        ),
+    ]);
+    let handles = [(menu, crate::UI_DOCUMENT_COMPONENT), (prefab, "test.readiness.Unknown")].map(|(id, component)| {
+        app.world
+            .resource::<AssetServer>()
+            .load_from_bytes::<crate::NodeAsset>(id, &node_asset_bytes(component))
+    });
+    for handle in &handles {
+        assert_eq!(handle.state(), AssetState::Loaded);
+    }
+
+    let messages = capture_messages(|| {
+        let file = scene_for_assets(&app, &[uses_menu, uses_prefab]);
+        load_node_file_into_world(&mut app.world, &file).unwrap();
+    });
+    let unread: Vec<_> = messages
+        .iter()
+        .filter(|line| line.contains("references cannot be read"))
+        .collect();
+    assert_eq!(unread.len(), 1, "{messages:?}");
+    assert!(unread[0].contains(&prefab.to_string()), "{messages:?}");
+}

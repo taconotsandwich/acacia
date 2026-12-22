@@ -16,16 +16,12 @@ pub(super) fn is_ui_document_path(path: &str) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm"))
 }
 
-pub(super) fn is_ui_node_file_bytes(bytes: &[u8]) -> bool {
-    acacia_node::binary::read::read_binary(bytes).is_ok_and(|file| {
-        file.nodes
-            .iter()
-            .any(|node| node.components.contains_key("acacia.ui.Document"))
-    })
-}
-
 pub(super) fn validate_ui_payload(path: &str, type_name: &str, bytes: &[u8]) -> Result<(), BuildError> {
-    if type_name == NODE_ASSET_TYPE_NAME && (is_ui_document_path(path) || is_ui_node_file_bytes(bytes)) {
+    let is_ui_document = || {
+        is_ui_document_path(path)
+            || acacia_node::binary::read::read_binary(bytes).is_ok_and(|file| file.is_ui_document())
+    };
+    if type_name == NODE_ASSET_TYPE_NAME && is_ui_document() {
         compiled_ui_stylesheet_links("UI document", path, bytes, UIDecodeKind::Document)?;
     }
     Ok(())
