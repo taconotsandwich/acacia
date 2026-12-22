@@ -1,7 +1,8 @@
 use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_protocol::routes::{
-    LiveArguments, Route, RouteArgumentError, RouteSpec, route_spec, validate_argument_types, validate_live_arguments,
+    BuiltinRoute, LiveArguments, Route, RouteArgumentError, RouteSpec, route_spec, validate_argument_types,
+    validate_live_arguments,
 };
 use acacia_scripting_tools::RouteScope;
 
@@ -15,6 +16,8 @@ enum RouteHandler {
     Host,
     /// C# editor code.
     Managed,
+    /// The session's board.
+    Builtin(BuiltinRoute),
 }
 
 /// What in an editor runs the route, or `None` when no editor runs it.
@@ -22,6 +25,7 @@ fn route_handler(spec: &RouteSpec) -> Option<RouteHandler> {
     match spec.route {
         Route::Live(_) => Some(RouteHandler::Live),
         Route::ManagedEditor(_) => Some(RouteHandler::Managed),
+        Route::Builtin(route) => Some(RouteHandler::Builtin(route)),
         _ => EditorHost::serves(spec).then_some(RouteHandler::Host),
     }
 }
@@ -40,7 +44,7 @@ fn serves_scope(services: &EditorServices, scope: RouteScope) -> bool {
 pub(crate) fn serves(services: &EditorServices, spec: &RouteSpec) -> bool {
     serves_scope(services, spec.scope)
         && match route_handler(spec) {
-            Some(RouteHandler::Live | RouteHandler::Host) => true,
+            Some(RouteHandler::Live | RouteHandler::Host | RouteHandler::Builtin(_)) => true,
             Some(RouteHandler::Managed) => services.uses_managed_extensions(),
             None => false,
         }
@@ -60,6 +64,7 @@ pub enum ControlRoute {
     Live(LiveArguments),
     Host(&'static RouteSpec),
     Managed,
+    Builtin(BuiltinRoute),
     Missing,
 }
 
@@ -72,6 +77,9 @@ pub fn resolve_control_route(request: &EditorHostRequest) -> Result<ControlRoute
         Some(RouteHandler::Live) => validate_live_arguments(spec, &request.arguments).map(ControlRoute::Live),
         Some(RouteHandler::Managed) => {
             validate_argument_types(spec, &request.arguments).map(|()| ControlRoute::Managed)
+        }
+        Some(RouteHandler::Builtin(route)) => {
+            validate_argument_types(spec, &request.arguments).map(|()| ControlRoute::Builtin(route))
         }
         None => Ok(ControlRoute::Missing),
     }

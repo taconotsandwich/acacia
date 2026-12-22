@@ -11,13 +11,13 @@ Package: none. Zone: runtime.
 
 - Defines `EditorHostRequest`, `EditorHostResponse`, `EditorHostValue`
   and `EditorHostError` with their JSON encode and decode functions.
-- Declares every route once as a `RouteSpec`: constant, api name, kind,
-  scope, agent mark, requirements, arguments, result, refresh targets and `Route`.
-  Lists the built-in tool names, which carry no spec. `compiled_with` names the
-  engine packages a route is compiled with; `route_gates` pairs them with route ids.
+- Declares every route once as a `RouteSpec`: constant, api name, kind, scope,
+  agent and off-thread marks, requirements, arguments, result, refresh targets
+  and `Route`. `compiled_with` names the engine packages a route is compiled
+  with; `route_gates` pairs them with route ids.
 - Merges the `EditorRegistry`'s route groups into `ROUTE_GROUPS` in a fixed order.
-- Defines the three agentic tools and their arguments, limits and the
-  answer to `agentic.session`.
+- Defines the three agentic tools, their arguments and limits, and the part of
+  an `Acacia.Editor.Session.Status` answer that names the session.
 - Owns the job model, the bounds of a result and the on-disk job store
   (`jobs`), whose records outlive the session that wrote them.
 - Holds the one lock an editor takes on its project and the record that
@@ -54,8 +54,9 @@ Package: none. Zone: runtime.
 - `RouteSpec`: one route's full description. `descriptor` feeds
   `registry_fingerprint`, and `route_descriptor` turns it into an
   agentic tool with input and output schemas.
-- `RouteSpec::agent`, no part of `descriptor`: whether an agent may list and run
-  the route. Only undo operation scopes and the transport's verbs are unmarked.
+- `RouteSpec::agent` and `off_thread`, no part of `descriptor`: whether an agent
+  may list and run the route (all but the undo operation scopes), and whether
+  any thread can answer it (the built-in tools alone).
 - `Caller`: who a `list` or `run` call speaks for: `Client`, the default, stays
   off the wire; `Agent` needs a host built with the `acacia-agent` feature.
 - `RouteSpec::scope`: the `RouteScope` of `acacia-scripting-tools` a route acts
@@ -63,10 +64,9 @@ Package: none. Zone: runtime.
   gives. `route_group!` names the type through `__private`, so a package editor
   crate declares its routes without depending on that crate.
 - `Route`: which route a spec declares, for the code that serves it to
-  match. It does not name a server: each host lists and runs the routes it
-  has a handler for. No editor has one for a `ProjectRoute`, which the
-  `acacia` command line serves, and `agentic_route_specs` lists the verbs of
-  the socket transport (`AgenticRoute`).
+  match. It names no server: each host lists and runs the routes it has a
+  handler for. No editor has one for a `ProjectRoute`, which the `acacia` command
+  line serves. `agentic_route_specs` lists the transport's verbs (`AgenticRoute`).
 - `EditorRegistry`: a type-keyed set of lists, installed once per process,
   through which package editor crates contribute `PackageRouteGroup`
   entries and other extensions.

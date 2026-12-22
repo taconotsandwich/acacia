@@ -82,8 +82,8 @@ async fn serve_connection(
             break;
         }
         let request: Value = serde_json::from_str(&line).unwrap();
-        let value = if request["api"] == "agentic.session" {
-            json!({ "mode": "live", "session": identity, "project": project })
+        let value = if request["arguments"]["operation"] == api::EDITOR_SESSION_STATUS {
+            json!({ "result": { "value": { "mode": "live", "session": identity, "project": project } } })
         } else if request["arguments"]["operation"] == "fixture.async" {
             json!({"jobId":"fixture:1","status":"queued","cancellationRequested":false})
         } else if request["api"] == "observe" && request["arguments"]["jobId"] == "fixture:1" {

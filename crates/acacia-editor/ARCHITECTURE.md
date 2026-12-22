@@ -20,7 +20,7 @@ Package: `acacia-editor`. Zone: tooling.
   import service (including package refreshes and replacements).
 - Serves routes: `EditorHost` validates each `EditorHostRequest` against
   its `RouteSpec`, dispatches it to the session and publishes the result.
-  A bare session has no route for builds and script reloads.
+  A bare session has no route for builds, script reloads and built-in tools.
 - Publishes the session as an `EditorPanelSnapshot` through a `SnapshotHandle`
   other threads read; the Tasks panel shows its `run_jobs` (`RunJobSnapshot`).
 - Records undoable commands with an `EditorTransactionId` and journals

@@ -22,7 +22,8 @@ pub use target::resolve_target;
 use target::Target;
 
 use acacia_editor_protocol::{
-    decode_response, encode_request, routes::RouteKind, EditorHostRequest, EditorHostResponse,
+    agentic::SessionRegistration, decode_response, encode_request, routes::RouteKind, EditorHostRequest,
+    EditorHostResponse,
 };
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
@@ -80,27 +81,8 @@ impl EditorClient {
         arguments: serde_json::Value,
     ) -> Result<EditorHostResponse, EditorClientError> {
         let route = acacia_editor_protocol::routes::agentic_route(api);
-        if let Some(target) = self.target.clone() {
-            let response = self
-                .request(&EditorHostRequest::new(
-                    acacia_editor_protocol::routes::api::AGENTIC_SESSION,
-                ))
-                .await?;
-            let value = serde_json::to_value(&response.value).map_err(EditorClientError::Json)?;
-            let record: acacia_editor_protocol::agentic::SessionRegistration =
-                serde_json::from_value(value).map_err(EditorClientError::Json)?;
-            target.validate(&record)?;
-            let session = record.session;
-            if session.is_empty() {
-                return Err(EditorClientError::MissingSessionIdentity);
-            }
-            let expected = self.identity.get_or_init(|| session.clone());
-            if expected != &session {
-                return Err(EditorClientError::SessionChanged);
-            }
-            if route == Some(acacia_editor_protocol::routes::AgenticRoute::Session) {
-                return Ok(response);
-            }
+        if self.target.is_some() {
+            self.identify().await?;
         }
         if route == Some(acacia_editor_protocol::routes::AgenticRoute::Observe) {
             let mut args: acacia_editor_protocol::agentic::ObserveArguments =
@@ -141,6 +123,30 @@ impl EditorClient {
         self.request(&request).await
     }
 
+    /// Ask the editor which session it serves. A targeted client refuses any
+    /// but the one session it stays with.
+    pub async fn identify(&mut self) -> Result<SessionRegistration, EditorClientError> {
+        let question = acacia_editor_protocol::agentic::request(
+            acacia_editor_protocol::routes::api::AGENTIC_RUN,
+            serde_json::json!({"operation":acacia_editor_protocol::routes::api::EDITOR_SESSION_STATUS}),
+        )
+        .map_err(EditorClientError::Json)?;
+        let response = self.send(question, true).await?;
+        let mut job = serde_json::to_value(&response.value).map_err(EditorClientError::Json)?;
+        let registration: SessionRegistration =
+            serde_json::from_value(job["result"]["value"].take()).map_err(EditorClientError::Json)?;
+        if let Some(target) = &self.target {
+            target.validate(&registration)?;
+            if registration.session.is_empty() {
+                return Err(EditorClientError::MissingSessionIdentity);
+            }
+            if self.identity.get_or_init(|| registration.session.clone()) != &registration.session {
+                return Err(EditorClientError::SessionChanged);
+            }
+        }
+        Ok(registration)
+    }
+
     /// Wait using short observation requests. A dropped connection never
     /// resubmits the invocation; its session-qualified id remains observable.
     pub async fn wait_for_job(&mut self, id: &str) -> Result<EditorHostResponse, EditorClientError> {
@@ -176,38 +182,46 @@ impl EditorClient {
         }
     }
 
-    /// Reconnect once for queries or failures before any request bytes were
-    /// written. A lost mutation reply leaves execution uncertain and must not
-    /// cause the edit to be applied twice.
+    /// Send one of the transport's verbs. A targeted client names the session it
+    /// stays with, which `identify` finds.
     pub async fn request(&mut self, request: &EditorHostRequest) -> Result<EditorHostResponse, EditorClientError> {
-        let Some(route) = acacia_editor_protocol::routes::agentic_route(&request.api) else {
+        let Some(spec) = acacia_editor_protocol::routes::agentic_route_spec(&request.api) else {
             return Err(EditorClientError::UnsupportedSocketVerb {
                 api: request.api.clone(),
             });
         };
         let mut request = request.clone();
-        if route != acacia_editor_protocol::routes::AgenticRoute::Session {
-            if let Some(target) = &self.target {
-                request.target = Some(acacia_editor_protocol::agentic::SessionTarget {
-                    session: self
-                        .identity
-                        .get()
-                        .ok_or(EditorClientError::UnverifiedTargetedSession)?
-                        .clone(),
-                    project: target
-                        .project
-                        .as_ref()
-                        .map(|path| {
-                            path.canonicalize()
-                                .map_err(|source| EditorClientError::CanonicalizePath {
-                                    path: path.clone(),
-                                    source,
-                                })
-                        })
-                        .transpose()?,
-                });
-            }
+        if let Some(target) = &self.target {
+            request.target = Some(acacia_editor_protocol::agentic::SessionTarget {
+                session: self
+                    .identity
+                    .get()
+                    .ok_or(EditorClientError::UnverifiedTargetedSession)?
+                    .clone(),
+                project: target
+                    .project
+                    .as_ref()
+                    .map(|path| {
+                        path.canonicalize()
+                            .map_err(|source| EditorClientError::CanonicalizePath {
+                                path: path.clone(),
+                                source,
+                            })
+                    })
+                    .transpose()?,
+            });
         }
+        self.send(request, spec.kind == RouteKind::Query).await
+    }
+
+    /// Reconnect once for `repeatable` requests or failures before any request
+    /// bytes were written. A lost mutation reply leaves execution uncertain and
+    /// must not cause the edit to be applied twice.
+    async fn send(
+        &mut self,
+        request: EditorHostRequest,
+        repeatable: bool,
+    ) -> Result<EditorHostResponse, EditorClientError> {
         let mut line = encode_request(&request).map_err(EditorClientError::Json)?;
         if line.len() > acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES {
             return Err(EditorClientError::RequestTooLarge {
@@ -216,8 +230,6 @@ impl EditorClient {
             });
         }
         line.push('\n');
-        let is_query = acacia_editor_protocol::routes::agentic_route_spec(&request.api)
-            .is_some_and(|spec| spec.kind == RouteKind::Query);
         let mut last_err = None;
         for attempt in 0..2 {
             // Keep an in-flight connection out of the pool: cancellation drops
@@ -244,7 +256,7 @@ impl EditorClient {
                     return Ok(value);
                 }
                 Err(err) => {
-                    if submitted && !is_query {
+                    if submitted && !repeatable {
                         return Err(EditorClientError::UncertainMutation {
                             api: request.api,
                             source: Box::new(err),

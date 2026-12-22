@@ -390,10 +390,12 @@ fn stopping_the_session_does_not_wait_for_a_followed_job() {
 }
 
 #[test]
-fn a_headless_stop_settles_followed_jobs_before_it_is_ready() {
+fn closing_a_headless_editor_settles_followed_jobs_before_it_stops() {
     let gate = Gate::start();
     let id = gate.run_build_then_create();
-    gate.dispatch("agentic.stop", json!({}));
+    let closed = gate.dispatch("run", json!({"operation":routes::api::EDITOR_SESSION_CLOSE}));
+    assert_eq!(closed["status"], "succeeded", "{closed}");
+    assert_eq!(closed["result"]["value"], json!({"closing":true}), "{closed}");
     gate.cancelled.recv_timeout(WAIT).unwrap();
     let deadline = Instant::now() + WAIT;
     while gate.owner.handle().with_services(|services| services.stop_requested()) != Some(true) {

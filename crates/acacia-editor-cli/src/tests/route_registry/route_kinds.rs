@@ -11,13 +11,15 @@ use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::routes::{ROUTE_GROUPS, Route, RouteKind, RouteSpec, route_count, route_ids, route_specs};
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 254;
+const TOTAL_ROUTES: usize = 258;
 /// Routes the editor host serves on the session.
 const HOST_BOUND_ROUTES: usize = 207;
 /// Routes the editor services serve.
 const LIVE_BOUND_ROUTES: usize = 15;
 /// Routes C# editor code serves.
 const MANAGED_ROUTES: usize = 19;
+/// Built-in tools, which an editor answers off its session thread.
+const BUILTIN_ROUTES: usize = 4;
 /// Routes only the `acacia` command line serves.
 const CLI_ONLY_ROUTES: usize = 13;
 
@@ -27,24 +29,21 @@ const HOST_COMMAND: usize = 73;
 const HOST_COMMAND_VALUE: usize = 80;
 const HOST_JOB: usize = 2;
 
-/// Every route per kind, live, C#-served and command-line routes included.
-const TOTAL_QUERY: usize = 70;
+/// Every route per kind, live, C#-served, built-in and command-line routes
+/// included.
+const TOTAL_QUERY: usize = 72;
 const TOTAL_COMMAND: usize = 80;
-const TOTAL_COMMAND_VALUE: usize = 89;
+const TOTAL_COMMAND_VALUE: usize = 91;
 const TOTAL_JOB: usize = 15;
 
 /// Every route per scope.
-const PROJECT_ROUTES: usize = 21;
+const PROJECT_ROUTES: usize = 22;
 const LAUNCHER_ROUTES: usize = 8;
-const SESSION_ROUTES: usize = 195;
+const SESSION_ROUTES: usize = 198;
 const WINDOW_ROUTES: usize = 30;
 
-/// Built-in tools carry no spec; `route_ids` chains their ids after the specs.
-const BUILTIN_TOOL_IDS: usize = 3;
-const DECLARED_ROUTE_IDS: usize = TOTAL_ROUTES + BUILTIN_TOOL_IDS;
-
 /// `ROUTE_GROUPS` in declaration order, with the group size each one pins.
-const GROUP_LENGTHS: [(&str, usize); 26] = [
+const GROUP_LENGTHS: [(&str, usize); 27] = [
     ("headless", 1),
     ("application", 17),
     ("navigation", 1),
@@ -71,6 +70,7 @@ const GROUP_LENGTHS: [(&str, usize); 26] = [
     ("live", 15),
     ("managed_editor", 19),
     ("project", 13),
+    ("builtin", 4),
 ];
 
 fn count_kind(kind: RouteKind, mut keep: impl FnMut(&RouteSpec) -> bool) -> usize {
@@ -146,6 +146,9 @@ fn route_handler_counts_match_the_pinned_totals() {
     let managed = route_specs()
         .filter(|spec| matches!(spec.route, Route::ManagedEditor(_)))
         .count();
+    let builtin = route_specs()
+        .filter(|spec| matches!(spec.route, Route::Builtin(_)))
+        .count();
     let cli_only = route_specs()
         .filter(|spec| matches!(spec.route, Route::Project(_)))
         .count();
@@ -153,11 +156,12 @@ fn route_handler_counts_match_the_pinned_totals() {
     assert_eq!(host_bound, HOST_BOUND_ROUTES, "host-bound route count moved");
     assert_eq!(live_bound, LIVE_BOUND_ROUTES, "live-bound route count moved");
     assert_eq!(managed, MANAGED_ROUTES, "C#-served route count moved");
+    assert_eq!(builtin, BUILTIN_ROUTES, "built-in tool count moved");
     assert_eq!(cli_only, CLI_ONLY_ROUTES, "command-line route count moved");
     assert_eq!(
-        host_bound + live_bound + managed + cli_only,
+        host_bound + live_bound + managed + builtin + cli_only,
         TOTAL_ROUTES,
-        "host-bound, live-bound, C#-served and command-line routes do not cover the registry"
+        "host-bound, live-bound, C#-served, built-in and command-line routes do not cover the registry"
     );
 }
 
@@ -187,19 +191,11 @@ fn route_group_sizes_and_grand_total_are_pinned() {
 fn the_route_id_set_has_no_duplicates() {
     crate::initialize_editor_registry();
     let ids: Vec<_> = route_ids().collect();
-    assert_eq!(ids.len(), DECLARED_ROUTE_IDS, "declared route id count moved");
+    assert_eq!(ids.len(), TOTAL_ROUTES, "declared route id count moved");
 
     let apis: BTreeSet<_> = ids.iter().map(|id| id.api).collect();
     assert_eq!(apis.len(), ids.len(), "two routes share an api string");
 
     let constants: BTreeSet<_> = ids.iter().map(|id| id.constant).collect();
     assert_eq!(constants.len(), ids.len(), "two routes share a constant name");
-
-    let spec_apis: BTreeSet<_> = route_specs().map(|spec| spec.api).collect();
-    assert_eq!(spec_apis.len(), TOTAL_ROUTES, "two route specs share an api string");
-    assert_eq!(
-        ids.len() - spec_apis.len(),
-        BUILTIN_TOOL_IDS,
-        "the count of route ids without a spec moved"
-    );
 }

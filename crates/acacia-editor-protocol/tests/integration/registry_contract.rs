@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use acacia_editor_protocol::{
     EditorHostValue,
     routes::{
-        LiveArguments, RouteArgumentError, RouteKind, TimelineScrubAction, agentic_route_specs, api, job_start_value,
-        route_spec, route_specs, validate_live_arguments,
+        LiveArguments, Route, RouteArgumentError, RouteKind, TimelineScrubAction, agentic_route_specs, api,
+        job_start_value, route_spec, route_specs, validate_live_arguments,
     },
 };
 use acacia_scripting_tools::RouteScope;
@@ -211,6 +211,7 @@ fn atomic_batches_admit_session_queries_and_undoable_routes_only() {
         api::EDITOR_SESSION_INSPECTOR_SET_VALUE,
         api::EDITOR_SESSION_ASSETS_WRITE_BYTES,
         api::EDITOR_SESSION_WORLD_NODES_GET_NODE,
+        api::EDITOR_SESSION_STATUS,
     ] {
         assert!(route_spec(api).unwrap().rolls_back(), "{api}");
     }
@@ -224,6 +225,9 @@ fn atomic_batches_admit_session_queries_and_undoable_routes_only() {
         api::PROJECT_IMPORT,
         api::LAUNCHER_PROJECTS_LIST,
         api::EDITOR_WINDOW_GAME_VIEW_INPUT_STATE,
+        api::EDITOR_SESSION_JOBS_CANCEL,
+        api::EDITOR_SESSION_CLOSE,
+        api::PROJECT_JOBS_READ_ARTIFACT,
     ] {
         assert!(!route_spec(api).unwrap().rolls_back(), "{api}");
     }
@@ -247,12 +251,40 @@ fn every_route_is_marked_for_agents_but_the_undo_scopes_and_package_publish() {
 }
 
 #[test]
-fn the_agent_mark_is_not_part_of_a_descriptor() {
+fn only_the_built_in_tools_answer_off_the_session_thread() {
+    crate::initialize_editor_registry();
+    let off_thread: Vec<_> = route_specs()
+        .chain(agentic_route_specs())
+        .filter(|spec| spec.off_thread)
+        .map(|spec| (spec.api, spec.scope, spec.kind))
+        .collect();
+    assert_eq!(
+        off_thread,
+        [
+            (
+                api::EDITOR_SESSION_JOBS_CANCEL,
+                RouteScope::Session,
+                RouteKind::CommandValue
+            ),
+            (api::PROJECT_JOBS_READ_ARTIFACT, RouteScope::Project, RouteKind::Query),
+            (api::EDITOR_SESSION_STATUS, RouteScope::Session, RouteKind::Query),
+            (api::EDITOR_SESSION_CLOSE, RouteScope::Session, RouteKind::CommandValue),
+        ]
+    );
+    for spec in route_specs() {
+        assert_eq!(matches!(spec.route, Route::Builtin(_)), spec.off_thread, "{}", spec.api);
+    }
+}
+
+#[test]
+fn the_marks_for_callers_and_threads_are_not_part_of_a_descriptor() {
     crate::initialize_editor_registry();
     for spec in route_specs() {
         let EditorHostValue::Object(descriptor) = spec.descriptor() else {
             panic!("{}: a route descriptor must be an object", spec.api);
         };
-        assert!(!descriptor.contains_key("agent"), "{}", spec.api);
+        for mark in ["agent", "offThread", "off_thread"] {
+            assert!(!descriptor.contains_key(mark), "{}: {mark}", spec.api);
+        }
     }
 }

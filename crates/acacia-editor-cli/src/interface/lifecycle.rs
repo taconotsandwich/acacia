@@ -1,7 +1,7 @@
 use crate::error::EditorCliError as Error;
 use acacia_editor_client::EditorClient;
 use acacia_editor_protocol::{
-    EditorHostResponse,
+    EditorHostResponse, EditorHostValue,
     agentic::SessionRegistration,
     editor_lock::{EditorLockError, EditorRecord, HostMode, editor_dir, ensure_closed, find_editor},
 };
@@ -35,7 +35,10 @@ pub(super) async fn start_session(
 ) -> Result<(), Error> {
     let project = project.canonicalize()?;
     ensure_closed(&project)?;
-    super::output(spawn_session(&project, socket.unwrap_or_else(ephemeral_socket), idle_timeout).await?)
+    let started = spawn_session(&project, socket.unwrap_or_else(ephemeral_socket), idle_timeout).await?;
+    super::output(EditorHostResponse::success(Some(EditorHostValue::from_json(
+        serde_json::to_value(started)?,
+    ))))
 }
 
 /// The socket of the editor that has `project` open, windowed or headless, or
@@ -80,7 +83,6 @@ pub(super) async fn session_for_detached_run(project: &Path, idle_timeout: Optio
             Err(Error::HostExitedDuringStartup { .. }) if find_editor(&project)?.is_some() => continue,
             started => started?,
         };
-        let started: SessionRegistration = serde_json::to_value(&started.value).and_then(serde_json::from_value)?;
         eprintln!(
             "Started headless session {}; it stops after {} seconds with nothing to do",
             started.session,
@@ -121,8 +123,8 @@ fn rename_host_log(staging_log: PathBuf, directory: &Path, host_pid: u32) -> Pat
     }
 }
 
-/// Start a session's own host process, and answer once the editor record of the
-/// project names it, so that any later command can find it.
+/// Start a session's own host process, and say which session it serves once the
+/// editor record of the project names it, so that any later command can find it.
 ///
 /// No deadline: a first start downloads the pinned .NET SDK for as long as the
 /// network takes, and the host bounds that itself. A host that fails exits.
@@ -130,7 +132,7 @@ async fn spawn_session(
     project: &Path,
     socket: PathBuf,
     idle_timeout: Option<Duration>,
-) -> Result<EditorHostResponse, Error> {
+) -> Result<SessionRegistration, Error> {
     let _span = tracing::info_span!(
         target: "acacia::editor_cli",
         "spawn_editor_host",
@@ -186,21 +188,11 @@ async fn spawn_session(
         let answers = find_editor(project)?
             .and_then(|editor| editor.record)
             .is_some_and(|record| record.pid == child.id() && record.endpoint.is_some());
-        if answers
-            && let Ok(mut response) = client
-                .invoke(
-                    acacia_editor_protocol::routes::api::AGENTIC_SESSION,
-                    serde_json::json!({}),
-                )
-                .await
-            && response.is_success()
-        {
-            let mut registration: SessionRegistration =
-                serde_json::to_value(&response.value).and_then(serde_json::from_value)?;
-            registration.socket = Some(socket);
-            let value = serde_json::to_value(&registration)?;
-            response.value = Some(acacia_editor_protocol::EditorHostValue::from_json(value));
-            return Ok(response);
+        if answers && let Ok(registration) = client.identify().await {
+            return Ok(SessionRegistration {
+                socket: Some(socket),
+                ..registration
+            });
         }
         tokio::time::sleep(LOOK_INTERVAL).await;
     }

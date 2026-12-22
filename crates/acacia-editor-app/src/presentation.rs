@@ -535,4 +535,4 @@ pub fn forward_presentation(world: &mut acacia_ecs::World) {
 
 #[cfg(test)]
 #[path = "tests/session_presentation.rs"]
-mod tests;
+pub(crate) mod tests;

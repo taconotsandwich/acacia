@@ -42,7 +42,7 @@ fn watched(handle: &SessionHandle) -> Arc<Wakes> {
     handle.with_session(|_| ());
     wakes
 }
-fn live_session() -> (SessionThread, acacia_console::LogCollectorSender) {
+pub(crate) fn live_session() -> (SessionThread, acacia_console::LogCollectorSender) {
     crate::initialize_editor_registry();
     let (logs, receiver) = acacia_console::LogCollector::channel();
     let thread = SessionThread::spawn_services(move || {

@@ -4,14 +4,14 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_protocol::{
-    agentic::{ObserveArguments, SessionRegistration, SessionTarget},
+    agentic::{ObserveArguments, SessionTarget},
     jobs::{Job, JobId, JobStore},
 };
 use acacia_scripting_tools::RouteError;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
-    path::{Path, PathBuf},
+    path::Path,
     sync::{
         Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -48,6 +48,8 @@ thread_local! {
 #[derive(Debug, Default)]
 pub(crate) struct Board {
     headless: AtomicBool,
+    /// Someone asked for the editor to close.
+    close_requested: AtomicBool,
     events: Mutex<Events>,
     jobs: Mutex<BTreeMap<JobId, Job>>,
     store: Mutex<Option<JobStore>>,
@@ -71,6 +73,21 @@ impl Board {
 
     pub(crate) fn headless(&self) -> bool {
         self.headless.load(Ordering::Relaxed)
+    }
+
+    pub(super) fn request_close(&self) {
+        self.close_requested.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether this headless editor was asked to close. Nobody is there to ask
+    /// about it, so it takes no more work from then on.
+    pub(crate) fn closing(&self) -> bool {
+        self.headless() && self.close_requested.load(Ordering::Relaxed)
+    }
+
+    /// Whether the editor's window was asked to close since the last call.
+    pub(crate) fn take_window_close(&self) -> bool {
+        !self.headless() && self.close_requested.swap(false, Ordering::Relaxed)
     }
 
     pub(crate) fn events(&self) -> MutexGuard<'_, Events> {
@@ -244,18 +261,9 @@ impl Board {
         self.events().id().to_owned()
     }
 
-    pub(super) fn session(&self, project: Option<PathBuf>) -> SessionRegistration {
-        SessionRegistration {
-            mode: self.mode().to_owned(),
-            project,
-            session: self.session_id(),
-            pid: Some(std::process::id()),
-            socket: None,
-        }
-    }
-
-    /// Whether the session can take work now, and what it is doing if not. An
-    /// invocation already running does not count: it holds nothing back.
+    /// Which session this is, whether it can take work now, and what it is doing
+    /// if not. An invocation already running does not count: it holds nothing
+    /// back.
     pub(super) fn status(&self, snapshot: &EditorPanelSnapshot) -> Value {
         let active_jobs = active_jobs(snapshot);
         let scripts_settled = matches!(
@@ -265,10 +273,12 @@ impl Board {
         let project_open = !snapshot.project_path.is_empty();
         let events = self.events();
         json!({
-            "ready":project_open && scripts_settled && active_jobs == 0,
-            "projectOpen":project_open,
             "session":events.id(),
             "mode":self.mode(),
+            "pid":std::process::id(),
+            "project":project_open.then_some(&snapshot.project_path),
+            "ready":project_open && scripts_settled && active_jobs == 0,
+            "projectOpen":project_open,
             "play":format!("{:?}",snapshot.play_session_state),
             "scripts":format!("{:?}",snapshot.script_reload_state),
             "activeJobs":active_jobs,

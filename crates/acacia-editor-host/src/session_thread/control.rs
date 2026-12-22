@@ -7,10 +7,9 @@ impl SessionHandle {
     /// the socket in the record of the editor that hosts it. The record names
     /// the socket only while it answers.
     ///
-    /// Observation, session identity, and `run` calls to the built-in tools
-    /// (cancel, artifact and status) answer from the board on the connection's
-    /// own thread, so they never wait behind a busy session thread. Plain
-    /// routes are rejected and must go through `run`.
+    /// Observation and `run` calls to the routes marked `off_thread` answer from
+    /// the board on the connection's own thread, so they never wait behind a busy
+    /// session thread. Plain routes are rejected and must go through `run`.
     pub fn start_control(&self, path: PathBuf) -> std::io::Result<ControlGuard> {
         let handle = self.clone();
         let mut control = crate::control::spawn(path, move |line, stop| {

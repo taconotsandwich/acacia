@@ -1,4 +1,6 @@
-use crate::routes::api::{EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS, PROJECT_JOBS_READ_ARTIFACT};
+use crate::routes::api::{
+    EDITOR_SESSION_CLOSE, EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS, PROJECT_JOBS_READ_ARTIFACT,
+};
 use acacia_scripting_tools::{AgenticCall, RouteError, empty_arguments};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -18,8 +20,10 @@ pub const DEFAULT_OBSERVE_LIMIT: usize = 64;
 pub const MAX_OBSERVE_LIMIT: usize = 128;
 pub const MAX_OBSERVE_WAIT_MS: u64 = 30_000;
 
+/// Which session an editor serves: the part of an [`EDITOR_SESSION_STATUS`]
+/// answer that names it, with the socket a client reaches it on.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct SessionRegistration {
     pub session: String,
     pub mode: String,
@@ -59,10 +63,10 @@ static RUN_DESCRIPTION: LazyLock<String> = LazyLock::new(|| {
     format!(
         "Submit one operation or an ordered batch and return its jobId immediately. Observe that job \
          until its status is terminal: succeeded, failed, cancelled, abandoned or interrupted. \
-         {EDITOR_SESSION_JOBS_CANCEL}, {PROJECT_JOBS_READ_ARTIFACT} and {EDITOR_SESSION_STATUS} answer at \
-         once instead. Batches await each step and stop on the first failure; previous edits remain applied \
-         unless atomic is set. A truncated result names an artifact to read with \
-         {PROJECT_JOBS_READ_ARTIFACT}; never replay an edit with an uncertain outcome."
+         {EDITOR_SESSION_JOBS_CANCEL}, {PROJECT_JOBS_READ_ARTIFACT}, {EDITOR_SESSION_STATUS} and \
+         {EDITOR_SESSION_CLOSE} answer at once instead. Batches await each step and stop on the first \
+         failure; previous edits remain applied unless atomic is set. A truncated result names an artifact \
+         to read with {PROJECT_JOBS_READ_ARTIFACT}; never replay an edit with an uncertain outcome."
     )
 });
 

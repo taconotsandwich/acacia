@@ -13,17 +13,29 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
+mod access;
 #[cfg(feature = "acacia-agent")]
 mod agent;
 mod board;
+mod builtin;
 mod events;
 pub(crate) mod jobs;
+use access::Access;
 pub(crate) use board::Board;
+use builtin::{Question, open_project};
 pub(crate) use events::Events;
 
 fn decode<T: DeserializeOwned>(request: &EditorHostRequest) -> Result<T, RouteError> {
     serde_json::to_value(&request.arguments)
         .and_then(serde_json::from_value)
+        .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))
+}
+
+/// Refuses `args` that are not of the types `spec` declares.
+fn check_arguments(spec: &routes::RouteSpec, args: &Value) -> Result<(), RouteError> {
+    let request =
+        request(spec.api, args.clone()).map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;
+    routes::validate_argument_types(spec, &request.arguments)
         .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))
 }
 
@@ -34,66 +46,23 @@ pub(crate) fn answer_off_thread(
     snapshot: &EditorPanelSnapshot,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
-    let route = routes::agentic_route(&request.api)?;
-    let operation = (route == routes::AgenticRoute::Run)
-        .then(|| request.arguments.get("operation")?.as_str())
-        .flatten();
-    let direct = matches!(
-        operation,
-        Some(
-            routes::api::EDITOR_SESSION_JOBS_CANCEL
-                | routes::api::PROJECT_JOBS_READ_ARTIFACT
-                | routes::api::EDITOR_SESSION_STATUS
-        )
-    );
-    if !direct && !matches!(route, routes::AgenticRoute::Observe | routes::AgenticRoute::Session) {
-        return None;
-    }
-    let project = (!snapshot.project_path.is_empty()).then(|| PathBuf::from(&snapshot.project_path));
+    let question = Question::of(request)?;
     if let Some(target) = &request.target
-        && let Err(error) = board.validate_target(project.as_deref(), target)
+        && let Err(error) = board.validate_target(open_project(snapshot).as_deref(), target)
     {
         return Some(EditorHostResponse::error(EditorHostErrorKind::State, error));
     }
-    Some(response(match route {
-        routes::AgenticRoute::Observe => decode(request).and_then(|args| board.observe(args, project.as_deref())),
-        routes::AgenticRoute::Session => serde_json::to_value(board.session(project))
-            .map_err(|error| RouteError::new("internal_error", error.to_string())),
-        routes::AgenticRoute::Run => decode::<RunArguments>(request).and_then(|args| {
-            let read_only = args.read_only;
-            let call = args.args.unwrap_or(Value::Null);
-            match operation {
-                Some(name @ routes::api::EDITOR_SESSION_JOBS_CANCEL) if read_only => Err(jobs::read_only_refusal(name)),
-                Some(routes::api::EDITOR_SESSION_JOBS_CANCEL) => jobs::cancel_call(board, call, project.as_deref()),
-                Some(name @ routes::api::EDITOR_SESSION_STATUS) => Ok(already_over(name, board.status(snapshot))),
-                _ => {
-                    let artifact = call["artifact"].as_str().unwrap_or_default().to_owned();
-                    JobStore::read_artifact(project.as_deref(), call).map(|page| already_over(&artifact, page))
-                }
-            }
-        }),
-        routes::AgenticRoute::List | routes::AgenticRoute::Stop => return None,
-    }))
+    Some(response(question.answer(board, snapshot, request)))
 }
 
-/// The answer of a tool that belongs to no run: nothing to wait for or observe.
-fn already_over(id: &str, value: Value) -> Value {
-    let now_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64;
-    json!(Job {
-        job_id: JobId::from_text(id),
-        label: id.to_owned(),
-        status: JobStatus::Succeeded,
-        progress_percent: 100,
-        message: format!("Completed {id}."),
-        cancellation_requested: false,
-        result: Some(json!({"value":value})),
-        queued_at_ms: now_ms,
-        started_at_ms: Some(now_ms),
-        duration_ms: Some(0.0),
-    })
+/// What a built-in tool answers code that calls it by name on the session
+/// thread.
+pub(crate) fn dispatch_builtin(
+    services: &EditorServices,
+    route: routes::BuiltinRoute,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    response(decode(request).and_then(|args| builtin::answer_on_thread(services, route, args)))
 }
 
 pub(crate) fn dispatch(
@@ -101,20 +70,15 @@ pub(crate) fn dispatch(
     _metrics: EditorSurfaceMetrics,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
+    let route = routes::agentic_route(&request.api)?;
     let published = services.session().borrow().snapshot_handle().read();
     if let Some(response) = answer_off_thread(&services.agentic_board, &published.snapshot, request) {
         return Some(response);
     }
-    let route = routes::agentic_route(&request.api)?;
     Some(response(match route {
         routes::AgenticRoute::List => decode(request).and_then(|args| list(services, args)),
         routes::AgenticRoute::Run => decode(request).and_then(|args| jobs::submit(services, args)),
-        routes::AgenticRoute::Stop if services.agentic_board.headless() => {
-            services.agentic_jobs.borrow_mut().cancel_all();
-            services.agentic_stop.set(true);
-            Ok(json!({"stopping":true}))
-        }
-        routes::AgenticRoute::Stop | routes::AgenticRoute::Observe | routes::AgenticRoute::Session => return None,
+        routes::AgenticRoute::Observe => return None,
     }))
 }
 
@@ -179,8 +143,7 @@ fn provider(services: &EditorServices, owner: ExtensionProvider) -> Box<dyn Agen
 /// scope.
 struct Tool {
     descriptor: RouteDescriptor,
-    /// The extension that owns the tool; none for a route of the engine or a
-    /// tool every session has.
+    /// The extension that owns the tool; none for a route of the engine.
     provider: Option<ExtensionProvider>,
 }
 
@@ -196,17 +159,13 @@ impl Tool {
 }
 
 fn tools(services: &EditorServices) -> Result<Vec<Tool>, RouteError> {
-    let builtin = |descriptor| Tool {
-        descriptor,
-        provider: None,
-    };
     let mut tools: Vec<_> = routes::route_specs()
         .filter(|spec| crate::live_routes::serves(services, spec))
-        .map(|spec| builtin(route_descriptor(spec)))
+        .map(|spec| Tool {
+            descriptor: route_descriptor(spec),
+            provider: None,
+        })
         .collect();
-    tools.push(builtin(jobs::cancel_descriptor()));
-    tools.push(builtin(jobs::artifact_descriptor()));
-    tools.push(builtin(jobs::status_descriptor()));
     let mut owners = services.rust_providers();
     if services.uses_managed_extensions() {
         owners.push(ExtensionProvider::CoreClr);

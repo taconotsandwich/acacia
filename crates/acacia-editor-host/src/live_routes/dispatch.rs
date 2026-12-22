@@ -111,6 +111,7 @@ pub fn dispatch_request(
         Ok(ControlRoute::Live(arguments)) => dispatch_live(services, metrics, arguments, caller),
         Ok(ControlRoute::Host(spec)) => dispatch_host(host, services, metrics, spec, request),
         Ok(ControlRoute::Managed) => services.dispatch_managed_route(request).into(),
+        Ok(ControlRoute::Builtin(route)) => crate::agentic::dispatch_builtin(services, route, request).into(),
         Ok(ControlRoute::Missing) => EditorHost::missing_route(&request.api).into(),
         Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()).into(),
     }))

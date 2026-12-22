@@ -142,18 +142,19 @@ fn a_tool_that_awaits_fails_the_batch_and_never_continues() {
 fn operations_outside_the_atomic_rule_are_refused_before_anything_runs() {
     let services = fixture();
     let before = names(&services);
-    for operation in [
-        api::EDITOR_SESSION_SELECTION_CLEAR,
-        api::PROJECT_BUILD,
-        api::EDITOR_SESSION_UNDO_UNDO,
-        api::LAUNCHER_PROJECTS_LIST,
-        "Acacia.Editor.Session.Jobs.Cancel",
-        "Acacia.Editor.Session.Status",
+    for (operation, args) in [
+        (api::EDITOR_SESSION_SELECTION_CLEAR, json!({})),
+        (api::PROJECT_BUILD, json!({})),
+        (api::EDITOR_SESSION_UNDO_UNDO, json!({})),
+        (api::LAUNCHER_PROJECTS_LIST, json!({})),
+        (api::EDITOR_SESSION_JOBS_CANCEL, json!({"jobId":"any"})),
+        (api::EDITOR_SESSION_CLOSE, json!({})),
+        (api::PROJECT_JOBS_READ_ARTIFACT, json!({"artifact":"any"})),
     ] {
         let submitted = invoke(
             &services,
             "run",
-            json!({"batch":[create("Never"),{"operation":operation}],"atomic":true}),
+            json!({"batch":[create("Never"),{"operation":operation,"args":args}],"atomic":true}),
         );
         assert!(!submitted.is_success(), "{operation}");
         let value = serde_json::to_value(submitted.value).unwrap();
@@ -187,21 +188,29 @@ fn a_tool_calling_a_route_outside_the_atomic_rule_fails_the_batch() {
 #[test]
 fn an_atomic_batch_runs_session_queries_directly_and_from_a_tool() {
     let services = fixture();
-    let query = api::EDITOR_SESSION_CONSOLE_GET_ENTRIES;
-    let job = run(
-        &services,
-        json!({
-            "batch":[
-                create("First"),
-                {"operation":query},
-                {"operation":"Fixture.Editor.Session.CallRoute","args":{"route":query}}
-            ],
-            "atomic":true
-        }),
-    );
-    assert_eq!(job["status"], "succeeded", "{job}");
-    assert_eq!(job["result"]["value"]["results"].as_array().unwrap().len(), 3);
-    assert!(names(&services).contains(&"First".to_owned()));
+    for (query, name) in [
+        (api::EDITOR_SESSION_CONSOLE_GET_ENTRIES, "First"),
+        (api::EDITOR_SESSION_STATUS, "Second"),
+    ] {
+        let job = run(
+            &services,
+            json!({
+                "batch":[
+                    create(name),
+                    {"operation":query},
+                    {"operation":"Fixture.Editor.Session.CallRoute","args":{"route":query}}
+                ],
+                "atomic":true
+            }),
+        );
+        assert_eq!(job["status"], "succeeded", "{query}: {job}");
+        assert_eq!(
+            job["result"]["value"]["results"].as_array().unwrap().len(),
+            3,
+            "{query}"
+        );
+        assert!(names(&services).contains(&name.to_owned()), "{query}");
+    }
     services.shutdown_with_host();
 }
 

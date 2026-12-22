@@ -1,6 +1,7 @@
 /// Declares a group of routes: the enum that names them, their `api`
 /// constants and their specs. The group is `in` the [`Route`] variant that
-/// holds its enum or, for the routes of an engine package, in that package.
+/// holds its enum or, for the routes of an engine package, in that package. A
+/// route answers on the session thread unless it says `off_thread: true`.
 #[macro_export]
 macro_rules! route_group {
     (@route $package:literal, $route:ident, $variant:ident) => {
@@ -12,6 +13,12 @@ macro_rules! route_group {
     (@route $group:ident, $route:ident, $variant:ident) => {
         $crate::routes::Route::$group($route::$variant)
     };
+    (@off_thread) => {
+        false
+    };
+    (@off_thread $off_thread:literal) => {
+        $off_thread
+    };
     (
         pub enum $route:ident in $group:tt;
         pub static $routes:ident;
@@ -21,6 +28,7 @@ macro_rules! route_group {
                 kind: $kind:ident,
                 scope: $scope:ident,
                 agent: $agent:literal,
+                $(off_thread: $off_thread:literal,)?
                 description: $description:literal,
                 arguments: [
                     $(($argument:literal, $ty:literal, $required:literal, $argument_description:literal)),* $(,)?
@@ -58,6 +66,7 @@ macro_rules! route_group {
                     kind: $crate::routes::RouteKind::$kind,
                     scope: $crate::__private::RouteScope::$scope,
                     agent: $agent,
+                    off_thread: $crate::route_group!(@off_thread $($off_thread)?),
                     requirements: &[$($requirement),*],
                     description: $description,
                     arguments: &[
@@ -76,22 +85,6 @@ macro_rules! route_group {
                     route: $crate::route_group!(@route $group, $route, $variant),
                 },
             )*
-        ];
-    };
-}
-
-/// Ids that carry no route spec.
-macro_rules! route_ids {
-    ($($constant:ident => $api:literal;)*) => {
-        pub mod api {
-            $(pub const $constant: &str = $api;)*
-        }
-
-        pub static ROUTE_IDS: &[$crate::routes::RouteId] = &[
-            $($crate::routes::RouteId {
-                constant: stringify!($constant),
-                api: api::$constant,
-            },)*
         ];
     };
 }
@@ -119,6 +112,7 @@ pub use application::ApplicationRoute;
 pub use assets::AssetsRoute;
 pub use authoring::AuthoringRoute;
 pub use build::BuildRoute;
+pub use builtin::BuiltinRoute;
 pub use diagnostics::DiagnosticsRoute;
 pub use headless::HeadlessRoute;
 pub use inspection::InspectionRoute;
@@ -132,10 +126,6 @@ pub use world_document::WorldDocumentRoute;
 
 pub(super) const fn agentic_routes() -> &'static [super::RouteSpec] {
     agentic::ROUTES
-}
-
-pub(super) const fn builtin_route_ids() -> &'static [super::RouteId] {
-    builtin::ROUTE_IDS
 }
 
 /// Which route a spec declares, for the code that serves it to match. It says
@@ -157,12 +147,13 @@ pub enum Route {
     Live(super::LiveRoute),
     ManagedEditor(ManagedEditorRoute),
     Project(ProjectRoute),
+    Builtin(BuiltinRoute),
     Agentic(AgenticRoute),
     Package(super::PackageRoute),
 }
 
 pub mod api {
-    pub use super::agentic::api::{AGENTIC_LIST, AGENTIC_OBSERVE, AGENTIC_RUN, AGENTIC_SESSION, AGENTIC_STOP};
+    pub use super::agentic::api::{AGENTIC_LIST, AGENTIC_OBSERVE, AGENTIC_RUN};
     pub use super::application::api::{
         EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE, EDITOR_SESSION_APPLICATION_EXIT_PLAY_MODE,
         EDITOR_SESSION_APPLICATION_PAUSE_PLAY_MODE, EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE,
@@ -195,7 +186,9 @@ pub mod api {
         EDITOR_SESSION_SCRIPTING_SET_SCRIPT_CHANGE_POLICY, EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD,
         PROJECT_SCRIPTS_CREATE,
     };
-    pub use super::builtin::api::{EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS, PROJECT_JOBS_READ_ARTIFACT};
+    pub use super::builtin::api::{
+        EDITOR_SESSION_CLOSE, EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS, PROJECT_JOBS_READ_ARTIFACT,
+    };
     pub use super::diagnostics::api::{
         EDITOR_SESSION_CONSOLE_CLEAR, EDITOR_SESSION_CONSOLE_EXECUTE, EDITOR_SESSION_CONSOLE_GET_COMMANDS,
         EDITOR_SESSION_CONSOLE_GET_ENTRIES, EDITOR_SESSION_CONSOLE_SET_CLEAR_ON_PLAY,
@@ -307,6 +300,7 @@ pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<RouteSlice>> = std::sync::LazyL
         (150, live::ROUTES),
         (155, managed_editor::ROUTES),
         (160, project::ROUTES),
+        (170, builtin::ROUTES),
     ];
     groups.extend(
         crate::editor_registry()

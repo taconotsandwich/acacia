@@ -13,7 +13,7 @@ impl EditorHost {
     pub const fn serves(spec: &RouteSpec) -> bool {
         !matches!(
             spec.route,
-            Route::Live(_) | Route::ManagedEditor(_) | Route::Agentic(_) | Route::Project(_)
+            Route::Live(_) | Route::ManagedEditor(_) | Route::Agentic(_) | Route::Project(_) | Route::Builtin(_)
         )
     }
 

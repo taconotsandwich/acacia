@@ -15,14 +15,15 @@ Package: none. Zone: tooling.
   it has open.
 - Refuses an endpoint another user serves before sending it anything.
 - Holds no route logic: it knows only which socket verbs are queries
-  (`agentic_route_spec` and `RouteKind::Query`) and the `list`, `run`,
-  `observe` and `agentic.session` / `agentic.stop` verbs it sends.
+  (`agentic_route_spec` and `RouteKind::Query`), the `list`, `run` and
+  `observe` verbs it sends, and that a `run` of
+  `Acacia.Editor.Session.Status` says which session answers.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| crate root | `EditorClient`: connect, `request`, `invoke`, `wait_for_job`, `fork`, the peer check, `EditorClientError` |
+| crate root | `EditorClient`: connect, `identify`, `request`, `invoke`, `wait_for_job`, `fork`, the peer check, `EditorClientError` |
 | `target` | `resolve_target`, and the project check of a targeted client |
 
 ## Key types
@@ -31,8 +32,8 @@ Package: none. Zone: tooling.
   connection for concurrent observation that shares the pinned session
   identity, so in-flight replies are never shared.
   A targeted client stays with one session, and checks the project it was
-  given against the host's `agentic.session` answer
-  (`SessionRegistration`) before each `invoke`.
+  given against what `identify` answers (`SessionRegistration`)
+  before each `invoke`.
 
 ## Flow
 
@@ -41,7 +42,7 @@ Package: none. Zone: tooling.
 windowed or headless, and uses the endpoint its record names. A free lock
 is `NoOpenEditor`, whatever the record says, and a record without an
 endpoint is `EditorNotAnswering`. It sends nothing. A targeted `invoke`
-first asks `agentic.session`, pins the first session identity it sees and
+first runs `identify`, pins the first session identity it sees and
 fails if a later answer names a different one. `observe` with a
 `waitMs` becomes a loop of short observations until the job page is
 terminal, events or a gap arrive, or the deadline passes;
@@ -50,8 +51,9 @@ terminal, events or a gap arrive, or the deadline passes;
 ## Invariants and decisions
 
 1. A request is retried on a fresh connection at most once, and only if
-   it is a query or failed before any bytes were written. A lost mutation
-   reply leaves execution uncertain, so the edit is never sent twice.
+   it is a query, as `identify` is, or failed before any bytes were
+   written. A lost mutation reply leaves execution uncertain, so the edit
+   is never sent twice.
 2. `wait_for_job` never resubmits the invocation after a dropped
    connection; it keeps observing the session-qualified job id.
 3. A socket at the expected path is no proof of ownership: the peer

@@ -62,7 +62,6 @@ pub struct EditorServices {
     pub(crate) agentic_jobs: RefCell<crate::agentic::jobs::Jobs>,
     pub(crate) agentic_pumping: Cell<bool>,
     pub(crate) agentic_project: RefCell<Option<PathBuf>>,
-    pub(crate) agentic_stop: Cell<bool>,
     pub(crate) agentic_atomic: Cell<bool>,
     pub(crate) offscreen_renderers: std::cell::OnceCell<Result<(), String>>,
     session: Rc<RefCell<EditorSession>>,
@@ -121,13 +120,13 @@ impl EditorServices {
         !self.agentic_stopping() && !self.extension_reload_pending()
     }
     pub(crate) fn agentic_stopping(&self) -> bool {
-        self.shut_down.get() || self.agentic_stop.get()
+        self.shut_down.get() || self.agentic_board.closing()
     }
     pub(crate) fn extension_reload_pending(&self) -> bool {
         self.pending_extension_reload.borrow().is_some()
     }
     pub fn stop_requested(&self) -> bool {
-        self.agentic_stop.get() && !self.agentic_jobs.borrow().pending()
+        self.agentic_board.closing() && !self.agentic_jobs.borrow().pending()
     }
     pub(crate) fn uses_managed_extensions(&self) -> bool {
         self.extensions_active.get() && self.extension_invocations.borrow().uses_coreclr()
@@ -201,7 +200,6 @@ impl EditorServices {
             agentic_jobs: RefCell::default(),
             agentic_pumping: Cell::new(false),
             agentic_project: RefCell::default(),
-            agentic_stop: Cell::new(false),
             agentic_atomic: Cell::new(false),
             offscreen_renderers: std::cell::OnceCell::new(),
             session: inputs.session,

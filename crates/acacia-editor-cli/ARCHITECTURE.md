@@ -67,9 +67,9 @@ proceeds through `resolve_target` and `EditorClient`.
    the hosts they start through, and the others use that one. A session
    started for detached work stops after `DETACHED_IDLE_TIMEOUT` idle.
 4. `session.start` and `session.stop` belong to `headless`, and
-   `session.stop` stops a headless editor only: a windowed one belongs to
-   its user. It answers once the host has let go of its project, so the
-   next command can open it.
+   `session.stop` runs `Acacia.Editor.Session.Close` on a headless editor
+   only: a windowed one belongs to its user. It answers once the host has
+   let go of its project, so the next command can open it.
 5. The session thread owns the session; this process only holds a
    handle, and a stopped thread is an error, never a hang.
 

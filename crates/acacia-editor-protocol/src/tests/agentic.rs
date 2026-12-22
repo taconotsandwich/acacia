@@ -1,10 +1,35 @@
+use std::path::PathBuf;
+
 use serde_json::json;
 
-use super::{AgenticCall, Caller, ListArguments, MAX_MESSAGE_BYTES, RunArguments};
+use super::{AgenticCall, Caller, ListArguments, MAX_MESSAGE_BYTES, RunArguments, SessionRegistration};
 
 #[test]
 fn message_byte_limit_is_sixteen_mebibytes() {
     assert_eq!(MAX_MESSAGE_BYTES, 16_777_216);
+}
+
+#[test]
+fn a_status_answer_names_its_session_among_what_else_it_says() {
+    let registration: SessionRegistration = serde_json::from_value(json!({
+        "session": "known",
+        "mode": "live",
+        "pid": 7,
+        "project": "/work/game",
+        "jobs": [],
+        "readiness": "ready",
+    }))
+    .unwrap();
+    assert_eq!(
+        registration,
+        SessionRegistration {
+            session: "known".into(),
+            mode: "live".into(),
+            pid: Some(7),
+            project: Some(PathBuf::from("/work/game")),
+            socket: None,
+        }
+    );
 }
 
 #[test]

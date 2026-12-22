@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor::session::{EditorJobId, EditorJobSnapshot, EditorJobStatus, RunJobSnapshot};
-use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore, duration_ms, output};
-use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, RouteKind};
+use acacia_editor_protocol::jobs::{duration_ms, output};
+use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome};
 use std::{
     collections::{BTreeMap, VecDeque},
     path::PathBuf,
@@ -31,11 +31,9 @@ const MAX_RESULT_BYTES: usize = MAX_MESSAGE_BYTES - 1024 * 1024 - MAX_BATCH * 25
 
 mod adopt;
 mod atomic;
-mod builtin;
 pub(crate) use adopt::{adopt_session_jobs, run_of_session_job};
 pub(crate) use atomic::atomic_refusal;
 use atomic::{revision_conflict, run_atomic};
-pub(super) use builtin::{artifact_descriptor, cancel_call, cancel_descriptor, read_only_refusal, status_descriptor};
 
 #[derive(Default)]
 pub(crate) struct Jobs {
@@ -298,9 +296,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     }
     let atomic = args.atomic;
     let expect_revision = args.expect_revision;
-    let read_only = args.read_only;
-    #[cfg(feature = "acacia-agent")]
-    let caller = args.caller;
+    let access = Access::of(&args);
     // An atomic run answers once for all its steps.
     let batch = args.batch.is_some() && !atomic;
     let calls = args.calls()?;
@@ -315,15 +311,11 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
                     let message = format!("No operation '{}' is loaded", call.operation);
                     missing_tool(services, &call.operation, message)
                 })?;
-            #[cfg(feature = "acacia-agent")]
-            if !agent::reaches(caller, &tool.descriptor) {
-                return Err(agent::refusal(&call.operation));
-            }
-            if let Some(refusal) = wrong_scope(services, &call.operation, tool.descriptor.scope) {
+            if let Some(refusal) = access
+                .refusal(&tool.descriptor)
+                .or_else(|| wrong_scope(services, &call.operation, tool.descriptor.scope))
+            {
                 return Err(refusal);
-            }
-            if read_only && tool.descriptor.kind != RouteKind::Query {
-                return Err(read_only_refusal(&call.operation));
             }
             Ok(Call {
                 call,
@@ -335,10 +327,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
         let Some(spec) = routes::route_spec(&call.call.operation) else {
             continue;
         };
-        let request = acacia_editor_protocol::agentic::request(&call.call.operation, call.call.args.clone())
-            .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;
-        routes::validate_argument_types(spec, &request.arguments)
-            .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;
+        check_arguments(spec, &call.call.args)?;
     }
     if atomic
         && let Some(refusal) = calls
@@ -353,7 +342,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     if submitted.count() >= MAX_PENDING
         && !calls
             .iter()
-            .all(|call| call.call.operation == routes::api::EDITOR_SESSION_JOBS_CANCEL)
+            .all(|call| routes::route_spec(&call.call.operation).is_some_and(|spec| spec.off_thread))
     {
         return Err(RouteError::new(
             "busy",
@@ -710,18 +699,8 @@ fn native_call(
     call: &AgenticCall,
     started: &mut Option<EditorJobId>,
 ) -> Result<Value, RouteError> {
-    if call.operation == routes::api::EDITOR_SESSION_JOBS_CANCEL {
-        return cancel_call(
-            &services.agentic_board,
-            call.args.clone(),
-            services.project_root().as_deref(),
-        );
-    }
-    if call.operation == routes::api::EDITOR_SESSION_STATUS {
-        return Ok(services.agentic_board.status(&services.session().borrow().snapshot()));
-    }
-    if call.operation == routes::api::PROJECT_JOBS_READ_ARTIFACT {
-        return JobStore::read_artifact(services.project_root().as_deref(), call.args.clone());
+    if let Some(routes::Route::Builtin(route)) = routes::route_spec(&call.operation).map(|spec| spec.route) {
+        return builtin::answer_on_thread(services, route, call.args.clone());
     }
     let request = acacia_editor_protocol::agentic::request(&call.operation, call.args.clone())
         .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;

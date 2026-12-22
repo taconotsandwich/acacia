@@ -281,20 +281,20 @@ fn commands_reach_a_windowed_editor_from_its_project_and_never_stop_it() {
             while stream.read_line(&mut line).unwrap() > 0 {
                 let request: Value = serde_json::from_str(&line).unwrap();
                 line.clear();
-                let api = request["api"].as_str().unwrap().to_owned();
-                let value = if api == "agentic.session" {
-                    registration.clone()
-                } else {
-                    json!({
-                        "jobId": "window:1",
-                        "label": "Fixture",
-                        "status": "succeeded",
-                        "progressPercent": 100,
-                        "message": "",
-                        "cancellationRequested": false
-                    })
-                };
-                requests.lock().unwrap().push(api);
+                let mut value = json!({
+                    "jobId": "window:1",
+                    "label": "Fixture",
+                    "status": "succeeded",
+                    "progressPercent": 100,
+                    "message": "",
+                    "cancellationRequested": false
+                });
+                // A client that does not know the session yet names none.
+                if request["target"].is_null() {
+                    value["result"] = json!({ "value": registration });
+                }
+                let operation = request["arguments"]["operation"].as_str().unwrap().to_owned();
+                requests.lock().unwrap().push(operation);
                 let reply = json!({ "value": value, "error": null, "message": "", "refreshHints": [] });
                 writeln!(stream.get_mut(), "{reply}").unwrap();
             }
@@ -315,7 +315,12 @@ fn commands_reach_a_windowed_editor_from_its_project_and_never_stop_it() {
     let stderr = String::from_utf8(refused.stderr).unwrap();
     assert!(stderr.contains("session.stop stops a headless session"), "{stderr}");
     let received = received.lock().unwrap();
-    assert!(!received.iter().any(|api| api == "agentic.stop"), "{received:?}");
+    assert!(
+        received
+            .iter()
+            .all(|operation| operation == "Acacia.Editor.Session.Status"),
+        "{received:?}"
+    );
 }
 
 #[test]

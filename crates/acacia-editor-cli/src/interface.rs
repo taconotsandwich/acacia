@@ -7,7 +7,7 @@ use acacia_editor_protocol::{
     },
     editor_lock::HostMode,
     jobs::{Job, JobStatus},
-    routes::api::{EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS},
+    routes::api::{EDITOR_SESSION_CLOSE, EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS},
 };
 use clap::{Args, Subcommand};
 use serde_json::{Value, json};
@@ -220,6 +220,22 @@ async fn execute(headless: bool, mut options: EditorOptions) -> Result<(), Error
             if stops && parsed_args.as_ref().is_some_and(|value| *value != json!({})) {
                 return Err(Error::InvalidUsage("session.stop takes no operation arguments"));
             }
+            let stopping = if stops {
+                let session = client.identify().await?;
+                if session.mode != HostMode::Headless.as_str() {
+                    return Err(Error::InvalidUsage(
+                        "session.stop stops a headless session; close a windowed editor in its window",
+                    ));
+                }
+                Some(session)
+            } else {
+                None
+            };
+            let operation = if stops {
+                Some(EDITOR_SESSION_CLOSE.to_owned())
+            } else {
+                operation
+            };
             let run_args = RunArguments {
                 operation: if batch.is_none() { operation.clone() } else { None },
                 args: if batch.is_none() {
@@ -237,34 +253,10 @@ async fn execute(headless: bool, mut options: EditorOptions) -> Result<(), Error
                 read_only: false,
                 caller: Caller::Client,
             };
-            let payload = if stops {
-                json!({})
-            } else {
-                serde_json::to_value(run_args)?
-            };
-            let stopping: Option<SessionRegistration> = if stops {
-                let session = client
-                    .invoke(acacia_editor_protocol::routes::api::AGENTIC_SESSION, json!({}))
-                    .await?;
-                let session: SessionRegistration =
-                    serde_json::to_value(&session.value).and_then(serde_json::from_value)?;
-                if session.mode != HostMode::Headless.as_str() {
-                    return Err(Error::InvalidUsage(
-                        "session.stop stops a headless session; close a windowed editor in its window",
-                    ));
-                }
-                Some(session)
-            } else {
-                None
-            };
             let response = client
                 .invoke(
-                    if stops {
-                        acacia_editor_protocol::routes::api::AGENTIC_STOP
-                    } else {
-                        acacia_editor_protocol::routes::api::AGENTIC_RUN
-                    },
-                    payload,
+                    acacia_editor_protocol::routes::api::AGENTIC_RUN,
+                    serde_json::to_value(run_args)?,
                 )
                 .await?;
             if response.is_success()

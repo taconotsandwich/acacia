@@ -88,8 +88,15 @@ fn the_editor_record_names_the_socket_while_it_answers() {
     let server = handle.start_control(path.clone()).unwrap();
     let mut stream = UnixStream::connect(&path).unwrap();
     stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-    let registration = exchange(&mut stream, EditorHostRequest::new(api::AGENTIC_SESSION));
-    let session = serde_json::to_value(registration.value).unwrap()["session"]
+    let status = exchange(
+        &mut stream,
+        acacia_editor_protocol::agentic::request(
+            api::AGENTIC_RUN,
+            serde_json::json!({ "operation": api::EDITOR_SESSION_STATUS }),
+        )
+        .unwrap(),
+    );
+    let session = serde_json::to_value(status.value).unwrap()["result"]["value"]["session"]
         .as_str()
         .unwrap()
         .to_owned();

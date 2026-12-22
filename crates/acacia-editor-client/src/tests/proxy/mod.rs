@@ -117,26 +117,61 @@ async fn a_missing_socket_fails_without_a_retry_and_names_the_path() {
 
 #[tokio::test]
 async fn unacknowledged_mutations_are_not_replayed() {
-    for route in [api::AGENTIC_RUN, api::AGENTIC_STOP] {
-        let dir = tempfile::tempdir().unwrap();
-        let (socket, listener) = stub_socket(&dir);
-        let shell = tokio::spawn(serve(listener, vec![None, Some(success_line("next request"))]));
-        let mut proxy = EditorClient::new(socket);
-        let error = proxy
-            .request(&EditorHostRequest::new(route))
-            .await
-            .expect_err("an edit with a lost reply must not be replayed");
-        assert!(
-            matches!(&error, EditorClientError::UncertainMutation { api, .. } if api == route),
-            "{error}"
-        );
-        let response = proxy
-            .request(&EditorHostRequest::new(api::AGENTIC_LIST))
-            .await
-            .expect("the next request must use a fresh connection");
-        assert_eq!(response.message, "next request");
-        shell.await.unwrap();
-    }
+    let dir = tempfile::tempdir().unwrap();
+    let (socket, listener) = stub_socket(&dir);
+    let shell = tokio::spawn(serve(listener, vec![None, Some(success_line("next request"))]));
+    let mut proxy = EditorClient::new(socket);
+    let error = proxy
+        .request(&EditorHostRequest::new(api::AGENTIC_RUN))
+        .await
+        .expect_err("an edit with a lost reply must not be replayed");
+    assert!(
+        matches!(&error, EditorClientError::UncertainMutation { api, .. } if api == api::AGENTIC_RUN),
+        "{error}"
+    );
+    let response = proxy
+        .request(&EditorHostRequest::new(api::AGENTIC_LIST))
+        .await
+        .expect("the next request must use a fresh connection");
+    assert_eq!(response.message, "next request");
+    shell.await.unwrap();
+}
+
+/// The line an editor serving `session` answers `Acacia.Editor.Session.Status`
+/// with.
+fn status_line(session: &str, project: Option<&Path>) -> String {
+    let mut job = job("succeeded");
+    job["result"] = json!({"value":{"session":session,"mode":"live","project":project,"ready":true}});
+    let reply = json!({"value":job,"error":null,"message":"","refreshHints":[]});
+    format!("{reply}\n")
+}
+
+#[tokio::test]
+async fn asking_which_session_answers_is_repeated_after_a_lost_reply() {
+    let dir = tempfile::tempdir().unwrap();
+    let (socket, listener) = stub_socket(&dir);
+    let shell = tokio::spawn(serve(listener, vec![None, Some(status_line("first", None))]));
+    let mut client = EditorClient::new(socket);
+
+    let registration = client.identify().await.expect("a question is safe to ask again");
+
+    assert_eq!(registration.session, "first");
+    assert_eq!(registration.mode, "live");
+    assert_eq!(registration.project, None);
+    shell.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_targeted_client_refuses_a_session_without_an_identity() {
+    let dir = tempfile::tempdir().unwrap();
+    let (socket, listener) = stub_socket(&dir);
+    let shell = tokio::spawn(serve(listener, vec![Some(status_line("", None))]));
+    let mut client = EditorClient::targeted(socket, None);
+
+    let error = client.identify().await.unwrap_err();
+
+    assert!(matches!(error, EditorClientError::MissingSessionIdentity), "{error}");
+    shell.await.unwrap();
 }
 
 #[tokio::test]
@@ -278,12 +313,12 @@ async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
             let mut conn = BufReader::new(stream);
             let mut line = String::new();
             conn.read_line(&mut line).await.unwrap();
-            assert_eq!(
-                serde_json::from_str::<Value>(&line).unwrap()["api"],
-                api::AGENTIC_SESSION
-            );
-            let reply = json!({"value":{"session":session,"mode":"live","project":project},"error":null,"message":"","refreshHints":[]});
-            conn.get_mut().write_all(format!("{reply}\n").as_bytes()).await.unwrap();
+            let question: Value = serde_json::from_str(&line).unwrap();
+            assert_eq!(question["api"], api::AGENTIC_RUN);
+            assert_eq!(question["arguments"]["operation"], api::EDITOR_SESSION_STATUS);
+            assert_eq!(question["target"], Value::Null, "the session is not known yet");
+            let reply = status_line(session, Some(&project));
+            conn.get_mut().write_all(reply.as_bytes()).await.unwrap();
             if session == "first" {
                 line.clear();
                 conn.read_line(&mut line).await.unwrap();

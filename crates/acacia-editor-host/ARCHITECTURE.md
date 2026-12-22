@@ -30,8 +30,8 @@ Package: `acacia-editor`. Zone: tooling.
 |---|---|
 | `startup`, `launcher`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, the session's project list in the launcher's files (`StoreLauncher`), project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
 | `editor_services`, `background_work`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
-| `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter` |
-| `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`, which names the socket in the project's editor record while it answers. `live_routes` serves a route by its scope, on the session, in the services or in loaded C# editor code (`ControlRoute`); a headless editor refuses the Window scope |
+| `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter`; `SessionFrame::close_requested` hands a request to close to the frontend of an editor with a window |
+| `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`, which names the socket in the project's editor record while it answers. `live_routes` serves a route by its scope, on the session, in the services, from the board or in loaded C# editor code (`ControlRoute`); a headless editor refuses the Window scope |
 | `builds`, `script_build`, `play_builds` | `BuildService` and its workers; the play build gate |
 | `play_runtime`, `play_presentation`, `play_input` | Play actions, Game View presentation, device forwarding |
 | `render_coordinator`, `world_view`, `scene_view_mode` | Surface scheduling, readback, World View surfaces (`take_render_pipeline_diagnostics` drained to `"rendering"` console warnings on tick) and their imports (`WorldViewImportStore`, keeping failed decodes, node instances via `canonicalize_project_node_file`), 2D/3D scene mode |
@@ -39,7 +39,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `thumbnails`, `model_thumbnails`, `model_meshes`, `model_assets` | Asset previews and model data for tools |
 | `import_watcher`, `lighting_bakes`, `navigation_bakes` | Auto-import (propagating Stage 2 downstream material changes and syncing root `CompiledAssetDiagnostic`s), failed-load retry from source (`EditorServices::request_failed_load_retry`, `EditorSession::take_failed_loads`, `RenderCoordinator::take_failed_loads`, once per object a session), and bakes, as background jobs; `EditorServices::start_asset_import` and `start_stale_asset_import` import on the watcher's worker, at once only without one |
 | `managed_editor`, `editor_events`, `extension_hooks` | Editor code loading, declarations, gizmos, tools, graph extensions, hooks and events |
-| `agentic` | The run jobs and their board: `run` submissions, and one run for each session job the editor UI, C# or the editor itself started (`agentic::jobs::adopt`), with that job's label, progress, message and end, and a `job.progress` event each time progress or message changes; a `run` step follows the work its route starts (`live_routes::RouteWork`) and ends with its result, while other code that calls the route (`RouteCaller::Code`) gets the run job's id at once; the session shows every one in the Tasks panel (`EditorSession::run_jobs`) under the id `observe` takes; results are bounded and job records written through `acacia-editor-protocol`'s `jobs` |
+| `agentic` | The run jobs and their board: `run` submissions, and one run for each session job the editor UI, C# or the editor itself started (`agentic::jobs::adopt`), with that job's label, progress, message and end, and a `job.progress` event each time progress or message changes; a `run` step follows the work its route starts (`live_routes::RouteWork`) and ends with its result, while other code that calls the route (`RouteCaller::Code`) gets the run job's id at once; the session shows every one in the Tasks panel (`EditorSession::run_jobs`) under the id `observe` takes; results are bounded and job records written through `acacia-editor-protocol`'s `jobs`; `agentic::builtin` answers the built-in tools (cancel, artifact, status and close) from the board, and `agentic::access` says what the caller of a `run` reaches |
 | `dock_windows`, `project_window`, `document_workflow`, `presentation` | Floating windows, project windows (each an editor process of its own; a project any editor has open is refused), document save decisions, `PresentationProvider`, editor DOM proxy/forwarder (`EditorDomProxy`, `EditorDomForward`, `EditorDomForwarder`, `apply_editor_dom_ops`) |
 | `profiler_projection`, `profiler_metrics_projection`, `frame_diagnostics`, `game_view_metrics` | Profiler rows and frame metrics |
 | `route_samples` | One sample request per host route (`route-samples`) |
@@ -68,9 +68,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. In-process queries use `SnapshotQueryRouter` (no `EditorSession` path)
-   and answer while busy. `SessionHandle::start_control` accepts only socket
-   verbs (`list`, `run`, `observe`, `agentic.session`, `agentic.stop`).
+1. In-process queries use `SnapshotQueryRouter` (no `EditorSession` path), and
+   `observe` and the `off_thread` routes use the board: all answer while busy.
+   The socket (`SessionHandle::start_control`) takes only `list`, `run`, `observe`.
 2. A command's snapshot is published before its reply, so a later query sees it.
 3. The session thread owns every mutation and the final drop; with `run_frames`
    it also ticks surfaces and background work between messages and raises

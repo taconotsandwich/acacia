@@ -295,4 +295,5 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_JOBS_CANCEL = "Acacia.Editor.Session.Jobs.Cancel";
     internal const string PROJECT_JOBS_READ_ARTIFACT = "Acacia.Project.Jobs.ReadArtifact";
     internal const string EDITOR_SESSION_STATUS = "Acacia.Editor.Session.Status";
+    internal const string EDITOR_SESSION_CLOSE = "Acacia.Editor.Session.Close";
 }

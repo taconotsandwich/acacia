@@ -118,8 +118,6 @@ fn every_agentic_route_variant_is_registered_with_a_route_spec() {
         (AgenticRoute::List, "list"),
         (AgenticRoute::Run, "run"),
         (AgenticRoute::Observe, "observe"),
-        (AgenticRoute::Session, "agentic.session"),
-        (AgenticRoute::Stop, "agentic.stop"),
     ];
     assert_eq!(agentic_route_specs().len(), variants.len());
     for (variant, expected_api) in variants {

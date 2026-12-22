@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 254,
-  "registeredRouteCount": 254,
+  "describedRouteCount": 258,
+  "registeredRouteCount": 258,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -5261,6 +5261,68 @@ expression: value
       "requirements": [],
       "result": "object { name: string, version: string, pushed: bool }",
       "scope": "project"
+    },
+    {
+      "api": "Acacia.Editor.Session.Jobs.Cancel",
+      "arguments": [
+        {
+          "name": "jobId",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "jobs"
+      ],
+      "requirements": [],
+      "result": "object Job",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Project.Jobs.ReadArtifact",
+      "arguments": [
+        {
+          "name": "artifact",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "u64"
+        },
+        {
+          "name": "maxBytes",
+          "required": false,
+          "type": "u64"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { text: string, offset: u64, nextOffset: u64 | null, totalBytes: u64 }",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Editor.Session.Status",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { session: string, mode: string, pid: u64, project: string | null, ready: bool, projectOpen: bool, play: string, scripts: string, activeJobs: u64, dirty: bool, worldRevision: u64, assetsRevision: u64 }",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Close",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { closing: bool }",
+      "scope": "session"
     }
   ]
 }
