@@ -1,6 +1,6 @@
 use acacia_binary::binary_value;
 use acacia_binary::value::{Table, Value};
-use acacia_core::AssetId;
+use acacia_core::{Asset, AssetId};
 use acacia_graph::{
     DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileError,
     GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphTargetProfile,
@@ -17,7 +17,7 @@ use crate::BehaviorGraph;
 
 /// The data type a compiled graph loads as, as the managed `BehaviorGraphAsset`
 /// names it.
-pub const BEHAVIOR_GRAPH_ASSET_TYPE: &str = "BehaviorGraphAsset";
+pub const BEHAVIOR_GRAPH_ASSET_TYPE: &str = <BehaviorGraph as Asset>::TYPE_NAME;
 /// The one payload field of a compiled graph asset.
 const RUNTIME_BYTES_FIELD: &str = "runtime_bytes_base64";
 
