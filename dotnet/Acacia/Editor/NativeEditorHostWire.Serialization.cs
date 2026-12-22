@@ -25,7 +25,7 @@ internal static partial class NativeEditorHostWire
 
     public static string SerializeRequest(EditorHostRequest request, NativeEditorHostEntityMap? entities = null)
     {
-        var wireRequest = new WireRequest(request.Api, ToWireArguments(request.Api, request.Arguments, entities));
+        var wireRequest = new WireRequest(request.Api, ToWireArguments(request.Arguments, entities));
         return JsonSerializer.Serialize(wireRequest, JsonOptions);
     }
 
@@ -80,7 +80,6 @@ internal static partial class NativeEditorHostWire
     }
 
     private static IReadOnlyDictionary<string, EditorHostWireValue> ToWireArguments(
-        string api,
         IReadOnlyDictionary<string, object?> arguments,
         NativeEditorHostEntityMap? entities
     )
@@ -88,16 +87,6 @@ internal static partial class NativeEditorHostWire
         var wireArguments = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal);
         foreach (var (name, value) in arguments)
         {
-            if (
-                api == EditorRoutes.ASSETS_EDITOR_ASSETS_IMPORT
-                && name == "options"
-                && value is AssetImportOptions options
-            )
-            {
-                wireArguments["force"] = EditorHostWireValue.Bool(options.Force);
-                continue;
-            }
-
             wireArguments[name] = FromClrValue(value, entities);
         }
 

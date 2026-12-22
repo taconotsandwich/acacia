@@ -1,3 +1,5 @@
+use acacia_core::AssetId;
+
 use super::{EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession, project};
 
 impl EditorSession {
@@ -96,45 +98,56 @@ impl EditorSession {
     }
 
     pub fn import_asset(&mut self, path: &str) -> EditorCommandResult {
-        self.import_asset_with_options(path, false)
+        self.import_assets(&[path.to_string()], false).0
     }
 
-    pub fn import_asset_with_options(&mut self, path: &str, force: bool) -> EditorCommandResult {
-        let options = project::ProjectImportOptions::new(force);
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Asset import failed", "assets", error);
-            }
-        };
-        let result = project::import_project_asset_with_options(&service, &mut self.workspace.state, path, options);
-        match result {
-            Ok(outcome) => {
-                self.previews_imports_replaced(&[outcome.asset_id]);
-                EditorCommandResult::succeeded(
-                    format!("Imported asset {path} with importer {}.", outcome.importer_id),
-                    "assets",
-                    vec![
-                        EditorRefreshHint::Assets,
-                        EditorRefreshHint::Console,
-                        EditorRefreshHint::Jobs,
-                    ],
+    /// Import `paths` in one batch, from scratch when `force` holds, and answer
+    /// with the asset each was imported to, in their order. A path that cannot
+    /// be imported leaves every asset as it was.
+    pub fn import_assets(&mut self, paths: &[String], force: bool) -> (EditorCommandResult, Option<Vec<AssetId>>) {
+        let imported = self.project_import_service().and_then(|service| {
+            project::import_project_asset_sources(&service, &mut self.workspace.state, paths, force)
+        });
+        match imported {
+            Ok(imported) => {
+                self.previews_imports_replaced(&imported);
+                let message = match paths {
+                    [path] => format!("Imported asset {path}."),
+                    many => format!("Imported {} assets.", many.len()),
+                };
+                self.workspace.state.report_info(message.clone(), "assets");
+                (
+                    EditorCommandResult::succeeded(
+                        message,
+                        "assets",
+                        vec![
+                            EditorRefreshHint::Assets,
+                            EditorRefreshHint::Console,
+                            EditorRefreshHint::Jobs,
+                        ],
+                    ),
+                    Some(imported),
                 )
             }
-            Err(err) => self.report_project_error("Asset import failed", "assets", err),
+            Err(err) => (self.report_project_error("Asset import failed", "assets", err), None),
         }
     }
 
-    /// Check an import before a worker takes it, answering with the source
-    /// file it will read.
-    pub fn asset_import_source(&mut self, path: &str) -> Result<String, EditorCommandResult> {
-        project::project_asset_import_source(&self.workspace.state, path)
+    /// Check an import of `paths` before a worker takes it, answering with the
+    /// source files it will read.
+    pub fn asset_import_sources(&mut self, paths: &[String]) -> Result<Vec<String>, EditorCommandResult> {
+        paths
+            .iter()
+            .map(|path| project::project_asset_import_source(&self.workspace.state, path))
+            .collect::<Result<_, _>>()
             .map_err(|error| self.report_project_error("Asset import failed", "assets", error))
     }
 
-    pub fn asset_reimport_source(&mut self, asset_id: &str) -> Result<String, EditorCommandResult> {
-        project::project_asset_reimport_source(&self.workspace.state, asset_id)
-            .map_err(|error| self.report_project_error("Asset reimport failed", "assets", error))
+    /// The asset each of `sources` was imported to, in their order.
+    pub fn imported_asset_ids(&mut self, sources: &[String]) -> Result<Vec<AssetId>, EditorCommandResult> {
+        self.project_import_service()
+            .and_then(|service| project::imported_project_asset_ids(&service, &self.workspace.state, sources))
+            .map_err(|error| self.report_project_error("Asset import failed", "assets", error))
     }
 
     pub fn reimport_asset(&mut self, asset_id: &str) -> EditorCommandResult {

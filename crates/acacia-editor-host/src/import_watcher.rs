@@ -209,7 +209,7 @@ impl ImportWatcher {
     fn spawn_batch(&mut self, session: &mut EditorSession, batch: Vec<String>) {
         let job_id = {
             let session = &mut *session;
-            session.enqueue_job(EditorJobKind::ImportAssets, auto_import_label(&batch))
+            session.enqueue_job(EditorJobKind::ImportAssets, import_label("Auto-import", &batch))
         };
         let cancel = ImportBatchCancellation::new();
         self.in_flight = Some(ImportFlight::new(job_id, cancel.clone(), batch.clone()));

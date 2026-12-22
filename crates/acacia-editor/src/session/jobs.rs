@@ -71,8 +71,6 @@ pub enum EditorJobOperation {
     Background,
     SaveWorld,
     BuildScripts,
-    ImportAsset(String),
-    ReimportAsset(String),
     ReimportStaleAssets,
 }
 
@@ -420,8 +418,6 @@ impl EditorSession {
             }
             EditorJobOperation::SaveWorld => self.save_world(),
             EditorJobOperation::BuildScripts => self.build_scripts(),
-            EditorJobOperation::ImportAsset(path) => self.import_asset(&path),
-            EditorJobOperation::ReimportAsset(asset_id) => self.reimport_asset(&asset_id),
             EditorJobOperation::ReimportStaleAssets => self.reimport_stale_assets(),
         };
 

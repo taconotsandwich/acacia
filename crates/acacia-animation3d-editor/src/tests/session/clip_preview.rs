@@ -142,7 +142,7 @@ fn a_reimported_source_reaches_every_clip_preview_it_produced() {
     let (clip, _) = import_rig(&mut session, &project_dir, "hero");
     open_clip(&mut session, clip);
     let revision = preview(&session).revision;
-    let imported = session.import_asset_with_options("assets/hero.gltf", true);
+    let imported = session.import_assets(&["assets/hero.gltf".to_string()], true).0;
     assert!(imported.is_success(), "{imported:?}");
     assert!(preview(&session).revision > revision);
 }

@@ -99,12 +99,11 @@ pub use asset_create::{create_data_asset, create_material_asset};
 pub use asset_document::{AssetDocument, OnImportFailure, SourceRewrite};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 pub use asset_field_edit::{DataFieldEdit, edit_project_data_fields_journaled};
-use asset_import::import_project_asset_sources;
-pub(crate) use asset_import::preserve_independent_imports;
 pub use asset_import::{
     ProjectImportOptions, apply_background_import_outcome, import_project_asset, import_project_asset_with_options,
-    project_asset_import_source, project_asset_reimport_source, reimport_project_asset, reimport_stale_project_assets,
+    imported_project_asset_ids, project_asset_import_source, reimport_project_asset, reimport_stale_project_assets,
 };
+pub(crate) use asset_import::{import_project_asset_sources, preserve_independent_imports};
 #[cfg(any(test, feature = "import-worker-fixtures"))]
 pub use asset_lifecycle::fixture_worker_executable;
 #[cfg(test)]

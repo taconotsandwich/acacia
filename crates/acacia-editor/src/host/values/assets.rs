@@ -1,9 +1,42 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportManifest, ImportTarget, ProjectImportStore};
+use acacia_core::AssetId;
 
-use crate::state::{AssetEntry, EditorPanelSnapshot};
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
+use crate::{
+    host::list_string_arg,
+    state::{AssetEntry, EditorPanelSnapshot},
+};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+
+/// An asset import as a route asks for it.
+pub struct AssetImportRequest {
+    pub paths: Vec<String>,
+    pub force: bool,
+}
+
+pub fn asset_import_request(request: &EditorHostRequest) -> Result<AssetImportRequest, EditorHostResponse> {
+    let paths = list_string_arg(request, "paths")?;
+    if paths.is_empty() {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Route '{}' requires at least one path in 'paths'.", request.api),
+        ));
+    }
+    Ok(AssetImportRequest {
+        paths,
+        force: request
+            .arguments
+            .get("force")
+            .and_then(EditorHostValue::as_bool)
+            .unwrap_or(false),
+    })
+}
+
+/// What a finished import reports: the asset of each requested path, in order.
+pub fn asset_import_report(assets: &[AssetId]) -> serde_json::Value {
+    serde_json::json!({ "assetIds": assets.iter().map(AssetId::to_string).collect::<Vec<_>>() })
+}
 
 pub(crate) fn asset_by_path(snapshot: &EditorPanelSnapshot, path: &str) -> Option<AssetEntry> {
     snapshot.assets.iter().find(|asset| asset.path == path).cloned()

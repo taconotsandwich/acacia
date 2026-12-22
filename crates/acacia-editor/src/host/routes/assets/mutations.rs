@@ -2,42 +2,30 @@ use crate::session::EditorSession;
 use crate::{
     asset_tree::normalize_folder_arg,
     host::{
-        asset_by_path, asset_folder_path, asset_refresh_options_arg, asset_refresh_outcome_value, command_response,
-        list_string_arg, string_arg, string_args,
+        AssetImportRequest, asset_folder_path, asset_import_report, asset_import_request, asset_refresh_options_arg,
+        asset_refresh_outcome_value, command_response, list_string_arg, string_arg, string_args,
     },
-    session::{EditorCommandResult, EditorCommandStatus},
+    session::EditorCommandResult,
 };
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-    routes::{job_finished_value, job_start_value},
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::job_finished_value,
 };
 
-/// A bare session imports before it answers, so the job is already over.
-fn finished_import(result: EditorCommandResult, asset_id: Option<String>) -> EditorHostResponse {
-    let value = match asset_id.filter(|_| result.status != EditorCommandStatus::Failed) {
-        Some(asset_id) => job_finished_value(
-            result.message.clone(),
-            EditorHostValue::from_json(serde_json::json!({ "assetId": asset_id })),
-        ),
-        None => job_start_value(None, result.message.clone()),
-    };
-    command_response(result, Some(value))
-}
-
 impl EditorSession {
-    pub(super) fn import_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let path = match string_arg(request, "path") {
-            Ok(path) => path,
+    /// A bare session imports before it answers, so the job is already over.
+    pub(super) fn import_assets_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let AssetImportRequest { paths, force } = match asset_import_request(request) {
+            Ok(import) => import,
             Err(response) => return response,
         };
-        let force = request
-            .arguments
-            .get("force")
-            .and_then(EditorHostValue::as_bool)
-            .unwrap_or(false);
-        let result = self.import_asset_with_options(&path, force);
-        let asset_id = asset_by_path(&self.snapshot(), &path).map(|asset| asset.id);
-        finished_import(result, asset_id)
+        let (result, imported) = self.import_assets(&paths, force);
+        let value = imported.map(|assets| {
+            job_finished_value(
+                result.message.clone(),
+                EditorHostValue::from_json(asset_import_report(&assets)),
+            )
+        });
+        command_response(result, value)
     }
 
     pub(super) fn refresh_assets_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -76,15 +64,6 @@ impl EditorSession {
             Err(response) => return response,
         };
         command_response(self.set_node_asset_node_field(&asset, &node, &field, &value), None)
-    }
-
-    pub(super) fn reimport_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let id = match string_arg(request, "id") {
-            Ok(id) => id,
-            Err(response) => return response,
-        };
-        let result = self.reimport_asset(&id);
-        finished_import(result, Some(id))
     }
 
     pub(super) fn rename_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {

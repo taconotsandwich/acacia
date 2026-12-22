@@ -131,8 +131,26 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(ViewportTool.Move, setActiveTool.Arguments["value"]);
 
         var import = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Import");
-        Assert.Equal("assets/hero.png", import.Arguments["path"]);
-        Assert.Equal(importOptions, import.Arguments["options"]);
+        Assert.Equal(new[] { "assets/hero.png" }, import.Arguments["paths"]);
+        Assert.Equal(true, import.Arguments["force"]);
+    }
+
+    [Fact]
+    public void EditorAssets_ReimportForcesAnImportOfTheAssetsPath()
+    {
+        var host = new RecordingHost();
+        var importJob = new EditorJobStart(7, "Importing assets/hero.png.");
+        host.ReturnValues["Acacia.Editor.Assets.EditorAssets.GetPath"] = "assets/hero.png";
+        host.ReturnValues["Acacia.Editor.Assets.EditorAssets.Import"] = importJob;
+
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            Assert.Equal(importJob, EditorAssets.Reimport(default));
+        }
+
+        var import = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Import");
+        Assert.Equal(new[] { "assets/hero.png" }, import.Arguments["paths"]);
+        Assert.Equal(true, import.Arguments["force"]);
     }
 
     [Fact]
@@ -171,8 +189,8 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("Player", rename.Arguments["name"]);
 
         var import = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Import");
-        Assert.Equal("assets/hero.png", import.Arguments["path"]);
-        Assert.Equal(importOptions, import.Arguments["options"]);
+        Assert.Equal(new[] { "assets/hero.png" }, import.Arguments["paths"]);
+        Assert.Equal(true, import.Arguments["force"]);
 
         var refresh = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Refresh");
         Assert.Equal(refreshOptions, refresh.Arguments["options"]);
@@ -286,7 +304,9 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("Acacia.Editor.Assets.EditorAssets.Import", root.GetProperty("api").GetString());
         Assert.Equal(2, root.EnumerateObject().Count());
         var arguments = root.GetProperty("arguments");
-        Assert.Equal("assets/hero.png", arguments.GetProperty("path").GetString());
+        Assert.Equal(2, arguments.EnumerateObject().Count());
+        var path = Assert.Single(arguments.GetProperty("paths").EnumerateArray());
+        Assert.Equal("assets/hero.png", path.GetString());
         Assert.True(arguments.GetProperty("force").GetBoolean());
     }
 

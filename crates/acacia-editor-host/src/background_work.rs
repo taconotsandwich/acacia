@@ -132,12 +132,12 @@ impl BackgroundWorkCoordinator {
     pub(crate) fn request_asset_import(
         &self,
         session: &mut EditorSession,
-        source: String,
+        sources: Vec<String>,
         force: bool,
     ) -> Option<EditorJobId> {
         let mut owner = self.state.borrow_mut();
         let watcher = owner.as_mut()?.import_watcher.as_mut()?;
-        Some(watcher.request_import(session, source, force))
+        Some(watcher.request_import(session, sources, force))
     }
 
     /// Ask the import watcher to import again from source the published

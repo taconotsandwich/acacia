@@ -1,8 +1,8 @@
 use acacia_asset::FailedLoad;
-use acacia_editor::host::{EditorHost, command_response};
+use acacia_editor::host::{AssetImportRequest, EditorHost, asset_import_request, command_response};
 use acacia_editor::session::{EditorCommandResult, EditorJobId, EditorRefreshHint};
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
     routes::{RouteSpec, job_start_value},
 };
 
@@ -19,10 +19,10 @@ impl EditorServices {
             .request_failed_load_retry(&mut self.session.borrow_mut(), failed)
     }
 
-    /// `EditorAssets.Import` and `Reimport`: import on the worker that imports
-    /// saved files, so a slow importer holds up nothing else, and answer at once
-    /// with the job's id. A session with no watcher has no such worker.
-    pub(crate) fn import_asset_route(
+    /// `EditorAssets.Import`: import on the worker that imports saved files, so
+    /// a slow importer holds up nothing else, and answer at once with the job's
+    /// id. A session with no watcher has no such worker.
+    pub(crate) fn import_assets_route(
         &self,
         host: &EditorHost,
         spec: &'static RouteSpec,
@@ -31,30 +31,20 @@ impl EditorServices {
         if !self.background.imports_in_background() {
             return host.dispatch_spec(&mut self.session.borrow_mut(), spec, request);
         }
-        let mut session = self.session.borrow_mut();
-        let (source, force) = match request.arguments.get("id") {
-            Some(id) => (session.asset_reimport_source(id.as_str().unwrap_or_default()), true),
-            None => (
-                session.asset_import_source(
-                    request
-                        .arguments
-                        .get("path")
-                        .and_then(EditorHostValue::as_str)
-                        .unwrap_or_default(),
-                ),
-                request
-                    .arguments
-                    .get("force")
-                    .and_then(EditorHostValue::as_bool)
-                    .unwrap_or(false),
-            ),
+        let AssetImportRequest { paths, force } = match asset_import_request(request) {
+            Ok(import) => import,
+            Err(response) => return response,
         };
-        let source = match source {
-            Ok(source) => source,
+        let mut session = self.session.borrow_mut();
+        let sources = match session.asset_import_sources(&paths) {
+            Ok(sources) => sources,
             Err(result) => return command_response(result, None),
         };
-        let message = format!("Importing {source}.");
-        let Some(job) = self.background.request_asset_import(&mut session, source, force) else {
+        let message = match sources.as_slice() {
+            [source] => format!("Importing {source}."),
+            many => format!("Importing {} assets.", many.len()),
+        };
+        let Some(job) = self.background.request_asset_import(&mut session, sources, force) else {
             return EditorHostResponse::error(EditorHostErrorKind::State, "Background work is shut down.");
         };
         let value = job_start_value(Some(job.value()), message.clone());

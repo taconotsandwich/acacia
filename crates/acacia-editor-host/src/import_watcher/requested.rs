@@ -4,7 +4,7 @@ use acacia_editor::session::{
 };
 use acacia_import::{ImportBatchCancellation, ImportOptions};
 
-use super::events::asset_file_name;
+use super::events::import_label;
 use super::flight::ImportFlight;
 use super::workers::{spawn_failed_load_retry, spawn_import_worker};
 use super::{ImportWatcher, record_refresh};
@@ -19,17 +19,22 @@ pub(super) struct RequestedImport {
 
 /// What a requested import asks of the import service.
 enum RequestedWork {
-    /// Import `source`, from scratch when `force` holds.
-    Source { source: String, force: bool },
+    /// Import `sources` in one batch, from scratch when `force` holds.
+    Sources { sources: Vec<String>, force: bool },
     /// Clear the import cache entry behind a published output that failed to
     /// load and import its source again.
     FailedLoad(FailedLoad),
 }
 
 impl ImportWatcher {
-    pub(crate) fn request_import(&mut self, session: &mut EditorSession, source: String, force: bool) -> EditorJobId {
-        let label = format!("Import {}", asset_file_name(&source));
-        self.enqueue_requested(session, label, RequestedWork::Source { source, force })
+    pub(crate) fn request_import(
+        &mut self,
+        session: &mut EditorSession,
+        sources: Vec<String>,
+        force: bool,
+    ) -> EditorJobId {
+        let label = import_label("Import", &sources);
+        self.enqueue_requested(session, label, RequestedWork::Sources { sources, force })
     }
 
     /// Ask for the published output `failed` names to be imported again from
@@ -78,17 +83,16 @@ impl ImportWatcher {
         };
         let cancel = ImportBatchCancellation::new();
         let worker = match work {
-            RequestedWork::Source { source, force } => {
-                let batch = vec![source.clone()];
-                let mut flight = ImportFlight::new(job_id, cancel.clone(), batch.clone());
-                flight.requested = Some(source);
+            RequestedWork::Sources { sources, force } => {
+                let mut flight = ImportFlight::new(job_id, cancel.clone(), sources.clone());
+                flight.requested = Some(sources.clone());
                 self.in_flight = Some(flight);
                 spawn_import_worker(
                     self.tx.clone(),
                     job_id,
                     self.import_service.clone(),
                     cancel,
-                    batch,
+                    sources,
                     ImportOptions { force },
                 )
             }

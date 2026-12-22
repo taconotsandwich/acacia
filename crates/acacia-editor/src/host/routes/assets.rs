@@ -19,7 +19,7 @@ pub(in crate::host) fn dispatch(
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
-        AssetsRoute::AssetsEditorAssetsImport => host.import_asset_route(request),
+        AssetsRoute::AssetsEditorAssetsImport => host.import_assets_route(request),
         AssetsRoute::AssetsEditorAssetsCreatePrimitiveMesh => {
             match crate::package::new_asset_template("primitive-mesh") {
                 Some(_) => host.assets_create_primitive_route(request),
@@ -52,7 +52,6 @@ pub(in crate::host) fn dispatch(
         AssetsRoute::AssetsEditorAssetsGetDependencies => {
             snapshot_queries::asset_dependencies(&host.snapshot(), request)
         }
-        AssetsRoute::AssetsEditorAssetsReimport => host.reimport_asset_route(request),
         AssetsRoute::AssetsEditorAssetsRename => host.rename_asset_route(request),
         AssetsRoute::AssetsEditorAssetsMove => host.move_asset_route(request),
         AssetsRoute::AssetsEditorAssetsDelete => host.delete_asset_route(request),

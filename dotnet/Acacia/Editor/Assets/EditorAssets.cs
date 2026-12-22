@@ -45,8 +45,8 @@ public static class EditorAssets
     public static EditorJobStart Import(string path, AssetImportOptions options = default) =>
         EditorApi.Invoke<EditorJobStart>(
             EditorRoutes.ASSETS_EDITOR_ASSETS_IMPORT,
-            EditorApi.Arg("path", path),
-            EditorApi.Arg("options", options)
+            EditorApi.Arg("paths", new[] { path }),
+            EditorApi.Arg("force", options.Force)
         );
 
     public static AssetRefreshResult Refresh(AssetRefreshOptions options) =>
@@ -55,8 +55,11 @@ public static class EditorAssets
             EditorApi.Arg("options", options)
         );
 
-    public static EditorJobStart Reimport(AssetId id) =>
-        EditorApi.Invoke<EditorJobStart>(EditorRoutes.ASSETS_EDITOR_ASSETS_REIMPORT, EditorApi.Arg("id", id));
+    /// <summary>
+    /// Start importing an asset's source file again, even where its cached
+    /// import is current.
+    /// </summary>
+    public static EditorJobStart Reimport(AssetId id) => Import(GetPath(id), new AssetImportOptions(Force: true));
 
     public static void Rename(AssetId id, string newName) =>
         EditorApi.Invoke(

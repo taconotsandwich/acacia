@@ -11,6 +11,7 @@ mod scripts;
 #[path = "values/snapshot.rs"]
 mod snapshot;
 
+pub use assets::{AssetImportRequest, asset_import_report, asset_import_request};
 pub(crate) use assets::{
     asset_by_id, asset_by_path, asset_folder_path, asset_folder_path_allow_root, asset_preview_dimensions,
     read_editor_import_manifest,

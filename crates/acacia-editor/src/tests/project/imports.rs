@@ -136,7 +136,7 @@ fn atomic_source_batch_resolves_suppressed_claimed_selection_from_published_regi
     std::fs::write(&shared_path, b"changed shared").unwrap();
 
     let imported =
-        import_project_asset_sources(&service, &mut state, vec!["assets/shared.txt".to_string()])
+        import_project_asset_sources(&service, &mut state, &["assets/shared.txt".to_string()], true)
             .unwrap();
 
     assert_eq!(imported, vec![shared_id]);

@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 227,
-  "registeredRouteCount": 227,
+  "describedRouteCount": 225,
+  "registeredRouteCount": 225,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -1392,9 +1392,9 @@ expression: value
       "api": "Acacia.Editor.Assets.EditorAssets.Import",
       "arguments": [
         {
-          "name": "path",
+          "name": "paths",
           "required": true,
-          "type": "string"
+          "type": "list<string>"
         },
         {
           "name": "force",
@@ -1409,7 +1409,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "object { jobId: u64 | null, message: string, result?: { assetId: string } }",
+      "result": "object { jobId: u64 | null, message: string, result?: { assetIds: list<string> } }",
       "surfaces": [
         "host"
       ]
@@ -1758,27 +1758,6 @@ expression: value
         "open-project"
       ],
       "result": "object AssetDependencyInfo",
-      "surfaces": [
-        "host"
-      ]
-    },
-    {
-      "api": "Acacia.Editor.Assets.EditorAssets.Reimport",
-      "arguments": [
-        {
-          "name": "id",
-          "required": true,
-          "type": "string AssetId"
-        }
-      ],
-      "kind": "job",
-      "refresh": [
-        "assets"
-      ],
-      "requirements": [
-        "open-project"
-      ],
-      "result": "object { jobId: u64 | null, message: string, result?: { assetId: string } }",
       "surfaces": [
         "host"
       ]
@@ -4838,30 +4817,6 @@ expression: value
         "acacia-graph"
       ],
       "result": "list<object>: GraphNodePreviewAnswer entries",
-      "surfaces": [
-        "host"
-      ]
-    },
-    {
-      "api": "Acacia.Editor.Session.Jobs.EnqueueImportAsset",
-      "arguments": [
-        {
-          "name": "path",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "label",
-          "required": false,
-          "type": "string"
-        }
-      ],
-      "kind": "command+value",
-      "refresh": [
-        "jobs"
-      ],
-      "requirements": [],
-      "result": "u64 EditorJobId",
       "surfaces": [
         "host"
       ]

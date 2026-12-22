@@ -7,9 +7,9 @@ pub(super) struct ImportFlight {
     pub(super) job_id: EditorJobId,
     pub(super) cancel: ImportBatchCancellation,
     pub(super) batch: Vec<String>,
-    /// The source someone asked to have imported, when a saved file did not
-    /// start this.
-    pub(super) requested: Option<String>,
+    /// The sources someone asked to have imported, in the order they asked,
+    /// when a saved file did not start this.
+    pub(super) requested: Option<Vec<String>>,
     unavailable_sources: BTreeSet<String>,
     unavailable_prefixes: BTreeSet<String>,
     available_sources: BTreeSet<String>,

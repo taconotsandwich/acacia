@@ -187,16 +187,18 @@ fn session_create_asset_folder_requires_open_project() {
 }
 
 #[test]
-fn session_runs_import_asset_jobs() {
+fn session_runs_stale_asset_reimport_jobs() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/job.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "job").unwrap();
+    assert!(session.import_asset("assets/custom/job.txt").is_success());
+    std::fs::write(&asset_path, "changed").unwrap();
     let job_id = session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::ImportAssets, "Import job asset")
-            .with_operation(EditorJobOperation::ImportAsset("assets/custom/job.txt".to_string())),
+        EditorJobRequest::new(EditorJobKind::ImportAssets, "Reimport stale assets")
+            .with_operation(EditorJobOperation::ReimportStaleAssets),
     );
 
     let result = session.run_job(job_id);
