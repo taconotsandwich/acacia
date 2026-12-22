@@ -5,6 +5,11 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
+# The editor macros expand to `::acacia_script_rs::__private` paths that
+# cargo-machete cannot see.
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
 [features]
 default = ["shell"]
 shell = [

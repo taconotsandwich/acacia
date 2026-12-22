@@ -60,7 +60,7 @@ None.
   `acacia-render2d`, `acacia-render3d`, `acacia-rendering-editor`,
   `acacia-rendering2d-editor`, `acacia-rendering3d-editor`,
   `acacia-terrain`, `acacia-terrain2d-editor`, `acacia-tilemap`,
-  `acacia-tilemap3d-editor`, `acacia-tilemap2d-editor`, `acacia-ui-core`,
+  `acacia-tilemap3d-editor`, `acacia-tilemap2d-editor`,
   `acacia-ui-editor`, `acacia-ui-mount`, `acacia-ui-paint`,
   `acacia-window`.
 - No dependents.
@@ -80,7 +80,7 @@ None.
   `acacia-rendering3d-editor`.
 - `acacia-environment3d`: implies `acacia-rendering3d` and enables
   `acacia-environment` and `acacia-environment-editor`.
-- `acacia-ui`: enables `acacia-ui-core`, `acacia-ui-editor`,
+- `acacia-ui`: enables `acacia-ui-editor`,
   `acacia-ui-mount`, `acacia-ui-paint`, and `acacia-window`, forwarding
   UI support to active rendering crates.
 - `acacia-animation3d`: enables `acacia-animation3d` and

@@ -34,7 +34,6 @@ shell = [
     "dep:acacia-editor",
     "dep:acacia-editor-host",
     "dep:acacia-editor-ui",
-    "dep:acacia-ui-style",
     "dep:acacia-ui-mount",
     "dep:acacia-ui-api",
     "dep:acacia-ui-controls",
@@ -57,7 +56,6 @@ acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-
 acacia-graph = { path = "../acacia-graph" }
 acacia-shader = { path = "../acacia-shader", features = ["graph-authoring"], optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
-acacia-ui-style = { path = "../acacia-ui-style", optional = true }
 acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
@@ -84,7 +82,6 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 acacia-script-fields = { path = "../acacia-script-fields" }
 acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
 acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
-acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 serde_json.workspace = true

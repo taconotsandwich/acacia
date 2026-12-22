@@ -5,9 +5,6 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
-[package.metadata.cargo-machete]
-ignored = ["acacia-script-rs"]
-
 [features]
 host = [
     "dep:acacia-editor",
@@ -87,7 +84,6 @@ acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-ui"], optional = true }
 acacia-project = { path = "../acacia-project", optional = true }
-acacia-text = { path = "../acacia-text", default-features = false }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }

@@ -27,7 +27,6 @@ default = ["std"]
 std = [
     "acacia-app/std",
     "acacia-core/std",
-    "acacia-curve/std",
     "acacia-dylib?/std",
     "acacia-ecs/std",
     "acacia-scripting-core/std", "acacia-script-fields/std",
@@ -35,7 +34,6 @@ std = [
     "acacia-loader?/std",
     "acacia-tree/std",
     "glam/std",
-    "dep:acacia-input-core",
     # The JSON manifest renderers. `serde_json` has no bare-target build, so the
     # document constructors over it live behind this gate.
     "acacia-script-manifest/json",
@@ -93,10 +91,8 @@ acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
-acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
-acacia-input-core = { path = "../acacia-input-core", optional = true }
 # Only the asset seam's local arm reaches the loader; `AssetState` lives in `acacia-core`,
 # so `acacia-loader` arrives only with the `assets` feature and never otherwise.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }

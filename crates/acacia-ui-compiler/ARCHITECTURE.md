@@ -92,7 +92,7 @@ Package: `acacia-ui`. Zone: runtime.
 ## Dependencies
 
 - `acacia-node`, `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-api`,
-  `acacia-api-desc`, `acacia-core`, `html5ever`, `markup5ever`,
+  `acacia-api-desc`, `html5ever`, `markup5ever`,
   `thiserror`, `uuid`.
 - Dependents: `acacia-ui-authoring`, `acacia-ui-import`,
   `acacia-ui-editor`, `acacia-editor-build`, `acacia-build`,

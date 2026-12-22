@@ -105,7 +105,7 @@ Package: `acacia-core`. Zone: runtime.
 
 - `acacia-app`, `acacia-scripting-core`, `acacia-script-fields`, `acacia-script-time`,
   `acacia-script-manifest`, `acacia-core`, `acacia-ecs`, `acacia-api-desc`,
-  `acacia-binary`, `acacia-curve`, `acacia-tree`; features add the rest.
+  `acacia-binary`, `acacia-tree`; features add the rest.
 - `dependency_contract` keeps `acacia-editor-cli` from reaching this crate,
   and `acacia-editor-app` from reaching it through `acacia-editor-runtime`.
 - Dependents: `acacia-script-rs`, `acacia-runtime`, `acacia-boot`,

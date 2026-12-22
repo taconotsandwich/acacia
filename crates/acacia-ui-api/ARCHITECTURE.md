@@ -67,7 +67,7 @@ Package: none. Zone: runtime.
 ## Dependencies
 
 - `acacia-api-desc`, `acacia-core`, `acacia-curve`, `acacia-events`,
-  `acacia-value`, optional `acacia-ecs`; `glam`, `serde`, `thiserror`,
+  `acacia-value`, optional `acacia-ecs`; `serde`, `thiserror`,
   `uuid`.
 - Its direct and transitive dependencies are limited to shared
   descriptor crates (`ui_api_depends_only_on_shared_descriptors` in
