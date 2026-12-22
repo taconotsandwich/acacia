@@ -5452,6 +5452,7 @@ dependencies = [
  "sha2",
  "spirv",
  "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

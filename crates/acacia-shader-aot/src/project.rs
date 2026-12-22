@@ -1,7 +1,6 @@
 //! Pack-time validation of project-side shader content: `.wgsl` assets.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 
 use acacia_shader::{
     ComposedVariant, InMemorySourceProvider, PreprocessOutput, ShaderError, content_key, preprocess,
@@ -10,48 +9,30 @@ use acacia_shader::{
 use sha2::{Digest, Sha256};
 
 /// Why preprocessing, composing, or validating a project WGSL shader failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ProjectShaderError {
+    #[error(
+        "shader path '{path}' uses the reserved '{prefix}' namespace",
+        prefix = PUBLIC_SHADER_IMPORT_PREFIX
+    )]
     ReservedShaderPath { path: String },
+    #[error(
+        "project shader import path '{path}' uses the reserved '{prefix}' namespace",
+        prefix = PUBLIC_SHADER_IMPORT_PREFIX
+    )]
     ReservedImportPath { path: String },
+    #[error("shader '{shader}': #import \"{import_path}\" does not name a public Acacia shader module")]
     MissingPublicImport { shader: String, import_path: String },
+    #[error("shader '{shader}': #import \"{import_path}\" does not name a project .wgsl asset")]
     MissingProjectImport { shader: String, import_path: String },
-    Preprocess { shader: String, source: ShaderError },
+    #[error("shader '{shader}': {source}")]
+    Preprocess {
+        shader: String,
+        #[source]
+        source: ShaderError,
+    },
+    #[error("shader '{shader}':\n{diagnostic}")]
     WgslValidation { shader: String, diagnostic: String },
-}
-
-impl fmt::Display for ProjectShaderError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ReservedShaderPath { path } => write!(
-                f,
-                "shader path '{path}' uses the reserved '{PUBLIC_SHADER_IMPORT_PREFIX}' namespace"
-            ),
-            Self::ReservedImportPath { path } => write!(
-                f,
-                "project shader import path '{path}' uses the reserved '{PUBLIC_SHADER_IMPORT_PREFIX}' namespace"
-            ),
-            Self::MissingPublicImport { shader, import_path } => write!(
-                f,
-                "shader '{shader}': #import \"{import_path}\" does not name a public Acacia shader module"
-            ),
-            Self::MissingProjectImport { shader, import_path } => write!(
-                f,
-                "shader '{shader}': #import \"{import_path}\" does not name a project .wgsl asset"
-            ),
-            Self::Preprocess { shader, source } => write!(f, "shader '{shader}': {source}"),
-            Self::WgslValidation { shader, diagnostic } => write!(f, "shader '{shader}':\n{diagnostic}"),
-        }
-    }
-}
-
-impl std::error::Error for ProjectShaderError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Preprocess { source, .. } => Some(source),
-            _ => None,
-        }
-    }
 }
 
 pub const PUBLIC_SHADER_IMPORT_PREFIX: &str = "@acacia/";

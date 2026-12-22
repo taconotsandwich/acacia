@@ -175,7 +175,7 @@ impl fmt::Display for EmissionFailure {
 
 /// Aggregated emission failure: EVERY failing (variant, target) pair, so one
 /// run reports the full damage.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub struct EmissionError {
     pub failures: Vec<EmissionFailure>,
 }
@@ -193,8 +193,6 @@ impl fmt::Display for EmissionError {
         Ok(())
     }
 }
-
-impl std::error::Error for EmissionError {}
 
 /// Compile every composed variant in an explicit registry list for each
 /// requested target. All failures are aggregated; success means every

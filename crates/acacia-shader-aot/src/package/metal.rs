@@ -87,76 +87,34 @@ pub(super) fn compile_metal_variants(
 }
 
 /// Why emitting MSL and Metal ABI metadata for a prepared variant failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum MetalEmitError {
+    #[error("buffer slot space exhausted")]
     BufferSlotExhausted,
-    EmitMsl(Box<naga::back::msl::Error>),
+    #[error("{0}")]
+    EmitMsl(#[source] Box<naga::back::msl::Error>),
+    #[error("entry point '{entry}': {source}")]
     EntryPointEmit {
         entry: String,
+        #[source]
         source: Box<naga::back::msl::EntryPointError>,
     },
-    UnsupportedStage {
-        stage: naga::ShaderStage,
-    },
-    EntryPointCountChanged {
-        shader: String,
-    },
-    UnboundSizedArray {
-        shader: String,
-    },
-    OmittedBinding {
-        group: u32,
-        binding: u32,
-    },
+    #[error("unsupported entry point stage {stage:?}: the engine corpus never authors this stage")]
+    UnsupportedStage { stage: naga::ShaderStage },
+    #[error("Metal emission for '{shader}' changed the entry point count")]
+    EntryPointCountChanged { shader: String },
+    #[error("Metal emission for '{shader}' sizes an unbound array")]
+    UnboundSizedArray { shader: String },
+    #[error("Metal emission omitted @group({group}) @binding({binding})")]
+    OmittedBinding { group: u32, binding: u32 },
+    #[error("engine shaders do not use inline Metal samplers")]
     InlineSamplerUnsupported,
+    #[error("engine shaders do not use external Metal textures")]
     UnsupportedExternalTexture,
+    #[error("Metal threadgroup allocation size overflows u32")]
     ThreadgroupAllocationOverflow,
+    #[error("Metal threadgroup allocation total overflows u32")]
     ThreadgroupTotalOverflow,
-}
-
-impl std::fmt::Display for MetalEmitError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::BufferSlotExhausted => f.write_str("buffer slot space exhausted"),
-            Self::EmitMsl(source) => std::fmt::Display::fmt(source, f),
-            Self::EntryPointEmit { entry, source } => write!(f, "entry point '{entry}': {source}"),
-            Self::UnsupportedStage { stage } => write!(
-                f,
-                "unsupported entry point stage {stage:?}: the engine corpus never authors this stage"
-            ),
-            Self::EntryPointCountChanged { shader } => {
-                write!(f, "Metal emission for '{shader}' changed the entry point count")
-            }
-            Self::UnboundSizedArray { shader } => {
-                write!(f, "Metal emission for '{shader}' sizes an unbound array")
-            }
-            Self::OmittedBinding { group, binding } => {
-                write!(f, "Metal emission omitted @group({group}) @binding({binding})")
-            }
-            Self::InlineSamplerUnsupported => f.write_str("engine shaders do not use inline Metal samplers"),
-            Self::UnsupportedExternalTexture => f.write_str("engine shaders do not use external Metal textures"),
-            Self::ThreadgroupAllocationOverflow => f.write_str("Metal threadgroup allocation size overflows u32"),
-            Self::ThreadgroupTotalOverflow => f.write_str("Metal threadgroup allocation total overflows u32"),
-        }
-    }
-}
-
-impl std::error::Error for MetalEmitError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EmitMsl(source) => Some(source.as_ref()),
-            Self::EntryPointEmit { source, .. } => Some(source.as_ref()),
-            Self::BufferSlotExhausted
-            | Self::UnsupportedStage { .. }
-            | Self::EntryPointCountChanged { .. }
-            | Self::UnboundSizedArray { .. }
-            | Self::OmittedBinding { .. }
-            | Self::InlineSamplerUnsupported
-            | Self::UnsupportedExternalTexture
-            | Self::ThreadgroupAllocationOverflow
-            | Self::ThreadgroupTotalOverflow => None,
-        }
-    }
 }
 
 impl From<naga::back::msl::Error> for MetalEmitError {
