@@ -3447,6 +3447,7 @@ dependencies = [
  "glam 0.34.2",
  "half",
  "serde",
+ "thiserror 2.0.21",
  "toml",
  "uuid",
 ]

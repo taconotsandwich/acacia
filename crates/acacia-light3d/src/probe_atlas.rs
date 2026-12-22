@@ -40,37 +40,21 @@ pub struct GpuProbeVolumeTable {
     pub volumes: [GpuProbeVolume; MAX_PROBE_VOLUMES],
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ProbeVolumeAtlasError {
+    #[error("{0} probe volumes exceed the limit of {MAX_PROBE_VOLUMES}")]
     TooManyVolumes(usize),
+    #[error("probe volume {0} has an invalid transform or size")]
     InvalidVolume(usize),
+    #[error("probe volume {0} contains nonfinite half data")]
     NonfiniteData(usize),
+    #[error("probe volume {entry} needs {volume:?} probes but its data holds {data:?}")]
     CountsMismatch {
         entry: usize,
         volume: [u32; 3],
         data: [u32; 3],
     },
 }
-
-impl std::fmt::Display for ProbeVolumeAtlasError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::TooManyVolumes(count) => write!(f, "{count} probe volumes exceed the limit of {MAX_PROBE_VOLUMES}"),
-            Self::InvalidVolume(entry) => {
-                write!(f, "probe volume {entry} has an invalid transform or size")
-            }
-            Self::NonfiniteData(entry) => {
-                write!(f, "probe volume {entry} contains nonfinite half data")
-            }
-            Self::CountsMismatch { entry, volume, data } => write!(
-                f,
-                "probe volume {entry} needs {volume:?} probes but its data holds {data:?}"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for ProbeVolumeAtlasError {}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProbeVolumeAtlas {
