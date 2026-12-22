@@ -8,7 +8,7 @@ use acacia_editor_protocol::{
     jobs::{Job, JobId, JobStatus, JobStore},
     routes,
 };
-use acacia_scripting_tools::{AgenticError, AgenticProvider, AgenticRequest, AgenticToolDescriptor};
+use acacia_scripting_tools::{AgenticError, AgenticProvider, RouteDescriptor, RouteRequest};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -138,7 +138,7 @@ fn response(result: Result<Value, AgenticError>) -> EditorHostResponse {
 struct ManagedTools;
 
 impl AgenticProvider for ManagedTools {
-    fn call(&self, request: &AgenticRequest) -> Result<Value, AgenticError> {
+    fn call(&self, request: &RouteRequest) -> Result<Value, AgenticError> {
         crate::managed_editor::invoke_startup_json("InvokeStartupAgentic", &json!(request).to_string())
             .map_err(|error| AgenticError::new("provider_failed", error.to_string()))
     }
@@ -151,7 +151,7 @@ struct RustTools<'a> {
 }
 
 impl AgenticProvider for RustTools<'_> {
-    fn call(&self, request: &AgenticRequest) -> Result<Value, AgenticError> {
+    fn call(&self, request: &RouteRequest) -> Result<Value, AgenticError> {
         self.services
             .call_rust_editor(self.owner, request.operation(), request.arguments())
             .map_err(|error| AgenticError::new("provider_failed", error))
@@ -172,9 +172,7 @@ fn provider(services: &EditorServices, owner: ExtensionProvider) -> Box<dyn Agen
 
 /// One operation `list` names and `run` accepts.
 struct Tool {
-    descriptor: AgenticToolDescriptor,
-    /// What the operation acts on. An extension's tool declares none.
-    scope: Option<routes::RouteScope>,
+    descriptor: RouteDescriptor,
     /// The extension that owns the tool; none for a route or a tool every
     /// session has.
     provider: Option<ExtensionProvider>,
@@ -183,22 +181,17 @@ struct Tool {
 impl Tool {
     fn listed(&self, schema: bool) -> Value {
         let tool = &self.descriptor;
-        let mut listed = if schema {
+        if schema {
             json!(tool)
         } else {
-            json!({"name":tool.name,"description":tool.description,"kind":tool.kind})
-        };
-        if let Some(scope) = self.scope {
-            listed["scope"] = scope.as_str().into();
+            json!({"name":tool.name,"description":tool.description,"scope":tool.scope,"kind":tool.kind})
         }
-        listed
     }
 }
 
 fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
-    let scoped = |descriptor, scope| Tool {
+    let builtin = |descriptor| Tool {
         descriptor,
-        scope: Some(scope),
         provider: None,
     };
     let mut tools: Vec<_> = routes::route_specs()
@@ -211,11 +204,11 @@ fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
                     Some(routes::LiveRoute::ViewportRenderFrame | routes::LiveRoute::GameViewRenderFrame)
                 )
         })
-        .map(|spec| scoped(route_descriptor(spec), spec.scope))
+        .map(|spec| builtin(route_descriptor(spec)))
         .collect();
-    tools.push(scoped(jobs::cancel_descriptor(), routes::RouteScope::Session));
-    tools.push(scoped(jobs::artifact_descriptor(), routes::RouteScope::Project));
-    tools.push(scoped(jobs::status_descriptor(), routes::RouteScope::Session));
+    tools.push(builtin(jobs::cancel_descriptor()));
+    tools.push(builtin(jobs::artifact_descriptor()));
+    tools.push(builtin(jobs::status_descriptor()));
     let mut owners = services.rust_providers();
     if services.uses_managed_extensions() {
         owners.push(ExtensionProvider::CoreClr);
@@ -224,7 +217,6 @@ fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
         let declared = provider(services, owner).list()?;
         tools.extend(declared.into_iter().map(|descriptor| Tool {
             descriptor,
-            scope: None,
             provider: Some(owner),
         }));
     }

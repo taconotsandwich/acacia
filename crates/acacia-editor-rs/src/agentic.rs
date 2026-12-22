@@ -1,7 +1,7 @@
 use crate::{EditorSessionError, plugins::PluginScope};
 pub use acacia_script_rs::script::{editor::AgenticSchema, editor::agentic_tool};
-use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, AgenticRequest};
-pub use acacia_scripting_tools::{AgenticError, AgenticToolDescriptor, AgenticToolKind};
+use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, RouteRequest};
+pub use acacia_scripting_tools::{AgenticError, RouteDescriptor, RouteKind, RouteScope};
 use serde_json::Value;
 use std::{
     cell::RefCell,
@@ -18,7 +18,7 @@ pub use {schemars, serde, serde_json};
 pub struct Registration {
     pub plugin: &'static str,
     pub name: &'static str,
-    pub describe: fn() -> AgenticToolDescriptor,
+    pub describe: fn() -> RouteDescriptor,
     pub invoke: fn(Value) -> InvocationFuture,
 }
 
@@ -64,10 +64,10 @@ pub(crate) struct Invocations(RefCell<BTreeMap<String, InvocationFuture>>);
 
 impl Invocations {
     pub fn call(&self, plugins: &PluginScope, operation: &str, arguments: &Value) -> Result<Value, EditorSessionError> {
-        let request = AgenticRequest::from_parts(operation, arguments)?;
+        let request = RouteRequest::from_parts(operation, arguments)?;
         let invocation = match request {
-            AgenticRequest::List => return list(plugins),
-            AgenticRequest::Start { id, call } => {
+            RouteRequest::List => return list(plugins),
+            RouteRequest::Start { id, call } => {
                 if self.0.borrow().contains_key(&id) {
                     return Err(EditorSessionError::InvocationAlreadyExists { id });
                 }
@@ -75,9 +75,9 @@ impl Invocations {
                 self.0.borrow_mut().insert(id.clone(), future);
                 self.poll(&id)?
             }
-            AgenticRequest::Poll { id } => self.poll(&id)?,
-            AgenticRequest::Cancel { id } => self.stop(&id, AgenticError::new("cancelled", "Invocation cancelled"))?,
-            AgenticRequest::Abandon { id } => self.stop(
+            RouteRequest::Poll { id } => self.poll(&id)?,
+            RouteRequest::Cancel { id } => self.stop(&id, AgenticError::new("cancelled", "Invocation cancelled"))?,
+            RouteRequest::Abandon { id } => self.stop(
                 &id,
                 AgenticError::new("abandoned", "The invocation ignored cancellation and was abandoned"),
             )?,

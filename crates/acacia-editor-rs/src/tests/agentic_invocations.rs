@@ -41,13 +41,9 @@ fn pending_futures_release_the_registry_during_poll_and_drop() {
             }
         });
         invocations.0.borrow_mut().insert("job".into(), Box::pin(future));
-        assert_eq!(call(&invocations, "agenticPoll", "job")["status"], "pending");
+        assert_eq!(call(&invocations, "routePoll", "job")["status"], "pending");
         assert_eq!(dropped.get(), 0);
-        let result = call(
-            &invocations,
-            if cancel { "agenticCancel" } else { "agenticPoll" },
-            "job",
-        );
+        let result = call(&invocations, if cancel { "routeCancel" } else { "routePoll" }, "job");
         assert_eq!(result["status"], "complete");
         if cancel {
             assert_eq!(result["outcome"]["error"]["code"], "cancelled");
@@ -77,7 +73,7 @@ fn a_panicking_poll_finishes_once_and_drops_its_future() {
         panic!("poll failed");
     });
     invocations.0.borrow_mut().insert("job".into(), Box::pin(future));
-    let result = call(&invocations, "agenticPoll", "job");
+    let result = call(&invocations, "routePoll", "job");
     assert_eq!(result["status"], "complete");
     assert_eq!(result["outcome"]["error"]["code"], "tool_panicked");
     assert_eq!(result["outcome"]["error"]["message"], "poll failed");

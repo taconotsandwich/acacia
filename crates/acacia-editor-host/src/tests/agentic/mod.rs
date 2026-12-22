@@ -140,7 +140,7 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
 }
 
 #[test]
-fn list_gives_the_scope_of_every_route_and_session_tool() {
+fn list_gives_the_scope_of_every_route_and_extension_tool() {
     let services = fixture();
     for schema in [false, true] {
         let listed = |operation: &str| {
@@ -159,10 +159,10 @@ fn list_gives_the_scope_of_every_route_and_session_tool() {
             ("Acacia.Editor.Session.Jobs.Cancel", "session"),
             ("Acacia.Project.Jobs.ReadArtifact", "project"),
             ("Acacia.Editor.Session.Status", "session"),
+            ("fixture.agentic.create", "session"),
         ] {
             assert_eq!(listed(operation), scope, "{operation}");
         }
-        assert_eq!(listed("fixture.agentic.create"), Value::Null);
     }
     services.shutdown_with_host();
 }

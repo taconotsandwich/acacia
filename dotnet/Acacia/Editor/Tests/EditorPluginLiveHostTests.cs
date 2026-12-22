@@ -71,7 +71,7 @@ public sealed class EditorPluginLiveHostTests
                 AgenticToolTests.Wait(
                     session,
                     "live",
-                    AgenticToolTests.Call(session, "agenticStart", "live", "tests.live.clear")
+                    AgenticToolTests.Call(session, "routeStart", "live", "tests.live.clear")
                 );
             var result = Run();
             Assert.True(result.TryGetProperty("value", out _));

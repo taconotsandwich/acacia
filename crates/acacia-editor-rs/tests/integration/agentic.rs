@@ -37,7 +37,7 @@ fn generated_tools_describe_decode_invoke_and_retire() {
         assert_eq!(api, "fixture.read");
         Ok(args)
     });
-    let tools = session.call("agenticList", &serde_json::Value::Null).unwrap();
+    let tools = session.call("routeList", &serde_json::Value::Null).unwrap();
     let echo = tools
         .as_array()
         .unwrap()
@@ -64,19 +64,17 @@ fn generated_tools_describe_decode_invoke_and_retire() {
         json!({"name":"held"})
     );
     session.shutdown();
-    assert!(session.call("agenticList", &json!({})).is_err());
-    assert!(session.call("agenticStart", &json!({"id":"late","call":args})).is_err());
+    assert!(session.call("routeList", &json!({})).is_err());
+    assert!(session.call("routeStart", &json!({"id":"late","call":args})).is_err());
 }
 
 fn run(session: &EditorPluginSession, call: serde_json::Value) -> serde_json::Value {
-    let mut result = session
-        .call("agenticStart", &json!({"id":"test", "call":call}))
-        .unwrap();
+    let mut result = session.call("routeStart", &json!({"id":"test", "call":call})).unwrap();
     for _ in 0..10 {
         if result["status"] == "complete" {
             return result["outcome"].clone();
         }
-        result = session.call("agenticPoll", &json!({"id":"test"})).unwrap();
+        result = session.call("routePoll", &json!({"id":"test"})).unwrap();
     }
     panic!("Invocation did not settle: {result}");
 }
@@ -142,27 +140,27 @@ fn async_handlers_resume_on_the_owner_and_cancel_before_unload() {
     assert!(EditorContext::current().is_err());
     let start = session
         .call(
-            "agenticStart",
+            "routeStart",
             &json!({"id":"cancel", "call":{"operation":"fixture.pending"}}),
         )
         .unwrap();
     assert_eq!(start["status"], "pending");
     assert!(!DROPPED.load(Ordering::SeqCst));
-    let cancel = session.call("agenticCancel", &json!({"id":"cancel"})).unwrap();
+    let cancel = session.call("routeCancel", &json!({"id":"cancel"})).unwrap();
     assert_eq!(cancel["outcome"]["error"]["code"], "cancelled");
     assert!(DROPPED.load(Ordering::SeqCst));
-    assert!(session.call("agenticPoll", &json!({"id":"cancel"})).is_err());
+    assert!(session.call("routePoll", &json!({"id":"cancel"})).is_err());
     session
         .call(
-            "agenticStart",
+            "routeStart",
             &json!({"id":"panic","call":{"operation":"fixture.dropPanic"}}),
         )
         .unwrap();
-    let panicked = session.call("agenticCancel", &json!({"id":"panic"})).unwrap();
+    let panicked = session.call("routeCancel", &json!({"id":"panic"})).unwrap();
     assert_eq!(panicked["outcome"]["error"]["code"], "tool_panicked");
     session
         .call(
-            "agenticStart",
+            "routeStart",
             &json!({"id":"retire", "call":{"operation":"fixture.pending"}}),
         )
         .unwrap();

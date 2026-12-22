@@ -1,24 +1,35 @@
 {
   "requests": [
-    { "operation": "agenticList" },
+    { "operation": "routeList" },
     {
-      "operation": "agenticStart",
+      "operation": "routeStart",
       "arguments": {
         "id": "job",
         "call": { "operation": "fixture.echo", "args": { "value": "kept" } }
       }
     },
-    { "operation": "agenticPoll", "arguments": { "id": "job" } },
-    { "operation": "agenticCancel", "arguments": { "id": "job" } },
-    { "operation": "agenticAbandon", "arguments": { "id": "job" } }
+    { "operation": "routePoll", "arguments": { "id": "job" } },
+    { "operation": "routeCancel", "arguments": { "id": "job" } },
+    { "operation": "routeAbandon", "arguments": { "id": "job" } }
   ],
   "descriptors": [
     {
       "name": "fixture.echo",
       "description": "Echo a value.",
+      "scope": "session",
       "kind": "query",
+      "agent": true,
       "inputSchema": { "type": "object" },
       "outputSchema": { "type": "string" }
+    },
+    {
+      "name": "fixture.refresh",
+      "description": "Refresh a window.",
+      "scope": "window",
+      "kind": "mutation",
+      "agent": false,
+      "inputSchema": { "type": "object" },
+      "outputSchema": { "type": "null" }
     }
   ],
   "invocations": [

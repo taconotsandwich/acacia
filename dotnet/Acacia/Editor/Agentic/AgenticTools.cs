@@ -72,7 +72,7 @@ internal sealed partial class AgenticTools
     public object Call(string operation, JsonElement arguments)
     {
         var id = arguments.GetProperty("id").GetString() ?? throw new JsonException("Missing invocation id");
-        if (operation == "agenticStart")
+        if (operation == "routeStart")
         {
             if (_pending.ContainsKey(id))
                 throw new InvalidOperationException("Invocation already exists");
@@ -89,7 +89,7 @@ internal sealed partial class AgenticTools
         }
         if (!_pending.TryGetValue(id, out var invocation))
             throw new InvalidOperationException("Invocation is no longer pending");
-        if (operation == "agenticAbandon")
+        if (operation == "routeAbandon")
         {
             // The handler may still read its token, so the source stays undisposed.
             _pending.Remove(id);
@@ -106,7 +106,7 @@ internal sealed partial class AgenticTools
                 },
             };
         }
-        if (operation == "agenticCancel")
+        if (operation == "routeCancel")
             invocation.Context.Run(invocation.Cancel);
         invocation.Context.Pump();
         if (!invocation.Task.IsCompleted)

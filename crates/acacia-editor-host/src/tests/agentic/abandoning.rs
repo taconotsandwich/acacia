@@ -8,7 +8,7 @@ use std::{
 pub(in crate::agentic) struct Stubbed(pub(in crate::agentic) Rc<dyn AgenticProvider>);
 
 impl AgenticProvider for Stubbed {
-    fn call(&self, request: &AgenticRequest) -> Result<Value, AgenticError> {
+    fn call(&self, request: &RouteRequest) -> Result<Value, AgenticError> {
         self.0.call(request)
     }
 }
@@ -19,17 +19,19 @@ impl AgenticProvider for Stubbed {
 struct Stubborn(RefCell<Vec<&'static str>>);
 
 impl AgenticProvider for Stubborn {
-    fn call(&self, request: &AgenticRequest) -> Result<Value, AgenticError> {
+    fn call(&self, request: &RouteRequest) -> Result<Value, AgenticError> {
         self.0.borrow_mut().push(request.operation());
         Ok(match request {
-            AgenticRequest::List => json!([{
+            RouteRequest::List => json!([{
                 "name":"fixture.stubborn",
                 "description":"Ignores cancellation.",
+                "scope":"session",
                 "kind":"mutation",
+                "agent":true,
                 "inputSchema":{"type":"object"},
                 "outputSchema":{"type":"object"}
             }]),
-            AgenticRequest::Abandon { .. } => json!({
+            RouteRequest::Abandon { .. } => json!({
                 "status":"complete",
                 "outcome":{"error":{"code":"abandoned","message":"Gone"}}
             }),
@@ -85,10 +87,10 @@ fn an_invocation_that_ignores_cancellation_is_abandoned_after_its_grace() {
     assert_eq!(job["result"]["results"][0]["error"]["code"], "abandoned");
 
     let asked = stub.0.borrow();
-    let started = asked.iter().filter(|name| **name == "agenticStart").count();
+    let started = asked.iter().filter(|name| **name == "routeStart").count();
     assert_eq!(started, 1, "the batch's next step never starts: {asked:?}");
-    let cancel = asked.iter().position(|name| *name == "agenticCancel");
-    let abandon = asked.iter().position(|name| *name == "agenticAbandon");
+    let cancel = asked.iter().position(|name| *name == "routeCancel");
+    let abandon = asked.iter().position(|name| *name == "routeAbandon");
     assert!(cancel.is_some() && cancel < abandon, "{asked:?}");
     drop(asked);
     assert!(
