@@ -71,6 +71,25 @@ fn serves_get_and_head_requests() {
 }
 
 #[test]
+fn a_web_run_serves_until_it_is_cancelled() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join("index.html"), "player").unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let address = listener.local_addr().unwrap();
+    let cancellation = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let server = scope.spawn(|| serve(listener, &root, None, None, &cancellation));
+        for _ in 0..2 {
+            assert!(request(address, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n").ends_with("player"));
+        }
+        cancellation.store(true, std::sync::atomic::Ordering::Release);
+        assert!(matches!(server.join().unwrap(), Err(RunError::Interrupted)));
+    });
+    assert!(TcpStream::connect(address).is_err());
+}
+
+#[test]
 fn builds_default_browser_commands_for_desktop_hosts() {
     let url = "http://127.0.0.1:4321/";
     assert_eq!(
@@ -102,7 +121,16 @@ fn rejects_unknown_browser_launcher_hosts() {
     assert!(matches!(err, RunError::UnsupportedBrowserHostOs { os } if os == "unknown-os"));
 }
 
-fn request_once(root: &Path, request: &str) -> String {
+fn request(address: std::net::SocketAddr, request: &str) -> String {
+    let mut client = TcpStream::connect(address).unwrap();
+    client.write_all(request.as_bytes()).unwrap();
+    client.shutdown(std::net::Shutdown::Write).unwrap();
+    let mut response = String::new();
+    client.read_to_string(&mut response).unwrap();
+    response
+}
+
+fn request_once(root: &Path, text: &str) -> String {
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let address = listener.local_addr().unwrap();
     let root = root.to_path_buf();
@@ -111,11 +139,7 @@ fn request_once(root: &Path, request: &str) -> String {
         serve_connection(stream, &root).unwrap();
     });
 
-    let mut client = TcpStream::connect(address).unwrap();
-    client.write_all(request.as_bytes()).unwrap();
-    client.shutdown(std::net::Shutdown::Write).unwrap();
-    let mut response = String::new();
-    client.read_to_string(&mut response).unwrap();
+    let response = request(address, text);
     server.join().unwrap();
     response
 }
@@ -144,7 +168,14 @@ fn websocket_relay_bridges_player_and_remote_inspection_clients() {
     let http_addr = http_listener.local_addr().unwrap();
     let http_relay = Arc::clone(&relay);
     let http_thread = std::thread::spawn(move || {
-        serve(http_listener, &root, Some(Duration::from_secs(4)), Some(&http_relay)).unwrap();
+        serve(
+            http_listener,
+            &root,
+            Some(Duration::from_secs(4)),
+            Some(&http_relay),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
     });
 
     // Simulated WASM player dialing outbound to `/__acacia/inspect/player`.

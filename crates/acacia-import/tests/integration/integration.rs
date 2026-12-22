@@ -1,11 +1,18 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use acacia_asset::{
-    AssetKey, AssetRegistry, ImportManifest, ImportRecord, ImportRole, ImportTarget, ManifestOutput, hash_bytes,
+    AssetKey, AssetRegistry, ImportManifest, ImportRecord, ImportRole, ImportTarget, ManifestOutput, RuntimeRole,
+    hash_bytes,
 };
 use acacia_core::AssetId;
-use acacia_import::ProjectImportService;
+use acacia_import::{ImportPreparationControl, ProjectImportService, RegistryValidationMode};
+use acacia_import_protocol::ImportFailureKind;
+use acacia_process_supervisor::ProcessRunErrorKind;
 
 use crate::support;
 

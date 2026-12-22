@@ -85,6 +85,43 @@ fn build_route_accepts_pipeline_and_direct_requests_and_rejects_ambiguous_ones()
 }
 
 #[test]
+fn the_editor_refuses_the_arguments_only_the_command_line_takes() {
+    crate::initialize_editor_registry();
+    let route = |api: &str, arguments: serde_json::Value| EditorHostRequest {
+        target: None,
+        api: api.into(),
+        arguments: serde_json::from_value(arguments).unwrap(),
+    };
+    let build = crate::routes::api::PROJECT_BUILD;
+    let clean = crate::routes::api::PROJECT_CLEAN;
+    for (api, argument, value) in [
+        (build, "host", json!("std")),
+        (build, "managedMode", json!("coreclr")),
+        (build, "sizeReport", json!(false)),
+        (build, "sizeReference", json!(1024)),
+        (build, "importCacheRetry", json!("off")),
+        (clean, "role", json!("server")),
+        (clean, "target", json!("linux")),
+        (clean, "profile", json!("dev")),
+    ] {
+        let error = resolve_live_arguments(&route(api, json!({"id": "linux-dev", argument: value}))).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("Route '{api}' takes argument '{argument}' only on the command line.")
+        );
+        resolve_live_arguments(&route(api, json!({"id": "linux-dev", argument: null}))).unwrap();
+    }
+    for unnamed in [json!({}), json!({"id": null}), json!({"id": " "})] {
+        let error = resolve_live_arguments(&route(clean, unnamed.clone())).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            crate::routes::RouteArgumentError::InvalidBuildSelection.to_string(),
+            "{unnamed}"
+        );
+    }
+}
+
+#[test]
 fn build_report_uses_the_managed_millisecond_wire_contract() {
     crate::initialize_editor_registry();
     let report = BuildReport {
@@ -212,6 +249,30 @@ fn build_profile_ids_name_the_target_configuration_and_server_role() {
         BuildProfileId::new(BuildTarget::Linux, BuildConfiguration::Release, RuntimeRole::Server).0,
         "linux-release-server"
     );
+}
+
+#[test]
+fn a_build_profile_id_reads_back_the_parts_it_was_made_of() {
+    for target in [BuildTarget::Linux, BuildTarget::IosSimulator] {
+        for configuration in [BuildConfiguration::Debug, BuildConfiguration::Release] {
+            for role in [RuntimeRole::Client, RuntimeRole::Server] {
+                assert_eq!(
+                    build_profile_parts(&BuildProfileId::new(target, configuration, role)),
+                    Some((target.token(), configuration, role))
+                );
+            }
+        }
+    }
+    for id in [
+        "",
+        "linux",
+        "linux-server",
+        "linuxdev",
+        "linux-fast",
+        "linux-dev-client",
+    ] {
+        assert_eq!(build_profile_parts(&BuildProfileId(id.into())), None, "{id}");
+    }
 }
 
 #[test]

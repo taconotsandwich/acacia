@@ -19,8 +19,17 @@ fn server_run_accepts_only_host_compatible_desktop_targets() {
 #[test]
 fn a_server_run_refuses_a_target_it_cannot_run_before_it_builds() {
     let project = tempfile::tempdir().unwrap();
-    let run =
-        |target| cmd_run_server(project.path(), BuildProfile::Dev, target, EnvOverrides::default(), None).unwrap_err();
+    let run = |target| {
+        cmd_run_server(
+            project.path(),
+            BuildProfile::Dev,
+            target,
+            EnvOverrides::default(),
+            None,
+            Arc::default(),
+        )
+        .unwrap_err()
+    };
     assert!(matches!(
         run(TargetPlatform::Web),
         RunError::ServerUnsupportedTarget {
@@ -70,29 +79,17 @@ fn simctl_device_parser_reads_booted_and_shutdown_devices() {
 #[test]
 fn cmd_run_rejects_web_only_flags_on_non_web_targets() {
     let missing = Path::new("/nonexistent-acacia-run-project");
-    let err_port = cmd_run(
-        missing,
-        BuildProfile::Dev,
-        TargetPlatform::Linux,
-        None,
-        Some(8080),
-        true,
-        None,
-    )
-    .unwrap_err();
-    assert!(matches!(err_port, RunError::WebOnlyFlags));
-
-    let err_no_open = cmd_run(
-        missing,
-        BuildProfile::Dev,
-        TargetPlatform::Linux,
-        None,
-        None,
-        false,
-        None,
-    )
-    .unwrap_err();
-    assert!(matches!(err_no_open, RunError::WebOnlyFlags));
+    for (web_port, open_browser) in [(Some(8080), true), (None, false)] {
+        let options = RunOptions {
+            smoke_seconds: None,
+            web_port,
+            open_browser,
+            inspect: None,
+            cancellation: Arc::default(),
+        };
+        let error = cmd_run(missing, BuildProfile::Dev, TargetPlatform::Linux, options).unwrap_err();
+        assert!(matches!(error, RunError::WebOnlyFlags));
+    }
 }
 
 #[test]
@@ -100,18 +97,74 @@ fn run_server_executable_requires_staged_file_and_checks_exit_status() {
     #[cfg(unix)]
     let _guard = lock_script_spawn_test();
     let temp = tempfile::tempdir().unwrap();
-    let err = run_server_executable(&temp.path().join("missing-server"), None).unwrap_err();
+    let running = AtomicBool::new(false);
+    let err = run_server_executable(&temp.path().join("missing-server"), None, &running).unwrap_err();
     assert!(matches!(err, RunError::ServerExecutableNotStaged { .. }));
 
     #[cfg(unix)]
     {
         let ok_bin = write_unix_script(temp.path(), "server-ok", "test -n \"$ACACIA_INSPECT_TOKEN\"");
-        run_server_executable(&ok_bin, Some("127.0.0.1:0")).unwrap();
+        run_server_executable(&ok_bin, Some("127.0.0.1:0"), &running).unwrap();
 
         let fail_bin = write_unix_script(temp.path(), "server-fail", "exit 7");
-        let err = run_server_executable(&fail_bin, None).unwrap_err();
+        let err = run_server_executable(&fail_bin, None, &running).unwrap_err();
         assert!(matches!(err, RunError::ServerNonZeroExit { status } if status.code() == Some(7)));
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cancelled_run_lets_its_server_shut_down_and_kills_one_that_does_not() {
+    let _guard = lock_script_spawn_test();
+    let temp = tempfile::tempdir().unwrap();
+    let cancelled = AtomicBool::new(true);
+
+    let ending = write_unix_script(temp.path(), "server-ending", "sleep 0.3\ntouch saved");
+    let server = Command::new(ending).current_dir(temp.path()).spawn().unwrap();
+    assert!(matches!(
+        wait_for_server(server, &cancelled, Duration::from_secs(60)),
+        Err(RunError::Interrupted)
+    ));
+    assert!(temp.path().join("saved").exists());
+
+    let hanging = write_unix_script(temp.path(), "server-hanging", "exec sleep 60");
+    let started = Instant::now();
+    let server = Command::new(hanging).spawn().unwrap();
+    assert!(matches!(
+        wait_for_server(server, &cancelled, Duration::from_millis(50)),
+        Err(RunError::Interrupted)
+    ));
+    assert!(started.elapsed() < Duration::from_secs(30));
+}
+
+#[test]
+fn a_cancelled_run_builds_nothing() {
+    let project = tempfile::tempdir().unwrap();
+    let cancellation = Arc::new(AtomicBool::new(true));
+    let error = build_client(
+        project.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        &cancellation,
+    )
+    .unwrap_err();
+    let BuildError::Process(process) = &error else {
+        panic!("{error}");
+    };
+    assert_eq!(process.kind, acacia_process_supervisor::ProcessRunErrorKind::Canceled);
+    assert_eq!(std::fs::read_dir(project.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn a_launched_app_keeps_running_until_its_time_is_over_or_the_run_is_cancelled() {
+    let started = Instant::now();
+    keep_running(Duration::from_millis(150), &AtomicBool::new(false)).unwrap();
+    assert!(started.elapsed() >= Duration::from_millis(150));
+    assert!(matches!(
+        keep_running(Duration::from_secs(60), &AtomicBool::new(true)),
+        Err(RunError::Interrupted)
+    ));
+    assert!(started.elapsed() < Duration::from_secs(30));
 }
 
 #[test]
@@ -121,6 +174,7 @@ fn run_android_errors_on_missing_project() {
         BuildProfile::Dev,
         None,
         None,
+        &Arc::default(),
     )
     .unwrap_err();
     let RunError::Build(acacia_build::BuildError::Assets(asset_err)) = err else {
@@ -239,7 +293,13 @@ fn android_adb_helpers_handle_devices_launch_pidof_and_smoke() {
         "if [ \"$1\" = logcat ]; then printf 'log\\n'; exit 0; fi\nif [ \"$2\" = pidof ]; then exit 1; fi\nexit 0",
     );
     assert!(matches!(
-        android::android_smoke(&smoke_dead, None, "com.acacia.test", Duration::from_millis(1)),
+        android::android_smoke(
+            &smoke_dead,
+            None,
+            "com.acacia.test",
+            Duration::from_millis(1),
+            &AtomicBool::new(false)
+        ),
         Err(RunError::AndroidSmokeNotRunning { .. })
     ));
 
@@ -248,7 +308,14 @@ fn android_adb_helpers_handle_devices_launch_pidof_and_smoke() {
         "adb-smoke-alive",
         "if [ \"$2\" = pidof ]; then printf '777\\n'; fi\nexit 0",
     );
-    android::android_smoke(&smoke_alive, None, "com.acacia.test", Duration::from_millis(1)).unwrap();
+    android::android_smoke(
+        &smoke_alive,
+        None,
+        "com.acacia.test",
+        Duration::from_millis(1),
+        &AtomicBool::new(false),
+    )
+    .unwrap();
 
     let push_fail = write_unix_script(temp.path(), "adb-push-fail", "exit 1");
     assert!(matches!(

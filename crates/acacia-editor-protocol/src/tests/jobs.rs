@@ -1,6 +1,10 @@
 use super::{Job, JobId, JobStatus, JobStore, duration_ms, new_session_id};
 use serde_json::{Value, json};
-use std::{path::Path, time::Duration};
+use std::{
+    fs::{self, FileTimes},
+    path::Path,
+    time::{Duration, SystemTime},
+};
 
 const SESSION: &str = "7a0a4f54-8b7f-4f6b-9a3a-0d4c3a1d9e11";
 
@@ -163,19 +167,55 @@ fn removing_a_job_removes_its_record_and_artifacts_only() {
     assert!(page(project.path(), json!({"artifact":format!("{session}:12:1")})).is_ok());
 }
 
-#[test]
-fn old_sessions_are_forgotten_past_the_sixteen_kept() {
-    let project = tempfile::tempdir().unwrap();
-    let root = project.path().join(".acacia/editor/jobs");
-    for _ in 0..20 {
-        let ended = new_session_id();
-        drop(JobStore::open(project.path(), &ended).unwrap());
+/// The sessions of a project, oldest first, that ended each of `ages` ago.
+fn ended_sessions(project: &Path, ages: impl Iterator<Item = Duration>) -> Vec<String> {
+    let ended = ages
+        .map(|age| {
+            let session = new_session_id();
+            drop(JobStore::open(project, &session).unwrap());
+            (session, SystemTime::now() - age)
+        })
+        .collect::<Vec<_>>();
+    for (session, modified) in &ended {
+        let folder = project.join(".acacia/editor/jobs").join(session);
+        fs::set_times(folder, FileTimes::new().set_modified(*modified)).unwrap();
     }
+    ended.into_iter().map(|(session, _)| session).collect()
+}
+
+fn kept(project: &Path, session: &str) -> bool {
+    project.join(".acacia/editor/jobs").join(session).exists()
+}
+
+#[test]
+fn a_session_older_than_a_day_is_forgotten_past_the_sixteen_newest() {
+    let project = tempfile::tempdir().unwrap();
+    let project = project.path();
+    let day = Duration::from_secs(24 * 60 * 60);
+    let ended = ended_sessions(
+        project,
+        (1..=20).rev().map(|minutes| day + Duration::from_secs(60 * minutes)),
+    );
     let live = new_session_id();
-    let _store = JobStore::open(project.path(), &live).unwrap();
-    let sessions = std::fs::read_dir(&root).unwrap().count();
-    assert_eq!(sessions, 17, "the 16 ended sessions kept and the live one");
-    assert!(root.join(&live).exists());
+    let _store = JobStore::open(project, &live).unwrap();
+    let (forgotten, newest) = ended.split_at(4);
+    assert!(forgotten.iter().all(|session| !kept(project, session)));
+    assert!(newest.iter().all(|session| kept(project, session)));
+    assert!(kept(project, &live));
+}
+
+#[test]
+fn a_session_of_the_last_day_is_kept_however_many_are_newer() {
+    let project = tempfile::tempdir().unwrap();
+    let project = project.path();
+    let day = Duration::from_secs(24 * 60 * 60);
+    let ages = [day + Duration::from_secs(60), day - Duration::from_secs(60)]
+        .into_iter()
+        .chain((0..20).map(|_| Duration::from_secs(60)));
+    let ended = ended_sessions(project, ages);
+    let _store = JobStore::open(project, &new_session_id()).unwrap();
+    assert!(!kept(project, &ended[0]), "past the newest and older than a day");
+    assert!(ended[1..].iter().all(|session| kept(project, session)));
 }
 
 #[test]

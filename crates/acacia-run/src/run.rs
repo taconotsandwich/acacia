@@ -9,13 +9,18 @@
 
 use std::net::SocketAddr;
 use std::path::Path;
-use std::process::Command;
-use std::time::Duration;
+use std::process::{Child, Command};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+use std::time::{Duration, Instant};
 
 use acacia_asset::RuntimeRole;
-use acacia_build::{BuildOptions, EnvOverrides, cmd_build_with_options};
+use acacia_build::{BuildError, BuildOptions, BuildPaths, EnvOverrides, cmd_build_with_options};
 use acacia_build::{BuildProfile, TargetPlatform};
 use acacia_inspection::{ENV_INSPECT_TOKEN, InspectToken, parse_inspect_arg};
+use wait_timeout::ChildExt;
 
 use crate::error::RunError;
 
@@ -29,6 +34,28 @@ use android::run_android;
 use ios::run_ios_simulator;
 #[cfg(test)]
 use ios::{SimctlDevice, parse_simctl_devices};
+
+/// How long a run waits for its app before it looks at its cancellation again.
+const CANCELLATION_POLL: Duration = Duration::from_millis(100);
+
+/// How long a cancelled run leaves its server to end by itself. The Ctrl-C of a
+/// terminal reaches the server as well, which then shuts down in order.
+const SERVER_SHUTDOWN: Duration = Duration::from_secs(5);
+
+/// How `cmd_run` launches what it built.
+#[derive(Clone, Debug)]
+pub struct RunOptions<'a> {
+    /// Stop the app after this many seconds, and fail if it ended before them.
+    pub smoke_seconds: Option<u64>,
+    /// The local port a Web run serves on.
+    pub web_port: Option<u16>,
+    /// Open the default browser on a Web run.
+    pub open_browser: bool,
+    /// The address the app's remote inspection listens on.
+    pub inspect: Option<&'a str>,
+    /// Ends the run once set.
+    pub cancellation: Arc<AtomicBool>,
+}
 
 /// Resolved remote inspection listener address and 256-bit bearer token for `acacia run --inspect`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,22 +82,34 @@ pub fn cmd_run(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    smoke_seconds: Option<u64>,
-    web_port: Option<u16>,
-    open_browser: bool,
-    inspect: Option<&str>,
+    options: RunOptions,
 ) -> Result<(), RunError> {
+    let RunOptions {
+        smoke_seconds,
+        web_port,
+        open_browser,
+        inspect,
+        cancellation,
+    } = options;
     let smoke = smoke_duration(smoke_seconds)?;
     let inspect = RunInspectConfig::resolve(inspect)?;
     if target != TargetPlatform::Web && (web_port.is_some() || !open_browser) {
         return Err(RunError::WebOnlyFlags);
     }
     match target {
-        TargetPlatform::Android => run_android(project_dir, profile, smoke, inspect.as_ref()),
-        TargetPlatform::IosSimulator => run_ios_simulator(project_dir, profile, smoke, inspect.as_ref()),
-        TargetPlatform::Web => web::run_web(project_dir, profile, smoke, web_port, open_browser, inspect),
+        TargetPlatform::Android => run_android(project_dir, profile, smoke, inspect.as_ref(), &cancellation),
+        TargetPlatform::IosSimulator => run_ios_simulator(project_dir, profile, smoke, inspect.as_ref(), &cancellation),
+        TargetPlatform::Web => web::run_web(
+            project_dir,
+            profile,
+            smoke,
+            web_port,
+            open_browser,
+            inspect,
+            &cancellation,
+        ),
         target if target.supports_server_build() => {
-            desktop::run_desktop(project_dir, profile, target, smoke, inspect.as_ref())
+            desktop::run_desktop(project_dir, profile, target, smoke, inspect.as_ref(), &cancellation)
         }
         other => Err(RunError::UnsupportedTarget { target: other }),
     }
@@ -82,6 +121,7 @@ pub fn cmd_run_server(
     target: TargetPlatform,
     overrides: EnvOverrides,
     inspect: Option<&str>,
+    cancellation: Arc<AtomicBool>,
 ) -> Result<(), RunError> {
     if !target.supports_server_build() {
         return Err(RunError::ServerUnsupportedTarget { target });
@@ -99,16 +139,17 @@ pub fn cmd_run_server(
 
     let options = BuildOptions {
         overrides,
+        cancellation: Some(Arc::clone(&cancellation)),
         ..Default::default()
     };
     let paths = cmd_build_with_options(project_dir, profile, target, RuntimeRole::Server, options)?;
     let executable = paths
         .linked_executable()
         .ok_or(RunError::ServerExecutableUnavailable { target })?;
-    run_server_executable(&executable, inspect)
+    run_server_executable(&executable, inspect, &cancellation)
 }
 
-fn run_server_executable(executable: &Path, inspect: Option<&str>) -> Result<(), RunError> {
+fn run_server_executable(executable: &Path, inspect: Option<&str>, cancellation: &AtomicBool) -> Result<(), RunError> {
     if !executable.is_file() {
         return Err(RunError::ServerExecutableNotStaged {
             path: executable.to_path_buf(),
@@ -126,14 +167,66 @@ fn run_server_executable(executable: &Path, inspect: Option<&str>) -> Result<(),
         cmd.env(acacia_inspection::ENV_INSPECT_LISTEN, inspect.listen_addr.to_string())
             .env(acacia_inspection::ENV_INSPECT_TOKEN, inspect.token.to_hex());
     }
-    let status = cmd.status().map_err(|source| RunError::ServerSpawn {
+    let server = cmd.spawn().map_err(|source| RunError::ServerSpawn {
         path: executable.to_path_buf(),
         source,
     })?;
-    if !status.success() {
-        return Err(RunError::ServerNonZeroExit { status });
+    wait_for_server(server, cancellation, SERVER_SHUTDOWN)
+}
+
+/// Wait until `server` ends. Once the run is cancelled, a server that does not
+/// end within `shutdown` is killed.
+fn wait_for_server(mut server: Child, cancellation: &AtomicBool, shutdown: Duration) -> Result<(), RunError> {
+    loop {
+        let ended = server.wait_timeout(CANCELLATION_POLL)?;
+        if cancellation.load(Ordering::Acquire) {
+            if ended.is_none() && server.wait_timeout(shutdown)?.is_none() {
+                server.kill()?;
+                server.wait()?;
+            }
+            return Err(RunError::Interrupted);
+        }
+        match ended {
+            Some(status) if status.success() => return Ok(()),
+            Some(status) => return Err(RunError::ServerNonZeroExit { status }),
+            None => {}
+        }
+    }
+}
+
+/// Build the client of `target`, until the run is cancelled.
+fn build_client(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    cancellation: &Arc<AtomicBool>,
+) -> Result<BuildPaths, BuildError> {
+    let options = BuildOptions {
+        cancellation: Some(Arc::clone(cancellation)),
+        ..Default::default()
+    };
+    cmd_build_with_options(project_dir, profile, target, RuntimeRole::Client, options)
+}
+
+fn check_cancellation(cancellation: &AtomicBool) -> Result<(), RunError> {
+    if cancellation.load(Ordering::Acquire) {
+        return Err(RunError::Interrupted);
     }
     Ok(())
+}
+
+/// Leave a launched app running for `duration`, or fail once the run is
+/// cancelled.
+fn keep_running(duration: Duration, cancellation: &AtomicBool) -> Result<(), RunError> {
+    let deadline = Instant::now() + duration;
+    loop {
+        check_cancellation(cancellation)?;
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Ok(());
+        }
+        std::thread::sleep(left.min(CANCELLATION_POLL));
+    }
 }
 
 fn server_target_runs_on_host(target: TargetPlatform) -> bool {

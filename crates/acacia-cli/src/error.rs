@@ -115,6 +115,17 @@ pub enum CliError {
     #[error(transparent)]
     RouteArguments(#[from] acacia_editor_protocol::routes::RouteArgumentError),
 
+    #[error("this route needs a project")]
+    ProjectRequired,
+
+    #[cfg(feature = "build")]
+    #[error("a clean takes either a build profile id, or any of a role, a target and a profile")]
+    CleanSelection,
+
+    #[cfg(feature = "build")]
+    #[error("a build profile id ends in -dev or -release, with -server after it for the server")]
+    CleanProfileId,
+
     #[error("a check needs a project, or a path, a source, or a DLC catalog and its base")]
     CheckInput,
 

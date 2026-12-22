@@ -231,6 +231,7 @@ internal static class Routes
     internal const string EDITOR_WINDOW_TIMELINE_SCRUB = "Acacia.Editor.Window.Timeline.Scrub";
     internal const string PROJECT_CHECK = "Acacia.Project.Check";
     internal const string PROJECT_DOCTOR = "Acacia.Project.Doctor";
+    internal const string PROJECT_RUN = "Acacia.Project.Run";
     internal const string EDITOR_WINDOW_CREATE_MENU_REGISTER = "Acacia.Editor.Window.CreateMenu.Register";
     internal const string EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES = "Acacia.Editor.Window.CreateMenu.GetNodeEntries";
     internal const string EDITOR_WINDOW_TOOLS_REGISTER = "Acacia.Editor.Window.Tools.Register";

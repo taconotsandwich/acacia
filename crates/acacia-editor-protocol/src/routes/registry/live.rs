@@ -74,16 +74,42 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Command,
         scope: RouteScope::Project,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
-        description: "Remove the products and caches of a build profile.",
-        arguments: &[RouteArgument {
-            name: "id",
-            ty: "string",
-            required: true,
-            description: "Canonical target-dev or target-release profile id, with a -server suffix for the server.",
-        }],
+        description: "Remove the products and caches of a project's builds.",
+        arguments: &[
+            RouteArgument {
+                name: "id",
+                ty: "string",
+                required: false,
+                description: concat!(
+                    "Canonical target-dev or target-release profile id, with a -server suffix for the server. ",
+                    "The editor requires it."
+                ),
+            },
+            RouteArgument {
+                name: "role",
+                ty: "string",
+                required: false,
+                description: "Clean only this role: 'client' or 'server'. Command line only.",
+            },
+            RouteArgument {
+                name: "target",
+                ty: "string",
+                required: false,
+                description: "Clean only this target platform. Command line only.",
+            },
+            RouteArgument {
+                name: "profile",
+                ty: "string",
+                required: false,
+                description: "Clean only this build profile: 'dev' or 'release'. Command line only.",
+            },
+        ],
         result: "command result",
         refresh: &[RefreshTarget::Project, RefreshTarget::Console],
-        notes: &[],
+        notes: &[concat!(
+            "The `acacia clean` command line takes either an id or any of role, target and profile, ",
+            "cleans everything when given none, and returns object { removed: list<string> }, the removed paths."
+        )],
         binding: RouteBinding::Live(LiveRoute::BuildPipelineClean),
     },
     RouteSpec {

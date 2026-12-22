@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, atomic::AtomicBool};
 
 #[cfg(test)]
 use acacia_app::{PlayerSettings, WebCanvasResizePolicy};
@@ -217,6 +218,11 @@ pub struct BuildOptions {
     pub aot: Option<bool>,
     /// The user overrides the entry point read from its environment.
     pub overrides: crate::EnvOverrides,
+    /// Set to `true` from any thread to cancel the build: its running process
+    /// stops, no further stage starts, and it ends with a
+    /// [`BuildError::Process`] of kind `Canceled`, which a build report gives
+    /// as `Cancelled`.
+    pub cancellation: Option<Arc<AtomicBool>>,
 }
 
 pub fn cmd_build(
@@ -262,7 +268,8 @@ pub fn build_project_report(
 }
 
 /// Build the normal authored project, returning a structured [`BuildReport`]
-/// for both succeeded and failed builds alongside the product paths result.
+/// for succeeded, failed and cancelled builds alongside the product paths
+/// result.
 pub fn build_project_report_outcome(
     project_dir: &Path,
     profile: BuildProfile,
@@ -311,12 +318,20 @@ fn build_report_from_execution(
         },
         Err(error) => BuildReport {
             profile: profile_id,
-            result: BuildResultKind::Failed,
+            result: if error.is_canceled() {
+                BuildResultKind::Cancelled
+            } else {
+                BuildResultKind::Failed
+            },
             output_path: String::new(),
             executable_path: None,
             duration,
             warnings: execution.warnings,
-            errors: vec![error.to_string()],
+            errors: if error.is_canceled() {
+                Vec::new()
+            } else {
+                vec![error.to_string()]
+            },
             stages: execution.stages,
             bundle_size: None,
         },
@@ -368,6 +383,9 @@ fn build_project_outcome(
         bundle_size: None,
         warnings: Vec::new(),
     };
+    if let Err(err) = progress::check_cancellation("start build", options.cancellation.as_ref()) {
+        return empty_err(err);
+    }
     if role.is_server() && !target.supports_server_build() {
         return empty_err(
             crate::error::HostBuildError::ServerBuildUnsupported {
@@ -480,7 +498,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
         return fail(err);
     }
 
-    let mut progress = BuildProgress::stderr(options.size_report.is_some());
+    let mut progress = BuildProgress::stderr(options.size_report.is_some(), ctx.process_cancellation.clone());
     let mut bundle_size = None;
     let mut warnings = Vec::new();
     let paths = (|| -> Result<BuildPaths, BuildError> {
@@ -545,6 +563,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
                 Ok(step_size_report(&ctx, &bundle_dir, size_options))
             })?;
         }
+        progress::check_cancellation("finish build", ctx.process_cancellation.as_ref())?;
         Ok(ctx.paths.clone())
     })();
     BuildExecution {

@@ -1,0 +1,66 @@
+//! `acacia run`, and the route it is the short form of.
+
+use std::{path::Path, sync::Arc};
+
+use acacia_asset::RuntimeRole;
+use acacia_build::EnvOverrides;
+use acacia_editor_protocol::routes::api;
+use acacia_run::RunOptions;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::{
+    build::default_native_target,
+    error::CliError,
+    routes::{self, RouteCall, RouteReport},
+};
+
+/// The arguments of the run route.
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct RunArguments {
+    pub profile: Option<String>,
+    pub target: Option<String>,
+    pub role: Option<RuntimeRole>,
+    pub smoke_seconds: Option<u64>,
+    pub web_port: Option<u16>,
+    pub no_open: Option<bool>,
+    pub inspect: Option<String>,
+}
+
+pub fn cmd_run(project: &Path, arguments: RunArguments) -> Result<(), CliError> {
+    routes::run_in_foreground(api::PROJECT_RUN, Some(project), serde_json::to_value(arguments)?)?.finish(|_| Ok(()))
+}
+
+/// The run route.
+pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
+    let project = call.required_project()?;
+    let arguments: RunArguments = serde_json::from_value(call.arguments.clone())?;
+    let profile = arguments.profile.as_deref().unwrap_or("dev").parse()?;
+    let target = match arguments.target {
+        Some(target) => target.parse()?,
+        None => default_native_target()?,
+    };
+    let inspect = arguments.inspect.as_deref();
+    let cancellation = Arc::clone(&call.cancellation);
+    if arguments.role.unwrap_or_default().is_server() {
+        if arguments.smoke_seconds.is_some() {
+            return Err(CliError::ServerSmokeUnsupported);
+        }
+        let overrides = EnvOverrides::read(|name| std::env::var_os(name));
+        acacia_run::cmd_run_server(project, profile, target, overrides, inspect, cancellation)?;
+    } else {
+        let options = RunOptions {
+            smoke_seconds: arguments.smoke_seconds,
+            web_port: arguments.web_port,
+            open_browser: !arguments.no_open.unwrap_or_default(),
+            inspect,
+            cancellation,
+        };
+        acacia_run::cmd_run(project, profile, target, options)?;
+    }
+    Ok(RouteReport {
+        value: Value::Null,
+        failure: None,
+    })
+}

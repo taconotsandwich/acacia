@@ -294,3 +294,43 @@ fn delete_source_manifest_cleanup() {
 
     fs::remove_dir_all(&asset_dir).ok();
 }
+
+/// A batch whose sources are all current starts no worker request, so only the
+/// batch itself can see the flag of the service's preparation control.
+#[test]
+fn import_all_report_ends_canceled_on_the_control_flag_with_nothing_left_to_import() {
+    let asset_dir = make_temp_dir("cancel-current");
+    fs::write(asset_dir.join("a.txt"), b"current content").expect("write a.txt");
+    let project_root = asset_dir.parent().expect("asset directory has project root");
+    fs::write(
+        project_root.join("acacia.toml"),
+        "[project]\nname = 'cancel-current'\n[engine.packages]\nenabled = []\n",
+    )
+    .expect("write project manifest");
+    let canceled = Arc::new(AtomicBool::new(false));
+    let service = ProjectImportService::open_with_registry_validation_mode(
+        project_root,
+        RuntimeRole::Client,
+        &ImportTarget::standard("linux", ImportRole::Client).unwrap(),
+        RegistryValidationMode::Strict,
+        ImportPreparationControl {
+            canceled: Arc::clone(&canceled),
+            worker: Some(support::fixture_worker_path()),
+            ..Default::default()
+        },
+    )
+    .expect("open project import service");
+    let (_, first) = service.import_all_report().expect("import with an unset flag");
+    assert_eq!(first.executed_count, 1);
+    let (_, second) = service.import_all_report().expect("import current sources");
+    assert_eq!(second.executed_count, 0);
+
+    canceled.store(true, Ordering::Release);
+    let failure = service
+        .import_all_report()
+        .expect_err("a canceled batch must not succeed");
+    assert_eq!(failure.kind(), ImportFailureKind::Canceled);
+    let process = failure.into_process().expect("a canceled batch carries its process error");
+    assert_eq!(process.kind, ProcessRunErrorKind::Canceled);
+    assert!(process.cleanup_complete);
+}

@@ -217,6 +217,18 @@ pub enum BuildError {
     },
 }
 
+impl BuildError {
+    /// Whether the build ended because its caller canceled it. A cancel that
+    /// left processes behind is a failure, so that its error is reported.
+    pub(crate) fn is_canceled(&self) -> bool {
+        matches!(
+            self,
+            Self::Process(error)
+                if error.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled && error.cleanup_complete
+        )
+    }
+}
+
 fn format_paths(paths: &[std::path::PathBuf]) -> String {
     paths
         .iter()

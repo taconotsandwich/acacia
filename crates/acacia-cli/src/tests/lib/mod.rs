@@ -1,5 +1,11 @@
 use std::collections::BTreeSet;
 
+/// `value` as a reader of its JSON text gets it, whose floats can differ from
+/// the written ones in their last bit. A value read from a file equals this one.
+pub(crate) fn read_back(value: &serde_json::Value) -> serde_json::Value {
+    serde_json::from_str(&value.to_string()).expect("a JSON value is JSON text")
+}
+
 /// The `acacia-cli` package as cargo resolves its manifest.
 fn manifest() -> serde_json::Value {
     let output = std::process::Command::new(env!("CARGO"))

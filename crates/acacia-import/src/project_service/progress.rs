@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::PoisonError;
 
 use acacia_import_protocol::{ImportFailure, ImportFailureKind};
 
@@ -19,13 +20,22 @@ pub(super) enum ProjectImportBatch<'a> {
 
 impl ProjectImportService {
     pub(super) fn run_import_all_report(&self) -> Result<(Vec<ImportOutcome>, ImportReport), ImportFailure> {
-        let cancellation = ImportBatchCancellation::new();
+        let cancellation = self
+            .inner
+            .factory
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .batch_cancellation();
         let (completion, report) =
             self.import_batch_with_progress_report(ProjectImportBatch::All, &cancellation, &mut |_| {})?;
         match completion {
             ImportBatchCompletion::Published { outcomes, .. } => Ok((outcomes, report.unwrap_or_default())),
             ImportBatchCompletion::Cancelled => {
-                unreachable!("a fresh import-all cancellation token cannot be cancelled")
+                let error = acacia_process_supervisor::check_cancellation("import project assets", None, &|| true)
+                    .expect_err("cancellation was requested");
+                Err(self
+                    .catalog_failure(ImportFailureKind::Canceled, &error)
+                    .with_process(error))
             }
         }
     }

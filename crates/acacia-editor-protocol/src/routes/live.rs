@@ -60,7 +60,7 @@ pub fn validate_live_arguments(
             crate::build::PlayerBuildCall::parse(spec.api, arguments).map(LiveArguments::BuildPlayer)
         }
         LiveRoute::BuildPipelineClean => {
-            crate::build::BuildProfileId::parse_argument(arguments).map(LiveArguments::BuildPipelineClean)
+            crate::build::BuildProfileId::parse_clean(spec.api, arguments).map(LiveArguments::BuildPipelineClean)
         }
         LiveRoute::ViewportRenderFrame => {
             let (width, height) = render_frame_size(arguments)?;

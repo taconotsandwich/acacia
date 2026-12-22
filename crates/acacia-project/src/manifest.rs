@@ -3,7 +3,7 @@ use std::path::{Component, Path, PathBuf};
 
 use acacia_core::AssetId;
 use acacia_engine_packages::{EnginePackageError, ResolvedEnginePackages, resolve_engine_packages};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::play_plan::{PlayNameError, PlayPlan, PlayPlanError, validate_play_name};
 
@@ -442,7 +442,7 @@ pub struct AssetSection {
 /// Until release the engine does not raise format numbers when compiled
 /// data changes shape, so a cache entry can hold bytes an older engine
 /// wrote under the same action identity.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ImportCacheRetry {
     /// Clear the cache entries the failed step read and import their

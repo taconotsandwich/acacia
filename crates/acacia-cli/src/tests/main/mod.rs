@@ -263,32 +263,6 @@ fn a_product_role_is_client_or_server_and_the_server_flag_is_gone() {
 }
 
 #[test]
-#[cfg(all(feature = "build", feature = "run"))]
-fn default_native_target_requires_the_host_architecture() {
-    let os_target = TargetPlatform::detect_host();
-    let resolved = default_native_target();
-    if os_target.is_native_host() {
-        assert_eq!(resolved.unwrap(), os_target);
-    } else {
-        let CliError::UnsupportedHostArchitecture {
-            expected_arch,
-            host_arch,
-            ..
-        } = resolved.unwrap_err()
-        else {
-            panic!("expected UnsupportedHostArchitecture");
-        };
-        assert_eq!(
-            expected_arch,
-            os_target
-                .fixed_architecture()
-                .expect("detected host platforms have a fixed architecture")
-        );
-        assert_eq!(host_arch, std::env::consts::ARCH);
-    }
-}
-
-#[test]
 #[cfg(feature = "build")]
 fn build_defaults_to_no_managed_mode_override() {
     let cli = Cli::try_parse_from(["acacia", "build"]).unwrap();

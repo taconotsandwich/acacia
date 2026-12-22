@@ -1,21 +1,21 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Arc, atomic::AtomicBool};
 use std::time::Duration;
 
-use acacia_asset::RuntimeRole;
 use acacia_build::bundle::sanitize_identifier;
-use acacia_build::cmd_build;
 use acacia_build::{BuildProfile, TargetPlatform};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::RunError;
-use crate::run::RunInspectConfig;
+use crate::run::{RunInspectConfig, build_client, check_cancellation, keep_running};
 
 pub(super) fn run_ios_simulator(
     project_dir: &Path,
     profile: BuildProfile,
     smoke: Option<Duration>,
     inspect: Option<&RunInspectConfig>,
+    cancellation: &Arc<AtomicBool>,
 ) -> Result<(), RunError> {
     if !cfg!(target_os = "macos") {
         return Err(RunError::IosSimulatorRequiresMacOs {
@@ -23,7 +23,7 @@ pub(super) fn run_ios_simulator(
         });
     }
 
-    let paths = cmd_build(project_dir, profile, TargetPlatform::IosSimulator, RuntimeRole::Client)?;
+    let paths = build_client(project_dir, profile, TargetPlatform::IosSimulator, cancellation)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();
@@ -37,6 +37,7 @@ pub(super) fn run_ios_simulator(
     }
 
     let app = build_ios_simulator_app(&ios_project, &app_name)?;
+    check_cancellation(cancellation)?;
     let xcrun = resolve_xcrun()?;
     let simulator = select_ios_simulator(&xcrun)?;
     boot_ios_simulator(&xcrun, &simulator)?;
@@ -45,7 +46,7 @@ pub(super) fn run_ios_simulator(
     eprintln!("launched {bundle_id} on {} ({})", simulator.name, simulator.udid);
 
     if let Some(duration) = smoke {
-        ios_simulator_smoke(&xcrun, &simulator.udid, &bundle_id, &app_name, duration)?;
+        ios_simulator_smoke(&xcrun, &simulator.udid, &bundle_id, &app_name, duration, cancellation)?;
     }
 
     Ok(())
@@ -291,12 +292,13 @@ fn ios_simulator_smoke(
     bundle_id: &str,
     app_name: &str,
     duration: Duration,
+    cancellation: &AtomicBool,
 ) -> Result<(), RunError> {
     eprintln!(
         "smoke: waiting {}s for iOS Simulator app survival...",
         duration.as_secs()
     );
-    std::thread::sleep(duration);
+    keep_running(duration, cancellation)?;
 
     let terminate = Command::new(xcrun)
         .arg("simctl")

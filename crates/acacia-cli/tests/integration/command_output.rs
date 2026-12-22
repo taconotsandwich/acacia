@@ -1,10 +1,12 @@
-use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore};
+use acacia_editor_protocol::jobs::JobStatus;
 use std::{
     fs,
     path::Path,
     process::{Command, Output, Stdio},
     time::{Duration, Instant},
 };
+
+use super::cli_support::{JOB_RECORDS, recorded_job};
 
 #[test]
 fn help_and_version_work_without_a_project_or_external_tools() {
@@ -99,22 +101,14 @@ fn write_project(directory: &Path) {
     .unwrap();
 }
 
-/// The job record the one command run in `project` left.
-fn recorded_job(project: &Path) -> Option<Job> {
-    let sessions = fs::read_dir(project.join(".acacia/editor/jobs"))
-        .ok()?
-        .map(|session| session.unwrap().file_name().into_string().unwrap())
-        .collect::<Vec<_>>();
-    assert!(sessions.len() <= 1, "{sessions:?}");
-    JobStore::read(project, JobId::new(sessions.first()?, 1).as_str())
-}
-
 #[test]
 fn the_json_report_of_a_project_command_is_the_result_its_job_record_keeps() {
-    for (command, broken, code, status) in [
-        ("check", false, 0, JobStatus::Succeeded),
-        ("check", true, 1, JobStatus::Failed),
-        ("doctor", false, 1, JobStatus::Failed),
+    for (arguments, broken, code, status) in [
+        (&["check", "--json"][..], false, 0, JobStatus::Succeeded),
+        (&["check", "--json"], true, 1, JobStatus::Failed),
+        (&["doctor", "--json"], false, 1, JobStatus::Failed),
+        #[cfg(feature = "build")]
+        (&["build", "--json", "--host", "missing"], false, 1, JobStatus::Failed),
     ] {
         let directory = tempfile::tempdir().unwrap();
         write_project(directory.path());
@@ -122,20 +116,61 @@ fn the_json_report_of_a_project_command_is_the_result_its_job_record_keeps() {
             fs::create_dir(directory.path().join("assets")).unwrap();
             fs::write(directory.path().join("assets/broken.acacia"), "invalid node").unwrap();
         }
-        let arguments = [command, "--json"];
-        let (stdout, stderr) = finished(run_cli(directory.path(), &arguments), code, &arguments);
+        let (stdout, stderr) = finished(run_cli(directory.path(), arguments), code, arguments);
         let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
         let job = recorded_job(directory.path()).unwrap();
-        assert_eq!(job.status, status, "{command}: {job:?}");
+        assert_eq!(job.status, status, "{arguments:?}: {job:?}");
         let result = job.result.unwrap();
-        assert_eq!(result["value"], report, "{command}");
+        assert_eq!(result["value"], report, "{arguments:?}");
         let error = result["error"]["message"].as_str();
         assert_eq!(
             stderr,
             error.map_or(String::new(), |error| format!("error: {error}\n")),
-            "{command}"
+            "{arguments:?}"
         );
     }
+}
+
+#[cfg(feature = "build")]
+#[test]
+fn clean_prints_the_folders_its_job_record_names() {
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    write_project(project);
+    for product in ["builds/client/linux/dev", "builds/server/linux/dev"] {
+        fs::create_dir_all(project.join(product)).unwrap();
+    }
+    let arguments = ["clean", "--role", "server"];
+    let (stdout, stderr) = finished(run_cli(project, &arguments), 0, &arguments);
+    assert_eq!(stderr, "");
+    let job = recorded_job(project).unwrap();
+    assert_eq!(job.status, JobStatus::Succeeded);
+    let result = job.result.unwrap();
+    let removed = result["value"]["removed"].as_array().unwrap();
+    assert_eq!(removed.len(), 1, "{removed:?}");
+    assert_eq!(stdout, format!("removed {}\n", removed[0].as_str().unwrap()));
+    assert!(!project.join("builds/server/linux/dev").exists());
+    assert!(project.join("builds/client/linux/dev").exists());
+}
+
+#[cfg(feature = "run")]
+#[test]
+fn a_run_that_cannot_start_fails_its_job_with_the_printed_error() {
+    let directory = tempfile::tempdir().unwrap();
+    write_project(directory.path());
+    let arguments = ["run", "--role", "server", "--smoke-seconds", "1"];
+    let (stdout, stderr) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    assert_eq!(stdout, "");
+    assert_eq!(
+        stderr,
+        "error: --smoke-seconds is not available for dedicated server runs\n"
+    );
+    let job = recorded_job(directory.path()).unwrap();
+    assert_eq!(job.status, JobStatus::Failed);
+    assert_eq!(
+        stderr,
+        format!("error: {}\n", job.result.unwrap()["error"]["message"].as_str().unwrap())
+    );
 }
 
 #[test]
@@ -454,24 +489,44 @@ fn interrupted(command: &mut Command, mut signals: usize, ready: &dyn Fn() -> bo
 fn ctrl_c_cancels_a_command_and_the_tool_it_waits_for() {
     use std::os::unix::fs::PermissionsExt;
 
-    let directory = tempfile::tempdir().unwrap();
-    let project = directory.path();
-    write_project(project);
-    let cargo = project.join("cargo");
-    fs::write(&cargo, "#!/bin/sh\n: > started\nexec /bin/sleep 60\n").unwrap();
-    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
-    let status = interrupted(
-        Command::new(env!("CARGO_BIN_EXE_acacia"))
-            .current_dir(project)
-            .env("PATH", project)
-            .arg("doctor"),
-        1,
-        &|| project.join("started").exists(),
-    );
-    assert_eq!(status.code(), Some(130), "{status}");
-    let job = recorded_job(project).unwrap();
-    assert_eq!(job.status, JobStatus::Cancelled);
-    assert!(job.cancellation_requested);
+    #[cfg(feature = "build")]
+    super::support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
+    for command in [
+        "doctor",
+        #[cfg(feature = "build")]
+        "build",
+        #[cfg(feature = "run")]
+        "run",
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let project = directory.path();
+        write_project(project);
+        acacia_project::cargo_workspace::write_default(project, &[]).unwrap();
+        for tool in ["cargo", "rustc"] {
+            let tool = project.join(tool);
+            fs::write(&tool, "#!/bin/sh\n: > \"${0%/*}/started\"\nexec /bin/sleep 60\n").unwrap();
+            fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let inherited = std::env::var_os("PATH").unwrap();
+        let path =
+            std::env::join_paths(std::iter::once(project.to_path_buf()).chain(std::env::split_paths(&inherited)))
+                .unwrap();
+        let status = interrupted(
+            Command::new(env!("CARGO_BIN_EXE_acacia"))
+                .current_dir(project)
+                .env("PATH", path)
+                .env_remove("CARGO")
+                .env_remove("RUSTC")
+                .arg(command),
+            1,
+            &|| project.join("started").exists(),
+        );
+        assert_eq!(status.code(), Some(130), "{command}: {status}");
+        let job = recorded_job(project).unwrap();
+        assert_eq!(job.status, JobStatus::Cancelled, "{command}: {job:?}");
+        assert!(job.cancellation_requested, "{command}");
+        assert!(job.result.unwrap().get("value").is_none(), "{command}");
+    }
 }
 
 #[cfg(unix)]
@@ -491,7 +546,7 @@ fn a_second_ctrl_c_ends_a_command_that_does_not_heed_the_first() {
             .current_dir(project)
             .args(["check", "pipe.acacia"]),
         usize::MAX,
-        &|| project.join(".acacia/editor/jobs").exists() && recorded_job(project).is_some(),
+        &|| project.join(JOB_RECORDS).exists() && recorded_job(project).is_some(),
     );
     assert_eq!(status.code(), Some(130), "{status}");
     assert_eq!(recorded_job(project).unwrap().status, JobStatus::Interrupted);

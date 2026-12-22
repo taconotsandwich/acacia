@@ -18,8 +18,13 @@ use std::{
 /// gone, which a recorded process id, free to be reused, cannot.
 const ALIVE: &str = "alive.lock";
 
-/// How many ended sessions a project keeps the records of.
+/// How many ended sessions a project keeps the records of, however old.
 const KEPT_ENDED_SESSIONS: usize = 16;
+
+/// How long a project keeps the records of every ended session. Each `acacia`
+/// command is a session, and a commit hook runs one for each staged file, so a
+/// count alone would lose an editor's records within a minute.
+const KEPT_FOR: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// How much of a result a project will keep. A tool's answer has already fit in
 /// memory; this stops one from filling a disk as well.
@@ -265,6 +270,8 @@ impl JobStore {
     }
 }
 
+/// Forget each ended session that is both past the newest ones kept and past the
+/// time every session is kept for.
 fn forget_old_sessions(root: &Path) {
     let Ok(entries) = fs::read_dir(root) else {
         return;
@@ -277,8 +284,11 @@ fn forget_old_sessions(root: &Path) {
         .collect();
     ended.sort();
     let surplus = ended.len().saturating_sub(KEPT_ENDED_SESSIONS);
-    for (_, session) in ended.into_iter().take(surplus) {
-        let _ = fs::remove_dir_all(session);
+    let now = SystemTime::now();
+    for (modified, session) in ended.into_iter().take(surplus) {
+        if now.duration_since(modified).is_ok_and(|age| age > KEPT_FOR) {
+            let _ = fs::remove_dir_all(session);
+        }
     }
 }
 

@@ -39,8 +39,9 @@ pub fn build_packaged_project_tests(
     let TestPlayerBuildOptions {
         target,
         profile,
-        options,
+        mut options,
     } = selection;
+    options.cancellation = Some(Arc::clone(canceled));
     if target == TargetPlatform::Bare {
         return Err(crate::error::HostBuildError::PlayerTestEntryUnavailable {
             target: target.as_str(),
@@ -52,7 +53,6 @@ pub fn build_packaged_project_tests(
         return Err(crate::error::HostBuildError::PlayerTestsRequireStdHost.into());
     }
     context.use_test_host(TestBuildHost::Player);
-    context.process_cancellation = Some(Arc::clone(canceled));
     context.process_deadline = Some(deadline);
     let _lock = lock_build(context.paths.cache_dir(), deadline, canceled)?;
     let product = context.product_name().to_owned();

@@ -2,7 +2,8 @@ use super::*;
 use crate::agentic::Board;
 use crate::session_thread::SessionThread;
 use acacia_editor_protocol::jobs::{Job, JobId, JobStatus};
-use std::time::{Duration, Instant};
+use std::fs::FileTimes;
+use std::time::{Duration, Instant, SystemTime};
 
 fn project() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
@@ -148,15 +149,25 @@ fn forgetting_a_job_removes_its_record_and_old_sessions_are_pruned() {
     let sessions = || {
         std::fs::read_dir(project.path().join(".acacia/editor/jobs"))
             .unwrap()
-            .count()
+            .map(|session| session.unwrap().path())
+            .collect::<Vec<_>>()
     };
-    for _ in 0..24 {
+    let end_a_session = || {
         let ended = Board::default();
         ended.post(job(&ended, 1, JobStatus::Succeeded), Some(project.path()));
+    };
+    for _ in 0..24 {
+        end_a_session();
     }
-    // The 16 ended sessions kept, this live one, and the one that just ended
-    // after the last pruning.
-    assert!(sessions() <= 18, "{}", sessions());
+    assert_eq!(sessions().len(), 25, "every session of the last day and this live one");
+    let two_days_ago = SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60);
+    for session in sessions() {
+        std::fs::set_times(session, FileTimes::new().set_modified(two_days_ago)).unwrap();
+    }
+    end_a_session();
+    // The 16 ended sessions kept, this live one, and the one that ended after
+    // it pruned the rest.
+    assert_eq!(sessions().len(), 18);
     assert_eq!(
         observe(&board, &project, job(&board, 1, JobStatus::Running).job_id.as_str())
             .unwrap_err()

@@ -20,6 +20,21 @@ impl BuildProfileId {
     }
 }
 
+/// The target token, configuration and role `id` names, or `None` when it does
+/// not end the way [`BuildProfileId::new`] ends an id.
+pub fn build_profile_parts(id: &BuildProfileId) -> Option<(&str, BuildConfiguration, RuntimeRole)> {
+    let (id, role) = match id.0.strip_suffix("-server") {
+        Some(id) => (id, RuntimeRole::Server),
+        None => (id.0.as_str(), RuntimeRole::Client),
+    };
+    [BuildConfiguration::Debug, BuildConfiguration::Release]
+        .into_iter()
+        .find_map(|configuration| {
+            let token = id.strip_suffix(configuration.profile())?.strip_suffix('-')?;
+            Some((token, configuration, role))
+        })
+}
+
 impl fmt::Display for BuildProfileId {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(output)
@@ -257,9 +272,32 @@ pub enum PlayerBuildCall {
     Direct(DirectBuildRequest),
 }
 
+/// Refuse the arguments `names` lists, which a route takes on the command line
+/// and the editor has no use for.
+fn refuse_command_line_arguments(
+    api: &'static str,
+    arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
+    names: &[&'static str],
+) -> Result<(), crate::routes::RouteArgumentError> {
+    let given = |name: &str| !matches!(arguments.get(name), None | Some(crate::EditorHostValue::Null));
+    match names.iter().copied().find(|name| given(name)) {
+        Some(argument) => Err(crate::routes::RouteArgumentError::CommandLineArgument { api, argument }),
+        None => Ok(()),
+    }
+}
+
 impl BuildProfileId {
+    /// The one profile the editor's clean removes.
+    pub(crate) fn parse_clean(
+        api: &'static str,
+        arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
+    ) -> Result<Self, crate::routes::RouteArgumentError> {
+        refuse_command_line_arguments(api, arguments, &["role", "target", "profile"])?;
+        Self::parse_argument(arguments)
+    }
+
     /// The profile id a route names in its `id` argument.
-    pub(crate) fn parse_argument(
+    fn parse_argument(
         arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
     ) -> Result<Self, crate::routes::RouteArgumentError> {
         match arguments.get("id") {
@@ -302,6 +340,11 @@ impl PlayerBuildCall {
         arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
     ) -> Result<Self, crate::routes::RouteArgumentError> {
         use crate::{EditorHostValue, routes::RouteArgumentError};
+        refuse_command_line_arguments(
+            api,
+            arguments,
+            &["host", "managedMode", "sizeReport", "sizeReference", "importCacheRetry"],
+        )?;
         let profile = arguments.get("profile");
         let pipeline_keys = arguments.contains_key("id")
             || arguments.contains_key("options")

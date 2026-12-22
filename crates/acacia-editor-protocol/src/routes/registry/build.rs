@@ -110,6 +110,33 @@ route_group! {
                  (with a -server suffix for the server) for pipeline builds."
             ),
             ("options", "object | null", false, "Build options for pipeline builds; omitted means defaults."),
+            (
+                "host",
+                "string",
+                false,
+                "Host profile of the project's [build.host.<name>] tables. Command line only."
+            ),
+            (
+                "managedMode",
+                "string",
+                false,
+                "Managed scripting runtime: 'coreclr' or 'nativeaot'. Command line only."
+            ),
+            ("sizeReport", "bool", false, "Report the bundle's size by category and group. Command line only."),
+            (
+                "sizeReference",
+                "integer",
+                false,
+                "Size in bytes the size report compares the bundle with; asks for the report too. \
+                 Command line only."
+            ),
+            (
+                "importCacheRetry",
+                "string",
+                false,
+                "Whether an import that fails on a cache entry clears it and runs again: 'once' or 'off'. \
+                 Command line only."
+            ),
         ],
         result: "object { jobId: u64 | null, message: string } | BuildReport",
         requirements: [crate::routes::RouteRequirement::OpenProject],
@@ -123,6 +150,8 @@ route_group! {
             "Pass either direct player build arguments (target, profile string, role, outputPath, \
              startupNodeAsset, aot) or a pipeline request (exactly one of id or profile object, \
              plus optional options).",
+            "The `acacia build` command line takes only the direct arguments; it runs the build in its \
+             own process and returns the BuildReport.",
             "Long-running: invokes the cargo + dotnet toolchains as a subprocess. Direct builds and pipeline requests with waitForCompletion=false start the build as a job and answer at once with its id; follow it through Session.Jobs.List, whose final message carries the build output. Pipeline requests with waitForCompletion=true (default) wait for completion and return a BuildReport. An agentic run waits for a started job before it finishes. A bare session with no background services builds direct requests before it answers, returns jobId null, and its message is the build output summary. A failure to start carries the reason in the error message. Requires the cargo and dotnet toolchains.",
         ],
     }

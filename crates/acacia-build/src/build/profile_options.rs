@@ -7,6 +7,7 @@ pub(super) fn apply(ctx: &mut BuildContext, options: &BuildOptions) -> Result<Op
         ctx.manifest.build.startup_world = Some(startup.clone());
     }
     ctx.import_cache_retry = options.import_cache_retry;
+    ctx.process_cancellation = options.cancellation.clone();
     if let Some(path) = &options.bundle_dir {
         let dir = if path.is_absolute() {
             path.clone()
