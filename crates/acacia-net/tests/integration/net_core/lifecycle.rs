@@ -32,6 +32,10 @@ fn session_is_inert_and_restart_increments_generation() {
     assert_eq!(first.role, SessionRole::Server);
     assert_eq!(first.state, SessionState::Listening);
     assert_eq!(first.generation.value(), 1);
+    assert!(
+        app.world.resource::<NetSession>().bound_endpoints().is_empty(),
+        "an in-memory transport has no address"
+    );
 
     assert!(app.world.resource::<NetSession>().start_client(addr(6102)).is_err());
 

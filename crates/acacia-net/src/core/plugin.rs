@@ -13,9 +13,11 @@
 //!     `core/message.rs`)
 //!   - if `feature = "tap"`: register `RawTap` as a resource
 //!   - register `NetEvent` with `app.add_event::<NetEvent>()`
-//!   - install two systems:
+//!   - install the systems:
 //!       * `EarlyUpdate` -> `"net_drain"`: drain inbound into inbox queues
 //!         and emit `NetEvent` lifecycle events.
+//!       * `EarlyUpdate` -> `"net_publish_bound"`, after `"net_drain"`: publish
+//!         the endpoints a session bound as launch values.
 //!       * `LateUpdate`  -> `"net_flush"`: tick the runtime to push any
 //!         engine-thread-enqueued sends onto the wire.
 
@@ -29,6 +31,8 @@ use acacia_ecs::{Phase, ResMut};
 use crate::core::auth::AuthHandler;
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+use crate::core::launch;
 use crate::core::message::{NetInbox, NetMessage};
 use crate::core::net::{NetEvent, NetSession, publish_net_event_to_queue};
 use crate::core::runtime::{self, NetRuntimeHandle};
@@ -279,6 +283,8 @@ fn do_build(app: &mut App, state: PluginState) {
     });
 
     install_drain(app, handle.clone(), owner.clone());
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    install_bound_publish(app);
     install_flush(app, handle, owner);
 }
 
@@ -311,6 +317,17 @@ fn install_drain(app: &mut App, handle: NetRuntimeHandle, owner: Arc<runtime::Ru
     // observe/order against the named networking phase.
     app.schedule
         .add_system_to_set(Phase::EarlyUpdate, "net_drain", net_drain_marker);
+}
+
+/// Publishes in the phase that pumps the driver and after it, so an endpoint
+/// that this frame's `net_drain` opened is published in the same frame.
+#[cfg(any(feature = "quic", feature = "websocket"))]
+fn install_bound_publish(app: &mut App) {
+    app.add_resource(launch::PublishedGeneration::default());
+    app.schedule
+        .add_system_to_set(Phase::EarlyUpdate, "net_publish_bound", launch::publish_bound_endpoints);
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_publish_bound");
 }
 
 fn install_flush(app: &mut App, _handle: NetRuntimeHandle, owner: Arc<runtime::RuntimeOwner>) {

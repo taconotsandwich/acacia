@@ -12,6 +12,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 
 use super::auth::process_auth_verifier_pool;
 use super::budget::{ByteBudget, ByteReservation};
+use super::endpoint::{NetworkEndpoint, NetworkTransportKind};
 use super::{Transport, TransportContext, TransportError, TransportEvent};
 use crate::core::auth::{AuthHandler, ClientData};
 use crate::core::channel::ChannelKind;
@@ -54,6 +55,7 @@ struct Inbound {
 
 pub struct WebSocketTransport {
     local_addr: SocketAddr,
+    endpoint: NetworkEndpoint,
     runtime: Option<Runtime>,
     shutdown: watch::Sender<bool>,
     inbound: flume::Receiver<Inbound>,
@@ -76,6 +78,12 @@ impl WebSocketTransport {
         let listener = std::net::TcpListener::bind(addr).map_err(io_error)?;
         listener.set_nonblocking(true).map_err(io_error)?;
         let local_addr = listener.local_addr().map_err(io_error)?;
+        let endpoint = NetworkEndpoint::bound(
+            NetworkTransportKind::WebSocket,
+            local_addr,
+            config.path.clone(),
+            config.security.terminates_tls(),
+        );
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
@@ -98,6 +106,7 @@ impl WebSocketTransport {
         ));
         Ok(Self {
             local_addr,
+            endpoint,
             runtime: Some(runtime),
             shutdown,
             inbound,
@@ -108,6 +117,10 @@ impl WebSocketTransport {
 
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
+    }
+
+    pub(crate) fn endpoint(&self) -> &NetworkEndpoint {
+        &self.endpoint
     }
 
     pub(crate) fn take_client_data(&mut self, conn: u64) -> Option<ClientData> {

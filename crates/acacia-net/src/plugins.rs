@@ -11,7 +11,8 @@ use crate::core::plugin::NetPlugin;
 /// conceptual order is:
 ///
 /// ```text
-///   1. NetPlugin                  // net_drain (EarlyUpdate), net_flush (LateUpdate)
+///   1. NetPlugin                  // net_drain, net_publish_bound (EarlyUpdate),
+///                                 // net_flush (LateUpdate)
 ///   2. AuthorityPlugin   (opt)    // net_validate (LateUpdate) -- before net_sync
 ///   3. InterestPlugin    (opt)    // net_interest (LateUpdate) -- before net_sync
 ///   4. ReplicationPlugin (opt)    // net_sync (LateUpdate) on server; net_apply
@@ -61,7 +62,7 @@ pub struct AllPlugins {
 
 impl acacia_app::PluginGroup for AllPlugins {
     fn build(self, app: &mut acacia_app::App) {
-        // 1. Core first: net_drain (EarlyUpdate) + net_flush (LateUpdate)
+        // 1. Core first: net_drain, net_publish_bound (EarlyUpdate) + net_flush (LateUpdate)
         //    marker sets and the NetSession resource.
         app.add_plugin(self.net);
 

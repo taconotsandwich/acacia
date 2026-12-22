@@ -1,4 +1,4 @@
-//! The launch values that configure a session.
+//! The launch values that configure a session, and the ones a session publishes.
 //!
 //! An error names the launch key and the form it takes, never the value: a
 //! launch value can be a secret.
@@ -6,6 +6,7 @@
 use std::net::{IpAddr, SocketAddr};
 
 use acacia_app::LaunchValues;
+use acacia_ecs::{Res, ResMut, Resource};
 #[cfg(feature = "quic")]
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 #[cfg(feature = "quic")]
@@ -17,6 +18,7 @@ use zeroize::Zeroizing;
 use crate::core::auth::NetworkCredentials;
 use crate::core::error::NetError;
 use crate::core::join_ticket::JoinTicketAuthenticator;
+use crate::core::net::{NetSession, SessionGeneration};
 #[cfg(feature = "quic")]
 use crate::core::transport::client::NetworkClientOptions;
 use crate::core::transport::endpoint::{NetworkEndpoint, NetworkTransportKind};
@@ -49,6 +51,62 @@ const QUIC_TRUST_KEY: &str = "net.quic.trust";
 const QUIC_TRUST_FORM: &str = "`webpki` or `pin:<certificate>`, the server's DER certificate in base64url without \
                                padding";
 
+const BOUND_QUIC_KEY: &str = "net.bound.quic";
+const BOUND_WS_KEY: &str = "net.bound.ws";
+#[cfg(feature = "quic")]
+const QUIC_PIN_KEY: &str = "net.quic.pin";
+
+/// The last session generation whose bound endpoints were published.
+#[derive(Default)]
+pub(crate) struct PublishedGeneration(SessionGeneration);
+
+impl Resource for PublishedGeneration {}
+
+/// Publish what a session listens on, once per generation that starts to
+/// listen.
+///
+/// `net.bound.quic` and `net.bound.ws` hold the endpoints of one transport
+/// separated by commas, and are published only when that transport listens.
+/// `net.quic.pin` holds the certificate that `net.quic.identity=dev`
+/// generated, in the form `net.quic.trust` takes after `pin:`.
+pub(crate) fn publish_bound_endpoints(
+    session: Res<NetSession>,
+    mut published: ResMut<PublishedGeneration>,
+    values: Option<ResMut<LaunchValues>>,
+) {
+    let Some(mut values) = values else {
+        return;
+    };
+    let Some((generation, bound)) = session.newly_bound(published.0) else {
+        return;
+    };
+    published.0 = generation;
+    for (key, transport) in [
+        (BOUND_QUIC_KEY, NetworkTransportKind::Quic),
+        (BOUND_WS_KEY, NetworkTransportKind::WebSocket),
+    ] {
+        let endpoints: Vec<String> = bound
+            .endpoints
+            .iter()
+            .filter(|endpoint| endpoint.transport() == transport)
+            .map(NetworkEndpoint::to_string)
+            .collect();
+        if !endpoints.is_empty() {
+            publish(&mut values, key, endpoints.join(","));
+        }
+    }
+    #[cfg(feature = "quic")]
+    if let Some(certificate) = bound.development_certificate {
+        publish(&mut values, QUIC_PIN_KEY, URL_SAFE_NO_PAD.encode(certificate));
+    }
+}
+
+fn publish(values: &mut LaunchValues, key: &str, value: String) {
+    if let Err(error) = values.publish(key, value) {
+        tracing::error!(%error, "failed to publish what the network session listens on");
+    }
+}
+
 impl NetworkServerOptions {
     /// The listeners the launch values describe, which admit the clients
     /// `authenticator` accepts.
@@ -77,7 +135,9 @@ impl NetworkServerOptions {
         if options.has_quic_listener()
             && let Some(text) = values.get(QUIC_IDENTITY_KEY)
         {
-            options = options.with_quic_identity(server_identity(text)?);
+            let (identity, development_certificate) = server_identity(text)?;
+            options = options.with_quic_identity(identity);
+            options.development_certificate = development_certificate;
         }
         #[cfg(feature = "websocket")]
         if let Some(text) = values.get(WS_ORIGINS_KEY) {
@@ -167,12 +227,16 @@ fn listener(text: &str) -> Result<NetworkListener, NetError> {
     }
 }
 
+/// The identity `net.quic.identity` holds, and its certificate when it was
+/// generated.
 #[cfg(feature = "quic")]
-fn server_identity(text: &str) -> Result<NetworkServerIdentity, NetError> {
+fn server_identity(text: &str) -> Result<(NetworkServerIdentity, Option<Vec<u8>>), NetError> {
     if text.trim() == "dev" {
-        return QuicLocalDevelopmentIdentity::generate_loopback()
-            .map(|development| development.server_identity())
-            .map_err(identity_error);
+        let development = QuicLocalDevelopmentIdentity::generate_loopback().map_err(identity_error)?;
+        return Ok((
+            development.server_identity(),
+            Some(development.certificate_der().to_vec()),
+        ));
     }
     let mut files = text.split(',').map(str::trim);
     let (Some(certificates), Some(key), None) = (files.next(), files.next(), files.next()) else {
@@ -185,7 +249,9 @@ fn server_identity(text: &str) -> Result<NetworkServerIdentity, NetError> {
     let key = PrivateKeyDer::from_pem_slice(&identity_file("key", key)?)
         .map(Zeroizing::new)
         .map_err(|_| identity_error("the key file holds no PEM private key"))?;
-    NetworkServerIdentity::from_der_detailed(certificates, key.secret_der().to_vec()).map_err(identity_error)
+    NetworkServerIdentity::from_der_detailed(certificates, key.secret_der().to_vec())
+        .map(|identity| (identity, None))
+        .map_err(identity_error)
 }
 
 #[cfg(feature = "quic")]

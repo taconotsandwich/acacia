@@ -5981,6 +5981,7 @@ acacia-net	Acacia.Engine	method	NetSerializable	read	trait|fallible	script
 acacia-net	Acacia.Engine	method	NetSerializable	write	trait|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	authenticated_identity	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	authoritative_client_id	self|fallible	script
+acacia-net	Acacia.Engine	method	NetSession	bound_endpoints	self	script
 acacia-net	Acacia.Engine	method	NetSession	cancel_connect	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	connect	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	connect_with	self|fallible	script

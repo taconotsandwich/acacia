@@ -4,6 +4,7 @@ use super::support::*;
 use acacia_app::{LaunchKey, LaunchValues};
 use acacia_net::{JoinTicketAuthenticator, JoinTicketSigningKey, JoinTicketValidationOptions, NetworkServerOptions};
 
+mod bound;
 #[cfg(feature = "quic")]
 mod quic;
 #[cfg(feature = "websocket")]

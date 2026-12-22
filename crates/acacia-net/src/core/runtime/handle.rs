@@ -9,8 +9,13 @@ use crate::core::channel::ChannelKind;
 use crate::core::codec::{self, FrameHeader};
 use crate::core::error::NetError;
 use crate::core::message::{MessageTypeId, NetIncoming, NetMessage};
+#[cfg(any(feature = "quic", feature = "websocket"))]
+use crate::core::net::SessionGeneration;
 use crate::core::net::{ConnectionId, NetEvent, NetStats, SessionRole, SessionState, SessionStatus};
 use crate::core::transport::TransportChoice;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+use crate::core::transport::endpoint::BoundListeners;
+use crate::core::transport::endpoint::NetworkEndpoint;
 
 #[cfg(feature = "tap")]
 use crate::core::tap::RawInbound;
@@ -119,7 +124,8 @@ impl NetRuntimeHandle {
         }
 
         let (generation, client_conn, previous) = {
-            let mut status = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            let mut session = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            let status = &mut session.status;
             if status.state != SessionState::Stopped {
                 return Err(NetError::Transport(format!(
                     "cannot start {role:?} while session is {:?}",
@@ -153,7 +159,8 @@ impl NetRuntimeHandle {
             transport: transport.map(Box::new),
             acknowledgement,
         }) {
-            let mut status = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            let mut session = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            let status = &mut session.status;
             if status.generation == generation && status.state == SessionState::Starting {
                 *status = previous;
             }
@@ -165,7 +172,8 @@ impl NetRuntimeHandle {
 
     pub(crate) fn stop(&self) -> Result<(), NetError> {
         let (generation, previous) = {
-            let mut status = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            let mut session = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            let status = &mut session.status;
             match status.state {
                 SessionState::Stopped | SessionState::Stopping => return Ok(()),
                 _ => {}
@@ -175,7 +183,8 @@ impl NetRuntimeHandle {
             (status.generation, previous)
         };
         if let Err(error) = self.send(NetCommand::Stop(generation)) {
-            let mut status = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            let mut session = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            let status = &mut session.status;
             if status.generation == generation && status.state == SessionState::Stopping {
                 *status = previous;
             }
@@ -185,7 +194,25 @@ impl NetRuntimeHandle {
     }
 
     pub(crate) fn status(&self) -> SessionStatus {
-        *self.inner.session.lock().unwrap_or_else(|e| e.into_inner())
+        self.inner.session.lock().unwrap_or_else(|e| e.into_inner()).status
+    }
+
+    /// The endpoints the session listens on, empty when it does not listen.
+    pub(crate) fn bound_endpoints(&self) -> Vec<NetworkEndpoint> {
+        let session = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+        match session.status.state {
+            SessionState::Listening => session.bound.endpoints.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// What the session listens on and its generation, unless it does not
+    /// listen or that generation is `known`.
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    pub(crate) fn newly_bound(&self, known: SessionGeneration) -> Option<(SessionGeneration, BoundListeners)> {
+        let session = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+        let SessionStatus { state, generation, .. } = session.status;
+        (state == SessionState::Listening && generation != known).then(|| (generation, session.bound.clone()))
     }
 
     pub(crate) fn authoritative_client_id(&self) -> Option<ConnectionId> {

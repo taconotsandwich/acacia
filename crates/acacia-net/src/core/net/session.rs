@@ -9,7 +9,12 @@ use crate::core::error::NetError;
 use crate::core::join_ticket::JoinTicketIdentity;
 use crate::core::runtime::{NetCommand, NetRuntimeHandle, RuntimeOwner};
 use crate::core::transport::TransportConfig;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+use crate::core::transport::endpoint::BoundListeners;
+use crate::core::transport::endpoint::NetworkEndpoint;
 
+#[cfg(any(feature = "quic", feature = "websocket"))]
+use super::SessionGeneration;
 use super::{
     ConnectionId, NetSession, NetState, NetStats, SessionRole, SessionState, SessionStatus,
     managed_play_start_admission,
@@ -262,6 +267,20 @@ impl NetSession {
                 std::thread::sleep(Duration::from_millis(1));
             }
         }
+    }
+
+    /// What the running server or host listens on, in listener order, each with
+    /// the port it really has when port 0 was asked for. Empty when no server
+    /// or host runs, and for an in-memory transport, which has no address.
+    pub fn bound_endpoints(&self) -> Vec<NetworkEndpoint> {
+        self.runtime.bound_endpoints()
+    }
+
+    /// What the session listens on, unless it does not listen or `known` is
+    /// its generation.
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    pub(crate) fn newly_bound(&self, known: SessionGeneration) -> Option<(SessionGeneration, BoundListeners)> {
+        self.runtime.newly_bound(known)
     }
 
     /// Current role, state, and generation.

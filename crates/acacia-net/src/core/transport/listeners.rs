@@ -104,6 +104,10 @@ impl NetworkListener {
 pub struct NetworkServerOptions {
     listeners: Vec<NetworkListener>,
     authenticator: Arc<dyn AuthHandler>,
+    /// The certificate of the QUIC listeners when `net.quic.identity=dev`
+    /// generated their identity.
+    #[cfg(feature = "quic")]
+    pub(crate) development_certificate: Option<Vec<u8>>,
 }
 
 impl NetworkServerOptions {
@@ -121,12 +125,15 @@ impl NetworkServerOptions {
         Ok(Self {
             listeners,
             authenticator,
+            #[cfg(feature = "quic")]
+            development_certificate: None,
         })
     }
 
     /// Give every QUIC listener `identity`, in place of the one it has.
     #[cfg(feature = "quic")]
     pub fn with_quic_identity(mut self, identity: quic::NetworkServerIdentity) -> Self {
+        self.development_certificate = None;
         for listener in &mut self.listeners {
             match &mut listener.kind {
                 NetworkListenerKind::Quic { identity: current, .. } => *current = Some(identity.clone()),
@@ -213,6 +220,8 @@ impl NetworkServerOptions {
             transports,
             routes: HashMap::new(),
             retired: Vec::new(),
+            #[cfg(feature = "quic")]
+            development_certificate: self.development_certificate.clone(),
         })
     }
 }
@@ -235,9 +244,23 @@ pub(crate) struct ListenerTransport {
     transports: Vec<ActiveTransport>,
     routes: HashMap<u64, usize>,
     retired: Vec<u64>,
+    #[cfg(feature = "quic")]
+    development_certificate: Option<Vec<u8>>,
 }
 
 impl ListenerTransport {
+    pub(crate) fn bound(&self) -> Result<BoundListeners, TransportError> {
+        let mut endpoints = Vec::with_capacity(self.transports.len());
+        for transport in &self.transports {
+            endpoints.extend(transport.bound()?.endpoints);
+        }
+        Ok(BoundListeners {
+            endpoints,
+            #[cfg(feature = "quic")]
+            development_certificate: self.development_certificate.clone(),
+        })
+    }
+
     pub(crate) fn poll(&mut self, context: &mut TransportContext<u64>) {
         for conn in self.retired.drain(..) {
             self.routes.remove(&conn);

@@ -33,6 +33,7 @@ use crate::core::message::NetMessage;
 use crate::core::net::{ConnectionId, NetEvent, NetStats, SessionGeneration, SessionRole, SessionStatus};
 #[cfg(feature = "tap")]
 use crate::core::tap::RawInbound;
+use crate::core::transport::endpoint::BoundListeners;
 use crate::core::transport::{ActiveTransport, EndpointFactory, TransportChoice};
 
 mod budgets;
@@ -145,6 +146,15 @@ pub(crate) struct NetRuntimeHandle {
     inner: Arc<RuntimeShared>,
 }
 
+/// The session's status and what it listens on, behind one lock so that a
+/// reader never pairs one generation's status with another's endpoints.
+#[derive(Default)]
+struct SessionRecord {
+    status: SessionStatus,
+    /// Describes the session only while `status` says it is listening.
+    bound: BoundListeners,
+}
+
 pub(crate) struct RuntimeShared {
     cmd_tx: FlumeSender<NetCommand>,
     shutdown_requested: AtomicBool,
@@ -167,7 +177,7 @@ pub(crate) struct RuntimeShared {
     /// start command is applied and remains observable after stop.
     pub(crate) engine_events_dropped: std::sync::atomic::AtomicU64,
     pub(crate) stats: Mutex<NetStats>,
-    pub(crate) session: Mutex<SessionStatus>,
+    session: Mutex<SessionRecord>,
     /// Server-issued identity for this client, expressed in the authority's
     /// connection-id namespace. Zero means the assignment handshake has not
     /// completed or this endpoint is not a client.

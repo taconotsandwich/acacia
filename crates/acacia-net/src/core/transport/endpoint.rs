@@ -2,6 +2,8 @@
 
 use std::fmt;
 use std::net::Ipv6Addr;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+use std::net::SocketAddr;
 use std::str::FromStr;
 
 use crate::core::error::NetError;
@@ -60,6 +62,19 @@ impl NetworkEndpoint {
         })
     }
 
+    /// Where a listener is bound. The listener has its own rules for `path`,
+    /// and it has accepted this one.
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    pub(crate) fn bound(transport: NetworkTransportKind, address: SocketAddr, path: String, secure: bool) -> Self {
+        Self {
+            transport,
+            host: address.ip().to_string(),
+            port: address.port(),
+            path,
+            secure,
+        }
+    }
+
     pub fn transport(&self) -> NetworkTransportKind {
         self.transport
     }
@@ -83,6 +98,17 @@ impl NetworkEndpoint {
     pub fn secure(&self) -> bool {
         self.secure
     }
+}
+
+/// What an open transport listens on.
+#[derive(Clone, Default)]
+pub(crate) struct BoundListeners {
+    /// In listener order, each with the port the system gave it.
+    pub(crate) endpoints: Vec<NetworkEndpoint>,
+    /// The DER certificate generated for `net.quic.identity=dev`, which a
+    /// client has to be told because nothing else vouches for it.
+    #[cfg(feature = "quic")]
+    pub(crate) development_certificate: Option<Vec<u8>>,
 }
 
 impl FromStr for NetworkEndpoint {

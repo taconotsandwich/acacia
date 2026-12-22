@@ -47,7 +47,7 @@
 //! Canonical order:
 //!
 //! ```text
-//! 1. NetPlugin                    // installs net_drain + net_flush
+//! 1. NetPlugin                    // installs net_drain, net_publish_bound, net_flush
 //! 2. AuthorityPlugin    (optional) // installs net_validate
 //! 3. InterestPlugin     (optional) // installs net_interest
 //! 4. ReplicationPlugin  (optional) // installs net_sync / net_apply_client

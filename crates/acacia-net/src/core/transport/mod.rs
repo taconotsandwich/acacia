@@ -31,6 +31,10 @@ use crate::core::auth::{AuthHandler, ClientData};
 use crate::core::channel::ChannelKind;
 use crate::core::error::DisconnectReason;
 
+use endpoint::BoundListeners;
+#[cfg(feature = "quic")]
+use endpoint::{NetworkEndpoint, NetworkTransportKind};
+
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod auth;
 #[cfg(any(feature = "quic", feature = "websocket"))]
@@ -284,6 +288,31 @@ pub(crate) enum ActiveTransport {
 }
 
 impl ActiveTransport {
+    /// What a server transport listens on. A loopback endpoint is reachable
+    /// only through its fabric, so it has no
+    /// [`NetworkEndpoint`](endpoint::NetworkEndpoint).
+    pub(crate) fn bound(&self) -> Result<BoundListeners, TransportError> {
+        let endpoints = match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(transport) => return transport.bound(),
+            #[cfg(feature = "websocket")]
+            Self::WebSocket(transport) => vec![transport.endpoint().clone()],
+            #[cfg(feature = "quic")]
+            Self::Quic(transport) => vec![NetworkEndpoint::bound(
+                NetworkTransportKind::Quic,
+                transport.local_addr()?,
+                String::new(),
+                true,
+            )],
+            Self::Loopback(_) | Self::FaultyLoopback(_) => Vec::new(),
+        };
+        Ok(BoundListeners {
+            endpoints,
+            #[cfg(feature = "quic")]
+            development_certificate: None,
+        })
+    }
+
     pub(crate) fn poll(&mut self, ctx: &mut TransportContext<u64>) {
         match self {
             #[cfg(any(feature = "quic", feature = "websocket"))]
