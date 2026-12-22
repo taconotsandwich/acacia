@@ -16,12 +16,6 @@ pub enum NetworkEntityError {
     MalformedIdentity(u64),
     #[error("network entity id space is exhausted")]
     IdentitySpaceExhausted,
-    #[error("network entity registry instance space is exhausted")]
-    RegistryInstanceSpaceExhausted,
-    #[error(
-        "network entity registry changed from instance {previous} to {current} while authoritative mappings were active"
-    )]
-    RegistryInstanceChanged { previous: u64, current: u64 },
     #[error("active network entity limit reached ({MAX_ACTIVE_NETWORK_ENTITIES})")]
     ActiveEntityLimit,
     #[error("network entity peer limit reached ({MAX_NETWORK_ENTITY_PEERS})")]
@@ -48,15 +42,5 @@ pub enum NetworkEntityError {
         peer: ConnectionId,
         network_id: NetworkEntityId,
         domain: InboundEntityDomain,
-    },
-    #[error("peer {peer:?} network entity {network_id:?} is not an inbound mapping")]
-    ExpectedInboundMapping {
-        peer: ConnectionId,
-        network_id: NetworkEntityId,
-    },
-    #[error("peer {peer:?} network entity {network_id:?} is not a shared-local mapping")]
-    ExpectedSharedLocalMapping {
-        peer: ConnectionId,
-        network_id: NetworkEntityId,
     },
 }

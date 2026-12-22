@@ -1,8 +1,7 @@
 //! Tests of the networking modules working together.
 //!
 //! - `interest`: relevancy decides which clients receive an entity's script state.
-//! - `composition`: typed replication sends the value that authority validation left behind.
-//! - `validation`: script replication does the same for the state of a Rust script.
+//! - `validation`: replication sends the state of a Rust script as authority validation left it.
 //! - `disconnect`: every module drops its state for a client that left.
 
 use acacia_core::Entity;
@@ -12,7 +11,6 @@ use glam::Vec3;
 
 use crate::script_support::session::ScriptSession;
 
-mod composition;
 mod disconnect;
 mod interest;
 mod validation;

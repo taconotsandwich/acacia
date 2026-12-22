@@ -16,7 +16,7 @@
 //!   [`Transform3D`](acacia_ecs::Transform3D) (speed-hack
 //!   detection), plus [`Velocity`] and [`Health`] (range clamp).
 //! - The validation pipeline runs as the `net_validate` system set inside
-//!   `LateUpdate`, scheduled before `net_sync` and `net_replication_emit`.
+//!   `LateUpdate`, scheduled before `net_replication_emit`.
 //!   It iterates `NetworkOwner`-owned entities, calls each registered
 //!   validator's `validate(curr, prev)` against the previous tick's
 //!   baseline, and clamps or rejects on violation. Violations are logged via

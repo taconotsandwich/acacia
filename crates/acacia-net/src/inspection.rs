@@ -126,20 +126,6 @@ impl From<NetStats> for NetStatsSnapshot {
     }
 }
 
-/// Serializable snapshot mirroring [`crate::prediction::PredictionStats`].
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct NetPredictionStatsSnapshot {
-    pub inputs_produced: u64,
-    pub inputs_sent: u64,
-    pub input_send_failures: u64,
-    pub snapshots_received: u64,
-    pub reconciliations: u64,
-    pub confirmed_inputs_dropped: u64,
-    pub inputs_replayed: u64,
-    pub disconnect_clears: u64,
-    pub server_inputs_received: u64,
-}
-
 /// Serializable snapshot mirroring [`crate::authority::ValidationStats`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NetValidationStatsSnapshot {
@@ -153,7 +139,7 @@ pub struct NetValidationStatsSnapshot {
     pub rejected: u64,
 }
 
-/// Combined network, prediction, and authority validation inspection payload.
+/// Combined network and authority validation inspection payload.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NetInspection {
     pub has_session: bool,
@@ -163,7 +149,6 @@ pub struct NetInspection {
     pub connected_peers: u64,
     pub engine_events_dropped: u64,
     pub stats: Option<NetStatsSnapshot>,
-    pub prediction: Option<NetPredictionStatsSnapshot>,
     pub validation: Option<NetValidationStatsSnapshot>,
 }
 
@@ -201,20 +186,6 @@ impl InspectionProvider for NetInspectionProvider {
             snapshot.engine_events_dropped = session.engine_events_dropped();
             snapshot.stats = Some(session.stats().into());
         }
-        #[cfg(feature = "prediction")]
-        if let Some(pred) = world.get_resource::<crate::prediction::PredictionStats>() {
-            snapshot.prediction = Some(NetPredictionStatsSnapshot {
-                inputs_produced: pred.inputs_produced,
-                inputs_sent: pred.inputs_sent,
-                input_send_failures: pred.input_send_failures,
-                snapshots_received: pred.snapshots_received,
-                reconciliations: pred.reconciliations,
-                confirmed_inputs_dropped: pred.confirmed_inputs_dropped,
-                inputs_replayed: pred.inputs_replayed,
-                disconnect_clears: pred.disconnect_clears,
-                server_inputs_received: pred.server_inputs_received,
-            });
-        }
         #[cfg(feature = "authority")]
         if let Some(val) = world.get_resource::<crate::authority::ValidationStats>() {
             snapshot.validation = Some(NetValidationStatsSnapshot {
@@ -229,7 +200,7 @@ impl InspectionProvider for NetInspectionProvider {
             });
         }
 
-        if !snapshot.has_session && snapshot.prediction.is_none() && snapshot.validation.is_none() {
+        if !snapshot.has_session && snapshot.validation.is_none() {
             return Ok(Vec::new());
         }
         let payload = typed_payload::encode(NET_INSPECTION_PAYLOAD, &snapshot)?;

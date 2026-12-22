@@ -19,7 +19,6 @@ fn interest_cleans_departed_peers_dead_entities_and_previous_sessions() {
     assert!(bridge.disconnect_peer(PEER));
     net_interest_update(&mut world);
     assert!(!world.resource::<InterestTracker>().has_client(PEER));
-    assert!(world.resource::<InterestTracker>().pending_spawns().is_empty());
     bridge.connect_peer(PEER).unwrap();
     net_interest_update(&mut world);
     assert_eq!(world.resource::<InterestTracker>().client_set(PEER).count(), 0);

@@ -162,7 +162,7 @@ impl<'w> StagedNodes<'w> {
         mappings.check_capacity(peer, count)?;
         for instance in &instances {
             for id in instance.network_ids.values() {
-                if mappings.resolve_inbound(peer, *id)?.is_some() {
+                if mappings.resolve(peer, *id).is_some() {
                     return Err(EcsIrClientApplyError::NodeAsset(
                         "asset spawn identity already has physical storage".into(),
                     ));

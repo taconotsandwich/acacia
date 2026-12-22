@@ -17,20 +17,13 @@ fn inspection_preserves_each_session_role() {
 }
 
 #[test]
-fn registered_net_provider_snapshots_session_prediction_and_validation_stats() {
+fn registered_net_provider_snapshots_session_and_validation_stats() {
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(NetPlugin::new());
     let registry = InspectionRegistry::from_world(&app.world);
     assert!(registry.domains().contains(&NET_INSPECTION_DOMAIN));
 
-    #[cfg(feature = "prediction")]
-    app.add_resource(crate::prediction::PredictionStats {
-        inputs_produced: 11,
-        inputs_sent: 10,
-        reconciliations: 2,
-        ..Default::default()
-    });
     #[cfg(feature = "authority")]
     app.add_resource(crate::authority::ValidationStats {
         passes: 7,
@@ -58,13 +51,6 @@ fn registered_net_provider_snapshots_session_prediction_and_validation_stats() {
     assert_eq!(snapshot.session_state, NetSessionStateSnapshot::Stopped);
     assert!(snapshot.stats.is_some());
 
-    #[cfg(feature = "prediction")]
-    {
-        let pred = snapshot.prediction.as_ref().expect("prediction stats present");
-        assert_eq!(pred.inputs_produced, 11);
-        assert_eq!(pred.inputs_sent, 10);
-        assert_eq!(pred.reconciliations, 2);
-    }
     #[cfg(feature = "authority")]
     {
         let val = snapshot.validation.as_ref().expect("validation stats present");

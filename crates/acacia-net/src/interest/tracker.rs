@@ -1,4 +1,4 @@
-//! Per-client relevancy set tracking, rules table, and spawn/despawn queues.
+//! Per-client relevancy set tracking and rules table.
 //!
 //! # Architecture
 //!
@@ -22,26 +22,8 @@
 //! │  ┌──────────────────────────────────────────────────┐  │
 //! │  │ view_origins: ConnectionId → Vec3                │  │
 //! │  └──────────────────────────────────────────────────┘  │
-//! │                                                         │
-//! │  pending queues (drained by replication each tick):     │
-//! │  ┌──────────────────────────────────────────────────┐  │
-//! │  │ spawn_queue:   Vec<(ConnectionId, Entity)>        │  │
-//! │  │ despawn_queue: Vec<(ConnectionId, Entity)>        │  │
-//! │  └──────────────────────────────────────────────────┘  │
 //! └─────────────────────────────────────────────────────────┘
 //! ```
-//!
-//! # Spawn/despawn payload contract
-//!
-//! `SpawnMessage` starts with an empty `payload: Vec<u8>`. A replication
-//! consumer can populate it with serialized component state from
-//! `ReplicationRegistry::dump_full` before sending it. The contract is:
-//!
-//! 1. Tracker detects entry  → pushes `(conn, entity)` onto `spawn_queue`.
-//! 2. Tracker detects exit   → pushes `(conn, entity)` onto `despawn_queue`.
-//! 3. Replication reads `drain_spawns()` / `drain_despawns()` and attaches
-//!    the per-entity replicated-state payload to each spawn message before
-//!    serializing onto the wire.
 //!
 //! # Thread safety
 //!
@@ -66,35 +48,6 @@ fn take_interest_tracker_instance() -> u64 {
     NEXT_INTEREST_TRACKER_INSTANCE
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |next| next.checked_add(1))
         .unwrap_or(0)
-}
-
-fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
-    let mut drained = Vec::with_capacity(source.len());
-    drained.append(source);
-    drained
-}
-
-// ---------------------------------------------------------------------------
-// Stub message types
-// ---------------------------------------------------------------------------
-
-/// Spawn notification queued for a replication consumer.
-///
-/// The `payload` starts empty and can carry serialized component state from
-/// `ReplicationRegistry::dump_full` before the notification is sent.
-#[derive(Debug, Clone)]
-pub struct SpawnMessage {
-    pub conn: ConnectionId,
-    pub entity: Entity,
-    /// Serialized component state attached by the replication consumer.
-    pub payload: Vec<u8>,
-}
-
-/// Stub despawn notification (W4).
-#[derive(Debug, Clone)]
-pub struct DespawnMessage {
-    pub conn: ConnectionId,
-    pub entity: Entity,
 }
 
 // ---------------------------------------------------------------------------
@@ -251,8 +204,8 @@ impl Default for InterestConfig {
 // Tracker
 // ---------------------------------------------------------------------------
 
-/// ECS resource: owns the spatial grid, rules table, per-client relevancy
-/// sets, and the spawn/despawn queues consumed by the replication module.
+/// ECS resource: owns the spatial grid, the rules table and the per-client
+/// relevancy sets that script replication reads.
 ///
 /// Register via [`InterestPlugin`](crate::interest::plugin::InterestPlugin).
 pub struct InterestTracker {
@@ -270,8 +223,6 @@ pub struct InterestTracker {
     client_radii: HashMap<ConnectionId, Option<f32>>,
     subscriptions: HashMap<ConnectionId, HashSet<Entity>>,
     bridge_generation: Option<u64>,
-    spawn_queue: Vec<SpawnMessage>,
-    despawn_queue: Vec<DespawnMessage>,
 }
 
 impl Resource for InterestTracker {}

@@ -1,15 +1,13 @@
 //! Input sequence numbers and wraparound-safe comparison.
 //!
-//! Each input frame is tagged with a monotonic `u32` sequence number. The
-//! client sends inputs with strictly increasing sequence numbers; the
-//! server echoes the last processed sequence number with every snapshot.
+//! The number of a script input is the low 32 bits of the fixed step it is sent
+//! in, and each input of a script has a later one than the input before it. The
+//! server returns the last number it processed with every snapshot of the
+//! script.
 //!
-//! **Wraparound behaviour.** `u32` is large enough that at 60Hz a tick
-//! every frame wraps every ~2.27 years of uninterrupted gameplay. We
-//! still implement wraparound-safe comparison because session lengths
-//! exceeding ~828 days are not strictly impossible (long-running
-//! dedicated servers, soak tests, fuzzers), and a panic on wrap would
-//! be a worse failure mode than continuing.
+//! **Wraparound behaviour.** At 60 ticks a second a `u32` wraps after about
+//! 2.27 years of uninterrupted play. Comparison is wraparound-safe because
+//! long-running servers, soak tests and fuzzers reach the wrap.
 //!
 //! The comparison treats the difference as a *signed* `i32`: if
 //! `(a - b)` wrapped to a positive `i32`, `a` is "after" `b`; if it
@@ -20,36 +18,18 @@
 
 use std::cmp::Ordering;
 
-use serde::{Deserialize, Serialize};
-
 /// Monotonic sequence number for an input frame.
 ///
-/// New values are produced by `InputSeq::next()`. Compare with
-/// `cmp_wrapping` for wraparound-safe ordering.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// Compare with `cmp_wrapping` for wraparound-safe ordering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(transparent)]
 pub struct InputSeq(pub u32);
 
-crate::core::wire::postcard_values!(InputSeq);
-
 impl InputSeq {
-    /// The first sequence number a client produces.
-    pub const FIRST: InputSeq = InputSeq(0);
-
     /// Returns the next sequence number after `self`. Wraps from `u32::MAX`
     /// to `0`.
     pub fn next(self) -> InputSeq {
         InputSeq(self.0.wrapping_add(1))
-    }
-
-    /// Returns the previous sequence number. Wraps from `0` to `u32::MAX`.
-    pub fn prev(self) -> InputSeq {
-        InputSeq(self.0.wrapping_sub(1))
-    }
-
-    /// Raw `u32` value.
-    pub fn value(self) -> u32 {
-        self.0
     }
 
     /// Wraparound-safe ordering. See module docs.
@@ -84,18 +64,6 @@ impl InputSeq {
     /// True iff `self` is at-or-after `other` (wraparound-safe).
     pub fn at_or_after(self, other: InputSeq) -> bool {
         !self.before(other)
-    }
-}
-
-impl From<u32> for InputSeq {
-    fn from(v: u32) -> Self {
-        InputSeq(v)
-    }
-}
-
-impl From<InputSeq> for u32 {
-    fn from(s: InputSeq) -> Self {
-        s.0
     }
 }
 

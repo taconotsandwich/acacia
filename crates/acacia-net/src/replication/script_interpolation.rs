@@ -169,7 +169,7 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
     for snapshot in snapshots {
         let Some(entity) = world
             .get_resource::<NetworkEntityMappings>()
-            .and_then(|mappings| mappings.resolve_inbound(peer, snapshot.entity()).ok().flatten())
+            .and_then(|mappings| mappings.resolve(peer, snapshot.entity()))
         else {
             continue;
         };

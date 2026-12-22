@@ -14,9 +14,8 @@ use acacia_net::authority::AuthorityPlugin;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interest::{InterestConfig, InterestPlugin, InterestTracker};
-use acacia_net::interpolation::InterpolationPlugin;
-use acacia_net::replication::{ECS_IR_EMIT_SET, EcsIrReplicationPlugin, EcsIrReplicationStatus, ReplicationPlugin};
-use acacia_net::{AllPlugins, NET_VALIDATE_SET, NetPlugin, SessionRole, ValidationStats};
+use acacia_net::replication::{ECS_IR_APPLY_SET, ECS_IR_EMIT_SET, EcsIrReplicationPlugin, EcsIrReplicationStatus};
+use acacia_net::{NET_VALIDATE_SET, NetPlugin, SessionRole, ValidationStats};
 use acacia_script_time::schedule_sets::{NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET};
 
 use crate::script_support::session::{ScriptSession, Side};
@@ -27,128 +26,14 @@ fn addr(port: u16) -> SocketAddr {
 
 /// The labels of the peer systems that ran, in the order they ran.
 #[derive(Default, Clone)]
-pub(crate) struct OrderingLog(pub(crate) Arc<Mutex<Vec<&'static str>>>);
+struct OrderingLog(Arc<Mutex<Vec<&'static str>>>);
 
 impl Resource for OrderingLog {}
 
 impl OrderingLog {
-    pub(crate) fn snapshot(&self) -> Vec<&'static str> {
+    fn snapshot(&self) -> Vec<&'static str> {
         self.0.lock().expect("OrderingLog poisoned").clone()
     }
-
-    pub(crate) fn clear(&self) {
-        self.0.lock().expect("OrderingLog poisoned").clear();
-    }
-}
-
-// ---------------------------------------------------------------------------
-// LateUpdate canonical ordering: net_validate -> net_interest -> net_sync
-// -> net_flush.
-// ---------------------------------------------------------------------------
-
-#[test]
-fn all_plugins_late_update_marker_order_is_canonical() {
-    let fabric = LoopbackFabric::new();
-    let mut app = App::new();
-
-    let net = NetPlugin::new()
-        .transport(TransportChoice::Loopback {
-            fabric: fabric.clone(),
-            local: addr(9100),
-        })
-        .same_thread();
-    let rep = ReplicationPlugin::server(&net);
-    let tracker = InterestTracker::new(InterestConfig::new(1000.0));
-
-    // Build the canonical group. If a future contributor reorders the
-    // plugins inside `AllPlugins::build`, the `configure_set_order`
-    // edges installed by each plugin must still enforce the canonical
-    // sequence: this test fails the moment the set-ordering graph
-    // disagrees with it.
-    app.add_plugins(AllPlugins {
-        net,
-        authority: Some(AuthorityPlugin::new()),
-        interest: Some(InterestPlugin::new(tracker)),
-        replication: Some(rep),
-        interpolation: Some(InterpolationPlugin::new()),
-    });
-
-    // Install ordering log + peer marker systems AFTER AllPlugins so
-    // they participate in the existing named-set ordering graph.
-    let log = OrderingLog::default();
-    app.add_resource(log.clone());
-
-    // Peer systems for each canonical LateUpdate set. They record the
-    // set label into the shared log.
-    fn peer_net_validate(log: ResMut<OrderingLog>) {
-        log.0.lock().unwrap().push("net_validate");
-    }
-    fn peer_net_interest(log: ResMut<OrderingLog>) {
-        log.0.lock().unwrap().push("net_interest");
-    }
-    fn peer_net_sync(log: ResMut<OrderingLog>) {
-        log.0.lock().unwrap().push("net_sync");
-    }
-    fn peer_net_flush(log: ResMut<OrderingLog>) {
-        log.0.lock().unwrap().push("net_flush");
-    }
-    app.schedule
-        .add_system_to_set(Phase::LateUpdate, "net_validate", peer_net_validate);
-    app.schedule
-        .add_system_to_set(Phase::LateUpdate, "net_interest", peer_net_interest);
-    app.schedule
-        .add_system_to_set(Phase::LateUpdate, "net_sync", peer_net_sync);
-    app.schedule
-        .add_system_to_set(Phase::LateUpdate, "net_flush", peer_net_flush);
-
-    // Run a single tick and read back the recorded ordering.
-    log.clear();
-    app.update();
-
-    let observed = log.snapshot();
-
-    // All four markers must have fired in this tick.
-    let net_validate_idx = observed
-        .iter()
-        .position(|s| *s == "net_validate")
-        .unwrap_or_else(|| panic!("expected net_validate marker to fire; observed sequence: {observed:?}"));
-    let net_interest_idx = observed
-        .iter()
-        .position(|s| *s == "net_interest")
-        .unwrap_or_else(|| panic!("expected net_interest marker to fire; observed sequence: {observed:?}"));
-    let net_sync_idx = observed
-        .iter()
-        .position(|s| *s == "net_sync")
-        .unwrap_or_else(|| panic!("expected net_sync marker to fire; observed sequence: {observed:?}"));
-    // net_flush is registered by NetPlugin; just assert presence.
-    assert!(
-        observed.contains(&"net_flush"),
-        "expected net_flush marker to fire; observed sequence: {observed:?}"
-    );
-
-    let net_flush_idx = observed
-        .iter()
-        .position(|s| *s == "net_flush")
-        .unwrap_or_else(|| panic!("expected net_flush marker to fire; observed sequence: {observed:?}"));
-
-    // The set-ordering edges installed by Authority, Interest, and
-    // Replication demand that validate and interest both run before sync, and
-    // sync runs before flush.
-    assert!(
-        net_validate_idx < net_sync_idx,
-        "net_validate marker must run before net_sync marker (configure_set_order edge); \
-         observed sequence: {observed:?}"
-    );
-    assert!(
-        net_interest_idx < net_sync_idx,
-        "net_interest marker must run before net_sync marker (configure_set_order edge); \
-         observed sequence: {observed:?}"
-    );
-    assert!(
-        net_sync_idx < net_flush_idx,
-        "net_sync marker must run before net_flush marker (configure_set_order edge); \
-         observed sequence: {observed:?}"
-    );
 }
 
 /// The modules that stand between the network plugin and script replication.
@@ -171,19 +56,43 @@ fn networked_app(port: u16) -> App {
     app
 }
 
-/// The order in which one tick runs a peer system of each `LateUpdate` set. The peers are added
+/// The order in which one tick runs a peer system of each set of `phase`. The peers are added
 /// last to first, so only the plugins' edges can put them in the order of `sets`.
-fn late_update_order(app: &mut App, sets: &[&'static str]) -> Vec<&'static str> {
+fn phase_order(app: &mut App, phase: Phase, sets: &[&'static str]) -> Vec<&'static str> {
     let log = OrderingLog::default();
     app.add_resource(log.clone());
     for &set in sets.iter().rev() {
         app.schedule
-            .add_system_to_set(Phase::LateUpdate, set, move |log: ResMut<OrderingLog>| {
+            .add_system_to_set(phase, set, move |log: ResMut<OrderingLog>| {
                 log.0.lock().unwrap().push(set);
             });
     }
     app.update();
     log.snapshot()
+}
+
+fn late_update_order(app: &mut App, sets: &[&'static str]) -> Vec<&'static str> {
+    phase_order(app, Phase::LateUpdate, sets)
+}
+
+#[test]
+fn script_replication_applies_what_the_same_frame_received() {
+    let mut app = networked_app(9406);
+    app.add_plugin(EcsIrReplicationPlugin);
+
+    let sets = ["net_drain", "net_replication_transport_receive", ECS_IR_APPLY_SET];
+    assert_eq!(phase_order(&mut app, Phase::EarlyUpdate, &sets), sets);
+}
+
+/// The disconnect cleanups read the events that the drain of the same frame sent.
+#[test]
+fn disconnect_cleanups_run_after_the_drain() {
+    for cleanup in [NET_VALIDATE_SET, "net_interest"] {
+        let mut app = networked_app(9407);
+        add_modules(&mut app);
+        let sets = ["net_drain", cleanup];
+        assert_eq!(phase_order(&mut app, Phase::EarlyUpdate, &sets), sets);
+    }
 }
 
 #[test]

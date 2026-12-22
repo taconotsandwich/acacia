@@ -151,8 +151,7 @@ fn ownership_backpressure_retries_and_late_join_observes_current_owner() {
     let replica = target
         .world
         .resource::<NetworkEntityMappings>()
-        .resolve_inbound(late, id)
-        .unwrap()
+        .resolve(late, id)
         .unwrap();
     assert_eq!(owner(&target.world, replica), Some(ConnectionId(u64::MAX)));
 }

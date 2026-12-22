@@ -15,8 +15,6 @@
 //! length of the *post-compression* payload bytes.
 //!
 //! This is a deliberately boring format: postcard payloads with optional LZ4.
-//! Additional compactness gains live in the replication delta encoder (W4),
-//! not here.
 
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 use serde::de::DeserializeOwned;
@@ -124,43 +122,21 @@ pub(crate) fn decode_internal_control(
     Ok(Some(InternalControlFrame::AssignClientId(client_id)))
 }
 
+/// Error returned by bounded replication value encoding and decoding.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ReplicationCodecError {
+    #[error("payload length {length} exceeds the {limit}-byte decode limit")]
+    PayloadTooLarge { length: usize, limit: usize },
+    #[error("{0}")]
+    Postcard(#[source] postcard::Error),
+}
+
 /// Decode one value from `bytes`, tolerating trailing bytes.
 ///
 /// The explicit length check is the decode budget. Postcard reads varint
 /// sequence lengths from this already capped buffer and only exposes an
 /// allocation hint that fits the remaining input, so a hostile peer cannot
 /// drive a large pre-allocation from a small frame.
-pub fn decode_bounded<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, NetError> {
-    if bytes.len() > MAX_FRAME_PAYLOAD_BYTES {
-        return Err(NetError::Codec(format!(
-            "payload length {} exceeds the {MAX_FRAME_PAYLOAD_BYTES}-byte decode limit",
-            bytes.len()
-        )));
-    }
-    postcard::take_from_bytes(bytes)
-        .map(|(value, _)| value)
-        .map_err(|error| NetError::Codec(error.to_string()))
-}
-
-/// Error returned by bounded replication value encoding and decoding.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum ReplicationCodecError {
-    #[error("payload length {length} exceeds the {limit}-byte decode limit")]
-    PayloadTooLarge { length: usize, limit: usize },
-    #[error("apply_delta: short buffer ({length} < {mask_bytes})")]
-    ShortDeltaBuffer { length: usize, mask_bytes: usize },
-    #[error("{0}")]
-    Postcard(#[source] postcard::Error),
-    #[error("apply_delta field {field}: {source}")]
-    DeltaField {
-        field: &'static str,
-        #[source]
-        source: Box<ReplicationCodecError>,
-    },
-}
-
-/// `decode_bounded` variant for replication codecs (notably the
-/// `Replicated::decode_full` impl emitted by the derive macro).
 pub fn decode_bounded_value<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, ReplicationCodecError> {
     if bytes.len() > MAX_FRAME_PAYLOAD_BYTES {
         return Err(ReplicationCodecError::PayloadTooLarge {
@@ -173,8 +149,9 @@ pub fn decode_bounded_value<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Repl
         .map_err(ReplicationCodecError::Postcard)
 }
 
-/// Take one value from the front of `cursor` and advance it to the remainder.
-/// Used by `Replicated::apply_delta` to decode consecutive field payloads.
+/// Take one value from the front of `cursor` and advance it to the remainder,
+/// for payloads that pack several values back to back. The length check is the
+/// one of [`decode_bounded_value`].
 pub fn take_bounded_value<T: DeserializeOwned>(cursor: &mut &[u8]) -> Result<T, ReplicationCodecError> {
     if cursor.len() > MAX_FRAME_PAYLOAD_BYTES {
         return Err(ReplicationCodecError::PayloadTooLarge {
@@ -188,7 +165,7 @@ pub fn take_bounded_value<T: DeserializeOwned>(cursor: &mut &[u8]) -> Result<T, 
 }
 
 /// Encode `value` with the wire configuration. The send-side mirror of
-/// [`decode_bounded_value`], used by derive expansions through `__private`.
+/// [`decode_bounded_value`].
 pub fn encode_bounded_value<T: Serialize>(value: &T) -> Result<Vec<u8>, ReplicationCodecError> {
     postcard::to_allocvec(value).map_err(ReplicationCodecError::Postcard)
 }
@@ -201,8 +178,8 @@ impl Extend<u8> for VecAppender<'_> {
     }
 }
 
-/// Append the encoding of `value` to `output`. Used by the derive macro's
-/// per-field delta encoder, which packs several field payloads back to back.
+/// Append the encoding of `value` to `output`, for payloads that pack several
+/// values back to back. The send-side mirror of [`take_bounded_value`].
 pub fn encode_bounded_value_into<T: Serialize>(value: &T, output: &mut Vec<u8>) -> Result<(), ReplicationCodecError> {
     postcard::to_extend(value, VecAppender(output))
         .map(|_| ())

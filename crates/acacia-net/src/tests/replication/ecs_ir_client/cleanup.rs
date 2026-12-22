@@ -103,8 +103,8 @@ fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
         fixture
             .world
             .resource::<NetworkEntityMappings>()
-            .resolve_inbound(fixture.peer, fixture.network_id),
-        Ok(Some(entity))
+            .resolve(fixture.peer, fixture.network_id),
+        Some(entity)
     );
     assert_eq!(fixture.world.resource::<NetworkEntityMappings>().len(), 1);
     assert!(has_managed_script(&fixture.world, entity, REFERENCE_SCRIPT_A));
@@ -135,11 +135,11 @@ fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
     let mappings = fixture.world.resource::<NetworkEntityMappings>();
     assert_eq!(
         mappings.inbound_state(fixture.peer, fixture.network_id, InboundEntityDomain::Components,),
-        Ok(Some(InboundEntityLeaseState::Active))
+        Some(InboundEntityLeaseState::Active)
     );
     assert_eq!(
         mappings.inbound_state(fixture.peer, fixture.network_id, InboundEntityDomain::EcsIr,),
-        Ok(None)
+        None
     );
     drop(mappings);
     let release = fixture

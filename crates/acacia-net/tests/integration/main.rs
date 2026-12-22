@@ -9,23 +9,14 @@ mod authority;
     feature = "replication"
 ))]
 mod cross_module;
-#[cfg(feature = "interpolation")]
-mod interpolation;
 #[cfg(feature = "native-script-replication")]
 mod native_replication;
 mod net_core;
-#[cfg(feature = "prediction")]
-mod prediction;
-#[cfg(feature = "replication")]
-mod replication;
-#[cfg(feature = "replication")]
-mod replication_budget;
 #[cfg(all(feature = "interest", feature = "native-script-replication"))]
 mod rpc;
 #[cfg(all(
     feature = "authority",
     feature = "interest",
-    feature = "interpolation",
     feature = "native-script-replication",
     feature = "replication"
 ))]

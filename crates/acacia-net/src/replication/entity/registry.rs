@@ -135,16 +135,6 @@ impl NetworkEntityRegistry {
             .is_some_and(|domains| domains & domain.bit() != 0)
     }
 
-    pub fn domain_entities(&self, domain: NetworkEntityRegistryDomain) -> Vec<Entity> {
-        let mut entities = self
-            .domains_by_local
-            .iter()
-            .filter_map(|(entity, domains)| (domains & domain.bit() != 0).then_some(*entity))
-            .collect::<Vec<_>>();
-        entities.sort_unstable_by_key(|entity| (entity.index(), entity.generation()));
-        entities
-    }
-
     pub fn id_for(&self, entity: Entity) -> Option<NetworkEntityId> {
         self.by_local.get(&entity).copied()
     }
@@ -163,20 +153,6 @@ impl NetworkEntityRegistry {
 
     pub fn is_empty(&self) -> bool {
         self.by_local.is_empty()
-    }
-
-    pub fn next_raw(&self) -> Option<u64> {
-        self.allocator.next_raw()
-    }
-
-    pub fn pairs(&self) -> Vec<(NetworkEntityId, Entity)> {
-        let mut pairs: Vec<(NetworkEntityId, Entity)> = self
-            .by_network
-            .iter()
-            .map(|(network_id, entity)| (*network_id, *entity))
-            .collect::<Vec<_>>();
-        pairs.sort_unstable_by_key(|(network_id, _)| network_id.value());
-        pairs
     }
 }
 

@@ -413,7 +413,7 @@ pub fn parse_script_api_output_with_structs(
                 is_script_api: true,
             });
         }
-        if let Some(helpers) = attr_catalog.derive_helpers_by_macro.get(name) {
+        if let Some(helpers) = attr_catalog.helpers_by_macro.get(name) {
             for (helper, helper_target) in helpers {
                 entries.insert(RustApiEntry {
                     crate_name: crate_name.to_owned(),

@@ -91,10 +91,11 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
                 entity
             }
             SpawnLeasePlan::Reserved(reserved) => {
-                let hydrated = world
-                    .resource_mut::<NetworkEntityMappings>()
-                    .hydrate_reserved(peer, spawn.network_id, InboundEntityDomain::EcsIr)
-                    .expect("reserved spawn changed after commit preflight");
+                let hydrated = world.resource_mut::<NetworkEntityMappings>().hydrate_reserved(
+                    peer,
+                    spawn.network_id,
+                    InboundEntityDomain::EcsIr,
+                );
                 if hydrated != Some(reserved) {
                     panic!("reserved spawn changed after commit preflight");
                 }

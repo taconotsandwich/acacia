@@ -1,9 +1,9 @@
 //! Validation pipeline system + plugin.
 //!
 //! The pipeline runs once per server tick, in `LateUpdate` inside the
-//! `NET_VALIDATE_SET` system set, scheduled to run **before** both
-//! replication paths emit (`net_sync` and `net_replication_emit`), so a
-//! snapshot carries the values that validation left. On each tick:
+//! `NET_VALIDATE_SET` system set, scheduled to run **before** script
+//! replication emits (`net_replication_emit`), so a snapshot carries the
+//! values that validation left. On each tick:
 //!
 //! 1. Snapshot the registered tick `dt` from the `Time` resource (if
 //!    present) or fall back to 1/60.
@@ -33,10 +33,9 @@ use crate::authority::validator::{
 use crate::core::net::ConnectionId;
 
 /// Named system set inside `LateUpdate` for the validation pipeline.
-/// [`AuthorityPlugin`] orders it before `net_sync`, and
-/// `EcsIrReplicationPlugin` after the late updates of Rust scripts and before
-/// `net_replication_emit`: an edge to a set that no plugin installed has no
-/// effect, so either may be added first or alone.
+/// `EcsIrReplicationPlugin` orders it after the late updates of Rust scripts
+/// and before `net_replication_emit`: an edge to a set that no plugin installed
+/// has no effect, so either plugin may be added first or alone.
 pub const NET_VALIDATE_SET: &str = "net_validate";
 
 /// Default authority tick dt when no `Time` resource is registered. 60Hz.
@@ -58,9 +57,9 @@ impl Resource for ValidationScratch {}
 ///   - registers the `ValidationBaseline` resource.
 ///   - registers `NetworkOwner` and `NetworkAuthorityScope` on the world.
 ///   - installs the validation exclusive system in `LateUpdate` (set
-///     name `NET_VALIDATE_SET`), ordered before `net_sync`. The script
-///     replication plugin orders the late updates of Rust scripts before
-///     the set and its own emission after it.
+///     name `NET_VALIDATE_SET`). The script replication plugin orders the
+///     late updates of Rust scripts before the set and its own emission
+///     after it.
 pub struct AuthorityPlugin {
     /// If false, the plugin installs only the resources and components,
     /// skipping the system. Tests use this to drive validation manually.
@@ -158,15 +157,10 @@ impl Plugin for AuthorityPlugin {
             // this, `ValidationBaseline` retains entries indefinitely for
             // entities still carrying `NetworkOwner(stale_conn)`.
             app.add_exclusive_system_to_set(Phase::EarlyUpdate, NET_VALIDATE_SET, net_authority_handle_disconnect);
-            // Marker for the required ordering: `net_validate` runs before
-            // `net_sync` in LateUpdate, and its disconnect cleanup runs after
-            // `net_drain` in EarlyUpdate.
             app.schedule
                 .add_system_to_set(Phase::LateUpdate, NET_VALIDATE_SET, net_validate_marker);
             app.schedule
                 .configure_set_order(Phase::EarlyUpdate, "net_drain", NET_VALIDATE_SET);
-            app.schedule
-                .configure_set_order(Phase::LateUpdate, NET_VALIDATE_SET, "net_sync");
         }
     }
 }

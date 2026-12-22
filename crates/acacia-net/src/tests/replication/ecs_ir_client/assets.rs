@@ -116,8 +116,7 @@ fn client_materializes_asset_hierarchy_and_private_defaults_before_hooks() {
     let child = fixture
         .world
         .resource::<NetworkEntityMappings>()
-        .resolve_inbound(fixture.peer, fixture.network_id)
-        .unwrap()
+        .resolve(fixture.peer, fixture.network_id)
         .unwrap();
     let source = fixture.world.get_component::<NodeInstanceSource>(child).unwrap();
     assert_eq!(source.asset_id, Some(batch.nodes()[1].source.unwrap().asset));
@@ -230,8 +229,7 @@ fn late_join_does_not_recreate_an_authored_child_removed_by_the_server() {
     let root = fixture
         .world
         .resource::<NetworkEntityMappings>()
-        .resolve_inbound(fixture.peer, root.entity)
-        .unwrap()
+        .resolve(fixture.peer, root.entity)
         .unwrap();
     assert!(
         fixture

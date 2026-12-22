@@ -89,8 +89,7 @@ impl StoragePublicationPlan {
                     require_all.then(|| {
                         world
                             .resource::<NetworkEntityMappings>()
-                            .resolve_inbound(owner.peer, owner.network_id)
-                            .expect("committed owner mapping lookup must remain valid")
+                            .resolve(owner.peer, owner.network_id)
                             .expect("committed owner mapping must exist")
                     })
                 })?;

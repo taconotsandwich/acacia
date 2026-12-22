@@ -1,7 +1,7 @@
 # acacia-net-derive
 
-The procedural macros of `acacia-net`: message and replication derives,
-the C#-compatible wire derives, and the `network_methods`, `server_rpc` and
+The procedural macros of `acacia-net`: the message derive, the
+C#-compatible wire derives, and the `network_methods`, `server_rpc` and
 `client_rpc` attributes for native script RPCs.
 
 Package: `acacia-networking`. Zone: runtime.
@@ -20,7 +20,7 @@ Package: `acacia-networking`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `NetMessage`, `Replicated`, the shared attribute parsing |
+| `src/lib.rs` | The exported macros; `NetMessage` and its attribute parsing |
 | `net_wire`, `net_serializable` | `NetWire` (named-field struct or fieldless enum; `#[net_wire(flags)]` gives `NetFlags`) and `NetSerializable` (a hand-written codec): wire codecs and RPC signature |
 | `network_methods` | The attribute on a nongeneric inherent impl: `ScriptRpcMethods` plus a `send_<method>` per RPC; the error of a misplaced `server_rpc` or `client_rpc` |
 | `paths` | `NET` and `SCRIPT_API`, the roots every expansion names, chosen by whether the expanded crate names the facade |
@@ -30,10 +30,6 @@ Package: `acacia-networking`. Zone: runtime.
 - `NetMessage`: `MessageTypeId::from_path` over `module_path!()` and the
   name, or `from_type_name` over `Namespace.Type` with
   `#[net_message(namespace = "...")]` to share a C# type's id. Fields use the same NetWire codec as RPCs.
-- `Replicated`: 1 to 64 named fields; `wire_id`, full encode and decode,
-  `encode_delta` and `apply_delta` over a little-endian changed-field
-  bitmask and postcard values, through `take_bounded_value` and its peers
-  returning `ReplicationCodecError`.
 - `server_rpc` and `client_rpc`: mark the RPCs of a `network_methods` impl.
 
 ## Invariants and decisions
@@ -54,13 +50,12 @@ Package: `acacia-networking`. Zone: runtime.
 ## Dependencies
 
 - `syn`, `quote`, `proc-macro2`. Dependent: `acacia-net`, which
-  re-exports every macro (`Replicated` with `replication`, the three RPC
-  attributes with `native-script-replication`).
+  re-exports every macro (the three RPC attributes with
+  `native-script-replication`).
 
 ## Testing
 
 - `src/tests/` per module; `acacia-net` runs the expansions in
-  `crates/acacia-net/tests/integration/replication/derive.rs`,
   `crates/acacia-net/tests/integration/net_core/net_serializable.rs`.
 - Step: `breadth.acacia-net-derive`.
 

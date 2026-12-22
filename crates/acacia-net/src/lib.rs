@@ -4,64 +4,27 @@
 //! - `core/` (always on): connections, channels, typed messages, framing, and
 //!   engine integration via `NetPlugin`.
 //! - Game-layer modules behind Cargo features (`replication`, `prediction`,
-//!   `interpolation`, `interest`, `authority`, `rpc`). All six ship now;
-//!   W6 wired cross-module integration on top of the per-module
-//!   foundations.
+//!   `interpolation`, `interest`, `authority`, `rpc`).
 //!
-//! # W6 cross-module integration
+//! # How the modules compose
 //!
-//! The modules compose together via [`AllPlugins`]. The integration story:
+//! `EcsIrReplicationPlugin` replicates the state of scripts over the session
+//! that `NetPlugin` runs. `AuthorityPlugin` and `InterestPlugin` are optional
+//! and may be added before or after it:
 //!
-//! 1. **Schedule ordering**: every module installs its exclusive systems in
-//!    named sets (`net_validate`, `net_interest`, `net_sync`, etc.) and
-//!    declares the required `configure_set_order` edges. [`AllPlugins`] still
-//!    provides the canonical module group, but correctness no longer depends
-//!    on plugin-add order inside a phase.
-//!
-//! 2. **`NetInbox<ReplicationMessage>` dual-consumer** (Tier-1.1):
-//!    `replication::systems::net_apply_client` is the canonical drainer.
-//!    It populates [`ReplicationApplied`](crate::ReplicationApplied), a
-//!    per-frame fan-out buffer. `interpolation::systems::net_interp_ingest`
-//!    reads from `ReplicationApplied` if present, falling back to draining
-//!    the inbox directly when no replication client is installed. See
-//!    `replication/applied.rs` for the design rationale.
-//!
-//! 3. **Prediction <-> Replication bridge** (Tier-1.2):
-//!    `prediction::bridge::PredictionReplicationBridge<S>` consumes
-//!    `ReplicationApplied` for the predicted entity, pairs it with a
-//!    server-emitted [`PredictionInputAck`](crate::PredictionInputAck)
-//!    carrying `last_processed_input`, and synthesizes
-//!    `ServerSnapshot<S>` into the prediction reconciliation inbox.
-//!    Gated on `cfg(all(feature = "prediction", feature = "replication"))`.
-//!
-//! 4. **Disconnect cascade**: each module installs an `EarlyUpdate`
-//!    `NetEvent::Disconnected` handler:
-//!     - Replication drops `ReplicationAcks::by_conn[conn]`.
-//!     - Interest drops `InterestTracker::client_sets[conn]` and view origins.
-//!     - Authority drops `ValidationBaseline` entries for entities owned by
-//!       the departed connection.
-//!     - Interpolation resets `RenderClock` on any disconnect.
-//!
-//! # Plugin group order
-//!
-//! Canonical order:
-//!
-//! ```text
-//! 1. NetPlugin                    // installs net_drain, net_publish_bound, net_flush
-//! 2. AuthorityPlugin    (optional) // installs net_validate
-//! 3. InterestPlugin     (optional) // installs net_interest
-//! 4. ReplicationPlugin  (optional) // installs net_sync / net_apply_client
-//! 5. InterpolationPlugin (optional) // installs net_interp_ingest/apply
-//! 6. PredictionPlugin<S> (optional, generic — added separately)
-//! 7. PredictionReplicationBridge<S> (optional, generic — after PredictionPlugin)
-//! ```
-//!
-//! In each `LateUpdate`, set ordering makes exclusive systems run in this order:
-//! `net_validate -> net_interest -> net_sync -> net_flush`, which is the
-//! required ordering. `EcsIrReplicationPlugin`, which replicates scripts, puts
-//! its `net_replication_emit` where `net_sync` is, and the late updates of Rust
-//! scripts before `net_validate`. In each `Update`:
-//! `net_apply_client -> net_interp_ingest -> net_interp_apply`.
+//! - **Schedule order**: every plugin installs its systems in named sets and
+//!   declares its `configure_set_order` edges, so the order inside a phase does
+//!   not depend on the order in which plugins are added. An edge to a set that
+//!   no plugin installed has no effect. In `EarlyUpdate`:
+//!   `net_drain -> net_replication_apply`. In `LateUpdate`: the late updates of
+//!   Rust scripts, then `net_validate`, then `net_replication_emit`, then
+//!   `net_flush`; `net_interest` also runs before `net_replication_emit`.
+//! - **Disconnect cascade**: each module cleans up in `EarlyUpdate`, after
+//!   `net_drain`. On `NetEvent::Disconnected`, interest drops the client's
+//!   relevancy set and view origin, and authority drops the validation
+//!   baselines of the entities that the connection owned. Script replication
+//!   compares its peers with the session's connections, and drops what a peer
+//!   that left has confirmed and the entities mapped for it.
 
 #![allow(clippy::result_large_err)]
 
@@ -75,8 +38,6 @@ pub mod core;
 pub mod engine;
 #[forbid(unsafe_code)]
 pub mod inspection;
-#[forbid(unsafe_code)]
-pub mod plugins;
 
 pub mod script;
 
@@ -136,7 +97,6 @@ pub use crate::core::transport::quic::{
 };
 #[cfg(feature = "websocket")]
 pub use crate::core::transport::websocket::WebSocketServerSecurity;
-pub use crate::plugins::AllPlugins;
 
 #[cfg(feature = "authority")]
 pub use crate::authority::{
@@ -152,12 +112,6 @@ pub use crate::core::tap::{RawInbound, RawTap};
 // `serde::Serialize` works.
 pub use acacia_net_derive::NetMessage;
 
-// Same trick for `#[derive(Replicated)]` -- only exported when the
-// `replication` feature is on (so disabling the feature really removes the
-// surface).
-#[cfg(feature = "replication")]
-pub use acacia_net_derive::Replicated;
-
 // The attributes of a native script's RPCs.
 #[cfg(feature = "native-script-replication")]
 pub use acacia_net_derive::{client_rpc, network_methods, server_rpc};
@@ -165,33 +119,8 @@ pub use acacia_net_derive::{client_rpc, network_methods, server_rpc};
 #[cfg(feature = "rpc")]
 pub use crate::rpc::RpcTarget;
 
-#[cfg(feature = "interpolation")]
-pub use crate::interpolation::{
-    Interpolate, Interpolated, InterpolationConfig, InterpolationPlugin, InterpolationRegistry, NET_INTERP_SET,
-    RenderClock, SnapshotBuffer, SnapshotEntry,
-};
-
-// W6: replication-side fan-out resource (resolves the NetInbox dual-consumer
-// collision between replication's apply system and interpolation's ingest
-// system; see `replication/applied.rs`).
-#[cfg(feature = "replication")]
-pub use crate::replication::{AppliedMessage, ReplicationApplied};
-
 #[cfg(feature = "script-replication")]
 pub use crate::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus};
-
-#[cfg(feature = "prediction")]
-pub use crate::prediction::{
-    InputBuffer, InputEnvelope, InputFrame, InputProducer, InputSeq, Predicted, PredictedState, PredictionConfig,
-    PredictionPlugin, PredictionStats, ServerInputHandler, ServerPredictionPlugin, ServerSnapshot,
-};
-
-// W6: prediction <-> replication bridge.
-#[cfg(all(feature = "prediction", feature = "replication"))]
-pub use crate::prediction::{
-    LatestProcessedInput, PredictionInputAck, PredictionReplicationBridge, ServerPredictionAckPlugin,
-    emit_prediction_input_ack,
-};
 
 #[cfg(all(test, feature = "script-replication"))]
 #[path = "tests/node_assets.rs"]

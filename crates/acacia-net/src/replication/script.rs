@@ -15,7 +15,7 @@ pub use apply::{
     extract_script_snapshot, prepare_script_snapshot,
 };
 pub use catalog::{
-    ReplicatedRecordId, ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog,
+    ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog,
     discover_script_replication_catalog,
 };
 pub use error::ScriptReplicationError;

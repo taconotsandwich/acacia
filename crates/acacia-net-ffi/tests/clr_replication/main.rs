@@ -360,11 +360,7 @@ dimension = "general"
         .entity;
     let mut client = EcsIrClientReplication::default();
     client.apply_snapshot(&mut target, PEER, &catalog, &initial).unwrap();
-    let replica = target
-        .resource::<NetworkEntityMappings>()
-        .resolve_inbound(PEER, id)
-        .unwrap()
-        .unwrap();
+    let replica = target.resource::<NetworkEntityMappings>().resolve(PEER, id).unwrap();
     assert_eq!(target.alive_count(), 2);
     assert_eq!(
         target.get_component::<NodeInstanceSource>(replica).unwrap().asset_id,

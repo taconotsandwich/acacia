@@ -78,8 +78,7 @@ fn native_transport_predicts_before_the_server_runs_and_settles_to_authority() {
         .app
         .world
         .resource::<NetworkEntityMappings>()
-        .resolve_inbound(upstream, id)
-        .unwrap()
+        .resolve(upstream, id)
         .unwrap();
     client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
     client.app.update();

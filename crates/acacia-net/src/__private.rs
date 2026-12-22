@@ -9,15 +9,6 @@ pub use crate::core::wire::{
 };
 pub use crate::engine::NetMessageEngine;
 
-#[cfg(feature = "replication")]
-pub use crate::core::codec::{
-    ReplicationCodecError, decode_bounded_value, encode_bounded_value_into, take_bounded_value,
-};
-#[cfg(feature = "replication")]
-pub use crate::engine::ReplicatedEngine;
-#[cfg(feature = "replication")]
-pub use crate::replication::{Replicated, ReplicatedTypeId};
-
 #[cfg(all(feature = "rpc", feature = "script-replication"))]
 pub use crate::rpc::RpcContext;
 #[cfg(feature = "rpc")]

@@ -50,13 +50,14 @@ fn owner_only_entity_outside_radius_still_visible_to_owner() {
     tracker.rules_mut().set_owner(e, owner);
 
     tracker.tick(&w);
-    let spawns = tracker.drain_spawns();
-
-    let owner_spawned = spawns.iter().any(|s| s.conn == owner && s.entity == e);
-    let other_spawned = spawns.iter().any(|s| s.conn == other && s.entity == e);
-    assert!(owner_spawned, "OwnerOnly outside radius must still be visible to owner");
-    assert!(
-        !other_spawned,
+    assert_eq!(
+        tracker.client_set(owner).collect::<Vec<_>>(),
+        [e],
+        "OwnerOnly outside radius must still be visible to owner"
+    );
+    assert_eq!(
+        tracker.client_set(other).count(),
+        0,
         "OwnerOnly outside radius must not be visible to other clients"
     );
 }
@@ -85,10 +86,9 @@ fn custom_predicate_outside_radius_is_evaluated() {
         .set_entity_override(e, acacia_net::engine::InterestVisibility::Custom(always_visible));
 
     tracker.tick(&w);
-    let spawns = tracker.drain_spawns();
-    let visible = spawns.iter().any(|s| s.conn == c && s.entity == e);
-    assert!(
-        visible,
+    assert_eq!(
+        tracker.client_set(c).collect::<Vec<_>>(),
+        [e],
         "Custom predicate must be evaluated for entities outside radius"
     );
 }
@@ -113,7 +113,7 @@ fn custom_predicate_outside_radius_false_means_invisible() {
         .set_entity_override(e, acacia_net::engine::InterestVisibility::Custom(never_visible));
 
     tracker.tick(&w);
-    assert!(tracker.drain_spawns().is_empty());
+    assert_eq!(tracker.client_set(c).count(), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -143,13 +143,14 @@ fn team_only_entity_outside_radius_visible_to_team() {
     // c_b: no team.
 
     tracker.tick(&w);
-    let spawns = tracker.drain_spawns();
-    assert!(
-        spawns.iter().any(|s| s.conn == c_a && s.entity == e),
+    assert_eq!(
+        tracker.client_set(c_a).collect::<Vec<_>>(),
+        [e],
         "team-a client must see TeamOnly entity even outside radius"
     );
-    assert!(
-        !spawns.iter().any(|s| s.conn == c_b && s.entity == e),
+    assert_eq!(
+        tracker.client_set(c_b).count(),
+        0,
         "off-team client must not see TeamOnly entity"
     );
 }

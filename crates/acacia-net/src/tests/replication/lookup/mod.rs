@@ -15,8 +15,7 @@ fn lookup_hides_reserved_dead_and_ambiguous_inbound_identities() {
     assert_eq!(network_entity(&world, id), None);
     world
         .resource_mut::<NetworkEntityMappings>()
-        .hydrate_reserved(ConnectionId(7), id, InboundEntityDomain::EcsIr)
-        .unwrap();
+        .hydrate_reserved(ConnectionId(7), id, InboundEntityDomain::EcsIr);
     assert_eq!(network_entity(&world, id), Some(first));
     let second = world.spawn();
     world

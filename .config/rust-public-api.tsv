@@ -5889,7 +5889,6 @@ acacia-net	Acacia.Engine	attribute		net_message	derive_helper	script
 acacia-net	Acacia.Engine	attribute		net_serializable	derive_helper	script
 acacia-net	Acacia.Engine	attribute		net_wire	derive_helper	script
 acacia-net	Acacia.Engine	attribute		network_methods	proc_macro_attribute	script
-acacia-net	Acacia.Engine	attribute		replicated	derive_helper	script
 acacia-net	Acacia.Engine	attribute		server_rpc	proc_macro_attribute	script
 acacia-net	Acacia.Engine	data_enum	DisconnectReason			script
 acacia-net	Acacia.Engine	data_enum	NetError			script
@@ -7481,6 +7480,7 @@ acacia-script-rs	Acacia.Editor	attribute		shortcut	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		data	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		inspector_attribute	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		options	proc_macro_attribute	script
+acacia-script-rs	Acacia.Engine	attribute		replicated	derive_helper	script
 acacia-script-rs	Acacia.Engine	attribute		script	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		script_methods	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		serializable	proc_macro_attribute	script

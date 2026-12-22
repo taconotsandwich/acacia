@@ -33,7 +33,7 @@ pub(super) fn preflight(world: &World, peer: ConnectionId, spawns: &[SpawnPlan])
             return Ok(physical(spawn.lease));
         }
         let entity = mappings
-            .resolve_inbound(peer, id)?
+            .resolve(peer, id)
             .ok_or(EcsIrClientApplyError::UnknownNetworkEntity(id))?;
         if !world.is_alive(entity) {
             return Err(EcsIrClientApplyError::NodeHierarchy);
@@ -79,12 +79,8 @@ pub(super) fn commit(world: &mut World, peer: ConnectionId, spawns: &[SpawnPlan]
             .iter()
             .filter_map(|spawn| spawn.node)
             .map(|node| {
-                let resolve = |id: NetworkEntityId| {
-                    mappings
-                        .resolve_inbound(peer, id)
-                        .expect("node mapping is valid")
-                        .expect("node mapping exists after spawn")
-                };
+                let resolve =
+                    |id: NetworkEntityId| mappings.resolve(peer, id).expect("node mapping exists after spawn");
                 (resolve(node.entity), node.parent.map(resolve), node.local_pose)
             })
             .collect()

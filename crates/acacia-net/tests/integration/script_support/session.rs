@@ -91,7 +91,7 @@ impl Side {
 
     pub(crate) fn spawn(&mut self, health: i32) -> Entity {
         let entity = self.app.world.spawn();
-        write_player(&mut self.app.world, self.component, entity, player(health));
+        self.write(entity, player(health));
         entity
     }
 
@@ -104,12 +104,16 @@ impl Side {
         read_player(&self.app.world, self.component, entity)
     }
 
+    pub(crate) fn write(&mut self, entity: Entity, value: Player) {
+        write_player(&mut self.app.world, self.component, entity, value);
+    }
+
     pub(crate) fn set_health(&mut self, entity: Entity, health: i32) {
         let value = Player {
             health,
             ..self.read(entity)
         };
-        write_player(&mut self.app.world, self.component, entity, value);
+        self.write(entity, value);
     }
 
     /// Has every late update of a script set its health.
@@ -118,7 +122,7 @@ impl Side {
             late_health: Some(health),
             ..self.read(entity)
         };
-        write_player(&mut self.app.world, self.component, entity, value);
+        self.write(entity, value);
     }
 
     /// Ticks a client, then attaches the scripts its new replicas brought.
