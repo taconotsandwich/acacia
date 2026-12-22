@@ -5,9 +5,8 @@ use std::f32::consts::FRAC_PI_2;
 
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
-use acacia_image::{ImageFormat, Texture};
+use acacia_image::ImageFormat;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial};
 use acacia_render::AcaciaRenderer;
 use acacia_render3d::{Camera3D, Decal, DecalChannels, ExposureSettings, MaterialId};

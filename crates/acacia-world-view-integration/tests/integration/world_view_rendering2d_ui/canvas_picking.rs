@@ -1,4 +1,3 @@
-use acacia_ecs::WorldTransform2D;
 use acacia_editor_test_support::ui_fixtures::world_space_canvas;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use glam::Vec2;

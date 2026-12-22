@@ -2,7 +2,6 @@ use std::collections::HashMap;
 
 use acacia_app::App;
 use acacia_core::{AssetId, BodyType, Entity};
-use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, With};
 use acacia_loader::{AssetServer, Handle};

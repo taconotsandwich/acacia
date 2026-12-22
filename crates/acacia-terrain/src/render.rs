@@ -40,7 +40,6 @@ use acacia_ecs::{Active, With, World};
 use acacia_gpu::{GpuDevice, StreamedBuffers};
 use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 use acacia_render::RenderPassEvent;
-use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_rhi::TextureFormat;

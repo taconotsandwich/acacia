@@ -1,6 +1,5 @@
 use super::*;
 use acacia_ffi_abi::Out;
-use acacia_tween::TweenBinding;
 use acacia_tween_ffi::{acacia_tween_binding_register, acacia_tween_binding_resolve};
 
 #[test]

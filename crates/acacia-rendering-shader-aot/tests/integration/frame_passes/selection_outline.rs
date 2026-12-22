@@ -10,9 +10,8 @@ use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{BindGroupStore, BufferPool, BufferStore, PipelineCache, SamplerCache, TexturePool, TextureStore};
 use acacia_render::shader_registry::VARIANT_SETS;
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaSelectionOutlineFeature, CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, OutlineKind,
-    OutlineShape, OutlineStyle, RenderCorePlugin, RenderTargetSettings, RenderViewSpace, SelectionOutline,
-    engine::RhiRenderGraph,
+    AcaciaSelectionOutlineFeature, CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, OutlineKind, OutlineShape,
+    OutlineStyle, RenderCorePlugin, RenderTargetSettings, RenderViewSpace, SelectionOutline, engine::RhiRenderGraph,
 };
 use acacia_rhi::{
     BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,

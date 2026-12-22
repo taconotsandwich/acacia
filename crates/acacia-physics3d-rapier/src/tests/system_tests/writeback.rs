@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use rapier3d::prelude::*;
 
 use crate::backend::RapierBackend3D;

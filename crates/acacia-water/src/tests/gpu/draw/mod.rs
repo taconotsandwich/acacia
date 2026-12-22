@@ -1,3 +1,5 @@
+use acacia_render::engine::RhiRenderGraph;
+
 use super::*;
 
 /// A stand-in for the opaque pass: draws the scene colour and depth the

@@ -1,5 +1,4 @@
 use acacia_app::App;
-use acacia_ecs::WorldTransform3D;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};

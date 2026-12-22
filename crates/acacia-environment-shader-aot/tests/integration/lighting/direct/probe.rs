@@ -4,14 +4,14 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use acacia_ecs::{Resource, World};
+use acacia_ecs::Resource;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding, ComputePipeline,
     ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderPassEvent, engine::RhiRenderGraph};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderPassEvent};
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor};
 use acacia_rhi::{BufferUsages, ShaderStages, TextureSampleType, TextureViewDimension};
 use acacia_shader::{ShaderLibrary, ShaderVariantSet, VariantKey};

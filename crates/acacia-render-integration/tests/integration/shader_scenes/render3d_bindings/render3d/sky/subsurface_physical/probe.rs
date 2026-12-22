@@ -2,7 +2,6 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
-use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, CommandEncoderDescriptor, FragmentState,
     PipelineLayoutDescriptor, RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline,
@@ -10,9 +9,9 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_material::CameraUniformBuffer;
+use acacia_render::AcaciaRenderer as FeaturePipeline;
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{AcaciaRenderer as FeaturePipeline, engine::RhiRenderGraph};
 use acacia_rhi::{
     AttachmentOps, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, Color,
     ColorTargetState, ColorWrites, Extent3d, LoadOp, MultisampleState, PrimitiveState, ShaderStages, StoreOp,

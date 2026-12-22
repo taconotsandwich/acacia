@@ -446,7 +446,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
     use acacia_material::shadow_feature::{AcaciaShadowFeature, ShadowDepthPipelineRes};
     use acacia_mesh::MeshVertexAttributes;
-    use acacia_render::{AcaciaRenderFeature, MultiviewSupport, engine::RhiRenderGraph};
+    use acacia_render::{MultiviewSupport, engine::RhiRenderGraph};
     use acacia_render3d::{DrawIndexedIndirectArgs, InstanceTable, LodIndex};
 
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {

@@ -4,7 +4,6 @@ mod trace;
 use super::reflection_assets::{packed_probes, solid};
 use super::reflections::center;
 use crate::lighting::direct::scene::{LitScene, configs, shader_library};
-use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{PointLight3D, ReflectionProbe};
 use acacia_material::PbrMaterial;

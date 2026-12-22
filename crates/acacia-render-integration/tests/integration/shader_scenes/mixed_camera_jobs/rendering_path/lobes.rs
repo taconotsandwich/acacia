@@ -7,7 +7,6 @@ use std::f32::consts::PI;
 
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{DirectionalLight3D, PointLight3D};

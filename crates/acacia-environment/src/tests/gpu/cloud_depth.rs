@@ -10,7 +10,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_material::{AcaciaSkyFeature, CloudQuality};
-use acacia_render::{AcaciaRenderFeature, RenderTargetSettings, engine::RhiRenderGraph};
+use acacia_render::{RenderTargetSettings, engine::RhiRenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
     ColorTargetState, ColorWrites, DepthStencilState, Extent3d, MultisampleState, PrimitiveState, ShaderStages,

@@ -1,7 +1,6 @@
 use crate::backend::RapierBackend3D;
 use crate::backend::builders::build_rapier_joint;
 use acacia_core::Entity;
-use acacia_ecs::WorldTransform3D;
 use acacia_physics_core::JointMotor;
 use acacia_physics3d::{
     Collider3D, ForceEntry3D, Joint3D, JointAxesMask as EcsJointAxesMask, JointType3D, PhysicsBackend3D,

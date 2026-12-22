@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
+use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D};

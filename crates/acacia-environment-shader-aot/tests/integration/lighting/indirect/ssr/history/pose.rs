@@ -3,7 +3,7 @@ use acacia_ecs::{Resource, World};
 use acacia_render::camera::CameraRenderType;
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, CurrentRenderCamera, CurrentRenderView,
-    CurrentViewHistory, KindCameras, RenderFrame, RenderOutputDescriptor, ViewKey, engine::RhiRenderGraph,
+    CurrentViewHistory, KindCameras, RenderFrame, RenderOutputDescriptor, ViewKey,
 };
 use acacia_render3d::{Camera3D, render_camera_3d};
 use glam::Mat4;

@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, Time};
-use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
+use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::tiled::{TileCoord, mesh::TiledNavMesh};
