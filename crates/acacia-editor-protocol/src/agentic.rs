@@ -239,52 +239,6 @@ pub struct ObserveArguments {
     pub wait_ms: Option<u64>,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum AgenticJobStatus {
-    Queued,
-    Running,
-    Succeeded,
-    Failed,
-    Cancelled,
-    /// Cancelled, but it ignored that past its grace period. Its work may still
-    /// be running; the session no longer waits for it.
-    Abandoned,
-    /// Its session ended before it did. Nothing resumes it, so the edits it made
-    /// are all it will ever make; check them before running it again.
-    Interrupted,
-}
-
-impl AgenticJobStatus {
-    pub fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Succeeded | Self::Failed | Self::Cancelled | Self::Abandoned | Self::Interrupted
-        )
-    }
-
-    /// The status of the job an observed page carries, when it carries one.
-    pub fn of_page(page: &Value) -> Option<Self> {
-        Self::deserialize(&page["job"]["status"]).ok()
-    }
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AgenticJob {
-    pub job_id: String,
-    pub status: AgenticJobStatus,
-    pub cancellation_requested: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub result: Option<Value>,
-    #[serde(default)]
-    pub queued_at_ms: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub started_at_ms: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub duration_ms: Option<f64>,
-}
-
 pub fn request(api: &str, arguments: Value) -> Result<crate::EditorHostRequest, serde_json::Error> {
     let arguments = serde_json::from_value(arguments)?;
     Ok(crate::EditorHostRequest {

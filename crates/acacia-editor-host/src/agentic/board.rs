@@ -1,9 +1,12 @@
-use super::{Events, job_store, job_store::JobStore};
+use super::Events;
 use acacia_editor::{
     session::{EditorJobKind, EditorJobStatus, ScriptReloadState},
     state::EditorPanelSnapshot,
 };
-use acacia_editor_protocol::agentic::{AgenticJob, ObserveArguments, SessionRegistration, SessionTarget};
+use acacia_editor_protocol::{
+    agentic::{ObserveArguments, SessionRegistration, SessionTarget},
+    jobs::{Job, JobId, JobStore},
+};
 use acacia_scripting_tools::AgenticError;
 use serde_json::{Value, json};
 use std::{
@@ -46,7 +49,7 @@ thread_local! {
 pub(crate) struct Board {
     headless: AtomicBool,
     events: Mutex<Events>,
-    jobs: Mutex<BTreeMap<String, AgenticJob>>,
+    jobs: Mutex<BTreeMap<JobId, Job>>,
     store: Mutex<Option<JobStore>>,
     last_request: Mutex<Option<Instant>>,
 }
@@ -92,16 +95,16 @@ impl Board {
         value
     }
 
-    fn jobs(&self) -> MutexGuard<'_, BTreeMap<String, AgenticJob>> {
+    fn jobs(&self) -> MutexGuard<'_, BTreeMap<JobId, Job>> {
         self.jobs.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Show `job` as it stands now, keeping a cancellation another thread set
     /// and a result posted earlier, and record it in `project` when it changed.
-    pub(super) fn post(&self, job: AgenticJob, project: Option<&Path>) {
+    pub(super) fn post(&self, job: Job, project: Option<&Path>) {
         let changed = {
             let mut jobs = self.jobs();
-            match jobs.get_mut(&job.job_id) {
+            match jobs.get_mut(job.job_id.as_str()) {
                 Some(posted) => {
                     let changed = posted.status != job.status
                         || job.result.is_some()
@@ -153,12 +156,12 @@ impl Board {
 
     /// Losing a record costs a later reader the answer, and no more, so the work
     /// carries on whatever the disk says.
-    fn record(&self, job: &AgenticJob, project: Option<&Path>) {
+    fn record(&self, job: &Job, project: Option<&Path>) {
         let Some(project) = project else {
             return;
         };
         if let Err(error) = self.with_store(project, |store| store.write(job)) {
-            tracing::warn!(%error, job = job.job_id, "Cannot record an editor job");
+            tracing::warn!(%error, job = %job.job_id, "Cannot record an editor job");
         }
     }
 
@@ -202,7 +205,7 @@ impl Board {
                 Ok(json!(job))
             }
             None => project
-                .and_then(|project| job_store::read(project, id))
+                .and_then(|project| JobStore::read(project, id))
                 .map(|job| json!(job))
                 .ok_or_else(|| AgenticError::new("missing_job", "This session no longer retains that job")),
         }
@@ -216,7 +219,7 @@ impl Board {
                 self.jobs()
                     .get(id)
                     .cloned()
-                    .or_else(|| project.and_then(|project| job_store::read(project, id)))
+                    .or_else(|| project.and_then(|project| JobStore::read(project, id)))
                     .map(|job| json!(job))
                     .ok_or_else(|| {
                         AgenticError::new(

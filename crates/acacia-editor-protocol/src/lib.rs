@@ -363,6 +363,7 @@ pub fn join_failures(failures: Vec<String>) -> Result<(), JoinedFailuresError> {
 }
 
 pub mod agentic;
+pub mod jobs;
 
 #[cfg(test)]
 fn initialize_editor_registry() {

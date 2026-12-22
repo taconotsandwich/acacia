@@ -3,7 +3,8 @@ use std::fmt;
 use acacia_editor_client::EditorClient;
 use acacia_editor_protocol::{
     EditorHostRequest,
-    agentic::{self, AgenticJobStatus, ListArguments, ObserveArguments, RunArguments},
+    agentic::{self, ListArguments, ObserveArguments, RunArguments},
+    jobs::JobStatus,
 };
 use rmcp::model::{CallToolResult, ContentBlock, Tool};
 use serde_json::{Value, json};
@@ -92,8 +93,7 @@ pub async fn call_tool(client: &mut EditorClient, _name: &str, request: &EditorH
         value = json!(response);
     }
     let failed = !response.is_success()
-        || AgenticJobStatus::of_page(&value)
-            .is_some_and(|status| status.is_terminal() && status != AgenticJobStatus::Succeeded);
+        || JobStatus::of_page(&value).is_some_and(|status| status.is_terminal() && status != JobStatus::Succeeded);
     let mut content = Vec::new();
     extract_images(&mut value, &mut content);
     content.push(ContentBlock::text(value.to_string()));

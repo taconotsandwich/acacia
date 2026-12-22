@@ -35,7 +35,7 @@ route_group! {
             ("expectRevision", "u64", false, "Expected world revision."),
             ("readOnly", "bool", false, "Refuse mutating operations."),
         ],
-        result: "object AgenticJob",
+        result: "object Job",
         requirements: [],
         refresh: [],
         notes: [],

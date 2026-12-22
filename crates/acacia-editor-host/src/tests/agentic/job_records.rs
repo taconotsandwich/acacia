@@ -1,16 +1,16 @@
 use super::*;
 use crate::agentic::Board;
 use crate::session_thread::SessionThread;
-use acacia_editor_protocol::agentic::{AgenticJob, AgenticJobStatus};
+use acacia_editor_protocol::jobs::{Job, JobId, JobStatus};
 use std::time::{Duration, Instant};
 
 fn project() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
 }
 
-fn job(board: &Board, sequence: u64, status: AgenticJobStatus) -> AgenticJob {
-    AgenticJob {
-        job_id: format!("{}:{sequence}", board.events().id()),
+fn job(board: &Board, sequence: u64, status: JobStatus) -> Job {
+    Job {
+        job_id: JobId::new(board.events().id(), sequence),
         status,
         cancellation_requested: false,
         result: None,
@@ -101,8 +101,8 @@ fn a_finished_job_outlives_its_session() {
 fn an_unfinished_job_of_a_dead_session_is_interrupted_and_of_a_live_one_is_not() {
     let project = project();
     let owner = Board::default();
-    let unfinished = job(&owner, 1, AgenticJobStatus::Running);
-    let id = unfinished.job_id.clone();
+    let unfinished = job(&owner, 1, JobStatus::Running);
+    let id = unfinished.job_id.to_string();
     owner.post(unfinished, Some(project.path()));
 
     let other = Board::default();
@@ -116,8 +116,8 @@ fn an_unfinished_job_of_a_dead_session_is_interrupted_and_of_a_live_one_is_not()
 fn cancelling_a_running_job_persists_cancellation_to_the_job_store() {
     let project = project();
     let owner = Board::default();
-    let unfinished = job(&owner, 1, AgenticJobStatus::Running);
-    let id = unfinished.job_id.clone();
+    let unfinished = job(&owner, 1, JobStatus::Running);
+    let id = unfinished.job_id.to_string();
     owner.post(unfinished, Some(project.path()));
 
     let cancelled = owner.cancel(&id, Some(project.path())).unwrap();
@@ -143,8 +143,8 @@ fn a_job_id_cannot_name_a_path_outside_the_store() {
 fn forgetting_a_job_removes_its_record_and_old_sessions_are_pruned() {
     let project = project();
     let board = Board::default();
-    let finished = job(&board, 1, AgenticJobStatus::Succeeded);
-    let id = finished.job_id.clone();
+    let finished = job(&board, 1, JobStatus::Succeeded);
+    let id = finished.job_id.to_string();
     board.post(finished, Some(project.path()));
     board.forget(&id);
     assert_eq!(observe(&board, &project, &id).unwrap_err().code, "missing_job");
@@ -156,13 +156,13 @@ fn forgetting_a_job_removes_its_record_and_old_sessions_are_pruned() {
     };
     for _ in 0..24 {
         let ended = Board::default();
-        ended.post(job(&ended, 1, AgenticJobStatus::Succeeded), Some(project.path()));
+        ended.post(job(&ended, 1, JobStatus::Succeeded), Some(project.path()));
     }
     // The 16 ended sessions kept, this live one, and the one that just ended
     // after the last pruning.
     assert!(sessions() <= 18, "{}", sessions());
     assert_eq!(
-        observe(&board, &project, &job(&board, 1, AgenticJobStatus::Running).job_id)
+        observe(&board, &project, job(&board, 1, JobStatus::Running).job_id.as_str())
             .unwrap_err()
             .code,
         "missing_job"
