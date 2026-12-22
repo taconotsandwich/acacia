@@ -100,7 +100,8 @@ Package: `acacia-behavior`. Zone: runtime.
 ## Dependencies
 
 - `acacia-core`, `acacia-ecs` and `acacia-app` for the component and the
-  plugin. `graph-authoring` adds `acacia-graph`, `acacia-binary`,
+  plugin; the VM keeps its history in an `acacia-core` `RingBuffer`.
+  `graph-authoring` adds `acacia-graph`, `acacia-binary`,
   `base64`, `serde` and `serde_json`; `inspection` adds
   `acacia-inspection`, `acacia-binary` typed payloads and `uuid`.
 - Dependents: `acacia-behavior-ffi`, `acacia-behavior-editor`,

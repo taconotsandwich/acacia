@@ -154,6 +154,26 @@ public class CollectionsRingBufferTests
     }
 
     [Fact]
+    public void IndexerSet_ReplacesTheElementThroughWrapAndRefusesAnIndexOutOfRange()
+    {
+        var rb = new RingBuffer<int>(3);
+        rb.Push(1);
+        rb.Push(2);
+        rb.Push(3);
+        Assert.Equal(1, rb.Pop());
+        rb.Push(4);
+
+        rb[2] = 40;
+        rb[0] = 20;
+
+        Assert.Equal(new[] { 20, 3, 40 }, new[] { rb[0], rb[1], rb[2] });
+        Assert.Equal((20, 40), (rb.Front, rb.Back));
+        Assert.Throws<ArgumentOutOfRangeException>(() => rb[-1] = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => rb[3] = 0);
+        Assert.Equal(3, rb.Count);
+    }
+
+    [Fact]
     public void Clear_EmptiesBufferAndPreservesCapacity()
     {
         var rb = new RingBuffer<int>(3, OverflowPolicy.OverwriteOldest);

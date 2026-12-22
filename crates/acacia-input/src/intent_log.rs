@@ -1,5 +1,7 @@
 use crate::hash::HashMap;
 use crate::mapping::source::{BindingSample, BindingSourceKey};
+use acacia_core::{OverflowPolicy, RingBuffer};
+use core::num::NonZeroUsize;
 use serde::{Deserialize, Serialize};
 
 use crate::control_path::ActionId;
@@ -32,76 +34,56 @@ impl Default for InputIntent {
     }
 }
 
+/// One action's latest intents, at least one; `get(0)` is the newest.
 pub struct IntentRing {
-    entries: Vec<InputIntent>,
-    head: usize,
-    len: usize,
-    capacity: usize,
+    entries: RingBuffer<InputIntent>,
 }
 
 impl IntentRing {
     pub fn new(capacity: usize) -> Self {
-        let cap = capacity.max(1);
+        let capacity = NonZeroUsize::new(capacity).unwrap_or(NonZeroUsize::MIN);
         Self {
-            entries: vec![InputIntent::default(); cap],
-            head: 0,
-            len: 0,
-            capacity: cap,
+            entries: RingBuffer::new(capacity, OverflowPolicy::OverwriteOldest),
         }
     }
 
     pub fn push(&mut self, intent: InputIntent) {
-        if self.len < self.capacity {
-            let slot = (self.head + self.len) % self.capacity;
-            self.entries[slot] = intent;
-            self.len += 1;
-        } else {
-            self.entries[self.head] = intent;
-            self.head = (self.head + 1) % self.capacity;
-        }
+        // A full ring drops its oldest intent, so the push always lands.
+        let _ = self.entries.push(intent);
     }
 
     pub fn get(&self, index: usize) -> Option<&InputIntent> {
-        if index >= self.len {
-            return None;
-        }
-        let slot = (self.head + self.len - 1 - index) % self.capacity;
-        Some(&self.entries[slot])
+        let len = self.entries.len();
+        (index < len).then(|| &self.entries[len - 1 - index])
     }
 
     pub fn get_mut(&mut self, index: usize) -> Option<&mut InputIntent> {
-        if index >= self.len {
+        let len = self.entries.len();
+        if index >= len {
             return None;
         }
-        let slot = (self.head + self.len - 1 - index) % self.capacity;
-        Some(&mut self.entries[slot])
+        Some(&mut self.entries[len - 1 - index])
     }
 
     pub fn len(&self) -> usize {
-        self.len
+        self.entries.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.len == 0
+        self.entries.is_empty()
     }
 
     pub fn get_newest(&self) -> Option<&InputIntent> {
         self.get(0)
     }
 
+    /// Newest first.
     pub fn iter(&self) -> impl Iterator<Item = &InputIntent> {
-        let capacity = self.capacity;
-        let head = self.head;
-        let len = self.len;
-        (0..len).map(move |i| {
-            let slot = (head + len - 1 - i) % capacity;
-            &self.entries[slot]
-        })
+        (0..self.entries.len()).rev().map(|index| &self.entries[index])
     }
 
     pub fn clear(&mut self) {
-        self.head = 0;
-        self.len = 0;
+        self.entries.clear();
     }
 }
 
