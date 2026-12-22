@@ -83,6 +83,51 @@ fn an_agent_plans_on_the_2d_world_nav_mesh() {
 }
 
 #[test]
+fn default_agent_turns_at_120_degrees_per_second() {
+    let mut app = make_app();
+    let strip = vec![
+        Vec2::ZERO,
+        Vec2::new(10.0, 0.0),
+        Vec2::new(10.0, 2.0),
+        Vec2::new(0.0, 2.0),
+    ];
+    let nav_mesh = NavMesh2D::from_convex_polygons(0, &[(strip, 0)]).expect("valid strip");
+    acacia_navigation2d::engine::load_nav_mesh(app.world.resource_mut::<NavigationWorld2D>(), 0, nav_mesh);
+
+    // The agent starts facing +Y and heads for a goal along +X, a quarter
+    // turn away, so one fixed step turns it by the default rate times the
+    // step instead of snapping it onto its heading.
+    let start = Vec2::new(1.0, 1.0);
+    let facing = std::f32::consts::FRAC_PI_2;
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        Transform2D::identity()
+            .with_local_position(start)
+            .with_local_rotation(facing),
+    );
+    app.world
+        .insert(entity, acacia_ecs::engine::world_transform_2d(start, facing, Vec2::ONE));
+    let mut agent = NavMeshAgent2D::default();
+    agent.set_avoidance_enabled(false);
+    agent.set_acceleration(100.0);
+    agent.set_destination(Vec2::new(9.0, 1.0));
+    app.world.insert(entity, agent);
+
+    tick(&mut app);
+
+    let rotation = app.world.get_component::<Transform2D>(entity).unwrap().local_rotation();
+    let turned = facing - rotation;
+    let expected = 120f32.to_radians() * FIXED_DT;
+    assert!(
+        (turned - expected).abs() < 1e-4,
+        "one step turned {} degrees; expected {}",
+        turned.to_degrees(),
+        expected.to_degrees()
+    );
+}
+
+#[test]
 fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     let mut app = make_app();
     let disabled = spawn_agent_2d(&mut app, Vec2::new(2.0, 2.0));

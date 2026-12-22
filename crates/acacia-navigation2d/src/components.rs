@@ -109,7 +109,8 @@ impl Default for NavMeshAgent2D {
         Self {
             agent_type_id: 0,
             speed: 3.5,
-            angular_speed: 120.0,
+            // 120 degrees per second, Unity's NavMeshAgent default.
+            angular_speed: 120f32.to_radians(),
             acceleration: 8.0,
             stopping_distance: 0.1,
             radius: 0.5,

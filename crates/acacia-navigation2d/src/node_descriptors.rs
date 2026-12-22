@@ -61,7 +61,13 @@ pub fn register_nav_mesh_agent_2d_descriptor(registry: &mut NodeComponentRegistr
             vec![
                 field("agent_type_id", "Agent Type ID", desc::FieldType::U32),
                 field_with_range!("speed", "Speed", desc::FieldType::F32, 0.0, 20.0),
-                field_with_range!("angular_speed", "Angular Speed", desc::FieldType::F32, 0.0, 720.0,),
+                field_with_range!(
+                    "angular_speed",
+                    "Angular Speed",
+                    desc::FieldType::F32,
+                    0.0,
+                    720f32.to_radians(),
+                ),
                 field_with_range!("acceleration", "Acceleration", desc::FieldType::F32, 0.0, 30.0,),
                 field_with_range!("stopping_distance", "Stopping Distance", desc::FieldType::F32, 0.0, 2.0,),
                 field_with_range!("radius", "Radius", desc::FieldType::F32, 0.0, 5.0),

@@ -1,5 +1,6 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Navigation;
 
 namespace Acacia.Engine.Navigation2D;
@@ -9,7 +10,7 @@ public sealed partial class NavMeshAgent2D : Component2D
 {
     private uint _agentTypeId;
     private float _speed = 3.5f;
-    private float _angularSpeed = 120.0f;
+    private float _angularSpeed = 120f * AcaciaMath.Deg2Rad;
     private float _acceleration = 8.0f;
     private float _stoppingDistance = 0.1f;
     private float _radius = 0.5f;
@@ -39,7 +40,8 @@ public sealed partial class NavMeshAgent2D : Component2D
         }
     }
 
-    [Range(0f, 720f)]
+    /// <summary>Angular speed in radians per second; 120 degrees per second by default.</summary>
+    [Range(0f, 720f * AcaciaMath.Deg2Rad)]
     public float AngularSpeed
     {
         get => _angularSpeed;
