@@ -26,6 +26,8 @@ mod linux_editor_hierarchy;
 #[cfg(all(target_os = "linux", feature = "build", feature = "acacia-rendering"))]
 mod linux_export;
 mod managed_sdk;
+#[cfg(all(unix, feature = "acacia-agent"))]
+mod mcp;
 mod net_impairment_readiness;
 mod network_manifest;
 #[cfg(all(

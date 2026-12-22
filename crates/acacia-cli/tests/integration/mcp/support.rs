@@ -112,21 +112,8 @@ impl McpProcess {
 
     /// [`Self::start_with_token`], with `ACACIA_EDITOR_MCP_HTTP_READ_TOKEN` too.
     pub fn start_with_tokens(socket: &Path, options: &[&str], token: Option<&str>, read_token: Option<&str>) -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-editor-mcp"));
-        command
-            .args(["--host", "live"])
-            .arg("--socket")
-            .arg(socket)
-            .args(options)
-            .env_remove("ACACIA_EDITOR_MCP_PROJECT")
-            .env_remove("ACACIA_EDITOR_MCP_SOCKET")
-            .env_remove("ACACIA_EDITOR_MCP_HTTP")
-            .env_remove("ACACIA_EDITOR_MCP_HTTP_TOKEN")
-            .env_remove("ACACIA_EDITOR_MCP_HTTP_READ_TOKEN")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
+        let mut command = Self::command();
+        command.args(["--host", "live", "--socket"]).arg(socket).args(options);
         if let Some(token) = token {
             command.env("ACACIA_EDITOR_MCP_HTTP_TOKEN", token);
         }
@@ -136,6 +123,23 @@ impl McpProcess {
         Self {
             child: command.spawn().unwrap(),
         }
+    }
+
+    /// `acacia mcp` with piped stdio and none of its environment variables.
+    pub fn command() -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_acacia"));
+        command
+            .arg("mcp")
+            .env_remove("ACACIA_EDITOR_MCP_PROJECT")
+            .env_remove("ACACIA_EDITOR_MCP_SOCKET")
+            .env_remove("ACACIA_EDITOR_MCP_HTTP")
+            .env_remove("ACACIA_EDITOR_MCP_HTTP_TOKEN")
+            .env_remove("ACACIA_EDITOR_MCP_HTTP_READ_TOKEN")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+        command
     }
 
     pub async fn http(socket: &Path) -> (Self, String) {
@@ -175,7 +179,11 @@ impl StdioClient {
     }
 
     pub async fn connect_with_options(socket: &Path, options: &[&str]) -> Self {
-        let mut process = McpProcess::start(socket, options);
+        Self::over(McpProcess::start(socket, options)).await
+    }
+
+    /// The client of an already started stdio server.
+    pub async fn over(mut process: McpProcess) -> Self {
         let reader = BufReader::new(process.child.stdout.take().unwrap());
         let writer = process.child.stdin.take();
         let mut client = Self {

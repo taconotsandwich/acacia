@@ -12,9 +12,9 @@ Package: none. Zone: tooling.
   reports, `--watch` and the global `--trace-out`.
 - Owns the commands no other crate holds: `check`, `doctor`, `pkg`, the
   node-file merge driver and `--watch`.
-- Holds no build, run, import, test or editor logic; those come from
-  `acacia-build`, `acacia-run`, `acacia-import-cli`, `acacia-test-runner`,
-  `acacia-lightbake` and `acacia-editor-cli`, each behind a feature.
+- Holds no build, run, import, test, editor or MCP logic; `acacia-build`,
+  `acacia-run`, `acacia-import-cli`, `acacia-test-runner`, `acacia-lightbake`,
+  `acacia-editor-cli` and `acacia-editor-mcp` do, each behind a feature.
 
 ## Layout
 
@@ -27,6 +27,7 @@ Package: none. Zone: tooling.
 | `pkg` | The `acacia pkg` commands; `src/pkg/override_path.rs` prints the machine-local override file |
 | `project_test` | `acacia test`: `TestAction` (`--suite cargo\|engine`) over `TestRunner`; `src/project_test/output.rs` and `src/project_test/reports.rs` write human, JSON, JSON Lines and JUnit results |
 | `bake_lighting` | `BuildAction` and `cmd_bake_lighting` over `acacia-lightbake` |
+| `mcp` | `McpArgs` and `cmd_mcp`: the options of `acacia_editor_mcp::serve`, from flags or the `ACACIA_EDITOR_MCP_*` variables; the HTTP tokens come from the variables only |
 | `watch` | `Input`, `project_inputs` and `rerun_on_change` |
 | `merge_tool` | `cmd_merge_tool`: `three_way_merge` of node files for git |
 | `error`, `manifest` | `CliError`, wrapping each owning crate's error and CLI command failure variants; `manifest` re-exports `acacia_project::manifest` |
@@ -87,8 +88,8 @@ Package: none. Zone: tooling.
   (`--version`), `acacia-scripting-build` (the pinned .NET SDK lookup in
   `doctor`).
 - Behind features: `acacia-build`, `acacia-run`, `acacia-import-cli`,
-  `acacia-editor-cli`, `acacia-lightbake`, `acacia-test`, `acacia-test-runner`;
-  `acacia-gpu-test-support` and `acacia-light3d` for product tests.
+  `acacia-editor-cli`, `acacia-editor-mcp`, `acacia-lightbake`, `acacia-test`,
+  `acacia-test-runner`; `acacia-gpu-test-support`, `acacia-light3d` for tests.
 - No crate depends on the library. `acacia-dev-bundle` builds the binary for
   the install bundle and `acacia-dev-fixtures` as the GPU test CLI fixture;
   `acacia-editor-cli` spawns `internal editor-host`.
@@ -105,23 +106,23 @@ Package: none. Zone: tooling.
   `crates/acacia-engine-packages/catalog/packages.toml`. Each forwards the
   package to `acacia-build`, `acacia-run`, `acacia-test-runner`,
   `acacia-import-cli` and the editor CLI's `editor-package-*` feature, and adds
-  the package's `cli_feature_entries`.
+  the package's `cli_feature_entries`: `acacia-agent` brings `acacia mcp`.
 
 ## Testing
 
 - `src/tests/`: command parsing by feature (`main`), Cargo feature families
-  (`lib`), lighting errors and probe data (`bake_lighting`).
+  (`lib`), lighting errors and probe data (`bake_lighting`), `mcp` options.
 - `tests/integration/` is one binary: `command_output` (help, version, check,
   doctor, trace, watch), `build_requests` (invalid build/host rejection),
-  `editor_sessions` (`reviewed.rs` drives `tests/fixtures/editor_authoring`),
-  `managed_sdk` (C# package SDK pin), `project_test_process`,
-  `network_manifest`, `net_impairment_readiness`, `pkg_install`. Ignored, run
-  by step: `import_workflows`, `persistence` via `cli_support`,
+  `editor_sessions` (`reviewed.rs` drives `tests/fixtures/editor_authoring`,
+  `agent_tasks.rs` drives a session through `acacia mcp`), `mcp` (stdio, HTTP,
+  tokens, TLS, logging), `managed_sdk` (C# package SDK pin), `pkg_install`,
+  `project_test_process`, `network_manifest`, `net_impairment_readiness`.
+  Ignored, run by step: `import_workflows`, `persistence` via `cli_support`,
   `managed_sdk::rust_inert`, `linux_editor_hierarchy` (virtual KWin Wayland +
   EIS), `android_export`, `ios_export`, `linux_export`, `web_export` via
-  `export_support` (it also calls the web entry from the booted page with a
-  blank, a missing and a non-canvas canvas id, and boots a bundle with a
-  corrupt startup world), `nostd_export`, `server_images`.
+  `export_support` (also the web entry with a blank, a missing and a non-canvas
+  id, and a corrupt startup world), `nostd_export`, `server_images`.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux x86_64,
   `acacia-rendering`, ignored) launch products through
   `tests/product_harness/`: `display.rs` also serves `linux_editor_hierarchy`,
@@ -132,10 +133,9 @@ Package: none. Zone: tooling.
   `fast.cli-import-workflows`, `fast.cli-managed-sdk`, `fast.cli-persistence`,
   `fast.test-framework-cli`, `fast.test-framework-cli-process`,
   `release.cli-minimal-build`, `release.cli-default-build`,
-  `release.cli-full-build`, `isolation.cli-nostd-export`,
-  `dogfood.backend-conformance`, `android.cli-export`,
-  `android.cli-export-device`, `ios.cli-export`, `linux.cli-export`,
-  `linux.editor-hierarchy`, `web.cli-export`,
+  `release.cli-full-build`, `isolation.cli-nostd-export`, `web.cli-export`,
+  `dogfood.backend-conformance`, `android.cli-export`, `ios.cli-export`,
+  `android.cli-export-device`, `linux.cli-export`, `linux.editor-hierarchy`,
   `formal.reachability.benchmark-workloads`, `net.server-base-images`,
   `net.image-publish`, `net.server-images`, `net.kubernetes`, `net.impairment`,
   `gpu.acacia-cli-fixture`.
@@ -145,6 +145,6 @@ Package: none. Zone: tooling.
 - The `acacia` binary: `doctor`, `new`, `check`, `pkg` (`add`, `remove`,
   `update`, `install`, `list`, `override-path`, `new`, `publish`), `build` (and
   `build lighting`), `clean`, `run`, `test` (`list`, `run`, hidden `build`),
-  `import`, `editor`.
+  `import`, `editor`, `mcp`.
 - Hidden `internal` commands: `merge-driver`, `prepare-sdk` (`build`, for
   `Acacia.Sdk`), `editor` and `editor-host` (`acacia-editor-cli`).

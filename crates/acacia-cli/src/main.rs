@@ -16,6 +16,8 @@ use acacia_build::{
 use acacia_cli::bake_lighting::BuildAction;
 use acacia_cli::check::{CheckArgs, cmd_check};
 use acacia_cli::error::CliError;
+#[cfg(feature = "acacia-agent")]
+use acacia_cli::mcp::{McpArgs, cmd_mcp};
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
@@ -267,6 +269,10 @@ enum Commands {
         #[command(subcommand)]
         action: EditorAction,
     },
+
+    /// Serve MCP, so an agent can drive a live editor or a headless authoring session.
+    #[cfg(feature = "acacia-agent")]
+    Mcp(McpArgs),
 }
 
 #[derive(Subcommand)]
@@ -780,6 +786,9 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
 
         #[cfg(feature = "editor")]
         Commands::Editor { action } => cmd_editor(action).map_err(Into::into),
+
+        #[cfg(feature = "acacia-agent")]
+        Commands::Mcp(args) => cmd_mcp(args),
     }
 }
 

@@ -26,6 +26,7 @@ tracing.workspace = true
 acacia-import-cli = { path = "../acacia-import-cli", default-features = false, optional = true }
 acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
 acacia-editor-cli = { path = "../acacia-editor-cli", default-features = false, optional = true }
+acacia-editor-mcp = { path = "../acacia-editor-mcp", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
@@ -48,11 +49,17 @@ acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-core = { path = "../acacia-core" }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 base64.workspace = true
 glam.workspace = true
+rcgen = { workspace = true }
+rmcp = { workspace = true, features = ["client", "transport-streamable-http-client-reqwest"] }
+rustls = { workspace = true }
 serde_json.workspace = true
 tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "time"] }
+tokio-rustls = { workspace = true }
 toml = { workspace = true, features = ["parse"] }
 wait-timeout = "=0.2.1"
 which.workspace = true
@@ -470,6 +477,7 @@ acacia-agent = [
     "acacia-test-runner?/acacia-agent",
     "acacia-import-cli?/acacia-agent",
     "acacia-editor-cli?/editor-package-acacia-agent",
+    "dep:acacia-editor-mcp",
 ]
 
 [lints]

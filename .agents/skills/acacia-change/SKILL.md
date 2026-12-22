@@ -192,7 +192,7 @@ How control or data moves through the crate.
   build-dependency; never in a game. Not `runtime`, but reachable through
   normal or build dependencies from those roots or from a tool's top
   crate: `acacia-cli`, `acacia-editor-app`, `acacia-editor-cdylib`,
-  `acacia-editor-mcp`, `acacia-launcher-app` or `acacia-play-child`.
+  `acacia-launcher-app` or `acacia-play-child`.
 - `dev`: repository tools, tests, fixtures and benchmarks, in no product.
   Reachable from none of them.
 
@@ -203,7 +203,7 @@ such as `acacia-rhi-metal` on Linux, in the graph.
 ```bash
 crate=<crate>
 runtime='acacia|acacia-runtime|acacia-runtime-cdylib|acacia-boot|acacia-net-cdylib|acacia-http-server-cdylib'
-tools='acacia-cli|acacia-editor-app|acacia-editor-cdylib|acacia-editor-mcp|acacia-launcher-app|acacia-play-child'
+tools='acacia-cli|acacia-editor-app|acacia-editor-cdylib|acacia-launcher-app|acacia-play-child'
 deps() { cargo tree --workspace --all-features --target all --prefix none -e "$1" -i "$crate"; }
 if deps normal | grep -qE "^($runtime) v"; then echo runtime
 elif deps normal,build | grep -qE "^($runtime|$tools) v"; then echo tooling

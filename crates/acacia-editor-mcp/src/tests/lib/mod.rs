@@ -17,7 +17,6 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader as AsyncBufReader, Dup
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
-mod agent_tasks;
 mod requests;
 mod serve;
 

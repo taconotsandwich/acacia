@@ -11,7 +11,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
-use crate::support::{DEADLINE, EditorSocket, McpProcess, tool_value};
+use super::support::{DEADLINE, EditorSocket, McpProcess, tool_value};
 
 /// Read what an HTTP process announces on stderr: the address it serves and,
 /// when it wrote one, the file holding its bearer token.

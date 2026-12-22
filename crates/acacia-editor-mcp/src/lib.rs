@@ -21,9 +21,11 @@ mod tools;
 
 use std::path::PathBuf;
 
-use acacia_editor_client::{EditorClient, Target, resolve_target};
+use acacia_editor_client::{EditorClient, resolve_target};
 use rmcp::ServiceExt;
 
+pub use acacia_editor_client::Target;
+pub use acacia_editor_protocol::editor_lock::HostMode;
 pub use error::McpServerError;
 pub use http::{DEFAULT_HTTP_ADDRESS, HttpOptions, HttpTransportError, TlsFiles};
 

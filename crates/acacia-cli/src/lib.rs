@@ -4,6 +4,8 @@ pub mod check;
 pub mod doctor;
 pub mod error;
 pub mod manifest;
+#[cfg(feature = "acacia-agent")]
+pub mod mcp;
 pub mod merge_tool;
 pub mod new_project;
 pub mod pkg;

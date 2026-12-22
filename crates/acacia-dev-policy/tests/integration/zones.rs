@@ -15,11 +15,10 @@ const RUNTIME_ROOTS: [&str; 6] = [
     "acacia-net-cdylib",
     "acacia-http-server-cdylib",
 ];
-const TOOL_ROOTS: [&str; 6] = [
+const TOOL_ROOTS: [&str; 5] = [
     "acacia-cli",
     "acacia-editor-app",
     "acacia-editor-cdylib",
-    "acacia-editor-mcp",
     "acacia-launcher-app",
     "acacia-play-child",
 ];
@@ -40,7 +39,7 @@ pub(crate) fn runtime(metadata: &Metadata) -> HashSet<&PackageId> {
 pub(crate) fn tooling(metadata: &Metadata) -> HashSet<&PackageId> {
     reach(
         metadata,
-        &[RUNTIME_ROOTS, TOOL_ROOTS].concat(),
+        &[&RUNTIME_ROOTS[..], &TOOL_ROOTS].concat(),
         &[DependencyKind::Normal, DependencyKind::Build],
     )
 }

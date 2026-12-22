@@ -125,7 +125,7 @@ Package: none. Zone: runtime.
   `acacia-editor-client`, `acacia-editor-mcp`, `acacia-editor-cli`,
   `acacia-editor-runtime`, `acacia-editor-rs`, `acacia-play-child`), the
   package editor crates, `acacia-launcher`, `acacia-launcher-ui`,
-  `acacia-build` and `acacia-bindgen`.
+  `acacia-build` and `acacia-bindgen`; `acacia-cli` for its tests.
 
 ## Testing
 

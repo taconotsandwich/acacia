@@ -517,7 +517,7 @@ fn editor_host_is_frontend_neutral() {
 }
 
 #[test]
-fn editor_mcp_tests_request_only_the_fixture_editor_feature() {
+fn editor_mcp_never_declares_the_editor_even_for_tests() {
     let metadata = metadata();
     let package_id = workspace_member(metadata, "acacia-editor-mcp");
     let package = metadata
@@ -529,27 +529,13 @@ fn editor_mcp_tests_request_only_the_fixture_editor_feature() {
         .dependencies
         .iter()
         .filter(|dependency| dependency.name == "acacia-editor")
+        .map(|dependency| (dependency.kind, &dependency.features))
         .collect::<Vec<_>>();
 
-    assert_eq!(
-        editor_dependencies.len(),
-        1,
-        "acacia-editor-mcp must declare exactly one direct acacia-editor dependency"
-    );
-    let editor = editor_dependencies[0];
-    assert_eq!(
-        editor.kind,
-        DependencyKind::Development,
-        "the editor must remain test-only for acacia-editor-mcp"
-    );
     assert!(
-        !editor.uses_default_features,
-        "MCP tests must not enable the editor's broad default feature set"
-    );
-    assert_eq!(
-        editor.features,
-        ["import-worker-fixtures"],
-        "MCP tests must explicitly request only the fixture-worker path"
+        editor_dependencies.is_empty(),
+        "acacia-editor-mcp must reach the editor over its socket alone, in its tests too, found: \
+         {editor_dependencies:?}"
     );
 }
 

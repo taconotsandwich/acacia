@@ -1,5 +1,8 @@
+//! `acacia mcp` as a client sees it: one process per server, over stdio and
+//! HTTP, in front of a stand-in for an editor's control socket.
+
 mod http_access;
-mod support;
+pub mod support;
 
 use acacia_editor_protocol::routes::api;
 use rmcp::model::{CallToolRequestParams, ClientConfig, ProtocolVersion};
@@ -73,7 +76,9 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
     let path = dir.path().join("editor.sock");
     let editor = EditorSocket::start(&path);
     let mut client = StdioClient::connect(&path).await;
-    client.request("tools/list", json!({})).await;
+    let tools = client.request("tools/list", json!({})).await["result"]["tools"].take();
+    let names: Vec<_> = tools.as_array().unwrap().iter().map(|tool| &tool["name"]).collect();
+    assert_eq!(names, ["list", "run", "observe"]);
     let arguments = json!({ "node": "node-42" });
     let reply = client
         .request(
@@ -320,7 +325,7 @@ async fn process_rejects_unknown_options_without_starting_a_transport() {
         .read_to_string(&mut stderr)
         .await
         .unwrap();
-    assert!(stderr.contains("unknown argument '--unknown'"), "{stderr}");
+    assert!(stderr.contains("unexpected argument '--unknown'"), "{stderr}");
 }
 
 #[tokio::test]
@@ -352,8 +357,8 @@ async fn rust_log_writes_to_stderr_without_corrupting_mcp_stdio() {
     let path = dir.path().join("editor.sock");
     let _editor = EditorSocket::start(&path);
 
-    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_acacia-editor-mcp"))
-        .args(["--host", "live", "--socket"])
+    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_acacia"))
+        .args(["mcp", "--host", "live", "--socket"])
         .arg(&path)
         .env("RUST_LOG", "info")
         .stdin(std::process::Stdio::piped())

@@ -365,6 +365,29 @@ fn global_trace_out_parses_across_subcommands() {
     assert!(matches!(after.command, Commands::Check(args) if args.json));
 }
 
+#[cfg(feature = "acacia-agent")]
+#[test]
+fn mcp_takes_its_own_options_and_the_global_trace_out() {
+    let host = ["acacia", "mcp", "--host", "live", "--socket", "/editor.sock"];
+    for trace_out in [
+        &["--trace-out", "/tmp/mcp.trace.json"][..],
+        &["--trace-out=/tmp/mcp.trace.json"],
+    ] {
+        let cli = Cli::try_parse_from([&host[..], trace_out].concat()).unwrap();
+        assert_eq!(cli.trace_out, Some(PathBuf::from("/tmp/mcp.trace.json")));
+        assert!(matches!(cli.command, Commands::Mcp(_)));
+    }
+    assert!(Cli::try_parse_from([&host[..], &["--trace-out"]].concat()).is_err());
+}
+
+/// The MCP server comes with the agent package and is no part of a build without it.
+#[cfg(not(feature = "acacia-agent"))]
+#[test]
+fn mcp_is_no_command_without_the_agent_package() {
+    let error = Cli::try_parse_from(["acacia", "mcp", "--host", "live"]).err().unwrap();
+    assert_eq!(error.kind(), clap::error::ErrorKind::InvalidSubcommand);
+}
+
 #[cfg(feature = "build")]
 #[test]
 fn build_accepts_json_flag() {

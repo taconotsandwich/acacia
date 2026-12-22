@@ -6,7 +6,7 @@ editor, which are Acacia tool projects themselves; the player every game
 ships, on `acacia-runtime` as a desktop executable, an Android or Web
 library, an iOS static library or a dedicated server, or on `acacia-boot`
 as a no-std host; the import worker and the play child the tools start;
-the editor MCP server; and the C# assemblies scripts compile against.
+and the C# assemblies scripts compile against.
 `AGENTS.md` says how to work here. This file says what the code is, for
 everything that spans crates.
 
@@ -147,7 +147,7 @@ workspace without wgpu would disagree with the host that loads it.
 | Play child | `acacia-play-child` | Links a project's Rust scripts and serves Play to the editor |
 | Import worker | `acacia-import-worker` in `acacia-import` | Runs importers for the import pipeline |
 | Headless editor | `acacia internal editor-host` (`acacia-editor-cli`) | An editor session with no window, behind the same control socket |
-| Editor MCP server | `acacia-editor-mcp` | MCP over stdio or HTTP (`rmcp`) for a live or headless editor |
+| Editor MCP server | `acacia mcp` (`acacia-editor-mcp`, package `acacia-agent`) | MCP over stdio or HTTP (`rmcp`) for a live or headless editor |
 | Project tests | `acacia-test-runner`, `acacia-test-host` | `acacia test`: drives test workers inside packaged players |
 
 How they connect:

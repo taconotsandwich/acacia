@@ -8,6 +8,8 @@ use std::{
 };
 use wait_timeout::ChildExt;
 
+#[cfg(all(feature = "acacia-agent", feature = "acacia-navigation3d"))]
+mod agent_tasks;
 mod reviewed;
 
 /// Hosts load the managed editor on the pinned SDK, so the first one started

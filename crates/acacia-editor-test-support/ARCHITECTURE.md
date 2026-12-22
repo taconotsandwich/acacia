@@ -54,8 +54,8 @@ package editors into `EditorRegistry` for consumers that include it via
   `acacia-window`, `acacia-render2d`, `acacia-tilemap`,
   `acacia-ui-mount`, `acacia-ui-compiler`.
 - Dependents: `acacia-editor`, `acacia-editor-host`, `acacia-editor-app`,
-  `acacia-editor-mcp`, `acacia-rendering-editor`, `acacia-ui-editor`,
-  `acacia-light2d-editor` and `acacia-editor-integration`;
+  `acacia-rendering-editor`, `acacia-ui-editor`, `acacia-light2d-editor`
+  and `acacia-editor-integration`;
   `acacia-editor`'s `control_parity` test runs the
   scenario directly and over NDJSON.
 

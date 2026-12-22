@@ -81,8 +81,8 @@ Package: none. Zone: dev.
    frontend-neutral: no Slint, winit, skia or femtovg dependency, no
    `acacia-runtime` feature that reaches `acacia-winit`, and no `slint`,
    `winit` or `acacia_winit` identifier in its sources.
-4. `acacia-editor-mcp` takes `acacia-editor` only as a dev-dependency with
-   only `import-worker-fixtures`.
+4. `acacia-editor-mcp` never declares `acacia-editor`, its tests included: it
+   reaches the editor over its socket alone.
 5. A crate in `TOOLS` links nothing outside `TOOLS` and `UTILITIES`, each
    resolved alone with `cargo tree`, because the workspace resolve unifies
    benchmark features that build engine workloads. A utility is a leaf,
