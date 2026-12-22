@@ -408,18 +408,6 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         ),
     },
     ExclusionRow {
-        package: "acacia-ui-input",
-        target: "build-script-build",
-        target_kind: "custom-build",
-        target_class: "custom-build",
-        rationale: concat!(
-            "acacia-ui-input build script generates the text, email, url, number, decimal and ",
-            "phone on-screen keyboard layouts and compiles them into embedded OUT_DIR .uic ",
-            "documents; it has no independent Cargo target selector and only this ",
-            "implementation target is excluded from target-level correctness mapping.",
-        ),
-    },
-    ExclusionRow {
         package: "acacia-ui-paint",
         target: "build-script-build",
         target_kind: "custom-build",

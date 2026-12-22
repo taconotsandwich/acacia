@@ -156,7 +156,7 @@ fn on_disk_change_reloads_asset_and_emits_reloaded_event() {
         .get_resource::<AssetServer>()
         .expect("asset server")
         .load_from_bytes::<Text>(id, &initial_bytes);
-    assert_eq!(handle.get().unwrap().text, "one");
+    assert_eq!(handle.get().unwrap().text(), "one");
 
     app.add_resource(service);
     app.add_resource(ReloadLog::default());
@@ -183,7 +183,7 @@ fn on_disk_change_reloads_asset_and_emits_reloaded_event() {
             std::thread::sleep(Duration::from_millis(100));
         }
         app.update();
-        content_ok = content_ok || handle.get().map(|doc| doc.text == "two").unwrap_or(false);
+        content_ok = content_ok || handle.get().map(|doc| doc.text() == "two").unwrap_or(false);
         event_ok = event_ok || app.world.resource::<ReloadLog>().0.contains(&id);
         if content_ok && event_ok {
             break;
@@ -191,7 +191,7 @@ fn on_disk_change_reloads_asset_and_emits_reloaded_event() {
     }
 
     assert!(content_ok, "asset content did not hot-reload to 'two'");
-    assert_eq!(handle.get().unwrap().text, "two");
+    assert_eq!(handle.get().unwrap().text(), "two");
     assert!(
         event_ok,
         "expected an AssetEvent::Reloaded for the changed asset to reach the ECS event queue"
