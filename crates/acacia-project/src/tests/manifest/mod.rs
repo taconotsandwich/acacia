@@ -427,6 +427,7 @@ mod graphics;
 mod import_cache_retry;
 mod native_build;
 mod native_plugins;
+mod play_plans;
 
 #[test]
 fn validate_project_directory_reports_manifest_status() {

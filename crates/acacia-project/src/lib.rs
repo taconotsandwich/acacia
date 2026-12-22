@@ -6,6 +6,7 @@ pub mod native_build;
 pub mod native_plugin_features;
 pub mod native_plugins;
 pub mod platform;
+pub mod play_plan;
 pub mod scaffold;
 pub mod toolchain;
 
