@@ -1,6 +1,5 @@
 //! Runtime inspection provider for [`AudioPlugin`](crate::AudioPlugin) (`"acacia.audio"` domain).
 
-use std::fmt;
 use std::sync::{
     Arc, Mutex, OnceLock, Weak,
     atomic::{AtomicU64, Ordering},
@@ -143,54 +142,32 @@ pub fn capture_audio_inspection(world: &World) -> Option<(u64, AudioInspection)>
 }
 
 /// Failure when encoding, decoding, or applying an `"acacia.audio"` inspection payload or live edit.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum AudioInspectionError {
-    Encode(AudioError),
+    #[error("{0}")]
+    Encode(#[source] AudioError),
+    #[error("audio live edit exceeds its byte limit ({len} > {limit} bytes)")]
     EditTooLarge { len: usize, limit: usize },
+    #[error("audio live edit is empty")]
     EmptyCommand,
+    #[error("audio inspection record missing runtime identity")]
     MissingRuntimeIdentity,
+    #[error("audio command reply missing snapshot record")]
     MissingSnapshotRecord,
-    DecodeSnapshot(AudioError),
-    DecodeResult(serde_json::Error),
-    InvalidCommand(serde_json::Error),
+    #[error("{0}")]
+    DecodeSnapshot(#[source] AudioError),
+    #[error("{0}")]
+    DecodeResult(#[source] serde_json::Error),
+    #[error("invalid audio live edit: {0}")]
+    InvalidCommand(#[source] serde_json::Error),
+    #[error("audio state is unavailable")]
     AudioStateUnavailable,
+    #[error("audio mixer is unavailable")]
     AudioMixerUnavailable,
+    #[error("{STALE_AUDIO_RUNTIME_PREFIX} inspect this runtime before applying edits")]
     StaleRuntime { expected: u64, actual: u64 },
-    Apply(AudioError),
-}
-
-impl fmt::Display for AudioInspectionError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Encode(err) | Self::DecodeSnapshot(err) | Self::Apply(err) => write!(f, "{err}"),
-            Self::EditTooLarge { len, limit } => {
-                write!(f, "audio live edit exceeds its byte limit ({len} > {limit} bytes)")
-            }
-            Self::EmptyCommand => write!(f, "audio live edit is empty"),
-            Self::MissingRuntimeIdentity => write!(f, "audio inspection record missing runtime identity"),
-            Self::MissingSnapshotRecord => write!(f, "audio command reply missing snapshot record"),
-            Self::DecodeResult(err) => write!(f, "{err}"),
-            Self::InvalidCommand(err) => write!(f, "invalid audio live edit: {err}"),
-            Self::AudioStateUnavailable => write!(f, "audio state is unavailable"),
-            Self::AudioMixerUnavailable => write!(f, "audio mixer is unavailable"),
-            Self::StaleRuntime { .. } => {
-                write!(
-                    f,
-                    "{STALE_AUDIO_RUNTIME_PREFIX} inspect this runtime before applying edits"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for AudioInspectionError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Encode(err) | Self::DecodeSnapshot(err) | Self::Apply(err) => Some(err),
-            Self::DecodeResult(err) | Self::InvalidCommand(err) => Some(err),
-            _ => None,
-        }
-    }
+    #[error("{0}")]
+    Apply(#[source] AudioError),
 }
 
 /// Encodes a bare [`AudioLiveEdit`] for `"acacia.audio"` [`InspectionProvider::command`].
