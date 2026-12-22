@@ -35,6 +35,7 @@ impl FeedBuilder {
                 text_before: self.texts.len(),
                 key_sequence: self.presses.len(),
                 pointer_sequence: self.next_seq,
+                repeat: false,
             });
             self.next_seq += 1;
         }

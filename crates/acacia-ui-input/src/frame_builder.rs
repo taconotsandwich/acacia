@@ -550,6 +550,7 @@ pub(crate) fn build_key_steps(
                 key: key.to_owned(),
                 phase,
                 modifiers: modifiers_from_feed(modifiers),
+                repeat: press.is_some_and(|press| press.repeat),
             });
         }
         steps.push(step);

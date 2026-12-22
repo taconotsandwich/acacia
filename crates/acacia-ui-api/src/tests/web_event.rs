@@ -2,8 +2,8 @@ use acacia_core::Entity;
 use acacia_events::{PropagationOutcome, entity_to_u64};
 
 use crate::action::{
-    UIActionCommand, UIActionDrag, UIActionPayloadData, UIActionPopup, UIActionScroll, UIActionWheel, UIDispatchPhase,
-    UIEventId, UIEventKey, UIEventPhase,
+    UIActionCommand, UIActionDrag, UIActionKey, UIActionPayloadData, UIActionPopup, UIActionScroll, UIActionWheel,
+    UIDispatchPhase, UIEventId, UIEventKey, UIEventPhase,
 };
 use crate::engine::{
     UIActionEventInit, event_from_action, event_propagation_outcome, event_sequence, event_with_dispatch_state,
@@ -90,13 +90,31 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
         UIActionModifiers::CONTROL,
         "",
         None,
-        UIActionPayloadData::Value(UIValue::Text("Enter".into())),
+        UIActionPayloadData::Key(UIActionKey {
+            key: "Enter".into(),
+            repeat: false,
+        }),
     );
     assert_eq!(decoded.event_type(), "keydown");
     let kb = decoded.as_keyboard().unwrap();
     assert_eq!(kb.key, "Enter");
     assert!(kb.ctrl_key);
     assert!(!kb.shift_key);
+    assert!(!kb.repeat);
+
+    let decoded = make(
+        UIEventKey::key("Enter", UIEventPhase::Start),
+        UIActionModifiers::EMPTY,
+        "",
+        None,
+        UIActionPayloadData::Key(UIActionKey {
+            key: "Enter".into(),
+            repeat: true,
+        }),
+    );
+    let kb = decoded.as_keyboard().unwrap();
+    assert!(kb.repeat);
+    assert!(!kb.shift_key && !kb.ctrl_key && !kb.alt_key && !kb.meta_key);
 
     let decoded = make(
         UIEventId::Focus.at(UIEventPhase::Start),

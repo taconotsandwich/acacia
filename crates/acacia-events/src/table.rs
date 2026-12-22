@@ -19,6 +19,7 @@ pub enum EventPayloadKind {
     UIDrag = 8,
     UIPopup = 9,
     UIWheel = 11,
+    UIKey = 12,
 
     // Core (`0x0000`)
     CoreLifecycle = 10,
@@ -185,9 +186,9 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::UI_DRAG_OVER, Cancel, S::List, Kind::UIDrag),
         row(Id::UI_POPUP, Start, S::List, Kind::UIPopup),
         row(Id::UI_POPUP, End, S::List, Kind::UIPopup),
-        row(Id::UI_KEY, Start, S::List, Kind::UIValue),
-        row(Id::UI_KEY, End, S::List, Kind::UIValue),
-        row(Id::UI_KEY, Cancel, S::List, Kind::UIValue),
+        row(Id::UI_KEY, Start, S::List, Kind::UIKey),
+        row(Id::UI_KEY, End, S::List, Kind::UIKey),
+        row(Id::UI_KEY, Cancel, S::List, Kind::UIKey),
         row(Id::UI_TRANSITION, Start, S::Bool, Kind::None),
         row(Id::UI_TRANSITION, End, S::Bool, Kind::None),
         row(Id::UI_TRANSITION, Cancel, S::Bool, Kind::None),

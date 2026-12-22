@@ -8376,6 +8376,7 @@ acacia-ui	Acacia.Engine	field	KeyboardEvent	alt_key		script
 acacia-ui	Acacia.Engine	field	KeyboardEvent	ctrl_key		script
 acacia-ui	Acacia.Engine	field	KeyboardEvent	key		script
 acacia-ui	Acacia.Engine	field	KeyboardEvent	meta_key		script
+acacia-ui	Acacia.Engine	field	KeyboardEvent	repeat		script
 acacia-ui	Acacia.Engine	field	KeyboardEvent	shift_key		script
 acacia-ui	Acacia.Engine	field	PointerEvent	button		script
 acacia-ui	Acacia.Engine	field	PointerEvent	buttons		script
@@ -8701,7 +8702,7 @@ acacia-ui	Acacia.Engine	struct	DragEvent		pub_fields=source,drop_target,client_x
 acacia-ui	Acacia.Engine	struct	Element			script
 acacia-ui	Acacia.Engine	struct	FocusEvent		pub_fields=related_target	script
 acacia-ui	Acacia.Engine	struct	InputEvent		pub_fields=property,value	script
-acacia-ui	Acacia.Engine	struct	KeyboardEvent		pub_fields=key,shift_key,ctrl_key,alt_key,meta_key	script
+acacia-ui	Acacia.Engine	struct	KeyboardEvent		pub_fields=key,shift_key,ctrl_key,alt_key,meta_key,repeat	script
 acacia-ui	Acacia.Engine	struct	PointerEvent		pub_fields=pointer_id,pointer_type,button,buttons,client_x,client_y,movement_x,movement_y,pressure,click_count	script
 acacia-ui	Acacia.Engine	struct	ToggleEvent		pub_fields=popup,is_open,reason	script
 acacia-ui	Acacia.Engine	struct	UIActionId			script
@@ -8927,6 +8928,7 @@ acacia-ui-api	Acacia.Engine	field	KeyboardEvent	alt_key		script
 acacia-ui-api	Acacia.Engine	field	KeyboardEvent	ctrl_key		script
 acacia-ui-api	Acacia.Engine	field	KeyboardEvent	key		script
 acacia-ui-api	Acacia.Engine	field	KeyboardEvent	meta_key		script
+acacia-ui-api	Acacia.Engine	field	KeyboardEvent	repeat		script
 acacia-ui-api	Acacia.Engine	field	KeyboardEvent	shift_key		script
 acacia-ui-api	Acacia.Engine	field	PointerEvent	button		script
 acacia-ui-api	Acacia.Engine	field	PointerEvent	buttons		script
@@ -9090,7 +9092,7 @@ acacia-ui-api	Acacia.Engine	struct	DomRect		pub_fields=x,y,width,height	script
 acacia-ui-api	Acacia.Engine	struct	DragEvent		pub_fields=source,drop_target,client_x,client_y,value	script
 acacia-ui-api	Acacia.Engine	struct	FocusEvent		pub_fields=related_target	script
 acacia-ui-api	Acacia.Engine	struct	InputEvent		pub_fields=property,value	script
-acacia-ui-api	Acacia.Engine	struct	KeyboardEvent		pub_fields=key,shift_key,ctrl_key,alt_key,meta_key	script
+acacia-ui-api	Acacia.Engine	struct	KeyboardEvent		pub_fields=key,shift_key,ctrl_key,alt_key,meta_key,repeat	script
 acacia-ui-api	Acacia.Engine	struct	PointerEvent		pub_fields=pointer_id,pointer_type,button,buttons,client_x,client_y,movement_x,movement_y,pressure,click_count	script
 acacia-ui-api	Acacia.Engine	struct	ToggleEvent		pub_fields=popup,is_open,reason	script
 acacia-ui-api	Acacia.Engine	struct	UIActionId			script

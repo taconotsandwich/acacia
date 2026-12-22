@@ -226,9 +226,31 @@ fn repeated_press_reports_are_not_edges() {
     let presses: Vec<_> = frame
         .key_presses()
         .iter()
-        .map(|press| press.control_path.as_str())
+        .map(|press| (press.control_path.as_str(), press.repeat))
         .collect();
-    assert_eq!(presses, vec!["Keyboard/KeyA", "Keyboard/KeyA"]);
+    assert_eq!(presses, vec![("Keyboard/KeyA", false), ("Keyboard/KeyA", true)]);
+}
+
+#[test]
+fn a_press_after_a_release_or_a_focus_loss_is_not_a_repeat() {
+    let frames = frames_with(&[
+        key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
+        key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", false),
+        key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
+        WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: WindowEventKind::Focused(false),
+        },
+        WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: WindowEventKind::Focused(true),
+        },
+        key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
+    ]);
+    let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
+
+    assert_eq!(frame.key_presses().len(), 3);
+    assert!(frame.key_presses().iter().all(|press| !press.repeat));
 }
 
 #[test]

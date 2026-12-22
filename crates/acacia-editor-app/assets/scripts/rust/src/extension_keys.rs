@@ -304,6 +304,7 @@ mod tests {
             text_before: 0,
             pointer_sequence: 0,
             key_sequence: 0,
+            repeat: false,
         };
         authoring.declarations.shortcuts.push(ShortcutEntry {
             command_id: "palette.next".into(),

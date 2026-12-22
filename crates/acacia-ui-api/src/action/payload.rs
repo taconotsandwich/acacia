@@ -44,6 +44,14 @@ pub struct UIActionWheel {
     pub delta_mode: UIWheelDeltaMode,
 }
 
+/// Key carried by key events.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UIActionKey {
+    pub key: String,
+    /// Whether the key was already held when it went down.
+    pub repeat: bool,
+}
+
 ui_enum! {
     /// Discriminant describing which payload shape an event carries.
     pub enum UIActionPayloadKind {
@@ -56,6 +64,7 @@ ui_enum! {
         Drag = 8,
         Popup = 9,
         Wheel = 10,
+        Key = 11,
     }
 }
 
@@ -71,6 +80,7 @@ pub enum UIActionPayloadData {
     Drag(UIActionDrag),
     Popup(UIActionPopup),
     Wheel(UIActionWheel),
+    Key(UIActionKey),
 }
 
 /// Owned payload wrapper carried by internal UI event sinks.
@@ -95,6 +105,7 @@ impl UIActionPayload {
             UIActionPayloadData::Drag(_) => UIActionPayloadKind::Drag,
             UIActionPayloadData::Popup(_) => UIActionPayloadKind::Popup,
             UIActionPayloadData::Wheel(_) => UIActionPayloadKind::Wheel,
+            UIActionPayloadData::Key(_) => UIActionPayloadKind::Key,
         }
     }
 
