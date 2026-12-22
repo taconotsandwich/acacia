@@ -8,6 +8,8 @@ use std::rc::Rc;
 
 mod abandoning;
 mod adopting;
+#[cfg(feature = "acacia-agent")]
+mod agent;
 mod artifacts;
 mod atomic;
 mod baking;

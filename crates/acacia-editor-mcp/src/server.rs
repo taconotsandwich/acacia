@@ -19,7 +19,10 @@ use tracing::Instrument;
 
 use crate::tools;
 use acacia_editor_client::EditorClient;
-use acacia_editor_protocol::routes::api::{EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS};
+use acacia_editor_protocol::{
+    agentic::Caller,
+    routes::api::{EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS},
+};
 
 /// Longer than the 30 seconds `observe` may wait, so a full wait finishes
 /// rather than timing out.
@@ -101,6 +104,9 @@ impl ServerHandler for EditorMcpServer {
         );
         async move {
             let mut arguments = Value::Object(request.arguments.unwrap_or_default());
+            if matches!(name.as_str(), "list" | "run") {
+                arguments["caller"] = json!(Caller::Agent);
+            }
             if self.read_only && name == "run" {
                 arguments["readOnly"] = json!(true);
             }

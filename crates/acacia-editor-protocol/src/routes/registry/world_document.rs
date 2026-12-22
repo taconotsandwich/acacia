@@ -5,6 +5,7 @@ route_group! {
         api: "Acacia.Editor.Session.WorldDocument.Current",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return the active world document, or null when no world document is loaded.",
         arguments: [
         ],
@@ -17,6 +18,7 @@ route_group! {
         api: "Acacia.Editor.Session.WorldDocument.New",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Create a new empty world document as the active document. Held in memory until saved.",
         arguments: [
             ("path", "string", false, "Project-relative path for the new world document."),
@@ -30,6 +32,7 @@ route_group! {
         api: "Acacia.Editor.Session.WorldDocument.Open",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Open a project-relative world document as the active document.",
         arguments: [
             ("path", "string", true, "Project-relative path to the .acacia world file to load."),
@@ -43,6 +46,7 @@ route_group! {
         api: "Acacia.Editor.Session.WorldDocument.Save",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Save the addressed active world document.",
         arguments: [
             ("id", "string", true, "World document id. Must match the active document path."),
@@ -56,6 +60,7 @@ route_group! {
         api: "Acacia.Editor.Session.WorldDocument.SaveAs",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Repoint the addressed active world document at a new project-relative path and save it there.",
         arguments: [
             ("id", "string", true, "World document id. Must match the active document path."),
@@ -70,6 +75,7 @@ route_group! {
         api: "Acacia.Editor.Session.WorldDocument.Close",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Close the addressed active world document and clear the loaded world.",
         arguments: [
             ("id", "string", true, "World document id. Must match the active document path."),
@@ -83,6 +89,7 @@ route_group! {
         api: "Acacia.Editor.Session.WorldDocument.Path",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return the project-relative path for the addressed active world document.",
         arguments: [
             ("id", "string", true, "World document id. Must match the active document path."),
@@ -96,6 +103,7 @@ route_group! {
         api: "Acacia.Editor.Session.WorldDocument.Name",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return the display name for the addressed active world document.",
         arguments: [
             ("id", "string", true, "World document id. Must match the active document path."),
@@ -109,6 +117,7 @@ route_group! {
         api: "Acacia.Editor.Session.WorldDocument.IsDirty",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return whether the addressed active world document has unsaved authored-node changes.",
         arguments: [
             ("id", "string", true, "World document id. Must match the active document path."),
@@ -122,6 +131,7 @@ route_group! {
         api: "Acacia.Editor.Session.WorldDocument.Roots",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return root node ids for the addressed active world document.",
         arguments: [
             ("id", "string", true, "World document id. Must match the active document path."),

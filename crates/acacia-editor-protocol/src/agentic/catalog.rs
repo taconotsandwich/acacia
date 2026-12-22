@@ -29,7 +29,7 @@ pub fn route_descriptor(spec: &RouteSpec) -> RouteDescriptor {
         } else {
             RouteKind::Mutation
         },
-        agent: true,
+        agent: spec.agent,
         input_schema: json!({"type":"object","properties":properties,"required":required,"additionalProperties":false}),
         output_schema,
     }

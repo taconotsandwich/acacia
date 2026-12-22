@@ -75,6 +75,8 @@ runtime_features = []
 import_features = ["acacia-agent"]
 editor_features = ["editor-package-acacia-agent"]
 editor_app_features = ["editor-package-acacia-agent"]
+editor_app_feature_entries = ["acacia-editor-host/acacia-agent"]
+editor_cli_feature_entries = ["acacia-editor-host/acacia-agent"]
 cli_feature_entries = ["dep:acacia-editor-mcp"]
 
 [[packages]]

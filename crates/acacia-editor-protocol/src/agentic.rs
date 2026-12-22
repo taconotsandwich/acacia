@@ -31,6 +31,24 @@ pub struct SessionRegistration {
     pub socket: Option<std::path::PathBuf>,
 }
 
+/// Who a `list` or `run` call speaks for.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Caller {
+    /// A person's tool, the command line among them: every route is reachable.
+    #[default]
+    Client,
+    /// An agent: only the routes marked `agent` are listed and run.
+    #[cfg(feature = "acacia-agent")]
+    Agent,
+}
+
+impl Caller {
+    pub const fn is_client(&self) -> bool {
+        matches!(self, Self::Client)
+    }
+}
+
 pub struct AgenticToolDefinition {
     pub name: &'static str,
     pub description: &'static str,
@@ -185,6 +203,8 @@ pub struct ListArguments {
     #[serde(default)]
     pub offset: usize,
     pub limit: Option<usize>,
+    #[serde(default, skip_serializing_if = "Caller::is_client")]
+    pub caller: Caller,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -205,6 +225,8 @@ pub struct RunArguments {
     /// read-only access, so the session decides by each tool's own kind.
     #[serde(default)]
     pub read_only: bool,
+    #[serde(default, skip_serializing_if = "Caller::is_client")]
+    pub caller: Caller,
 }
 
 impl RunArguments {

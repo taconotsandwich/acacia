@@ -5,6 +5,9 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[features]
+acacia-agent = []
+
 [dependencies]
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["authoring"] }
 acacia-core = { path = "../acacia-core", default-features = false }

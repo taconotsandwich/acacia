@@ -226,3 +226,27 @@ fn atomic_batches_admit_session_queries_and_undoable_routes_only() {
         assert_eq!(spec.scope, RouteScope::Session, "{}", spec.api);
     }
 }
+
+#[test]
+fn every_route_is_marked_for_agents_but_the_undo_scopes() {
+    crate::initialize_editor_registry();
+    let unmarked: Vec<&str> = route_specs().filter(|spec| !spec.agent).map(|spec| spec.api).collect();
+    assert_eq!(
+        unmarked,
+        [
+            api::EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE,
+            api::EDITOR_SESSION_UNDO_END_OPERATION_SCOPE,
+        ]
+    );
+}
+
+#[test]
+fn the_agent_mark_is_not_part_of_a_descriptor() {
+    crate::initialize_editor_registry();
+    for spec in route_specs() {
+        let EditorHostValue::Object(descriptor) = spec.descriptor() else {
+            panic!("{}: a route descriptor must be an object", spec.api);
+        };
+        assert!(!descriptor.contains_key("agent"), "{}", spec.api);
+    }
+}

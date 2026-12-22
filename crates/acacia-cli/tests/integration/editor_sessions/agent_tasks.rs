@@ -243,3 +243,33 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
     assert_eq!(node["name"], "Desk Guard");
     client.shutdown().await;
 }
+
+#[tokio::test]
+async fn an_agent_does_not_reach_a_route_the_command_line_does() {
+    let project = project_fixture();
+    let (_session, mut client) = open(project.path()).await;
+    let unmarked = api::EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE;
+
+    let listed = tool_outcome(&mut client, "list", json!({ "operation": unmarked })).await;
+    assert!(listed.is_err(), "{listed:?}");
+    let refused = tool_outcome(
+        &mut client,
+        "run",
+        json!({ "operation": unmarked, "args": { "label": "Scope" } }),
+    )
+    .await
+    .unwrap_err();
+    assert!(refused.contains("not_for_agents"), "{refused}");
+
+    let marked = tool_outcome(
+        &mut client,
+        "list",
+        json!({ "operation": api::EDITOR_SESSION_SNAPSHOT }),
+    )
+    .await;
+    assert_eq!(marked.unwrap()["tools"][0]["name"], api::EDITOR_SESSION_SNAPSHOT);
+
+    let cli = success(project.path(), &["editor", "headless", "list", unmarked, "--schema"]);
+    assert_eq!(cli["tools"][0]["name"], unmarked);
+    client.shutdown().await;
+}

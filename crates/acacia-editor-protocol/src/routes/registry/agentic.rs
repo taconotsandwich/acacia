@@ -5,6 +5,7 @@ route_group! {
         api: "list",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "List loaded editor operations and optional schemas.",
         arguments: [
             ("query", "string", false, "Search operation names and descriptions."),
@@ -25,6 +26,7 @@ route_group! {
         api: "run",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Submit one editor operation or an ordered batch for execution.",
         arguments: [
             ("operation", "string", false, "Loaded operation name."),
@@ -44,6 +46,7 @@ route_group! {
         api: "observe",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Observe an agentic job and stream editor events from a cursor.",
         arguments: [
             ("jobId", "string", false, "Session-qualified job identifier."),
@@ -61,6 +64,7 @@ route_group! {
         api: "agentic.session",
         kind: Query,
         scope: Session,
+        agent: false,
         description: "Return the editor host session registration identity.",
         arguments: [],
         result: "object SessionRegistration",
@@ -72,6 +76,7 @@ route_group! {
         api: "agentic.stop",
         kind: CommandValue,
         scope: Session,
+        agent: false,
         description: "Cancel running agentic jobs and stop a headless editor host.",
         arguments: [],
         result: "object { stopping: bool }",

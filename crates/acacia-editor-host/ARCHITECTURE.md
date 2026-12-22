@@ -71,18 +71,16 @@ Package: `acacia-editor`. Zone: tooling.
 1. In-process queries use `SnapshotQueryRouter` (no `EditorSession` path)
    and answer while busy. `SessionHandle::start_control` accepts only socket
    verbs (`list`, `run`, `observe`, `agentic.session`, `agentic.stop`).
-2. The session publishes its snapshot before a reply is sent, so a query issued
-   after a command's reply observes that command.
+2. A command's snapshot is published before its reply, so a later query sees it.
 3. The session thread owns every mutation and the final drop; with `run_frames`
    it also ticks surfaces and background work between messages and raises
    `revision` when something shown changes.
 4. Control connections run side by side, each answered in order, bounded in
    count and line length; a client that stops reading never pins shutdown.
-5. World Views register only when linked and `acacia-rendering` is on.
-   `EditorServices::headless` initializes views via `initialize_renderers`
-   (project root set before import mount), and offscreen open hands thumbnails
-   to `BackgroundWorkCoordinator` without reflecting open projects twice. No
-   lighting package, no light bake.
+5. World Views register only when linked and `acacia-rendering` is on. Headless,
+   `initialize_renderers` starts them (project root set before import mount) and
+   offscreen open hands thumbnails to `BackgroundWorkCoordinator`, reflecting no
+   open project twice. No lighting package, no light bake.
 6. The play child opens no devices, so the editor reads the devices a package
    names and forwards them only while Play runs.
 7. A Rust editor hook keeps a token, not the editor, calls it only on the
@@ -112,6 +110,8 @@ Package: `acacia-editor`. Zone: tooling.
     `WorldViewProjection::screen_point` places world points in 2D and 3D.
 15. Only an editor program finds the user's project list; a test's session keeps
     one in a folder of its own, or none.
+16. An agent caller lists and runs only the routes marked `agent`, and tools that
+    are no route. One unmarked step refuses its batch before any step runs.
 
 ## Dependencies
 
@@ -127,8 +127,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 - The manifest provides input settings and packed node reference decoding.
 - `test-support`: live package editor fixtures; `route-samples`: route fixtures;
-  `benchmarks`: session latency and shutdown; `profiler-tracy`,
-  `profiler-tracy-gpu`, `import-worker-fixtures`.
+  `benchmarks`: session latency and shutdown; `acacia-agent`: agent callers;
+  `profiler-tracy`, `profiler-tracy-gpu`, `import-worker-fixtures`.
 
 ## Testing
 

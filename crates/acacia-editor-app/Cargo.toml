@@ -540,6 +540,7 @@ editor-package-acacia-agent = [
     "acacia-editor-manifest/editor-package-acacia-agent",
     "acacia-import/acacia-agent",
     "acacia-editor-shaders/acacia-agent",
+    "acacia-editor-host/acacia-agent",
 ]
 
 [target.'cfg(target_os = "linux")'.dependencies]

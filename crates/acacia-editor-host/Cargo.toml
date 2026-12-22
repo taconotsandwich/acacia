@@ -15,6 +15,7 @@ profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render/profiler-tracy-gpu"]
 import-worker-fixtures = ["acacia-editor/import-worker-fixtures"]
 route-samples = []
+acacia-agent = ["acacia-editor-protocol/acacia-agent"]
 test-support = [
     "dep:acacia-editor-test-support",
     "acacia-editor-test-support/world-view",
