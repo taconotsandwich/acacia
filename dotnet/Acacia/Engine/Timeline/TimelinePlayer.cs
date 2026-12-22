@@ -3,7 +3,7 @@ using Acacia.Engine.CompilerServices;
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
-/// AcaciaScript that drives a <see cref="TimelineDefinition"/> on its owning entity. Holds all
+/// AcaciaScript that plays a <see cref="TimelineAsset"/> on its owning entity. Holds all
 /// per-entity playback state (current time, fired-marker set, fired-method-call set, entered-clip
 /// set, and one <see cref="ITrackBinder"/> per track) and invokes those binders through
 /// <see cref="TimelineSampler"/> each frame. Sole runtime entry point for timeline evaluation.
@@ -49,10 +49,10 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     private TimelineDefinition? _timeline;
 
     /// <summary>
-    /// The timeline asset this player drives. Assign with <see cref="SetTimeline"/> so the
-    /// required runtime binding set is supplied at the same time.
+    /// The timeline this player drives, as <see cref="SetTimeline(TimelineAsset, TimelineBindingSet)"/>
+    /// assigned it.
     /// </summary>
-    public TimelineDefinition? Timeline
+    internal TimelineDefinition? Timeline
     {
         get => _timeline;
         private set => _timeline = value;
@@ -73,9 +73,20 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// binder state. Binders start loading the assets their tracks reference here. The binders
     /// this call replaces exit their entered clips, the player releases every property it drives,
     /// and then the binders release their assets; the new timeline's clips at the playback head
-    /// enter on the next <see cref="Tick"/>.
+    /// enter on the next update.
     /// </summary>
-    public void SetTimeline(TimelineDefinition asset, TimelineBindingSet bindings)
+    /// <exception cref="ArgumentException"><paramref name="asset"/> holds no loaded timeline.</exception>
+    public void SetTimeline(TimelineAsset asset, TimelineBindingSet bindings)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        SetTimeline(
+            asset.Timeline
+                ?? throw new ArgumentException("The timeline asset holds no loaded timeline.", nameof(asset)),
+            bindings
+        );
+    }
+
+    internal void SetTimeline(TimelineDefinition asset, TimelineBindingSet bindings)
     {
         var failures = new CallbackFailures();
         AssignTimeline(asset, bindings, retainAuthoredSource: false, ref failures);
@@ -174,7 +185,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         set => _wrapMode = value;
     }
 
-    /// <summary>Global speed multiplier applied to every <see cref="Update"/>'s delta time.</summary>
+    /// <summary>Global speed multiplier applied to every <see cref="IUpdate.Update"/>'s delta time.</summary>
     public float Speed
     {
         get => _speed;
@@ -229,7 +240,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     // -----------------------------------------------------------------
 
     /// <summary>Implements <see cref="IUpdate"/>. Delegates to <see cref="TickLoggingFailures"/>.</summary>
-    public void Update()
+    void IUpdate.Update()
     {
         if (State == PlaybackState.Playing && Entity.Bits != 0 && !IsAlive)
         {
@@ -266,7 +277,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// blends from every player that updated this frame are applied exactly once. The first
     /// flush in a frame clears the queue; subsequent calls from other players are no-ops.
     /// </summary>
-    public void LateUpdate() => TimelineBlendCoordinator.Flush();
+    void ILateUpdate.LateUpdate() => TimelineBlendCoordinator.Flush();
 
     /// <summary>
     /// Advance playback by <paramref name="deltaTime"/> seconds. Exposed as an internal seam so

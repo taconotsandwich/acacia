@@ -5,7 +5,7 @@ namespace Acacia.Engine.Timeline;
 /// </summary>
 public sealed class TimelineControlClip : TimelineClip
 {
-    public TimelineControlClip(
+    internal TimelineControlClip(
         TimelineClipId id,
         float startTime,
         float duration,

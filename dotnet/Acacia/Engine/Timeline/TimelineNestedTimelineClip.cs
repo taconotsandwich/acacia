@@ -3,7 +3,7 @@ namespace Acacia.Engine.Timeline;
 /// <summary>Clip that drives a nested timeline through a time-control binding.</summary>
 public sealed class TimelineNestedTimelineClip : TimelineClip
 {
-    public TimelineNestedTimelineClip(
+    internal TimelineNestedTimelineClip(
         TimelineClipId id,
         float startTime,
         float duration,

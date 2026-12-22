@@ -220,7 +220,7 @@ public class AnimationCurveTests
         for (int frame = 0; frame < 12; frame++)
         {
             player.Tick(0.25f);
-            player.LateUpdate();
+            ((ILateUpdate)player).LateUpdate();
         }
 
         // One value per 0.25 s frame up to 3 s: off before the key at 1 s, on from that key

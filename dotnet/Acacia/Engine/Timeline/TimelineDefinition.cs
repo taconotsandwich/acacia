@@ -13,7 +13,7 @@ namespace Acacia.Engine.Timeline;
 /// immutable input.
 /// </para>
 /// </remarks>
-public sealed class TimelineDefinition
+internal sealed class TimelineDefinition
 {
     private readonly TimelineTrack[] _tracks;
     private readonly TimelineMarker[] _markers;

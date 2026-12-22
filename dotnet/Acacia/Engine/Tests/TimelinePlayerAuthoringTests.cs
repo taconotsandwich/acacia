@@ -8,7 +8,7 @@ namespace Acacia.Engine.Tests;
 /// <see cref="TimelinePlayer.PlayOnStart"/> live in the woven field storage the scene loader
 /// writes, and the binding assignments are the slot-keyed maps the scene stores. The detached
 /// script harness serves fixed fields only, so the tests pass the maps to
-/// <c>StartWithAssignments</c>, which <see cref="TimelinePlayer.Start"/> calls with the woven maps.
+/// <c>StartWithAssignments</c>, which <see cref="IStart.Start"/> calls with the woven maps.
 /// </summary>
 public sealed class TimelinePlayerAuthoringTests : IDisposable
 {
@@ -80,6 +80,26 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
     }
 
     [Fact]
+    public void APlayerAndItsBindingsTakeALoadedTimelineAsset()
+    {
+        AssetId id = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.EditorAuthored);
+        var asset = Assert.IsType<TimelineAsset>(DataBridge.GetCached(id));
+        var slot = new TimelineBindingId("Intro");
+        var bindings = new TimelineBindingSet().BindTimeline(slot, asset);
+        var player = TimelineTestPlayers.Create();
+
+        player.SetTimeline(asset, bindings);
+
+        Assert.Same(asset.Timeline, player.Timeline);
+        Assert.True(bindings.TryGetTimeline(slot, out TimelineDefinition bound));
+        Assert.Same(asset.Timeline, bound);
+        Assert.Throws<ArgumentException>(() => player.SetTimeline(new TimelineAsset(), bindings));
+        Assert.Throws<ArgumentException>(() => bindings.BindTimeline(slot, new TimelineAsset()));
+        Assert.Throws<ArgumentNullException>(() => player.SetTimeline((TimelineAsset)null!, bindings));
+        Assert.Throws<ArgumentNullException>(() => bindings.BindTimeline(slot, (TimelineAsset)null!));
+    }
+
+    [Fact]
     public void MissingRequiredAssignment_ReportsDiagnosticAndDoesNotPlay()
     {
         AssetId timelineId = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.FullSchema);
@@ -125,7 +145,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         TimelinePlayer player = CreateAuthoredPlayer(authoredId);
         player.SetTimeline(code, new TimelineBindingSet().BindEntity(new("Cube"), _cube.Entity));
 
-        player.Start();
+        ((IStart)player).Start();
 
         Assert.DoesNotContain(player.StartDiagnostics, IsError);
         Assert.Same(code, player.Timeline);
@@ -138,7 +158,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         TimelinePlayer player = TimelineTestPlayers.Create();
         player.PlayOnStart = true;
 
-        player.Start();
+        ((IStart)player).Start();
 
         Assert.Equal("TimelineMissing", Assert.Single(player.StartDiagnostics).Code);
         Assert.Single(_errors);

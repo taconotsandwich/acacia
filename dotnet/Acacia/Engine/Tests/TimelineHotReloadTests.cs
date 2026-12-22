@@ -26,7 +26,7 @@ public sealed class TimelineHotReloadTests : IDisposable
     public void Dispose()
     {
         foreach (var player in _players)
-            player.OnDestroy();
+            ((IOnDestroy)player).OnDestroy();
         PropertyTrackLamps.Placed.Remove(_first.Entity);
         PropertyTrackLamps.Placed.Remove(_second.Entity);
         TimelinePlayer.SetErrorSinkForTests(null);
@@ -179,7 +179,7 @@ public sealed class TimelineHotReloadTests : IDisposable
     private static void Frame(TimelinePlayer player, float delta)
     {
         player.Tick(delta);
-        player.LateUpdate();
+        ((ILateUpdate)player).LateUpdate();
     }
 
     private sealed class FailingExitBinder : ITrackBinder<float>

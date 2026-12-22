@@ -178,7 +178,7 @@ public class TimelinePlayerExtrapolationTests
 
         playerA.Tick(5f);
         playerB.Tick(5f);
-        playerA.LateUpdate();
+        ((ILateUpdate)playerA).LateUpdate();
 
         // Red at weight 0.7 and blue at 0.3 in linear light, as TimelineContinuousBlendTests
         // pins for two in-range clips.
@@ -228,7 +228,7 @@ public class TimelinePlayerExtrapolationTests
         var (seeked, seekedBinder) = Start<RecordingBinder<float>>(FloatId, FloatClip("ramp", 1f, mode, mode));
         seeked.Seek(time);
         seeked.Tick(0f);
-        seeked.LateUpdate();
+        ((ILateUpdate)seeked).LateUpdate();
 
         Assert.Equal(expected, playedBinder.LastApplied, Tol);
         Assert.Equal(expected, seekedBinder.LastApplied, Tol);
@@ -311,7 +311,7 @@ public class TimelinePlayerExtrapolationTests
         while (player.CurrentTime < time && player.State == PlaybackState.Playing)
         {
             player.Tick(Step);
-            player.LateUpdate();
+            ((ILateUpdate)player).LateUpdate();
         }
         Assert.Equal(time, player.CurrentTime);
     }

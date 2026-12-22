@@ -97,7 +97,7 @@ public class TimelineClipBuilderRegistryTests
         player.SetTimeline(asset, RootBindings());
         player.Play();
         player.Tick(0.5f);
-        player.LateUpdate();
+        ((ILateUpdate)player).LateUpdate();
 
         var sampled = Assert.Single(binder.Applies);
         Assert.Equal(2f, sampled.X, Tol);

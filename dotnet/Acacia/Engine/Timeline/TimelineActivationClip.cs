@@ -13,6 +13,6 @@ public sealed class TimelineActivationClip : TimelineClip
     public bool ActiveWhenInClip { get; set; } = true;
 
     /// <summary>Construct an activation clip with timing only.</summary>
-    public TimelineActivationClip(TimelineClipId id, float startTime, float duration)
+    internal TimelineActivationClip(TimelineClipId id, float startTime, float duration)
         : base(id, startTime, duration) { }
 }

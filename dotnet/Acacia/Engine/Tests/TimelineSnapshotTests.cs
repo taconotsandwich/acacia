@@ -104,7 +104,7 @@ public class TimelineSnapshotTests
         {
             actBinder.CurrentFrame = frame;
             player.Tick(dt);
-            player.LateUpdate();
+            ((ILateUpdate)player).LateUpdate();
         }
 
         // Pos track: each frame either falls inside one of the three clips (Apply fires once
@@ -186,7 +186,7 @@ public class TimelineSnapshotTests
         for (int frame = 0; frame < totalFrames; frame++)
         {
             player.Tick(dt);
-            player.LateUpdate();
+            ((ILateUpdate)player).LateUpdate();
         }
 
         // Sanity: exactly one Apply per frame on each binder (one pool per (entity, typeId)).

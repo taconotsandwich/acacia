@@ -114,7 +114,7 @@ public class TimelineLiveEngineTests
         for (int i = 0; i < 4; i++)
         {
             player.Tick(0.5f);
-            player.LateUpdate();
+            ((ILateUpdate)player).LateUpdate();
         }
 
         // Expected Applies at end-of-tick times t = 0.5, 1.0, 1.5: lerp 0..10 across [0, 2].
@@ -145,7 +145,7 @@ public class TimelineLiveEngineTests
         pB.Play();
         pA.Tick(0.5f);
         pB.Tick(0.5f);
-        pA.LateUpdate(); // first LateUpdate of the frame flushes; later ones are no-ops
+        ((ILateUpdate)pA).LateUpdate(); // first LateUpdate of the frame flushes; later ones are no-ops
 
         // Expected: (0 * 0.7 + 10 * 0.3) / 1.0 = 3.0, applied once through the binder of the
         // first player that posted to the shared (entity, property) slot.

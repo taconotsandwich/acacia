@@ -28,7 +28,7 @@ public sealed class TimelineCurveClip<T> : TimelineClip, ITimelineCurveClip
     public Curve<T> Curve { get; }
 
     /// <summary>Construct a curve clip with timing and the sampled curve payload.</summary>
-    public TimelineCurveClip(TimelineClipId id, float startTime, float duration, Curve<T> curve)
+    internal TimelineCurveClip(TimelineClipId id, float startTime, float duration, Curve<T> curve)
         : base(id, startTime, duration)
     {
         ArgumentNullException.ThrowIfNull(curve);

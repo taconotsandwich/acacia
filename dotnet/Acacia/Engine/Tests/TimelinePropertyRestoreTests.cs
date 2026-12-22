@@ -185,15 +185,15 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
 
         player.Tick(0.5f);
         player.Stop();
-        player.LateUpdate();
+        ((ILateUpdate)player).LateUpdate();
 
         Assert.Equal(3f, _intensity[Lamp]);
     }
 
     [Theory]
     [InlineData(nameof(TimelinePlayer.Stop))]
-    [InlineData(nameof(TimelinePlayer.OnDisable))]
-    [InlineData(nameof(TimelinePlayer.OnDestroy))]
+    [InlineData(nameof(IOnDisable.OnDisable))]
+    [InlineData(nameof(IOnDestroy.OnDestroy))]
     [InlineData(nameof(TimelinePlayer.SetTimeline))]
     public void ReleasingEveryProperty_RestoresWithoutALaterFlush(string release)
     {
@@ -205,11 +205,11 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
             case nameof(TimelinePlayer.Stop):
                 player.Stop();
                 break;
-            case nameof(TimelinePlayer.OnDisable):
-                player.OnDisable();
+            case nameof(IOnDisable.OnDisable):
+                ((IOnDisable)player).OnDisable();
                 break;
-            case nameof(TimelinePlayer.OnDestroy):
-                player.OnDestroy();
+            case nameof(IOnDestroy.OnDestroy):
+                ((IOnDestroy)player).OnDestroy();
                 break;
             default:
                 player.SetTimeline(Asset(4f), RootBindings(Lamp));
@@ -229,7 +229,7 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
         first.Tick(0.5f);
         first.Stop();
         second.Tick(0.5f);
-        second.LateUpdate();
+        ((ILateUpdate)second).LateUpdate();
         Assert.Equal(20f, _intensity[Lamp]);
         second.Stop();
 
@@ -310,7 +310,7 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
     {
         foreach (var player in players)
             player.Tick(delta);
-        players[0].LateUpdate();
+        ((ILateUpdate)players[0]).LateUpdate();
     }
 
     private sealed class WriteOnlyBinder(Dictionary<Entity, float> store) : ITrackBinder<float>

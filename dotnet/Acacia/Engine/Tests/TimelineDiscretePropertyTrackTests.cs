@@ -58,7 +58,7 @@ public sealed class TimelineDiscretePropertyTrackTests : IDisposable
         foreach (var (delta, time) in new[] { (0.5f, 0.5f), (0.5f, 1f), (0.25f, 1.25f), (0.25f, 1.5f), (0.25f, 1.75f) })
         {
             player.Tick(delta);
-            player.LateUpdate();
+            ((ILateUpdate)player).LateUpdate();
             AssertLampAt(time, lamp);
         }
     }
@@ -69,7 +69,7 @@ public sealed class TimelineDiscretePropertyTrackTests : IDisposable
         PropertyTrackLamp first = PlaceLamp();
         TimelinePlayer player = Play(LoadDiscreteTracks());
         player.Tick(0.5f);
-        player.LateUpdate();
+        ((ILateUpdate)player).LateUpdate();
         AssertLampAt(0.5f, first);
 
         TimelineBlendCoordinator.ResetForPlayExit();
@@ -79,7 +79,7 @@ public sealed class TimelineDiscretePropertyTrackTests : IDisposable
         PropertyTrackLamp second = PlaceLamp();
         player = Play(LoadDiscreteTracks());
         player.Tick(1.5f);
-        player.LateUpdate();
+        ((ILateUpdate)player).LateUpdate();
         AssertLampAt(1.5f, second);
     }
 

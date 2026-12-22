@@ -22,7 +22,18 @@ public sealed class TimelineBindingSet
     public bool TryGetEntity(TimelineBindingId id, out Entity entity) => _entities.TryGetValue(id, out entity);
 
     /// <summary>Bind a timeline asset slot and return this set for fluent construction.</summary>
-    public TimelineBindingSet BindTimeline(TimelineBindingId id, TimelineDefinition timeline)
+    /// <exception cref="ArgumentException"><paramref name="timeline"/> holds no loaded timeline.</exception>
+    public TimelineBindingSet BindTimeline(TimelineBindingId id, TimelineAsset timeline)
+    {
+        ArgumentNullException.ThrowIfNull(timeline);
+        return BindTimeline(
+            id,
+            timeline.Timeline
+                ?? throw new ArgumentException("The timeline asset holds no loaded timeline.", nameof(timeline))
+        );
+    }
+
+    internal TimelineBindingSet BindTimeline(TimelineBindingId id, TimelineDefinition timeline)
     {
         ArgumentNullException.ThrowIfNull(timeline);
         _timelines[id] = timeline;
@@ -31,7 +42,7 @@ public sealed class TimelineBindingSet
     }
 
     /// <summary>Try to read a timeline asset binding by authored binding slot id.</summary>
-    public bool TryGetTimeline(TimelineBindingId id, out TimelineDefinition timeline) =>
+    internal bool TryGetTimeline(TimelineBindingId id, out TimelineDefinition timeline) =>
         _timelines.TryGetValue(id, out timeline!);
 
     /// <summary>True when a timeline asset has been assigned for the authored binding slot id.</summary>

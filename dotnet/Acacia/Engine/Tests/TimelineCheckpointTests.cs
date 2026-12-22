@@ -138,7 +138,7 @@ public sealed class TimelineCheckpointTests : IDisposable
         _values.Remove(Target);
         Assert.Throws<InvalidOperationException>(() => checkpoint.Restore());
         _values[Target] = 7;
-        player.OnDestroy();
+        ((IOnDestroy)player).OnDestroy();
         Assert.Throws<InvalidOperationException>(() => checkpoint.Restore());
     }
 

@@ -3,7 +3,12 @@ namespace Acacia.Engine.Timeline;
 /// <summary>General playable clip. The playable object is resolved by binding id.</summary>
 public sealed class TimelinePlayableClip : TimelineClip
 {
-    public TimelinePlayableClip(TimelineClipId id, float startTime, float duration, TimelineBindingId playableBindingId)
+    internal TimelinePlayableClip(
+        TimelineClipId id,
+        float startTime,
+        float duration,
+        TimelineBindingId playableBindingId
+    )
         : base(id, startTime, duration)
     {
         PlayableBindingId = playableBindingId;
