@@ -9,6 +9,7 @@ use crate::WaveSpectrum;
 /// What body of water a [`WaterSurface`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum WaterKind {
     /// Open water that covers the whole horizontal plane.
     #[default]

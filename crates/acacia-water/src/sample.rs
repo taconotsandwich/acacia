@@ -21,6 +21,7 @@ const BOUND_DEVIATIONS: f32 = 3.0;
 
 /// The surface over one point.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct WaterSample {
     /// World height of the surface, m.
     pub height: f32,
