@@ -1,5 +1,4 @@
 use std::cell::{Cell, RefCell};
-use std::fmt;
 
 use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoShape};
 use acacia_script_host::{
@@ -11,24 +10,15 @@ use serde_json::Value;
 pub use acacia_script_host::editor::GizmoTarget;
 
 /// Why an [`EditorGizmos`] draw call was rejected.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum GizmoDrawError {
+    #[error("Gizmo geometry and colors must be finite")]
     NonFiniteValue,
+    #[error("A gizmo {field} must not be zero")]
     ZeroVector { field: &'static str },
+    #[error("EditorGizmos draws only inside a #[draw_gizmo] method.")]
     OutsideDrawCallback,
 }
-
-impl fmt::Display for GizmoDrawError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NonFiniteValue => f.write_str("Gizmo geometry and colors must be finite"),
-            Self::ZeroVector { field } => write!(f, "A gizmo {field} must not be zero"),
-            Self::OutsideDrawCallback => f.write_str("EditorGizmos draws only inside a #[draw_gizmo] method."),
-        }
-    }
-}
-
-impl std::error::Error for GizmoDrawError {}
 
 thread_local! {
     static DRAWING: Cell<*const RefCell<Vec<GizmoShape>>> = const { Cell::new(std::ptr::null()) };
@@ -354,71 +344,32 @@ impl Drop for DrawScope {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 enum GizmoFieldsError {
+    #[error("Gizmo fields must be an authored table")]
     NotTable,
+    #[error("Invalid authored number")]
     InvalidNumber,
+    #[error("Authored integer is out of range")]
     IntegerOutOfRange,
+    #[error("Null is not an authored script field value")]
     NullValue,
-    Encode(acacia_binary::BinaryError),
-    Parse(AuthoredFieldError),
+    #[error("{0}")]
+    Encode(#[source] acacia_binary::BinaryError),
+    #[error("{0}")]
+    Parse(#[source] AuthoredFieldError),
 }
 
-impl fmt::Display for GizmoFieldsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotTable => f.write_str("Gizmo fields must be an authored table"),
-            Self::InvalidNumber => f.write_str("Invalid authored number"),
-            Self::IntegerOutOfRange => f.write_str("Authored integer is out of range"),
-            Self::NullValue => f.write_str("Null is not an authored script field value"),
-            Self::Encode(error) => fmt::Display::fmt(error, f),
-            Self::Parse(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl std::error::Error for GizmoFieldsError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Encode(error) => Some(error),
-            Self::Parse(error) => Some(error),
-            Self::NotTable | Self::InvalidNumber | Self::IntegerOutOfRange | Self::NullValue => None,
-        }
-    }
-}
-
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 enum GizmoCollectError {
+    #[error("The gizmo drawer is not declared in this editor image")]
     NotDeclared,
+    #[error("The gizmo drawer has no executable callback")]
     MissingCallback,
-    Fields(GizmoFieldsError),
+    #[error("{0}")]
+    Fields(#[from] GizmoFieldsError),
+    #[error("{0}")]
     CallbackPanicked(String),
-}
-
-impl fmt::Display for GizmoCollectError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotDeclared => f.write_str("The gizmo drawer is not declared in this editor image"),
-            Self::MissingCallback => f.write_str("The gizmo drawer has no executable callback"),
-            Self::Fields(error) => fmt::Display::fmt(error, f),
-            Self::CallbackPanicked(panic) => f.write_str(panic),
-        }
-    }
-}
-
-impl std::error::Error for GizmoCollectError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Fields(error) => Some(error),
-            Self::NotDeclared | Self::MissingCallback | Self::CallbackPanicked(_) => None,
-        }
-    }
-}
-
-impl From<GizmoFieldsError> for GizmoCollectError {
-    fn from(error: GizmoFieldsError) -> Self {
-        Self::Fields(error)
-    }
 }
 
 fn collect(draw: impl FnOnce() -> Result<(), GizmoCollectError>) -> Result<Vec<GizmoShape>, GizmoCollectError> {

@@ -223,16 +223,9 @@ fn a_handler_that_fails_does_not_take_the_rest_of_its_batch_with_it() {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("author action error {0}")]
 struct AuthorActionError(u32);
-
-impl std::fmt::Display for AuthorActionError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "author action error {}", self.0)
-    }
-}
-
-impl std::error::Error for AuthorActionError {}
 
 #[test]
 fn dispatch_preserves_author_error_and_gui_error_typed() {

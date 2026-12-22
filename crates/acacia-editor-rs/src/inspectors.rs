@@ -5,7 +5,7 @@ use crate::{
 use acacia_core::Aabb3D;
 use acacia_ui_api::UIEvent;
 use serde_json::{Value, json};
-use std::{cell::Cell, fmt, rc::Rc};
+use std::{cell::Cell, rc::Rc};
 
 mod gui;
 mod property_value;
@@ -21,32 +21,16 @@ pub(crate) use registry::Inspectors;
 pub use target::{InspectorTarget, InspectorTargetError, InspectorValue, InspectorWriteValue, ValidationResult};
 
 /// Why reading or writing an inspector field through [`FieldHandle`] failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum InspectorFieldError {
+    #[error("The drawn attribute has no argument '{name}'")]
     MissingAttributeArgument { name: String },
-    DecodeArgument(Box<dyn std::error::Error + Send + Sync>),
-    EditorContext(EditorContextError),
-    DecodeValue(Box<dyn std::error::Error + Send + Sync>),
-}
-
-impl fmt::Display for InspectorFieldError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::MissingAttributeArgument { name } => write!(f, "The drawn attribute has no argument '{name}'"),
-            Self::DecodeArgument(error) | Self::DecodeValue(error) => fmt::Display::fmt(error, f),
-            Self::EditorContext(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl std::error::Error for InspectorFieldError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::DecodeArgument(error) | Self::DecodeValue(error) => Some(error.as_ref()),
-            Self::EditorContext(error) => Some(error),
-            Self::MissingAttributeArgument { .. } => None,
-        }
-    }
+    #[error("{0}")]
+    DecodeArgument(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    EditorContext(#[from] EditorContextError),
+    #[error("{0}")]
+    DecodeValue(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl InspectorFieldError {
@@ -56,12 +40,6 @@ impl InspectorFieldError {
 
     fn from_decode_value(error: serde_json::Error) -> Self {
         Self::DecodeValue(Box::new(error))
-    }
-}
-
-impl From<EditorContextError> for InspectorFieldError {
-    fn from(error: EditorContextError) -> Self {
-        Self::EditorContext(error)
     }
 }
 

@@ -1,37 +1,18 @@
-use std::fmt;
-
 use acacia_core::AssetId;
 use acacia_editor_protocol::assets::{AssetChangeEvent, AssetChangeKind, AssetChanges};
 use serde::Deserialize;
 
 /// Why running a Rust [`AssetPostprocessor`] callback failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum AssetPostprocessorError {
-    DecodeChanges(serde_json::Error),
+    #[error("{0}")]
+    DecodeChanges(#[source] serde_json::Error),
+    #[error("Unknown asset change kind '{kind}'")]
     UnknownChangeKind { kind: String },
+    #[error("A moved asset must include its previous path")]
     MissingPreviousPath,
-    Postprocessor(Box<dyn std::error::Error + Send + Sync>),
-}
-
-impl fmt::Display for AssetPostprocessorError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::DecodeChanges(error) => fmt::Display::fmt(error, f),
-            Self::UnknownChangeKind { kind } => write!(f, "Unknown asset change kind '{kind}'"),
-            Self::MissingPreviousPath => f.write_str("A moved asset must include its previous path"),
-            Self::Postprocessor(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl std::error::Error for AssetPostprocessorError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::DecodeChanges(error) => Some(error),
-            Self::Postprocessor(error) => Some(error.as_ref()),
-            Self::UnknownChangeKind { .. } | Self::MissingPreviousPath => None,
-        }
-    }
+    #[error("{0}")]
+    Postprocessor(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 pub trait AssetPostprocessor {

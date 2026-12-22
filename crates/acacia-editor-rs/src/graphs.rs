@@ -1,7 +1,5 @@
 //! Editor Graph session API backed by the host's multi-session routes.
 
-use std::fmt;
-
 use acacia_core::AssetId;
 use acacia_graph::{
     EdgeId, GraphContextAction, GraphContextTarget, GraphDiagnostic, GraphDocument, GraphElementId, GraphId,
@@ -44,51 +42,24 @@ const ROUTE_SEARCH_ENTRIES: &str = "Acacia.Editor.Session.Graph.SearchEntries";
 const ROUTE_NODE_PREVIEWS: &str = "Acacia.Editor.Session.Graph.NodePreviews";
 
 /// Why a [`GraphEditor`] or [`GraphSessionHandle`] operation failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum GraphEditorError {
-    EditorContext(EditorContextError),
+    #[error("{0}")]
+    EditorContext(#[from] EditorContextError),
+    #[error("Graph route response is missing field '{field}'")]
     MissingField { field: &'static str },
+    #[error("Graph route response has an unexpected value for '{field}'")]
     UnexpectedValue { field: &'static str },
-    DecodeResponse(Box<dyn std::error::Error + Send + Sync>),
-    EncodeRequest(Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    DecodeResponse(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    EncodeRequest(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("Invalid graph session id '{0}'")]
     InvalidSessionId(String),
+    #[error("Invalid graph asset id '{0}'")]
     InvalidAssetId(String),
+    #[error("Invalid graph element id '{0}'")]
     InvalidElementId(String),
-}
-
-impl fmt::Display for GraphEditorError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EditorContext(error) => fmt::Display::fmt(error, f),
-            Self::MissingField { field } => write!(f, "Graph route response is missing field '{field}'"),
-            Self::UnexpectedValue { field } => write!(f, "Graph route response has an unexpected value for '{field}'"),
-            Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
-            Self::EncodeRequest(error) => fmt::Display::fmt(error, f),
-            Self::InvalidSessionId(value) => write!(f, "Invalid graph session id '{value}'"),
-            Self::InvalidAssetId(value) => write!(f, "Invalid graph asset id '{value}'"),
-            Self::InvalidElementId(value) => write!(f, "Invalid graph element id '{value}'"),
-        }
-    }
-}
-
-impl std::error::Error for GraphEditorError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorContext(error) => Some(error),
-            Self::DecodeResponse(error) | Self::EncodeRequest(error) => Some(error.as_ref()),
-            Self::MissingField { .. }
-            | Self::UnexpectedValue { .. }
-            | Self::InvalidSessionId(_)
-            | Self::InvalidAssetId(_)
-            | Self::InvalidElementId(_) => None,
-        }
-    }
-}
-
-impl From<EditorContextError> for GraphEditorError {
-    fn from(error: EditorContextError) -> Self {
-        Self::EditorContext(error)
-    }
 }
 
 /// Transient viewport pan, zoom, and selection state for one graph session.

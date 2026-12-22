@@ -273,41 +273,12 @@ impl Windows {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 enum RestoreWindowError {
+    #[error("Duplicate restored window id")]
     DuplicateId,
-    Session(EditorSessionError),
-    Window(EditorWindowError),
-}
-
-impl fmt::Display for RestoreWindowError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::DuplicateId => f.write_str("Duplicate restored window id"),
-            Self::Session(error) => fmt::Display::fmt(error, f),
-            Self::Window(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl std::error::Error for RestoreWindowError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::DuplicateId => None,
-            Self::Session(error) => Some(error),
-            Self::Window(error) => Some(error),
-        }
-    }
-}
-
-impl From<EditorSessionError> for RestoreWindowError {
-    fn from(error: EditorSessionError) -> Self {
-        Self::Session(error)
-    }
-}
-
-impl From<EditorWindowError> for RestoreWindowError {
-    fn from(error: EditorWindowError) -> Self {
-        Self::Window(error)
-    }
+    #[error("{0}")]
+    Session(#[from] EditorSessionError),
+    #[error("{0}")]
+    Window(#[from] EditorWindowError),
 }

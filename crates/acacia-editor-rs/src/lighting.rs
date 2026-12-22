@@ -1,38 +1,14 @@
-use std::fmt;
-
 use crate::{EditorContext, EditorContextError};
 use acacia_editor_protocol::routes::api;
 use serde_json::json;
 
 /// Why an [`EditorLighting`] bake or cancel request failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EditorLightingError {
-    EditorContext(EditorContextError),
+    #[error("{0}")]
+    EditorContext(#[from] EditorContextError),
+    #[error("Lighting bake did not return a job id.")]
     MissingJobId,
-}
-
-impl fmt::Display for EditorLightingError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EditorContext(error) => fmt::Display::fmt(error, f),
-            Self::MissingJobId => f.write_str("Lighting bake did not return a job id."),
-        }
-    }
-}
-
-impl std::error::Error for EditorLightingError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorContext(error) => Some(error),
-            Self::MissingJobId => None,
-        }
-    }
-}
-
-impl From<EditorContextError> for EditorLightingError {
-    fn from(error: EditorContextError) -> Self {
-        Self::EditorContext(error)
-    }
 }
 
 pub struct EditorLighting;

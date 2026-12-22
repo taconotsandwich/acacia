@@ -1,39 +1,13 @@
-use std::fmt;
-
 use super::*;
 use crate::EditorGuiError;
 
 /// Why an [`InspectorGui`] operation failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum InspectorGuiError {
-    EditorGui(EditorGuiError),
+    #[error("{0}")]
+    EditorGui(#[from] EditorGuiError),
+    #[error("The default fields were already added to this inspector GUI")]
     DefaultFieldsAlreadyAdded,
-}
-
-impl fmt::Display for InspectorGuiError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EditorGui(error) => fmt::Display::fmt(error, f),
-            Self::DefaultFieldsAlreadyAdded => {
-                f.write_str("The default fields were already added to this inspector GUI")
-            }
-        }
-    }
-}
-
-impl std::error::Error for InspectorGuiError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorGui(error) => Some(error),
-            Self::DefaultFieldsAlreadyAdded => None,
-        }
-    }
-}
-
-impl From<EditorGuiError> for InspectorGuiError {
-    fn from(error: EditorGuiError) -> Self {
-        Self::EditorGui(error)
-    }
 }
 
 pub struct InspectorGui<T: ComponentEditor> {

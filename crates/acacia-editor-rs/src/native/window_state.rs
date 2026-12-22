@@ -1,35 +1,17 @@
-use std::fmt;
 use std::time::Duration;
 
 use acacia_binary::BinaryError;
 use serde::{Deserialize, Serialize};
 
 /// Why saved Rust editor window state failed to decode or validate.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum SavedWindowError {
-    DecodeState(serde_json::Error),
-    InvalidFields(BinaryError),
+    #[error("Invalid saved Rust window state: {0}")]
+    DecodeState(#[source] serde_json::Error),
+    #[error("Invalid saved Rust window fields: {0}")]
+    InvalidFields(#[source] BinaryError),
+    #[error("Invalid saved Rust window properties")]
     InvalidProperties,
-}
-
-impl fmt::Display for SavedWindowError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::DecodeState(error) => write!(f, "Invalid saved Rust window state: {error}"),
-            Self::InvalidFields(error) => write!(f, "Invalid saved Rust window fields: {error}"),
-            Self::InvalidProperties => f.write_str("Invalid saved Rust window properties"),
-        }
-    }
-}
-
-impl std::error::Error for SavedWindowError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::DecodeState(error) => Some(error),
-            Self::InvalidFields(error) => Some(error),
-            Self::InvalidProperties => None,
-        }
-    }
 }
 
 /// The field bytes and window properties shared by reload and restart storage.

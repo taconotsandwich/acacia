@@ -1,5 +1,3 @@
-use std::fmt;
-
 use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 use serde_json::{Value, json};
 
@@ -10,38 +8,20 @@ pub trait InspectorValue: crate::engine::InspectorValueSeal + Sized {}
 pub trait InspectorWriteValue: crate::engine::InspectorWriteValueSeal {}
 
 /// Why reading or editing a component field through [`InspectorTarget`] failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum InspectorTargetError {
+    #[error("Component values must be an object")]
     ComponentValuesNotObject,
+    #[error("Invalid property path '{path}'")]
     InvalidPath { path: String },
+    #[error("The component has no serialized field '{field}'")]
     MissingField { field: String },
-    DecodeField(Box<dyn std::error::Error + Send + Sync>),
-    EncodeField(Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    DecodeField(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    EncodeField(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("Inspector targets set scalar, enum and vector values")]
     UnsupportedValueType,
-}
-
-impl fmt::Display for InspectorTargetError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ComponentValuesNotObject => f.write_str("Component values must be an object"),
-            Self::InvalidPath { path } => write!(f, "Invalid property path '{path}'"),
-            Self::MissingField { field } => write!(f, "The component has no serialized field '{field}'"),
-            Self::DecodeField(error) | Self::EncodeField(error) => fmt::Display::fmt(error, f),
-            Self::UnsupportedValueType => f.write_str("Inspector targets set scalar, enum and vector values"),
-        }
-    }
-}
-
-impl std::error::Error for InspectorTargetError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::DecodeField(error) | Self::EncodeField(error) => Some(error.as_ref()),
-            Self::ComponentValuesNotObject
-            | Self::InvalidPath { .. }
-            | Self::MissingField { .. }
-            | Self::UnsupportedValueType => None,
-        }
-    }
 }
 
 impl InspectorTargetError {

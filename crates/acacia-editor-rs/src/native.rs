@@ -1,5 +1,3 @@
-use std::fmt;
-
 use acacia_editor_protocol::callback::{ExchangeError, exchange_bytes};
 use serde_json::Value;
 
@@ -9,26 +7,15 @@ pub use dom_op::{EditorDomOp, EditorDrawItem};
 pub use window_state::{SavedWindow, SavedWindowError};
 
 /// Why a two-phase native byte exchange across the editor image ABI failed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum EditorExchangeError {
+    #[error("Editor request is too large")]
     RequestTooLarge,
+    #[error("Editor callback returned an invalid response size ({0})")]
     InvalidResponseSize(i32),
+    #[error("Editor callback response changed during copy ({0})")]
     ResponseChangedDuringCopy(i32),
 }
-
-impl fmt::Display for EditorExchangeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::RequestTooLarge => f.write_str("Editor request is too large"),
-            Self::InvalidResponseSize(size) => write!(f, "Editor callback returned an invalid response size ({size})"),
-            Self::ResponseChangedDuringCopy(size) => {
-                write!(f, "Editor callback response changed during copy ({size})")
-            }
-        }
-    }
-}
-
-impl std::error::Error for EditorExchangeError {}
 
 impl From<ExchangeError> for EditorExchangeError {
     fn from(error: ExchangeError) -> Self {

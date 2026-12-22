@@ -60,8 +60,9 @@ impl Entry {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 struct InspectorOpenError {
+    #[source]
     primary: EditorSessionError,
     cleanup: Vec<String>,
 }
@@ -73,12 +74,6 @@ impl std::fmt::Display for InspectorOpenError {
             write!(f, "\n{failure}")?;
         }
         Ok(())
-    }
-}
-
-impl std::error::Error for InspectorOpenError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(&self.primary)
     }
 }
 

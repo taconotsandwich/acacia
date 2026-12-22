@@ -120,32 +120,14 @@ pub use host::{EditorHostCallback, EditorImageError, LoadedEditorImage};
 
 /// Why collecting an editor image's static declarations failed.
 #[cfg(feature = "plugin")]
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EditorDeclarationsError {
+    #[error("An editor image cannot contain game script callbacks")]
     ContainsGameScriptCallbacks,
+    #[error("{0}")]
     MultiEditCallbackPanicked(String),
-    Encode(serde_json::Error),
-}
-
-#[cfg(feature = "plugin")]
-impl std::fmt::Display for EditorDeclarationsError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ContainsGameScriptCallbacks => f.write_str("An editor image cannot contain game script callbacks"),
-            Self::MultiEditCallbackPanicked(panic) => f.write_str(panic),
-            Self::Encode(error) => std::fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-#[cfg(feature = "plugin")]
-impl std::error::Error for EditorDeclarationsError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Encode(error) => Some(error),
-            Self::ContainsGameScriptCallbacks | Self::MultiEditCallbackPanicked(_) => None,
-        }
-    }
+    #[error("{0}")]
+    Encode(#[source] serde_json::Error),
 }
 
 #[cfg(feature = "plugin")]

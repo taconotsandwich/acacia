@@ -1,6 +1,5 @@
 use std::{
     cell::{Cell, RefCell},
-    fmt,
     rc::Rc,
 };
 
@@ -8,78 +7,43 @@ use acacia_editor_protocol::events::EditorEventKind;
 use serde_json::Value;
 
 /// Why subscribing to editor events failed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum EditorEventError {
+    #[error("The Rust editor session has unloaded")]
     SessionUnloaded,
+    #[error("Too many editor event subscriptions")]
     SubscriptionLimitReached,
 }
 
-impl fmt::Display for EditorEventError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::SessionUnloaded => f.write_str("The Rust editor session has unloaded"),
-            Self::SubscriptionLimitReached => f.write_str("Too many editor event subscriptions"),
-        }
-    }
-}
-
-impl std::error::Error for EditorEventError {}
-
 /// Why accessing the active [`EditorContext`] or invoking an editor route failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EditorContextError {
+    #[error("The editor context is unavailable on this thread")]
     UnavailableOnThread,
+    #[error("The editor context is unavailable outside its callback")]
     OutsideCallback,
-    Events(EditorEventError),
+    #[error("{0}")]
+    Events(#[from] EditorEventError),
+    #[error("{0}")]
     HostRejected(String),
-    DecodeSnapSettings(Box<dyn std::error::Error + Send + Sync>),
+    #[error("Invalid snap settings: {0}")]
+    DecodeSnapSettings(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("Missing command id")]
     MissingCommandId,
+    #[error("Missing command query")]
     MissingCommandQuery,
+    #[error("Missing window id")]
     MissingWindowId,
+    #[error("No executable Rust command handler for '{id}'")]
     CommandNotExecutable { id: String },
+    #[error("Rust command '{id}' failed: {detail}")]
     CommandCallback { id: String, detail: String },
-    EncodeResponse(Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    EncodeResponse(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("The Rust window session is unavailable")]
     WindowSessionUnavailable,
+    #[error("The Rust editor window has retired")]
     WindowRetired,
-}
-
-impl fmt::Display for EditorContextError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnavailableOnThread => f.write_str("The editor context is unavailable on this thread"),
-            Self::OutsideCallback => f.write_str("The editor context is unavailable outside its callback"),
-            Self::Events(error) => fmt::Display::fmt(error, f),
-            Self::HostRejected(message) => f.write_str(message),
-            Self::DecodeSnapSettings(error) => write!(f, "Invalid snap settings: {error}"),
-            Self::MissingCommandId => f.write_str("Missing command id"),
-            Self::MissingCommandQuery => f.write_str("Missing command query"),
-            Self::MissingWindowId => f.write_str("Missing window id"),
-            Self::CommandNotExecutable { id } => write!(f, "No executable Rust command handler for '{id}'"),
-            Self::CommandCallback { id, detail } => write!(f, "Rust command '{id}' failed: {detail}"),
-            Self::EncodeResponse(error) => fmt::Display::fmt(error, f),
-            Self::WindowSessionUnavailable => f.write_str("The Rust window session is unavailable"),
-            Self::WindowRetired => f.write_str("The Rust editor window has retired"),
-        }
-    }
-}
-
-impl std::error::Error for EditorContextError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Events(error) => Some(error),
-            Self::DecodeSnapSettings(error) | Self::EncodeResponse(error) => Some(error.as_ref()),
-            Self::UnavailableOnThread
-            | Self::OutsideCallback
-            | Self::HostRejected(_)
-            | Self::MissingCommandId
-            | Self::MissingCommandQuery
-            | Self::MissingWindowId
-            | Self::CommandNotExecutable { .. }
-            | Self::CommandCallback { .. }
-            | Self::WindowSessionUnavailable
-            | Self::WindowRetired => None,
-        }
-    }
 }
 
 impl EditorContextError {
@@ -90,12 +54,6 @@ impl EditorContextError {
     #[cfg(feature = "plugin")]
     pub(crate) fn from_encode_response(error: serde_json::Error) -> Self {
         Self::EncodeResponse(Box::new(error))
-    }
-}
-
-impl From<EditorEventError> for EditorContextError {
-    fn from(error: EditorEventError) -> Self {
-        Self::Events(error)
     }
 }
 

@@ -1,36 +1,19 @@
 //! Editor window state: the fields a window names, stored as one value tree and read
 //! Strict, the way a C# window stores its serialized fields.
 
-use std::fmt;
-
 use acacia_tree::{LoadMode, Table, TreeError, TreeReader, TreeWriter};
 
 use crate::EditorWindow;
 
 /// Why capturing or restoring a Rust editor window's serialized fields failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum WindowStateError {
-    Tree(TreeError),
-    CaptureBeforeRestore(Box<dyn std::error::Error + Send + Sync>),
-    Rollback(TreeError),
-}
-
-impl fmt::Display for WindowStateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Tree(error) | Self::Rollback(error) => fmt::Display::fmt(error, f),
-            Self::CaptureBeforeRestore(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl std::error::Error for WindowStateError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Tree(error) | Self::Rollback(error) => Some(error),
-            Self::CaptureBeforeRestore(error) => Some(error.as_ref()),
-        }
-    }
+    #[error("{0}")]
+    Tree(#[source] TreeError),
+    #[error("{0}")]
+    CaptureBeforeRestore(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    Rollback(#[source] TreeError),
 }
 
 /// The `AVAL` bytes of the window fields `write` adds.
