@@ -99,7 +99,7 @@ and only then unloads the old image.
 - `acacia-ffi-abi` for the shared export guard and checked UTF-8 reads;
   `acacia-fs` (`watch`) for `hot-reload`; `acacia-asset` (`authoring`) and
   `acacia-import-protocol` for `native-importer`. Third-party:
-  `libloading`, `linkme`, `object`, `spin`.
+  `libloading`, `linkme`, `object`, `spin`, `thiserror`.
 - Dependents: `acacia-app`, `acacia-runtime`, `acacia-script-host`,
   `acacia-editor-rs`, `acacia-script-cs`, `acacia-import`,
   `acacia-project`, `acacia-editor-host`, `acacia-editor`,

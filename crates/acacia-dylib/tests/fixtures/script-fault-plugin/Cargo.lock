@@ -81,6 +81,7 @@ dependencies = [
  "acacia-ffi-abi",
  "linkme",
  "spin",
+ "thiserror",
 ]
 
 [[package]]
