@@ -46,7 +46,8 @@ pub use buffer_store::BufferStore;
 pub use compute_buffer::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType};
 #[cfg(feature = "compute")]
 pub use compute_shader::dispatch::{
-    ComputeDispatchContext, ComputeDispatchQueue, PendingDispatch, execute_compute_dispatches,
+    ComputeDispatchContext, ComputeDispatchQueue, ComputeDispatchSize, INDIRECT_DISPATCH_ARGS_SIZE, PendingDispatch,
+    check_indirect_arguments, execute_compute_dispatches,
 };
 #[cfg(feature = "compute")]
 pub use compute_shader::{

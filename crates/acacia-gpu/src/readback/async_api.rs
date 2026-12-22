@@ -1,6 +1,6 @@
 //! Script-facing asynchronous GPU readback API.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use crate::device::GpuDevice;
 use crate::render_texture::RenderTexture;
@@ -29,66 +29,72 @@ impl AsyncGpuReadback {
         let copy = TextureCopy::submit_with_bpp(gpu, texture, source.width, source.height, bytes_per_pixel).ok()?;
         let entry = ReadbackEntry::from_texture_copy(gpu, copy, false);
         Some(GpuReadbackRequest {
-            gpu: Some(gpu.clone()),
-            entry: Mutex::new(Some(entry)),
+            gpu: gpu.clone(),
+            entry: Mutex::new(entry),
         })
     }
 }
 
-/// Handle to an in-flight asynchronous GPU readback request.
+/// Handle to an in-flight asynchronous GPU readback request. Dropping it
+/// frees the request and its data.
 pub struct GpuReadbackRequest {
-    gpu: Option<GpuDevice>,
-    entry: Mutex<Option<ReadbackEntry>>,
+    gpu: GpuDevice,
+    entry: Mutex<ReadbackEntry>,
 }
 
 impl GpuReadbackRequest {
     /// Poll the underlying GPU device and worker thread, returning `true` once
     /// the readback has completed with pixel data available.
     pub fn done(&self) -> bool {
-        self.poll_status() == Some(ReadbackStatus::Done)
+        self.poll_status() == ReadbackStatus::Done
     }
 
     /// Poll the underlying GPU device and worker thread, returning `true` when
     /// the readback failed.
     pub fn has_error(&self) -> bool {
-        self.poll_status() == Some(ReadbackStatus::Error)
+        self.poll_status() == ReadbackStatus::Error
     }
 
-    /// Return the tightly packed readback bytes once [`Self::done`] is `true`,
-    /// or `None` while pending, failed, or released.
-    pub fn get_data(&self) -> Option<Vec<u8>> {
-        if let Some(gpu) = &self.gpu {
-            let _ = gpu.poll();
-        }
-        let mut guard = self.entry.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let entry = guard.as_mut()?;
-        if entry.status == ReadbackStatus::Pending {
-            poll_pending_request(entry);
-        }
+    /// The tightly packed readback bytes once [`Self::done`] is `true`, or
+    /// `None` while the request is pending or failed.
+    pub fn get_data(&self) -> Option<impl Iterator<Item = u8>> {
+        self.with_data(<[u8]>::to_vec).map(Vec::into_iter)
+    }
+
+    /// Clear `out` and fill it with the readback bytes once [`Self::done`] is
+    /// `true`. Returns whether there were bytes; `out` stays empty while the
+    /// request is pending or failed.
+    pub fn get_data_into(&self, out: &mut Vec<u8>) -> bool {
+        out.clear();
+        self.with_data(|data| out.extend_from_slice(data)).is_some()
+    }
+
+    /// Poll the request and run `read` on its bytes once it is done.
+    fn with_data<R>(&self, read: impl FnOnce(&[u8]) -> R) -> Option<R> {
+        let entry = self.polled_entry();
         if entry.status == ReadbackStatus::Done {
-            entry.data.clone()
+            entry.data.as_deref().map(read)
         } else {
             None
         }
     }
 
-    /// Release the readback request and free any buffered readback data.
-    pub fn release(&mut self) {
-        let mut guard = self.entry.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        *guard = None;
-        drop(guard);
-        self.gpu = None;
+    fn poll_status(&self) -> ReadbackStatus {
+        self.polled_entry().status
     }
 
-    fn poll_status(&self) -> Option<ReadbackStatus> {
-        if let Some(gpu) = &self.gpu {
-            let _ = gpu.poll();
-        }
-        let mut guard = self.entry.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let entry = guard.as_mut()?;
+    /// The request after polling the device and, while it is pending, its
+    /// worker.
+    fn polled_entry(&self) -> MutexGuard<'_, ReadbackEntry> {
+        let _ = self.gpu.poll();
+        let mut entry = self.entry.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if entry.status == ReadbackStatus::Pending {
-            poll_pending_request(entry);
+            poll_pending_request(&mut entry);
         }
-        Some(entry.status)
+        entry
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/readback/async_api.rs"]
+mod tests;

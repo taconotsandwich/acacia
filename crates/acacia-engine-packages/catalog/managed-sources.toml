@@ -1245,6 +1245,7 @@ files = [
   "Compute/GpuReadbackRequest.cs",
   "Compute/ComputeBuffer.cs",
   "Compute/ComputeBufferType.cs",
+  "Compute/ComputeShader.cs",
   "Compute/ShaderAsset.cs",
 ]
 

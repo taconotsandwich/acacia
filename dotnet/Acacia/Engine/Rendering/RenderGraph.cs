@@ -225,7 +225,7 @@ public sealed partial class RenderGraph
 
     public RenderTextureHandle ImportTexture(string name, RenderTexture texture) => ImportTexture(name, texture.Handle);
 
-    public RenderBufferHandle ImportBuffer(string name, ulong buffer)
+    internal RenderBufferHandle ImportBuffer(string name, ulong buffer)
     {
         ArgumentNullException.ThrowIfNull(name);
         if (_mock is not null)

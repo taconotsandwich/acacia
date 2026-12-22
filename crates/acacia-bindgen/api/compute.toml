@@ -91,6 +91,17 @@ params = [
 doc = "Queue a compute shader kernel dispatch with the supplied workgroup counts."
 
 [[functions]]
+name = "acacia_compute_shader_dispatch_indirect"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "kernel_index", type = "i32" },
+    { name = "args_buffer", type = "u64" },
+    { name = "args_offset", type = "u32" },
+]
+doc = "Queue a compute shader kernel dispatch whose workgroup counts the GPU reads from three u32s at args_offset bytes into an IndirectArguments compute buffer."
+
+[[functions]]
 name = "acacia_compute_shader_destroy"
 returns = "StatusCode"
 params = [{ name = "handle", type = "u64" }]

@@ -1,15 +1,16 @@
 #nullable enable
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Acacia.Engine.Compute;
 
 /// <summary>
-/// Represents an in-flight GPU readback request.
+/// Represents an in-flight GPU readback request. Dispose it to free the request and its data.
 /// </summary>
 public sealed class GpuReadbackRequest : IDisposable
 {
     private ulong _handle;
-    private bool _released;
+    private bool _disposed;
     private readonly bool _ownsHandle;
     private readonly int _byteLength;
 
@@ -33,7 +34,7 @@ public sealed class GpuReadbackRequest : IDisposable
     {
         get
         {
-            if (_released)
+            if (_disposed)
                 return false;
             return PollStatus() == 1; // ReadbackStatus::Done
         }
@@ -44,76 +45,57 @@ public sealed class GpuReadbackRequest : IDisposable
     {
         get
         {
-            if (_released)
+            if (_disposed)
                 return false;
             return PollStatus() == 2; // ReadbackStatus::Error
         }
     }
 
     /// <summary>
-    /// Get the readback data as a new array. Caller specifies expected element count.
+    /// Copy the readback data into <paramref name="destination"/>, as many elements as fit, and
+    /// return how many elements the data holds in total.
     /// </summary>
-    public T[] GetData<T>(int count)
+    public int GetData<T>(Span<T> destination)
         where T : unmanaged
     {
-        if (_released)
-            throw new ObjectDisposedException(nameof(GpuReadbackRequest));
-        if (count < 0)
-            throw new ArgumentOutOfRangeException(nameof(count), count, "Readback element count must be non-negative.");
-        ValidateSpanShape<T>(count, nameof(count));
-        if (!Done)
-            throw new InvalidOperationException("Readback is not done yet.");
-
-        T[] result = new T[count];
-        GetData<T>(result.AsSpan());
-        return result;
+        int total = RequireDoneElementCount<T>();
+        CopyTo(destination[..Math.Min(destination.Length, total)]);
+        return total;
     }
 
     /// <summary>
-    /// Get the readback data into a caller-provided span.
+    /// Clear <paramref name="destination"/> and fill it with the readback data.
     /// </summary>
-    public void GetData<T>(Span<T> dest)
+    public void GetData<T>(List<T> destination)
         where T : unmanaged
     {
-        if (_released)
-            throw new ObjectDisposedException(nameof(GpuReadbackRequest));
-        ValidateSpanShape<T>(dest.Length, nameof(dest));
-        if (!Done)
-            throw new InvalidOperationException("Readback is not done yet.");
-
-        unsafe
-        {
-            fixed (T* ptr = dest)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_readback_get_data(_handle, (nint)ptr, _byteLength),
-                    "failed to read GPU readback data"
-                );
-            }
-        }
+        ArgumentNullException.ThrowIfNull(destination);
+        int total = RequireDoneElementCount<T>();
+        destination.Clear();
+        CollectionsMarshal.SetCount(destination, total);
+        CopyTo(CollectionsMarshal.AsSpan(destination));
     }
 
-    /// <summary>Release the readback request, freeing its data.</summary>
-    public void Release()
-    {
-        if (!_released)
-        {
-            if (_ownsHandle && _handle != 0)
-                NativeMethods.acacia_readback_release(_handle);
-            _handle = 0;
-            _released = true;
-        }
-    }
-
+    /// <summary>Free the readback request and its data.</summary>
     public void Dispose()
     {
-        Release();
+        ReleaseHandle();
         GC.SuppressFinalize(this);
     }
 
     ~GpuReadbackRequest()
     {
-        Release();
+        ReleaseHandle();
+    }
+
+    private void ReleaseHandle()
+    {
+        if (_disposed)
+            return;
+        if (_ownsHandle && _handle != 0)
+            NativeMethods.acacia_readback_release(_handle);
+        _handle = 0;
+        _disposed = true;
     }
 
     private unsafe byte PollStatus()
@@ -123,29 +105,42 @@ public sealed class GpuReadbackRequest : IDisposable
         return status;
     }
 
+    /// <summary>
+    /// The number of <typeparamref name="T"/> elements the data holds, once the readback is done.
+    /// </summary>
+    private int RequireDoneElementCount<T>()
+        where T : unmanaged
+    {
+        if (_disposed)
+            throw new ObjectDisposedException(nameof(GpuReadbackRequest));
+        int elementSize = Unsafe.SizeOf<T>();
+        if (_byteLength % elementSize != 0)
+            throw new ArgumentException(
+                $"Readback data of {_byteLength} bytes does not hold whole {elementSize}-byte elements.",
+                nameof(T)
+            );
+        if (!Done)
+            throw new InvalidOperationException("Readback is not done yet.");
+        return _byteLength / elementSize;
+    }
+
+    private unsafe void CopyTo<T>(Span<T> destination)
+        where T : unmanaged
+    {
+        if (destination.IsEmpty)
+            return;
+        fixed (T* ptr = destination)
+        {
+            ThrowIfFailed(
+                NativeMethods.acacia_readback_get_data(_handle, (nint)ptr, destination.Length * Unsafe.SizeOf<T>()),
+                "failed to read GPU readback data"
+            );
+        }
+    }
+
     private static void ThrowIfFailed(StatusCode status, string message)
     {
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
-    }
-
-    private void ValidateSpanShape<T>(int elementCount, string paramName)
-        where T : unmanaged
-    {
-        int byteLength;
-        try
-        {
-            byteLength = checked(elementCount * Unsafe.SizeOf<T>());
-        }
-        catch (OverflowException)
-        {
-            throw new ArgumentOutOfRangeException(paramName, elementCount, "Readback byte count must fit in Int32.");
-        }
-
-        if (byteLength != _byteLength)
-            throw new ArgumentException(
-                $"Readback destination must be exactly {_byteLength} bytes, got {byteLength}.",
-                paramName
-            );
     }
 }

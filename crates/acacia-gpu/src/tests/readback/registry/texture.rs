@@ -209,17 +209,18 @@ fn async_gpu_readback_request_texture_reads_render_texture_and_rejects_unbacked(
     )
     .unwrap();
 
-    let mut request = AsyncGpuReadback::request_texture(rt).expect("GPU-backed render texture starts readback");
+    let request = AsyncGpuReadback::request_texture(rt).expect("GPU-backed render texture starts readback");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(request.done());
     assert!(!request.has_error());
-    assert_eq!(request.get_data().as_deref(), Some(expected.as_slice()));
-
-    request.release();
-    assert!(!request.done());
-    assert!(!request.has_error());
-    assert_eq!(request.get_data(), None);
+    assert_eq!(
+        request.get_data().map(Iterator::collect::<Vec<u8>>),
+        Some(expected.clone())
+    );
+    let mut out = vec![0xAB; 3];
+    assert!(request.get_data_into(&mut out));
+    assert_eq!(out, expected, "the bytes replace what the vector held");
 }

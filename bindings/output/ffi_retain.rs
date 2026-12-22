@@ -1787,6 +1787,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_dispatch();
         #[cfg(feature = "acacia-compute")]
+        fn acacia_compute_shader_dispatch_indirect();
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_find_kernel();
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_instantiate();
@@ -5959,6 +5961,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_compute_shader_destroy as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_dispatch as *const () as usize);
+    #[cfg(feature = "acacia-compute")]
+    black_box(acacia_compute_shader_dispatch_indirect as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_find_kernel as *const () as usize);
     #[cfg(feature = "acacia-compute")]

@@ -8,7 +8,7 @@ use acacia_rhi::{
 use crate::api::{CommandEncoderDescriptor, ComputePassDescriptor};
 use crate::bind_group_store::{BindGroupStore, CachedBindGroupEntry};
 use crate::buffer_store::BufferStore;
-use crate::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
+use crate::compute_buffer::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType};
 use crate::device::GpuDevice;
 use crate::handle::{
     GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId,
@@ -25,7 +25,47 @@ use super::{ComputeDispatchError, ComputeShaderEntry, ComputeShaderHandle, Compu
 pub struct PendingDispatch {
     pub shader_handle: ComputeShaderHandle,
     pub kernel_index: usize,
-    pub groups: [u32; 3],
+    pub size: ComputeDispatchSize,
+}
+
+/// The workgroup counts a [`PendingDispatch`] runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComputeDispatchSize {
+    /// Fixed counts along X, Y and Z.
+    Groups([u32; 3]),
+    /// Counts the GPU reads when the dispatch runs: three `u32`s at `offset`
+    /// bytes into the `IndirectArguments` compute buffer `buffer`.
+    Indirect { buffer: ComputeBufferHandle, offset: u64 },
+}
+
+/// Bytes one indirect dispatch reads: the X, Y and Z workgroup counts.
+pub const INDIRECT_DISPATCH_ARGS_SIZE: u64 = 12;
+
+/// Checks that `offset` names the three workgroup counts of an indirect
+/// dispatch inside the `IndirectArguments` buffer `buffer`.
+///
+/// The FFI checks this when it queues a dispatch, and the dispatch system
+/// again when it runs one, since the buffer may change in between.
+pub fn check_indirect_arguments(
+    buffers: &ComputeBufferRegistry,
+    buffer: ComputeBufferHandle,
+    offset: u64,
+) -> Result<(), ComputeDispatchError> {
+    let entry = buffers.get(buffer).ok_or(ComputeDispatchError::InvalidIndirectBuffer)?;
+    if entry.buffer_type != ComputeBufferType::IndirectArguments {
+        return Err(ComputeDispatchError::IndirectBufferNotIndirectArguments);
+    }
+    if !offset.is_multiple_of(4) {
+        return Err(ComputeDispatchError::MisalignedIndirectOffset { offset });
+    }
+    let size = entry.data.len() as u64;
+    if offset
+        .checked_add(INDIRECT_DISPATCH_ARGS_SIZE)
+        .is_none_or(|end| end > size)
+    {
+        return Err(ComputeDispatchError::IndirectArgumentsOutOfRange { offset, size });
+    }
+    Ok(())
 }
 
 /// Queue of deferred compute dispatches recorded by FFI calls.
@@ -160,6 +200,17 @@ fn execute_single_dispatch(
         }
     };
 
+    let size = match dispatch.size {
+        ComputeDispatchSize::Groups(groups) => GpuDispatchSize::Groups(groups),
+        ComputeDispatchSize::Indirect { buffer, offset } => {
+            check_indirect_arguments(compute_buffers, buffer, offset)?;
+            let buffer = compute_buffers
+                .ensure_gpu_buffer(buffer, context.gpu, context.buffer_store)
+                .ok_or(ComputeDispatchError::InvalidIndirectBuffer)?;
+            GpuDispatchSize::Indirect { buffer, offset }
+        }
+    };
+
     let pipeline_ref = context.pipeline_cache.get_compute(pipeline)?;
     let bind_group = match layout_handle {
         Some(layout_handle) => Some(create_compute_bind_group(
@@ -188,7 +239,12 @@ fn execute_single_dispatch(
                 let bind_group_ref = context.bind_groups.get_group(bind_group)?;
                 pass.set_bind_group(0, bind_group_ref, &[]);
             }
-            pass.dispatch_workgroups(dispatch.groups[0], dispatch.groups[1], dispatch.groups[2]);
+            match size {
+                GpuDispatchSize::Groups(groups) => pass.dispatch_workgroups(groups[0], groups[1], groups[2]),
+                GpuDispatchSize::Indirect { buffer, offset } => {
+                    pass.dispatch_workgroups_indirect(context.buffer_store.get(buffer)?, offset);
+                }
+            }
         }
         context.gpu.submit(encoder.finish())?;
         Ok(())
@@ -199,6 +255,13 @@ fn execute_single_dispatch(
     }
 
     result
+}
+
+/// A dispatch's workgroup counts with its indirect arguments buffer on the GPU.
+#[derive(Clone, Copy)]
+enum GpuDispatchSize {
+    Groups([u32; 3]),
+    Indirect { buffer: GpuBufferId, offset: u64 },
 }
 
 struct DispatchPlan {

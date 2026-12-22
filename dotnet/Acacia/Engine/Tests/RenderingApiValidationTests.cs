@@ -164,7 +164,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void ComputeShader_RejectsInvalidManagedInputsBeforeNativeCall()
     {
-        var shader = ShaderAsset.WrapBorrowed(123);
+        var shader = ComputeShader.WrapBorrowed(123);
 
         Assert.Throws<ArgumentException>(() => shader.FindKernel(""));
         Assert.Throws<ArgumentException>(() => shader.FindKernel(" "));
@@ -182,14 +182,37 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
+    public void ComputeShader_DispatchIndirectRejectsArgumentsThatCannotHoldThreeCountsBeforeNativeCall()
+    {
+        var shader = ComputeShader.WrapBorrowed(123);
+        var args = ComputeBuffer.WrapBorrowed(456, count: 4, stride: sizeof(uint), ComputeBufferType.IndirectArguments);
+        var plain = ComputeBuffer.WrapBorrowed(789, count: 4, stride: sizeof(uint));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(-1, args));
+        Assert.Throws<ArgumentNullException>(() => shader.DispatchIndirect(0, null!));
+        Assert.Throws<ArgumentException>(() => shader.DispatchIndirect(0, plain));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(0, args, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(0, args, 8));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.DispatchIndirect(0, args, uint.MaxValue - 3));
+
+        shader.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => shader.DispatchIndirect(0, args));
+    }
+
+    [Fact]
     public void AsyncGpuReadback_RejectsMismatchedReadbackShapeBeforeNativeCall()
     {
-        var request = new GpuReadbackRequest(123, byteLength: 8);
+        var request = new GpuReadbackRequest(123, byteLength: 6);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => request.GetData<int>(-1));
-        Assert.Throws<ArgumentException>(() => request.GetData<int>(1));
-        Assert.Throws<ArgumentException>(() => request.GetData<int>(new int[1]));
-        Assert.Throws<ArgumentException>(() => request.GetData<byte>(new byte[7]));
+        Assert.Throws<ArgumentException>(() => request.GetData<int>(new int[2]));
+        Assert.Throws<ArgumentException>(() => request.GetData<int>(new List<int>()));
+        Assert.Throws<ArgumentNullException>(() => request.GetData<short>((List<short>)null!));
+
+        request.Dispose();
+        Assert.False(request.Done);
+        Assert.False(request.HasError);
+        Assert.Throws<ObjectDisposedException>(() => request.GetData<short>(new short[3]));
+        Assert.Throws<ObjectDisposedException>(() => request.GetData<short>(new List<short>()));
 
         Assert.Throws<ArgumentNullException>(() => AsyncGpuReadback.Request((RenderTexture)null!));
         var rt = RenderTexture.WrapBorrowed(456);

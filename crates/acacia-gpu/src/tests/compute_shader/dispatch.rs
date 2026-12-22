@@ -86,7 +86,7 @@ fn dispatch_queue_drain_preserves_pending_capacity() {
     queue.push(PendingDispatch {
         shader_handle: ComputeShaderHandle::PLACEHOLDER,
         kernel_index: 0,
-        groups: [1, 1, 1],
+        size: ComputeDispatchSize::Groups([1, 1, 1]),
     });
     let drained = queue.drain();
 
@@ -145,7 +145,7 @@ fn execute_dispatch_binds_runtime_texture() {
     queue.push(PendingDispatch {
         shader_handle: shader,
         kernel_index: 0,
-        groups: [1, 1, 1],
+        size: ComputeDispatchSize::Groups([1, 1, 1]),
     });
 
     let mut context = ComputeDispatchContext {
@@ -232,7 +232,7 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
     queue.push(PendingDispatch {
         shader_handle: shader,
         kernel_index: shaders.find_kernel(shader, "use_first").unwrap(),
-        groups: [1, 1, 1],
+        size: ComputeDispatchSize::Groups([1, 1, 1]),
     });
 
     let mut context = ComputeDispatchContext {
@@ -307,7 +307,7 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
     queue.push(PendingDispatch {
         shader_handle: shader,
         kernel_index: shaders.find_kernel(shader, "use_first_indirectly").unwrap(),
-        groups: [1, 1, 1],
+        size: ComputeDispatchSize::Groups([1, 1, 1]),
     });
 
     let mut context = ComputeDispatchContext {
@@ -376,7 +376,7 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
     queue.push(PendingDispatch {
         shader_handle: shader,
         kernel_index: 0,
-        groups: [4, 1, 1],
+        size: ComputeDispatchSize::Groups([4, 1, 1]),
     });
 
     let mut context = ComputeDispatchContext {
@@ -411,4 +411,194 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
     let kernel = &shaders.get(shader).unwrap().kernels[0];
     assert!(kernel.bind_group_layout.is_some());
     assert!(kernel.pipeline.is_some());
+}
+
+#[test]
+fn indirect_arguments_must_be_three_aligned_counts_inside_an_indirect_arguments_buffer() {
+    let mut buffers = ComputeBufferRegistry::new();
+    let args = buffers
+        .create(3, 4, crate::ComputeBufferType::IndirectArguments)
+        .unwrap();
+    let plain = buffers.create(3, 4, crate::ComputeBufferType::Default).unwrap();
+    let removed = buffers
+        .create(3, 4, crate::ComputeBufferType::IndirectArguments)
+        .unwrap();
+    assert!(buffers.destroy(removed));
+
+    assert!(check_indirect_arguments(&buffers, args, 0).is_ok());
+    assert!(matches!(
+        check_indirect_arguments(&buffers, removed, 0),
+        Err(ComputeDispatchError::InvalidIndirectBuffer)
+    ));
+    assert!(matches!(
+        check_indirect_arguments(&buffers, plain, 0),
+        Err(ComputeDispatchError::IndirectBufferNotIndirectArguments)
+    ));
+    assert!(matches!(
+        check_indirect_arguments(&buffers, args, 2),
+        Err(ComputeDispatchError::MisalignedIndirectOffset { offset: 2 })
+    ));
+    assert!(matches!(
+        check_indirect_arguments(&buffers, args, 4),
+        Err(ComputeDispatchError::IndirectArgumentsOutOfRange { offset: 4, size: 12 })
+    ));
+    assert!(matches!(
+        check_indirect_arguments(&buffers, args, u64::MAX - 3),
+        Err(ComputeDispatchError::IndirectArgumentsOutOfRange { size: 12, .. })
+    ));
+}
+
+#[test]
+fn indirect_dispatch_reads_its_workgroup_counts_from_the_arguments_buffer() {
+    let Some(gpu) = crate::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut modules = ShaderModuleStore::new();
+    let mut shaders = ComputeShaderRegistry::new();
+    let mut compute_buffers = ComputeBufferRegistry::new();
+    let mut bind_groups = BindGroupStore::new();
+    let mut buffer_store = BufferStore::new();
+    let mut texture_store = TextureStore::new();
+    let mut runtime_textures = RuntimeTextureRegistry::new();
+    let sampler_cache = SamplerCache::new();
+    let mut pipeline_cache = PipelineCache::new();
+    let mut queue = ComputeDispatchQueue::new();
+    let shader = shaders
+        .load_package(
+            baked_compute_package(
+                sources::INCREMENT,
+                vec![kernel("main", [1, 1, 1], &[0])],
+                Vec::new(),
+                vec![ComputeStorageBufferLayout {
+                    name: "data".to_string(),
+                    binding: 0,
+                    read_only: false,
+                }],
+                Vec::new(),
+                Vec::new(),
+                0,
+            ),
+            &gpu,
+            &mut modules,
+        )
+        .unwrap();
+    let buffer = compute_buffers
+        .create(4, 4, crate::ComputeBufferType::Default)
+        .unwrap();
+    let data = [1u32, 2, 3, 4]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect::<Vec<_>>();
+    assert!(compute_buffers.set_data(buffer, &data));
+    assert!(shaders.set_buffer_binding(shader, "data", buffer.value()));
+    let args = compute_buffers
+        .create(4, 4, crate::ComputeBufferType::IndirectArguments)
+        .unwrap();
+    let counts = [9u32, 2, 1, 1]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect::<Vec<_>>();
+    assert!(compute_buffers.set_data(args, &counts));
+    queue.push(PendingDispatch {
+        shader_handle: shader,
+        kernel_index: 0,
+        size: ComputeDispatchSize::Indirect { buffer: args, offset: 4 },
+    });
+
+    let mut context = ComputeDispatchContext {
+        gpu: &gpu,
+        shader_modules: &modules,
+        bind_groups: &mut bind_groups,
+        buffer_store: &mut buffer_store,
+        texture_store: &mut texture_store,
+        runtime_textures: &mut runtime_textures,
+        sampler_cache: &sampler_cache,
+        pipeline_cache: &mut pipeline_cache,
+    };
+    let executed =
+        execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context)
+            .unwrap();
+
+    assert_eq!(executed, 1);
+    assert!(compute_buffers
+        .sync_gpu_to_cpu(buffer, &gpu, &buffer_store)
+        .unwrap());
+    let values = compute_buffers
+        .get_data(buffer)
+        .unwrap()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&bytes| u32::from_le_bytes(bytes))
+        .collect::<Vec<_>>();
+    assert_eq!(values, vec![2, 3, 3, 4], "two workgroups ran, read from offset 4");
+}
+
+#[test]
+fn indirect_dispatch_of_a_destroyed_arguments_buffer_fails_and_keeps_the_rest_queued() {
+    let Some(gpu) = crate::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut modules = ShaderModuleStore::new();
+    let mut shaders = ComputeShaderRegistry::new();
+    let mut compute_buffers = ComputeBufferRegistry::new();
+    let mut bind_groups = BindGroupStore::new();
+    let mut buffer_store = BufferStore::new();
+    let mut texture_store = TextureStore::new();
+    let mut runtime_textures = RuntimeTextureRegistry::new();
+    let sampler_cache = SamplerCache::new();
+    let mut pipeline_cache = PipelineCache::new();
+    let mut queue = ComputeDispatchQueue::new();
+    let shader = shaders
+        .load_package(
+            baked_compute_package(
+                sources::INCREMENT,
+                vec![kernel("main", [1, 1, 1], &[0])],
+                Vec::new(),
+                vec![ComputeStorageBufferLayout {
+                    name: "data".to_string(),
+                    binding: 0,
+                    read_only: false,
+                }],
+                Vec::new(),
+                Vec::new(),
+                0,
+            ),
+            &gpu,
+            &mut modules,
+        )
+        .unwrap();
+    let buffer = compute_buffers
+        .create(1, 4, crate::ComputeBufferType::Default)
+        .unwrap();
+    assert!(shaders.set_buffer_binding(shader, "data", buffer.value()));
+    let args = compute_buffers
+        .create(3, 4, crate::ComputeBufferType::IndirectArguments)
+        .unwrap();
+    assert!(compute_buffers.destroy(args));
+    queue.push(PendingDispatch {
+        shader_handle: shader,
+        kernel_index: 0,
+        size: ComputeDispatchSize::Indirect { buffer: args, offset: 0 },
+    });
+    queue.push(PendingDispatch {
+        shader_handle: shader,
+        kernel_index: 0,
+        size: ComputeDispatchSize::Groups([1, 1, 1]),
+    });
+
+    let mut context = ComputeDispatchContext {
+        gpu: &gpu,
+        shader_modules: &modules,
+        bind_groups: &mut bind_groups,
+        buffer_store: &mut buffer_store,
+        texture_store: &mut texture_store,
+        runtime_textures: &mut runtime_textures,
+        sampler_cache: &sampler_cache,
+        pipeline_cache: &mut pipeline_cache,
+    };
+    let result = execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context);
+
+    assert!(matches!(result, Err(ComputeDispatchError::InvalidIndirectBuffer)));
+    assert_eq!(queue.drain().len(), 1, "the dispatch after the failed one stays queued");
 }
