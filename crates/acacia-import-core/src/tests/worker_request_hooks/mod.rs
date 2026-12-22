@@ -1,19 +1,11 @@
 use std::error::Error;
-use std::fmt;
 
 use super::*;
 use acacia_core::AssetId;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
 struct TestHookError(&'static str);
-
-impl fmt::Display for TestHookError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.0)
-    }
-}
-
-impl Error for TestHookError {}
 
 fn request(source: &std::path::Path) -> ImporterRequest {
     ImporterRequest::Execute(acacia_import_test_support::requests::execute_request(

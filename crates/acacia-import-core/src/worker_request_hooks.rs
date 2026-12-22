@@ -1,39 +1,22 @@
-use std::fmt;
 use std::time::Duration;
 
 use acacia_asset::{ImportExecuteRequest, ImporterRequest};
 
 /// Why a worker request hook failed to clean up partial import outputs.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum WorkerRequestCleanupError {
+    #[error("{action}: {source}")]
     IO {
         action: &'static str,
         source: std::io::Error,
     },
-    Hook(Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    Hook(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl WorkerRequestCleanupError {
     pub fn hook(error: impl std::error::Error + Send + Sync + 'static) -> Self {
         Self::Hook(Box::new(error))
-    }
-}
-
-impl fmt::Display for WorkerRequestCleanupError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::IO { action, source } => write!(formatter, "{action}: {source}"),
-            Self::Hook(source) => fmt::Display::fmt(source, formatter),
-        }
-    }
-}
-
-impl std::error::Error for WorkerRequestCleanupError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::IO { source, .. } => Some(source),
-            Self::Hook(source) => Some(source.as_ref()),
-        }
     }
 }
 
