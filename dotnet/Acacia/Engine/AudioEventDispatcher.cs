@@ -17,9 +17,7 @@ internal static class AudioEventDispatcher
     private static readonly List<AudioCallback<ValueTuple>> OutputDeviceFailures = new();
     private static readonly List<AudioCallback<AudioSessionChange>> SessionStateChanges = new();
     private static readonly List<AudioCallback<AudioConcurrencyDecision>> ConcurrencyDecisions = new();
-    private static readonly Dictionary<string, List<AudioCallback<AudioEventInstance>>> Programmers = new(
-        StringComparer.Ordinal
-    );
+    private static readonly Dictionary<AssetId, List<AudioCallback<AudioEventInstance>>> Programmers = new();
     private static ulong _generation;
 
     internal static ulong CurrentGeneration => _generation;
@@ -43,10 +41,8 @@ internal static class AudioEventDispatcher
         string reference = released
             ? ""
             : AudioInterop.ReadText(id, NativeMethods.acacia_audio_event_get_asset_reference);
-        string path = Guid.TryParse(reference, out var guid)
-            ? Assets.GetPath(new AssetId(guid)) ?? reference
-            : reference;
-        var instance = new AudioEventInstance(id, path, ownsInstance: false);
+        AssetId asset = Guid.TryParse(reference, out var guid) ? new AssetId(guid) : default;
+        var instance = new AudioEventInstance(id, asset, ownsInstance: false);
         Instances[id] = new(new(instance), false);
         return instance;
     }
@@ -105,12 +101,12 @@ internal static class AudioEventDispatcher
         return new AudioCallback<ValueTuple>(registrations, _ => callback());
     }
 
-    internal static IDisposable RegisterProgrammer(string path, Action<AudioEventInstance> callback)
+    internal static IDisposable RegisterProgrammer(AssetId eventAsset, Action<AudioEventInstance> callback)
     {
-        RuntimeReferenceGuards.RequireName(path, nameof(path));
+        RuntimeReferenceGuards.RequireAssetId(eventAsset, nameof(eventAsset));
         ArgumentNullException.ThrowIfNull(callback);
-        if (!Programmers.TryGetValue(path, out var registrations))
-            Programmers.Add(path, registrations = new());
+        if (!Programmers.TryGetValue(eventAsset, out var registrations))
+            Programmers.Add(eventAsset, registrations = new());
         return new AudioCallback<AudioEventInstance>(registrations, callback);
     }
 
@@ -149,7 +145,7 @@ internal static class AudioEventDispatcher
             case EngineEventId.AudioProgrammerRequest:
                 if (
                     TryGetProgrammerInstance(evt.U320, out var programmerInstance)
-                    && Programmers.TryGetValue(programmerInstance.EventPath, out var registrations)
+                    && Programmers.TryGetValue(programmerInstance.EventAsset, out var registrations)
                 )
                     foreach (var callback in registrations.ToArray())
                         if (!programmerInstance.LocallyReleased)

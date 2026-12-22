@@ -747,6 +747,8 @@
     <Compile Include="Audio/AudioTransitionLatePolicy.cs" />
     <Compile Include="Audio/AudioTransitionPhase.cs" />
     <Compile Include="Audio/AudioTransitionStatus.cs" />
+    <Compile Include="Audio/AudioTransition.cs" />
+    <Compile Include="Audio/AudioParameter.cs" />
     <Compile Include="Audio/EventState.cs" />
     <Compile Include="Audio/Audio.Events.cs" />
     <Compile Include="Audio/AudioEventPlayOptions.cs" />

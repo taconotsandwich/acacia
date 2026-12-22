@@ -788,6 +788,8 @@ files = [
   "Audio/AudioTransitionLatePolicy.cs",
   "Audio/AudioTransitionPhase.cs",
   "Audio/AudioTransitionStatus.cs",
+  "Audio/AudioTransition.cs",
+  "Audio/AudioParameter.cs",
   "Audio/EventState.cs",
   "Audio/Audio.Events.cs",
   "Audio/AudioEventPlayOptions.cs",

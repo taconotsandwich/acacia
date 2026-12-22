@@ -4,16 +4,18 @@ public sealed partial class AudioEventInstance : IDisposable
 {
     private bool _released;
 
-    internal AudioEventInstance(uint id, string eventPath = "", bool ownsInstance = true)
+    internal AudioEventInstance(uint id, AssetId eventAsset = default, bool ownsInstance = true)
     {
         Id = id;
-        EventPath = eventPath;
+        EventAsset = eventAsset;
         OwnsInstance = ownsInstance;
     }
 
     internal bool OwnsInstance { get; }
     internal uint Id { get; }
-    internal string EventPath { get; }
+
+    /// <summary>The event asset this instance plays, or empty when the engine named it by a path.</summary>
+    internal AssetId EventAsset { get; }
     internal bool LocallyReleased => _released;
     internal List<AudioCallback<AudioMarker>> MarkerCallbacks { get; } = new();
 
@@ -65,12 +67,12 @@ public sealed partial class AudioEventInstance : IDisposable
     }
 
     /// <summary>Effective playback and bus-automation destination, inherited or authored.</summary>
-    public string BusName
+    public AudioBusId Bus
     {
         get
         {
             ThrowIfReleased();
-            return AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_bus);
+            return AudioMixer.GetBus(AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_bus)).Id;
         }
     }
 
@@ -440,12 +442,12 @@ public sealed partial class AudioEventInstance : IDisposable
 
     public void Stop(float fadeSeconds = 0.1f) => Stop(AudioFade.Linear(fadeSeconds));
 
-    /// <summary>Trigger a matching named transition. A null policy uses the event definition.</summary>
-    public unsafe void TriggerTransition(string name, AudioTransitionLatePolicy? latePolicy = null)
+    /// <summary>Trigger a matching transition. A null policy uses the event definition.</summary>
+    public unsafe void TriggerTransition(AudioTransition transition, AudioTransitionLatePolicy? latePolicy = null)
     {
         if (latePolicy is { } policy && !EnumGuards.IsDefined(policy))
             throw new ArgumentOutOfRangeException(nameof(latePolicy));
-        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        byte[] bytes = transition.Utf8();
         ThrowIfReleased();
         fixed (byte* data = bytes)
             AudioInterop.Check(
@@ -560,9 +562,9 @@ public sealed partial class AudioEventInstance : IDisposable
         );
     }
 
-    public unsafe void SetParameter(string name, float value)
+    public unsafe void SetParameter(AudioParameter parameter, float value)
     {
-        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        byte[] bytes = parameter.Utf8();
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         ThrowIfReleased();
         fixed (byte* data = bytes)
@@ -572,17 +574,17 @@ public sealed partial class AudioEventInstance : IDisposable
             );
     }
 
-    public unsafe float GetParameter(string name)
+    public unsafe float GetParameter(AudioParameter parameter)
     {
-        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        byte[] bytes = parameter.Utf8();
         ThrowIfReleased();
         fixed (byte* data = bytes)
             return RequireFinite(NativeMethods.acacia_audio_event_get_parameter(Id, (IntPtr)data, bytes.Length));
     }
 
-    public unsafe void SetParameterLabel(string name, string label)
+    public unsafe void SetParameterLabel(AudioParameter parameter, string label)
     {
-        byte[] names = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        byte[] names = parameter.Utf8();
         byte[] labels = RuntimeReferenceGuards.GetUtf8Bytes(label, nameof(label));
         ThrowIfReleased();
         fixed (byte* nameData = names)
