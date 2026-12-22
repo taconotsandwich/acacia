@@ -2149,7 +2149,6 @@ dependencies = [
  "acacia-import",
  "acacia-input-editor",
  "acacia-navigation-core-editor",
- "acacia-process-supervisor",
  "acacia-project",
  "acacia-rendering-editor",
  "acacia-rendering2d-editor",

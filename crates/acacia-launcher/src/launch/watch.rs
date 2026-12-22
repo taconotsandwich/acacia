@@ -29,7 +29,7 @@ const READ_ERROR_GRACE: Duration = Duration::from_secs(2);
 const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
 /// How many lines of the log an editor that exited shows.
-const LOG_TAIL_LINES: usize = 20;
+pub(crate) const LOG_TAIL_LINES: usize = 20;
 
 /// The most of the log read for its tail.
 const LOG_TAIL_BYTES: u64 = 64 * 1024;
@@ -201,7 +201,7 @@ fn exit(editor: &mut EditorProcess, project: &Path) -> io::Result<Option<Option<
 }
 
 /// How a process exited: its exit code, or the signal that ended it.
-fn describe(status: ExitStatus) -> String {
+pub(crate) fn describe(status: ExitStatus) -> String {
     #[cfg(unix)]
     if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&status) {
         return format!("signal {signal}");

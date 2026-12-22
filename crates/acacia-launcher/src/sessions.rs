@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use acacia_editor_protocol::editor_lock::find_editor;
+use acacia_editor_protocol::editor_lock::{EditorRecord, HostMode, OpenEditor, find_editor};
 
 use crate::LauncherError;
 use crate::config::LauncherConfig;
@@ -15,9 +15,7 @@ pub fn delete_project<T: Trash>(
 ) -> Result<(), LauncherError> {
     store.reload(config)?;
     let path = listed_path(config, project_folder(path.as_ref())?);
-    if editor_running(config, &path)? {
-        return Err(LauncherError::ProjectInUse(path.display().to_string()));
-    }
+    ensure_closed(config, &path)?;
     if !path.exists() {
         return Err(LauncherError::ProjectNotFound(path.display().to_string()));
     }
@@ -37,9 +35,7 @@ pub fn unregister_project(
 ) -> Result<(), LauncherError> {
     store.reload(config)?;
     let path = listed_path(config, project_folder(path.as_ref())?);
-    if editor_running(config, &path)? {
-        return Err(LauncherError::ProjectInUse(path.display().to_string()));
-    }
+    ensure_closed(config, &path)?;
     remove_project_records(config, &path);
     if path.starts_with(&config.project_root) {
         config.excluded_projects.push(path);
@@ -47,24 +43,55 @@ pub fn unregister_project(
     store.save_config(config)
 }
 
-/// Whether an editor has the project at `path` open: a session a launcher
-/// started still runs, or an editor, windowed or headless, holds the project's
-/// lock. The session finds an editor that has not taken the lock yet; the lock
-/// finds every editor no session is on record for, such as one no launcher
-/// started.
-pub fn editor_running(config: &LauncherConfig, path: &Path) -> Result<bool, LauncherError> {
-    if config
+/// The editor that has the project at `path` open: one a launcher started that
+/// still runs, or one, windowed or headless, that holds the project's lock. The
+/// session finds an editor that has not taken the lock yet; the lock finds
+/// every editor no session is on record for, such as one no launcher started.
+pub(crate) fn open_editor(config: &LauncherConfig, path: &Path) -> Result<Option<OpenEditor>, LauncherError> {
+    let session = config
         .active_sessions
         .iter()
-        .any(|session| session.project_path == path && process_is_running(session.pid))
-    {
-        return Ok(true);
+        .find(|session| session.project_path == path && process_is_running(session.pid));
+    if let Some(session) = session {
+        return Ok(Some(OpenEditor {
+            record: Some(EditorRecord {
+                pid: session.pid,
+                mode: HostMode::Live,
+                endpoint: None,
+            }),
+        }));
     }
-    let editor = find_editor(path).map_err(|source| LauncherError::EditorLock {
+    find_editor(path).map_err(|source| LauncherError::EditorLock {
         path: path.display().to_string(),
         source,
+    })
+}
+
+/// Whether an editor has the project at `path` open.
+pub fn editor_running(config: &LauncherConfig, path: &Path) -> Result<bool, LauncherError> {
+    Ok(open_editor(config, path)?.is_some())
+}
+
+/// Fail, naming the editor, when one has the project at `path` open.
+pub(crate) fn ensure_closed(config: &LauncherConfig, path: &Path) -> Result<(), LauncherError> {
+    match open_editor(config, path)? {
+        None => Ok(()),
+        Some(editor) => Err(LauncherError::ProjectInUse {
+            path: path.display().to_string(),
+            editor,
+        }),
+    }
+}
+
+/// The record of the editor process `pid`, once it holds the lock of `project`.
+pub(crate) fn editor_record(project: &Path, pid: u32) -> Result<Option<EditorRecord>, LauncherError> {
+    let editor = find_editor(project).map_err(|source| LauncherError::EditorLock {
+        path: project.display().to_string(),
+        source,
     })?;
-    Ok(editor.is_some())
+    Ok(editor
+        .and_then(|editor| editor.record)
+        .filter(|record| record.pid == pid))
 }
 
 fn remove_project_records(config: &mut LauncherConfig, path: &Path) {

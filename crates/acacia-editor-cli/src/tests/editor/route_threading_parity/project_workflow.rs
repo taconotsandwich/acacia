@@ -21,6 +21,12 @@ fn opened_project_edit_save_play_and_replay_agree_across_threading_modes() {
         thread,
     };
     let mut direct = isolated_session(manifest);
+    let project = threaded_project.clone();
+    driver
+        .with_session(|session| session.replace_project(project))
+        .unwrap()
+        .unwrap();
+    direct.replace_project(&direct_project).unwrap();
     let mut log = SessionReplayLog::new();
     let host = EditorHost::new();
 
@@ -40,11 +46,6 @@ fn opened_project_edit_save_play_and_replay_agree_across_threading_modes() {
         assert_eq!(response.hints, direct_response.hints, "{}", threaded.api);
         log.push(log.entries.len() as u64, line, response.json);
     };
-
-    let open = |project: &std::path::Path| {
-        EditorHostRequest::new(api::LAUNCHER_EDITOR_START).with_argument("path", project.display().to_string().into())
-    };
-    compare(open(&threaded_project), open(&direct_project));
 
     let node_id = driver.handle.read().snapshot.nodes[0].id.clone();
     let requests = [
@@ -97,10 +98,10 @@ fn opened_project_edit_save_play_and_replay_agree_across_threading_modes() {
 
     fs::remove_dir_all(&threaded_project).unwrap();
     copy_dir_all(replay_seed.path(), &threaded_project);
-    let replay = session_driver(None);
+    let replay = session_driver(Some(&threaded_project));
     let report = replay.replay(log, SessionReplayOptions::default()).unwrap();
     assert!(report.mismatches.is_empty(), "{report:?}");
-    assert_eq!(report.replayed_steps, 16);
+    assert_eq!(report.replayed_steps, 15);
     replay.stop().unwrap();
     assert_eq!(
         fs::read(threaded_project.join("assets/worlds/main.acacia")).unwrap(),

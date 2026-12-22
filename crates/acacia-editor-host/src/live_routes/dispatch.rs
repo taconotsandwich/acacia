@@ -203,9 +203,7 @@ fn answer_host(
             request,
         )
         .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
-        Route::Launcher(LauncherRoute::LauncherLauncherOpenProject) => services
-            .project_windows()
-            .open_route(&mut services.session().borrow_mut(), request),
+        Route::Launcher(LauncherRoute::LauncherLauncherStartEditor) => return services.start_editor_route(request),
         _ => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
     };
     response.into()

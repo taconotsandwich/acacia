@@ -16,8 +16,7 @@ use acacia_editor::protocol::{SessionLineOutcome, session_line_from_response};
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 #[cfg(test)]
-use acacia_editor_protocol::EditorHostErrorKind;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::api};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
 use clap::Subcommand;
 use serde_json::Value;
 
@@ -93,12 +92,7 @@ pub fn open_in_process(project: Option<&Path>) -> Result<(EditorHost, EditorSess
     session.install_play_backend(acacia_editor_play::PlayChild::new())?;
     let host = EditorHost::new();
     if let Some(project) = project {
-        let response = host.dispatch(
-            &mut session,
-            EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
-                .with_argument("path", project.display().to_string().into()),
-        );
-        fail_if_error("open project", &response)?;
+        session.replace_project(project)?;
     }
     Ok((host, session))
 }
@@ -128,12 +122,8 @@ impl SessionDriver {
         driver.with_session(|session: &mut EditorSession| {
             session.install_play_backend(acacia_editor_play::PlayChild::new())
         })??;
-        if let Some(project) = project {
-            let response = driver.handle.dispatch(
-                EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
-                    .with_argument("path", project.display().to_string().into()),
-            );
-            fail_if_error("open project", &response)?;
+        if let Some(project) = project.map(Path::to_owned) {
+            driver.with_session(move |session| session.replace_project(project))??;
         }
         Ok(driver)
     }
@@ -251,16 +241,6 @@ fn run_session_with_log(
         output.write_all(b"\n")?;
         output.flush()?;
         step += 1;
-    }
-    Ok(())
-}
-
-fn fail_if_error(action: &str, response: &EditorHostResponse) -> Result<(), EditorCliError> {
-    if let Some(error) = &response.error {
-        return Err(EditorCliError::EditorActionFailed {
-            action: action.to_owned(),
-            message: error.message.clone(),
-        });
     }
     Ok(())
 }

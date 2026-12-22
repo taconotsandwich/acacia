@@ -1,6 +1,8 @@
 use super::*;
 use std::fs;
 
+use acacia_editor_protocol::{EditorHostRequest, routes::api};
+
 mod route_threading_parity;
 
 fn copy_dir_all(src: &Path, dst: &Path) {
@@ -86,21 +88,17 @@ fn session_persists_state_across_requests_and_saves_to_disk() {
     let world_file = project.join("assets/worlds/main.acacia");
     assert!(!fs::read_to_string(&world_file).unwrap().contains("SessionTestNode"));
 
-    let driver = session_driver(None);
+    let driver = session_driver(Some(&project));
     let responses = run_lines(
         &driver,
         &[
-            &format!(
-                r#"{{"api":"Acacia.Launcher.Editor.Start","arguments":{{"path":"{}"}}}}"#,
-                project.display()
-            ),
             r#"{"api":"Acacia.Editor.Session.WorldNodes.CreateNode","arguments":{"options":{"name":"SessionTestNode","dimension":"3d"}}}"#,
             r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#,
             r#"{"api":"Acacia.Editor.Session.Application.SaveCurrentWorld","arguments":{}}"#,
         ],
     );
 
-    assert_eq!(responses.len(), 4, "one response per request line");
+    assert_eq!(responses.len(), 3, "one response per request line");
     // Every request succeeded.
     for response in &responses {
         assert!(response["error"].is_null(), "unexpected error: {response}");
@@ -108,7 +106,7 @@ fn session_persists_state_across_requests_and_saves_to_disk() {
 
     // The snapshot taken AFTER the create reflects the new node, proving the
     // mutation persisted across requests within one session.
-    let nodes = responses[2]["value"]["nodes"].as_array().unwrap();
+    let nodes = responses[1]["value"]["nodes"].as_array().unwrap();
     assert!(
         nodes.iter().any(|node| node["name"] == "SessionTestNode"),
         "created node missing from later snapshot: {nodes:?}"

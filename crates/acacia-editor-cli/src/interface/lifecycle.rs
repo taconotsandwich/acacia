@@ -1,12 +1,11 @@
 use crate::error::EditorCliError as Error;
-use acacia_editor_client::EditorClient;
+use acacia_editor_host::launcher::host_headless;
 use acacia_editor_protocol::{
-    EditorHostResponse,
+    EditorHostResponse, EditorHostValue,
     agentic::SessionRegistration,
-    editor_lock::{EditorLockError, EditorRecord, HostMode, editor_dir, ensure_closed, find_editor},
+    editor_lock::{EditorEndpoint, EditorLockError, EditorRecord, HostMode, ensure_closed, find_editor},
 };
 use std::{
-    os::unix::process::CommandExt,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -35,7 +34,15 @@ pub(super) async fn start_session(
 ) -> Result<(), Error> {
     let project = project.canonicalize()?;
     ensure_closed(&project)?;
-    super::output(spawn_session(&project, socket.unwrap_or_else(ephemeral_socket), idle_timeout).await?)
+    let (pid, endpoint) = start_host(project.clone(), socket, idle_timeout).await?;
+    let started = serde_json::to_value(SessionRegistration {
+        session: endpoint.session,
+        mode: HostMode::Headless.as_str().into(),
+        pid: Some(pid),
+        project: Some(project),
+        socket: Some(endpoint.socket),
+    })?;
+    super::output(EditorHostResponse::success(Some(EditorHostValue::from_json(started))))
 }
 
 /// The socket of the editor that has `project` open, windowed or headless, or
@@ -75,18 +82,16 @@ pub(super) async fn session_for_detached_run(project: &Path, idle_timeout: Optio
         if let Some(socket) = socket_of_open_editor(&project).await? {
             return Ok(socket);
         }
-        let socket = ephemeral_socket();
-        let started = match spawn_session(&project, socket.clone(), Some(idle_timeout)).await {
-            Err(Error::HostExitedDuringStartup { .. }) if find_editor(&project)?.is_some() => continue,
+        let (_, endpoint) = match start_host(project.clone(), None, Some(idle_timeout)).await {
+            Err(Error::StartHost(_)) if find_editor(&project)?.is_some() => continue,
             started => started?,
         };
-        let started: SessionRegistration = serde_json::to_value(&started.value).and_then(serde_json::from_value)?;
         eprintln!(
             "Started headless session {}; it stops after {} seconds with nothing to do",
-            started.session,
+            endpoint.session,
             idle_timeout.as_secs()
         );
-        return Ok(socket);
+        return Ok(endpoint.socket);
     }
 }
 
@@ -99,111 +104,23 @@ pub(super) async fn wait_until_closed(project: &Path, pid: u32) -> Result<(), Er
     Ok(())
 }
 
-fn staging_log_path(directory: &Path) -> PathBuf {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let sequence = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    directory.join(format!("host-starting-{}-{nanos:x}-{sequence}.log", std::process::id()))
-}
-
-fn host_log_path(directory: &Path, host_pid: u32) -> PathBuf {
-    directory.join(format!("host-{host_pid}.log"))
-}
-
-fn rename_host_log(staging_log: PathBuf, directory: &Path, host_pid: u32) -> PathBuf {
-    let target = host_log_path(directory, host_pid);
-    match std::fs::rename(&staging_log, &target) {
-        Ok(()) => target,
-        Err(_) => staging_log,
-    }
-}
-
-/// Start a session's own host process, and answer once the editor record of the
-/// project names it, so that any later command can find it.
-///
-/// No deadline: a first start downloads the pinned .NET SDK for as long as the
-/// network takes, and the host bounds that itself. A host that fails exits.
-async fn spawn_session(
-    project: &Path,
-    socket: PathBuf,
+/// Start a session in a host process of its own, and answer with that process
+/// and where it answers once any later command can find it.
+async fn start_host(
+    project: PathBuf,
+    socket: Option<PathBuf>,
     idle_timeout: Option<Duration>,
-) -> Result<EditorHostResponse, Error> {
-    let _span = tracing::info_span!(
+) -> Result<(u32, EditorEndpoint), Error> {
+    let span = tracing::info_span!(
         target: "acacia::editor_cli",
         "spawn_editor_host",
         project = %project.display(),
-    )
-    .entered();
-    let started = std::time::Instant::now();
-    if socket.try_exists()? {
-        return Err(Error::SocketAlreadyExists { path: socket });
-    }
-    let directory = editor_dir(project);
-    std::fs::create_dir_all(&directory)?;
-    let staging_log = staging_log_path(&directory);
-    let stderr = std::fs::File::create(&staging_log)?;
-    let mut command = std::process::Command::new(std::env::current_exe()?);
-    command
-        .args(["internal", "editor-host", "--project"])
-        .arg(project)
-        .arg("--socket")
-        .arg(&socket)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(stderr)
-        // A group of its own, so Ctrl-C at this command's terminal stops only this.
-        .process_group(0);
-    if let Some(idle_timeout) = idle_timeout {
-        command.arg("--idle-timeout").arg(idle_timeout.as_secs().to_string());
-    }
-    acacia_process_supervisor::propagate_trace_env(&mut command);
-    let mut child = match command.spawn() {
-        Ok(child) => child,
-        Err(error) => {
-            let _ = std::fs::remove_file(&staging_log);
-            return Err(error.into());
-        }
-    };
-    let log = rename_host_log(staging_log, &directory, child.id());
-    tracing::info!(
-        target: "acacia::editor_cli",
-        pid = child.id(),
-        elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
-        "editor-host process spawned"
     );
-    let mut client = EditorClient::targeted(socket.clone(), Some(project.to_owned()));
-    loop {
-        if let Some(status) = child.try_wait()? {
-            return Err(Error::HostExitedDuringStartup {
-                status,
-                stderr: std::fs::read_to_string(&log).unwrap_or_default().trim().to_owned(),
-                log,
-            });
-        }
-        let answers = find_editor(project)?
-            .and_then(|editor| editor.record)
-            .is_some_and(|record| record.pid == child.id() && record.endpoint.is_some());
-        if answers
-            && let Ok(mut response) = client
-                .invoke(
-                    acacia_editor_protocol::routes::api::AGENTIC_SESSION,
-                    serde_json::json!({}),
-                )
-                .await
-            && response.is_success()
-        {
-            let mut registration: SessionRegistration =
-                serde_json::to_value(&response.value).and_then(serde_json::from_value)?;
-            registration.socket = Some(socket);
-            let value = serde_json::to_value(&registration)?;
-            response.value = Some(acacia_editor_protocol::EditorHostValue::from_json(value));
-            return Ok(response);
-        }
-        tokio::time::sleep(LOOK_INTERVAL).await;
-    }
+    let record = tokio::task::spawn_blocking(move || span.in_scope(|| host_headless(project, socket, idle_timeout)))
+        .await?
+        .map_err(Error::StartHost)?;
+    let endpoint = record.endpoint.ok_or(Error::StoppedDuringStartup)?;
+    Ok((record.pid, endpoint))
 }
 
 #[cfg(test)]

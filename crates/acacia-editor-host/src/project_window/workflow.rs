@@ -70,7 +70,7 @@ impl ProjectWindowCoordinator {
             ..Default::default()
         };
         let entry = match self.open(session, path) {
-            Ok(project) => ConsoleEntry::info(format!("Opened {} in a new editor window.", project.name), "project"),
+            Ok(name) => ConsoleEntry::info(format!("Opened {name} in a new editor window."), "project"),
             Err(ProjectWindowError::EditorLock(error)) => {
                 update.notice = Some(ProjectNotice {
                     title: if recent { "Open Recent Project" } else { "Open Project" },

@@ -33,11 +33,7 @@ impl EditorFixture {
     fn with_project(project_dir: &std::path::Path) -> Self {
         let mut fixture = Self::new();
         EditorSession::create_project(project_dir, None).expect("create the project");
-        let opened = fixture.dispatch(
-            EditorHostRequest::new("Acacia.Launcher.Editor.Start")
-                .with_argument("path", project_dir.display().to_string().into()),
-        );
-        assert!(opened.is_success(), "open the project: {opened:?}");
+        fixture.session.replace_project(project_dir).expect("open the project");
         fixture
     }
 

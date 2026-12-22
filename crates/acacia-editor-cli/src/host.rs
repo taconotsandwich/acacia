@@ -4,11 +4,7 @@ use crate::{
 };
 use acacia_editor::project::ProjectLock;
 use acacia_editor_host::{editor_services::EditorServices, launcher::StoreLauncher, session_thread::SessionThread};
-use acacia_editor_protocol::{
-    EditorHostRequest,
-    editor_lock::{EditorPresence, HostMode},
-    routes::api,
-};
+use acacia_editor_protocol::editor_lock::{EditorPresence, HostMode};
 use std::{
     path::Path,
     time::{Duration, Instant},
@@ -36,14 +32,7 @@ pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliEr
             let mut session = session_with_manifest(manifest);
             session.set_project_lock(ProjectLock::of(EditorPresence::new(HostMode::Headless)));
             if let Some(project) = project {
-                let response = acacia_editor::host::EditorHost.dispatch(
-                    &mut session,
-                    EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
-                        .with_argument("path", project.display().to_string().into()),
-                );
-                if let Some(error) = response.error {
-                    return Err(error.message.into());
-                }
+                session.replace_project(&project).map_err(EditorCliError::from)?;
             }
             // Attached once the project is open: a project this host serves
             // is not one the user opened.

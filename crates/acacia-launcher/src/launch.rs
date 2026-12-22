@@ -3,6 +3,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
+use acacia_editor_protocol::editor_lock::OpenEditor;
 use acacia_editor_protocol::startup::{STARTUP_DIR_ENV, StartupFiles};
 use acacia_engine_packages::{
     EDITOR_BUILD_MANIFEST_FILE, EditorPackageBuildManifest, parse_editor_package_build_manifest,
@@ -15,10 +16,12 @@ use acacia_core::GraphicsBackendPreference;
 use crate::LauncherError;
 use crate::config::{EditorSession, LauncherConfig};
 use crate::project::{ProjectInfo, expand_user_path, mark_recent};
-use crate::sessions::editor_running;
+use crate::sessions::open_editor;
 use crate::store::LauncherStore;
 
+pub mod headless;
 pub mod progress;
+pub mod start;
 pub mod watch;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,8 +42,8 @@ pub struct EditorLaunch {
 
 pub enum Launch {
     Started(EditorLaunch),
-    /// An editor has the project open already.
-    AlreadyOpen,
+    /// This editor has the project open already.
+    AlreadyOpen(OpenEditor),
 }
 
 pub fn launch_plan(store: &LauncherStore, project_path: impl AsRef<Path>) -> Result<EditorLaunchPlan, LauncherError> {
@@ -71,8 +74,8 @@ pub(crate) fn start_editor(
     plan: EditorLaunchPlan,
 ) -> Result<Launch, LauncherError> {
     store.reload(config)?;
-    if editor_running(config, &plan.project_path)? {
-        return Ok(Launch::AlreadyOpen);
+    if let Some(editor) = open_editor(config, &plan.project_path)? {
+        return Ok(Launch::AlreadyOpen(editor));
     }
     let files = store.startup_files(&plan.project_path);
     // A snapshot an earlier start left behind is never read as this one's.
@@ -229,20 +232,23 @@ fn ensure_editor_build_supports_project(executable: &Path, project_path: &Path) 
 }
 
 pub fn resolve_editor_executable() -> Result<PathBuf, LauncherError> {
-    let launcher =
-        std::env::current_exe().map_err(|err| LauncherError::EditorNotFound(format!("current executable: {err}")))?;
-    resolve_editor_executable_for(&launcher)
+    resolve_tool(&current_program()?, Tool::Editor)
 }
 
-/// The editor that ships with the launcher at `launcher`.
-pub(crate) fn resolve_editor_executable_for(launcher: &Path) -> Result<PathBuf, LauncherError> {
-    let editor = InstallLayout::of_executable(launcher)
-        .map(|layout| layout.tool(Tool::Editor))
-        .ok_or_else(|| LauncherError::EditorNotFound(launcher.display().to_string()))?;
-    if editor.is_file() {
-        Ok(editor)
+/// The running program, which ships with the tools that host editors.
+pub fn current_program() -> Result<PathBuf, LauncherError> {
+    std::env::current_exe().map_err(|err| LauncherError::EditorNotFound(format!("current executable: {err}")))
+}
+
+/// The executable of `tool` that ships with `program`.
+pub(crate) fn resolve_tool(program: &Path, tool: Tool) -> Result<PathBuf, LauncherError> {
+    let executable = InstallLayout::of_executable(program)
+        .map(|layout| layout.tool(tool))
+        .ok_or_else(|| LauncherError::EditorNotFound(program.display().to_string()))?;
+    if executable.is_file() {
+        Ok(executable)
     } else {
-        Err(LauncherError::EditorNotFound(editor.display().to_string()))
+        Err(LauncherError::EditorNotFound(executable.display().to_string()))
     }
 }
 

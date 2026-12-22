@@ -158,7 +158,9 @@ How they connect:
   CLI, the import worker, the managed assemblies and the sample templates.
 - The launcher spawns the editor for a project with
   `ACACIA_EDITOR_STARTUP_DIR` set and follows the startup snapshot the
-  editor keeps there (`startup` in `acacia-editor-protocol`).
+  editor keeps there (`startup` in `acacia-editor-protocol`). For
+  `Acacia.Launcher.Editor.Start` with `headless`, it runs the CLI as
+  `acacia internal editor-host` instead.
 - One editor, windowed or headless, has a project open at a time. It
   holds `.acacia/editor/editor.lock` in the project and names itself and
   its control socket in `editor.json` beside it (`editor_lock` in

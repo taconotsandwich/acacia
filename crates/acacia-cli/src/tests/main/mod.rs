@@ -422,16 +422,7 @@ fn default_log_filter_uses_warn_and_switches_to_info_for_editor_host() {
             Cli::try_parse_from(["acacia", "editor", "headless", "run", "Acacia.Editor.Session.Status"]).unwrap();
         assert_eq!(default_log_filter(&headless.command), "warn");
 
-        let host = Cli::try_parse_from([
-            "acacia",
-            "internal",
-            "editor-host",
-            "--project",
-            ".",
-            "--socket",
-            "editor.sock",
-        ])
-        .unwrap();
+        let host = Cli::try_parse_from(["acacia", "internal", "editor-host", "--project", "."]).unwrap();
         assert_eq!(default_log_filter(&host.command), "info");
     }
 }

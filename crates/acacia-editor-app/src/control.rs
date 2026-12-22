@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_core::Resource;
 use acacia_editor_host::{control::ControlGuard, session_thread::SessionHandle};
-use acacia_paths::runtime::{editor_control_socket_name, ensure_runtime_dir};
+use acacia_paths::runtime::{editor_control_socket_name, ensure_runtime_dir, process_control_socket_name};
 use std::path::{Path, PathBuf};
 
 use crate::arguments::ControlSocket;
@@ -53,7 +53,7 @@ pub fn install(app: &mut App, socket: Option<ControlSocket>, project: &Path) -> 
 fn open(app: &mut App, socket: Option<ControlSocket>, project: &Path) -> Result<(), ControlInstallError> {
     let runtime_dir = || ensure_runtime_dir().map_err(ControlInstallError::RuntimeDir);
     let path = match socket {
-        None => runtime_dir()?.join(format!("acacia-editor-{}.sock", std::process::id())),
+        None => runtime_dir()?.join(process_control_socket_name()),
         Some(ControlSocket::At(path)) => path,
         Some(ControlSocket::Default) => runtime_dir()?.join(editor_control_socket_name(project)),
     };

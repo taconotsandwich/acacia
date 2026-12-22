@@ -16,7 +16,7 @@ pub(crate) use assets::{
     asset_by_id, asset_by_path, asset_folder_path, asset_folder_path_allow_root, asset_preview_dimensions,
     read_editor_import_manifest,
 };
-pub use commands::command_response;
+pub use commands::{command_response, job_error_kind};
 pub use navigation::{NavBakeRequest, nav_bake_message, nav_bake_report_value, nav_bake_request};
 pub(crate) use runtime::render_frame_value;
 pub(crate) use scripts::{parse_script_change_policy, script_change_policy_label, script_reload_state_label};

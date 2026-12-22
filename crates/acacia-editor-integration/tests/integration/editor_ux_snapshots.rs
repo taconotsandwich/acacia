@@ -75,11 +75,7 @@ fn resolve_component_manifest_for_project(
 
 fn create_project(host: &mut SnapshotEditor, project_dir: &Path) {
     EditorSession::create_project(project_dir, None).expect("create the project");
-    dispatch_ok(
-        host,
-        EditorHostRequest::new("Acacia.Launcher.Editor.Start")
-            .with_argument("path", project_dir.display().to_string().into()),
-    );
+    host.session.replace_project(project_dir).expect("open the project");
 }
 
 fn first_node_id(host: &mut SnapshotEditor) -> String {

@@ -5,6 +5,8 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostVa
 use acacia_editor_test_support::{ObservedNode, WorldAuthoringDriver, WorldAuthoringObservation, run_world_authoring};
 
 trait RequestDispatcher {
+    fn session(&mut self) -> &mut EditorSession;
+
     fn dispatch(&mut self, request: EditorHostRequest) -> Result<Option<EditorHostValue>, String>;
 }
 
@@ -24,6 +26,10 @@ impl DirectHostDriver {
 }
 
 impl RequestDispatcher for DirectHostDriver {
+    fn session(&mut self) -> &mut EditorSession {
+        &mut self.session
+    }
+
     fn dispatch(&mut self, request: EditorHostRequest) -> Result<Option<EditorHostValue>, String> {
         response_value(self.host.dispatch(&mut self.session, request))
     }
@@ -45,6 +51,10 @@ impl NdjsonDriver {
 }
 
 impl RequestDispatcher for NdjsonDriver {
+    fn session(&mut self) -> &mut EditorSession {
+        &mut self.session
+    }
+
     fn dispatch(&mut self, request: EditorHostRequest) -> Result<Option<EditorHostValue>, String> {
         let line = acacia_editor_protocol::encode_request(&request).map_err(|err| err.to_string())?;
         let reply = dispatch_session_line(&self.host, &mut self.session, &line).json;
@@ -60,10 +70,8 @@ impl<D: RequestDispatcher> WorldAuthoringDriver for WorldDriver<D> {
 
     fn create_project(&mut self, path: &Path) -> Result<(), Self::Error> {
         EditorSession::create_project(path, None).map_err(|error| error.to_string())?;
-        self.command(
-            "Acacia.Launcher.Editor.Start",
-            [("path", path.display().to_string().into())],
-        )
+        let opened = self.0.session().replace_project(path);
+        opened.map(drop).map_err(|error| error.to_string())
     }
 
     fn create_top_level_general_node(&mut self, name: &str) -> Result<String, Self::Error> {

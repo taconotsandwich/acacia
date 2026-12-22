@@ -15,7 +15,7 @@ use acacia_project::scaffold::{self, PackageScaffoldOptions, ProjectError, Scaff
 use crate::LauncherError;
 use crate::config::{LauncherConfig, ProjectRecord};
 use crate::launch::apply_editor_manifest_support;
-use crate::sessions::editor_running;
+use crate::sessions::ensure_closed;
 use crate::store::LauncherStore;
 use crate::time::now_unix;
 
@@ -254,8 +254,8 @@ pub fn create_project(
     validate_project_name(&new.name)?;
     store.reload(config)?;
     let dir = absolute_path(&new.dir)?;
-    if new.force && editor_running(config, &listed_path(config, dir.clone()))? {
-        return Err(LauncherError::ProjectInUse(dir.display().to_string()));
+    if new.force {
+        ensure_closed(config, &listed_path(config, dir.clone()))?;
     }
     let scaffolded = match &new.start {
         ProjectStart::Template(id) => scaffold::create_project(

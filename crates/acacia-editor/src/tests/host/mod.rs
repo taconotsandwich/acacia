@@ -1,5 +1,4 @@
 use super::*;
-use crate::launcher::tests::FileLauncher;
 use crate::play::PlayModeBackend;
 use crate::session::{EditorCommandStatus, EditorSession};
 use crate::state::Node;
@@ -35,13 +34,6 @@ impl EditorFixture {
         Self {
             host: EditorHost::new(),
             session,
-        }
-    }
-
-    fn with_parts(session: EditorSession, launcher: FileLauncher) -> Self {
-        Self {
-            host: EditorHost::new(),
-            session: session.with_launcher(launcher),
         }
     }
 
@@ -573,7 +565,7 @@ fn audio_listener_manifest() -> DescriptorManifest {
     manifest
 }
 
-// The shell installs the built-in manifest once, but `OpenProject` replaces
+// The shell installs the built-in manifest once, but opening a project replaces
 // the session wholesale. This proves the host re-applies the retained
 // manifest to the freshly opened session: a node carrying `AudioListener`
 // must render as the typed "Audio Listener / Volume" group rather than

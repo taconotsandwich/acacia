@@ -56,19 +56,35 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    LAUNCHER_EDITOR_START => LauncherLauncherOpenProject {
+    LAUNCHER_EDITOR_START => LauncherLauncherStartEditor {
         api: "Acacia.Launcher.Editor.Start",
-        kind: CommandValue,
+        kind: Job,
         scope: Launcher,
         agent: true,
-        description: "Open a project in this headless editor host.",
+        description: "Start an editor on a project, windowed or headless, in a process of its own.",
         arguments: [
-            ("path", "string", true, "Project directory path."),
+            ("project", "string", true, "Project directory path."),
+            ("headless", "bool", false, "Start without a window; defaults to false."),
+            (
+                "idleTimeoutSeconds",
+                "u64",
+                false,
+                "How long a headless editor stays with no client and no work; without it the editor stays until it is \
+                 closed."
+            ),
         ],
-        result: "object LauncherProjectInfo | null",
+        result: "object { project: string, pid: u64, mode: string (live | headless), session: string | null, \
+                 socket: string | null }",
         requirements: [],
-        refresh: [crate::routes::RefreshTarget::Project, crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Assets],
-        notes: ["The CLI --project option runs this route before the requested editor action."],
+        refresh: [],
+        notes: [
+            "The editor is ready when the run ends, and the result says where it answers: its session and control \
+             socket, null for a windowed editor whose control endpoint did not open.",
+            "Cancelling the run stops the editor.",
+            "A project that an editor has open is refused with a State error that names the editor.",
+            "Code in a running editor's process gets the run job to observe at once, as jobId. A bare session with no \
+             background services answers when the editor is ready.",
+        ],
     }
     LAUNCHER_PROJECTS_CREATE => LauncherLauncherCreateProject {
         api: "Acacia.Launcher.Projects.Create",

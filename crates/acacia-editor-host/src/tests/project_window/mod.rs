@@ -4,7 +4,6 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use acacia_editor_protocol::editor_lock::{EditorLock, HostMode};
-use acacia_editor_protocol::routes::api;
 
 use super::*;
 use crate::launcher::tests::launcher_in;
@@ -141,14 +140,11 @@ fn a_project_that_is_open_is_refused_before_an_editor_starts_on_it() {
     let open = EditorLock::acquire(&project, HostMode::Live).expect("open the project");
     let named = format!("windowed editor with process id {}", std::process::id());
 
-    let request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
-        .with_argument("path", project.join("acacia.toml").display().to_string().into());
     let refused = coordinator
-        .open_route(&mut session, &request)
-        .error
-        .expect("the project is open");
-    assert_eq!(refused.kind, EditorHostErrorKind::State);
-    assert!(refused.message.contains(&named), "{}", refused.message);
+        .open(&mut session, &project.join("acacia.toml"))
+        .expect_err("the project is open");
+    assert!(matches!(refused, ProjectWindowError::EditorLock(_)), "{refused}");
+    assert!(refused.to_string().contains(&named), "{refused}");
 
     for (title, update) in [
         ("Open Project", coordinator.open_from_picker(&mut session, &project)),
@@ -216,24 +212,7 @@ fn a_new_project_starts_from_the_template_it_was_given() {
 }
 
 #[test]
-fn host_open_requires_the_canonical_path_argument() {
-    let temp = tempfile::tempdir().expect("tempdir");
-    let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
-    let mut session = isolated_session(&temp);
-    let request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START);
-
-    let response = coordinator.open_route(&mut session, &request);
-
-    assert_eq!(
-        response.error.as_ref().map(|error| &error.kind),
-        Some(&EditorHostErrorKind::InvalidArguments)
-    );
-    assert!(response.value.is_none());
-    assert!(session.project_path().is_empty());
-}
-
-#[test]
-fn host_open_keeps_the_visible_session_on_its_current_project() {
+fn opening_a_project_leaves_the_session_on_the_one_it_has() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().expect("tempdir");
     let root = temp.path().canonicalize().expect("canonical tempdir");
@@ -243,15 +222,12 @@ fn host_open_keeps_the_visible_session_on_its_current_project() {
     let mut session = session.with_launcher(launcher_in(&temp.path().join("user")));
     EditorSession::create_project(&candidate_project, None).expect("create candidate project");
     let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
-    let request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
-        .with_argument("path", candidate_project.display().to_string().into());
 
-    let response = coordinator.open_route(&mut session, &request);
+    let error = coordinator
+        .open(&mut session, &candidate_project)
+        .expect_err("there is no editor to start");
 
-    assert_eq!(
-        response.error.as_ref().map(|error| &error.kind),
-        Some(&EditorHostErrorKind::IO)
-    );
+    assert!(matches!(error, ProjectWindowError::Spawn(_)), "{error}");
     assert_eq!(session.project_path(), current_project.to_string_lossy());
 }
 

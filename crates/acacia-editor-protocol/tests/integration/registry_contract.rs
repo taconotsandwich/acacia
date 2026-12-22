@@ -196,6 +196,11 @@ fn no_job_route_answers_with_a_number_for_its_job() {
             api::PROJECT_IMPORT,
             "object { assetIds: list<string> } | ImportReport | ImportModelReport",
         ),
+        (
+            api::LAUNCHER_EDITOR_START,
+            "object { project: string, pid: u64, mode: string (live | headless), session: string | null, \
+             socket: string | null }",
+        ),
     ] {
         let spec = route_spec(api).unwrap();
         assert_eq!(spec.kind, RouteKind::Job, "{api}");

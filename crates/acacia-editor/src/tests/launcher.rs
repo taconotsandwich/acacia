@@ -8,7 +8,7 @@ use crate::session::EditorSession;
 
 /// A launcher that lists projects in a file of its own, one folder to a line
 /// with the one opened last first. It answers a route with the route's name,
-/// and `Register` puts its project on the list too.
+/// and `Register` and a start put their project on the list too.
 #[derive(Debug)]
 pub(crate) struct FileLauncher {
     file: PathBuf,
@@ -39,6 +39,18 @@ impl SessionLauncher for FileLauncher {
             self.record_opened_project(Path::new(path)).unwrap();
         }
         EditorHostResponse::success(Some(request.api.as_str().into()))
+    }
+
+    fn start_editor(&self, request: &EditorHostRequest) -> Result<Box<dyn EditorStart>, EditorHostError> {
+        let project = request.arguments["project"].as_str().unwrap();
+        let listed = self.record_opened_project(Path::new(project))?;
+        Ok(Box::new(|_stop: &AtomicBool, report: &dyn Fn(f32, &str)| {
+            report(0.5, "Open project");
+            Ok(StartedEditor {
+                message: "The editor is ready.".into(),
+                result: listed,
+            })
+        }))
     }
 
     fn recents_file(&self) -> PathBuf {
@@ -75,8 +87,12 @@ impl SessionLauncher for FileLauncher {
     }
 }
 
-/// A request the host accepts for each Launcher route but `Editor.Start`.
-fn requests() -> [EditorHostRequest; 7] {
+fn start_forest() -> EditorHostRequest {
+    EditorHostRequest::new(api::LAUNCHER_EDITOR_START).with_argument("project", "/work/forest".into())
+}
+
+/// A request the host accepts for each Launcher route.
+fn requests() -> [EditorHostRequest; 8] {
     let on_a_path = |api| EditorHostRequest::new(api).with_argument("path", "/work/forest".into());
     [
         EditorHostRequest::new(api::LAUNCHER_PROJECTS_LIST),
@@ -86,11 +102,12 @@ fn requests() -> [EditorHostRequest; 7] {
         on_a_path(api::LAUNCHER_PROJECTS_CREATE),
         on_a_path(api::LAUNCHER_PROJECTS_REGISTER),
         on_a_path(api::LAUNCHER_PROJECTS_REMOVE),
+        start_forest(),
     ]
 }
 
 #[test]
-fn a_sessions_launcher_answers_every_launcher_route_but_a_start() {
+fn a_sessions_launcher_answers_every_launcher_route() {
     let temp = tempfile::tempdir().unwrap();
     let host = EditorHost::new();
     let mut session = EditorSession::new().with_launcher(FileLauncher::new(temp.path().join("recents")));
@@ -135,23 +152,48 @@ fn what_a_route_does_to_the_recent_projects_shows_at_once() {
     assert!(session.recent_projects().is_empty(), "the folder is not there");
 }
 
-/// The list is written before the project is, so an open that the launcher
-/// refuses leaves the session on the project it has.
+/// The project is on the list as soon as its editor starts, before that is
+/// ready.
 #[test]
-fn a_project_the_launcher_cannot_list_is_not_opened() {
+fn a_started_editors_project_is_a_recent_one_at_once() {
     let temp = tempfile::tempdir().unwrap();
-    let project = temp.path().join("forest");
-    EditorSession::create_project(&project, None).unwrap();
+    let mut session = EditorSession::new().with_launcher(FileLauncher::new(temp.path().join("recents")));
+
+    let start = session.start_editor(&start_forest()).unwrap();
+
+    assert_eq!(session.recent_projects()[0].path, "/work/forest");
+    let reports = std::cell::RefCell::new(Vec::new());
+    let started = start.follow(&AtomicBool::new(false), &|fraction, step| {
+        reports.borrow_mut().push((fraction, step.to_owned()));
+    });
+    assert_eq!(reports.into_inner(), [(0.5, "Open project".to_owned())]);
+    assert_eq!(
+        started,
+        Ok(StartedEditor {
+            message: "The editor is ready.".into(),
+            result: "/work/forest".into(),
+        })
+    );
+    assert!(session.project_path().is_empty(), "the session keeps its own project");
+}
+
+#[test]
+fn an_editor_the_launcher_does_not_start_gives_its_reason() {
+    let temp = tempfile::tempdir().unwrap();
     let no_folder = temp.path().join("missing").join("recents");
-    let mut session = EditorSession::new().with_launcher(FileLauncher::new(no_folder));
+    let mut listless = EditorSession::new().with_launcher(FileLauncher::new(no_folder));
+    let mut alone = EditorSession::new();
 
-    let start =
-        EditorHostRequest::new(api::LAUNCHER_EDITOR_START).with_argument("path", project.display().to_string().into());
-    let error = EditorHost::new().dispatch(&mut session, start).error.unwrap();
+    let unwritten = listless.start_editor(&start_forest()).err().unwrap();
+    let missing = alone.start_editor(&start_forest()).err().unwrap();
 
-    assert_eq!(error.kind, EditorHostErrorKind::IO);
-    assert!(error.message.starts_with("Open project failed: "), "{}", error.message);
-    assert!(session.project_path().is_empty());
+    assert_eq!(unwritten.kind, EditorHostErrorKind::IO);
+    assert_eq!(missing.kind, EditorHostErrorKind::State);
+    assert!(
+        missing.message.contains(api::LAUNCHER_EDITOR_START),
+        "{}",
+        missing.message
+    );
 }
 
 #[test]

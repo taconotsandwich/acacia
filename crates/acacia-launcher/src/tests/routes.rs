@@ -339,11 +339,125 @@ fn routes_on_a_project_need_its_path() {
     }
 }
 
+/// The arguments of a start, a JSON object.
+fn start_arguments(arguments: serde_json::Value) -> BTreeMap<String, EditorHostValue> {
+    let EditorHostValue::Object(fields) = EditorHostValue::from_json(arguments) else {
+        panic!("arguments are an object");
+    };
+    fields
+}
+
+/// A start is refused before an editor is looked for, so the program that asks
+/// ships with none.
+fn refused_start(fixture: &Fixture, arguments: serde_json::Value) -> EditorHostError {
+    let program = fixture.temp.path().join("no-tools/acacia-launcher");
+    match start_editor_beside(&fixture.store, &program, &start_arguments(arguments.clone())) {
+        Ok(_) => panic!("{arguments} started an editor"),
+        Err(error) => error,
+    }
+}
+
+#[cfg(unix)]
 #[test]
-fn starting_an_editor_is_not_answered_here() {
+fn a_start_answers_once_its_editor_is_ready_and_a_second_one_is_refused() {
+    use crate::test_support::{stand_in_endpoint, stand_in_install, wait_until_gone};
+
+    for headless in [true, false] {
+        let fixture = Fixture::new();
+        let created = fixture.create("game");
+        let project = fixture.temp.path().join("projects/game");
+        let program = stand_in_install(fixture.temp.path());
+        let arguments = json!({"project": created["path"], "headless": headless});
+
+        let answer = start_to_ready(&fixture.store, &program, &start_arguments(arguments)).unwrap();
+
+        let result = serde_json::to_value(answer).unwrap();
+        let pid = result["pid"].as_u64().unwrap();
+        let endpoint = headless.then(stand_in_endpoint);
+        let mode = if headless { "headless" } else { "live" };
+        assert_eq!(
+            result,
+            json!({
+                "project": created["path"],
+                "pid": pid,
+                "mode": mode,
+                "session": endpoint.as_ref().map(|endpoint| &endpoint.session),
+                "socket": endpoint.as_ref().map(|endpoint| &endpoint.socket),
+            })
+        );
+
+        for headless in [true, false] {
+            let arguments = json!({"project": created["path"], "headless": headless});
+            let error = start_to_ready(&fixture.store, &program, &start_arguments(arguments)).unwrap_err();
+            assert_eq!(error.kind, EditorHostErrorKind::State);
+            assert!(
+                error.message.contains(&format!("process id {pid}")),
+                "{}",
+                error.message
+            );
+        }
+
+        fs::remove_dir_all(&project).unwrap();
+        wait_until_gone(pid.try_into().unwrap());
+    }
+}
+
+#[test]
+fn a_start_whose_arguments_do_not_fit_is_refused() {
     let fixture = Fixture::new();
     let created = fixture.create("game");
-    let error = fixture.refused(api::LAUNCHER_EDITOR_START, json!({"path": created["path"]}));
-    assert_eq!(error.kind, EditorHostErrorKind::HostFailure);
-    assert!(error.message.contains(api::LAUNCHER_EDITOR_START), "{}", error.message);
+    let project = &created["path"];
+    for (arguments, said) in [
+        (json!({}), "'project' is required"),
+        (json!({"project": 5}), "'project' must be a string"),
+        (
+            json!({"project": project, "headless": "yes"}),
+            "'headless' must be a bool",
+        ),
+        (
+            json!({"project": project, "headless": true, "idleTimeoutSeconds": -1}),
+            "'idleTimeoutSeconds' must be a whole number",
+        ),
+        (
+            json!({"project": project, "idleTimeoutSeconds": 60}),
+            "takes a headless editor",
+        ),
+    ] {
+        let error = refused_start(&fixture, arguments.clone());
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{arguments}");
+        assert!(error.message.contains(said), "{arguments}: {}", error.message);
+    }
+}
+
+#[test]
+fn a_folder_that_holds_no_project_is_left_as_it_was() {
+    let fixture = Fixture::new();
+    let empty = fixture.temp.path().join("empty");
+    fs::create_dir(&empty).unwrap();
+    for path in ["missing", "empty"] {
+        for headless in [true, false] {
+            let error = refused_start(&fixture, json!({"project": fixture.path(path), "headless": headless}));
+            assert_eq!(error.kind, EditorHostErrorKind::Project, "{path}: {}", error.message);
+        }
+    }
+    assert_eq!(fs::read_dir(&empty).unwrap().count(), 0);
+    assert!(!fixture.temp.path().join("missing").exists());
+}
+
+/// No editor ships with a test program.
+#[test]
+fn a_start_looks_for_the_editor_that_ships_with_the_running_program() {
+    let fixture = Fixture::new();
+    let created = fixture.create("game");
+    let arguments = json!({"project": created["path"], "headless": true});
+
+    let error = fixture.refused(api::LAUNCHER_EDITOR_START, arguments.clone());
+
+    let beside = std::env::current_exe().unwrap();
+    let beside = beside.parent().unwrap().display().to_string();
+    assert_eq!(error.kind, EditorHostErrorKind::ExternalTool);
+    assert!(error.message.contains(&beside), "{}", error.message);
+    let mut request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START);
+    request.arguments = start_arguments(arguments);
+    assert_eq!(start_editor(&fixture.store, &request).err(), Some(error));
 }

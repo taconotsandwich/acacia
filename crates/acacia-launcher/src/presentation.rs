@@ -12,14 +12,14 @@ use acacia_engine_packages::EditorPackageBuildManifest;
 
 use crate::LauncherError;
 use crate::config::{LauncherConfig, set_graphics_backend};
-use crate::launch::progress::{OpeningOutcome, OpeningProgress};
+use crate::launch::progress::{OpeningOutcome, OpeningProgress, read_history};
 use crate::launch::watch::{EditorProcess, Followed, follow_start, wait_exit};
 use crate::launch::{Launch, launch_project, log_path};
 use crate::project::{
     ProjectInfo, expand_user_path, register_project, reveal_project, scan_projects_with_editor_manifest,
     set_project_root,
 };
-use crate::sessions::{delete_project, editor_running, unregister_project};
+use crate::sessions::{delete_project, editor_running, ensure_closed, unregister_project};
 use crate::store::{LauncherStore, Trash};
 
 pub mod list;
@@ -222,9 +222,7 @@ impl LauncherController {
     /// invalid pick leaves the existing entry in the list.
     pub fn relocate(&mut self, old_path: &Path, new_path: PathBuf) -> Result<ProjectInfo, LauncherError> {
         let old_path = expand_user_path(old_path)?;
-        if editor_running(&self.config, &old_path)? {
-            return Err(LauncherError::ProjectInUse(old_path.display().to_string()));
-        }
+        ensure_closed(&self.config, &old_path)?;
         let project = register_project(&self.store, &mut self.config, new_path)?;
         if project.path != old_path {
             unregister_project(&self.store, &mut self.config, &old_path)?;
@@ -288,7 +286,7 @@ impl LauncherController {
                 );
                 ProjectOpen::Opening
             }
-            Ok(Launch::AlreadyOpen) => ProjectOpen::AlreadyOpen,
+            Ok(Launch::AlreadyOpen(_)) => ProjectOpen::AlreadyOpen,
             Err(error) => {
                 let reason = error.to_string();
                 self.openings.insert(
@@ -481,17 +479,6 @@ fn ready_at(snapshot: &StartupSnapshot) -> Option<u64> {
         Some(StartupVerdict::Ready { at_ms }) => Some(at_ms),
         _ => None,
     }
-}
-
-/// How long each step took the last time the project opened, as its editor
-/// kept it. None when it never opened, or that cannot be read.
-fn read_history(files: &StartupFiles) -> Vec<StepDuration> {
-    files
-        .read_last()
-        .ok()
-        .flatten()
-        .map(|snapshot| snapshot.durations())
-        .unwrap_or_default()
 }
 
 /// Whether the launcher offers "Remove from List" for a project with these

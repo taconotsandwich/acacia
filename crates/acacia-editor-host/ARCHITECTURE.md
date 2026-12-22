@@ -28,8 +28,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `startup`, `launcher`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, the session's project list in the launcher's files (`StoreLauncher`), project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
-| `editor_services`, `background_work`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
+| `startup`, `launcher`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, the session's launcher over the launcher's files (`StoreLauncher`), the start of a headless editor (`host_headless`), project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
+| `editor_services`, `background_work`, `editor_starts`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, a job for each editor `Acacia.Launcher.Editor.Start` starts (`EditorStarts`), `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter` |
 | `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`, which names the socket in the project's editor record while it answers. `live_routes` serves a route by its scope, on the session, in the services or in loaded C# editor code (`ControlRoute`); a headless editor refuses the Window scope |
 | `builds`, `script_build`, `play_builds` | `BuildService` and its workers; the play build gate |

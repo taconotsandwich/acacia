@@ -21,10 +21,8 @@ use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use std::path::{Path, PathBuf};
 
-use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor_play::{PlayLogLevel, PlayModeBackend};
-use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_runtime::RuntimePlayBackend;
 
 fn copy_dir_all(src: &Path, dst: &Path) {
@@ -149,14 +147,8 @@ order = 0
     .unwrap();
 
     // Build the project's C#.
-    let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let opened = host.dispatch(
-        &mut session,
-        EditorHostRequest::new("Acacia.Launcher.Editor.Start")
-            .with_argument("path", project.display().to_string().into()),
-    );
-    assert!(opened.is_success(), "open project: {opened:?}");
+    session.replace_project(&project).expect("open the project");
     let built = session.build_scripts();
     if !built.is_success() {
         let _ = std::fs::remove_dir_all(&project);
