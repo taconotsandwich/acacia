@@ -373,6 +373,9 @@ fn auto_save_starts_no_write_while_the_last_one_is_still_running() {
                 *counter.lock().unwrap() += 1;
                 Ok(bytes(vec![1]))
             }),
+            on_started: None,
+            on_completed: None,
+            on_failed: None,
         }))
         .unwrap();
 
@@ -385,6 +388,138 @@ fn auto_save_starts_no_write_while_the_last_one_is_still_running() {
     assert!(store.tick_auto_save(1.0).unwrap());
     store.flush(LONG).unwrap();
     assert_eq!(*produced.lock().unwrap(), 2);
+}
+
+type Log = Arc<Mutex<Vec<String>>>;
+
+/// An auto-save of `slot_0` each second whose payload `payload` builds and
+/// whose callbacks note in `log` what they heard, after `name`.
+fn logged_auto_save(
+    name: &'static str,
+    log: &Log,
+    payload: impl FnMut() -> Result<SavePayload, PersistenceError> + Send + Sync + 'static,
+) -> acacia_core::RawAutoSaveConfig {
+    let (started, completed, failed) = (log.clone(), log.clone(), log.clone());
+    acacia_core::RawAutoSaveConfig {
+        slot: "slot_0".to_owned(),
+        interval_seconds: 1.0,
+        payload_factory: Box::new(payload),
+        on_started: Some(Box::new(move || {
+            started.lock().unwrap().push(format!("{name} started"))
+        })),
+        on_completed: Some(Box::new(move || {
+            completed.lock().unwrap().push(format!("{name} completed"))
+        })),
+        on_failed: Some(Box::new(move |error| {
+            failed.lock().unwrap().push(format!("{name} failed: {error}"));
+        })),
+    }
+}
+
+fn entries(log: &Log) -> Vec<String> {
+    log.lock().unwrap().clone()
+}
+
+#[test]
+fn auto_save_reports_its_start_then_its_completion_on_the_next_tick() {
+    let (store, gate) = gated_store();
+    let log = Log::default();
+    let built = log.clone();
+    let config = logged_auto_save("auto", &log, move || {
+        built.lock().unwrap().push("auto built".to_owned());
+        Ok(bytes(vec![1]))
+    });
+    store.configure_auto_save_raw(Some(config)).unwrap();
+
+    assert!(!store.tick_auto_save(0.5).unwrap());
+    assert!(entries(&log).is_empty());
+    assert!(store.tick_auto_save(0.5).unwrap());
+    assert_eq!(entries(&log), ["auto started", "auto built"]);
+    assert!(!store.tick_auto_save(5.0).unwrap());
+    assert_eq!(entries(&log).len(), 2);
+
+    gate.open();
+    store.flush(LONG).unwrap();
+    assert!(!store.tick_auto_save(0.5).unwrap());
+    assert_eq!(entries(&log), ["auto started", "auto built", "auto completed"]);
+    assert!(store.tick_auto_save(0.5).unwrap());
+    store.flush(LONG).unwrap();
+    assert!(!store.tick_auto_save(0.0).unwrap());
+    assert_eq!(entries(&log)[3..], ["auto started", "auto built", "auto completed"]);
+}
+
+#[test]
+fn auto_save_reports_a_payload_it_cannot_build_and_a_write_that_fails() {
+    let log = Log::default();
+    let store = SaveSystem::new(FailingBackend, 4);
+    let config = logged_auto_save("auto", &log, || {
+        Err(PersistenceError::InvalidArgument("no payload".to_owned()))
+    });
+    store.configure_auto_save_raw(Some(config)).unwrap();
+
+    assert_eq!(
+        store.tick_auto_save(1.0),
+        Err(PersistenceError::InvalidArgument("no payload".to_owned()))
+    );
+    assert_eq!(entries(&log), ["auto started", "auto failed: no payload"]);
+
+    let log = Log::default();
+    let config = logged_auto_save("auto", &log, || Ok(bytes(vec![1])));
+    store.configure_auto_save_raw(Some(config)).unwrap();
+    assert!(store.tick_auto_save(1.0).unwrap());
+    store.flush(LONG).unwrap();
+    assert!(!store.tick_auto_save(0.0).unwrap());
+    assert_eq!(
+        entries(&log),
+        ["auto started", "auto failed: I/O error: cannot write saves/slot_0.bin"]
+    );
+
+    let log = Log::default();
+    let config = logged_auto_save("auto", &log, || Ok(bytes(vec![1])));
+    store.configure_auto_save_raw(Some(config)).unwrap();
+    store.configure_auto_save_raw(None).unwrap();
+    let mut bad_slot = logged_auto_save("auto", &log, || Ok(bytes(vec![1])));
+    bad_slot.slot = "Bad Slot".to_owned();
+    assert!(store.configure_auto_save_raw(Some(bad_slot)).is_err());
+    assert!(!store.tick_auto_save(1.0).unwrap());
+    assert!(entries(&log).is_empty());
+}
+
+#[test]
+fn a_new_auto_save_config_hears_nothing_of_the_write_the_last_one_started() {
+    let (store, gate) = gated_store();
+    let log = Log::default();
+    let config = logged_auto_save("first", &log, || Ok(bytes(vec![1])));
+    store.configure_auto_save_raw(Some(config)).unwrap();
+    assert!(store.tick_auto_save(1.0).unwrap());
+
+    let config = logged_auto_save("second", &log, || Ok(bytes(vec![2])));
+    store.configure_auto_save_raw(Some(config)).unwrap();
+    assert!(!store.tick_auto_save(1.0).unwrap());
+    gate.open();
+    store.flush(LONG).unwrap();
+    assert!(store.tick_auto_save(1.0).unwrap());
+    assert_eq!(entries(&log), ["first started", "second started"]);
+    store.flush(LONG).unwrap();
+    assert!(!store.tick_auto_save(0.0).unwrap());
+    assert_eq!(entries(&log), ["first started", "second started", "second completed"]);
+}
+
+#[test]
+fn a_callback_that_turns_auto_save_off_keeps_it_off() {
+    let (store, gate) = gated_store();
+    gate.open();
+    let log = Log::default();
+    let mut config = logged_auto_save("auto", &log, || Ok(bytes(vec![1])));
+    let owner = store.clone();
+    config.on_completed = Some(Box::new(move || owner.configure_auto_save_raw(None).unwrap()));
+    store.configure_auto_save_raw(Some(config)).unwrap();
+
+    assert!(store.tick_auto_save(1.0).unwrap());
+    store.flush(LONG).unwrap();
+    assert!(!store.tick_auto_save(1.0).unwrap());
+    assert!(!store.tick_auto_save(1.0).unwrap());
+    assert_eq!(entries(&log), ["auto started"]);
 }
 
 /// An in-memory backend that counts the writes it receives.

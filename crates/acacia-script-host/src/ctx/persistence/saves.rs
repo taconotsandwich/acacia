@@ -120,6 +120,9 @@ impl SaveSystem {
                 let metadata = metadata_factory.as_mut().and_then(|factory| (factory)());
                 SavePayload::new(acacia_tree::write(&mut value)?, T::VERSION, metadata.as_ref())
             }),
+            on_started: config.on_started,
+            on_completed: config.on_completed,
+            on_failed: config.on_failed,
         };
         self.store.get()?.configure_auto_save(Some(raw))
     }

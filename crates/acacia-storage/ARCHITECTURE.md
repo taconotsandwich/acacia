@@ -43,8 +43,9 @@ Package: `acacia-persistence`. Zone: runtime.
   touching the backend, and a write to a slot the store does not hold yet
   fails with `SlotLimitReached` once it holds `max_save_slots`. A typed
   write records `T::VERSION` as the save's data version and a typed read
-  hands it back. `flush` waits for the async operations started before
-  it.
+  hands it back; the tree read runs the type's `Upgradable` hook with that
+  version and then `on_after_load`, the migration a game writes for an
+  older save. `flush` waits for the async operations started before it.
 - `Options`: the store's options, a `Clone + Resource` that
   `SaveSystem::options` hands out; every clone shares one cache, the
   unwritten saves, synchronous change listeners, and the managed
@@ -108,6 +109,13 @@ Package: `acacia-persistence`. Zone: runtime.
 8. The worker also keeps the error of every failed async write and
    delete, the latest `MAX_FAILED_WRITES`, until `take_failed_writes`, so
    a failure whose task was dropped still reaches the owner's log.
+9. `tick_auto_save` runs the auto-save callbacks on its caller, never
+   under the auto-save lock, so a callback may configure auto-save again:
+   `on_started` before the payload is built, then `on_completed` or
+   `on_failed` once on the first tick after the write ends, or at once
+   when building or starting it fails. A write's end reaches only the
+   configuration that started it, and a callback that configures
+   auto-save again stops the tick from starting a write under the old one.
 
 ## Dependencies
 

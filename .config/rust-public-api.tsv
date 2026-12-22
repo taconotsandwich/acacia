@@ -1925,6 +1925,9 @@ acacia-core	Acacia.Engine	field	Aabb3D	min		script
 acacia-core	Acacia.Engine	field	AutoSaveConfig	data_factory		script
 acacia-core	Acacia.Engine	field	AutoSaveConfig	interval_seconds		script
 acacia-core	Acacia.Engine	field	AutoSaveConfig	metadata_factory		script
+acacia-core	Acacia.Engine	field	AutoSaveConfig	on_completed		script
+acacia-core	Acacia.Engine	field	AutoSaveConfig	on_failed		script
+acacia-core	Acacia.Engine	field	AutoSaveConfig	on_started		script
 acacia-core	Acacia.Engine	field	AutoSaveConfig	slot		script
 acacia-core	Acacia.Engine	field	Color	a		script
 acacia-core	Acacia.Engine	field	Color	b		script
@@ -2165,7 +2168,7 @@ acacia-core	Acacia.Engine	struct	Aabb2D		pub_fields=min,max	script
 acacia-core	Acacia.Engine	struct	Aabb3D		pub_fields=min,max	script
 acacia-core	Acacia.Engine	struct	AssetId			script
 acacia-core	Acacia.Engine	struct	AssetRef			script
-acacia-core	Acacia.Engine	struct	AutoSaveConfig		pub_fields=slot,interval_seconds,data_factory,metadata_factory	script
+acacia-core	Acacia.Engine	struct	AutoSaveConfig		pub_fields=slot,interval_seconds,data_factory,metadata_factory,on_started,on_completed,on_failed	script
 acacia-core	Acacia.Engine	struct	BoundsInt			script
 acacia-core	Acacia.Engine	struct	ClockId			script
 acacia-core	Acacia.Engine	struct	Color		pub_fields=r,g,b,a	script

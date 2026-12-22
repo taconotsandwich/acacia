@@ -140,6 +140,26 @@ public sealed class SaveSlotStoreTests : IDisposable
     }
 
     [Fact]
+    public void Read_UpgradesASaveFromTheDataVersionItsSlotHolds()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        SaveSystem.Register<HeroV1>();
+        SaveSystem.Register<Hero>();
+        SaveSystem.Write("hero", new HeroV1 { hp = 30 });
+
+        SaveReadResult<Hero> read = SaveSystem.Read<Hero>("hero");
+        Assert.Equal((30, 1), (read.Data?.health, read.DataVersion));
+        Assert.Equal(new[] { "upgrade from 1", "after load" }, read.Data!.hooks);
+
+        SaveSystem.Write("hero", read.Data);
+        SaveReadResult<Hero> reread = SaveSystem.Read<Hero>("hero");
+        Assert.Equal((30, 2), (reread.Data?.health, reread.DataVersion));
+        Assert.Equal(new[] { "upgrade from 2", "after load" }, reread.Data!.hooks);
+    }
+
+    [Fact]
     public void BlockingMembers_ReachTheStoreFromAThreadWithNoWorld()
     {
         if (!NativePersistenceStore.IsAvailable)
@@ -295,6 +315,123 @@ public sealed class SaveSlotStoreTests : IDisposable
         Assert.Equal(2, made);
     }
 
+    [Fact]
+    public void AutoSave_ReportsItsStartThenItsEndOnTheTickAfterTheWriteFinishes()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        var heard = new List<string>();
+        SaveSystem.ConfigureAutoSave(LoggedAutoSave("auto", heard, "autosave"));
+
+        SaveSystem.TickAutoSave(1f);
+        Assert.Equal(new[] { "auto started", "auto built" }, heard);
+        SaveSystem.TickAutoSave(0f);
+        Assert.Equal(2, heard.Count);
+
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(0.5f);
+        Assert.Equal(new[] { "auto started", "auto built", "auto completed" }, heard);
+        SaveSystem.TickAutoSave(0.5f);
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(0f);
+        Assert.Equal(new[] { "auto started", "auto built", "auto completed" }, heard.Skip(3));
+    }
+
+    [Fact]
+    public void AutoSave_ReportsAFactoryThatThrowsAndAWriteThatFails()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        var heard = new List<string>();
+        AutoSaveConfig<SlotSave> throwing = LoggedAutoSave("auto", heard, "autosave");
+        throwing.DataFactory = () => throw new InvalidDataException("no data");
+        SaveSystem.ConfigureAutoSave(throwing);
+
+        var thrown = Assert.Throws<InvalidDataException>(() => SaveSystem.TickAutoSave(1f));
+        Assert.Equal(new[] { "auto started", "auto failed: no data" }, heard);
+        Assert.Equal("no data", thrown.Message);
+
+        foreach (string slot in new[] { "a", "b", "c", "d" })
+            SaveSystem.Write(slot, new SlotSave { level = slot });
+        heard.Clear();
+        SaveSystem.ConfigureAutoSave(LoggedAutoSave("auto", heard, "e"));
+        SaveSystem.TickAutoSave(1f);
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(0f);
+
+        Assert.Equal(
+            new[]
+            {
+                "auto started",
+                "auto built",
+                "auto failed: Failed to take save async result: InvalidArgument "
+                    + "(the store already keeps its 4 save slots)",
+            },
+            heard
+        );
+    }
+
+    [Fact]
+    public void AutoSave_ConfiguredAgainHearsNothingOfTheWriteTheLastConfigStarted()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        var heard = new List<string>();
+        SaveSystem.ConfigureAutoSave(LoggedAutoSave("first", heard, "autosave"));
+        SaveSystem.TickAutoSave(1f);
+
+        SaveSystem.ConfigureAutoSave(LoggedAutoSave("second", heard, "autosave"));
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(1f);
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(0f);
+
+        Assert.Equal(
+            new[] { "first started", "first built", "second started", "second built", "second completed" },
+            heard
+        );
+    }
+
+    [Fact]
+    public void AutoSave_TurnedOffByItsOwnCallbackStaysOff()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        var heard = new List<string>();
+        AutoSaveConfig<SlotSave> config = LoggedAutoSave("auto", heard, "autosave");
+        config.OnCompleted = () => SaveSystem.ConfigureAutoSave<SlotSave>(null);
+        SaveSystem.ConfigureAutoSave(config);
+
+        SaveSystem.TickAutoSave(1f);
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(1f);
+        store.FinishFrame();
+        SaveSystem.TickAutoSave(1f);
+
+        Assert.Equal(new[] { "auto started", "auto built" }, heard);
+    }
+
+    // An auto-save of slot each second whose callbacks and data factory note in heard what they
+    // saw, after name.
+    private static AutoSaveConfig<SlotSave> LoggedAutoSave(string name, List<string> heard, string slot) =>
+        new()
+        {
+            Slot = slot,
+            IntervalSeconds = 1f,
+            DataFactory = () =>
+            {
+                heard.Add($"{name} built");
+                return new SlotSave { level = name };
+            },
+            OnStarted = () => heard.Add($"{name} started"),
+            OnCompleted = () => heard.Add($"{name} completed"),
+            OnFailed = error => heard.Add($"{name} failed: {error.Message}"),
+        };
+
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     private static Task Run(Func<Task> body) => body();
@@ -311,5 +448,31 @@ public sealed class SaveSlotStoreTests : IDisposable
     internal sealed class VersionedSlotSave
     {
         public int score;
+    }
+
+    // The version-1 hero, which kept its health under hp.
+    [Serializable, Version(1)]
+    internal sealed class HeroV1
+    {
+        public int hp;
+    }
+
+    // The version-2 hero, which keeps its health under health and notes each hook a read runs.
+    [Serializable, Version(2)]
+    internal sealed class Hero : IUpgradable, ISerializationCallbacks
+    {
+        public int health;
+
+        [NonSerialized]
+        public List<string> hooks = new();
+
+        void IUpgradable.Upgrade(int fromVersion, StoredFields stored)
+        {
+            hooks.Add($"upgrade from {fromVersion}");
+            if (fromVersion < 2 && stored.TryGet<int>("hp", out int hp))
+                health = hp;
+        }
+
+        void ISerializationCallbacks.OnAfterLoad() => hooks.Add("after load");
     }
 }

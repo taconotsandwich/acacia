@@ -101,7 +101,16 @@ pub trait PersistenceBackend: Send + Sync {
 struct AutoSaveState {
     config: Option<RawAutoSaveConfig>,
     elapsed: f32,
-    in_flight: Option<SaveTask<()>>,
+    in_flight: Option<AutoSaveWrite>,
+    /// Counts the configurations, so a tick knows whether one came while its
+    /// callbacks ran and a write's end reaches only the config that started it.
+    generation: u64,
+}
+
+/// The write an auto-save started, under the configuration of `generation`.
+struct AutoSaveWrite {
+    task: SaveTask<()>,
+    generation: u64,
 }
 
 pub struct SaveSystem {
@@ -246,6 +255,9 @@ impl SaveSystem {
                 let metadata = metadata_factory.as_mut().and_then(|factory| (factory)());
                 SavePayload::new(acacia_tree::write(&mut value)?, T::VERSION, metadata.as_ref())
             }),
+            on_started: config.on_started,
+            on_completed: config.on_completed,
+            on_failed: config.on_failed,
         };
         self.configure_auto_save_raw(Some(raw))
     }
@@ -260,61 +272,101 @@ impl SaveSystem {
                 ));
             }
         }
-        let mut state = self
-            .auto_save
-            .lock()
-            .map_err(|_| PersistenceError::InvalidData("auto-save state lock poisoned".to_owned()))?;
+        let mut state = self.lock_auto_save()?;
         state.config = config;
         state.elapsed = 0.0;
+        state.generation = state.generation.wrapping_add(1);
         Ok(())
     }
 
     /// Advance the auto-save timer by `delta_seconds`, dispatching an async
     /// write when the interval elapses. Returns `Ok(true)` if a write started.
+    ///
+    /// The configured callbacks run here, on the caller: `on_started` before
+    /// the payload is built, and `on_completed` or `on_failed` on the first
+    /// tick after the write ends, or at once when building or starting it
+    /// fails. While a write runs, time does not count toward the next one.
     pub fn tick_auto_save(&self, delta_seconds: f32) -> Result<bool, PersistenceError> {
         if !delta_seconds.is_finite() || delta_seconds < 0.0 {
             return Err(PersistenceError::InvalidArgument(
                 "auto-save delta_seconds must be finite and not negative".to_owned(),
             ));
         }
-        let mut config = {
-            let mut state = self
-                .auto_save
-                .lock()
-                .map_err(|_| PersistenceError::InvalidData("auto-save state lock poisoned".to_owned()))?;
-            if let Some(task) = state.in_flight.take() {
-                if !task.is_done() {
-                    state.in_flight = Some(task);
-                    return Ok(false);
-                }
-                let _ = task.try_take();
-            }
+        let (ended, due, generation, config) = {
+            let mut state = self.lock_auto_save()?;
+            let ended = match state.in_flight.take() {
+                Some(write) => match write.task.try_take() {
+                    Ok(result) => (write.generation == state.generation).then_some(result),
+                    Err(task) => {
+                        state.in_flight = Some(AutoSaveWrite {
+                            task,
+                            generation: write.generation,
+                        });
+                        return Ok(false);
+                    }
+                },
+                None => None,
+            };
             let Some(interval_seconds) = state.config.as_ref().map(|config| config.interval_seconds) else {
                 return Ok(false);
             };
             state.elapsed += delta_seconds;
-            if state.elapsed < interval_seconds {
+            let due = state.elapsed >= interval_seconds;
+            if due {
+                state.elapsed = 0.0;
+            }
+            if ended.is_none() && !due {
                 return Ok(false);
             }
-            state.elapsed = 0.0;
-            state.config.take()
+            (ended, due, state.generation, state.config.take())
         };
-
-        let Some(mut active) = config.take() else {
+        let Some(mut active) = config else {
             return Ok(false);
         };
-        let task = (active.payload_factory)().and_then(|payload| self.write_raw_async(&active.slot, payload));
 
-        let mut state = self
-            .auto_save
-            .lock()
-            .map_err(|_| PersistenceError::InvalidData("auto-save state lock poisoned".to_owned()))?;
-        if state.config.is_none() {
+        match ended {
+            Some(Ok(())) => {
+                if let Some(on_completed) = active.on_completed.as_mut() {
+                    on_completed();
+                }
+            }
+            Some(Err(error)) => {
+                if let Some(on_failed) = active.on_failed.as_mut() {
+                    on_failed(&error);
+                }
+            }
+            None => {}
+        }
+        let still_configured = due && self.lock_auto_save()?.generation == generation;
+        let started = still_configured.then(|| {
+            if let Some(on_started) = active.on_started.as_mut() {
+                on_started();
+            }
+            let task = (active.payload_factory)().and_then(|payload| self.write_raw_async(&active.slot, payload));
+            if let (Err(error), Some(on_failed)) = (&task, active.on_failed.as_mut()) {
+                on_failed(error);
+            }
+            task
+        });
+
+        let mut state = self.lock_auto_save()?;
+        if state.generation == generation {
             state.config = Some(active);
         }
-        let task = task?;
-        state.in_flight = Some(task);
+        let Some(task) = started else {
+            return Ok(false);
+        };
+        state.in_flight = Some(AutoSaveWrite {
+            task: task?,
+            generation,
+        });
         Ok(true)
+    }
+
+    fn lock_auto_save(&self) -> Result<std::sync::MutexGuard<'_, AutoSaveState>, PersistenceError> {
+        self.auto_save
+            .lock()
+            .map_err(|_| PersistenceError::InvalidData("auto-save state lock poisoned".to_owned()))
     }
 
     /// Wait until every async operation started before this call has

@@ -23,6 +23,9 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
 
     public bool IsCompleted => _finished;
 
+    /// <summary>The error the finished operation failed with, or null when it succeeded.</summary>
+    internal Exception? Error => _error;
+
     /// <summary>
     /// Track the operation a native call started behind <paramref name="handle"/>. A zero handle
     /// means it did not start, and throws with <paramref name="message"/> and the native error.
