@@ -16,16 +16,9 @@ use crate::property::CssProperty;
 
 const CSS_PROP_TAG: &str = "__css_prop";
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("css property codec error")]
 struct CodecError;
-
-impl fmt::Display for CodecError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("css property codec error")
-    }
-}
-
-impl std::error::Error for CodecError {}
 
 impl ser::Error for CodecError {
     fn custom<T: fmt::Display>(_msg: T) -> Self {
