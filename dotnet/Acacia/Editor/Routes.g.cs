@@ -22,8 +22,13 @@ internal static class Routes
     internal const string EDITOR_SESSION_PLAY_SESSION = "Acacia.Editor.Session.Play.Session";
     internal const string EDITOR_SESSION_PLAY_INSPECT = "Acacia.Editor.Session.Play.Inspect";
     internal const string EDITOR_SESSION_PLAY_COMMAND = "Acacia.Editor.Session.Play.Command";
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     internal const string EDITOR_SESSION_NAVIGATION_BAKE = "Acacia.Editor.Session.Navigation.Bake";
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH
     internal const string EDITOR_SESSION_SHADER_GRAPH_COMPILE = "Acacia.Editor.Session.ShaderGraph.Compile";
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
     internal const string EDITOR_SESSION_SHAPE_OUTLINE_COMPUTE = "Acacia.Editor.Session.ShapeOutline.Compute";
     internal const string EDITOR_SESSION_SHAPE_OUTLINE_EVALUATE = "Acacia.Editor.Session.ShapeOutline.Evaluate";
     internal const string EDITOR_SESSION_SHAPE_OUTLINE_FIND_NEAREST = "Acacia.Editor.Session.ShapeOutline.FindNearest";
@@ -32,15 +37,18 @@ internal static class Routes
     internal const string EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_GET_STATE = "Acacia.Editor.Session.Terrain2DShapeTool.GetState";
     internal const string EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT = "Acacia.Editor.Session.Terrain2DShapeTool.SetSelectedPoint";
     internal const string EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED = "Acacia.Editor.Session.Terrain2DShapeTool.SelectionChanged";
+#endif
     internal const string EDITOR_WINDOW_TOOLS_SET_ACTIVE = "Acacia.Editor.Window.Tools.SetActive";
     internal const string EDITOR_WINDOW_VIEWPORT_SNAP_SETTINGS = "Acacia.Editor.Window.Viewport.SnapSettings";
     internal const string EDITOR_WINDOW_VIEWPORT_ACTIVE_TOOL = "Acacia.Editor.Window.Viewport.ActiveTool";
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
     internal const string EDITOR_SESSION_TILE_DATA3D_QUERY = "Acacia.Editor.Session.TileData3D.Query";
     internal const string EDITOR_SESSION_TILEMAP3D_RESOLVE_TILE_DATA_PATH = "Acacia.Editor.Session.Tilemap3D.ResolveTileDataPath";
     internal const string EDITOR_SESSION_TILESET3D_FROM_SELECTED_MODEL = "Acacia.Editor.Session.Tileset3D.FromSelectedModel";
     internal const string EDITOR_SESSION_TILEMAP3D_BRUSH_GET_STATE = "Acacia.Editor.Session.Tilemap3DBrush.GetState";
     internal const string EDITOR_SESSION_TILEMAP3D_BRUSH_SET_STATE = "Acacia.Editor.Session.Tilemap3DBrush.SetState";
     internal const string EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED = "Acacia.Editor.Session.Tilemap3DBrush.Changed";
+#endif
     internal const string EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE = "Acacia.Editor.Session.Scripting.ScriptReloadState";
     internal const string EDITOR_SESSION_SCRIPTING_SET_SCRIPT_CHANGE_POLICY = "Acacia.Editor.Session.Scripting.SetScriptChangePolicy";
     internal const string EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD = "Acacia.Editor.Session.Scripting.LockScriptReload";
@@ -67,12 +75,22 @@ internal static class Routes
     internal const string LAUNCHER_PROJECTS_REGISTER = "Acacia.Launcher.Projects.Register";
     internal const string LAUNCHER_PROJECTS_REMOVE = "Acacia.Launcher.Projects.Remove";
     internal const string PROJECT_IMPORT = "Acacia.Project.Import";
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     internal const string EDITOR_SESSION_ASSETS_CREATE_PRIMITIVE_MESH = "Acacia.Editor.Session.Assets.CreatePrimitiveMesh";
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     internal const string EDITOR_SESSION_ASSETS_CREATE_MATERIAL = "Acacia.Editor.Session.Assets.CreateMaterial";
+#endif
     internal const string EDITOR_SESSION_ASSETS_CREATE_DATA_ASSET = "Acacia.Editor.Session.Assets.CreateDataAsset";
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     internal const string EDITOR_SESSION_ASSETS_CREATE_UI_DOCUMENT = "Acacia.Editor.Session.Assets.CreateUIDocument";
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     internal const string EDITOR_SESSION_ASSETS_CREATE_ANIMATION_CLIP = "Acacia.Editor.Session.Assets.CreateAnimationClip";
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE
     internal const string EDITOR_SESSION_ASSETS_CREATE_TIMELINE = "Acacia.Editor.Session.Assets.CreateTimeline";
+#endif
     internal const string EDITOR_SESSION_ASSET_IMPORTER_REGISTRY_GET_IMPORTERS = "Acacia.Editor.Session.AssetImporterRegistry.GetImporters";
     internal const string EDITOR_SESSION_ASSETS_REFRESH = "Acacia.Editor.Session.Assets.Refresh";
     internal const string EDITOR_SESSION_ASSETS_GET_FOLDERS = "Acacia.Editor.Session.Assets.GetFolders";
@@ -96,6 +114,7 @@ internal static class Routes
     internal const string EDITOR_SESSION_ASSETS_GET_SOURCE_REVISION = "Acacia.Editor.Session.Assets.GetSourceRevision";
     internal const string EDITOR_SESSION_ASSETS_EDIT_FIELDS = "Acacia.Editor.Session.Assets.EditFields";
     internal const string EDITOR_SESSION_NODE_ASSETS_SET_NODE_FIELD = "Acacia.Editor.Session.NodeAssets.SetNodeField";
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     internal const string EDITOR_SESSION_CSS_ASSETS_SET_STYLESHEET_FIELD = "Acacia.Editor.Session.CssAssets.SetStylesheetField";
     internal const string EDITOR_SESSION_UI_DOCUMENTS_SET_ELEMENT_FIELD = "Acacia.Editor.Session.UIDocuments.SetElementField";
     internal const string EDITOR_SESSION_UI_DOCUMENTS_SET_STYLESHEET_FIELD = "Acacia.Editor.Session.UIDocuments.SetStylesheetField";
@@ -103,9 +122,12 @@ internal static class Routes
     internal const string EDITOR_SESSION_UI_DOCUMENTS_INSERT_ELEMENT_TEMPLATE = "Acacia.Editor.Session.UIDocuments.InsertElementTemplate";
     internal const string EDITOR_SESSION_UI_DOCUMENTS_PREPARE_AUTHORING_IDS = "Acacia.Editor.Session.UIDocuments.PrepareAuthoringIds";
     internal const string EDITOR_SESSION_LIVE_DEBUGGER_INSPECT = "Acacia.Editor.Session.LiveDebugger.Inspect";
+#endif
     internal const string EDITOR_SESSION_ASSETS_START_ASSET_EDITING = "Acacia.Editor.Session.Assets.StartAssetEditing";
     internal const string EDITOR_SESSION_ASSETS_STOP_ASSET_EDITING = "Acacia.Editor.Session.Assets.StopAssetEditing";
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
     internal const string EDITOR_SESSION_TILESET3D_GET_TILES = "Acacia.Editor.Session.Tileset3D.GetTiles";
+#endif
     internal const string EDITOR_SESSION_UNDO_EXECUTE = "Acacia.Editor.Session.Undo.Execute";
     internal const string EDITOR_SESSION_UNDO_RECORD = "Acacia.Editor.Session.Undo.Record";
     internal const string EDITOR_SESSION_UNDO_CLEAR = "Acacia.Editor.Session.Undo.Clear";
@@ -174,13 +196,24 @@ internal static class Routes
     internal const string EDITOR_SESSION_PROFILER_PAUSE = "Acacia.Editor.Session.Profiler.Pause";
     internal const string EDITOR_SESSION_PROFILER_RESUME = "Acacia.Editor.Session.Profiler.Resume";
     internal const string EDITOR_SESSION_PROFILER_EXPORT_CHROME_TRACE = "Acacia.Editor.Session.Profiler.ExportChromeTrace";
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     internal const string EDITOR_SESSION_ANIMATION_INSPECT = "Acacia.Editor.Session.Animation.Inspect";
     internal const string EDITOR_SESSION_ANIMATION_REVEAL_ENTRY = "Acacia.Editor.Session.Animation.RevealEntry";
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     internal const string EDITOR_SESSION_ANIMATION_OPEN_PREVIEW = "Acacia.Editor.Session.Animation.OpenPreview";
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     internal const string EDITOR_SESSION_ANIMATION_STEP_PREVIEW = "Acacia.Editor.Session.Animation.StepPreview";
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     internal const string EDITOR_SESSION_ANIMATION_PLAY_PREVIEW_STATE = "Acacia.Editor.Session.Animation.PlayPreviewState";
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     internal const string EDITOR_SESSION_ANIMATION_INTERRUPT_PREVIEW = "Acacia.Editor.Session.Animation.InterruptPreview";
     internal const string EDITOR_SESSION_ANIMATION_CLOSE_PREVIEW = "Acacia.Editor.Session.Animation.ClosePreview";
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH
     internal const string EDITOR_SESSION_GRAPH_CREATE_FROM_TEMPLATE = "Acacia.Editor.Session.Graph.CreateFromTemplate";
     internal const string EDITOR_SESSION_GRAPH_OPEN = "Acacia.Editor.Session.Graph.Open";
     internal const string EDITOR_SESSION_GRAPH_OPEN_NEW = "Acacia.Editor.Session.Graph.OpenNew";
@@ -211,6 +244,7 @@ internal static class Routes
     internal const string EDITOR_SESSION_GRAPH_EXECUTE_CONTEXT_ACTION = "Acacia.Editor.Session.Graph.ExecuteContextAction";
     internal const string EDITOR_SESSION_GRAPH_SEARCH_ENTRIES = "Acacia.Editor.Session.Graph.SearchEntries";
     internal const string EDITOR_SESSION_GRAPH_NODE_PREVIEWS = "Acacia.Editor.Session.Graph.NodePreviews";
+#endif
     internal const string EDITOR_SESSION_JOBS_RUN_NEXT = "Acacia.Editor.Session.Jobs.RunNext";
     internal const string EDITOR_SESSION_JOBS_RUN = "Acacia.Editor.Session.Jobs.Run";
     internal const string EDITOR_SESSION_JOBS_LIST = "Acacia.Editor.Session.Jobs.List";

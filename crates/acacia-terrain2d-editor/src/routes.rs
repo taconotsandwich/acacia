@@ -13,7 +13,7 @@ acacia_editor_protocol::route_group! {
             ("detail", "i32", true, "Samples per curved segment, clamped to 1 through 64."),
         ],
         result: "list<vec2>",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        requirements: [],
         refresh: [],
         notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
     }
@@ -30,7 +30,7 @@ acacia_editor_protocol::route_group! {
             ("t", "f32", true, "Finite curve parameter, clamped to zero through one."),
         ],
         result: "vec2",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        requirements: [],
         refresh: [],
         notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
     }
@@ -47,7 +47,7 @@ acacia_editor_protocol::route_group! {
             ("position", "vec2", true, "Finite local query position."),
         ],
         result: "object: { found, segment, t, distance }",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        requirements: [],
         refresh: [],
         notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
     }
@@ -63,7 +63,7 @@ acacia_editor_protocol::route_group! {
             ("t", "f32", true, "Finite split parameter, clamped to zero through one."),
         ],
         result: "list<object>: updated start, inserted point, updated end",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        requirements: [],
         refresh: [],
         notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
     }
@@ -77,7 +77,7 @@ acacia_editor_protocol::route_group! {
             ("outline", "list<vec2>", true, "Finite local outline vertices."),
         ],
         result: "bool",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        requirements: [],
         refresh: [],
         notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
     }
@@ -91,7 +91,7 @@ acacia_editor_protocol::route_group! {
 
         ],
         result: "object: { active, selectedPoints }",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        requirements: [],
         refresh: [],
         notes: ["Requires the live editor's engine-shipped shape tool."],
     }
@@ -106,7 +106,7 @@ acacia_editor_protocol::route_group! {
             ("point", "object", true, "ShapePoint in the shape's local space."),
         ],
         result: "command result",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::World, acacia_editor_protocol::routes::RefreshTarget::Inspector, acacia_editor_protocol::routes::RefreshTarget::Viewport, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: ["Requires the live editor's engine-shipped shape tool."],
     }
@@ -120,7 +120,7 @@ acacia_editor_protocol::route_group! {
 
         ],
         result: "command result",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        requirements: [],
         refresh: [],
         notes: ["Requires the live editor's engine-shipped shape tool."],
     }

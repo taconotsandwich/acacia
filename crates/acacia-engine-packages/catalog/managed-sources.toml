@@ -2633,7 +2633,6 @@ files = [
   "Graphs/GraphEdge.cs",
   "Graphs/GraphEdgeLiveState.cs",
   "Graphs/GraphEditOutcome.cs",
-  "Graphs/GraphEditor.cs",
   "Graphs/GraphEditorError.cs",
   "Graphs/GraphEditorException.cs",
   "Graphs/GraphEditorSnapshot.cs",
@@ -2681,7 +2680,6 @@ files = [
   "Graphs/GraphSchemaAttribute.cs",
   "Graphs/GraphSchemaEntry.cs",
   "Graphs/GraphSchemaProvider.cs",
-  "Graphs/GraphSessionHandle.cs",
   "Graphs/GraphSessionId.cs",
   "Graphs/GraphSessionSummary.cs",
   "Graphs/GraphSubgraphDescriptor.cs",
@@ -2866,6 +2864,13 @@ files = [
   "Tilemap3D/Tilemap3DModelSource.cs",
   "Tilemap3D/Tilemap3DPaintTool.cs",
   "Tilemap3D/Tilemap3DPaletteOverlay.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-graph"]]
+files = [
+  "Graphs/GraphEditor.cs",
+  "Graphs/GraphSessionHandle.cs",
 ]
 
 [[projects]]
@@ -4073,8 +4078,13 @@ files = [
   "DeclaredGraphLiveAdapter.cs",
   "DeclaredGraphNodePreviewProvider.cs",
   "GraphModelJsonTests.cs",
-  "GraphEditorSessionTests.cs",
   "GraphPluginHostTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-graph"]]
+files = [
+  "GraphEditorSessionTests.cs",
 ]
 
 [[projects]]

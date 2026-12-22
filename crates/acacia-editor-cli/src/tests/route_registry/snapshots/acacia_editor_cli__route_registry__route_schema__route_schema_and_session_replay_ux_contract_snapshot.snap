@@ -468,9 +468,7 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [
-        "acacia-terrain2d"
-      ],
+      "requirements": [],
       "result": "list<vec2>",
       "scope": "session"
     },
@@ -500,9 +498,7 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [
-        "acacia-terrain2d"
-      ],
+      "requirements": [],
       "result": "vec2",
       "scope": "session"
     },
@@ -532,9 +528,7 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [
-        "acacia-terrain2d"
-      ],
+      "requirements": [],
       "result": "object: { found, segment, t, distance }",
       "scope": "session"
     },
@@ -559,9 +553,7 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [
-        "acacia-terrain2d"
-      ],
+      "requirements": [],
       "result": "list<object>: updated start, inserted point, updated end",
       "scope": "session"
     },
@@ -576,9 +568,7 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [
-        "acacia-terrain2d"
-      ],
+      "requirements": [],
       "result": "bool",
       "scope": "session"
     },
@@ -587,9 +577,7 @@ expression: value
       "arguments": [],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-terrain2d"
-      ],
+      "requirements": [],
       "result": "object: { active, selectedPoints }",
       "scope": "session"
     },
@@ -614,9 +602,7 @@ expression: value
         "viewport",
         "history"
       ],
-      "requirements": [
-        "acacia-terrain2d"
-      ],
+      "requirements": [],
       "result": "command result",
       "scope": "session"
     },
@@ -625,9 +611,7 @@ expression: value
       "arguments": [],
       "kind": "command",
       "refresh": [],
-      "requirements": [
-        "acacia-terrain2d"
-      ],
+      "requirements": [],
       "result": "command result",
       "scope": "session"
     },
@@ -705,9 +689,7 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [
-        "acacia-tilemap3d"
-      ],
+      "requirements": [],
       "result": "string",
       "scope": "session"
     },
@@ -722,9 +704,7 @@ expression: value
       ],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-tilemap3d"
-      ],
+      "requirements": [],
       "result": "string: project-relative tile data source path",
       "scope": "session"
     },
@@ -739,9 +719,7 @@ expression: value
       ],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-tilemap3d"
-      ],
+      "requirements": [],
       "result": "object: { path, source }",
       "scope": "session"
     },
@@ -750,9 +728,7 @@ expression: value
       "arguments": [],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-tilemap3d"
-      ],
+      "requirements": [],
       "result": "object: shared brush state",
       "scope": "session"
     },
@@ -767,9 +743,7 @@ expression: value
       ],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-tilemap3d"
-      ],
+      "requirements": [],
       "result": "object: updated shared brush state",
       "scope": "session"
     },
@@ -778,9 +752,7 @@ expression: value
       "arguments": [],
       "kind": "command",
       "refresh": [],
-      "requirements": [
-        "acacia-tilemap3d"
-      ],
+      "requirements": [],
       "result": "command result",
       "scope": "session"
     },
@@ -1301,8 +1273,7 @@ expression: value
         "assets"
       ],
       "requirements": [
-        "open-project",
-        "acacia-ui"
+        "open-project"
       ],
       "result": "string path",
       "scope": "session"
@@ -1897,8 +1868,7 @@ expression: value
         "assets"
       ],
       "requirements": [
-        "open-project",
-        "acacia-ui"
+        "open-project"
       ],
       "result": "command result",
       "scope": "session"
@@ -1932,8 +1902,7 @@ expression: value
         "assets"
       ],
       "requirements": [
-        "open-project",
-        "acacia-ui"
+        "open-project"
       ],
       "result": "command result",
       "scope": "session"
@@ -1967,8 +1936,7 @@ expression: value
         "assets"
       ],
       "requirements": [
-        "open-project",
-        "acacia-ui"
+        "open-project"
       ],
       "result": "command result",
       "scope": "session"
@@ -1997,8 +1965,7 @@ expression: value
         "assets"
       ],
       "requirements": [
-        "open-project",
-        "acacia-ui"
+        "open-project"
       ],
       "result": "string inserted acacia-id",
       "scope": "session"
@@ -2017,8 +1984,7 @@ expression: value
         "assets"
       ],
       "requirements": [
-        "open-project",
-        "acacia-ui"
+        "open-project"
       ],
       "result": "command result",
       "scope": "session"
@@ -2060,8 +2026,7 @@ expression: value
       "kind": "command+value",
       "refresh": [],
       "requirements": [
-        "open-project",
-        "acacia-ui"
+        "open-project"
       ],
       "result": "object: { status: \"ok\", session, frame, canvases } | { status: \"unavailable\", reason, detail }",
       "scope": "session"
@@ -2095,9 +2060,7 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [
-        "acacia-tilemap3d"
-      ],
+      "requirements": [],
       "result": "string",
       "scope": "session"
     },
@@ -3489,9 +3452,7 @@ expression: value
       ],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-animation3d"
-      ],
+      "requirements": [],
       "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
       "scope": "session"
     },
@@ -3538,9 +3499,7 @@ expression: value
       ],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-animation3d"
-      ],
+      "requirements": [],
       "result": "object: { status: \"ok\", handle } | { status: \"refused\", reason, detail }",
       "scope": "session"
     },
@@ -3597,9 +3556,7 @@ expression: value
         "inspector",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "object: { assetId, sessionId, snapshot }",
       "scope": "session"
     },
@@ -3618,9 +3575,7 @@ expression: value
         "graph",
         "inspector"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph snapshot object with sessionId",
       "scope": "session"
     },
@@ -3639,9 +3594,7 @@ expression: value
         "graph",
         "inspector"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph snapshot object with sessionId",
       "scope": "session"
     },
@@ -3650,9 +3603,7 @@ expression: value
       "arguments": [],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "object: { activeSessionId, sessions }",
       "scope": "session"
     },
@@ -3670,9 +3621,7 @@ expression: value
         "graph",
         "inspector"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph snapshot object with sessionId",
       "scope": "session"
     },
@@ -3695,9 +3644,7 @@ expression: value
         "graph",
         "dock"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph snapshot object with sessionId",
       "scope": "session"
     },
@@ -3716,9 +3663,7 @@ expression: value
         "graph",
         "inspector"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph snapshot object",
       "scope": "session"
     },
@@ -3736,9 +3681,7 @@ expression: value
         "graph",
         "inspector"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "command result",
       "scope": "session"
     },
@@ -3753,9 +3696,7 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph snapshot object, or null when no Graph is open",
       "scope": "session"
     },
@@ -3788,9 +3729,7 @@ expression: value
         "graph",
         "inspector"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "object: { pan, zoom, selection, primary }",
       "scope": "session"
     },
@@ -3819,9 +3758,7 @@ expression: value
         "graph",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph edit outcome object",
       "scope": "session"
     },
@@ -3850,9 +3787,7 @@ expression: value
         "graph",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph edit outcome object",
       "scope": "session"
     },
@@ -3871,9 +3806,7 @@ expression: value
         "graph",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph edit outcome object, or null when selection is empty",
       "scope": "session"
     },
@@ -3902,9 +3835,7 @@ expression: value
         "graph",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph edit outcome object",
       "scope": "session"
     },
@@ -3928,9 +3859,7 @@ expression: value
         "graph",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph edit outcome object",
       "scope": "session"
     },
@@ -3964,9 +3893,7 @@ expression: value
         "graph",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph edit outcome object",
       "scope": "session"
     },
@@ -3993,9 +3920,7 @@ expression: value
       "refresh": [
         "graph"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "object: { pan, zoom, selection, primary }",
       "scope": "session"
     },
@@ -4010,9 +3935,7 @@ expression: value
       ],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "object: { assetId, document }, or null when no Graph asset holds the document",
       "scope": "session"
     },
@@ -4034,9 +3957,7 @@ expression: value
       "refresh": [
         "graph"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "command result with a Graph snapshot value",
       "scope": "session"
     },
@@ -4053,9 +3974,7 @@ expression: value
       "refresh": [
         "graph"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "object: { pan, zoom, selection, primary }",
       "scope": "session"
     },
@@ -4070,9 +3989,7 @@ expression: value
       ],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "object: { active, frame, targets, target, pinnedTarget, stale, nodes, edges, diagnostic }",
       "scope": "session"
     },
@@ -4094,9 +4011,7 @@ expression: value
       "refresh": [
         "graph"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "command result",
       "scope": "session"
     },
@@ -4131,9 +4046,7 @@ expression: value
         "inspector",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph edit outcome object",
       "scope": "session"
     },
@@ -4163,9 +4076,7 @@ expression: value
         "inspector",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph edit outcome object",
       "scope": "session"
     },
@@ -4200,9 +4111,7 @@ expression: value
         "inspector",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph edit outcome object",
       "scope": "session"
     },
@@ -4227,9 +4136,7 @@ expression: value
         "inspector",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "Graph edit outcome object",
       "scope": "session"
     },
@@ -4249,9 +4156,7 @@ expression: value
       ],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "list<object>: GraphContextAction entries",
       "scope": "session"
     },
@@ -4281,9 +4186,7 @@ expression: value
         "inspector",
         "history"
       ],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "object: { edit, openAsset, revealNode, message }",
       "scope": "session"
     },
@@ -4303,9 +4206,7 @@ expression: value
       ],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "list<object>: NodeKindDescriptor entries",
       "scope": "session"
     },
@@ -4325,9 +4226,7 @@ expression: value
       ],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [
-        "acacia-graph"
-      ],
+      "requirements": [],
       "result": "list<object>: GraphNodePreviewAnswer entries",
       "scope": "session"
     },

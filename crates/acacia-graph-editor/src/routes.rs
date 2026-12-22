@@ -29,7 +29,7 @@ acacia_editor_protocol::route_group! {
             ("name", "string", true, "Asset name created under assets/graphs."),
         ],
         result: "object: { assetId, sessionId, snapshot }",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::Inspector, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: ["The created file is authored Graph source, never a runtime asset.", "Templates come from the editors of the project's enabled packages and its own editor code."],
     }
@@ -43,7 +43,7 @@ acacia_editor_protocol::route_group! {
             ("asset", "string", true, "Asset UUID for an authored Graph source."),
         ],
         result: "Graph snapshot object with sessionId",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::Inspector],
         notes: ["Compiled runtime assets cannot be opened through this route."],
     }
@@ -57,9 +57,7 @@ acacia_editor_protocol::route_group! {
             ("asset", "string", true, "Asset UUID for an authored Graph source."),
         ],
         result: "Graph snapshot object with sessionId",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [
             acacia_editor_protocol::routes::RefreshTarget::Assets,
             acacia_editor_protocol::routes::RefreshTarget::Graph,
@@ -75,9 +73,7 @@ acacia_editor_protocol::route_group! {
         description: "List all open editor Graph sessions and report which session is active.",
         arguments: [],
         result: "object: { activeSessionId, sessions }",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [],
         notes: ["Reading this route never changes authoring or runtime state."],
     }
@@ -91,9 +87,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string", true, "Open graph session UUID to activate."),
         ],
         result: "Graph snapshot object with sessionId",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [
             acacia_editor_protocol::routes::RefreshTarget::Graph,
             acacia_editor_protocol::routes::RefreshTarget::Inspector,
@@ -111,9 +105,7 @@ acacia_editor_protocol::route_group! {
             ("window", "string", true, "Target editor window id."),
         ],
         result: "Graph snapshot object with sessionId",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [
             acacia_editor_protocol::routes::RefreshTarget::Graph,
             acacia_editor_protocol::routes::RefreshTarget::Dock,
@@ -130,7 +122,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph snapshot object",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::Inspector],
         notes: ["Transient viewport and valid stable-ID selection state are preserved."],
     }
@@ -144,7 +136,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "command result",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::Inspector],
         notes: ["This closes editor-owned authoring state only."],
     }
@@ -158,7 +150,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph snapshot object, or null when no Graph is open",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [],
         notes: ["Reading this route never changes authoring or runtime state."],
     }
@@ -175,7 +167,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "object: { pan, zoom, selection, primary }",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::Inspector],
         notes: ["Selection is transient view state and never serializes the Graph."],
     }
@@ -191,7 +183,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph edit outcome object",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE],
     }
@@ -207,7 +199,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph edit outcome object",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE, "Interactive drag previews stay local; pointer release calls this route once."],
     }
@@ -221,7 +213,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph edit outcome object, or null when selection is empty",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE],
     }
@@ -237,7 +229,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph edit outcome object",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE],
     }
@@ -252,7 +244,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph edit outcome object",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE],
     }
@@ -269,7 +261,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph edit outcome object",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE, "Structured properties require a dedicated typed editor control."],
     }
@@ -285,7 +277,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "object: { pan, zoom, selection, primary }",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph],
         notes: ["Viewport state never serializes the authored Graph."],
     }
@@ -299,7 +291,7 @@ acacia_editor_protocol::route_group! {
             ("graph", "string", true, "The id of the Graph document."),
         ],
         result: "object: { assetId, document }, or null when no Graph asset holds the document",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [],
         notes: ["Reads the project's sources, so a published snapshot cannot answer it."],
     }
@@ -314,7 +306,7 @@ acacia_editor_protocol::route_group! {
             ("node", "string", true, "The id of the node."),
         ],
         result: "command result with a Graph snapshot value",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph],
         notes: ["Navigating changes transient editor view state only."],
     }
@@ -328,7 +320,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "object: { pan, zoom, selection, primary }",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph],
         notes: ["Framing changes transient editor view state only."],
     }
@@ -342,7 +334,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "object: { active, frame, targets, target, pinnedTarget, stale, nodes, edges, diagnostic }",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [],
         notes: [
             "Reads the active inspection transport, so a published snapshot cannot answer it.",
@@ -360,7 +352,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "command result",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        requirements: [],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph],
         notes: ["Debug target selection is transient view state and never serializes the authored Graph."],
     }
@@ -377,9 +369,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph edit outcome object",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [
             acacia_editor_protocol::routes::RefreshTarget::Assets,
             acacia_editor_protocol::routes::RefreshTarget::Graph,
@@ -400,9 +390,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph edit outcome object",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [
             acacia_editor_protocol::routes::RefreshTarget::Assets,
             acacia_editor_protocol::routes::RefreshTarget::Graph,
@@ -424,9 +412,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph edit outcome object",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [
             acacia_editor_protocol::routes::RefreshTarget::Assets,
             acacia_editor_protocol::routes::RefreshTarget::Graph,
@@ -446,9 +432,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "Graph edit outcome object",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [
             acacia_editor_protocol::routes::RefreshTarget::Assets,
             acacia_editor_protocol::routes::RefreshTarget::Graph,
@@ -468,9 +452,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "list<object>: GraphContextAction entries",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [],
         notes: ["Reading this route never modifies the authored Graph."],
     }
@@ -486,9 +468,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "object: { edit, openAsset, revealNode, message }",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [
             acacia_editor_protocol::routes::RefreshTarget::Assets,
             acacia_editor_protocol::routes::RefreshTarget::Graph,
@@ -508,9 +488,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "list<object>: NodeKindDescriptor entries",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [],
         notes: ["Reading this route never modifies the authored Graph."],
     }
@@ -525,9 +503,7 @@ acacia_editor_protocol::route_group! {
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
         ],
         result: "list<object>: GraphNodePreviewAnswer entries",
-        requirements: [
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
-        ],
+        requirements: [],
         refresh: [],
         notes: ["Returns Unavailable payloads when no preview provider is registered."],
     }

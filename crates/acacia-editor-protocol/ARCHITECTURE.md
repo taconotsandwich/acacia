@@ -13,9 +13,9 @@ Package: none. Zone: runtime.
   and `EditorHostError` with their JSON encode and decode functions.
 - Declares every route once as a `RouteSpec`: constant, api name, kind,
   scope, agent mark, requirements, arguments, result, refresh targets and `Route`.
-  Lists the built-in tool names, which carry no spec.
-- Merges package route groups from the process-wide `EditorRegistry`
-  into `ROUTE_GROUPS` in a fixed order.
+  Lists the built-in tool names, which carry no spec. `compiled_with` names the
+  engine packages a route is compiled with; `route_gates` pairs them with route ids.
+- Merges the `EditorRegistry`'s route groups into `ROUTE_GROUPS` in a fixed order.
 - Defines the three agentic tools and their arguments, limits and the
   answer to `agentic.session`.
 - Owns the job model, the bounds of a result and the on-disk job store
@@ -38,7 +38,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | crate root | Envelope types, `JoinedFailuresError`, `join_failures`, `EditorRegistry`, `LinkedPackageEditor`, `install_editor_registry`, `ensure_editor_registry_with`, `editor_registry` |
-| `routes` | `RouteSpec`, `RouteKind`, `RouteScope`, `Route`, `RouteRequirement`, `RefreshTarget`, `RouteArgumentError`, `route_specs`, `route_spec`, `route_ids`, `registry_fingerprint`, argument validation |
+| `routes` | `RouteSpec`, `RouteKind`, `RouteScope`, `Route`, `RouteRequirement`, `RefreshTarget`, `RouteArgumentError`, `route_specs`, `route_spec`, `route_ids`, `route_gates`, `registry_fingerprint`, argument validation |
 | `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed_editor.rs` holds the routes C# editor code serves; `ROUTE_GROUPS` |
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
 | `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `SessionRegistration`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |

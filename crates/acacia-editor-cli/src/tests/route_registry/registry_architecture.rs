@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_editor_protocol::routes::route_ids;
+use acacia_editor_protocol::routes::route_gates;
 
 #[test]
 fn generated_managed_route_file_matches_bindgen_output() {
@@ -12,7 +12,7 @@ fn generated_managed_route_file_matches_bindgen_output() {
     let generated = workspace.join("dotnet/Acacia/Editor/Routes.g.cs");
     let source = fs::read_to_string(generated).unwrap();
     assert!(
-        source == acacia_bindgen::emit_editor_routes::emit(route_ids()),
+        source == acacia_bindgen::emit_editor_routes::emit(route_gates()),
         "regenerate Routes.g.cs with cargo run -p acacia-editor-cli --bin acacia-editor-routes \
          --locked"
     );

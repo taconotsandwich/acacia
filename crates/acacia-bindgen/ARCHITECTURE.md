@@ -31,7 +31,7 @@ Package: none. Zone: tooling.
 | `emit_web_bridge` | The browser bridge in C and JS (`emitters::emit_web_bridge_c`, `emitters::emit_web_bridge_js`), with `lowering` (`undeclared_web_length`), `types`, `audio_processors`, `runtime` and the C and JS files under `src/emit_web_bridge/` |
 | `emit_timeline`, `timeline_loader`, `timeline_validate` | Timeline track C# from `api/timeline/timeline.toml` |
 | `emit_ui_properties` | UI property id declarations (`UIPropertyId.g.cs`) from `acacia-ui-style`; per-call `acacia_ui_*` P/Invokes and `FfiDomRect`/`FfiUIEvent` come from `api/ui.toml` |
-| `emit_editor_routes` | Managed editor route constants from `RouteId`s |
+| `emit_editor_routes` | Managed editor route constants from `RouteId`s, each package route inside an `#if` of its packages |
 | `emit_plugin` | `PluginBindings` from one plugin API file |
 | `audio_bus_gen` | `load_audio_bus_config`, `next_available_project_bus_id`, `AudioBusEntry` |
 
