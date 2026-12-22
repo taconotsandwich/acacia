@@ -14,7 +14,7 @@
 //! `crates/acacia-render/src/allocator.rs:249-285`).
 
 use acacia_ecs::Resource;
-use acacia_gpu::{GpuDevice, StreamedBuffer};
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_rhi::BufferUsages;
@@ -190,16 +190,20 @@ impl AcaciaRenderFeature for AcaciaShadowRenderFeature2D {
                         return;
                     };
 
-                    let Ok(dispatch) = build_dispatch_resources(
+                    let dispatch = match build_dispatch_resources(
                         res.gpu,
                         shader_package,
                         &positions_buf,
                         &edges_buf,
                         &ranges_buf,
                         shadow_view,
-                    ) else {
-                        tracing::warn!("shadow2d: failed to build dispatch resources");
-                        return;
+                    ) {
+                        Ok(dispatch) => dispatch,
+                        Err(GpuError::PipelineNotReady) => return,
+                        Err(error) => {
+                            tracing::warn!(%error, "shadow2d: failed to build dispatch resources");
+                            return;
+                        }
                     };
 
                     // Workgroup (32, 1, 1): 8 dispatches per light × 16 lights.
@@ -234,7 +238,7 @@ fn build_dispatch_resources(
     edges: &acacia_gpu::api::Buffer,
     ranges: &acacia_gpu::api::Buffer,
     output: &acacia_gpu::api::TextureView,
-) -> Result<ShadowDispatchResources, acacia_gpu::GpuError> {
+) -> Result<ShadowDispatchResources, GpuError> {
     let layout = gpu.create_bind_group_layout(
         &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
             storage_buffer_layout_entry(0),

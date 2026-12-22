@@ -19,7 +19,6 @@ use crate::gpu::{
     AdmissionDecision, BufferPool, GpuFramePlan, GpuProgram, GpuStep, ProgramRole, StorageCost, decide_admission,
     step_frame,
 };
-use crate::render::gpu_draw::is_pipeline_not_ready;
 use crate::render::registry::vfx_view_camera;
 use crate::render::resources::VfxRenderResources;
 use crate::render::targets::VfxBillboardTarget;
@@ -223,7 +222,7 @@ pub(crate) fn take_gpu_state(world: &mut World, gpu: &GpuDevice, needed: bool) -
         .map(|cache| Arc::clone(cache.library()))?;
     match GpuParticleState::new(gpu, &shaders) {
         Ok(state) => Some(state),
-        Err(ref error) if is_pipeline_not_ready(error) => None,
+        Err(error) if error.is_pipeline_not_ready() => None,
         Err(error) => {
             tracing::warn!(
                 %error,

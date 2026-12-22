@@ -321,3 +321,21 @@ fn terrain_shadow_feature_draws_nonzero_cascade_viewport() {
         "non-zero shadow viewport must upload the cascade view uniform"
     );
 }
+
+#[test]
+fn a_debug_pipeline_still_compiling_is_asked_for_again() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let background = gpu.clone().with_pipeline_waiting(false);
+    let resources =
+        TerrainRenderResources::new(&gpu, &terrain_shader_library(), &RenderTargetSettings::default()).unwrap();
+    let format = TextureFormat::Rgba8Unorm;
+
+    let pending = {
+        let _rendering = PipelineCache::rendering();
+        resources.debug_pipeline_for(&background, format)
+    };
+    assert!(pending.is_none(), "the pipeline compiles in the background");
+    assert!(resources.debug_pipeline_for(&gpu, format).is_some());
+}

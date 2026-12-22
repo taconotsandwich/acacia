@@ -42,6 +42,14 @@ pub enum ShaderError {
     Provider { message: String },
 }
 
+impl ShaderError {
+    /// True when the device is still compiling the pipeline in the
+    /// background, so creating it again later can succeed.
+    pub fn is_pipeline_not_ready(&self) -> bool {
+        matches!(self, Self::Gpu(acacia_gpu::GpuError::PipelineNotReady))
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/error/mod.rs"]
 mod tests;

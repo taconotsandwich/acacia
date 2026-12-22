@@ -25,7 +25,9 @@ fn draw_builtin_commands(
         let target_pipeline = match pipeline_for(cmd) {
             Ok(pipeline) => pipeline,
             Err(error) => {
-                tracing::warn!(%error, "forward pipeline unavailable");
+                if !matches!(error, GpuError::PipelineNotReady) {
+                    tracing::warn!(%error, "forward pipeline unavailable");
+                }
                 all_draws_encoded = false;
                 continue;
             }

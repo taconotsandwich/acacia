@@ -6,14 +6,14 @@ use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, Buffer, ComputePass, ComputePipeline,
     ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
-use acacia_gpu::{GpuDevice, GpuDeviceId, StreamedBuffer};
+use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, StreamedBuffer};
 use acacia_render::keyed_sort::KeyedSort;
 use acacia_render::{ComputePassContext, RenderResources, VirtualResourceId};
 use acacia_render3d::InstanceTable;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
 };
-use acacia_shader::ShaderVariantCache;
+use acacia_shader::{PipelineBatch, ShaderError, ShaderVariantCache};
 
 use crate::opaque_batches::draw::graph_buffer;
 use crate::opaque_batches::transparent::TransparentPlan;
@@ -85,30 +85,23 @@ struct CullSortGpu {
 }
 
 impl CullSortGpu {
-    fn new(gpu: &GpuDevice, cache: &ShaderVariantCache) -> Option<Self> {
+    fn new(gpu: &GpuDevice, cache: &ShaderVariantCache) -> Result<Self, ShaderError> {
         let shaders = cache.library();
-        let sort = KeyedSort::new(gpu, shaders).ok()?;
-
-        let write_pkg = crate::shader_package::fixed(shaders, "transparent_cull_sort").ok()?;
+        let write_pkg = crate::shader_package::fixed(shaders, "transparent_cull_sort")?;
         let compact_pkg = crate::shader_package::variant(
             shaders,
             "transparent_cull_sort",
             BTreeSet::from(["COMPACT_READ".into()]),
-        )
-        .ok()?;
+        )?;
 
-        let write_module = gpu
-            .create_shader_module(&ShaderModuleDescriptor {
-                label: Some("transparent_cull_sort.write"),
-                package: &write_pkg,
-            })
-            .ok()?;
-        let compact_module = gpu
-            .create_shader_module(&ShaderModuleDescriptor {
-                label: Some("transparent_cull_sort.compact"),
-                package: &compact_pkg,
-            })
-            .ok()?;
+        let write_module = gpu.create_shader_module(&ShaderModuleDescriptor {
+            label: Some("transparent_cull_sort.write"),
+            package: &write_pkg,
+        })?;
+        let compact_module = gpu.create_shader_module(&ShaderModuleDescriptor {
+            label: Some("transparent_cull_sort.compact"),
+            package: &compact_pkg,
+        })?;
 
         let bgl_entry = |binding, ty| BindGroupLayoutEntry {
             binding,
@@ -137,76 +130,49 @@ impl CullSortGpu {
             )
         };
 
-        let cull_and_keys_bgl = gpu
-            .create_bind_group_layout(
-                &BindGroupLayoutDescriptor::new(vec![
-                    uniform(0),
-                    storage(1, true),
-                    storage(2, true),
-                    storage(3, false),
-                    storage(4, false),
-                ])
-                .with_label("transparent.cull_and_keys.bgl"),
-            )
-            .ok()?;
+        let cull_and_keys_bgl = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
+                uniform(0),
+                storage(1, true),
+                storage(2, true),
+                storage(3, false),
+                storage(4, false),
+            ])
+            .with_label("transparent.cull_and_keys.bgl"),
+        )?;
 
-        let write_single_bgl = gpu
-            .create_bind_group_layout(
-                &BindGroupLayoutDescriptor::new(vec![
-                    uniform(0),
-                    storage(2, true),
-                    storage(4, true),
-                    storage(5, false),
-                ])
+        let write_single_bgl = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![uniform(0), storage(2, true), storage(4, true), storage(5, false)])
                 .with_label("transparent.write_single.bgl"),
-            )
-            .ok()?;
+        )?;
 
-        let write_multi_mesh_bgl = gpu
-            .create_bind_group_layout(
-                &BindGroupLayoutDescriptor::new(vec![
-                    uniform(0),
-                    storage(2, true),
-                    storage(3, true),
-                    storage(5, false),
-                ])
+        let write_multi_mesh_bgl = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![uniform(0), storage(2, true), storage(3, true), storage(5, false)])
                 .with_label("transparent.write_multi_mesh.bgl"),
-            )
-            .ok()?;
+        )?;
 
-        let write_multi_group_bgl = gpu
-            .create_bind_group_layout(
-                &BindGroupLayoutDescriptor::new(vec![
-                    uniform(0),
-                    storage(2, true),
-                    storage(3, false),
-                    storage(5, false),
-                ])
+        let write_multi_group_bgl = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![uniform(0), storage(2, true), storage(3, false), storage(5, false)])
                 .with_label("transparent.write_multi_group.bgl"),
-            )
-            .ok()?;
+        )?;
 
-        let compact_bgl = gpu
-            .create_bind_group_layout(
-                &BindGroupLayoutDescriptor::new(vec![
-                    uniform(0),
-                    storage(1, true),
-                    storage(2, true),
-                    storage(3, true),
-                    storage(6, false),
-                ])
-                .with_label("transparent.compact.bgl"),
-            )
-            .ok()?;
+        let compact_bgl = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
+                uniform(0),
+                storage(1, true),
+                storage(2, true),
+                storage(3, true),
+                storage(6, false),
+            ])
+            .with_label("transparent.compact.bgl"),
+        )?;
 
-        let make_pipeline = |label, layout: &BindGroupLayout, module, entry| -> Option<ComputePipeline> {
-            let pl = gpu
-                .create_pipeline_layout(&PipelineLayoutDescriptor {
-                    label: Some(label),
-                    bind_group_layouts: &[Some(layout)],
-                    immediate_size: 0,
-                })
-                .ok()?;
+        let make_pipeline = |label, layout: &BindGroupLayout, module, entry| -> Result<ComputePipeline, GpuError> {
+            let pl = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+                label: Some(label),
+                bind_group_layouts: &[Some(layout)],
+                immediate_size: 0,
+            })?;
             gpu.create_compute_pipeline(&ComputePipelineDescriptor {
                 label: Some(label),
                 layout: Some(&pl),
@@ -215,53 +181,63 @@ impl CullSortGpu {
                 compilation_options: PipelineCompilationOptions::default(),
                 cache: None,
             })
-            .ok()
         };
+        let mut batch = PipelineBatch::default();
 
-        Some(Self {
-            sort,
-            cull_and_keys: make_pipeline(
-                "transparent.cs_cull_and_keys",
-                &cull_and_keys_bgl,
-                &write_module,
-                "cs_cull_and_keys",
-            )?,
-            write_single: make_pipeline(
-                "transparent.cs_write_single_indirect",
-                &write_single_bgl,
-                &compact_module,
-                "cs_write_single_indirect",
-            )?,
-            write_multi_mesh: make_pipeline(
-                "transparent.cs_write_indirect_multi_mesh",
-                &write_multi_mesh_bgl,
-                &compact_module,
-                "cs_write_indirect_multi_mesh",
-            )?,
-            write_interleaved: make_pipeline(
-                "transparent.cs_write_indirect_interleaved",
-                &write_multi_mesh_bgl,
-                &compact_module,
-                "cs_write_indirect_interleaved",
-            )?,
-            write_multi_group: make_pipeline(
-                "transparent.cs_write_indirect_multi_group",
-                &write_multi_group_bgl,
-                &write_module,
-                "cs_write_indirect_multi_group",
-            )?,
-            compact_single: make_pipeline(
-                "transparent.cs_compact_single",
-                &compact_bgl,
-                &compact_module,
-                "cs_compact_single",
-            )?,
-            compact_multi_group: make_pipeline(
-                "transparent.cs_compact_multi_group",
-                &compact_bgl,
-                &compact_module,
-                "cs_compact_multi_group",
-            )?,
+        let sort = batch.take(KeyedSort::new(gpu, shaders));
+        let cull_and_keys = batch.take(make_pipeline(
+            "transparent.cs_cull_and_keys",
+            &cull_and_keys_bgl,
+            &write_module,
+            "cs_cull_and_keys",
+        ));
+        let write_single = batch.take(make_pipeline(
+            "transparent.cs_write_single_indirect",
+            &write_single_bgl,
+            &compact_module,
+            "cs_write_single_indirect",
+        ));
+        let write_multi_mesh = batch.take(make_pipeline(
+            "transparent.cs_write_indirect_multi_mesh",
+            &write_multi_mesh_bgl,
+            &compact_module,
+            "cs_write_indirect_multi_mesh",
+        ));
+        let write_interleaved = batch.take(make_pipeline(
+            "transparent.cs_write_indirect_interleaved",
+            &write_multi_mesh_bgl,
+            &compact_module,
+            "cs_write_indirect_interleaved",
+        ));
+        let write_multi_group = batch.take(make_pipeline(
+            "transparent.cs_write_indirect_multi_group",
+            &write_multi_group_bgl,
+            &write_module,
+            "cs_write_indirect_multi_group",
+        ));
+        let compact_single = batch.take(make_pipeline(
+            "transparent.cs_compact_single",
+            &compact_bgl,
+            &compact_module,
+            "cs_compact_single",
+        ));
+        let compact_multi_group = batch.take(make_pipeline(
+            "transparent.cs_compact_multi_group",
+            &compact_bgl,
+            &compact_module,
+            "cs_compact_multi_group",
+        ));
+        batch.finish()?;
+
+        Ok(Self {
+            sort: sort.expect("a finished batch built every pipeline"),
+            cull_and_keys: cull_and_keys.expect("a finished batch built every pipeline"),
+            write_single: write_single.expect("a finished batch built every pipeline"),
+            write_multi_mesh: write_multi_mesh.expect("a finished batch built every pipeline"),
+            write_interleaved: write_interleaved.expect("a finished batch built every pipeline"),
+            write_multi_group: write_multi_group.expect("a finished batch built every pipeline"),
+            compact_single: compact_single.expect("a finished batch built every pipeline"),
+            compact_multi_group: compact_multi_group.expect("a finished batch built every pipeline"),
             cull_and_keys_bgl,
             write_single_bgl,
             write_multi_mesh_bgl,
@@ -286,23 +262,20 @@ impl TransparentSortState {
         let Some(cache) = world.get_resource::<ShaderVariantCache>() else {
             return Ok(());
         };
-        self.get_or_init_gpu(&gpu, &cache)
-            .map(|_| ())
-            .ok_or(acacia_render::PipelineWarmupError::MissingResource(
-                "transparent cull/sort pipeline preparation failed",
-            ))
+        self.get_or_init_gpu(&gpu, &cache)?;
+        Ok(())
     }
 
-    fn get_or_init_gpu(&self, gpu: &GpuDevice, cache: &ShaderVariantCache) -> Option<Arc<CullSortGpu>> {
+    fn get_or_init_gpu(&self, gpu: &GpuDevice, cache: &ShaderVariantCache) -> Result<Arc<CullSortGpu>, ShaderError> {
         let mut guard = self.0.cached.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((device_id, cached)) = guard.as_ref()
             && *device_id == gpu.id()
         {
-            return Some(cached.clone());
+            return Ok(cached.clone());
         }
         let created = Arc::new(CullSortGpu::new(gpu, cache)?);
         *guard = Some((gpu.id(), created.clone()));
-        Some(created)
+        Ok(created)
     }
 }
 
@@ -347,9 +320,14 @@ pub(super) fn record_cull_sort_pass(
     ) else {
         return;
     };
-    let Some(cull_gpu) = state.get_or_init_gpu(res.gpu, &shader_cache) else {
-        tracing::warn!("transparent_cull_sort: failed to initialize compute pipelines");
-        return;
+    let cull_gpu = match state.get_or_init_gpu(res.gpu, &shader_cache) {
+        Ok(cull_gpu) => cull_gpu,
+        Err(error) => {
+            if !error.is_pipeline_not_ready() {
+                tracing::warn!(%error, "transparent_cull_sort: failed to initialize compute pipelines");
+            }
+            return;
+        }
     };
 
     ctx.write_buffer(sort_meta_buf, 0, &[0u8; 4]);

@@ -3,10 +3,10 @@ use std::collections::BTreeSet;
 use acacia_core::Resource;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::keyed_sort::KeyedSort;
-use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
+use acacia_shader::{PipelineBatch, ShaderError, ShaderLibrary, VariantKey};
 
 use crate::gpu::GpuProgram;
-use crate::render::gpu_draw::{PipelineBatch, gpu_emitter_bind_group_layout};
+use crate::render::gpu_draw::gpu_emitter_bind_group_layout;
 
 use super::collision::GpuCollisionStep;
 use super::slot::{SORT_BINDING_SIZE, STEP_BINDING_SIZE};
@@ -188,7 +188,7 @@ impl VfxGpuPipelines {
         let events = module("vfx_particle_events", "vfx/particle_events.wgsl")?;
         let sort = module("vfx_particle_sort", "vfx/particle_sort.wgsl")?;
         let collision = module("vfx_particle_collision", "vfx/particle_collision.wgsl")?;
-        let mut batch = PipelineBatch::new();
+        let mut batch = PipelineBatch::default();
         let mut take_compute =
             |label: &str,
              layout: &acacia_gpu::api::BindGroupLayout,

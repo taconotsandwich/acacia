@@ -4,11 +4,10 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::world::World;
-use acacia_gpu::{GpuError, GpuTextureId};
+use acacia_gpu::GpuTextureId;
 use acacia_render::engine::NativeRenderFeature;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_shader::ShaderError;
 use glam::Vec3;
 
 use crate::effect::{BlendMode, ParticleEffect, RenderConfig, RenderMode};
@@ -19,7 +18,7 @@ use crate::render_gpu::state::{GpuDrawList, GpuDrawShape};
 
 use super::draw_order::DrawRank;
 use super::feature::{AcaciaVfxBillboardFeature, register_vfx_render_systems};
-use super::gpu_draw::{GpuStageView, GpuStaged, PipelineBatch, is_pipeline_not_ready, stage_gpu_draws};
+use super::gpu_draw::{GpuStageView, GpuStaged, stage_gpu_draws};
 use super::output_depth::VFX_OUTPUT_DEPTH_TARGET;
 use super::prepare::{
     prepare_vfx_instances_system, prepare_vfx_render_resources_system, prepare_vfx_view_uniform_system,
@@ -433,48 +432,6 @@ fn particle_pipelines_match_the_sample_count_of_their_color_attachment() {
             "presentable particle pipelines must match the frame attachment"
         );
     }
-}
-
-#[test]
-fn pipeline_batch_and_not_ready_distinguish_pending_from_fatal_errors() {
-    let not_ready = || ShaderError::Gpu(GpuError::PipelineNotReady);
-    let fatal = || ShaderError::PackageNotFound {
-        shader: "missing".into(),
-        defines: String::new(),
-    };
-
-    assert!(is_pipeline_not_ready(&not_ready()));
-    assert!(!is_pipeline_not_ready(&fatal()));
-    assert!(!is_pipeline_not_ready(&ShaderError::Gpu(GpuError::ShaderCompilation(
-        "bad".into()
-    ),)));
-
-    let mut ready_batch = PipelineBatch::new();
-    assert_eq!(ready_batch.take(Ok::<_, ShaderError>(1u32)), Some(1));
-    assert_eq!(ready_batch.take(Ok::<_, ShaderError>(2u32)), Some(2));
-    assert!(ready_batch.finish().is_ok());
-
-    let mut pending_batch = PipelineBatch::new();
-    assert_eq!(pending_batch.take(Ok::<_, ShaderError>(1u32)), Some(1));
-    assert_eq!(pending_batch.take(Err::<u32, _>(not_ready())), None);
-    let err = pending_batch.finish().expect_err("pending batch returns error");
-    assert!(is_pipeline_not_ready(&err));
-
-    let mut pending_then_fatal = PipelineBatch::new();
-    assert_eq!(pending_then_fatal.take(Err::<u32, _>(not_ready())), None);
-    assert_eq!(pending_then_fatal.take(Err::<u32, _>(fatal())), None);
-    assert!(matches!(
-        pending_then_fatal.finish(),
-        Err(ShaderError::PackageNotFound { .. })
-    ));
-
-    let mut fatal_then_pending = PipelineBatch::new();
-    assert_eq!(fatal_then_pending.take(Err::<u32, _>(fatal())), None);
-    assert_eq!(fatal_then_pending.take(Err::<u32, _>(not_ready())), None);
-    assert!(matches!(
-        fatal_then_pending.finish(),
-        Err(ShaderError::PackageNotFound { .. })
-    ));
 }
 
 #[test]

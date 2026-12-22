@@ -103,8 +103,8 @@ Package: `acacia-rendering2d`. Zone: runtime.
 8. This crate depends on `acacia-light2d`, not the reverse; it writes
    `LightViewport2D` because it owns `Camera2D` and `PixelsPerUnit`.
 9. Non-default sprite and world-sprite motion targets queue every variant
-   on first demand, stay pending while background compilation runs, and
-   cache only ready bundles or terminal failures.
+   on first demand (`PipelineBatch`), draw nothing until all are ready and
+   keep only ready bundles or final failures.
 
 ## Dependencies
 

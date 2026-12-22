@@ -1,7 +1,5 @@
-use std::collections::HashMap;
-
-use acacia_gpu::{GpuDevice, GpuError};
-use acacia_shader::{ShaderError, ShaderLibrary};
+use acacia_gpu::GpuDevice;
+use acacia_shader::{PipelineBatch, ShaderError, ShaderLibrary};
 
 use crate::pipeline::{
     SpritePipelineDescriptor, SpriteTargetSpace, compile_sprite_bindless_shader, compile_sprite_shader,
@@ -12,10 +10,6 @@ use crate::pipeline::{compile_sprite_lit_bindless_shader, compile_sprite_lit_sha
 use crate::sprite_asset::SpriteAlphaEncoding;
 
 use super::{SpritePipelineLayouts, SpritePipelines};
-
-pub(crate) fn is_pipeline_not_ready(error: &ShaderError) -> bool {
-    matches!(error, ShaderError::Gpu(GpuError::PipelineNotReady))
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SpritePipelineVariant {
@@ -31,44 +25,6 @@ pub(super) enum SpritePipelineVariant {
     Fill,
     #[cfg(feature = "lighting-2d")]
     FillLit,
-}
-
-struct PipelineBatch {
-    pending: bool,
-    error: Option<ShaderError>,
-}
-
-impl PipelineBatch {
-    fn new() -> Self {
-        Self {
-            pending: false,
-            error: None,
-        }
-    }
-
-    fn take<T, E: Into<ShaderError>>(&mut self, result: Result<T, E>) -> Option<T> {
-        match result.map_err(Into::into) {
-            Ok(value) => Some(value),
-            Err(error) if is_pipeline_not_ready(&error) => {
-                self.pending = true;
-                None
-            }
-            Err(error) => {
-                self.error.get_or_insert(error);
-                None
-            }
-        }
-    }
-
-    fn finish(self) -> Result<(), ShaderError> {
-        if let Some(error) = self.error {
-            return Err(error);
-        }
-        if self.pending {
-            return Err(ShaderError::Gpu(GpuError::PipelineNotReady));
-        }
-        Ok(())
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,7 +48,7 @@ pub(super) fn build_sprite_pipeline_bundle<P>(
     #[cfg(feature = "lighting-2d")] include_bindless_lit: bool,
     mut build: impl FnMut(SpritePipelineVariant) -> Result<P, ShaderError>,
 ) -> Result<SpritePipelineBundle<P>, ShaderError> {
-    let mut batch = PipelineBatch::new();
+    let mut batch = PipelineBatch::default();
     let premul = batch.take(build(SpritePipelineVariant::Premul));
     let straight = batch.take(build(SpritePipelineVariant::Straight));
     let bindless = if include_bindless {
@@ -130,45 +86,6 @@ pub(super) fn build_sprite_pipeline_bundle<P>(
         #[cfg(feature = "lighting-2d")]
         fill_lit: fill_lit.expect("ready batch built lit fill sprite pipeline"),
     })
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum CachedTargetPipelines<T> {
-    Pending,
-    Ready(T),
-    Failed,
-}
-
-pub(super) fn resolve_cached_target<K, T>(
-    cache: &mut HashMap<K, CachedTargetPipelines<T>>,
-    target: K,
-    build: impl FnOnce() -> Result<T, ShaderError>,
-    on_error: impl FnOnce(&ShaderError),
-) -> Option<T>
-where
-    K: Eq + std::hash::Hash,
-    T: Clone,
-{
-    match cache.get(&target) {
-        Some(CachedTargetPipelines::Ready(pipelines)) => return Some(pipelines.clone()),
-        Some(CachedTargetPipelines::Failed) => return None,
-        Some(CachedTargetPipelines::Pending) | None => {}
-    }
-    match build() {
-        Ok(pipelines) => {
-            cache.insert(target, CachedTargetPipelines::Ready(pipelines.clone()));
-            Some(pipelines)
-        }
-        Err(error) if is_pipeline_not_ready(&error) => {
-            cache.insert(target, CachedTargetPipelines::Pending);
-            None
-        }
-        Err(error) => {
-            on_error(&error);
-            cache.insert(target, CachedTargetPipelines::Failed);
-            None
-        }
-    }
 }
 
 impl SpritePipelines {

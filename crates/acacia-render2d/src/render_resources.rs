@@ -17,7 +17,7 @@ use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot};
 use acacia_rhi::{GraphicsFeatures, TextureDescriptor, TextureDimension};
-use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, TargetPipelines};
 use bytemuck::cast_slice;
 
 use crate::gpu_cull::{SpriteCullPipelines, bindless_capacities};
@@ -28,8 +28,6 @@ use crate::pipeline::{
 #[cfg(feature = "lighting-2d")]
 use crate::pipeline::{bindless_normal_bind_group_layout, normal_bind_group_layout};
 use crate::render_feature::SPRITE_COLOR_TARGET;
-
-use self::pipelines::{CachedTargetPipelines, is_pipeline_not_ready, resolve_cached_target};
 
 /// A colour format, the depth format, if any, the sample count and the light
 /// of the target sprites are drawn into.
@@ -91,10 +89,8 @@ pub struct SpriteRenderResources {
     /// no depth.
     pipelines: SpritePipelines,
     /// Pipelines for the other targets cameras render into, by colour and
-    /// depth format and sample count, built on first use. Targets stay
-    /// pending while background compilation is in flight and cache terminal
-    /// failures separately.
-    other_targets: Mutex<HashMap<SpritePipelineTarget, CachedTargetPipelines<SpritePipelines>>>,
+    /// depth format, sample count and light.
+    other_targets: Mutex<TargetPipelines<SpritePipelineTarget, SpritePipelines>>,
     /// Unit quad vertex buffer (slot 0). 4 `SpriteQuadVertex`s.
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer. 6 `u16`s.
@@ -215,7 +211,7 @@ impl SpriteRenderResources {
             #[cfg(feature = "lighting-2d")]
             lighting_bgl,
             pipelines,
-            other_targets: Mutex::new(HashMap::new()),
+            other_targets: Mutex::default(),
             quad_vertex_buffer,
             quad_index_buffer,
             sampler,
@@ -296,7 +292,8 @@ impl SpriteRenderResources {
     /// `depth_format` depth when one is given. Those for other targets than a
     /// single-sampled display [`Self::color_format`] with no depth, such as a
     /// camera's target texture or a multisampled 3D colour, are built from
-    /// `shaders` on first use; `None` when they cannot be built.
+    /// `shaders` on first use; `None` while they are compiling, without
+    /// `shaders`, or when they cannot be built.
     pub fn pipelines(
         &self,
         gpu: &GpuDevice,
@@ -311,12 +308,6 @@ impl SpriteRenderResources {
             return Some(self.pipelines.clone());
         }
         let mut targets = self.other_targets.lock().expect("sprite pipeline cache poisoned");
-        match targets.get(&target) {
-            Some(CachedTargetPipelines::Ready(pipelines)) => return Some(pipelines.clone()),
-            Some(CachedTargetPipelines::Failed) => return None,
-            Some(CachedTargetPipelines::Pending) | None => {}
-        }
-        let shaders = shaders?;
         let layouts = SpritePipelineLayouts {
             view: &self.view_bgl,
             atlas: &self.atlas_bgl,
@@ -328,10 +319,12 @@ impl SpriteRenderResources {
             #[cfg(feature = "lighting-2d")]
             lighting: &self.lighting_bgl,
         };
-        resolve_cached_target(
-            &mut targets,
+        targets.get_or_build(
             target,
-            || SpritePipelines::new(gpu, shaders, layouts, color_format, sample_count, depth_format, space),
+            || {
+                let shaders = shaders.ok_or(GpuError::PipelineNotReady)?;
+                SpritePipelines::new(gpu, shaders, layouts, color_format, sample_count, depth_format, space)
+            },
             |error| {
                 tracing::error!(
                     %error,
@@ -396,7 +389,7 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
     world.insert_resource(textures);
     match resources {
         Ok(resources) => world.insert_resource(resources),
-        Err(error) if is_pipeline_not_ready(&error) => {}
+        Err(error) if error.is_pipeline_not_ready() => {}
         Err(error) => tracing::error!(%error, "failed to initialize sprite render resources"),
     }
 }

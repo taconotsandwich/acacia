@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_core::{SettingBlock, SettingSchema};
-use acacia_gpu::{api, api::BindingResource};
+use acacia_gpu::{GpuError, api, api::BindingResource};
 use acacia_render::RenderPassEvent;
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{setting_bool, setting_f32, setting_u32};
@@ -108,7 +108,14 @@ impl AcaciaRenderFeature for AcaciaContactShadowFeature {
                         let cached = {
                             let mut slot = pipeline.lock().unwrap_or_else(PoisonError::into_inner);
                             if slot.as_ref().is_none_or(|cached| cached.key != key) {
-                                *slot = Some(Arc::new(ContactPipeline::build(world, res, key).ok()?));
+                                *slot = match ContactPipeline::build(world, res, key) {
+                                    Ok(built) => Some(Arc::new(built)),
+                                    Err(GpuError::PipelineNotReady) => return Some(()),
+                                    Err(error) => {
+                                        tracing::warn!(%error, "contact_shadows: pipeline creation failed");
+                                        return Some(());
+                                    }
+                                };
                             }
                             Arc::clone(slot.as_ref()?)
                         };
@@ -167,7 +174,7 @@ impl AcaciaRenderFeature for AcaciaContactShadowFeature {
                         Some(())
                     })();
                     if result.is_none() {
-                        tracing::warn!("contact_shadows: resources or pipeline unavailable");
+                        tracing::warn!("contact_shadows: resources unavailable");
                     }
                 });
             });
