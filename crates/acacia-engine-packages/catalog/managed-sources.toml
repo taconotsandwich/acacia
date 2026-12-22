@@ -2899,6 +2899,7 @@ files = [
   "ColorTests.cs",
   "CurveDerivativeTests.cs",
   "CurveExtrapolationTests.cs",
+  "CurveParityTests.cs",
   "CurveWeightTests.cs",
   "Abilities/AbilityAction.cs",
   "Abilities/AbilityData.cs",

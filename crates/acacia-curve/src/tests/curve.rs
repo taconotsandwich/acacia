@@ -167,3 +167,16 @@ fn a_hermite_curve_reports_its_keys_and_the_turn_inside_each_segment() {
     crate::engine::curve_push_critical_points(&linear, &mut points);
     assert_eq!(points, [1.0, 3.0]);
 }
+
+#[test]
+fn a_key_says_which_tangents_it_sets() {
+    let plain = CurveKey::new(0.0, 1.0_f32);
+    assert!(!plain.has_in_tangent() && !plain.has_out_tangent());
+    let hermite = CurveKey::hermite(0.0, 1.0_f32, 2.0, 3.0);
+    assert!(hermite.has_in_tangent() && hermite.has_out_tangent());
+    let leaving = CurveKey {
+        in_tangent: None,
+        ..hermite
+    };
+    assert!(!leaving.has_in_tangent() && leaving.has_out_tangent());
+}

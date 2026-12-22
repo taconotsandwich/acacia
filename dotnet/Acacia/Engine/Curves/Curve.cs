@@ -27,6 +27,12 @@ public sealed class Curve<T>
     public CurveInterpolation Interpolation { get; }
     public float Duration => _keys.Length == 0 ? 0f : _keys[^1].Time;
 
+    /// <summary>How many keys the curve holds.</summary>
+    public int Count => _keys.Length;
+
+    /// <summary>Whether the curve holds no keys.</summary>
+    public bool IsEmpty => _keys.Length == 0;
+
     /// <summary>How the curve continues before its first key.</summary>
     public CurveExtrapolation PreExtrapolation
     {
@@ -117,6 +123,19 @@ public sealed class Curve<T>
         Interpolation = interpolation;
     }
 
+    /// <summary>A linear curve through <paramref name="keys"/>, sorted by time.</summary>
+    public static Curve<T> FromKeys(IEnumerable<CurveKey<T>> keys) => new(keys, CurveInterpolation.Linear);
+
+    /// <summary>A linear curve through <paramref name="pairs"/> of time and value, sorted by time.</summary>
+    public static Curve<T> FromPairs(IEnumerable<(float Time, T Value)> pairs)
+    {
+        ArgumentNullException.ThrowIfNull(pairs);
+        return FromKeys(pairs.Select(pair => new CurveKey<T>(pair.Time, pair.Value)));
+    }
+
+    /// <summary>A single-key curve holding <paramref name="value"/>.</summary>
+    public static Curve<T> Constant(T value) => FromKeys([new CurveKey<T>(0f, value)]);
+
     /// <summary>Construct a strictly normalized <c>[0, 1]</c> curve for tween easing.</summary>
     public static Curve<T> CreateNormalized(ReadOnlySpan<CurveKey<T>> keys, CurveInterpolation interpolation) =>
         new(keys.ToArray(), interpolation, normalized: true);
@@ -178,6 +197,15 @@ public sealed class Curve<T>
                 (IntPtr)(&time)
             )
         );
+        return _keys[StepIndex(time)].Value;
+    }
+
+    /// <summary>Index of the key a stepped curve holds at <paramref name="time"/>: the last key at or
+    /// before it, or <c>0</c> before the first key.</summary>
+    public unsafe int StepIndex(float time)
+    {
+        if (!float.IsFinite(time))
+            throw new ArgumentOutOfRangeException(nameof(time), time, "Sample time must be finite.");
         uint index = 0;
         fixed (float* ptr = _times)
         {
@@ -185,8 +213,19 @@ public sealed class Curve<T>
                 NativeMethods.acacia_curve_step_index((IntPtr)ptr, checked((uint)_times.Length), time, (IntPtr)(&index))
             );
         }
-        return _keys[index].Value;
+        return checked((int)index);
     }
+
+    /// <summary>Read the key at <paramref name="index"/>, or return false past the keys.</summary>
+    public bool TryKey(int index, out CurveKey<T> key)
+    {
+        bool inside = (uint)index < (uint)_keys.Length;
+        key = inside ? _keys[index] : default;
+        return inside;
+    }
+
+    /// <summary>Whether <see cref="CurveExtensions"/> can evaluate the curve at <paramref name="time"/>.</summary>
+    internal bool CanEvaluate(float time) => float.IsFinite(time) && _keys.Length != 0;
 
     internal unsafe FfiCurveValue SampleNative(ValueShape shape, float time) =>
         ReadNative(shape, time, &NativeMethods.acacia_curve_sample);
