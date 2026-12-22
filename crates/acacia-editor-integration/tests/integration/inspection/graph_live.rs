@@ -49,6 +49,8 @@ use base64::Engine;
 use glam::Mat4;
 use uuid::Uuid;
 
+use super::send_play_backend::SendRuntimePlayBackend;
+
 const BRAIN_DRIVER_DOMAIN: &str = "fixture.graph_live.brain_driver";
 const STEP_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -507,11 +509,12 @@ fn play_session_drives_behavior_graph_live_state_and_detects_stale_edits() {
     let second = entities[1];
 
     let _asset = write_and_open_graph(&mut session, &root, "assets/graphs/brain.acaciadata", &document);
-    let backend =
+    let backend = SendRuntimePlayBackend::new(move || {
         RuntimePlayBackend::new(&["acacia-behavior", "acacia-rendering2d"]).with_inspection_provider(BrainDriver {
             entities: vec![first, second],
             runtime_bytes,
-        });
+        })
+    });
     session.install_play_backend(backend).unwrap();
     assert!(session.enter_play_mode().unwrap().is_success());
     assert!(session.clear_selection().is_success());
@@ -636,13 +639,16 @@ fn play_session_drives_animation3d_graph_live_state_and_detects_stale_edits() {
             .is_success()
     );
 
-    let mut backend = RuntimePlayBackend::new(&["acacia-animation3d", "acacia-rendering2d"]);
-    backend
-        .set_controlled_clock(ControlledClock {
-            frame_delta: 1.0 / 30.0,
-            fixed_delta: None,
-        })
-        .unwrap();
+    let backend = SendRuntimePlayBackend::new(|| {
+        let mut backend = RuntimePlayBackend::new(&["acacia-animation3d", "acacia-rendering2d"]);
+        backend
+            .set_controlled_clock(ControlledClock {
+                frame_delta: 1.0 / 30.0,
+                fixed_delta: None,
+            })
+            .unwrap();
+        backend
+    });
     session.install_play_backend(backend).unwrap();
     assert!(session.enter_play_mode().unwrap().is_success());
 
