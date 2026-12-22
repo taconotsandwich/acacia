@@ -2099,6 +2099,7 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-core",
  "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

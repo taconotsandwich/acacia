@@ -47,7 +47,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-ui-compiler`, `acacia-node`, `acacia-editor-theme` (`PACKAGE_BASE_CSS`).
+- `acacia-ui-compiler`, `acacia-node`, `acacia-editor-theme`
+  (`PACKAGE_BASE_CSS`), `thiserror`.
 - Build-dependency of the package editor crates that embed assets
   (`acacia-ui-editor`, `acacia-animation3d-editor`,
   `acacia-behavior-editor`, `acacia-terrain2d-editor`,

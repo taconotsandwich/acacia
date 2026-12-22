@@ -8,76 +8,39 @@
 
 #![forbid(unsafe_code)]
 
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 /// Failure preparing a package crate's embedded editor assets.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum PrepareAssetsError {
-    InvalidPackageId {
-        package: String,
-    },
-    AuthoringManifest(Box<dyn std::error::Error + Send + Sync>),
+    #[error("'{package}' is not an engine package id")]
+    InvalidPackageId { package: String },
+    #[error("the engine authoring manifest: {0}")]
+    AuthoringManifest(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("{}: {source}", .path.display())]
     IO {
         path: PathBuf,
+        #[source]
         source: std::io::Error,
     },
-    NonUtf8Path {
-        path: PathBuf,
-    },
-    InvalidStylesheetHref {
-        document: String,
-        href: String,
-    },
-    MissingStylesheetLink {
-        document: String,
-        href: String,
-    },
+    #[error("{} is not UTF-8", .path.display())]
+    NonUtf8Path { path: PathBuf },
+    #[error("{document}: stylesheet '{href}' must be a path inside the package's editor assets")]
+    InvalidStylesheetHref { document: String, href: String },
+    #[error("{document}: cannot find the <link> to '{href}'")]
+    MissingStylesheetLink { document: String, href: String },
+    #[error("{uri}:\n{source}")]
     Compile {
         uri: String,
+        #[source]
         source: acacia_ui_compiler::UICompileErrors,
     },
+    #[error("{uri}: {source}")]
     Encode {
         uri: String,
+        #[source]
         source: acacia_node::NodeError,
     },
-}
-
-impl fmt::Display for PrepareAssetsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidPackageId { package } => write!(f, "'{package}' is not an engine package id"),
-            Self::AuthoringManifest(source) => write!(f, "the engine authoring manifest: {source}"),
-            Self::IO { path, source } => write!(f, "{}: {source}", path.display()),
-            Self::NonUtf8Path { path } => write!(f, "{} is not UTF-8", path.display()),
-            Self::InvalidStylesheetHref { document, href } => {
-                write!(
-                    f,
-                    "{document}: stylesheet '{href}' must be a path inside the package's editor assets"
-                )
-            }
-            Self::MissingStylesheetLink { document, href } => {
-                write!(f, "{document}: cannot find the <link> to '{href}'")
-            }
-            Self::Compile { uri, source } => write!(f, "{uri}:\n{source}"),
-            Self::Encode { uri, source } => write!(f, "{uri}: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for PrepareAssetsError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::AuthoringManifest(source) => Some(source.as_ref()),
-            Self::IO { source, .. } => Some(source),
-            Self::Compile { source, .. } => Some(source),
-            Self::Encode { source, .. } => Some(source),
-            Self::InvalidPackageId { .. }
-            | Self::NonUtf8Path { .. }
-            | Self::InvalidStylesheetHref { .. }
-            | Self::MissingStylesheetLink { .. } => None,
-        }
-    }
 }
 
 /// The folder under `OUT_DIR` that `acacia_editor_rs::package_asset!` embeds
