@@ -20,6 +20,7 @@ pub use crate::FilterMode;
 pub use crate::Frustum;
 pub use crate::NodePose2D;
 pub use crate::NodePose3D;
+pub use crate::Noise;
 pub use crate::PersistenceError;
 pub use crate::PhysicsEventPhase;
 pub use crate::Plane;

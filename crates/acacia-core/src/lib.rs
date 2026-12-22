@@ -29,6 +29,7 @@ pub mod graph;
 pub mod graphics;
 pub mod hash;
 mod node_pose;
+mod noise;
 pub mod persistence;
 pub mod physics;
 pub mod playback;
@@ -67,6 +68,7 @@ pub use graphics::{
 };
 pub use hash::{Fnv1a64, fnv1a32, fnv1a64};
 pub use node_pose::{NodePose2D, NodePose3D};
+pub use noise::Noise;
 pub use persistence::{
     AutoSaveConfig, MAX_SLOT_NAME_LEN, OptionsChangedHandle, PersistenceError, PersistenceFieldSchema,
     PersistenceTypeSchema, RawAutoSaveConfig, SaveDocument, SaveMetadata, SavePayload, SaveReadResult, SaveSlotInfo,

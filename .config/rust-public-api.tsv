@@ -2252,6 +2252,10 @@ acacia-core	Acacia.Engine	method	NodePose2D	to_affine	self	script
 acacia-core	Acacia.Engine	method	NodePose3D	from_mat4	assoc	script
 acacia-core	Acacia.Engine	method	NodePose3D	new	assoc	script
 acacia-core	Acacia.Engine	method	NodePose3D	to_mat4	self	script
+acacia-core	Acacia.Engine	method	Noise	fbm_2d	assoc	script
+acacia-core	Acacia.Engine	method	Noise	fbm_3d	assoc	script
+acacia-core	Acacia.Engine	method	Noise	value_2d	assoc	script
+acacia-core	Acacia.Engine	method	Noise	value_3d	assoc	script
 acacia-core	Acacia.Engine	method	Plane	from_normal_and_point	assoc	script
 acacia-core	Acacia.Engine	method	Plane	new	assoc	script
 acacia-core	Acacia.Engine	method	Plane	normalized	self	script
@@ -2355,6 +2359,7 @@ acacia-core	Acacia.Engine	struct	Entity			script
 acacia-core	Acacia.Engine	struct	Frustum		pub_fields=planes	script
 acacia-core	Acacia.Engine	struct	NodePose2D		pub_fields=position,rotation,scale	script
 acacia-core	Acacia.Engine	struct	NodePose3D		pub_fields=position,rotation,scale	script
+acacia-core	Acacia.Engine	struct	Noise			script
 acacia-core	Acacia.Engine	struct	Plane		pub_fields=normal,d	script
 acacia-core	Acacia.Engine	struct	PlaybackHandle			script
 acacia-core	Acacia.Engine	struct	PlaybackOwner			script

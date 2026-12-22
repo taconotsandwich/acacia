@@ -15,8 +15,8 @@ Package: `acacia-core`. Zone: runtime.
   `ShaderBackend` serves `acacia-build`, `acacia-shader-aot` and `acacia-editor-shaders`.
 - Owns the scalar helpers games call (`acacia_math`), the twin of C# `AcaciaMath`.
 - Owns deterministic primitives whose output is stored or compared across
-  machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`) and the seeded `Random` stream,
-  the `AssetId` derivations, `DependencyGraph` ordering and `SlotTable` generations.
+  machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`), the seeded `Random` stream and value
+  `Noise`, the `AssetId` derivations, `DependencyGraph` ordering and `SlotTable` generations.
 - Owns the playback contract every animator shares (`playback`).
 - Owns `RingBuffer`, a bounded first-in, first-out buffer, and `OverflowPolicy`.
 - Re-exports the component registry types of `acacia-reflect` (`ComponentRegistry`, `ComponentTypeId`, `ComponentInfo`, ...).
@@ -41,6 +41,7 @@ Package: `acacia-core`. Zone: runtime.
 | `ring_buffer` | `RingBuffer<T>`, a first-in, first-out buffer of at most a fixed number of values, and `OverflowPolicy` |
 | `dependency_graph` | `DependencyGraph` over dense indices, with a stable topological order |
 | `hash`, `random` | `const fn` FNV-1a (32 and 64 bit, streaming `Fnv1a64`) and SplitMix64 with 24-bit unit floats |
+| `noise` | `Noise`: seeded lattice value noise and fBm in 2D and 3D, in [-1, 1); C# `Acacia.Engine.Mathematics.Noise` gives the same bits. `acacia-vfx` curl noise and the terrain `NoiseTool` sample it |
 | `seeded_random` | `Random`: a seeded SplitMix64 stream of integers, unit floats, ranges, points in and on the unit circle and sphere, and rotations; C# `Acacia.Engine.Mathematics.Random` draws the same values |
 | `graphics`, `physics`, `graph`, `cursor`, `compression` | Shared enums: backend and device preferences, `ShaderBackend`, texture and gizmo modes; `BodyType`, `CombineMode`, `PhysicsEventPhase`; graph ports and `DiagnosticSeverity`; `CursorLockMode`; `PackCompression` |
 | `persistence` | `PersistenceError`, `SaveDocument`, `SavePayload`, `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig` and `RawAutoSaveConfig` with their start, completion and failure callbacks (`AutoSaveFailedCallback`), `SaveTask`, `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema`, `validate_slot_name` and `MAX_SLOT_NAME_LEN` |
@@ -115,6 +116,9 @@ into `Started` and `Ended` events.
    floats and correctly rounded float operations: sphere and circle points come from rejection sampling and
    one square root, never trigonometry. `testdata/mathematics/random.tsv` pins the sequence for both
    languages; changing a draw changes every seeded result built on it.
+10. `Noise` is a pure function of point and seed, built the same way: an integer lattice hash, the quintic
+    fade and plain lerps, with octaves clamped to `1..=8`. Seed 0 is the field `acacia-vfx` curl noise
+    always used. `testdata/mathematics/noise.tsv` pins samples for both languages.
 
 ## Dependencies
 
@@ -126,7 +130,8 @@ into `Started` and `Ended` events.
 ## Testing
 
 - Unit tests in `src/tests/`, with `proptest` for `asset_id` and `entity`. `src/tests/seeded_random.rs`
-  replays `testdata/mathematics/random.tsv`, which the C# `RandomTests` replay too.
+  and `src/tests/noise.rs` replay `testdata/mathematics/random.tsv` and `noise.tsv`, which the C#
+  `RandomTests` and `NoiseTests` replay too.
   `tests/integration/main.rs` holds the fresh-id tests; the sequence and seed tests compile only without `std`.
 - `breadth.acacia-core` runs the default build; `breadth.acacia-core.fresh-ids`
   runs the integration tests with `--no-default-features`.
@@ -135,4 +140,4 @@ into `Started` and `Ended` events.
 ## Entry points
 
 - `set_fresh_id_seed`: bare-metal boot entropy (`Host::boot` in `acacia-boot`).
-- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), persistence (`SaveTask`, `PersistenceError`) and playback types, and `Random`. `hash` and `random` are engine-only: no script item names them.
+- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Random` and `Noise`. `hash` and `random` are engine-only: no script item names them.

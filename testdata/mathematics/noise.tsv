@@ -1,0 +1,49 @@
+# Samples of the seeded value noise, replayed by the Rust tests (acacia-core Noise) and
+# the C# tests (Acacia.Engine.Tests NoiseTests); both must produce every value.
+# Columns: function, point (decimal components), octaves, seed (hex), expected result as an
+# IEEE-754 single bit pattern in hex. The value functions ignore the octave column.
+value_2d	0,0	1	0	bf800000
+fbm_2d	0,0	1	0	bf800000
+value_2d	0.5,0.25	1	0	bea08b4c
+fbm_2d	0.5,0.25	1	0	bea08b4c
+value_2d	3.75,-2.125	1	0	bf3253be
+fbm_2d	3.75,-2.125	1	0	bf3253be
+value_2d	-17.3,42.9	1	0	3ecf095a
+fbm_2d	-17.3,42.9	1	0	3ecf095a
+value_2d	123.456,-0.001	1	0	bf34ab0a
+fbm_2d	123.456,-0.001	1	0	bf34ab0a
+value_3d	0,0,0	1	0	bf800000
+fbm_3d	0,0,0	1	0	bf800000
+value_3d	0.5,0.25,0.75	1	0	bea2abca
+fbm_3d	0.5,0.25,0.75	1	0	bea2abca
+value_3d	3.75,-2.125,9.5	1	0	3d54af40
+fbm_3d	3.75,-2.125,9.5	1	0	3d54af40
+value_3d	-17.3,42.9,-0.6	1	0	3ebdc32c
+fbm_3d	-17.3,42.9,-0.6	1	0	3ebdc32c
+value_3d	1000.25,-999.5,0.125	1	0	beb25043
+fbm_3d	1000.25,-999.5,0.125	1	0	beb25043
+fbm_2d	0,0	4	0	bf800000
+fbm_2d	0.5,0.25	4	0	be1cdfa4
+fbm_2d	3.75,-2.125	4	0	bef546bd
+fbm_2d	-17.3,42.9	4	0	3e8e357f
+fbm_2d	123.456,-0.001	4	0	be2e9827
+fbm_3d	0,0,0	4	0	bf800000
+fbm_3d	0.5,0.25,0.75	4	0	be85328b
+fbm_3d	3.75,-2.125,9.5	4	0	be4238d7
+fbm_3d	-17.3,42.9,-0.6	4	0	3e3d6302
+fbm_3d	1000.25,-999.5,0.125	4	0	beaad4a3
+fbm_2d	0,0	6	5eed	bf370bbb
+fbm_2d	0.5,0.25	6	5eed	bd5e26b1
+fbm_2d	3.75,-2.125	6	5eed	be462f1e
+fbm_2d	-17.3,42.9	6	5eed	be84c8c1
+fbm_2d	123.456,-0.001	6	5eed	be935f0e
+fbm_3d	0,0,0	6	5eed	bf370bbb
+fbm_3d	0.5,0.25,0.75	6	5eed	be30aa0d
+fbm_3d	3.75,-2.125,9.5	6	5eed	3e320218
+fbm_3d	-17.3,42.9,-0.6	6	5eed	bea51484
+fbm_3d	1000.25,-999.5,0.125	6	5eed	be4aa843
+value_2d	0,0	1	5eed	bf370bba
+value_2d	0.5,0.25	1	5eed	be9ebd1f
+value_2d	3.75,-2.125	1	5eed	beca7eb0
+value_2d	-17.3,42.9	1	5eed	bf5ea3cb
+value_2d	123.456,-0.001	1	5eed	bec073cc

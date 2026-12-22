@@ -85,6 +85,7 @@
     <Compile Include="NativeTextTests.cs" />
     <Compile Include="NodeBatchApiTests.cs" />
     <Compile Include="NodeTests.cs" />
+    <Compile Include="NoiseTests.cs" />
     <Compile Include="ParitySampleMode.cs" />
     <Compile Include="ParityZoneOverride.cs" />
     <Compile Include="PlaneFrustumTests.cs" />
