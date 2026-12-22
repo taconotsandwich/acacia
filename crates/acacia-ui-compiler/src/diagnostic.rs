@@ -326,7 +326,7 @@ fn slot(name: &Option<String>) -> String {
 ///
 /// Compilation reports every problem it finds rather than the first, so an
 /// author fixes a document in one pass.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub struct UICompileErrors {
     document: String,
     errors: Vec<UICompileError>,
@@ -361,5 +361,3 @@ impl fmt::Display for UICompileErrors {
         Ok(())
     }
 }
-
-impl std::error::Error for UICompileErrors {}

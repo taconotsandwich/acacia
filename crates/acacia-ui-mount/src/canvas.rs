@@ -579,31 +579,22 @@ impl UICanvasMount {
 
 /// Why [`set_canvas_mount`] refused a mount. The canvas keeps the mount it
 /// had.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum UICanvasMountRefusal {
     /// The entity to mount is not a live canvas.
+    #[error("the entity is not a live canvas")]
     NotACanvas,
     /// The host is not a live canvas.
+    #[error("the mount host is not a live canvas")]
     HostNotACanvas,
     /// The mount names no element of the host.
+    #[error("the mount must name an element")]
     NoElement,
     /// The host is the canvas itself, or is drawn inside it through a chain
     /// of mounts, so the canvas would be drawn inside itself.
+    #[error("the mount would draw the canvas inside itself")]
     Cycle,
 }
-
-impl std::fmt::Display for UICanvasMountRefusal {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::NotACanvas => "the entity is not a live canvas",
-            Self::HostNotACanvas => "the mount host is not a live canvas",
-            Self::NoElement => "the mount must name an element",
-            Self::Cycle => "the mount would draw the canvas inside itself",
-        })
-    }
-}
-
-impl std::error::Error for UICanvasMountRefusal {}
 
 /// Mount `canvas` at an element of another canvas, or with `None` draw it on
 /// its own window again.

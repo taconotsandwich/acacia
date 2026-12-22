@@ -24,35 +24,26 @@ use crate::presentation::UIBindingValue;
 
 /// Why a handle cannot be resolved against a mounted instance or cannot accept
 /// a mutation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum UIHandleRefusal {
     /// The handle belongs to another canvas or to no mounted UI element.
+    #[error("element handle belongs to another or unknown canvas")]
     ForeignInstance,
     /// The handle's slot was previously occupied by an entity that has been
     /// despawned or whose generation advanced.
+    #[error("element handle is stale")]
     Stale,
     /// The element has element children or multiple authored text nodes and
     /// holds no single writable text slot.
+    #[error("element has no single writable text slot")]
     NotWritableText,
     /// The property id does not name a writable CSS longhand.
+    #[error("property is not a writable longhand")]
     NotALonghand,
     /// The supplied value is not valid for the target property or control.
+    #[error("unsupported value for target property")]
     UnsupportedValue,
 }
-
-impl std::fmt::Display for UIHandleRefusal {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::ForeignInstance => "element handle belongs to another or unknown canvas",
-            Self::Stale => "element handle is stale",
-            Self::NotWritableText => "element has no single writable text slot",
-            Self::NotALonghand => "property is not a writable longhand",
-            Self::UnsupportedValue => "unsupported value for target property",
-        })
-    }
-}
-
-impl std::error::Error for UIHandleRefusal {}
 
 /// How the selected run of one element's text is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]

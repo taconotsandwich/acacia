@@ -1291,6 +1291,7 @@ dependencies = [
  "postcard",
  "serde",
  "taffy",
+ "thiserror 2.0.21",
  "time",
  "tracing",
  "unicode-bidi",
@@ -1381,6 +1382,7 @@ dependencies = [
  "acacia-input-core",
  "acacia-node",
  "raw-window-handle",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

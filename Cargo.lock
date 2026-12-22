@@ -6465,6 +6465,7 @@ dependencies = [
  "postcard",
  "serde",
  "taffy",
+ "thiserror 2.0.21",
  "time",
  "tracing",
  "tracing-subscriber",
@@ -6896,6 +6897,7 @@ dependencies = [
  "acacia-node",
  "raw-window-handle",
  "rfd",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

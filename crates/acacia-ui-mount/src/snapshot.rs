@@ -13,16 +13,9 @@ const SCHEMA: u32 = 0;
 const MAGIC: &[u8; 8] = b"ACUIVIEW";
 
 /// A refused presentation snapshot. The receiving mount remains unchanged.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
 pub struct UISnapshotError(String);
-
-impl std::fmt::Display for UISnapshotError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(formatter)
-    }
-}
-
-impl std::error::Error for UISnapshotError {}
 
 fn invalid(message: impl std::fmt::Display) -> UISnapshotError {
     UISnapshotError(message.to_string())
