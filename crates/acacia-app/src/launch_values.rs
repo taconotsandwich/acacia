@@ -1,0 +1,208 @@
+use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec::Vec};
+use core::{borrow::Borrow, fmt};
+#[cfg(feature = "std")]
+use std::ffi::OsString;
+
+use acacia_ecs::Resource;
+
+const ENV_PREFIX: &str = "ACACIA_";
+const PUBLISHED_PREFIX: &str = "acacia:published ";
+
+/// Why a launch key or value was refused. No message and no field holds a
+/// value, because a value can be a secret such as `inspect.token`.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum LaunchValueError {
+    #[error(
+        "launch key {key:?} is not valid: a key is two or more segments joined by `.`, each one or more ASCII \
+         lowercase letters or digits, such as `net.listen`"
+    )]
+    InvalidKey { key: String },
+    #[error("launch key `{key}` has no value: write `{key}=<value>`")]
+    MissingValue { key: LaunchKey },
+    /// The text has no `=` and is no key either. It may be a value whose key
+    /// was forgotten, so the message does not repeat it.
+    #[error("a launch value needs a key: write `<key>=<value>`, such as `net.listen=127.0.0.1:0`")]
+    MissingKey,
+    #[error("the value of launch key `{key}` holds a control character: a published value is one line of plain text")]
+    ControlCharacter { key: LaunchKey },
+}
+
+/// The name of a launch value, `<namespace>.<name>`: two or more segments of
+/// ASCII lowercase letters and digits joined by `.`, such as `net.listen`.
+///
+/// A segment holds no underscore, so [`env_name`](Self::env_name) and
+/// [`from_env_name`](Self::from_env_name) are exact inverses.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct LaunchKey(String);
+
+impl LaunchKey {
+    pub fn new(key: &str) -> Result<Self, LaunchValueError> {
+        let valid = key.contains('.')
+            && key.split('.').all(|segment| {
+                !segment.is_empty() && segment.bytes().all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9'))
+            });
+        if valid {
+            Ok(Self(key.to_owned()))
+        } else {
+            Err(LaunchValueError::InvalidKey { key: key.to_owned() })
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The environment variable that sets this key: `ACACIA_NET_LISTEN` for
+    /// `net.listen`.
+    pub fn env_name(&self) -> String {
+        format!("{ENV_PREFIX}{}", self.0.to_ascii_uppercase().replace('.', "_"))
+    }
+
+    /// The key whose [`env_name`](Self::env_name) is exactly `name`.
+    pub fn from_env_name(name: &str) -> Option<Self> {
+        let key = name.strip_prefix(ENV_PREFIX)?.to_ascii_lowercase().replace('_', ".");
+        Self::new(&key).ok().filter(|key| key.env_name() == name)
+    }
+}
+
+impl Borrow<str> for LaunchKey {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for LaunchKey {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// The text settings a process is started with, and the values it publishes
+/// while it runs, such as the port it bound.
+///
+/// A later [`set`](Self::set) of a key replaces the earlier one. A host
+/// applies its sources from the weakest to the strongest: `[launch]` in
+/// acacia.toml, the environment, `--set`, then the supervising process. The
+/// code default is the reader's own `unwrap_or` on [`get`](Self::get).
+///
+/// `Debug` shows the keys only, because a value can be a secret.
+#[derive(Clone, Default)]
+pub struct LaunchValues {
+    values: BTreeMap<LaunchKey, String>,
+    published: Vec<PublishedValue>,
+}
+
+impl Resource for LaunchValues {}
+
+impl LaunchValues {
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.values.get(key).map(String::as_str)
+    }
+
+    pub fn set(&mut self, key: LaunchKey, value: impl Into<String>) {
+        self.values.insert(key, value.into());
+    }
+
+    /// Set every variable whose name maps to a key, trimmed. A blank variable
+    /// means unset, so it leaves an earlier value in place; a name or value
+    /// that is not UTF-8 is skipped. The caller passes `std::env::vars_os()`.
+    #[cfg(feature = "std")]
+    pub fn read_env(&mut self, vars: impl IntoIterator<Item = (OsString, OsString)>) {
+        for (name, value) in vars {
+            if let Some(key) = name.to_str().and_then(LaunchKey::from_env_name)
+                && let Some(value) = value.to_str().map(str::trim)
+                && !value.is_empty()
+            {
+                self.set(key, value);
+            }
+        }
+    }
+
+    /// Set a value and queue it for the host, which prints it as a
+    /// [`PublishedValue`] line. That line is why a value holding a control
+    /// character is refused.
+    pub fn publish(&mut self, key: &str, value: impl Into<String>) -> Result<(), LaunchValueError> {
+        let published = PublishedValue::new(LaunchKey::new(key)?, value.into())?;
+        self.set(published.key.clone(), published.value.clone());
+        self.published.push(published);
+        Ok(())
+    }
+
+    /// Take the values published since the last call, in publish order.
+    pub fn drain_published(&mut self) -> impl Iterator<Item = PublishedValue> {
+        self.published.drain(..)
+    }
+}
+
+impl fmt::Debug for LaunchValues {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("LaunchValues")
+            .field("values", &self.values.keys())
+            .field("published", &self.published)
+            .finish()
+    }
+}
+
+/// A value a running process published, and its one line of text.
+///
+/// The process prints the line, `acacia:published <key>=<value>`, on standard
+/// output or the browser console, and its supervisor reads it back with
+/// [`parse_line`](Self::parse_line). `Display` and `parse_line` are the only
+/// writer and reader of the form.
+///
+/// `Debug` shows the key only, because a value can be a secret.
+#[derive(Clone, PartialEq, Eq)]
+pub struct PublishedValue {
+    pub key: LaunchKey,
+    pub value: String,
+}
+
+impl PublishedValue {
+    fn new(key: LaunchKey, value: String) -> Result<Self, LaunchValueError> {
+        if value.contains(char::is_control) {
+            return Err(LaunchValueError::ControlCharacter { key });
+        }
+        Ok(Self { key, value })
+    }
+
+    /// Read a line that `Display` wrote, with or without its line ending.
+    /// Any other line is `None`.
+    pub fn parse_line(line: &str) -> Option<Self> {
+        let line = line.strip_suffix('\n').unwrap_or(line);
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        let (key, value) = parse_assignment(line.strip_prefix(PUBLISHED_PREFIX)?).ok()?;
+        Self::new(key, value).ok()
+    }
+}
+
+impl fmt::Display for PublishedValue {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{PUBLISHED_PREFIX}{}={}", self.key, self.value)
+    }
+}
+
+impl fmt::Debug for PublishedValue {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PublishedValue")
+            .field("key", &self.key)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Read `<key>=<value>`, the form `--set` takes. The first `=` ends the key;
+/// the value is everything after it, and may be empty.
+pub fn parse_assignment(text: &str) -> Result<(LaunchKey, String), LaunchValueError> {
+    let Some((key, value)) = text.split_once('=') else {
+        return Err(match LaunchKey::new(text) {
+            Ok(key) => LaunchValueError::MissingValue { key },
+            Err(_) => LaunchValueError::MissingKey,
+        });
+    };
+    Ok((LaunchKey::new(key)?, value.to_owned()))
+}
+
+#[cfg(test)]
+#[path = "tests/launch_values/mod.rs"]
+mod tests;

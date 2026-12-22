@@ -15,6 +15,7 @@ pub mod app;
 pub mod console_plugin;
 pub mod controlled_clock;
 pub mod frame_demand;
+pub mod launch_values;
 pub mod layer_settings;
 pub mod tag_settings;
 pub use tag_settings::TagSettings;
@@ -39,6 +40,7 @@ pub use app::{
 #[cfg(feature = "console")]
 pub use console_plugin::ConsolePlugin;
 pub use frame_demand::{FrameDemand, FrameWork};
+pub use launch_values::{LaunchKey, LaunchValueError, LaunchValues, PublishedValue};
 pub use layer_settings::{CollisionSettings, RenderLayerSettings, ZoneLayerSettings};
 pub use player_settings::{
     ColorSpace, FrameRenderMode, FrameUpdateMode, PlayerSettings, WebCanvasResizePolicy, WebRenderScaleMode, WindowMode,
