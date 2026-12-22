@@ -27,23 +27,23 @@ pub enum BehaviorTaskManifestStatus {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct BehaviorTaskType {
+pub struct TaskCatalogEntry {
     pub id: String,
     pub full_name: String,
     pub name: String,
     pub category: Option<String>,
     pub tooltip: Option<String>,
-    pub fields: Vec<BehaviorTaskField>,
+    pub fields: Vec<TaskCatalogField>,
 }
 
-impl BehaviorTaskType {
-    pub fn field(&self, name: &str) -> Option<&BehaviorTaskField> {
+impl TaskCatalogEntry {
+    pub fn field(&self, name: &str) -> Option<&TaskCatalogField> {
         self.fields.iter().find(|field| field.name == name)
     }
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct BehaviorTaskField {
+pub struct TaskCatalogField {
     pub name: String,
     pub kind: BehaviorTaskFieldKind,
     pub required: bool,
@@ -138,7 +138,7 @@ pub struct LeafCatalogEntry {
 #[derive(Debug, Clone, PartialEq)]
 pub struct BehaviorTaskCatalog {
     status: BehaviorTaskManifestStatus,
-    tasks: Vec<BehaviorTaskType>,
+    tasks: Vec<TaskCatalogEntry>,
     leaves: Vec<LeafCatalogEntry>,
 }
 
@@ -182,11 +182,11 @@ impl BehaviorTaskCatalog {
         &self.status
     }
 
-    pub fn tasks(&self) -> &[BehaviorTaskType] {
+    pub fn tasks(&self) -> &[TaskCatalogEntry] {
         &self.tasks
     }
 
-    pub fn task(&self, id: &str) -> Option<&BehaviorTaskType> {
+    pub fn task(&self, id: &str) -> Option<&TaskCatalogEntry> {
         self.tasks.iter().find(|task| task.id == id)
     }
 
@@ -239,7 +239,7 @@ struct ManifestLeaf {
     tooltip: Option<String>,
 }
 
-fn parse(text: &str) -> Result<(Vec<BehaviorTaskType>, Vec<LeafCatalogEntry>), String> {
+fn parse(text: &str) -> Result<(Vec<TaskCatalogEntry>, Vec<LeafCatalogEntry>), String> {
     let document: ManifestDocument = serde_json::from_str(text).map_err(|error| error.to_string())?;
     if document.schema_version != BEHAVIOR_TASK_MANIFEST_SCHEMA {
         return Err(format!(
@@ -271,7 +271,7 @@ fn parse(text: &str) -> Result<(Vec<BehaviorTaskType>, Vec<LeafCatalogEntry>), S
 
 /// A task is a node kind and its fields are properties, so an id or a name no
 /// descriptor key can spell is a broken manifest rather than a missing row.
-fn parse_task(task: ManifestTask) -> Result<BehaviorTaskType, String> {
+fn parse_task(task: ManifestTask) -> Result<TaskCatalogEntry, String> {
     let id = task.id;
     descriptor(&format!("{}{id}", Keys::TASK_KIND_PREFIX))
         .map_err(|error| format!("task type '{id}' cannot be a node kind: {error}"))?;
@@ -280,7 +280,7 @@ fn parse_task(task: ManifestTask) -> Result<BehaviorTaskType, String> {
         fields.push(parse_field(field).map_err(|reason| format!("task type '{id}': {reason}"))?);
     }
     check_field_references(&fields).map_err(|reason| format!("task type '{id}': {reason}"))?;
-    Ok(BehaviorTaskType {
+    Ok(TaskCatalogEntry {
         id,
         full_name: task.full_name,
         name: task.name,
@@ -290,7 +290,7 @@ fn parse_task(task: ManifestTask) -> Result<BehaviorTaskType, String> {
     })
 }
 
-fn parse_field(field: ManifestField) -> Result<BehaviorTaskField, String> {
+fn parse_field(field: ManifestField) -> Result<TaskCatalogField, String> {
     let name = field.name;
     descriptor(&format!("{}{name}", Keys::TASK_FIELD_PREFIX))
         .map_err(|error| format!("field '{name}' cannot be a property: {error}"))?;
@@ -332,7 +332,7 @@ fn parse_field(field: ManifestField) -> Result<BehaviorTaskField, String> {
         }
         None => None,
     };
-    Ok(BehaviorTaskField {
+    Ok(TaskCatalogField {
         name,
         kind,
         required: field.required,
@@ -343,7 +343,7 @@ fn parse_field(field: ManifestField) -> Result<BehaviorTaskField, String> {
 }
 
 /// What a field's choices or claim names among its task's other fields.
-fn check_field_references(fields: &[BehaviorTaskField]) -> Result<(), String> {
+fn check_field_references(fields: &[TaskCatalogField]) -> Result<(), String> {
     let kind = |name: &str| fields.iter().find(|field| field.name == name).map(|f| &f.kind);
     for field in fields {
         let name = &field.name;

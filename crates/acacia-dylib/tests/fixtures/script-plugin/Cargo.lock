@@ -8,6 +8,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-behavior",
  "acacia-core",
  "acacia-curve",
  "acacia-dylib",
@@ -52,6 +53,21 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "serde",
+ "thiserror",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-behavior"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-script-host",
+ "acacia-tree",
+ "base64",
  "thiserror",
  "uuid",
 ]
@@ -418,6 +434,12 @@ name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
+
+[[package]]
+name = "base64"
+version = "0.23.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "bitflags"

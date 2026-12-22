@@ -10,7 +10,7 @@ use super::super::BehaviorGraphDescriptorKeys as Keys;
 use super::super::encode::{ConfigValue, encode_config};
 use super::{
     Author, STRIKE, assert_on_edge, assert_on_node, assert_on_one_of, choice, compile, compile_with, errors, field,
-    runtime_bytes, text,
+    runtime_bytes, text, text_list,
 };
 
 fn tree_root(document: &acacia_graph::GraphDocument, region: &str) -> RawBtNode {
@@ -243,15 +243,9 @@ fn a_state_machine_lowers_its_lists_terminal_and_transitions() {
     author.set(root, Keys::PROPERTY_TARGET_BRAIN, text("Game.Brain"));
     let fsm = author.named(Keys::NODE_FSM, root, "Main");
     let a = author.initial_state(fsm, "A");
-    let list = |values: &[&str]| {
-        GraphValue::List(acacia_graph::GraphListValue {
-            element_type: super::key_ref(Keys::TYPE_STRING),
-            values: values.iter().map(|value| text(value)).collect(),
-        })
-    };
-    author.set(a, Keys::PROPERTY_ON_ENTER, list(&["Enter"]));
-    author.set(a, Keys::PROPERTY_ON_UPDATE, list(&["Update"]));
-    author.set(a, Keys::PROPERTY_ON_EXIT, list(&["Exit"]));
+    author.set(a, Keys::PROPERTY_ON_ENTER, text_list(&["Enter"]));
+    author.set(a, Keys::PROPERTY_ON_UPDATE, text_list(&["Update"]));
+    author.set(a, Keys::PROPERTY_ON_EXIT, text_list(&["Exit"]));
     let b = author.named(Keys::NODE_STATE, fsm, "B");
     author.set(b, Keys::PROPERTY_TERMINAL, choice(Keys::STATUS_SUCCESS));
     let any = author.add(Keys::NODE_ANY_STATE, Some(fsm));

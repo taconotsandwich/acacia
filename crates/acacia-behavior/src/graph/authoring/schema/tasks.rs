@@ -10,8 +10,8 @@ use acacia_graph::{
 };
 
 use super::super::catalog::{
-    BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskField, BehaviorTaskFieldKind, BehaviorTaskManifestStatus,
-    BehaviorTaskType, LeafCatalogEntry, blank_asset, enum_choice_key,
+    BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskFieldKind, BehaviorTaskManifestStatus, LeafCatalogEntry,
+    TaskCatalogEntry, TaskCatalogField, blank_asset, enum_choice_key,
 };
 use super::super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
 use super::claims;
@@ -24,7 +24,7 @@ pub(super) fn task_kinds(catalog: &BehaviorTaskCatalog) -> Vec<NodeKindDescripto
     catalog.tasks().iter().map(task_kind).collect()
 }
 
-fn task_kind(task: &BehaviorTaskType) -> NodeKindDescriptor {
+fn task_kind(task: &TaskCatalogEntry) -> NodeKindDescriptor {
     NodeKindDescriptor {
         search_terms: vec![task.full_name.clone()],
         documentation: task.tooltip.clone(),
@@ -40,7 +40,7 @@ fn task_kind(task: &BehaviorTaskType) -> NodeKindDescriptor {
 
 /// A field's row. A field with no default still has one, edited from its blank,
 /// and until the author sets a required one the generic required check reports it.
-fn field_property(field: &BehaviorTaskField) -> PropertyDescriptor {
+fn field_property(field: &TaskCatalogField) -> PropertyDescriptor {
     let (value_type, choices, blank) = match &field.kind {
         BehaviorTaskFieldKind::Bool => (Keys::TYPE_BOOL, Vec::new(), GraphValue::Bool(false)),
         BehaviorTaskFieldKind::Int => (Keys::TYPE_INT, Vec::new(), GraphValue::I64(0)),

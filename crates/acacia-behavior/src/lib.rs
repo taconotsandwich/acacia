@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "native-scripts")]
+mod brain;
 mod bt;
 mod ecs;
 mod fsm;

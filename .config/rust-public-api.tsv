@@ -1737,25 +1737,157 @@ acacia-audio	Acacia.Engine	variant_field	MidiFileEventKind::Meta	data		script
 acacia-audio	Acacia.Engine	variant_field	MidiFileEventKind::Meta	kind		script
 acacia-audio	Acacia.Engine	variant_field	MidiFileEventKind::SystemExclusive	data		script
 acacia-audio	Acacia.Engine	variant_field	MidiFileEventKind::SystemExclusive	starts_message		script
+acacia-behavior	Acacia.Engine	data_enum	AgentBrainError			script
+acacia-behavior	Acacia.Engine	data_enum	BehaviorTaskTypeError			script
+acacia-behavior	Acacia.Engine	data_enum	VmError			script
 acacia-behavior	Acacia.Engine	enum	AbortPolicy			script
 acacia-behavior	Acacia.Engine	enum	BehaviorClock			script
 acacia-behavior	Acacia.Engine	enum	BtNodeKind			script
 acacia-behavior	Acacia.Engine	enum	ExecutionPhase			script
 acacia-behavior	Acacia.Engine	enum	ExitCause			script
+acacia-behavior	Acacia.Engine	enum	FeedbackResult			script
 acacia-behavior	Acacia.Engine	enum	LayerStatus			script
+acacia-behavior	Acacia.Engine	enum	LeafKind			script
 acacia-behavior	Acacia.Engine	enum	ParallelPolicy			script
 acacia-behavior	Acacia.Engine	enum	PausePolicy			script
 acacia-behavior	Acacia.Engine	enum	RegionKind			script
 acacia-behavior	Acacia.Engine	enum	RootCompletion			script
+acacia-behavior	Acacia.Engine	method	AgentBrain	active_asset	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	clock	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	configure_clock	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	current_state	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	delta_time	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	dropped_feedback	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	ensure_initialized	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	force_state	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	force_state_in	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	graph	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	is_paused	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	leaf_execution	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	leaf_just_entered	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	on_feedback	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	on_graph_changed	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	on_state_changed	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	on_task_exit	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	pause	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	pause_policy	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	phase	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	post_feedback	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	previous_state	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	rejected_ticks	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	reset	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	resume	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	scratch	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	scratch_mut	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	set_graph	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	status	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	stop	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	tick	self|fallible	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	tick_interval	self	script
+acacia-behavior	Acacia.Engine	method	AgentBrain	tick_phase	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorContractError	asset	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorContractError	brain_type	self	script
 acacia-behavior	Acacia.Engine	method	BehaviorGraph	target_brain	self|fallible	script
+acacia-behavior	Acacia.Engine	method	BehaviorTask	enter	trait	script
+acacia-behavior	Acacia.Engine	method	BehaviorTask	exit	trait	script
+acacia-behavior	Acacia.Engine	method	BehaviorTask	feedback	trait	script
+acacia-behavior	Acacia.Engine	method	BehaviorTask	tick	trait	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskConfigReader	asset_ref	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskConfigReader	bool	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskConfigReader	enum_name	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskConfigReader	float	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskConfigReader	identifier	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskConfigReader	int	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskConfigReader	string	self|fallible	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskContext	blackboard	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskContext	blackboard_mut	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskContext	delta_time	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskContext	execution	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskContext	owner	self	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskField	asset_ref	assoc	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskField	bool	assoc	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskField	choice	assoc	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskField	float	assoc	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskField	identifier	assoc	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskField	int	assoc	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskField	string	assoc	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskRegistry	register	self|fallible	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskType	of	assoc|fallible	script
+acacia-behavior	Acacia.Engine	method	BehaviorTaskType	of_configured	assoc|fallible	script
+acacia-behavior	Acacia.Engine	method	Blackboard	clear	self	script
+acacia-behavior	Acacia.Engine	method	Blackboard	get	self|fallible	script
+acacia-behavior	Acacia.Engine	method	Blackboard	get_mut	self|fallible	script
+acacia-behavior	Acacia.Engine	method	Blackboard	get_or_default	self	script
+acacia-behavior	Acacia.Engine	method	Blackboard	has	self	script
+acacia-behavior	Acacia.Engine	method	Blackboard	is_empty	self	script
+acacia-behavior	Acacia.Engine	method	Blackboard	len	self	script
+acacia-behavior	Acacia.Engine	method	Blackboard	remove	self	script
+acacia-behavior	Acacia.Engine	method	Blackboard	set	self	script
+acacia-behavior	Acacia.Engine	method	BlackboardKey	name	self	script
+acacia-behavior	Acacia.Engine	method	BlackboardKey	new	assoc	script
+acacia-behavior	Acacia.Engine	method	ExecutionId	from_bits	assoc	script
+acacia-behavior	Acacia.Engine	method	ExecutionId	value	self	script
+acacia-behavior	Acacia.Engine	method	FeedbackEventArgs	execution	self	script
+acacia-behavior	Acacia.Engine	method	FeedbackEventArgs	kind	self	script
+acacia-behavior	Acacia.Engine	method	FeedbackEventArgs	value	self	script
+acacia-behavior	Acacia.Engine	method	FeedbackKind	new	assoc	script
+acacia-behavior	Acacia.Engine	method	FeedbackKind	value	self	script
+acacia-behavior	Acacia.Engine	method	GraphChangedEventArgs	new_asset	self	script
+acacia-behavior	Acacia.Engine	method	GraphChangedEventArgs	previous_asset	self|fallible	script
+acacia-behavior	Acacia.Engine	method	LeafProvider	bind_leaves	trait	script
+acacia-behavior	Acacia.Engine	method	LeafProvider	register_task_types	trait|fallible	script
+acacia-behavior	Acacia.Engine	method	LeafTable	action	self	script
+acacia-behavior	Acacia.Engine	method	LeafTable	condition	self	script
+acacia-behavior	Acacia.Engine	method	LeafTable	contains	self	script
+acacia-behavior	Acacia.Engine	method	LeafTable	contains_kind	self	script
+acacia-behavior	Acacia.Engine	method	LeafTable	task	self	script
+acacia-behavior	Acacia.Engine	method	StateChangedEventArgs	execution	self	script
+acacia-behavior	Acacia.Engine	method	StateChangedEventArgs	from_state	self|fallible	script
+acacia-behavior	Acacia.Engine	method	StateChangedEventArgs	region	self	script
+acacia-behavior	Acacia.Engine	method	StateChangedEventArgs	to_state	self	script
+acacia-behavior	Acacia.Engine	method	StateChangedEventArgs	transition_priority	self	script
+acacia-behavior	Acacia.Engine	method	StateChangedEventArgs	was_forced	self	script
+acacia-behavior	Acacia.Engine	method	TaskExitEventArgs	cause	self	script
+acacia-behavior	Acacia.Engine	method	TaskExitEventArgs	execution	self	script
+acacia-behavior	Acacia.Engine	method	TaskExitEventArgs	graph_revision	self	script
+acacia-behavior	Acacia.Engine	method	TaskExitEventArgs	status	self	script
+acacia-behavior	Acacia.Engine	method	TaskExitEventArgs	task	self	script
+acacia-behavior	Acacia.Engine	struct	AgentBrain			script
+acacia-behavior	Acacia.Engine	struct	BehaviorContractError			script
 acacia-behavior	Acacia.Engine	struct	BehaviorGraph			script
+acacia-behavior	Acacia.Engine	struct	BehaviorTaskConfigReader			script
+acacia-behavior	Acacia.Engine	struct	BehaviorTaskContext			script
+acacia-behavior	Acacia.Engine	struct	BehaviorTaskField			script
+acacia-behavior	Acacia.Engine	struct	BehaviorTaskRegistry			script
+acacia-behavior	Acacia.Engine	struct	BehaviorTaskType			script
+acacia-behavior	Acacia.Engine	struct	Blackboard			script
+acacia-behavior	Acacia.Engine	struct	BlackboardKey			script
+acacia-behavior	Acacia.Engine	struct	ExecutionId			script
+acacia-behavior	Acacia.Engine	struct	FeedbackEventArgs			script
+acacia-behavior	Acacia.Engine	struct	FeedbackKind			script
+acacia-behavior	Acacia.Engine	struct	GraphChangedEventArgs			script
+acacia-behavior	Acacia.Engine	struct	LeafTable			script
+acacia-behavior	Acacia.Engine	struct	StateChangedEventArgs			script
+acacia-behavior	Acacia.Engine	struct	TaskExitEventArgs			script
+acacia-behavior	Acacia.Engine	trait	BehaviorTask			script
+acacia-behavior	Acacia.Engine	trait	LeafProvider			script
 acacia-behavior	Acacia.Engine	variant	AbortPolicy	Both	unit	script
 acacia-behavior	Acacia.Engine	variant	AbortPolicy	LowerPriority	unit	script
 acacia-behavior	Acacia.Engine	variant	AbortPolicy	None	unit	script
 acacia-behavior	Acacia.Engine	variant	AbortPolicy	SelfOnly	unit	script
+acacia-behavior	Acacia.Engine	variant	AgentBrainError	Contract	data	script
+acacia-behavior	Acacia.Engine	variant	AgentBrainError	Dispatching	unit	script
+acacia-behavior	Acacia.Engine	variant	AgentBrainError	DuplicateLeaf	data	script
+acacia-behavior	Acacia.Engine	variant	AgentBrainError	GraphUnavailable	data	script
+acacia-behavior	Acacia.Engine	variant	AgentBrainError	NoGraph	unit	script
+acacia-behavior	Acacia.Engine	variant	AgentBrainError	TaskType	data	script
+acacia-behavior	Acacia.Engine	variant	AgentBrainError	Vm	data	script
 acacia-behavior	Acacia.Engine	variant	BehaviorClock	Fixed	unit	script
 acacia-behavior	Acacia.Engine	variant	BehaviorClock	Frame	unit	script
 acacia-behavior	Acacia.Engine	variant	BehaviorClock	Manual	unit	script
+acacia-behavior	Acacia.Engine	variant	BehaviorTaskTypeError	DuplicateField	data	script
+acacia-behavior	Acacia.Engine	variant	BehaviorTaskTypeError	DuplicateTaskType	data	script
+acacia-behavior	Acacia.Engine	variant	BehaviorTaskTypeError	InvalidId	data	script
 acacia-behavior	Acacia.Engine	variant	BtNodeKind	Condition	unit	script
 acacia-behavior	Acacia.Engine	variant	BtNodeKind	Cooldown	unit	script
 acacia-behavior	Acacia.Engine	variant	BtNodeKind	Guard	unit	script
@@ -1778,9 +1910,15 @@ acacia-behavior	Acacia.Engine	variant	ExitCause	OwnerLost	unit	script
 acacia-behavior	Acacia.Engine	variant	ExitCause	Preempted	unit	script
 acacia-behavior	Acacia.Engine	variant	ExitCause	Replaced	unit	script
 acacia-behavior	Acacia.Engine	variant	ExitCause	Reset	unit	script
+acacia-behavior	Acacia.Engine	variant	FeedbackResult	QueueFull	unit	script
+acacia-behavior	Acacia.Engine	variant	FeedbackResult	Queued	unit	script
+acacia-behavior	Acacia.Engine	variant	FeedbackResult	StaleExecution	unit	script
 acacia-behavior	Acacia.Engine	variant	LayerStatus	Failure	unit	script
 acacia-behavior	Acacia.Engine	variant	LayerStatus	Running	unit	script
 acacia-behavior	Acacia.Engine	variant	LayerStatus	Success	unit	script
+acacia-behavior	Acacia.Engine	variant	LeafKind	Action	unit	script
+acacia-behavior	Acacia.Engine	variant	LeafKind	Condition	unit	script
+acacia-behavior	Acacia.Engine	variant	LeafKind	Task	unit	script
 acacia-behavior	Acacia.Engine	variant	ParallelPolicy	RequireAll	unit	script
 acacia-behavior	Acacia.Engine	variant	ParallelPolicy	RequireOne	unit	script
 acacia-behavior	Acacia.Engine	variant	PausePolicy	CatchUp	unit	script
@@ -1789,6 +1927,36 @@ acacia-behavior	Acacia.Engine	variant	RegionKind	BehaviorTree	unit	script
 acacia-behavior	Acacia.Engine	variant	RegionKind	Fsm	unit	script
 acacia-behavior	Acacia.Engine	variant	RootCompletion	Finish	unit	script
 acacia-behavior	Acacia.Engine	variant	RootCompletion	Repeat	unit	script
+acacia-behavior	Acacia.Engine	variant	VmError	AlreadyStepped	data	script
+acacia-behavior	Acacia.Engine	variant	VmError	AmbiguousRegion	data	script
+acacia-behavior	Acacia.Engine	variant	VmError	Busy	unit	script
+acacia-behavior	Acacia.Engine	variant	VmError	InactiveRegion	data	script
+acacia-behavior	Acacia.Engine	variant	VmError	InvalidDeltaTime	unit	script
+acacia-behavior	Acacia.Engine	variant	VmError	InvalidStopCause	data	script
+acacia-behavior	Acacia.Engine	variant	VmError	InvalidTickRate	data	script
+acacia-behavior	Acacia.Engine	variant	VmError	NoOperation	unit	script
+acacia-behavior	Acacia.Engine	variant	VmError	NotACondition	data	script
+acacia-behavior	Acacia.Engine	variant	VmError	NotActive	unit	script
+acacia-behavior	Acacia.Engine	variant	VmError	NotWaitingForEvent	unit	script
+acacia-behavior	Acacia.Engine	variant	VmError	NotWaitingForLeaf	unit	script
+acacia-behavior	Acacia.Engine	variant	VmError	RegionNotFsm	data	script
+acacia-behavior	Acacia.Engine	variant	VmError	RuntimeInvariant	data	script
+acacia-behavior	Acacia.Engine	variant	VmError	UnknownRegion	data	script
+acacia-behavior	Acacia.Engine	variant	VmError	UnknownState	data	script
+acacia-behavior	Acacia.Engine	variant	VmError	WrongClock	data	script
+acacia-behavior	Acacia.Engine	variant	VmError	WrongLeafResultKind	unit	script
+acacia-behavior	Acacia.Engine	variant_field	AgentBrainError::GraphUnavailable	graph		script
+acacia-behavior	Acacia.Engine	variant_field	AgentBrainError::GraphUnavailable	reason		script
+acacia-behavior	Acacia.Engine	variant_field	BehaviorTaskTypeError::DuplicateField	field		script
+acacia-behavior	Acacia.Engine	variant_field	BehaviorTaskTypeError::DuplicateField	task		script
+acacia-behavior	Acacia.Engine	variant_field	VmError::AlreadyStepped	step		script
+acacia-behavior	Acacia.Engine	variant_field	VmError::InvalidTickRate	clock		script
+acacia-behavior	Acacia.Engine	variant_field	VmError::InvalidTickRate	tick_interval		script
+acacia-behavior	Acacia.Engine	variant_field	VmError::InvalidTickRate	tick_phase		script
+acacia-behavior	Acacia.Engine	variant_field	VmError::UnknownState	region		script
+acacia-behavior	Acacia.Engine	variant_field	VmError::UnknownState	state		script
+acacia-behavior	Acacia.Engine	variant_field	VmError::WrongClock	owner		script
+acacia-behavior	Acacia.Engine	variant_field	VmError::WrongClock	ticked_by		script
 acacia-binary	Acacia.Engine	data_enum	Value			script
 acacia-binary	Acacia.Engine	method	Value	as_array	self|fallible	script
 acacia-binary	Acacia.Engine	method	Value	as_array_mut	self|fallible	script

@@ -55,6 +55,13 @@ pub struct BehaviorGraph {
     pub(crate) source: Option<GraphSource>,
 }
 
+impl acacia_core::Resource for BehaviorGraph {}
+
+/// A compiled graph is the data asset the managed `BehaviorGraphAsset` loads.
+impl acacia_core::Asset for BehaviorGraph {
+    const TYPE_NAME: &'static str = "BehaviorGraphAsset";
+}
+
 impl BehaviorGraph {
     pub(crate) fn source(&self) -> Option<&GraphSource> {
         self.source.as_ref()
