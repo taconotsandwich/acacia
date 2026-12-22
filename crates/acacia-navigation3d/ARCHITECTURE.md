@@ -96,9 +96,8 @@ Package: `acacia-navigation3d`. Zone: runtime.
    base polygons it overlaps in XZ and height, and rebuilds adjacency.
 5. `find_path` on the world uses the tiled navmesh when one is registered
    for the agent type. `find_path_async` searches the single mesh and a
-   copy of its costs on a thread and answers through `PathHandle3D`.
-   `raycast` traces the single mesh and reports where the segment leaves
-   it.
+   copy of its costs on a thread and answers through `PathHandle3D`;
+   `raycast` traces the single mesh and reports where the segment leaves it.
 6. A failed bake in `bake_all_from_config` leaves the loaded navmesh in
    place. An empty agent type list in the config bakes every type the
    world knows.
@@ -117,9 +116,8 @@ Package: `acacia-navigation3d`. Zone: runtime.
   `acacia-ecs`, `acacia-app` and `acacia-node` with `dimension-3d`,
   `acacia-api-desc`, `acacia-binary`; `flume` and `tokio` for threads.
 - Dependents: `acacia-navigation3d-ffi`, `acacia-navigation3d-editor`,
-  `acacia-navigation-core-editor`, `acacia-rendering-editor`,
-  `acacia-tilemap`, `acacia-runtime`, `acacia`, `acacia-build`,
-  `acacia-editor-manifest`.
+  `acacia-navigation-core-editor`, `acacia-rendering-editor`, `acacia-tilemap`,
+  `acacia-runtime`, `acacia`, `acacia-build`, `acacia-editor-manifest`.
 
 ## Features
 

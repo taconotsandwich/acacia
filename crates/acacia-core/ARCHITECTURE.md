@@ -17,14 +17,11 @@ Package: `acacia-core`. Zone: runtime.
   `ShaderBackend` serves `acacia-build`, `acacia-shader-aot` and
   `acacia-editor-shaders`.
 - Owns deterministic primitives whose output is stored or compared across
-  machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`),
-  the `AssetId` derivations, `DependencyGraph` ordering and `SlotTable`
-  generations.
+  machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`), the
+  `AssetId` derivations, `DependencyGraph` ordering and `SlotTable` generations.
 - Owns the playback contract every animator shares (`playback`).
-- Owns `RingBuffer`, a bounded first-in, first-out buffer, and its
-  `OverflowPolicy`.
-- Re-exports the component registry types of `acacia-reflect`
-  (`ComponentRegistry`, `ComponentTypeId`, `ComponentInfo`, ...).
+- Owns `RingBuffer`, a bounded first-in, first-out buffer, and `OverflowPolicy`.
+- Re-exports the component registry types of `acacia-reflect` (`ComponentRegistry`, `ComponentTypeId`, `ComponentInfo`, ...).
 - Owns the setting model (`setting`): `SettingSchema` and `SettingField` (with `former_names`), `SettingValue`, `SettingBlock`, `SettingOverride` and `SettingError`, which zones and other override layers share.
 - Builds with and without `std` (default on). Holds no world, systems, plugins, I/O or logging.
 
@@ -75,19 +72,15 @@ Package: `acacia-core`. Zone: runtime.
 - `SlotTable<T>`: generations start at 1; a slot whose generation reaches
   `u32::MAX` is retired instead of wrapping.
 - `RingBuffer<T>`: index 0 is the oldest value; a push to a full buffer
-  drops the oldest under `OverflowPolicy::OverwriteOldest` and hands the
-  value back under `OverflowPolicy::Error`. The playback and behavior
-  histories, the input intent log and the trail points keep their values
-  in one. Scripts reach it as `acacia::collections::RingBuffer`, the twin
-  of C# `Collections.RingBuffer<T>`.
+  drops the oldest under `OverwriteOldest` and hands the value back under
+  `Error`. Scripts reach it as `acacia::collections::RingBuffer`.
 - `SaveTask<T>`: an async save operation's result, polled without
   blocking; dropping it detaches the operation. It is `Sync` for any
   `Send` output, so a script can hold one.
-- Save slots are named: `validate_slot_name` accepts 1 to
-  `MAX_SLOT_NAME_LEN` lowercase ASCII letters, digits, `-` and `_`. A
-  save carries the game's data version, the version of the type it holds,
-  and an optional `SaveThumbnail` of RGBA8 pixels, top row first, whose
-  size `SaveThumbnail::new` checks.
+- Save slots are named: `validate_slot_name` accepts 1 to `MAX_SLOT_NAME_LEN`
+  lowercase ASCII letters, digits, `-` and `_`. A save carries the game's
+  data version (its type's version) and an optional `SaveThumbnail` of RGBA8
+  pixels, top row first, whose size `SaveThumbnail::new` checks.
 
 ## Flow
 
@@ -115,14 +108,12 @@ can tell an inspector how it ended. Animators report their tables as
    from `set_fresh_id_seed` (zero by default) with a counter: v4-shaped,
    distinct within a run, and the same sequence for the same seed. With
    `std` they come from the operating system and the seed is ignored.
-3. The crate is `no_std` with `alloc` when `std` is off, and the lints
+3. The crate is `no_std` with `alloc` when `std` is off, kept so by the lints
    `clippy::std_instead_of_core`, `std_instead_of_alloc` and
-   `alloc_instead_of_core` keep it that way. Engine crates that build
-   without `std` take maps, locks, `Once` and panic catching from
-   `__private`. Without `std`, `catch_unwind` runs the closure directly:
-   bare targets abort on panic.
-4. The only `unsafe` code is the `lock_api` implementations in
-   `src/__private/raw_lock.rs`.
+   `alloc_instead_of_core`. Engine crates that build without `std` take maps,
+   locks, `Once` and panic catching from `__private`. Without `std`,
+   `catch_unwind` runs the closure directly: bare targets abort on panic.
+4. The only `unsafe` code is the `lock_api` implementations in `src/__private/raw_lock.rs`.
 5. Zero never names a live thing: generation 0 is never a live `Entity`
    (`Entity::PLACEHOLDER` has it) or `SlotTable` entry, `PlaybackHandle`
    0 is `INVALID` and `PlaybackOwner` 0 is `NONE`.
@@ -141,8 +132,7 @@ can tell an inspector how it ended. Animators report their tables as
 - Workspace: `acacia-reflect` only. External: `glam` (no-std with
   `libm`), `uuid`, `serde`, `thiserror`, `sha2`, `hashbrown`, `lock_api`,
   `spin` and `portable-atomic`; `parking_lot` with `std`.
-- Every other engine crate builds on this one, so it depends on none of
-  them.
+- Every other engine crate builds on this one, so it depends on none of them.
 - Most workspace crates depend on it directly, many with `default-features = false`; `acacia-boot`'s `std` feature turns `acacia-core/std` on.
 
 ## Testing
@@ -150,9 +140,8 @@ can tell an inspector how it ended. Animators report their tables as
 - Unit tests in `src/tests/`, with `proptest` for `asset_id` and
   `entity`. `tests/integration/main.rs` holds the fresh-id tests; the
   sequence and seed tests compile only without `std`.
-- `breadth.acacia-core` runs the default build;
-  `breadth.acacia-core.fresh-ids` runs the integration tests with
-  `--no-default-features`.
+- `breadth.acacia-core` runs the default build; `breadth.acacia-core.fresh-ids`
+  runs the integration tests with `--no-default-features`.
 - Named steps run single `playback` tests by name: `animation.playback.retained-results.core`, `animation.identity.stale-completion.passed-over`, `animation.identity.invalidated-handle.foreign`, and `animation.inspection.{playback,history}.*`; renaming breaks them.
 
 ## Entry points

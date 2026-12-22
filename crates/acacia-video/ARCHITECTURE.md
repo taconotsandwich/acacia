@@ -110,21 +110,18 @@ hardware backend declines falls through to rav1d.
   `acacia-ui-api`, `acacia-api-desc`, `acacia-window`; `audio` adds
   `acacia-audio`; `benchmarks` adds `acacia-node`.
 - Never FFmpeg: `just deps copyleft` (`quality.engine-copyleft`) bans
-  `ffmpeg-next` from what a game ships. No other `acacia-video-*` crate
-  (a cycle).
+  `ffmpeg-next` from what a game ships. No other `acacia-video-*` crate (a cycle).
 - Dependents: `acacia-runtime` (adds `VideoPlugin`, not with `server`),
-  `acacia` (re-exports it as `video`), the other `acacia-video-*` crates
-  and `acacia-dev-docs`.
+  `acacia` (as `video`), the other `acacia-video-*` crates, `acacia-dev-docs`.
 
 ## Features
 
-- `ui`, `audio` (default): the presenter; mixer routing, the audio clock,
-  and the `AudioBusId` and `AudioPriority` a surface's voice takes
-  (`VideoAudioSettings::bus` and `priority`, `VideoSurface::set_audio_bus`
-  and `set_audio_priority`). `acacia-runtime` and `acacia` take the
-  defaults; among the video crates only `acacia-video-import` and
-  `acacia-video-ffi` (`audio`) and `acacia-video-editor`'s `world-view`
-  (both) turn them on.
+- `ui`, `audio` (default): the presenter; mixer routing, the audio clock, and
+  the `AudioBusId` and `AudioPriority` a surface's voice takes
+  (`VideoAudioSettings::bus`/`priority`, `VideoSurface::set_audio_bus`/
+  `set_audio_priority`). `acacia-runtime` and `acacia` take the defaults;
+  among the video crates only `acacia-video-import` and `acacia-video-ffi`
+  (`audio`) and `acacia-video-editor`'s `world-view` (both) turn them on.
 - `authoring`: the data-only `authoring` module, for `acacia-video-editor`,
   `acacia-video-import`, `acacia-dev-docs` and `acacia-editor-integration`.
 - `benchmarks`, `counter-benchmarks`: `workloads` and the examples
