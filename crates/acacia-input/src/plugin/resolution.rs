@@ -1,4 +1,5 @@
 use super::*;
+use crate::mapping::ReadableActions;
 use crate::mapping::candidates::DeviceView;
 use crate::users::UserState;
 
@@ -73,6 +74,7 @@ pub(super) fn resolve_user_sample(
         devices,
         &state.scratch.active_maps,
         &state.provider_actions,
+        &mut state.held_buttons,
         raw,
         interner,
         &mut state.intent_log,
@@ -85,6 +87,20 @@ pub(super) fn resolve_user_sample(
         delta,
         transitions_only,
     );
+    if !transitions_only {
+        state.held_buttons.record(
+            &ReadableActions {
+                maps,
+                active_scheme: state.active_scheme.as_deref(),
+                active_maps: &state.scratch.active_maps,
+                provided: &state.provider_actions,
+                devices,
+                raw_state: raw,
+                interner,
+            },
+            delta,
+        );
+    }
 }
 
 pub(super) fn complete_user_frame(state: &mut UserState, maps: &ActionMapSet, time: f64, frame: u64) {

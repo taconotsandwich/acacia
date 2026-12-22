@@ -133,6 +133,11 @@ fn reactivating_a_map_starts_a_new_hold_window() {
     input.resolve_current_raw_state(0.5);
     input.primary_mut().context_stack.pop(menu.id).unwrap();
     input.resolve_current_raw_state(0.25);
+    assert!(button_phases(&input).is_empty(), "the hold began before the menu");
+    input.drive_keyboard_held::<&str>(&[]);
+    input.resolve_current_raw_state(0.25);
+    input.drive_keyboard_held(&["Space"]);
+    input.resolve_current_raw_state(0.25);
     assert_eq!(button_phases(&input), vec![Started]);
     input.resolve_current_raw_state(0.5);
     assert!(button_phases(&input).is_empty());

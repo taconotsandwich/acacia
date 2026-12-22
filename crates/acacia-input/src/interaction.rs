@@ -37,6 +37,17 @@ pub enum InteractionDescriptor {
 }
 
 impl InteractionDescriptor {
+    /// Whether `value` counts as a press, given whether the control was
+    /// pressed before.
+    pub(crate) fn is_pressed(&self, value: &InputValue, was_pressed: bool) -> bool {
+        match self {
+            InteractionDescriptor::Threshold { press, release } => {
+                crosses_threshold(value, *press, *release, was_pressed)
+            }
+            _ => value.as_bool(),
+        }
+    }
+
     pub fn create(&self) -> Box<dyn Interaction> {
         match self {
             InteractionDescriptor::Hold { duration } => Box::new(HoldInteraction::new(*duration)),
@@ -602,6 +613,11 @@ impl Interaction for PressInteraction {
 // Threshold
 // ---------------------------------------------------------------------------
 
+fn crosses_threshold(value: &InputValue, press: f32, release: f32, active: bool) -> bool {
+    let amount = value.as_f32().abs();
+    if active { amount > release } else { amount >= press }
+}
+
 #[derive(Debug)]
 pub struct ThresholdInteraction {
     press: f32,
@@ -621,12 +637,7 @@ impl ThresholdInteraction {
 
 impl Interaction for ThresholdInteraction {
     fn process(&mut self, value: InputValue, _is_actuated: bool, _time: f64, _dt: f64) -> Option<ActionPhase> {
-        let amount = value.as_f32().abs();
-        let next_active = if self.active {
-            amount > self.release
-        } else {
-            amount >= self.press
-        };
+        let next_active = crosses_threshold(&value, self.press, self.release, self.active);
 
         let phase = match (self.active, next_active) {
             (false, true) => ActionPhase::Started,
