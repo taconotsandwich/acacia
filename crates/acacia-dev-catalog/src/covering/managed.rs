@@ -3,7 +3,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt, io,
+    io,
     path::{Path, PathBuf},
 };
 
@@ -12,44 +12,26 @@ use roxmltree::{Document, Node};
 
 use crate::{covering::owner, package_steps::request, step_catalog::CatalogStep};
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ManagedProjectError {
-    Enumerate(GitSourceFilesError),
+    #[error("{0}")]
+    Enumerate(#[from] GitSourceFilesError),
+    #[error("two C# projects are named {name}")]
     DuplicateProject { name: String },
-    ReadProject { file: String, source: io::Error },
-    ParseProject { file: String, source: roxmltree::Error },
+    #[error("read {file}: {source}")]
+    ReadProject {
+        file: String,
+        #[source]
+        source: io::Error,
+    },
+    #[error("parse {file}: {source}")]
+    ParseProject {
+        file: String,
+        #[source]
+        source: roxmltree::Error,
+    },
+    #[error("{file} imports {import} from outside the root")]
     ImportOutsideRoot { file: String, import: String },
-}
-
-impl fmt::Display for ManagedProjectError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Enumerate(error) => error.fmt(f),
-            Self::DuplicateProject { name } => write!(f, "two C# projects are named {name}"),
-            Self::ReadProject { file, source } => write!(f, "read {file}: {source}"),
-            Self::ParseProject { file, source } => write!(f, "parse {file}: {source}"),
-            Self::ImportOutsideRoot { file, import } => {
-                write!(f, "{file} imports {import} from outside the root")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ManagedProjectError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Enumerate(error) => Some(error),
-            Self::ReadProject { source, .. } => Some(source),
-            Self::ParseProject { source, .. } => Some(source),
-            Self::DuplicateProject { .. } | Self::ImportOutsideRoot { .. } => None,
-        }
-    }
-}
-
-impl From<GitSourceFilesError> for ManagedProjectError {
-    fn from(error: GitSourceFilesError) -> Self {
-        Self::Enumerate(error)
-    }
 }
 
 /// A tracked `*.csproj` that no workspace member holds.

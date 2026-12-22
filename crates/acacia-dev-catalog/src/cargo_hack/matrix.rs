@@ -1,24 +1,10 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fmt,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum CargoHackMatrixError {
+    #[error("feature coverage has no platform classification for {package}")]
     UnclassifiedPackage { package: String },
 }
-
-impl fmt::Display for CargoHackMatrixError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnclassifiedPackage { package } => {
-                write!(f, "feature coverage has no platform classification for {package}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for CargoHackMatrixError {}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Target {

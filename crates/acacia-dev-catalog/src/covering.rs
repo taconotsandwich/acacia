@@ -6,7 +6,6 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt,
     path::{Path, PathBuf},
 };
 
@@ -21,85 +20,33 @@ use crate::{
 
 pub mod managed;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum CoveringError {
+    #[error("step `{step_id}`: read its cargo command: {source}")]
     StepCommand {
         step_id: String,
+        #[source]
         source: CargoSelectionError,
     },
-    StepManifestPathWithoutPackage {
-        step_id: String,
-    },
-    MemberOutsideRoot {
-        manifest: PathBuf,
-        root: PathBuf,
-    },
-    ParsePaths(serde_json::Error),
-    WorkspaceRoot(WorkspaceRootError),
-    WorkspaceMetadata(WorkspaceMetadataError),
-    Catalog(Box<StepCatalogError>),
-    ManagedProject(managed::ManagedProjectError),
-}
-
-impl fmt::Display for CoveringError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::StepCommand { step_id, source } => {
-                write!(f, "step `{step_id}`: read its cargo command: {source}")
-            }
-            Self::StepManifestPathWithoutPackage { step_id } => {
-                write!(
-                    f,
-                    "step `{step_id}`: read its cargo command: the rule reads `-p`, not `--manifest-path`"
-                )
-            }
-            Self::MemberOutsideRoot { manifest, root } => {
-                write!(f, "{} lies outside {}", manifest.display(), root.display())
-            }
-            Self::ParsePaths(error) => write!(f, "covering takes a JSON array of paths: {error}"),
-            Self::WorkspaceRoot(error) => error.fmt(f),
-            Self::WorkspaceMetadata(error) => error.fmt(f),
-            Self::Catalog(error) => error.fmt(f),
-            Self::ManagedProject(error) => error.fmt(f),
-        }
-    }
-}
-
-impl std::error::Error for CoveringError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::StepCommand { source, .. } => Some(source),
-            Self::ParsePaths(error) => Some(error),
-            Self::WorkspaceRoot(error) => Some(error),
-            Self::WorkspaceMetadata(error) => Some(error),
-            Self::Catalog(error) => Some(error.as_ref()),
-            Self::ManagedProject(error) => Some(error),
-            Self::StepManifestPathWithoutPackage { .. } | Self::MemberOutsideRoot { .. } => None,
-        }
-    }
-}
-
-impl From<WorkspaceRootError> for CoveringError {
-    fn from(error: WorkspaceRootError) -> Self {
-        Self::WorkspaceRoot(error)
-    }
-}
-
-impl From<WorkspaceMetadataError> for CoveringError {
-    fn from(error: WorkspaceMetadataError) -> Self {
-        Self::WorkspaceMetadata(error)
-    }
+    #[error("step `{step_id}`: read its cargo command: the rule reads `-p`, not `--manifest-path`")]
+    StepManifestPathWithoutPackage { step_id: String },
+    #[error("{} lies outside {}", manifest.display(), root.display())]
+    MemberOutsideRoot { manifest: PathBuf, root: PathBuf },
+    #[error("covering takes a JSON array of paths: {0}")]
+    ParsePaths(#[source] serde_json::Error),
+    #[error("{0}")]
+    WorkspaceRoot(#[from] WorkspaceRootError),
+    #[error("{0}")]
+    WorkspaceMetadata(#[from] WorkspaceMetadataError),
+    #[error("{0}")]
+    Catalog(#[source] Box<StepCatalogError>),
+    #[error("{0}")]
+    ManagedProject(#[from] managed::ManagedProjectError),
 }
 
 impl From<StepCatalogError> for CoveringError {
     fn from(error: StepCatalogError) -> Self {
         Self::Catalog(Box::new(error))
-    }
-}
-
-impl From<managed::ManagedProjectError> for CoveringError {
-    fn from(error: managed::ManagedProjectError) -> Self {
-        Self::ManagedProject(error)
     }
 }
 
