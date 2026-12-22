@@ -7,31 +7,14 @@ use acacia_script_host::{
 };
 
 /// Error returned when initializing [`NativeScriptReplication`].
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum NativeScriptReplicationError {
-    Metadata(ScriptFieldReplicationError),
-    LayoutLookup(FieldMapLookupError),
+    #[error("{0}")]
+    Metadata(#[source] ScriptFieldReplicationError),
+    #[error("{0}")]
+    LayoutLookup(#[source] FieldMapLookupError),
+    #[error("native script {script} has no registered column")]
     MissingColumn { script: String },
-}
-
-impl std::fmt::Display for NativeScriptReplicationError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Metadata(source) => write!(f, "{source}"),
-            Self::LayoutLookup(source) => write!(f, "{source}"),
-            Self::MissingColumn { script } => write!(f, "native script {script} has no registered column"),
-        }
-    }
-}
-
-impl std::error::Error for NativeScriptReplicationError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Metadata(source) => Some(source),
-            Self::LayoutLookup(source) => Some(source),
-            Self::MissingColumn { .. } => None,
-        }
-    }
 }
 
 pub struct NativeScriptReplication {
