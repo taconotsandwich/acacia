@@ -320,6 +320,12 @@ fn a_lighting_bake_run_ends_with_the_bake_and_reports_its_phases_as_job_events()
             && phases.iter().any(|message| message == "Publishing: 9/10"),
         "{phases:?}"
     );
+    assert!(
+        phases
+            .iter()
+            .all(|message| message != "Published 1 baked lighting sources."),
+        "the end of the bake is no progress: {phases:?}"
+    );
     bakes.owner.stop().unwrap();
 }
 

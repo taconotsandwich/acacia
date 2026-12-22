@@ -65,6 +65,21 @@ pub enum EditorClientError {
     },
 }
 
+impl EditorClientError {
+    /// Whether the process behind the socket was gone, or went, before it
+    /// answered. An edit it may have taken is an uncertain mutation instead.
+    pub fn is_lost_connection(&self) -> bool {
+        matches!(
+            self,
+            Self::Connect { .. }
+                | Self::Write(_)
+                | Self::Read(_)
+                | Self::NoRequestBytesAccepted
+                | Self::ConnectionClosed
+        )
+    }
+}
+
 impl fmt::Display for EditorClientError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -116,9 +131,9 @@ impl fmt::Display for EditorClientError {
             Self::MissingTargetSelector => write!(f, "Select an editor with --project or --socket"),
             Self::NoOpenEditor { project } => write!(
                 f,
-                "No editor has project '{}' open. Open it in the editor, or start a session with \
-                 acacia editor headless --project <path> run session.start",
-                project.display()
+                "No editor has project '{}' open. Open it in the editor, or start one with {}",
+                project.display(),
+                acacia_editor_protocol::routes::api::LAUNCHER_EDITOR_START
             ),
             Self::EditorNotAnswering { project, editor } => write!(
                 f,

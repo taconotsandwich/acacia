@@ -1,5 +1,6 @@
 use super::*;
 use acacia_editor::{session::EditorSession, state::EditorState};
+use acacia_editor_protocol::EditorHostValue;
 use acacia_editor_rs::{
     EditorContext, LinkedEditorSession, LinkedEditors,
     routes::{RouteError, route},

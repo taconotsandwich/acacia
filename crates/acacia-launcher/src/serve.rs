@@ -14,20 +14,18 @@ use std::task::Waker;
 use std::time::Instant;
 
 use acacia_editor_protocol::agentic::{
-    ListArguments, ObserveArguments, RunArguments, list_tools, not_for_agents, read_only_refusal,
-    request as agentic_request, route_descriptor,
+    Access, ListArguments, ObserveArguments, RunArguments, check_arguments, decode_arguments, list_tools, response,
+    route_descriptor,
 };
 use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, duration_ms, new_session_id};
 use acacia_editor_protocol::routes::{
     AgenticRoute, LauncherRoute, Route, RouteKind, RouteSpec, agentic_route, api, route_spec, route_specs,
-    validate_argument_types,
 };
+use acacia_editor_protocol::startup::unix_now_ms;
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, decode_request,
-    encode_response_or_fallback, session_error_json,
+    EditorHostRequest, EditorHostResponse, decode_request, encode_response_or_fallback, session_error_json,
 };
 use acacia_scripting_tools::RouteError;
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::routes;
@@ -115,9 +113,9 @@ impl SocketRoutes {
             Err(error) => return session_error_json(&format!("Invalid launcher request JSON: {error}")),
         };
         let answer = match agentic_route(&request.api) {
-            Some(AgenticRoute::List) => decode(&request).and_then(|args| self.list(args)),
-            Some(AgenticRoute::Run) => decode(&request).and_then(|args| self.run(args, stop)),
-            Some(AgenticRoute::Observe) => decode(&request).and_then(|args| self.observe(args)),
+            Some(AgenticRoute::List) => decode_arguments(&request).and_then(|args| self.list(args)),
+            Some(AgenticRoute::Run) => decode_arguments(&request).and_then(|args| self.run(args, stop)),
+            Some(AgenticRoute::Observe) => decode_arguments(&request).and_then(|args| self.observe(args)),
             _ => {
                 return session_error_json(&format!(
                     "'{}' is not accepted on the launcher socket, which answers {}, {} and {}; \
@@ -149,22 +147,16 @@ impl SocketRoutes {
                 "The launcher runs one operation at a time: no batch, atomic or expectRevision",
             ));
         }
-        let (read_only, caller) = (args.read_only, args.caller);
+        let access = Access::of(&args);
         let Some(call) = args.calls()?.pop() else {
             return Err(RouteError::new("invalid_arguments", "Supply operation with args"));
         };
         let (spec, route) = launcher_spec(&call.operation)?;
-        if !caller.reaches(&route_descriptor(spec)) {
-            return Err(not_for_agents(&call.operation));
+        if let Some(refusal) = access.refusal(&route_descriptor(spec)) {
+            return Err(refusal);
         }
-        if read_only && spec.kind != RouteKind::Query {
-            return Err(read_only_refusal(&call.operation));
-        }
-        let request = agentic_request(&call.operation, call.args)
-            .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;
-        validate_argument_types(spec, &request.arguments)
-            .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;
-        let queued_at_ms = unix_time_ms();
+        let request = check_arguments(spec, &call.args)?;
+        let queued_at_ms = unix_now_ms();
         let started = Instant::now();
         let response = self.execute(spec, route, &request, stop);
         let (status, message, result) = match response.error {
@@ -281,30 +273,6 @@ fn missing_tool(operation: &str) -> RouteError {
             ),
         ),
         None => RouteError::new("missing_tool", format!("No operation '{operation}' is loaded")),
-    }
-}
-
-fn unix_time_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
-}
-
-fn decode<T: DeserializeOwned>(request: &EditorHostRequest) -> Result<T, RouteError> {
-    serde_json::to_value(&request.arguments)
-        .and_then(serde_json::from_value)
-        .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))
-}
-
-fn response(answer: Result<Value, RouteError>) -> EditorHostResponse {
-    match answer {
-        Ok(value) => EditorHostResponse::success(Some(EditorHostValue::from_json(value))),
-        Err(error) => {
-            let mut response = EditorHostResponse::error(EditorHostErrorKind::State, error.to_string());
-            response.value = Some(EditorHostValue::from_json(json!({"error": error})));
-            response
-        }
     }
 }
 

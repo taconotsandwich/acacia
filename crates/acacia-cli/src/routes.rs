@@ -1,7 +1,9 @@
-//! The Project routes this process serves. A route runs here in the foreground,
-//! and leaves the record of its job in the project it acts on, where an editor
-//! or an agent reads it as it reads any other job. In a worker of an editor that
-//! holds the project, the record is the one the editor made for the work.
+//! The Project and Launcher routes this process serves. A command runs a route in
+//! the foreground, here or where the [`router`] sends it. A Project route that
+//! runs here leaves the record of its job in the project it acts on, where an
+//! editor or an agent reads it as it reads any other job. In a worker of an
+//! editor that holds the project, the record is the one the editor made for the
+//! work.
 
 use std::{
     io::{self, BufRead, Read},
@@ -14,11 +16,13 @@ use std::{
 };
 
 use acacia_editor_protocol::{
-    agentic::{self, DEFAULT_RUN_MAX_BYTES},
+    EditorHostRequest,
+    agentic::{self, DEFAULT_RUN_MAX_BYTES, MAX_RUN_MAX_BYTES, RunArguments},
     jobs::{Job, JobId, JobStatus, JobStore, duration_ms, new_session_id, output},
-    routes::{api, route_spec, validate_argument_types},
+    routes::{LauncherRoute, Route, RouteSpec, api, route_spec, validate_argument_types},
     startup::unix_now_ms,
 };
+use acacia_launcher::store::LauncherStore;
 use serde_json::{Value, json};
 
 #[cfg(feature = "lighting")]
@@ -33,14 +37,14 @@ use crate::project_test;
 use crate::run;
 #[cfg(feature = "editor")]
 use crate::scripts;
-use crate::{check, doctor, engine_packages, error::CliError, pkg};
+use crate::{check, doctor, engine_packages, error::CliError, pkg, router};
 
 struct HostedRoute {
     api: &'static str,
     run: fn(&RouteCall) -> Result<RouteReport, CliError>,
 }
 
-/// Every route this process serves, one entry each.
+/// Every Project route this process serves, one entry each.
 static ROUTES: &[HostedRoute] = &[
     HostedRoute {
         api: api::PROJECT_CHECK,
@@ -137,6 +141,15 @@ static ROUTES: &[HostedRoute] = &[
     },
 ];
 
+/// Load the route registry, with the authoring routes of the engine packages when
+/// the editor is in this build. Nothing finds a route before that.
+pub(crate) fn load_registry() {
+    #[cfg(feature = "editor")]
+    acacia_editor_cli::initialize_editor_registry();
+    #[cfg(not(feature = "editor"))]
+    acacia_editor_protocol::ensure_editor_registry_with(|_| {});
+}
+
 /// One call of a route, its arguments of the types the route's spec declares.
 pub struct RouteCall<'a> {
     /// The project the route acts on, when it is called on one.
@@ -180,9 +193,29 @@ pub struct RouteReply {
     pub job_id: Option<JobId>,
     pub value: Option<Value>,
     pub error: Option<CliError>,
+    /// Another process ran the route, so nothing it printed as it went was seen here.
+    pub elsewhere: bool,
 }
 
 impl RouteReply {
+    /// How a call ended whose `job` another process ran.
+    fn of_job_elsewhere(job: Job) -> Self {
+        let mut result = job.result.unwrap_or_default();
+        let error = match job.status {
+            JobStatus::Succeeded => None,
+            JobStatus::Cancelled => Some(CliError::Cancelled),
+            _ => Some(CliError::RouteFailed {
+                message: result["error"]["message"].as_str().unwrap_or(&job.message).to_owned(),
+            }),
+        };
+        Self {
+            job_id: Some(job.job_id),
+            value: result.get_mut("value").map(Value::take),
+            error,
+            elsewhere: true,
+        }
+    }
+
     /// End a command with this reply: `print` its value, then fail as it failed.
     pub fn finish(self, print: impl FnOnce(Value) -> Result<(), CliError>) -> Result<(), CliError> {
         if let Some(value) = self.value {
@@ -201,28 +234,66 @@ pub fn work_for(job: JobId) {
     WORKER_JOB.get_or_init(|| job);
 }
 
-/// Run a route as this process's own work, which Ctrl-C cancels.
+/// Run a route to its end where it belongs. Ctrl-C cancels it there.
 pub fn run_in_foreground(api: &str, project: Option<&Path>, arguments: Value) -> Result<RouteReply, CliError> {
-    run(api, project, arguments, interruption()?, WORKER_JOB.get())
+    run_in_foreground_with(api, project, arguments.clone(), arguments)
 }
 
-/// Run a route for the process that holds the other end of standard input. The
-/// first line there is the route's arguments, and the end of it cancels the
+/// [`run_in_foreground`] of a call with arguments that mean something in this
+/// process only, such as a path from its working directory. A process elsewhere
+/// is sent `elsewhere` in place of `arguments`.
+pub fn run_in_foreground_with(
+    api: &str,
+    project: Option<&Path>,
+    arguments: Value,
+    elsewhere: Value,
+) -> Result<RouteReply, CliError> {
+    let cancellation = interruption()?;
+    let worker_job = WORKER_JOB.get();
+    if worker_job.is_none() {
+        let call = RunArguments {
+            operation: Some(api.to_owned()),
+            args: Some(elsewhere),
+            max_bytes: Some(MAX_RUN_MAX_BYTES),
+            ..Default::default()
+        };
+        if let Some(job) = router::run_elsewhere(project, &call, &cancellation)? {
+            return Ok(RouteReply::of_job_elsewhere(job));
+        }
+    }
+    run(api, project, arguments, cancellation, worker_job)
+}
+
+/// `path`, typed for the working directory of this process, for a worker of the
+/// editor that has `project` open: it works in the project folder.
+pub(crate) fn path_for_worker(project: &Path, path: &Path) -> std::io::Result<PathBuf> {
+    if std::env::current_dir()?.canonicalize()? == project.canonicalize()? {
+        Ok(path.to_owned())
+    } else {
+        std::path::absolute(path)
+    }
+}
+
+/// Run a route here for the process that holds the other end of standard input.
+/// The first line there is the route's arguments, and the end of it cancels the
 /// work, so the work never outlives that process.
 pub fn run_for_parent(api: &str, project: &Path) -> Result<(), CliError> {
     let mut arguments = String::new();
     io::stdin().lock().read_line(&mut arguments)?;
     let arguments = serde_json::from_str(&arguments)?;
-    cancel_at_end_of(io::stdin(), interruption()?)?;
-    run_in_foreground(api, Some(project), arguments)?.finish(|_| Ok(()))
+    cancel_with_parent()?;
+    run(api, Some(project), arguments, interruption()?, WORKER_JOB.get())?.finish(|_| Ok(()))
+}
+
+/// Cancel the work of this process, as Ctrl-C does, once the process that holds
+/// the other end of standard input closes it or dies.
+pub fn cancel_with_parent() -> Result<(), CliError> {
+    cancel_at_end_of(io::stdin(), interruption()?)
 }
 
 /// Set `cancelled` once `input` ends, which its writer holds open for as long as
 /// it wants the work of this process.
-pub(crate) fn cancel_at_end_of(
-    mut input: impl Read + Send + 'static,
-    cancelled: Arc<AtomicBool>,
-) -> Result<(), CliError> {
+fn cancel_at_end_of(mut input: impl Read + Send + 'static, cancelled: Arc<AtomicBool>) -> Result<(), CliError> {
     // The writer may outlive the work, so nothing joins this thread.
     std::thread::Builder::new()
         .name("acacia-parent-lifetime".into())
@@ -254,9 +325,9 @@ pub(crate) fn interruption() -> Result<Arc<AtomicBool>, CliError> {
     Ok(Arc::clone(interrupted.insert(flag)))
 }
 
-/// Run a route until it ends, or until it heeds `cancellation`, as the work of
-/// `worker_job` or as a job of its own. A call the route's spec refuses fails
-/// here and leaves no job.
+/// Run a route in this process until it ends, or until it heeds `cancellation`,
+/// as the work of `worker_job` or as a job of its own. A call the route's spec
+/// refuses fails here and leaves no job.
 pub fn run(
     api: &str,
     project: Option<&Path>,
@@ -264,23 +335,24 @@ pub fn run(
     cancellation: Arc<AtomicBool>,
     worker_job: Option<&JobId>,
 ) -> Result<RouteReply, CliError> {
-    acacia_editor_protocol::ensure_editor_registry_with(|_| {});
-    let (Some(route), Some(spec)) = (ROUTES.iter().find(|route| route.api == api), route_spec(api)) else {
+    load_registry();
+    let (Some(spec), Some(work)) = (route_spec(api), Work::of(api)) else {
         return Err(CliError::RouteNotServed { api: api.into() });
     };
-    validate_argument_types(spec, &agentic::request(api, arguments.clone())?.arguments)?;
+    let request = agentic::request(api, arguments.clone())?;
+    validate_argument_types(spec, &request.arguments)?;
 
-    let record = match (worker_job, project) {
-        (Some(job), project) => Some(JobRecord::of_worker(project.ok_or(CliError::ProjectRequired)?, job)?),
-        (None, Some(project)) => JobRecord::start(project, api),
-        (None, None) => None,
+    let record = match (worker_job, &work, project) {
+        (Some(job), _, project) => Some(JobRecord::of_worker(project.ok_or(CliError::ProjectRequired)?, job)?),
+        (None, Work::Project(_), Some(project)) => JobRecord::start(project, api),
+        (None, ..) => None,
     };
     let call = RouteCall {
         project,
         arguments,
         cancellation,
     };
-    let outcome = (route.run)(&call);
+    let outcome = work.run(&request, &call);
     let cancelled = call.is_cancelled();
     let (status, result) = match &outcome {
         Ok(RouteReport { value, failure: None }) => (JobStatus::Succeeded, json!({"value":value})),
@@ -320,7 +392,42 @@ pub fn run(
         Err(_) if cancelled => (None, Some(CliError::Cancelled)),
         Err(error) => (None, Some(error)),
     };
-    Ok(RouteReply { job_id, value, error })
+    Ok(RouteReply {
+        job_id,
+        value,
+        error,
+        elsewhere: false,
+    })
+}
+
+/// What this process does for a route.
+enum Work {
+    Project(&'static HostedRoute),
+    Launcher(LauncherRoute),
+}
+
+impl Work {
+    fn of(api: &str) -> Option<Self> {
+        match route_spec(api).map(|spec: &RouteSpec| spec.route) {
+            Some(Route::Launcher(route)) => Some(Self::Launcher(route)),
+            _ => ROUTES.iter().find(|route| route.api == api).map(Self::Project),
+        }
+    }
+
+    fn run(&self, request: &EditorHostRequest, call: &RouteCall) -> Result<RouteReport, CliError> {
+        let route = match self {
+            Self::Project(route) => return (route.run)(call),
+            Self::Launcher(route) => *route,
+        };
+        let response =
+            acacia_launcher::routes::dispatch(&LauncherStore::discover()?, route, request, &call.cancellation);
+        Ok(RouteReport {
+            value: serde_json::to_value(response.value)?,
+            failure: response
+                .error
+                .map(|error| CliError::RouteFailed { message: error.message }),
+        })
+    }
 }
 
 /// The record of the one job of this call. Losing it costs a later reader the

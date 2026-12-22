@@ -2,7 +2,11 @@
 //! its project loads.
 
 use super::*;
-use acacia_editor_protocol::routes::{BuiltinRoute, Route, RouteSpec};
+use acacia_editor_protocol::{
+    EditorHostValue,
+    routes::{BuiltinRoute, Route, RouteSpec},
+    startup::unix_now_ms,
+};
 
 /// The built-in tool named `api`, when any thread can answer it.
 fn off_thread_route(api: &str) -> Option<(&'static RouteSpec, BuiltinRoute)> {
@@ -49,9 +53,9 @@ impl Question {
         request: &EditorHostRequest,
     ) -> Result<Value, RouteError> {
         match self {
-            Self::Observe => board.observe(decode(request)?, open_project(snapshot).as_deref()),
+            Self::Observe => board.observe(decode_arguments(request)?, open_project(snapshot).as_deref()),
             Self::Run(spec, route) => {
-                let args: RunArguments = decode(request)?;
+                let args: RunArguments = decode_arguments(request)?;
                 if let Some(refusal) = Access::of(&args).refusal(&route_descriptor(spec)) {
                     return Err(refusal);
                 }
@@ -66,7 +70,7 @@ impl Question {
                 })
             }
             Self::Route(spec, route) => {
-                let args = decode(request)?;
+                let args: Value = decode_arguments(request)?;
                 check_arguments(spec, &args)?;
                 answer(board, snapshot, route, args)
             }
@@ -109,10 +113,7 @@ pub(super) fn open_project(snapshot: &EditorPanelSnapshot) -> Option<PathBuf> {
 
 /// The answer of a tool that belongs to no run: nothing to wait for or observe.
 fn already_over(id: &str, value: Value) -> Value {
-    let now_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64;
+    let now_ms = unix_now_ms();
     json!(Job {
         job_id: JobId::from_text(id),
         label: id.to_owned(),

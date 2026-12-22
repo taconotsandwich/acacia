@@ -187,7 +187,8 @@ How they connect:
   each generation.
 - On Unix the editor serves a control socket (`control` in
   `acacia-editor-protocol`): one NDJSON request, one NDJSON response.
-  `acacia-editor-client` speaks it for `acacia editor` and the MCP server.
+  `acacia-editor-client` speaks it for the CLI and the MCP server. A CLI
+  verb whose project an editor has open runs its route there.
 
 `acacia build` compiles a game's player as a generated host crate that
 depends on `acacia-runtime` and links the project's native Rust plugins:

@@ -644,7 +644,9 @@ fn follow_job(
             error: RouteError::new("cancelled", "The project closed before this job finished"),
         });
     };
-    if run.show_followed(&job) {
+    let moved = run.show_followed(&job);
+    // The end of the run tells how the job ended.
+    if moved && matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running) {
         services.agentic_board.events().push(
             "job.progress",
             json!({"jobId":run.id,"progressPercent":run.progress_percent,"message":run.message}),

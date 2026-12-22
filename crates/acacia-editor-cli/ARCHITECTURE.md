@@ -16,7 +16,8 @@ Package: `acacia-editor`. Zone: tooling.
 - Runs the internal `replay` verb against one editor session on its own
   thread (`InternalEditorAction`).
 - Links the route-serving package editor crates per engine package, so
-  their routes reach the editor registry.
+  their routes reach the editor registry, which
+  `initialize_editor_registry` loads for this process.
 - Writes `dotnet/Acacia/Editor/RouteIds.g.cs` from the registered
   routes, or checks it for drift (`acacia-editor-routes`). A route of an
   engine package sits in an `#if` block of that package's define.

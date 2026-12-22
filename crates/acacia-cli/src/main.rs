@@ -41,6 +41,10 @@ struct Cli {
     #[arg(long, global = true, hide = true, value_name = "JOB")]
     worker_job: Option<String>,
 
+    /// Cancel the command, as Ctrl-C does, once standard input ends.
+    #[arg(long, global = true, hide = true)]
+    cancel_on_stdin_close: bool,
+
     #[command(subcommand)]
     command: Commands,
 }
@@ -520,7 +524,12 @@ fn main() -> std::process::ExitCode {
     if let Some(job) = cli.worker_job {
         routes::work_for(JobId::from_text(job));
     }
-    match run_cli(cli.command) {
+    let cancelled_by_parent = if cli.cancel_on_stdin_close {
+        routes::cancel_with_parent()
+    } else {
+        Ok(())
+    };
+    match cancelled_by_parent.and_then(|()| run_cli(cli.command)) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error}");

@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::LazyLock;
 
+mod answer;
 mod catalog;
+pub use answer::{Access, check_arguments, decode_arguments, refusal_of, response};
 pub use catalog::route_descriptor;
 
 pub const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;

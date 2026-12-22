@@ -3,39 +3,22 @@ use crate::{
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
     agentic::*,
     jobs::{Job, JobId, JobStatus, JobStore},
     routes,
 };
 use acacia_scripting_tools::{AgenticProvider, RouteDescriptor, RouteError, RouteRequest, RouteScope};
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
-mod access;
 mod board;
 mod builtin;
 mod events;
 pub(crate) mod jobs;
-use access::Access;
 pub(crate) use board::Board;
 use builtin::{Question, open_project};
 pub(crate) use events::Events;
-
-fn decode<T: DeserializeOwned>(request: &EditorHostRequest) -> Result<T, RouteError> {
-    serde_json::to_value(&request.arguments)
-        .and_then(serde_json::from_value)
-        .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))
-}
-
-/// Refuses `args` that are not of the types `spec` declares.
-fn check_arguments(spec: &routes::RouteSpec, args: &Value) -> Result<(), RouteError> {
-    let request =
-        request(spec.api, args.clone()).map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;
-    routes::validate_argument_types(spec, &request.arguments)
-        .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))
-}
 
 /// The requests any thread can answer from the board, however busy the session
 /// thread is. Nothing else is answered here.
@@ -60,7 +43,7 @@ pub(crate) fn dispatch_builtin(
     route: routes::BuiltinRoute,
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
-    response(decode(request).and_then(|args| builtin::answer_on_thread(services, route, args)))
+    response(decode_arguments(request).and_then(|args| builtin::answer_on_thread(services, route, args)))
 }
 
 pub(crate) fn dispatch(
@@ -74,31 +57,10 @@ pub(crate) fn dispatch(
         return Some(response);
     }
     Some(response(match route {
-        routes::AgenticRoute::List => decode(request).and_then(|args| list(services, args)),
-        routes::AgenticRoute::Run => decode(request).and_then(|args| jobs::submit(services, args)),
+        routes::AgenticRoute::List => decode_arguments(request).and_then(|args| list(services, args)),
+        routes::AgenticRoute::Run => decode_arguments(request).and_then(|args| jobs::submit(services, args)),
         routes::AgenticRoute::Observe => return None,
     }))
-}
-
-fn response(result: Result<Value, RouteError>) -> EditorHostResponse {
-    match result {
-        Ok(value) => {
-            let failed = value["failed"] == true;
-            let mut response = EditorHostResponse::success(Some(EditorHostValue::from_json(value)));
-            if failed {
-                response.error = Some(acacia_editor_protocol::EditorHostError {
-                    kind: EditorHostErrorKind::State,
-                    message: "Operation failed; see result for details".into(),
-                });
-            }
-            response
-        }
-        Err(error) => {
-            let mut response = EditorHostResponse::error(EditorHostErrorKind::State, error.to_string());
-            response.value = Some(EditorHostValue::from_json(json!({"error":error})));
-            response
-        }
-    }
 }
 
 /// C# tools, reached through the managed startup session.

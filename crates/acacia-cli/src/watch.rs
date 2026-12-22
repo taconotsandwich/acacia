@@ -1,17 +1,14 @@
 //! `--watch`: run a command again whenever what it reads changes.
 //!
-//! The command runs as a child of this process, exactly as typed but for the flag,
-//! so a watched run is the same pipeline as any other. A command still running
-//! when its inputs change, such as a launched game, is stopped first.
+//! The command runs as a child of this process, as typed but for the flag, so a
+//! watched run is the same pipeline as any other. A command still running when its
+//! inputs change, such as a launched game, is cancelled first, wherever it runs.
 
 use std::{
     path::{Path, PathBuf},
-    process::{Command, Stdio},
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::Duration,
+    process::{Child, Command, Stdio},
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
 };
 
 use acacia_fs::watch::{
@@ -20,13 +17,17 @@ use acacia_fs::watch::{
 };
 use acacia_process_supervisor::{ProcessContainment, child_has_exited};
 
-use crate::error::CliError;
+use crate::{error::CliError, routes};
 
 /// How long files must hold still before they count as changed, so that a save
 /// touching many files runs the command once.
 const QUIET: Duration = Duration::from_millis(300);
 
 const POLL: Duration = Duration::from_millis(50);
+
+/// How long a cancelled command gets to end before it is killed. It gives a child
+/// of its own five seconds.
+const CANCEL_GRACE: Duration = Duration::from_secs(10);
 
 /// What a command reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -106,22 +107,27 @@ pub fn rerun_on_change(inputs: &[Input]) -> Result<(), CliError> {
         .skip(1)
         .filter(|argument| argument != "--watch")
         .collect();
-    let stop = Arc::new(AtomicBool::new(false));
-    let handler = stop.clone();
-    ctrlc::set_handler(move || handler.store(true, Ordering::SeqCst))
-        .map_err(|source| CliError::InterruptHandler { source })?;
+    let stop = routes::interruption()?;
     run_until_stopped(
         || {
             let mut command = Command::new(&program);
-            command.args(&arguments);
+            command.arg("--cancel-on-stdin-close").args(&arguments);
             command
         },
         inputs,
         &stop,
+        CANCEL_GRACE,
     )
 }
 
-fn run_until_stopped(command: impl Fn() -> Command, inputs: &[Input], stop: &AtomicBool) -> Result<(), CliError> {
+/// Run `command`, which is to stop within `grace` of the end of its standard
+/// input, until `stop` is set, again each time an input changes.
+fn run_until_stopped(
+    command: impl Fn() -> Command,
+    inputs: &[Input],
+    stop: &AtomicBool,
+    grace: Duration,
+) -> Result<(), CliError> {
     let inputs = inputs
         .iter()
         .map(Input::canonicalized)
@@ -132,11 +138,11 @@ fn run_until_stopped(command: impl Fn() -> Command, inputs: &[Input], stop: &Ato
         watcher.watch(path, mode).map_err(watch_error)?;
     }
     loop {
-        // In a group of its own, so stopping it stops whatever it launched. It
-        // has no terminal to read from there.
+        // In a group of its own, so stopping it stops whatever it launched. The
+        // pipe also ends when this process dies.
         let mut command = command();
         acacia_process_supervisor::propagate_trace_env(&mut command);
-        let (mut child, containment) = ProcessContainment::spawn(command.stdin(Stdio::null()))?;
+        let (mut child, containment) = ProcessContainment::spawn(command.stdin(Stdio::piped()))?;
         let mut running = true;
         let changed = loop {
             if stop.load(Ordering::SeqCst) {
@@ -151,6 +157,10 @@ fn run_until_stopped(command: impl Fn() -> Command, inputs: &[Input], stop: &Ato
             }
             std::thread::sleep(POLL);
         };
+        drop(child.stdin.take());
+        if running {
+            wait_for_exit(&mut child, grace)?;
+        }
         if !containment.is_empty()? {
             containment.terminate()?;
         }
@@ -162,6 +172,15 @@ fn run_until_stopped(command: impl Fn() -> Command, inputs: &[Input], stop: &Ato
         };
         eprintln!("{} changed; running again", path.display());
     }
+}
+
+/// Wait for the end of `child`, but no longer than `grace`.
+fn wait_for_exit(child: &mut Child, grace: Duration) -> std::io::Result<()> {
+    let deadline = Instant::now() + grace;
+    while !child_has_exited(child)? && Instant::now() < deadline {
+        std::thread::sleep(POLL);
+    }
+    Ok(())
 }
 
 /// The first input to have changed since the last look. Reading a file is an

@@ -94,6 +94,22 @@ pub(super) fn event(output: &mut impl Write, format: OutputFormat, event: &TestE
     output.flush()
 }
 
+/// The results of a run that another process made, as its last events tell them.
+pub(super) fn results(output: &mut impl Write, format: OutputFormat, report: &TestRunReport) -> io::Result<()> {
+    let run_id = || report.run_id.clone();
+    let finished = report
+        .results
+        .iter()
+        .map(|result| TestEvent::Finished { result: result.clone() });
+    std::iter::once(TestEvent::RunStarted { run_id: run_id() })
+        .chain(finished)
+        .chain(std::iter::once(TestEvent::RunFinished {
+            run_id: run_id(),
+            status: report.status(),
+        }))
+        .try_for_each(|told| event(output, format, &told))
+}
+
 pub(super) fn report(output: &mut impl Write, format: OutputFormat, report: &TestRunReport) -> io::Result<()> {
     match format {
         OutputFormat::Human => {

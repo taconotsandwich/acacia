@@ -120,6 +120,18 @@ pub enum CliError {
     #[error("cancelled")]
     Cancelled,
 
+    /// The router, or the process a run was sent to, does not take the run.
+    #[error(transparent)]
+    RouteRefused(#[from] acacia_scripting_tools::RouteError),
+
+    #[error(transparent)]
+    EditorClient(Box<acacia_editor_client::EditorClientError>),
+
+    /// A route failed whose error only its message is left of: another process
+    /// ran it, or its owner answers with a message.
+    #[error("{message}")]
+    RouteFailed { message: String },
+
     #[error("the acacia command line serves no route '{api}'")]
     RouteNotServed { api: String },
 
@@ -326,6 +338,12 @@ impl From<acacia_import_cli::ImportCliError> for CliError {
 impl From<acacia_project::scaffold::ProjectError> for CliError {
     fn from(error: acacia_project::scaffold::ProjectError) -> Self {
         Self::Project(Box::new(error))
+    }
+}
+
+impl From<acacia_editor_client::EditorClientError> for CliError {
+    fn from(error: acacia_editor_client::EditorClientError) -> Self {
+        Self::EditorClient(Box::new(error))
     }
 }
 

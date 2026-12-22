@@ -9,11 +9,11 @@ use serde_json::{Value, json};
 use super::{PackageEntry, add, install, list, new_package, override_path::override_path, publish, remove, update};
 use crate::{
     error::CliError,
-    routes::{self, RouteCall, RouteReport},
+    routes::{self, RouteCall, RouteReport, path_for_worker},
 };
 
 /// The arguments of the add route.
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct AddArguments {
     name_or_url: String,
@@ -121,10 +121,16 @@ pub fn cmd_pkg_add(
         branch: branch.map(str::to_owned),
         path: Some(path),
     };
-    routes::run_in_foreground(
+    let mut for_editor = arguments.clone();
+    if path {
+        let package = path_for_worker(project, Path::new(name_or_url))?;
+        for_editor.name_or_url = package.to_string_lossy().into_owned();
+    }
+    routes::run_in_foreground_with(
         api::PROJECT_PACKAGES_ADD,
         Some(project),
         serde_json::to_value(arguments)?,
+        serde_json::to_value(for_editor)?,
     )?
     .finish(|_| Ok(()))
 }

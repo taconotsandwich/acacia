@@ -42,7 +42,7 @@ Package: none. Zone: runtime.
 | `routes` | `RouteSpec`, `RouteKind`, `Route`, `RouteRequirement`, `RefreshTarget`, `RouteArgumentError`, `route_specs`, `route_spec`, `route_ids`, `route_gates`, `registry_fingerprint`, argument validation |
 | `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed_editor.rs` holds the routes C# editor code serves; `ROUTE_GROUPS` |
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
-| `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `SessionRegistration`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
+| `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `SessionRegistration`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor; `src/agentic/answer.rs` is what every process that answers a `run` shares: what its caller reaches (`Access`), the check of a call's arguments and the shape of a refusal |
 | `jobs` | `Job`, `JobId`, `JobStatus`, `JobStore`: a session's job records and result artifacts under `.acacia/editor/jobs/<session>/`, which `JobStore::of_worker` writes for a session another process holds; `new_session_id`, `duration_ms`; `jobs::output` cuts a message or a result to its byte limit and spills the whole result to an artifact |
 | `callback` | Two-phase byte exchange helpers for managed editor callbacks |
 | `editor_lock` | `EditorLock`, `EditorPresence`, `EditorRecord`, `EditorEndpoint`, `HostMode`, `find_editor`, `ensure_closed`, `EditorLockError` |

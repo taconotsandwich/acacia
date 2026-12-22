@@ -12,7 +12,7 @@ Package: none. Zone: tooling.
   wire shape of `acacia-editor-protocol` (`encode_request`,
   `decode_response`).
 - Finds the editor to talk to: on an explicit socket, or by the project
-  it has open.
+  it has open; or asks the editor that has a project open, if any has.
 - Refuses an endpoint another user serves before sending it anything.
 - Holds no route logic: it knows only which socket verbs are queries
   (`agentic_route_spec` and `RouteKind::Query`), the `list`, `run` and
@@ -24,7 +24,9 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | crate root | `EditorClient`: connect, `identify`, `request`, `invoke`, `wait_for_job`, `fork`, the peer check, `EditorClientError` |
-| `target` | `resolve_target`, and the project check of a targeted client |
+| `target` | `resolve_target`, `ask_open_editor`, and the project check of a targeted client |
+| `observe` | `ObserveWait`: the `waitMs` of an `observe`, made of short observations |
+| `error` | `EditorClientError` |
 
 ## Key types
 
@@ -37,7 +39,11 @@ Package: none. Zone: tooling.
 
 ## Flow
 
-`resolve_target` uses the given socket, or asks `find_editor`
+`ask_open_editor` answers `None` for a project no editor holds, and sends
+its request to the one that does. A headless editor whose record names no
+endpoint yet, a connection lost before any byte was taken and a
+`session_retiring` refusal are looked at again until `SETTLE_WAIT`, for the
+editor to answer or to let the project go. `resolve_target` uses the given socket, or asks `find_editor`
 (`acacia-editor-protocol`) for the editor that holds the project's lock,
 windowed or headless, and uses the endpoint its record names. A free lock
 is `NoOpenEditor`, whatever the record says, and a record without an
@@ -45,8 +51,9 @@ endpoint is `EditorNotAnswering`. It sends nothing. A targeted `invoke`
 first runs `identify`, pins the first session identity it sees and
 fails if a later answer names a different one. `observe` with a
 `waitMs` becomes a loop of short observations until the job page is
-terminal, events or a gap arrive, or the deadline passes;
-`MAX_OBSERVE_WAIT_MS` bounds the wait.
+terminal, events or a gap arrive, or the deadline passes (`ObserveWait`);
+`MAX_OBSERVE_WAIT_MS` bounds the wait. `block_on` runs a conversation for a
+caller without a runtime.
 
 ## Invariants and decisions
 
@@ -67,7 +74,7 @@ terminal, events or a gap arrive, or the deadline passes;
 
 - `acacia-editor-protocol` for the wire and agentic types,
   `acacia-paths` for the current user; `tokio`, `serde_json`.
-- Dependents: `acacia-editor-mcp` and `acacia-editor-cli`.
+- Dependents: `acacia-cli`, `acacia-editor-mcp` and `acacia-editor-cli`.
 
 ## Testing
 
@@ -75,10 +82,12 @@ terminal, events or a gap arrive, or the deadline passes;
   reconnect-once, no replay of unacknowledged or malformed mutation
   replies, waits by job id, the other-user refusal and session pinning
   across forks.
-- `src/tests/target.rs` finds editors by the locks the test holds, and
-  checks the project they report.
+- `src/tests/target.rs` finds editors by the locks the test holds, checks
+  the project they report, and asks editors that start, close or retire
+  between the look and the request.
 - Step: `breadth.acacia-editor-client`.
 
 ## Entry points
 
-- `EditorClient::new`, `EditorClient::targeted` and `resolve_target`.
+- `EditorClient::new`, `EditorClient::targeted`, `resolve_target`,
+  `ask_open_editor` and `block_on`.

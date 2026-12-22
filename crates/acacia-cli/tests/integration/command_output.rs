@@ -8,6 +8,8 @@ use std::{
 };
 
 use super::cli_support::{JOB_RECORDS, recorded_job};
+#[cfg(unix)]
+use super::cli_support::{interrupted, tools_that_never_end};
 
 #[test]
 fn help_and_version_work_without_a_project_or_external_tools() {
@@ -577,37 +579,9 @@ fn trace_out_writes_chrome_trace_json_for_cli_doctor() {
     );
 }
 
-/// Run `command` until `ready`, then send it up to `signals` Ctrl-C until it ends.
-#[cfg(unix)]
-fn interrupted(command: &mut Command, mut signals: usize, ready: &dyn Fn() -> bool) -> std::process::ExitStatus {
-    use std::os::unix::process::CommandExt;
-
-    let mut child = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .process_group(0)
-        .spawn()
-        .unwrap();
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        if let Some(status) = child.try_wait().unwrap() {
-            return status;
-        }
-        assert!(Instant::now() < deadline, "Ctrl-C did not end {command:?}");
-        if signals > 0 && ready() {
-            signals -= 1;
-            // SAFETY: `kill` is given the id of a child this test owns and has not reaped.
-            assert_eq!(unsafe { libc::kill(child.id() as i32, libc::SIGINT) }, 0);
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-}
-
 #[cfg(unix)]
 #[test]
 fn ctrl_c_cancels_a_command_and_the_tool_it_waits_for() {
-    use std::os::unix::fs::PermissionsExt;
-
     #[cfg(feature = "build")]
     super::support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
     for command in [
@@ -621,19 +595,10 @@ fn ctrl_c_cancels_a_command_and_the_tool_it_waits_for() {
         let project = directory.path();
         write_project(project);
         acacia_project::cargo_workspace::write_default(project, &[]).unwrap();
-        for tool in ["cargo", "rustc"] {
-            let tool = project.join(tool);
-            fs::write(&tool, "#!/bin/sh\n: > \"${0%/*}/started\"\nexec /bin/sleep 60\n").unwrap();
-            fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        let inherited = std::env::var_os("PATH").unwrap();
-        let path =
-            std::env::join_paths(std::iter::once(project.to_path_buf()).chain(std::env::split_paths(&inherited)))
-                .unwrap();
         let status = interrupted(
             Command::new(env!("CARGO_BIN_EXE_acacia"))
                 .current_dir(project)
-                .env("PATH", path)
+                .env("PATH", tools_that_never_end(project))
                 .env_remove("CARGO")
                 .env_remove("RUSTC")
                 .arg(command),

@@ -16,7 +16,7 @@ use crate::{
 
 /// The arguments of the import route. Without `paths` and `source` the route
 /// imports every asset of the project.
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct ImportArguments {
     pub paths: Option<Vec<String>>,
@@ -32,7 +32,18 @@ pub struct ImportArguments {
 /// else every asset is imported; with `json` the report is printed.
 pub fn cmd_import(project: &Path, arguments: ImportArguments, json: bool) -> Result<(), CliError> {
     let staged = arguments.source.is_some();
-    routes::run_in_foreground(api::PROJECT_IMPORT, Some(project), serde_json::to_value(arguments)?)?.finish(|report| {
+    // An editor imports in its own process, whose working directory is its own.
+    let for_editor = ImportArguments {
+        source: arguments.source.as_ref().map(std::path::absolute).transpose()?,
+        ..arguments.clone()
+    };
+    let reply = routes::run_in_foreground_with(
+        api::PROJECT_IMPORT,
+        Some(project),
+        serde_json::to_value(arguments)?,
+        serde_json::to_value(for_editor)?,
+    )?;
+    reply.finish(|report| {
         if json {
             println!("{}", serde_json::to_string_pretty(&report)?);
         } else if staged {

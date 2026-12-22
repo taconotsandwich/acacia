@@ -16,6 +16,7 @@ mod agent_tasks;
 #[cfg(feature = "build")]
 mod project_routes;
 mod reviewed;
+mod routing;
 
 /// Hosts load the managed editor on the pinned SDK, so the first one started
 /// would spend its command's budget downloading it.
@@ -238,6 +239,61 @@ fn windowed_editor(project: &Path, endpoint: Value) -> (FileLock, Value) {
     (window, record)
 }
 
+/// A stand-in for the windowed editor of a project that answers on its socket.
+struct Window {
+    _lock: FileLock,
+    received: Arc<Mutex<Vec<Value>>>,
+}
+
+impl Window {
+    /// Open `project`, and answer each run with a job that succeeded with what
+    /// `value` makes of the run's arguments.
+    fn open(project: &Path, value: fn(&Value) -> Value) -> Self {
+        let socket = project.join("window.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let registration = json!({ "session": "window", "mode": "live", "project": project });
+        let received = Arc::new(Mutex::new(Vec::new()));
+        let requests = received.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = BufReader::new(stream.unwrap());
+                let mut line = String::new();
+                while stream.read_line(&mut line).unwrap() > 0 {
+                    let mut request: Value = serde_json::from_str(&line).unwrap();
+                    line.clear();
+                    let run = request["arguments"].take();
+                    // A client that does not know the session yet names none.
+                    let value = if request["target"].is_null() {
+                        registration.clone()
+                    } else {
+                        value(&run)
+                    };
+                    requests.lock().unwrap().push(run);
+                    let job = json!({
+                        "jobId": "window:1",
+                        "label": "Fixture",
+                        "status": "succeeded",
+                        "progressPercent": 100,
+                        "message": "",
+                        "cancellationRequested": false,
+                        "result": { "value": value }
+                    });
+                    let reply = json!({ "value": job, "error": null, "message": "", "refreshHints": [] });
+                    writeln!(stream.get_mut(), "{reply}").unwrap();
+                }
+            }
+        });
+        let (lock, _) = windowed_editor(project, json!({ "session": "window", "socket": socket }));
+        Self { _lock: lock, received }
+    }
+
+    /// The arguments of every run so far, the questions which session this is
+    /// among them.
+    fn received(&self) -> Vec<Value> {
+        self.received.lock().unwrap().clone()
+    }
+}
+
 #[test]
 fn headless_hosts_refuse_a_project_that_a_windowed_editor_has_open() {
     let temp = tempfile::tempdir().unwrap();
@@ -277,38 +333,7 @@ fn commands_reach_a_windowed_editor_from_its_project_and_never_stop_it() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
     project_fixture(project);
-    let socket = project.join("window.sock");
-    let listener = UnixListener::bind(&socket).unwrap();
-    let registration = json!({ "session": "window", "mode": "live", "project": project });
-    let received = Arc::new(Mutex::new(Vec::new()));
-    let requests = received.clone();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let mut stream = BufReader::new(stream.unwrap());
-            let mut line = String::new();
-            while stream.read_line(&mut line).unwrap() > 0 {
-                let request: Value = serde_json::from_str(&line).unwrap();
-                line.clear();
-                let mut value = json!({
-                    "jobId": "window:1",
-                    "label": "Fixture",
-                    "status": "succeeded",
-                    "progressPercent": 100,
-                    "message": "",
-                    "cancellationRequested": false
-                });
-                // A client that does not know the session yet names none.
-                if request["target"].is_null() {
-                    value["result"] = json!({ "value": registration });
-                }
-                let operation = request["arguments"]["operation"].as_str().unwrap().to_owned();
-                requests.lock().unwrap().push(operation);
-                let reply = json!({ "value": value, "error": null, "message": "", "refreshHints": [] });
-                writeln!(stream.get_mut(), "{reply}").unwrap();
-            }
-        }
-    });
-    let (_window, _) = windowed_editor(project, json!({ "session": "window", "socket": socket }));
+    let window = Window::open(project, |_| Value::Null);
 
     let status = ["run", "Acacia.Editor.Session.Status"];
     for command in [
@@ -322,11 +347,11 @@ fn commands_reach_a_windowed_editor_from_its_project_and_never_stop_it() {
     assert!(!refused.status.success());
     let stderr = String::from_utf8(refused.stderr).unwrap();
     assert!(stderr.contains("session.stop stops a headless session"), "{stderr}");
-    let received = received.lock().unwrap();
+    let received = window.received();
     assert!(
         received
             .iter()
-            .all(|operation| operation == "Acacia.Editor.Session.Status"),
+            .all(|run| run["operation"] == "Acacia.Editor.Session.Status"),
         "{received:?}"
     );
 }
