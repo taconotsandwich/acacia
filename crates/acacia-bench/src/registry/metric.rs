@@ -7,48 +7,28 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum MetricError {
+    #[error("unknown benchmark metric {metric}")]
     UnknownMetric { metric: String },
-    InvalidNamedMetric { metric: String, source: Box<MetricError> },
+    #[error("benchmark metric {metric}: {source}")]
+    InvalidNamedMetric {
+        metric: String,
+        #[source]
+        source: Box<MetricError>,
+    },
+    #[error("metric unit must be nonempty and contain no control characters")]
     InvalidUnit,
+    #[error("metric relative_threshold must be finite and nonnegative")]
     InvalidRelativeThreshold,
+    #[error("metric scale must be finite and positive")]
     InvalidScale,
+    #[error("metric minimum_repeats must be positive and at least five when paired")]
     InvalidMinimumRepeats,
+    #[error("metric noise must be finite and nonnegative")]
     InvalidNoise,
+    #[error("metric counter_fields must be unique and nonempty")]
     InvalidCounterFields,
-}
-
-impl fmt::Display for MetricError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnknownMetric { metric } => write!(f, "unknown benchmark metric {metric}"),
-            Self::InvalidNamedMetric { metric, source } => write!(f, "benchmark metric {metric}: {source}"),
-            Self::InvalidUnit => f.write_str("metric unit must be nonempty and contain no control characters"),
-            Self::InvalidRelativeThreshold => f.write_str("metric relative_threshold must be finite and nonnegative"),
-            Self::InvalidScale => f.write_str("metric scale must be finite and positive"),
-            Self::InvalidMinimumRepeats => {
-                f.write_str("metric minimum_repeats must be positive and at least five when paired")
-            }
-            Self::InvalidNoise => f.write_str("metric noise must be finite and nonnegative"),
-            Self::InvalidCounterFields => f.write_str("metric counter_fields must be unique and nonempty"),
-        }
-    }
-}
-
-impl std::error::Error for MetricError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidNamedMetric { source, .. } => Some(source.as_ref()),
-            Self::UnknownMetric { .. }
-            | Self::InvalidUnit
-            | Self::InvalidRelativeThreshold
-            | Self::InvalidScale
-            | Self::InvalidMinimumRepeats
-            | Self::InvalidNoise
-            | Self::InvalidCounterFields => None,
-        }
-    }
 }
 
 /// A metric ID from the top-level `metrics` table; target defaults use
