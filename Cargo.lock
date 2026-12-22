@@ -1684,6 +1684,7 @@ name = "acacia-curve"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
+ "acacia-ecs",
  "acacia-value",
  "glam 0.34.2",
  "libm",
@@ -3927,6 +3928,7 @@ dependencies = [
  "acacia-binary",
  "acacia-console",
  "acacia-core",
+ "acacia-curve",
  "acacia-derive",
  "acacia-ecs",
  "acacia-loader",

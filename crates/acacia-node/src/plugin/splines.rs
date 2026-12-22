@@ -1,0 +1,279 @@
+//! Node descriptors for the spline components `acacia-curve` defines.
+//!
+//! `acacia-curve` sits below the node layer, so it cannot derive `NodeComponent`;
+//! the node runtime registers its splines here, as it does `RenderLayers`.
+//! A spline saves as a `Closed` flag and a `Points` array of point tables.
+
+use alloc::boxed::Box;
+use alloc::string::{String, ToString};
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+
+use acacia_api_desc as desc;
+use acacia_binary::{Table, Value};
+use acacia_core::ComponentTypeId;
+use acacia_curve::SplineTangentMode;
+#[cfg(feature = "dimension-2d")]
+use acacia_curve::{Spline2D, SplinePoint2D};
+#[cfg(feature = "dimension-3d")]
+use acacia_curve::{Spline3D, SplinePoint3D};
+
+use crate::error::NodeError;
+use crate::node_component::{DescriptorField, expect_table, field_error, group_key};
+use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
+
+const POINTS: &str = "Points";
+const CLOSED: &str = "Closed";
+const MODES: [(&str, SplineTangentMode); 4] = [
+    ("Linear", SplineTangentMode::Linear),
+    ("Auto", SplineTangentMode::Auto),
+    ("Continuous", SplineTangentMode::Continuous),
+    ("Broken", SplineTangentMode::Broken),
+];
+
+#[cfg(feature = "dimension-2d")]
+pub(crate) fn register_spline2d_node_descriptor(registry: &mut NodeComponentRegistry) {
+    const NAME: &str = "Spline2D";
+    if registry.get_by_name(NAME).is_some() {
+        return;
+    }
+    let deserialize_fn: crate::registry::DeserializeFn = Arc::new(|world, entity, value| {
+        let (points, closed) = decode_spline(NAME, value, decode_point2d)?;
+        let spline = Spline2D::default()
+            .with_points(points)
+            .map_err(|error| field_error(NAME, POINTS, error.to_string()))?
+            .with_closed(closed);
+        world.add_component(entity, spline);
+        Ok(())
+    });
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
+        NAME,
+        spline_descriptor(
+            "acacia.curve.Spline2D",
+            NAME,
+            desc::ComponentDimension::Requires2D,
+            &[
+                ("Position", desc::FieldType::Vec2),
+                ("InTangent", desc::FieldType::Vec2),
+                ("OutTangent", desc::FieldType::Vec2),
+            ],
+        ),
+        ComponentTypeId::of::<Spline2D>(),
+        deserialize_fn,
+        Vec::new(),
+    );
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+    let descriptor = {
+        let serialize_fn: crate::registry::SerializeFn = Arc::new(|world, entity| {
+            Ok(world
+                .get_component::<Spline2D>(entity)
+                .map(|spline| encode_spline(spline.points().iter().map(encode_point2d), spline.closed())))
+        });
+        descriptor.with_authoring(
+            serialize_fn,
+            Some(Arc::new(|| Ok(encode_spline([].into_iter(), false)))),
+        )
+    };
+    registry.register_custom(descriptor);
+}
+
+#[cfg(feature = "dimension-3d")]
+pub(crate) fn register_spline3d_node_descriptor(registry: &mut NodeComponentRegistry) {
+    const NAME: &str = "Spline3D";
+    if registry.get_by_name(NAME).is_some() {
+        return;
+    }
+    let deserialize_fn: crate::registry::DeserializeFn = Arc::new(|world, entity, value| {
+        let (points, closed) = decode_spline(NAME, value, decode_point3d)?;
+        let spline = Spline3D::default()
+            .with_points(points)
+            .map_err(|error| field_error(NAME, POINTS, error.to_string()))?
+            .with_closed(closed);
+        world.add_component(entity, spline);
+        Ok(())
+    });
+    let descriptor = NodeComponentDescriptor::with_component_descriptor(
+        NAME,
+        spline_descriptor(
+            "acacia.curve.Spline3D",
+            NAME,
+            desc::ComponentDimension::Requires3D,
+            &[
+                ("Position", desc::FieldType::Vec3),
+                ("InTangent", desc::FieldType::Vec3),
+                ("OutTangent", desc::FieldType::Vec3),
+                ("Roll", desc::FieldType::F32),
+            ],
+        ),
+        ComponentTypeId::of::<Spline3D>(),
+        deserialize_fn,
+        Vec::new(),
+    );
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+    let descriptor = {
+        let serialize_fn: crate::registry::SerializeFn = Arc::new(|world, entity| {
+            Ok(world
+                .get_component::<Spline3D>(entity)
+                .map(|spline| encode_spline(spline.points().iter().map(encode_point3d), spline.closed())))
+        });
+        descriptor.with_authoring(
+            serialize_fn,
+            Some(Arc::new(|| Ok(encode_spline([].into_iter(), false)))),
+        )
+    };
+    registry.register_custom(descriptor);
+}
+
+/// The descriptor of a spline component whose point tables carry `point_fields` and a
+/// tangent mode.
+fn spline_descriptor(
+    key: &'static str,
+    name: &'static str,
+    dimension: desc::ComponentDimension,
+    point_fields: &[(&'static str, desc::FieldType)],
+) -> desc::ComponentDescriptor {
+    let mut fields: Vec<desc::FieldDescriptor> = point_fields
+        .iter()
+        .map(|(field, ty)| desc::field_descriptor!(*field, *field, ty.clone()))
+        .collect();
+    fields.push(desc::field_descriptor!(
+        "Mode",
+        "Mode",
+        desc::enum_field_type!(MODES.iter().map(|(name, _)| String::from(*name)).collect()),
+    ));
+    let mut descriptor = desc::component_descriptor!(
+        desc::DescriptorKey::new(key).expect("spline descriptor key is valid"),
+        name,
+        name,
+        desc::ComponentCategory::Core,
+        desc::ComponentClassification::authoring(),
+        dimension,
+    )
+    .with_icon(desc::EditorIcons::SHARE);
+    descriptor.fields.push(desc::field_descriptor!(
+        POINTS,
+        POINTS,
+        desc::FieldType::Array {
+            element: Box::new(desc::FieldType::Table { fields }),
+        },
+    ));
+    descriptor
+        .fields
+        .push(desc::field_descriptor!(CLOSED, CLOSED, desc::FieldType::Bool));
+    descriptor
+}
+
+fn decode_spline<P>(
+    component: &str,
+    value: &Value,
+    decode_point: fn(&str, &Table) -> Result<P, NodeError>,
+) -> Result<(Vec<P>, bool), NodeError> {
+    let table = expect_table(value, component)?;
+    let closed = group_key(component, CLOSED, table, false)?;
+    let Some(points) = table.get(POINTS) else {
+        return Ok((Vec::new(), closed));
+    };
+    let points = points
+        .as_array()
+        .ok_or_else(|| field_error(component, POINTS, "must be an array"))?
+        .iter()
+        .map(|point| {
+            let point = point
+                .as_table()
+                .ok_or_else(|| field_error(component, POINTS, "must contain point tables"))?;
+            decode_point(component, point)
+        })
+        .collect::<Result<_, _>>()?;
+    Ok((points, closed))
+}
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+fn encode_spline(points: impl Iterator<Item = Table>, closed: bool) -> Value {
+    let mut table = Table::new();
+    table.insert(POINTS.to_string(), Value::Array(points.map(Value::Table).collect()));
+    table.insert(CLOSED.to_string(), closed.encode_field());
+    Value::Table(table)
+}
+
+fn decode_mode(component: &str, table: &Table) -> Result<SplineTangentMode, NodeError> {
+    let name: String = group_key(component, "Mode", table, String::from("Linear"))?;
+    MODES
+        .iter()
+        .find(|(candidate, _)| *candidate == name)
+        .map(|(_, mode)| *mode)
+        .ok_or_else(|| field_error(component, "Mode", "must name a spline tangent mode"))
+}
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+fn encode_mode(mode: SplineTangentMode) -> Value {
+    let name = MODES
+        .iter()
+        .find(|(_, candidate)| *candidate == mode)
+        .map_or("Linear", |(name, _)| *name);
+    Value::String(name.to_string())
+}
+
+/// Reads an `N`-element float array, the shape a vector field saves as.
+fn decode_vector<const N: usize>(component: &str, key: &str, table: &Table) -> Result<[f32; N], NodeError> {
+    let Some(value) = table.get(key) else {
+        return Ok([0.0; N]);
+    };
+    let items = value
+        .as_array()
+        .filter(|items| items.len() == N)
+        .ok_or_else(|| field_error(component, key, alloc::format!("must be a {N}-element array")))?;
+    let mut vector = [0.0; N];
+    for (slot, item) in vector.iter_mut().zip(items) {
+        *slot = f32::decode_field(component, key, item)?;
+    }
+    Ok(vector)
+}
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+fn encode_vector(vector: &[f32]) -> Value {
+    Value::Array(vector.iter().map(DescriptorField::encode_field).collect())
+}
+
+#[cfg(feature = "dimension-2d")]
+fn decode_point2d(component: &str, table: &Table) -> Result<SplinePoint2D, NodeError> {
+    let vector = |key| decode_vector::<2>(component, key, table).map(glam::Vec2::from_array);
+    Ok(SplinePoint2D {
+        position: vector("Position")?,
+        in_tangent: vector("InTangent")?,
+        out_tangent: vector("OutTangent")?,
+        mode: decode_mode(component, table)?,
+    })
+}
+
+#[cfg(all(feature = "dimension-2d", any(feature = "authoring", all(test, feature = "std"))))]
+fn encode_point2d(point: &SplinePoint2D) -> Table {
+    let mut table = Table::new();
+    table.insert("Position".to_string(), encode_vector(&point.position.to_array()));
+    table.insert("InTangent".to_string(), encode_vector(&point.in_tangent.to_array()));
+    table.insert("OutTangent".to_string(), encode_vector(&point.out_tangent.to_array()));
+    table.insert("Mode".to_string(), encode_mode(point.mode));
+    table
+}
+
+#[cfg(feature = "dimension-3d")]
+fn decode_point3d(component: &str, table: &Table) -> Result<SplinePoint3D, NodeError> {
+    let vector = |key| decode_vector::<3>(component, key, table).map(glam::Vec3::from_array);
+    Ok(SplinePoint3D {
+        position: vector("Position")?,
+        in_tangent: vector("InTangent")?,
+        out_tangent: vector("OutTangent")?,
+        mode: decode_mode(component, table)?,
+        roll: group_key(component, "Roll", table, 0.0)?,
+    })
+}
+
+#[cfg(all(feature = "dimension-3d", any(feature = "authoring", all(test, feature = "std"))))]
+fn encode_point3d(point: &SplinePoint3D) -> Table {
+    let mut table = Table::new();
+    table.insert("Position".to_string(), encode_vector(&point.position.to_array()));
+    table.insert("InTangent".to_string(), encode_vector(&point.in_tangent.to_array()));
+    table.insert("OutTangent".to_string(), encode_vector(&point.out_tangent.to_array()));
+    table.insert("Mode".to_string(), encode_mode(point.mode));
+    table.insert("Roll".to_string(), point.roll.encode_field());
+    table
+}

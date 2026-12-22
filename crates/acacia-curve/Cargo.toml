@@ -7,10 +7,14 @@ publish = false
 
 [features]
 default = ["std"]
-std = ["acacia-core/std", "acacia-value/std", "glam/std", "serde/std", "thiserror/std"]
+std = ["acacia-core/std", "acacia-ecs?/std", "acacia-value/std", "glam/std", "serde/std", "thiserror/std"]
+# `Spline2D` and `Spline3D` as ECS components a node carries. `acacia-node`
+# turns it on and registers their node descriptors.
+ecs = ["dep:acacia-ecs"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, optional = true }
 acacia-value = { path = "../acacia-value", default-features = false }
 glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm", "serde"] }
 libm = { version = "=0.2.16", default-features = false }

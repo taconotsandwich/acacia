@@ -9,6 +9,8 @@ use crate::curve::{Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, 
 use crate::ease::{Ease, EaseDirection, EaseWire, StepPosition};
 use crate::error::CurveError;
 pub use crate::segment::{CubicSegment, SegmentPoint, SegmentScalar};
+pub use crate::spline::MAX_SPLINE_POINTS;
+use crate::spline::SplineTangentMode;
 
 /// Construct a [`Curve`] backed by an immutable compressed or external key store.
 pub fn curve_from_compressed<T>(backing: Arc<dyn CurveBacking<T>>, interpolation: CurveInterpolation) -> Curve<T> {
@@ -87,4 +89,16 @@ pub const fn ease_direction_from_u8(raw: u8) -> Option<EaseDirection> {
 /// Decode a [`StepPosition`] from its raw wire byte.
 pub const fn step_position_from_u8(raw: u8) -> Option<StepPosition> {
     StepPosition::from_u8_internal(raw)
+}
+
+/// Decode a [`SplineTangentMode`] from its raw wire byte.
+pub const fn spline_tangent_mode_from_u8(raw: u8) -> Option<SplineTangentMode> {
+    SplineTangentMode::from_u8_internal(raw)
+}
+
+/// The segment that `fraction` falls in on a spline of `point_count` points, and the
+/// parameter inside it, as the spline's own sampling reads it; `None` without a segment.
+/// [`crate::Spline2D::split`] inserts its point right after that segment's start.
+pub fn spline_segment_at(point_count: usize, closed: bool, fraction: f32) -> Option<(usize, f32)> {
+    crate::spline::locate(point_count, closed, fraction)
 }

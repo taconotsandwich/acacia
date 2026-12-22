@@ -2548,6 +2548,8 @@ acacia-curve	Acacia.Engine	enum	CurveError			script
 acacia-curve	Acacia.Engine	enum	CurveExtrapolation			script
 acacia-curve	Acacia.Engine	enum	CurveInterpolation			script
 acacia-curve	Acacia.Engine	enum	EaseDirection			script
+acacia-curve	Acacia.Engine	enum	SplineError			script
+acacia-curve	Acacia.Engine	enum	SplineTangentMode			script
 acacia-curve	Acacia.Engine	enum	StepPosition			script
 acacia-curve	Acacia.Engine	field	Curve	interpolation		script
 acacia-curve	Acacia.Engine	field	Curve	post_extrapolation		script
@@ -2559,6 +2561,21 @@ acacia-curve	Acacia.Engine	field	CurveKey	out_tangent		script
 acacia-curve	Acacia.Engine	field	CurveKey	out_weight		script
 acacia-curve	Acacia.Engine	field	CurveKey	time		script
 acacia-curve	Acacia.Engine	field	CurveKey	value		script
+acacia-curve	Acacia.Engine	field	SplineNearest2D	distance		script
+acacia-curve	Acacia.Engine	field	SplineNearest2D	fraction		script
+acacia-curve	Acacia.Engine	field	SplineNearest2D	position		script
+acacia-curve	Acacia.Engine	field	SplineNearest3D	distance		script
+acacia-curve	Acacia.Engine	field	SplineNearest3D	fraction		script
+acacia-curve	Acacia.Engine	field	SplineNearest3D	position		script
+acacia-curve	Acacia.Engine	field	SplinePoint2D	in_tangent		script
+acacia-curve	Acacia.Engine	field	SplinePoint2D	mode		script
+acacia-curve	Acacia.Engine	field	SplinePoint2D	out_tangent		script
+acacia-curve	Acacia.Engine	field	SplinePoint2D	position		script
+acacia-curve	Acacia.Engine	field	SplinePoint3D	in_tangent		script
+acacia-curve	Acacia.Engine	field	SplinePoint3D	mode		script
+acacia-curve	Acacia.Engine	field	SplinePoint3D	out_tangent		script
+acacia-curve	Acacia.Engine	field	SplinePoint3D	position		script
+acacia-curve	Acacia.Engine	field	SplinePoint3D	roll		script
 acacia-curve	Acacia.Engine	method	Curve	as_keys	self|fallible	script
 acacia-curve	Acacia.Engine	method	Curve	bake	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Curve	constant	assoc	script
@@ -2601,9 +2618,49 @@ acacia-curve	Acacia.Engine	method	Ease	out_elastic	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	steps	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	try_evaluate	self|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	validate	self|fallible	script
+acacia-curve	Acacia.Engine	method	Spline2D	closed	self	script
+acacia-curve	Acacia.Engine	method	Spline2D	closest_point	self|fallible	script
+acacia-curve	Acacia.Engine	method	Spline2D	length	self	script
+acacia-curve	Acacia.Engine	method	Spline2D	points	self	script
+acacia-curve	Acacia.Engine	method	Spline2D	position_at	self	script
+acacia-curve	Acacia.Engine	method	Spline2D	position_at_distance	self	script
+acacia-curve	Acacia.Engine	method	Spline2D	rotation_at	self	script
+acacia-curve	Acacia.Engine	method	Spline2D	rotation_at_distance	self	script
+acacia-curve	Acacia.Engine	method	Spline2D	segment_count	self	script
+acacia-curve	Acacia.Engine	method	Spline2D	split	self|fallible	script
+acacia-curve	Acacia.Engine	method	Spline2D	tangent_at	self	script
+acacia-curve	Acacia.Engine	method	Spline2D	tangent_at_distance	self	script
+acacia-curve	Acacia.Engine	method	Spline2D	with_closed	self	script
+acacia-curve	Acacia.Engine	method	Spline2D	with_points	self|fallible	script
+acacia-curve	Acacia.Engine	method	Spline3D	closed	self	script
+acacia-curve	Acacia.Engine	method	Spline3D	closest_point	self|fallible	script
+acacia-curve	Acacia.Engine	method	Spline3D	length	self	script
+acacia-curve	Acacia.Engine	method	Spline3D	points	self	script
+acacia-curve	Acacia.Engine	method	Spline3D	position_at	self	script
+acacia-curve	Acacia.Engine	method	Spline3D	position_at_distance	self	script
+acacia-curve	Acacia.Engine	method	Spline3D	rotation_at	self	script
+acacia-curve	Acacia.Engine	method	Spline3D	rotation_at_distance	self	script
+acacia-curve	Acacia.Engine	method	Spline3D	segment_count	self	script
+acacia-curve	Acacia.Engine	method	Spline3D	split	self|fallible	script
+acacia-curve	Acacia.Engine	method	Spline3D	tangent_at	self	script
+acacia-curve	Acacia.Engine	method	Spline3D	tangent_at_distance	self	script
+acacia-curve	Acacia.Engine	method	Spline3D	with_closed	self	script
+acacia-curve	Acacia.Engine	method	Spline3D	with_points	self|fallible	script
+acacia-curve	Acacia.Engine	method	SplineData	get	self|fallible	script
+acacia-curve	Acacia.Engine	method	SplineData	is_empty	self	script
+acacia-curve	Acacia.Engine	method	SplineData	len	self	script
+acacia-curve	Acacia.Engine	method	SplineData	new	assoc	script
+acacia-curve	Acacia.Engine	method	SplineData	values	self	script
 acacia-curve	Acacia.Engine	struct	Curve			script
 acacia-curve	Acacia.Engine	struct	CurveKey		pub_fields=time,value,in_tangent,out_tangent,in_weight,out_weight,ease	script
 acacia-curve	Acacia.Engine	struct	CurveKeyIter			script
+acacia-curve	Acacia.Engine	struct	Spline2D			script
+acacia-curve	Acacia.Engine	struct	Spline3D			script
+acacia-curve	Acacia.Engine	struct	SplineData			script
+acacia-curve	Acacia.Engine	struct	SplineNearest2D		pub_fields=fraction,position,distance	script
+acacia-curve	Acacia.Engine	struct	SplineNearest3D		pub_fields=fraction,position,distance	script
+acacia-curve	Acacia.Engine	struct	SplinePoint2D		pub_fields=position,in_tangent,out_tangent,mode	script
+acacia-curve	Acacia.Engine	struct	SplinePoint3D		pub_fields=position,in_tangent,out_tangent,mode,roll	script
 acacia-curve	Acacia.Engine	variant	CurveError	EmptyKeys	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	HermiteOverflow	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	InvalidAmplitude	unit	script
@@ -2666,6 +2723,12 @@ acacia-curve	Acacia.Engine	variant	Ease	Steps	data	script
 acacia-curve	Acacia.Engine	variant	EaseDirection	In	unit	script
 acacia-curve	Acacia.Engine	variant	EaseDirection	InOut	unit	script
 acacia-curve	Acacia.Engine	variant	EaseDirection	Out	unit	script
+acacia-curve	Acacia.Engine	variant	SplineError	NonFinitePoint	unit	script
+acacia-curve	Acacia.Engine	variant	SplineError	TooManyPoints	unit	script
+acacia-curve	Acacia.Engine	variant	SplineTangentMode	Auto	unit	script
+acacia-curve	Acacia.Engine	variant	SplineTangentMode	Broken	unit	script
+acacia-curve	Acacia.Engine	variant	SplineTangentMode	Continuous	unit	script
+acacia-curve	Acacia.Engine	variant	SplineTangentMode	Linear	unit	script
 acacia-curve	Acacia.Engine	variant	StepPosition	JumpBoth	unit	script
 acacia-curve	Acacia.Engine	variant	StepPosition	JumpEnd	unit	script
 acacia-curve	Acacia.Engine	variant	StepPosition	JumpNone	unit	script

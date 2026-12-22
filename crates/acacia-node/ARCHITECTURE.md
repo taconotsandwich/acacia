@@ -36,7 +36,7 @@ Package: `acacia-core`. Zone: runtime.
 | `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry`, `add_default_component` |
 | `load` | `format`, `validation`, `node_name`, `components`, `common`, `tree`, `instantiate`, `remap`, `transforms` |
 | `node_instance` | Instance expansion, override merging, script layer normalization |
-| `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, console |
+| `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, console, the `Spline2D`/`Spline3D` descriptors |
 | `operation` | `NodeLoadOperation`, `NodeLoadOpState` |
 | `policy`, `name`, `error`, `instance` | `NodeLoadPolicy`; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
 | `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing, three-way merge, descriptor-id form, skeleton reads |
@@ -108,14 +108,13 @@ decodes each component through the registry, and runs the
 ## Dependencies
 
 - Workspace: `acacia-api-desc`, `acacia-app`, `acacia-binary`,
-  `acacia-core`, `acacia-ecs`, `acacia-loader`, all without default
-  features, and `acacia-derive`; `acacia-script-fields` with
+  `acacia-core`, `acacia-curve` (with `ecs`), `acacia-ecs`, `acacia-loader`,
+  all without default features, and `acacia-derive`; `acacia-script-fields` with
   `scripting`, `acacia-console` with `console`, `acacia-paths` with
   `authoring`. External: `glam`, `serde`, `thiserror`, `tracing`, `uuid`,
   `xxhash-rust`; `serde_json` and `toml` with `authoring`.
 - `dependency_contract` (`runtime_facing_crates_exclude_the_editor`)
-  keeps `acacia-editor`, `acacia-editor-host` and `acacia-editor-app` out
-  of this crate's dependency closure.
+  keeps the editor crates out of this crate's dependency closure.
 - Edge feature purity (`crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs`)
   flags a game-linkable edge that turns on `authoring` here.
 - Dependents: about 70 crates: domain plugins, importers, `acacia-zone`,
@@ -128,7 +127,8 @@ decodes each component through the registry, and runs the
 - `scripting`: script table decoding; off, files with script tables are
   refused. `managed-scripting` (default) adds C# script fields.
 - `node-references` (default): the packed reference table codec.
-- `dimension-2d`, `dimension-3d` (default): transforms and propagation.
+- `dimension-2d`, `dimension-3d` (default): transforms, propagation and
+  the dimension's spline component and descriptor.
 - `authoring`: TOML, saving, merge, canonical form and lazy reads; turns
   on `managed-scripting` and both dimensions, with a separate packed codec.
 

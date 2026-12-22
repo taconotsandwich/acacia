@@ -1,0 +1,167 @@
+//! The points a spline passes through and how their tangents shape it.
+
+use glam::{Vec2, Vec3};
+
+use super::path::{Knot, Vector};
+
+/// How a spline point's tangents shape the segments on either side of it.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum SplineTangentMode {
+    /// The point ignores its tangents. A segment between two linear points is a straight
+    /// line, traced at an even pace; next to a curved point the handle sits on the point.
+    #[default]
+    Linear,
+    /// The point ignores its tangents and takes smooth ones from its neighbours, the
+    /// tangents of a uniform Catmull-Rom curve.
+    Auto,
+    /// The tangents point in opposite directions, so the curve passes the point smoothly;
+    /// their lengths may differ.
+    Continuous,
+    /// The tangents are independent, so the curve may turn sharply at the point.
+    Broken,
+}
+
+impl SplineTangentMode {
+    pub(crate) const fn from_u8_internal(raw: u8) -> Option<Self> {
+        Some(match raw {
+            0 => Self::Linear,
+            1 => Self::Auto,
+            2 => Self::Continuous,
+            3 => Self::Broken,
+            _ => return None,
+        })
+    }
+}
+
+/// One point of a [`Spline2D`](super::Spline2D), in the spline's space.
+///
+/// The tangents are offsets from the position to the Bezier handles: `in_tangent` toward
+/// the previous point, `out_tangent` toward the next. Only [`SplineTangentMode::Continuous`]
+/// and [`SplineTangentMode::Broken`] points read them.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct SplinePoint2D {
+    pub position: Vec2,
+    pub in_tangent: Vec2,
+    pub out_tangent: Vec2,
+    pub mode: SplineTangentMode,
+}
+
+/// One point of a [`Spline3D`](super::Spline3D), in the spline's space.
+///
+/// The tangents work as on [`SplinePoint2D`]. `roll` turns the spline's up direction about
+/// its tangent at this point, in radians; between two points it blends linearly.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct SplinePoint3D {
+    pub position: Vec3,
+    pub in_tangent: Vec3,
+    pub out_tangent: Vec3,
+    pub mode: SplineTangentMode,
+    pub roll: f32,
+}
+
+impl Knot for SplinePoint2D {
+    type Vector = Vec2;
+
+    fn position(&self) -> Vec2 {
+        self.position
+    }
+
+    fn in_tangent(&self) -> Vec2 {
+        self.in_tangent
+    }
+
+    fn out_tangent(&self) -> Vec2 {
+        self.out_tangent
+    }
+
+    fn mode(&self) -> SplineTangentMode {
+        self.mode
+    }
+
+    fn is_finite(&self) -> bool {
+        self.position.is_finite() && self.in_tangent.is_finite() && self.out_tangent.is_finite()
+    }
+
+    fn with_tangents(self, mode: SplineTangentMode, in_tangent: Vec2, out_tangent: Vec2) -> Self {
+        Self {
+            in_tangent,
+            out_tangent,
+            mode,
+            ..self
+        }
+    }
+
+    fn between(_start: &Self, _end: &Self, _u: f32, point: Self) -> Self {
+        point
+    }
+
+    fn at(position: Vec2) -> Self {
+        Self {
+            position,
+            ..Self::default()
+        }
+    }
+}
+
+impl Knot for SplinePoint3D {
+    type Vector = Vec3;
+
+    fn position(&self) -> Vec3 {
+        self.position
+    }
+
+    fn in_tangent(&self) -> Vec3 {
+        self.in_tangent
+    }
+
+    fn out_tangent(&self) -> Vec3 {
+        self.out_tangent
+    }
+
+    fn mode(&self) -> SplineTangentMode {
+        self.mode
+    }
+
+    fn is_finite(&self) -> bool {
+        self.position.is_finite()
+            && self.in_tangent.is_finite()
+            && self.out_tangent.is_finite()
+            && self.roll.is_finite()
+    }
+
+    fn with_tangents(self, mode: SplineTangentMode, in_tangent: Vec3, out_tangent: Vec3) -> Self {
+        Self {
+            in_tangent,
+            out_tangent,
+            mode,
+            ..self
+        }
+    }
+
+    fn between(start: &Self, end: &Self, u: f32, point: Self) -> Self {
+        Self {
+            roll: start.roll + (end.roll - start.roll) * u,
+            ..point
+        }
+    }
+
+    fn at(position: Vec3) -> Self {
+        Self {
+            position,
+            ..Self::default()
+        }
+    }
+}
+
+impl Vector for Vec2 {
+    fn dot(self, other: Self) -> f32 {
+        Vec2::dot(self, other)
+    }
+}
+
+impl Vector for Vec3 {
+    fn dot(self, other: Self) -> f32 {
+        Vec3::dot(self, other)
+    }
+}

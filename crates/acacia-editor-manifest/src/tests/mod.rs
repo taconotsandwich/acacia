@@ -486,10 +486,19 @@ fn particle_systems_carry_their_parent_group_into_the_manifest() {
 #[test]
 fn every_builtin_component_has_a_deliberate_package_attribution() {
     // The authoring components genuinely owned by the always-enabled core
-    // package: `RenderLayers`, `Tags`, `Disabled`, and core zone volumes
-    // `Zone2D` / `Zone3D` (`acacia-zone`). Any other name resolving to core
-    // means a component was misattributed to the fallback.
-    const CORE_ALLOWLIST: &[&str] = &["RenderLayers", "Tags", "Disabled", "Zone2D", "Zone3D"];
+    // package: `RenderLayers`, `Tags`, `Disabled`, the splines `Spline2D` /
+    // `Spline3D`, and core zone volumes `Zone2D` / `Zone3D` (`acacia-zone`).
+    // Any other name resolving to core means a component was misattributed to
+    // the fallback.
+    const CORE_ALLOWLIST: &[&str] = &[
+        "RenderLayers",
+        "Tags",
+        "Disabled",
+        "Spline2D",
+        "Spline3D",
+        "Zone2D",
+        "Zone3D",
+    ];
 
     let manifest = build_builtin_manifest();
     let drifted: Vec<&str> = manifest
