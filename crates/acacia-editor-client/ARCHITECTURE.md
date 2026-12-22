@@ -75,7 +75,8 @@ caller without a runtime.
 ## Dependencies
 
 - `acacia-editor-protocol` for the wire and agentic types,
-  `acacia-paths` for the current user; `tokio`, `serde_json`.
+  `acacia-paths` for the current user; `tokio`, `serde_json`,
+  `thiserror`.
 - Dependents: `acacia-cli` and `acacia-editor-cli`; `acacia-editor-mcp`, in
   its tests.
 
