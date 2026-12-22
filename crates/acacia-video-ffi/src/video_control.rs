@@ -4,7 +4,7 @@ use std::mem::MaybeUninit;
 use crate::ffi_types::{
     FfiVideoBackend, FfiVideoErrorCategory, FfiVideoPlaybackState, FfiVideoReadiness, FfiVideoSnapshot,
 };
-use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
+use acacia_ffi_abi::{ArgError, IdIn, Out, copy_exact, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::status::StatusCode;
@@ -314,32 +314,26 @@ pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) ->
     acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_priority(priority.into())))
 }
 
-/// Play `src` on the surface instead of the source its markup names.
+/// Play the clip whose asset id `asset_id_ptr` holds, as 16 big-endian bytes,
+/// on the surface instead of the source its markup names.
 ///
 /// The clip opens on the next update, the same boundary a markup `src` change
 /// is honoured on, and the request holds until the markup names a different
-/// source.
-///
-/// # Safety
-///
-/// `src` points to `src_len` readable bytes, or is null with a zero length.
-///
-/// A negative `src_len`, or a null `src` with a nonzero `src_len`, is refused
-/// with the last error set.
+/// source. A null pointer and the nil id name no clip and are refused with the
+/// last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_video_set_source(surface: u64, src: *const u8, src_len: i32) -> StatusCode {
+pub extern "C" fn acacia_video_set_source(surface: u64, asset_id_ptr: IdIn<'_>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `src` as `src_len` readable bytes.
-        let src = match unsafe { utf8(src, src_len) } {
-            Ok(src) => src,
-            Err(err) => return report("src", err),
+        let clip = match required(asset_id_ptr) {
+            Ok(bytes) => acacia_video::engine::video_clip_ref(*bytes),
+            Err(err) => return report("asset_id_ptr", err),
         };
-        if src.is_empty() {
-            set_last_error("video source is empty");
+        if clip.is_nil() {
+            set_last_error("video source names no clip");
             return StatusCode::InvalidArgument;
         }
-        with_surface(surface, |mut surface| surface.set_source(src))
+        with_surface(surface, |mut surface| surface.set_source(clip))
     })
 }
 

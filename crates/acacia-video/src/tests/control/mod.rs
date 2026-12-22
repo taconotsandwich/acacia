@@ -118,13 +118,14 @@ fn a_surface_with_no_source_yet_is_still_addressable() {
 
     state.observe(&id);
     let mut bound = state.surface(id.token()).expect("the document holds it");
-    bound.set_source("clip.webm");
+    let clip = acacia_core::AssetRef::new(acacia_core::AssetId::new());
+    bound.set_source(clip);
 
     let snapshot = bound.get_snapshot();
     assert_eq!(snapshot.generation, 0);
     assert_eq!(snapshot.readiness, VideoReadiness::Loading);
     assert!(snapshot.last_error.is_none());
-    assert_eq!(state.source_request(&id), Some(&SourceRequest::Set("clip.webm".into())));
+    assert_eq!(state.source_request(&id), Some(&SourceRequest::Set(clip)));
 }
 
 #[test]

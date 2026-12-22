@@ -5159,7 +5159,7 @@ acacia_status_code acacia_video_set_muted(uint64_t surface, uint8_t muted);
 acacia_status_code acacia_video_set_audio_enabled(uint64_t surface, uint8_t enabled);
 acacia_status_code acacia_video_set_audio_bus(uint64_t surface, uint32_t bus);
 acacia_status_code acacia_video_set_audio_priority(uint64_t surface, uint8_t priority);
-acacia_status_code acacia_video_set_source(uint64_t surface, const uint8_t* src, int32_t src_len);
+acacia_status_code acacia_video_set_source(uint64_t surface, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_video_clear_source(uint64_t surface);
 acacia_status_code acacia_water_surface_get(acacia_entity entity, acacia_ffi_water_surface* out_data);
 acacia_status_code acacia_water_surface_set(acacia_entity entity, const acacia_ffi_water_surface* data);

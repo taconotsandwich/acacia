@@ -44,8 +44,8 @@ Package: `acacia-video`. Zone: runtime.
    `VIDEO_MANAGED_ABI_VERSION` before touching the output, and a compile-time
    block in `src/video_control.rs` holds every field offset and the
    72-byte size.
-4. Out-of-range codes and malformed text are refused: an empty source,
-   a negative length or invalid UTF-8.
+4. Malformed arguments are refused: a null or nil clip id, a negative
+   length or invalid UTF-8.
 
 ## Dependencies
 

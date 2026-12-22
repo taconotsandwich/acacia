@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Acacia.Engine.Audio;
+using Acacia.Engine.Serialization;
 #nullable enable
 
 namespace Acacia.Engine.Video;
@@ -147,7 +148,7 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
         Command(NativeMethods.acacia_video_set_audio_priority(Id, priority.Value), "Video set audio priority failed");
 
     /// <summary>
-    /// Play <paramref name="src"/> here instead of the source the element's
+    /// Play <paramref name="clip"/> here instead of the source the element's
     /// markup names.
     /// </summary>
     /// <remarks>
@@ -155,16 +156,15 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     /// honoured on -- and the request holds until the markup names a different
     /// source, at which point the document wins again.
     /// </remarks>
-    public unsafe void SetSource(string src)
+    /// <exception cref="ArgumentException"><paramref name="clip"/> names no clip.</exception>
+    public unsafe void SetSource(AssetRef<VideoClipAsset> clip)
     {
-        ArgumentException.ThrowIfNullOrEmpty(src);
+        if (clip.IsEmpty)
+            throw new ArgumentException("Video clip reference must not be empty.", nameof(clip));
 
-        int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(src);
-        Span<byte> bytes = byteCount <= StackSourceBytes ? stackalloc byte[byteCount] : new byte[byteCount];
-        RuntimeReferenceGuards.StrictUtf8.GetBytes(src, bytes);
-
-        fixed (byte* ptr = bytes)
-            Command(NativeMethods.acacia_video_set_source(Id, (nint)ptr, bytes.Length), "Video set source failed");
+        byte* idBytes = stackalloc byte[16];
+        UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
+        Command(NativeMethods.acacia_video_set_source(Id, (nint)idBytes), "Video set source failed");
     }
 
     /// <summary>
@@ -235,10 +235,6 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
-
-    /// Longer than the paths that make up nearly every source; anything longer
-    /// falls back to the heap.
-    private const int StackSourceBytes = 512;
 
     /// Long enough for the paths and decoder messages that make up nearly every
     /// failure text.

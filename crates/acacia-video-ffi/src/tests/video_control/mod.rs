@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
@@ -311,17 +311,15 @@ fn a_command_on_a_token_naming_no_surface_is_rejected() {
 #[test]
 fn a_source_set_here_is_recorded_for_the_presenter() {
     let (mut world, id) = world_with_surface();
+    let clip = AssetId::new();
     enter_world(&mut world, |scope| {
-        let src = "other.webm";
-        let status =
-            // SAFETY: `src` is a `&'static str`, so `src.as_ptr()` points to the `src.len()`
-            // readable bytes passed as `src_len`, as `acacia_video_set_source` requires.
-            unsafe { acacia_video_set_source(id.token().value(), src.as_ptr(), src.len() as i32) };
+        let bytes = *clip.value().as_bytes();
+        let status = acacia_video_set_source(id.token().value(), Some(&bytes));
         assert_eq!(status, StatusCode::Ok);
         scope.with_mut(|world| {
             assert_eq!(
                 world.get_resource::<VideoState>().unwrap().source_request(&id),
-                Some(&SourceRequest::Set(src.into()))
+                Some(&SourceRequest::Set(AssetRef::new(clip)))
             );
         });
 
@@ -334,28 +332,27 @@ fn a_source_set_here_is_recorded_for_the_presenter() {
     );
 }
 
+/// No id and the nil id both name no clip, and are refused before the surface
+/// is touched, each with a last error that says which.
 #[test]
-fn an_empty_or_invalid_source_is_rejected_before_the_surface_is_touched() {
+fn a_source_naming_no_clip_is_rejected_before_the_surface_is_touched() {
     let (mut world, id) = world_with_surface();
-    let (empty, negative, not_utf8) = enter_world(&mut world, |_| {
-        // SAFETY: null with a zero `src_len` is the case the contract allows; `utf8` yields the
-        // empty string without reading and the export refuses it.
-        let empty = unsafe { acacia_video_set_source(id.token().value(), std::ptr::null(), 0) };
-        // SAFETY: `b"x"` is a static literal, but a negative `src_len` is outside the contract;
-        // `utf8` refuses it in `Len::to_usize` (`ArgError::NegativeLength`) before the pointer is
-        // checked or read.
-        let negative = unsafe { acacia_video_set_source(id.token().value(), b"x".as_ptr(), -1) };
-        // SAFETY: the temporary `[0xff]` array lives until this call returns, so its pointer covers
-        // the one readable byte passed as `src_len`; the export reads it only to reject the invalid
-        // UTF-8.
-        let not_utf8 = unsafe { acacia_video_set_source(id.token().value(), [0xffu8].as_ptr(), 1) };
-        (empty, negative, not_utf8)
+    let last_error = acacia_scripting_core::error_buffer::peek_last_error;
+    enter_world(&mut world, |_| {
+        let surface = id.token().value();
+
+        assert_eq!(acacia_video_set_source(surface, None), StatusCode::InvalidArgument);
+        assert_eq!(last_error(), "asset_id_ptr: null pointer");
+
+        let nil = [0u8; 16];
+        assert_eq!(
+            acacia_video_set_source(surface, Some(&nil)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(last_error(), "video source names no clip");
     })
     .expect("no world is bound");
 
-    assert_eq!(empty, StatusCode::InvalidArgument);
-    assert_eq!(negative, StatusCode::InvalidArgument);
-    assert_eq!(not_utf8, StatusCode::InvalidArgument);
     assert!(
         world
             .get_resource::<VideoState>()
@@ -363,6 +360,20 @@ fn an_empty_or_invalid_source_is_rejected_before_the_surface_is_touched() {
             .source_request(&id)
             .is_none()
     );
+}
+
+/// A clip handed to a token naming no surface is refused like any other
+/// command on it.
+#[test]
+fn a_source_for_a_token_naming_no_surface_is_rejected() {
+    let (mut world, _) = world_with_surface();
+    let bytes = *AssetId::new().value().as_bytes();
+    let stale = enter_world(&mut world, |_| {
+        acacia_video_set_source(0x1234_5678_9abc_def0, Some(&bytes))
+    })
+    .expect("no world is bound");
+
+    assert_eq!(stale, StatusCode::InvalidHandle);
 }
 
 /// Two spellings of one contract are only worth having while they agree.
@@ -398,27 +409,9 @@ fn the_generated_constants_match_the_engine_codes() {
 /// names the parameter it came in.
 #[test]
 fn bad_buffers_name_the_parameter() {
-    let (mut world, id) = world_with_surface();
+    let (mut world, _) = world_with_surface();
     enter_world(&mut world, |_| {
-        let surface = id.token().value();
         let last_error = acacia_scripting_core::error_buffer::peek_last_error;
-
-        // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
-        let null = unsafe { acacia_video_set_source(surface, std::ptr::null(), 3) };
-        assert_eq!(null, StatusCode::InvalidArgument);
-        assert_eq!(last_error(), "src: null pointer with length 3");
-        // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
-        let negative = unsafe { acacia_video_set_source(surface, b"x".as_ptr(), -1) };
-        assert_eq!(negative, StatusCode::InvalidArgument);
-        assert_eq!(last_error(), "src: negative length -1");
-        // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
-        let not_utf8 = unsafe { acacia_video_set_source(surface, [0xffu8].as_ptr(), 1) };
-        assert_eq!(not_utf8, StatusCode::InvalidArgument);
-        assert_eq!(last_error(), "src: invalid UTF-8 at byte 0");
-        // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
-        let empty = unsafe { acacia_video_set_source(surface, std::ptr::null(), 0) };
-        assert_eq!(empty, StatusCode::InvalidArgument);
-        assert_eq!(last_error(), "video source is empty");
 
         // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
         let expected = unsafe { acacia_video_snapshot_message(std::ptr::null_mut(), 0) };
@@ -430,11 +423,4 @@ fn bad_buffers_name_the_parameter() {
         assert_eq!(buf, [0xAB; 4]);
     })
     .expect("no world is bound");
-    assert!(
-        world
-            .get_resource::<VideoState>()
-            .unwrap()
-            .source_request(&id)
-            .is_none()
-    );
 }

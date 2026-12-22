@@ -47,9 +47,10 @@
 //! [`set_audio_bus`]: VideoSurface::set_audio_bus
 //! [`set_audio_priority`]: VideoSurface::set_audio_priority
 
-use acacia_core::Entity;
+use acacia_core::{AssetRef, Entity};
 
 use crate::audio_settings::VideoAudioSettings;
+use crate::clip::VideoClip;
 use crate::instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
 use crate::session::PlaybackSession;
 use crate::snapshot::VideoSnapshot;
@@ -111,7 +112,7 @@ impl VideoSurface<'_> {
             .expect("a resolved surface is still in the state that resolved it")
     }
 
-    /// Play this source instead of the one the element's markup names.
+    /// Play `clip` instead of the source the element's markup names.
     ///
     /// It does not open here: opening needs the asset server, which the
     /// presenter has and a controller does not. The next run of the video
@@ -123,9 +124,10 @@ impl VideoSurface<'_> {
     ///
     /// The surface starts over on the source it is handed: a new session, at
     /// position zero, stopped unless the element autoplays, and counting one
-    /// generation higher.
-    pub fn set_source(&mut self, src: impl Into<String>) {
-        self.state.request_source(&self.id, SourceRequest::Set(src.into()));
+    /// generation higher. A clip the asset server cannot load fails the
+    /// surface the way a markup `src` that names nothing does.
+    pub fn set_source(&mut self, clip: AssetRef<VideoClip>) {
+        self.state.request_source(&self.id, SourceRequest::Set(clip));
     }
 
     /// Show nothing, whatever the markup says.

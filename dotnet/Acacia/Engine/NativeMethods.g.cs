@@ -48732,21 +48732,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
-    /// <summary>Play this source on the surface instead of the one its markup names, from the next update.</summary>
+    /// <summary>Play the clip this asset id names on the surface instead of the source its markup names, from the next update.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_video_set_source")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_video_set_source_native(ulong surface, IntPtr src, int src_len);
+    private static partial StatusCode acacia_video_set_source_native(ulong surface, IntPtr asset_id_ptr);
 
-    internal static StatusCode acacia_video_set_source(ulong surface, IntPtr src, int src_len)
+    internal static StatusCode acacia_video_set_source(ulong surface, IntPtr asset_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_video_set_source_native(surface, src, src_len);
+            return acacia_video_set_source_native(surface, asset_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_video_set_source_native(surface, src, src_len);
+            return acacia_video_set_source_native(surface, asset_id_ptr);
         }
         finally
         {

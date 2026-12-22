@@ -16,7 +16,7 @@ mod tests {
     };
     use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
     use acacia_test::{acacia_test, TestFailure, TestHost, TestPresentation};
-    use acacia_video::{VideoReadiness, VideoPlaybackState, VideoState, VideoSurfaceId};
+    use acacia_video::{VideoClip, VideoReadiness, VideoPlaybackState, VideoState, VideoSurfaceId};
     use std::time::{Duration, Instant};
 
     fn failure(error: impl std::fmt::Display) -> TestFailure {
@@ -167,9 +167,13 @@ mod tests {
                 5 if snapshot.state == VideoPlaybackState::Stopped => {
                     test.observe("ended", snapshot.position)?;
                     self.generation = snapshot.generation;
+                    let mono = cx
+                        .load_asset::<VideoClip>("project://assets/videos/mono.webm")
+                        .map_err(failure)?
+                        .asset_ref();
                     let mut video = cx.resource_mut::<VideoState>().unwrap();
                     let mut surface = video.surface(token).unwrap();
-                    surface.set_source("project://assets/videos/mono.webm");
+                    surface.set_source(mono);
                     surface.set_looping(true);
                     surface.play();
                     self.stage = 6;

@@ -263,10 +263,9 @@ name = "acacia_video_set_source"
 returns = "StatusCode"
 params = [
     { name = "surface", type = "u64" },
-    { name = "src", type = "*const u8" },
-    { name = "src_len", type = "i32" },
+    { name = "asset_id_ptr", type = "*const u8" },
 ]
-doc = "Play this source on the surface instead of the one its markup names, from the next update."
+doc = "Play the clip this asset id names on the surface instead of the source its markup names, from the next update."
 
 [[functions]]
 name = "acacia_video_clear_source"

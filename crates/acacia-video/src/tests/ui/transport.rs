@@ -149,17 +149,20 @@ fn changed_markup_still_drives_the_session() {
     std::fs::remove_file(video).ok();
 }
 
-/// A source handed over by the API is the one that plays, and it is opened once
-/// rather than reopened every frame.
+/// A clip handed over by the API is the one that plays, and it is opened once
+/// rather than reopened every frame. The session carries the clip's catalog
+/// key, which is the name the clip goes by.
 #[test]
 fn a_source_set_through_the_api_replaces_the_markup() {
     let authored = write_temp_video("api-source-authored");
-    let asked = write_temp_video("api-source-asked");
     let markup = format!(
         "<div><Video id=\"clip\" src=\"{}\"/></div>",
         authored.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
+    let key = "project://assets/videos/api-source-asked.webm";
+    let asked = acacia_core::AssetId::new();
+    install_catalog_video(&mut world, key, asked, WEBM);
     acacia_ui_mount::ui_extension_system(&mut world);
 
     let token = {
@@ -167,21 +170,17 @@ fn a_source_set_through_the_api_replaces_the_markup() {
         let mut surface = state
             .surface_by_element(entity, "clip")
             .expect("the markup named it");
-        surface.set_source(asked.to_string_lossy().to_string());
+        surface.set_source(acacia_core::AssetRef::new(asked));
         surface.token()
     };
 
     acacia_ui_mount::ui_extension_system(&mut world);
-    assert_eq!(
-        world
-            .resource::<VideoState>()
-            .sessions
-            .values()
-            .next()
-            .expect("session")
-            .src(),
-        asked.to_string_lossy()
-    );
+    {
+        let state = world.resource::<VideoState>();
+        let session = state.sessions.values().next().expect("session");
+        assert_eq!(session.clip().id(), asked);
+        assert_eq!(session.src(), key);
+    }
     let generation = world
         .resource::<VideoState>()
         .snapshot(token)
@@ -201,7 +200,33 @@ fn a_source_set_through_the_api_replaces_the_markup() {
     );
 
     std::fs::remove_file(authored).ok();
-    std::fs::remove_file(asked).ok();
+}
+
+/// A clip the asset server cannot find fails the surface the way a markup
+/// `src` naming nothing does, and with no catalog key to go by the failure
+/// names the clip by its asset id.
+#[test]
+fn a_clip_the_server_cannot_find_fails_the_surface() {
+    let (mut world, entity) = world_with_video("<div><Video id=\"clip\"/></div>");
+    acacia_ui_mount::ui_extension_system(&mut world);
+    let missing = acacia_core::AssetId::new();
+    let token = {
+        let state = world.resource_mut::<VideoState>();
+        let mut surface = state
+            .surface_by_element(entity, "clip")
+            .expect("the markup named it");
+        surface.set_source(acacia_core::AssetRef::new(missing));
+        surface.token()
+    };
+    acacia_ui_mount::ui_extension_system(&mut world);
+
+    let snapshot = world
+        .resource::<VideoState>()
+        .snapshot(token)
+        .expect("the surface outlives its failure");
+    assert_eq!(snapshot.readiness, VideoReadiness::Failed);
+    let error = snapshot.last_error.expect("a failure says why");
+    assert!(error.message().contains(&missing.to_string()), "{error:?}");
 }
 
 /// The other half of the same rule the transport follows: the document wins
@@ -209,20 +234,32 @@ fn a_source_set_through_the_api_replaces_the_markup() {
 #[test]
 fn changed_markup_takes_the_source_back() {
     let first = write_temp_video("api-source-first");
-    let asked = write_temp_video("api-source-asked-back");
     let third = write_temp_video("api-source-third");
     let markup = format!(
         "<div><Video id=\"clip\" src=\"{}\"/></div>",
         first.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
+    let asked = acacia_core::AssetId::new();
+    install_catalog_video(&mut world, "project://assets/videos/api-source-asked-back.webm", asked, WEBM);
     acacia_ui_mount::ui_extension_system(&mut world);
     world
         .resource_mut::<VideoState>()
         .surface_by_element(entity, "clip")
         .expect("the markup named it")
-        .set_source(asked.to_string_lossy().to_string());
+        .set_source(acacia_core::AssetRef::new(asked));
     acacia_ui_mount::ui_extension_system(&mut world);
+    assert_eq!(
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .expect("session")
+            .clip()
+            .id(),
+        asked
+    );
 
     set_video_src(&mut world, entity, &third.to_string_lossy());
     acacia_ui_mount::ui_extension_system(&mut world);
@@ -239,7 +276,6 @@ fn changed_markup_takes_the_source_back() {
     );
 
     std::fs::remove_file(first).ok();
-    std::fs::remove_file(asked).ok();
     std::fs::remove_file(third).ok();
 }
 
@@ -354,12 +390,13 @@ fn a_seek_issued_while_the_source_is_loading_still_lands() {
 #[test]
 fn a_source_change_resets_the_transport() {
     let first = write_temp_video("reset-transport-first");
-    let second = write_temp_video("reset-transport-second");
     let markup = format!(
         "<div><Video id=\"clip\" src=\"{}\"/></div>",
         first.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
+    let second = acacia_core::AssetId::new();
+    install_catalog_video(&mut world, "project://assets/videos/reset-transport-second.webm", second, WEBM);
     update_until(&mut world, |world| {
         world
             .resource::<VideoState>()
@@ -385,19 +422,19 @@ fn a_source_change_resets_the_transport() {
         .resource_mut::<VideoState>()
         .surface_by_element(entity, "clip")
         .expect("surface")
-        .set_source(second.to_string_lossy().to_string());
+        .set_source(acacia_core::AssetRef::new(second));
     update_until(&mut world, |world| {
         world
             .resource::<VideoState>()
             .sessions
             .values()
             .next()
-            .is_some_and(|session| session.readiness() == VideoReadiness::Ready)
+            .is_some_and(|session| session.clip().id() == second && session.readiness() == VideoReadiness::Ready)
     });
 
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
-    assert_eq!(session.src(), second.to_string_lossy());
+    assert_eq!(session.clip().id(), second);
     assert_eq!(session.position(), 0.0);
     assert_eq!(
         session.state(),
@@ -406,7 +443,6 @@ fn a_source_change_resets_the_transport() {
     );
 
     std::fs::remove_file(first).ok();
-    std::fs::remove_file(second).ok();
 }
 
 /// A seek moves the clock and the soundtrack on the tick it is applied, and the

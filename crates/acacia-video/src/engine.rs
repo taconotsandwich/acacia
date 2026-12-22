@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use acacia_core::{AssetId, AssetRef};
 use acacia_loader::AssetError;
 
 use crate::clip::{VideoClip, VideoMetadata};
@@ -14,6 +15,11 @@ use crate::format::{VideoCodec, VideoContainer};
 use crate::session::{VideoPlaybackState, VideoReadiness};
 use crate::snapshot::VideoSnapshot;
 use crate::source::VideoSource;
+
+/// The clip an ABI caller names by the 16 big-endian bytes of its asset id.
+pub fn video_clip_ref(id: [u8; 16]) -> AssetRef<VideoClip> {
+    AssetRef::new(AssetId::from_uuid(uuid::Uuid::from_bytes(id)))
+}
 
 /// Load compressed container bytes through the engine's own decoder.
 pub fn video_clip_from_bytes(bytes: &[u8]) -> Result<VideoClip, AssetError> {

@@ -12,7 +12,7 @@ use crate::session::{PlaybackSession, VideoPlaybackState, VideoReadiness};
 use super::VideoUIScratch;
 use super::markup::{authored_surface, surface_id};
 use super::presentation::{Showing, dynamic_format, show};
-use super::resolve::{FailedSource, load_clip};
+use super::resolve::{FailedSource, Source};
 use super::session_lifecycle::remove_session;
 
 pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
@@ -76,14 +76,13 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
             if previous.as_ref().is_none_or(|was| was.src != markup.src) {
                 state.clear_source_request(&id);
             }
-            let mut authored = markup;
-            match state.source_request(&id) {
-                Some(SourceRequest::Set(src)) => authored.src.clone_from(src),
-                Some(SourceRequest::Clear) => authored.src.clear(),
-                None => {}
-            }
+            let source = match state.source_request(&id) {
+                Some(SourceRequest::Set(clip)) => Some(Source::Clip(clip.id())),
+                Some(SourceRequest::Clear) => None,
+                None => (!markup.src.is_empty()).then(|| Source::Markup(markup.src.clone())),
+            };
 
-            if authored.src.is_empty() {
+            let Some(source) = source else {
                 // Only a surface that had a session had something to lose. One
                 // whose source never loaded is already blank, and its failure
                 // said why.
@@ -103,15 +102,15 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                     &id,
                     Showing::Nothing,
                     visible,
-                    &authored,
+                    &markup,
                     &mut scratch,
                 );
                 continue;
-            }
-            if let Some(session) = state.sessions.get(&id).filter(|session| session.src() == authored.src) {
+            };
+            if let Some(session) = state.sessions.get(&id).filter(|session| source.is_played_by(session)) {
                 let asset_id = session.clip().id();
                 if let Some(watched) = scratch.watched_sources.get_mut(&asset_id)
-                    && let Err(error) = watched.reload_if_changed(session.clip(), &authored.src)
+                    && let Err(error) = watched.reload_if_changed(session.clip(), session.src())
                 {
                     tracing::warn!(%error, "video filesystem hot reload refused");
                 }
@@ -119,7 +118,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
             // A failed source is retried on a backoff, immediately after its
             // file changes.
             let failure_attempt = match scratch.failures.get(&id) {
-                Some(failure) if failure.is_same_source(&authored.src) => {
+                Some(failure) if failure.is_same_source(&source) => {
                     if Instant::now() < failure.retry_at {
                         show(
                             world,
@@ -128,7 +127,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                             &id,
                             Showing::Failed,
                             visible,
-                            &authored,
+                            &markup,
                             &mut scratch,
                         );
                         continue;
@@ -143,7 +142,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
             let needs_load = state
                 .sessions
                 .get(&id)
-                .is_none_or(|session| session.src() != authored.src);
+                .is_none_or(|session| !source.is_played_by(session));
             if needs_load {
                 scratch.invalidate(&id);
                 let replacing = state.sessions.contains_key(&id);
@@ -153,17 +152,17 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                 if replacing {
                     state.raise(&id, VideoEventKind::SourceReplaced);
                 }
-                match load_clip(server, state.filesystem_sources(), &authored.src) {
+                match source.load(server, state.filesystem_sources()) {
                     Ok(loaded) => {
                         let asset_id = loaded.handle.id();
                         if let Some(watched) = loaded.watched {
                             scratch.watched_sources.entry(asset_id).or_insert(watched);
                         }
-                        let mut session = PlaybackSession::new(loaded.handle, authored.src.clone(), state.budget());
+                        let mut session = PlaybackSession::new(loaded.handle, source.label(server), state.budget());
                         if loaded.transient {
                             scratch.transient.insert(id.clone());
                         }
-                        if authored.autoplay {
+                        if markup.autoplay {
                             session.play();
                         }
                         state.open(id.clone(), session);
@@ -182,7 +181,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                         state.raise(&id, VideoEventKind::Error(error));
                         scratch
                             .failures
-                            .insert(id.clone(), FailedSource::capture(&authored.src, path, failure_attempt));
+                            .insert(id.clone(), FailedSource::capture(&source, path, failure_attempt));
                         show(
                             world,
                             elements,
@@ -190,7 +189,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                             &id,
                             Showing::Failed,
                             visible,
-                            &authored,
+                            &markup,
                             &mut scratch,
                         );
                         continue;
@@ -214,11 +213,11 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
             // session that was just created has nothing to compare against and
             // takes all of it.
             let previous = if needs_load { None } else { previous };
-            if previous.as_ref().is_none_or(|was| was.looping != authored.looping) {
-                session.set_looping(authored.looping);
+            if previous.as_ref().is_none_or(|was| was.looping != markup.looping) {
+                session.set_looping(markup.looping);
             }
-            if previous.as_ref().is_none_or(|was| was.speed != authored.speed) {
-                session.set_speed(authored.speed);
+            if previous.as_ref().is_none_or(|was| was.speed != markup.speed) {
+                session.set_speed(markup.speed);
             }
             // Told every tick rather than on the edge, because the presenter
             // is what knows and the session is what remembers: `visible` is
@@ -280,7 +279,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                         &id,
                         Showing::Nothing,
                         visible,
-                        &authored,
+                        &markup,
                         &mut scratch,
                     );
                 }
@@ -288,22 +287,22 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                     // A stopped surface still holds a picture; whether it shows
                     // one is the only thing this asks.
                     let showing = match picture_format {
-                        Some(format) if !(transport == VideoPlaybackState::Stopped && authored.poster_when_stopped) => {
+                        Some(format) if !(transport == VideoPlaybackState::Stopped && markup.poster_when_stopped) => {
                             Showing::Picture(format)
                         }
                         _ => Showing::Nothing,
                     };
-                    show(world, elements, element, &id, showing, visible, &authored, &mut scratch);
+                    show(world, elements, element, &id, showing, visible, &markup, &mut scratch);
                 }
                 VideoReadiness::Failed => {
-                    // The same path `load_clip` would have read, so the retry
-                    // notices the author fixing the file. A catalog key and a
-                    // path outside every approved root both answer `None`, and
-                    // neither is stat-ed.
-                    let path = state.filesystem_sources().resolve(&authored.src);
+                    // The same path loading would have read, so the retry
+                    // notices the author fixing the file. A catalog key, a path
+                    // outside every approved root and a clip all answer `None`,
+                    // and none of them is stat-ed.
+                    let path = source.file(state.filesystem_sources());
                     scratch
                         .failures
-                        .insert(id.clone(), FailedSource::capture(&authored.src, path, failure_attempt));
+                        .insert(id.clone(), FailedSource::capture(&source, path, failure_attempt));
                     // The session is about to go; its reason has to stay behind,
                     // or a game polling the surface finds nothing at all one
                     // frame after a failure was reported.
@@ -319,7 +318,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                         &id,
                         Showing::Failed,
                         visible,
-                        &authored,
+                        &markup,
                         &mut scratch,
                     );
                 }

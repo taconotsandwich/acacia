@@ -47,10 +47,10 @@ Package: `acacia-video`. Zone: runtime.
 1. `engine::video_clip_from_bytes` strips the artifact envelope and reads
    `VideoMetadata` through `Av1Backend` directly (`open_canonical`).
 2. Each frame acacia-ui runs `VideoUIExtension` over the `<video>`
-   elements: apply markup changes, resolve `src` (catalog first, then a
-   path `FilesystemSources` approves), open a `PlaybackSession` into
-   `VideoState` and `tick` it, which moves the clock (the mixer's sample
-   cursor with `audio`) and points the `StreamState` at its frame.
+   elements: apply markup changes, resolve `src` (catalog, then a path
+   `FilesystemSources` approves) or the clip `set_source` named, open a
+   `PlaybackSession` into `VideoState` and `tick` it: the clock moves (the
+   mixer's sample cursor with `audio`) and `StreamState` points at its frame.
 3. `StreamState::for_clip` reserves a `DecodeLease`, then
    `VideoClip::open_decoder` asks `default_registry`; the decoder runs on
    a worker thread behind bounded channels.

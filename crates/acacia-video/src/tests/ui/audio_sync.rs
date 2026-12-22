@@ -343,16 +343,28 @@ fn the_audio_settings_outlive_the_source_they_were_set_on() {
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(voice(&app.world).expect("voice").1, 0.5);
 
-    let second = write_temp_video("audio-outlives-second");
-    settings(&mut app, entity).set_source(second.to_string_lossy().to_string());
-    acacia_ui_mount::ui_extension_system(&mut app.world);
-    acacia_ui_mount::ui_extension_system(&mut app.world);
+    let second = acacia_core::AssetId::new();
+    install_catalog_video(
+        &mut app.world,
+        "project://assets/videos/audio-outlives-second.webm",
+        second,
+        WEBM,
+    );
+    settings(&mut app, entity).set_source(acacia_core::AssetRef::new(second));
+    update_until(&mut app.world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .is_some_and(|session| session.clip().id() == second && session.readiness() == VideoReadiness::Ready)
+    });
     wait_for_voice(&mut app);
 
     let token = VideoSurfaceId::authored(entity, "clip").token();
     let state = app.world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
-    assert_eq!(session.src(), second.to_string_lossy());
+    assert_eq!(session.clip().id(), second);
     assert_eq!(
         state.snapshot(token).expect("snapshot").audio.volume(),
         0.5,
@@ -365,7 +377,6 @@ fn the_audio_settings_outlive_the_source_they_were_set_on() {
     );
 
     std::fs::remove_file(first).ok();
-    std::fs::remove_file(second).ok();
 }
 
 #[test]
@@ -432,9 +443,15 @@ fn source_replacement_waits_for_the_old_voice_stop_queue_slot() {
     acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>())
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect("fill the one-command queue");
-    let second = write_temp_video("audio-replace-queue-second");
+    let second = acacia_core::AssetId::new();
+    install_catalog_video(
+        &mut app.world,
+        "project://assets/videos/audio-replace-queue-second.webm",
+        second,
+        WEBM,
+    );
 
-    settings(&mut app, entity).set_source(second.to_string_lossy().to_string());
+    settings(&mut app, entity).set_source(acacia_core::AssetRef::new(second));
     acacia_ui_mount::ui_extension_system(&mut app.world);
     let state = app.world.resource::<VideoState>();
     let retained = state.sessions.values().next().expect("old session retained");
@@ -455,12 +472,12 @@ fn source_replacement_waits_for_the_old_voice_stop_queue_slot() {
             .values()
             .next()
             .expect("replacement session")
-            .src(),
-        second.to_string_lossy()
+            .clip()
+            .id(),
+        second
     );
 
     std::fs::remove_file(first).ok();
-    std::fs::remove_file(second).ok();
 }
 
 #[test]

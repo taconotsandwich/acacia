@@ -259,7 +259,9 @@ public class VideoApiTests
         Assert.Throws<InvalidOperationException>(() => surface.GetSnapshot());
         Assert.Throws<InvalidOperationException>(surface.Play);
         Assert.Throws<InvalidOperationException>(() => surface.Seek(1.0));
-        Assert.Throws<InvalidOperationException>(() => surface.SetSource("clip.webm"));
+        Assert.Throws<InvalidOperationException>(() =>
+            surface.SetSource(new AssetRef<VideoClipAsset>(new AssetId(Guid.NewGuid())))
+        );
 
         // The audio settings apply to a surface with no clip, but not to one the
         // document does not hold at all -- which is what this surface is.
@@ -275,8 +277,7 @@ public class VideoApiTests
     {
         var surface = VideoSurface.ForAuthoredId(new Entity(1), "intro");
 
-        Assert.Throws<ArgumentNullException>(() => surface.SetSource(null!));
-        Assert.Throws<ArgumentException>(() => surface.SetSource(string.Empty));
+        Assert.Throws<ArgumentException>(() => surface.SetSource(default));
     }
 
     [Fact]

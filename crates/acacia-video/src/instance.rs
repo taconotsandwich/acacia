@@ -3,10 +3,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::Entity;
+use acacia_core::{AssetRef, Entity};
 use acacia_ecs::Resource;
 
 use crate::audio_settings::VideoAudioSettings;
+use crate::clip::VideoClip;
 use crate::decode::budget::DecodeBudget;
 use crate::error::{VideoErrorCategory, VideoPlaybackError};
 use crate::filesystem::FilesystemSources;
@@ -178,8 +179,8 @@ struct SurfaceRecord {
 /// rule the transport follows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SourceRequest {
-    /// Play this instead of the markup's `src`.
-    Set(String),
+    /// Play this clip instead of the markup's `src`.
+    Set(AssetRef<VideoClip>),
     /// Play nothing, whatever the markup says.
     Clear,
 }
