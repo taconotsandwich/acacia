@@ -1,10 +1,13 @@
 //! Package editors linked into a live editor host, as the editor app links
-//! them: the graph package's editor and the windows the behavior and
-//! animation packages give it, each driven through the host's services.
+//! them: the shader graphs of the rendering package's editor and the windows
+//! the behavior and animation packages give the graph package's, each driven
+//! through the host's services.
 
 #[cfg(feature = "acacia-animation3d")]
 extern crate acacia_animation3d_editor;
 extern crate acacia_graph_editor;
+#[cfg(feature = "acacia-rendering")]
+extern crate acacia_rendering_editor;
 
 mod graph_schemas;
 

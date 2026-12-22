@@ -272,6 +272,7 @@ acacia-graph = [
     "acacia-animation3d-editor?/shell",
     "acacia-behavior-editor?/graph",
     "acacia-behavior?/graph-authoring",
+    "acacia-rendering-editor?/graph",
 ]
 acacia-video = [
     "acacia-ui",
