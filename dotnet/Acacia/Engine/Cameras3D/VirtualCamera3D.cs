@@ -1,4 +1,5 @@
 using Acacia.Engine.Cameras;
+using Acacia.Engine.Rendering3D;
 
 namespace Acacia.Engine.Cameras3D;
 
@@ -46,6 +47,41 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     /// <summary>Roll angle ("Dutch tilt"), in degrees.</summary>
     public float Dutch = 0f;
 
+    // Script fields cannot hold a CameraLens, so Lens reads and writes its parts. The
+    // initializers are CameraLens.Default.
+    [SerializeField]
+    private float _lensSensorHeight = 24f;
+
+    [SerializeField]
+    private float _lensAperture = 2.8f;
+
+    [SerializeField]
+    private float _lensFocusDistance = 10f;
+
+    [SerializeField]
+    private int _lensBladeCount = 5;
+
+    [SerializeField]
+    private float _lensBladeRotation = 0f;
+
+    /// <summary>
+    /// The physical lens the live camera takes from this virtual camera: sensor, aperture,
+    /// focus and aperture blades.
+    /// </summary>
+    public CameraLens Lens
+    {
+        get => new(_lensSensorHeight, _lensAperture, _lensFocusDistance, _lensBladeCount, _lensBladeRotation);
+        set
+        {
+            value.Validate(nameof(value));
+            _lensSensorHeight = value.SensorHeight;
+            _lensAperture = value.Aperture;
+            _lensFocusDistance = value.FocusDistance;
+            _lensBladeCount = value.BladeCount;
+            _lensBladeRotation = value.BladeRotation;
+        }
+    }
+
     /// <summary>
     /// All currently enabled virtual cameras, in registration order. The brain reads
     /// this each frame to gather blend candidates; the lifecycle callbacks manage
@@ -74,6 +110,8 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
         if (FarClip <= NearClip)
             throw new ArgumentOutOfRangeException(nameof(FarClip), FarClip, "FarClip must be greater than NearClip.");
         RuntimeReferenceGuards.RequireFinite(Dutch, nameof(Dutch));
+        CameraLens lens = Lens;
+        lens.Validate(nameof(Lens));
         EntityGuards.EnsureAlive(Entity);
 
         if (Transform3D is null)
@@ -89,6 +127,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
             NearClip = NearClip,
             FarClip = FarClip,
             Dutch = Dutch,
+            Lens = lens,
         };
     }
 

@@ -131,6 +131,7 @@ public class VirtualCameraRegistryTests
                             FieldOfView = 60f,
                             NearClip = 0.1f,
                             FarClip = 1000f,
+                            Lens = CameraLens.Default,
                         }
                     )
                 );

@@ -91,5 +91,6 @@ internal sealed class CameraBlend3D
         && a.FieldOfView == b.FieldOfView
         && a.NearClip == b.NearClip
         && a.FarClip == b.FarClip
-        && a.Dutch == b.Dutch;
+        && a.Dutch == b.Dutch
+        && a.Lens == b.Lens;
 }

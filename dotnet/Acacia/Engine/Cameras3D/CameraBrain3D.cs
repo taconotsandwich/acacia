@@ -179,6 +179,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
             camera.Fov = state.FieldOfView * (MathF.PI / 180f);
             camera.Near = state.NearClip;
             camera.Far = state.FarClip;
+            camera.Lens = state.Lens;
         }
     }
 

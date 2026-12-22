@@ -2,6 +2,7 @@ using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Curves;
+using Acacia.Engine.Rendering3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -22,6 +23,7 @@ public class CameraBrainResolveTests
             NearClip = 0.1f,
             FarClip = 1000f,
             Dutch = 0f,
+            Lens = CameraLens.Default,
         };
 
     private static CameraCandidate3D Candidate(int priority, ulong entityBits, Vector3 position) =>

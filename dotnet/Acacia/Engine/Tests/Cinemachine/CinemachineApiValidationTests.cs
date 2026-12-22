@@ -3,6 +3,7 @@ using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -109,6 +110,32 @@ public class CinemachineApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Valid2DVCam(v => v.Zoom = 0f).Evaluate());
     }
 
+    [Fact]
+    public void VirtualCamera3D_RejectsAnInvalidLens()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Valid3DVCam(v => v.Lens = CameraLens.Default with { Aperture = 0f })
+        );
+
+        // A detached blob starts zeroed, so a lens that was never written has a zero
+        // sensor, aperture and focus distance, which evaluation rejects.
+        var vcam = DetachedScripts.Create<VirtualCamera3D>();
+        vcam.OutputChannel = CameraChannel.Default;
+        vcam.FieldOfView = 60f;
+        vcam.NearClip = 0.1f;
+        vcam.FarClip = 1000f;
+        Assert.Throws<ArgumentOutOfRangeException>(() => vcam.Evaluate());
+    }
+
+    [Fact]
+    public void CameraState3D_LerpRejectsAnInvalidLens()
+    {
+        CameraState3D invalidLens = Valid3D;
+        invalidLens.Lens = CameraLens.Default with { BladeCount = 2 };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraState3D.Lerp(invalidLens, Valid3D, 0.5f));
+    }
+
     private static VirtualCamera3D Valid3DVCam(Action<VirtualCamera3D> invalidate)
     {
         var vcam = DetachedScripts.Create<VirtualCamera3D>();
@@ -117,6 +144,7 @@ public class CinemachineApiValidationTests
         vcam.NearClip = 0.1f;
         vcam.FarClip = 1000f;
         vcam.Dutch = 0f;
+        vcam.Lens = CameraLens.Default;
         invalidate(vcam);
         return vcam;
     }

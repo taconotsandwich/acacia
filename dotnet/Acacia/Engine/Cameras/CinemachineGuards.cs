@@ -60,6 +60,7 @@ internal static class CinemachineGuards
             state.Dutch,
             $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.Dutch)}"
         );
+        state.Lens.Validate($"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.Lens)}");
     }
 #endif
 

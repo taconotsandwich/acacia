@@ -1,6 +1,7 @@
 using System.Numerics;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Curves;
+using Acacia.Engine.Rendering3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -18,6 +19,7 @@ public class CameraBlendTests
             FieldOfView = 60f,
             NearClip = 0.1f,
             FarClip = 1000f,
+            Lens = CameraLens.Default,
         };
 
     [Fact]
