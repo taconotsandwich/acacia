@@ -147,6 +147,20 @@ pub fn apply_speed(animator: &mut Animator2D, speed: f32) {
 }
 
 #[cfg(feature = "render")]
+pub fn check_seek(time: f32) -> Result<f32, &'static str> {
+    if time.is_finite() {
+        Ok(time)
+    } else {
+        Err("sprite animation seek time must be finite")
+    }
+}
+
+#[cfg(feature = "render")]
+pub fn apply_seek(animator: &mut Animator2D, time: f32) {
+    animator.seek(time);
+}
+
+#[cfg(feature = "render")]
 pub fn check_clock(clock: &str) -> Result<ClockId, &'static str> {
     ClockId::new(clock).map_err(|_| "invalid clock name")
 }

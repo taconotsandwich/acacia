@@ -110,6 +110,73 @@ fn current_frame_writes_minus_one_for_unloaded_clip() {
 }
 
 #[test]
+fn seek_and_playhead_reads_round_trip() {
+    crate::register();
+    let mut world = setup_world();
+    enter_world(&mut world, |_| {
+        let entity = acacia_entity_create();
+        let bytes = *AssetId::new().value().as_bytes();
+        acacia_animator2d_play(entity, Some(&bytes));
+
+        let mut playing = 0_u8;
+        assert_eq!(
+            acacia_animator2d_is_playing(entity, Out::from(&mut playing)),
+            StatusCode::Ok
+        );
+        assert_eq!(playing, 1);
+        assert_eq!(acacia_animator2d_pause(entity), StatusCode::Ok);
+        assert_eq!(
+            acacia_animator2d_is_playing(entity, Out::from(&mut playing)),
+            StatusCode::Ok
+        );
+        assert_eq!(playing, 0);
+
+        assert_eq!(acacia_animator2d_seek(entity, 0.75), StatusCode::Ok);
+        assert_eq!(acacia_animator2d_seek(entity, f32::NAN), StatusCode::InvalidArgument);
+        let mut time = 0.0_f32;
+        assert_eq!(acacia_animator2d_time(entity, Out::from(&mut time)), StatusCode::Ok);
+        assert_eq!(time, 0.75);
+
+        let mut progress = 0.0_f32;
+        assert_eq!(
+            acacia_animator2d_progress(entity, Out::from(&mut progress)),
+            StatusCode::Ok
+        );
+        assert_eq!(progress, -1.0, "an unloaded clip has no progress");
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn progress_reads_the_loaded_clip() {
+    crate::register();
+    let mut world = setup_world();
+    let entity = world.spawn();
+    let clip = Handle::<SpriteAnimationClip>::new(AssetId::new());
+    let frames = vec![Handle::new(AssetId::new()), Handle::new(AssetId::new())];
+    let animation = engine::clip_new(
+        frames,
+        vec![0.0, 0.5, 1.0],
+        0,
+        acacia_animation2d::PlaybackDirection::Forward,
+    );
+    assert!(acacia_loader::engine::handle_set_loading(&clip));
+    assert!(acacia_loader::engine::handle_set_loaded(&clip, animation));
+    world.add_component(entity, engine::animator_new(clip));
+    enter_world(&mut world, |_| {
+        let entity = FfiEntity::from(entity);
+        assert_eq!(acacia_animator2d_seek(entity, 0.25), StatusCode::Ok);
+        let mut progress = 0.0_f32;
+        assert_eq!(
+            acacia_animator2d_progress(entity, Out::from(&mut progress)),
+            StatusCode::Ok
+        );
+        assert_eq!(progress, 0.25);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn just_finished_reads_pulse() {
     crate::register();
     let mut world = setup_world();
@@ -147,6 +214,20 @@ fn methods_report_component_not_found_without_player() {
             acacia_animator2d_just_finished(entity, Out::from(&mut finished)),
             StatusCode::ComponentNotFound
         );
+        assert_eq!(acacia_animator2d_seek(entity, 1.0), StatusCode::ComponentNotFound);
+        assert_eq!(
+            acacia_animator2d_is_playing(entity, Out::from(&mut finished)),
+            StatusCode::ComponentNotFound
+        );
+        let mut seconds = 0.0_f32;
+        assert_eq!(
+            acacia_animator2d_time(entity, Out::from(&mut seconds)),
+            StatusCode::ComponentNotFound
+        );
+        assert_eq!(
+            acacia_animator2d_progress(entity, Out::from(&mut seconds)),
+            StatusCode::ComponentNotFound
+        );
 
         // Keep an unused import honest in case `Handle` is only needed by
         // direct-construction helpers in future tests.
@@ -173,6 +254,18 @@ fn null_id_and_outs_report_the_argument() {
         assert_eq!(peek_last_error(), "out: null pointer");
         assert_eq!(
             acacia_animator2d_just_finished(entity, Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out: null pointer");
+        assert_eq!(
+            acacia_animator2d_is_playing(entity, Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out: null pointer");
+        assert_eq!(acacia_animator2d_time(entity, Out::null()), StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out: null pointer");
+        assert_eq!(
+            acacia_animator2d_progress(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");

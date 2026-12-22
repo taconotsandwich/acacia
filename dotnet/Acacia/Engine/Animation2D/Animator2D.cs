@@ -53,6 +53,54 @@ public sealed partial class Animator2D : Component2D
     /// <summary>Resume playback from the current playhead position.</summary>
     public void Resume() => ThrowIfFailed(NativeMethods.acacia_animator2d_resume(Entity));
 
+    /// <summary>Move the playhead to <paramref name="time"/> seconds.</summary>
+    public void Seek(float time)
+    {
+        if (!float.IsFinite(time))
+            throw new ArgumentOutOfRangeException(nameof(time), time, "Seek time must be finite.");
+        ThrowIfFailed(NativeMethods.acacia_animator2d_seek(Entity, time));
+    }
+
+    /// <summary>Whether playback advances: false once paused, stopped or finished.</summary>
+    public unsafe bool IsPlaying
+    {
+        get
+        {
+            byte playing = 0;
+            ThrowIfFailed(NativeMethods.acacia_animator2d_is_playing(Entity, (IntPtr)(&playing)));
+            return ReadBoolByte(playing, nameof(IsPlaying));
+        }
+    }
+
+    /// <summary>The playhead position in seconds.</summary>
+    public unsafe float Time
+    {
+        get
+        {
+            float time = 0f;
+            ThrowIfFailed(NativeMethods.acacia_animator2d_time(Entity, (IntPtr)(&time)));
+            return time;
+        }
+    }
+
+    /// <summary>
+    /// Playback progress from 0 to 1, or <c>null</c> while the bound clip has not
+    /// loaded or when it has no duration.
+    /// </summary>
+    public unsafe float? Progress
+    {
+        get
+        {
+            float progress = -1f;
+            ThrowIfFailed(NativeMethods.acacia_animator2d_progress(Entity, (IntPtr)(&progress)));
+            if (progress < 0f)
+                return null;
+            if (progress > 1f)
+                throw new InvalidOperationException($"Animator2D progress returned invalid value {progress}.");
+            return progress;
+        }
+    }
+
     /// <summary>
     /// Playback speed multiplier. <c>1.0</c> = forward normal, values below
     /// zero play in reverse, and <c>0.0</c> freezes on the current frame.

@@ -3156,6 +3156,10 @@ acacia_status_code acacia_animator2d_get_clock(acacia_entity entity, uint8_t* ou
 acacia_status_code acacia_animator2d_set_clock(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len);
 acacia_status_code acacia_animator2d_just_finished(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator2d_current_frame(acacia_entity entity, int32_t* out);
+acacia_status_code acacia_animator2d_seek(acacia_entity entity, float time);
+acacia_status_code acacia_animator2d_is_playing(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_animator2d_time(acacia_entity entity, float* out);
+acacia_status_code acacia_animator2d_progress(acacia_entity entity, float* out);
 acacia_status_code acacia_animator2d_play_owned(acacia_entity entity, const uint8_t* asset_id_ptr, float speed, uint64_t owner, uint8_t replacement, acacia_playback_handle* out);
 acacia_status_code acacia_animator2d_stop_playback(acacia_entity entity, acacia_playback_handle handle);
 acacia_status_code acacia_animator2d_query_playback(acacia_entity entity, acacia_playback_handle handle, acacia_playback_status* out);

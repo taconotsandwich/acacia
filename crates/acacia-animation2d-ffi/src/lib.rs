@@ -26,12 +26,15 @@ pub(crate) const MISSING_ANIMATOR2D: &str = "entity has no Animator2D";
 
 mod playback;
 pub use playback::{
-    acacia_animator2d_pause, acacia_animator2d_play, acacia_animator2d_resume, acacia_animator2d_set_clock,
-    acacia_animator2d_set_speed,
+    acacia_animator2d_pause, acacia_animator2d_play, acacia_animator2d_resume, acacia_animator2d_seek,
+    acacia_animator2d_set_clock, acacia_animator2d_set_speed,
 };
 
 mod queries;
-pub use queries::{acacia_animator2d_current_frame, acacia_animator2d_get_clock, acacia_animator2d_just_finished};
+pub use queries::{
+    acacia_animator2d_current_frame, acacia_animator2d_get_clock, acacia_animator2d_is_playing,
+    acacia_animator2d_just_finished, acacia_animator2d_progress, acacia_animator2d_time,
+};
 
 mod owned;
 pub(crate) use owned::write_play_owned;
@@ -64,6 +67,10 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_animator2d_set_clock,
         acacia_animator2d_just_finished,
         acacia_animator2d_current_frame,
+        acacia_animator2d_seek,
+        acacia_animator2d_is_playing,
+        acacia_animator2d_time,
+        acacia_animator2d_progress,
     ],
 }
 
