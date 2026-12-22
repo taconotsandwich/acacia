@@ -121,11 +121,6 @@ fn mac_ui_native_editor_smoke() {
     let build_response = live_run(&socket, "Acacia.Project.Scripts.Build", serde_json::json!({}))
         .unwrap_or_else(|err| panic!("BuildScripts failed to send: {err}"));
     if build_response["status"] != "succeeded" {
-        let jobs = live_value(
-            &socket,
-            "Acacia.Editor.Session.Jobs.List",
-            serde_json::json!({}),
-        );
         let console = live_value(
             &socket,
             "Acacia.Editor.Session.Console.GetEntries",
@@ -133,16 +128,16 @@ fn mac_ui_native_editor_smoke() {
         );
         panic!(
             "BuildScripts failed before native play validation: \
-             response={build_response} snapshot={snapshot} jobs={jobs} console={console}"
+             response={build_response} snapshot={snapshot} console={console}"
         );
     }
     // The sample enables no C# scripting package, so the editor must report that
-    // there is nothing to build rather than queue a job. Script building belongs
+    // there is nothing to build rather than start a build. Script building belongs
     // to acacia-script-cs and never runs behind the user's back.
-    let build = build_response["result"]["value"].clone();
-    assert!(
-        build["jobId"].is_null(),
-        "BuildScripts queued a job for a project without C# scripting: {build}"
+    let build = &build_response["result"]["value"];
+    assert_eq!(
+        build["message"], "C# scripting is not enabled for this project; there is nothing to build.",
+        "BuildScripts built a project without C# scripting: {build}"
     );
 
     let play = live_value(

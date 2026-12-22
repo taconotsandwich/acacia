@@ -38,18 +38,13 @@ fn navigation_bake_describes_the_real_package_alternatives() {
 }
 
 #[test]
-fn navigation_bake_answers_with_its_message_and_report() {
+fn navigation_bake_ends_a_run_with_its_report() {
     crate::initialize_editor_registry();
     let spec = route_spec(api::EDITOR_SESSION_NAVIGATION_BAKE).unwrap();
     assert_eq!(spec.kind, RouteKind::Job);
-    assert!(
-        spec.result.starts_with("object { message: string, result?"),
-        "{}",
-        spec.result
-    );
-
     let bake = route_descriptor(spec);
     assert_eq!(bake.input_schema["properties"]["indices"]["items"]["type"], "integer");
-    assert_eq!(bake.output_schema["properties"]["message"]["type"], "string");
-    assert!(bake.output_schema["properties"].get("jobId").is_none());
+    let mut reported: Vec<_> = bake.output_schema["properties"].as_object().unwrap().keys().collect();
+    reported.sort();
+    assert_eq!(reported, ["boundsMax", "boundsMin", "polygonCount", "vertexCount"]);
 }

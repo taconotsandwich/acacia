@@ -338,14 +338,14 @@ fn wait_for_probe_events(socket: &Path, events: &Path, expected: &[&str], timeou
             return;
         }
         if started.elapsed() > timeout {
-            let jobs = live_run(socket, "Acacia.Editor.Session.Jobs.List", serde_json::json!({}));
+            let status = live_run(socket, "Acacia.Editor.Session.Status", serde_json::json!({}));
             let console = live_run(
                 socket,
                 "Acacia.Editor.Session.Console.GetEntries",
                 serde_json::json!({}),
             );
             panic!(
-                "events {expected:?} never arrived; saw {seen:?}\njobs={jobs:?}\nconsole={console:?}"
+                "events {expected:?} never arrived; saw {seen:?}\nstatus={status:?}\nconsole={console:?}"
             );
         }
         std::thread::sleep(Duration::from_millis(500));

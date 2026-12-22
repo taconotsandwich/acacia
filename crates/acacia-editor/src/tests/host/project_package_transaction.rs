@@ -1,6 +1,6 @@
 use super::package_test_support::{import_store_tree, package_aware_manifest};
 use super::*;
-use crate::session::{EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus};
+use crate::session::EditorJobKind;
 use acacia_file_lock::{FileLock, TryLockError};
 use std::fs::File;
 
@@ -186,7 +186,7 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
 }
 
 #[test]
-fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
+fn pending_recovery_blocks_an_import() {
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-job-recovery-gate");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
@@ -200,44 +200,12 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
     assert!(refresh.is_success(), "committed refresh failed: {refresh:?}");
     assert!(host.session.package_refresh_recovery_pending());
 
-    let build_job = host.session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::BuildScripts, "Build scripts sentinel")
-            .with_operation(EditorJobOperation::BuildScripts),
-    );
-    let import_job = host.session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::ImportAssets, "Import asset sentinel")
-            .with_operation(EditorJobOperation::ReimportStaleAssets),
-    );
     let manifest_before = std::fs::read(project_dir.join("acacia.toml")).expect("committed manifest");
     drop(assert_writer_lease_is_held(&project_dir));
     let head_path = project_dir.join("caches/imports/assets.registry");
     let head_before = std::fs::read(&head_path).expect("committed raw HEAD");
     let snapshot_before = host.session.snapshot();
 
-    let list = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Jobs.List"));
-    assert!(list.is_success(), "read-only job listing was blocked: {list:?}");
-    let EditorHostValue::List(listed_jobs) = list.value.expect("job list value") else {
-        panic!("job listing must return a list");
-    };
-    assert_eq!(listed_jobs.len(), 2);
-    for job_id in [build_job, import_job] {
-        let blocked = host.dispatch(
-            EditorHostRequest::new("Acacia.Editor.Session.Jobs.Run").with_argument("id", job_id.value().into()),
-        );
-        let error = blocked
-            .error
-            .expect("mutating job execution must be blocked during recovery");
-        assert_eq!(error.kind, EditorHostErrorKind::State);
-        assert!(error.message.contains("until package refresh recovery succeeds"));
-    }
-    let blocked_next = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Jobs.RunNext"));
-    assert_eq!(
-        blocked_next
-            .error
-            .expect("run-next must be blocked during recovery")
-            .kind,
-        EditorHostErrorKind::State
-    );
     let blocked_import = host.dispatch(
         EditorHostRequest::new("Acacia.Project.Import")
             .with_argument("paths", EditorHostValue::List(vec!["assets/pending.txt".into()])),
@@ -250,9 +218,7 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
         EditorHostErrorKind::State
     );
 
-    let jobs = host.session.jobs();
-    assert_eq!(jobs.len(), 2, "a blocked import must not add a job");
-    assert!(jobs.iter().all(|job| job.status == EditorJobStatus::Queued));
+    assert!(host.session.jobs().is_empty(), "a blocked import must not add a job");
     assert_eq!(
         std::fs::read(project_dir.join("acacia.toml")).expect("unchanged manifest"),
         manifest_before

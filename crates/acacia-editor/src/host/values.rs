@@ -22,7 +22,7 @@ pub(crate) use runtime::render_frame_value;
 pub(crate) use scripts::{parse_script_change_policy, script_change_policy_label, script_reload_state_label};
 pub(crate) use snapshot::{asset_value, console_entry_value, snapshot_value, world_node_value_with_children};
 
-use crate::{session::EditorJobSnapshot, state::EditorPanelSnapshot};
+use crate::state::EditorPanelSnapshot;
 
 use acacia_editor_protocol::{EditorHostResponse, EditorHostValue};
 
@@ -102,25 +102,6 @@ pub(crate) fn importer_descriptor_value(descriptor: acacia_import::ImporterMetad
         ),
         ("stage", stage.into()),
     ])
-}
-
-pub(crate) fn job_value(job: EditorJobSnapshot) -> EditorHostValue {
-    let result = job.result.map(EditorHostValue::from_json);
-    object(
-        [
-            ("id", job.id.value().into()),
-            ("kind", format!("{:?}", job.kind).into()),
-            ("label", job.label.into()),
-            ("status", format!("{:?}", job.status).into()),
-            ("progressPercent", u64::from(job.progress_percent).into()),
-            ("message", job.message.into()),
-            ("queuedAtMs", job.queued_at_ms.into()),
-        ]
-        .into_iter()
-        .chain(job.started_at_ms.map(|ms| ("startedAtMs", ms.into())))
-        .chain(job.duration_ms.map(|ms| ("durationMs", EditorHostValue::F64(ms))))
-        .chain(result.map(|result| ("result", result))),
-    )
 }
 
 pub fn object(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) -> EditorHostValue {

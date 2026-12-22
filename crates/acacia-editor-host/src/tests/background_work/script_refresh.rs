@@ -117,13 +117,7 @@ impl Fixture {
             release: Mutex::new(released),
             requests: Mutex::new(Vec::new()),
         });
-        background
-            .state
-            .borrow_mut()
-            .as_mut()
-            .unwrap()
-            .builds
-            .set_script_builder(builder.clone());
+        background.set_script_builder(builder.clone());
         let render = RenderCoordinator::new(
             Some(VisibleRenderers {
                 viewport: Box::new(TestWorldView::new(1, 1)),

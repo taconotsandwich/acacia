@@ -1,7 +1,5 @@
 use acacia_asset::FailedLoad;
-use acacia_editor::session::{
-    EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorRefreshHint, EditorSession,
-};
+use acacia_editor::session::{EditorJobId, EditorJobKind, EditorRefreshHint, EditorSession};
 use acacia_import::{ImportBatchCancellation, ImportOptions};
 
 use super::events::import_label;
@@ -54,9 +52,7 @@ impl ImportWatcher {
     }
 
     fn enqueue_requested(&mut self, session: &mut EditorSession, label: String, work: RequestedWork) -> EditorJobId {
-        let job_id = session.enqueue_job_request(
-            EditorJobRequest::new(EditorJobKind::ImportAssets, label).with_operation(EditorJobOperation::Background),
-        );
+        let job_id = session.enqueue_job(EditorJobKind::ImportAssets, label);
         record_refresh(&mut self.refresh_hints, &[EditorRefreshHint::Jobs]);
         self.requested_imports.push_back(RequestedImport { job_id, work });
         job_id

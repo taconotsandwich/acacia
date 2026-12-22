@@ -39,7 +39,7 @@ fn project_asset_register_refresh_open_workflow() {
 }
 
 #[test]
-fn asset_job_and_lifecycle_workflow() {
+fn stale_asset_reimport_workflow() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -49,15 +49,8 @@ fn asset_job_and_lifecycle_workflow() {
     std::fs::write(&asset_path, "enemy").unwrap();
     assert!(session.import_asset("assets/custom/enemy.txt").is_success());
     std::fs::write(&asset_path, "changed").unwrap();
-    let job_id = session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::ImportAssets, "Import assets")
-            .with_operation(EditorJobOperation::ReimportStaleAssets),
-    );
-    assert!(session.run_job(job_id).is_success());
+    assert!(session.reimport_stale_assets().is_success());
 
-    let jobs = session.jobs();
-    assert_eq!(jobs[0].status, EditorJobStatus::Succeeded);
-    assert_eq!(jobs[0].progress_percent, 100);
     assert!(
         session
             .snapshot()

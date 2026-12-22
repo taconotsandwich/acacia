@@ -315,6 +315,16 @@ impl BackgroundWorkCoordinator {
             .set_platform_builder(builder);
     }
 
+    #[cfg(test)]
+    pub(crate) fn set_script_builder(&self, builder: std::sync::Arc<dyn crate::builds::ScriptBuilder>) {
+        self.state
+            .borrow_mut()
+            .as_mut()
+            .unwrap()
+            .builds
+            .set_script_builder(builder);
+    }
+
     pub fn cancel_job(&self, session: &mut EditorSession, job_id: EditorJobId) -> Vec<EditorRefreshHint> {
         let mut owner = self.state.borrow_mut();
         let Some(state) = owner.as_mut() else {

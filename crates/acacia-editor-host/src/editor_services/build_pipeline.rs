@@ -1,13 +1,13 @@
 use super::EditorServices;
 use crate::builds::{PlayerBuild, PlayerBuildReport};
-use acacia_editor::{host::command_response, project::PlayerBuildOptions, session::EditorJobId};
+use crate::live_routes::{RequestOutcome, RouteCaller};
+use acacia_editor::project::PlayerBuildOptions;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
     build::{
         BuildProfile, BuildProfileId, BuildReport, BuildRequest, BuildResultKind, BuildSelection, BuildTarget,
         build_profile_parts,
     },
-    routes::job_start_value,
 };
 use std::{cell::Cell, time::Duration};
 
@@ -31,32 +31,34 @@ impl EditorServices {
         Some(BuildClaim(&self.build_request))
     }
 
-    pub(crate) fn build_pipeline_route(&self, request: BuildRequest) -> EditorHostResponse {
-        if request.options.wait_for_completion {
-            return self.build_pipeline_build(request);
+    /// Code may ask to wait for the build here, which holds the session thread
+    /// until it ends. A run's step waits for the build's job instead, so the
+    /// thread goes on and the run can be cancelled.
+    pub(crate) fn build_pipeline_route(&self, request: BuildRequest, caller: RouteCaller) -> RequestOutcome {
+        if caller == RouteCaller::Code && request.options.wait_for_completion {
+            return self.build_pipeline_build(request).into();
         }
-        let (build, _profile, run_after_build) = match self.prepare_build_request(request, false) {
+        let refuse = |kind, message: String| {
+            self.session.borrow_mut().presentation_mut().build.error = message.clone();
+            let mut response = EditorHostResponse::error(kind, message);
+            response.refresh_hints = ["Project", "Jobs", "Console"].map(str::to_owned).to_vec();
+            RequestOutcome::from(response)
+        };
+        let (build, run_after_build) = match self.prepare_build_request(request, false) {
             Ok(prepared) => prepared,
-            Err((kind, message)) => {
-                self.session.borrow_mut().presentation_mut().build.error = message.clone();
-                let mut response = EditorHostResponse::error(kind, message);
-                response.refresh_hints = ["Project", "Jobs", "Console"].map(str::to_owned).to_vec();
-                return response;
-            }
+            Err((kind, message)) => return refuse(kind, message),
         };
         let Some(_claim) = self.claim_player_build() else {
-            let message = "Another build request is already running.".to_owned();
-            self.session.borrow_mut().presentation_mut().build.error = message.clone();
-            let mut response = EditorHostResponse::error(EditorHostErrorKind::State, message);
-            response.refresh_hints = ["Project", "Jobs", "Console"].map(str::to_owned).to_vec();
-            return response;
+            return refuse(
+                EditorHostErrorKind::State,
+                "Another build request is already running.".into(),
+            );
         };
         let start =
             self.background
                 .start_player_build_for(&self.session, &self.editor_events, Some(build), run_after_build);
         self.deliver_pending_editor_events();
-        let value = job_start_value(start.job_id.map(EditorJobId::value), start.result.message.clone());
-        command_response(start.result, Some(value))
+        RequestOutcome::began(start.result, start.job_id)
     }
 
     pub(crate) fn build_pipeline_build(&self, request: BuildRequest) -> EditorHostResponse {
@@ -90,7 +92,7 @@ impl EditorServices {
         if self.shut_down.get() {
             return Err((EditorHostErrorKind::State, "The editor has shut down.".into()));
         }
-        let (build, _) = resolve_profile(BuildSelection::Id(id)).map_err(invalid)?;
+        let build = resolve_profile(BuildSelection::Id(id)).map_err(invalid)?;
         let Some(_claim) = self.claim_player_build() else {
             return Err((
                 EditorHostErrorKind::State,
@@ -111,14 +113,14 @@ impl EditorServices {
         &self,
         request: BuildRequest,
         require_wait: bool,
-    ) -> Result<(PlayerBuild, BuildProfile, bool), (EditorHostErrorKind, String)> {
+    ) -> Result<(PlayerBuild, bool), (EditorHostErrorKind, String)> {
         if self.project_root().is_none() {
             return Err((EditorHostErrorKind::State, "No project is open.".into()));
         }
         if self.shut_down.get() {
             return Err((EditorHostErrorKind::State, "The editor has shut down.".into()));
         }
-        let (build, profile) = resolve_profile(request.selection).map_err(invalid)?;
+        let build = resolve_profile(request.selection).map_err(invalid)?;
         if request.options.clean {
             return Err(invalid("Clean builds are not supported by this build service."));
         }
@@ -137,11 +139,11 @@ impl EditorServices {
                 "Run does not accept player profile overrides; build the profile separately.",
             ));
         }
-        Ok((build, profile, request.options.run_after_build))
+        Ok((build, request.options.run_after_build))
     }
 
     fn execute_build_request(&self, request: BuildRequest) -> Result<BuildReport, (EditorHostErrorKind, String)> {
-        let (build, profile, run_after_build) = self.prepare_build_request(request, true)?;
+        let (build, run_after_build) = self.prepare_build_request(request, true)?;
         let Some(_claim) = self.claim_player_build() else {
             return Err((
                 EditorHostErrorKind::State,
@@ -155,13 +157,12 @@ impl EditorServices {
             run_after_build,
         );
         self.deliver_pending_editor_events();
-        // The wait below holds the session thread, so the Tasks panel and other
-        // threads need the build's job before it.
-        if crate::agentic::jobs::adopt_session_jobs(self) {
-            self.session.borrow_mut().publish_snapshot();
-        }
         let report = match start.job_id {
             Some(job_id) => {
+                // The wait below holds the session thread, so the Tasks panel and
+                // other threads need the build's job before it.
+                crate::agentic::jobs::run_of_session_job(self, job_id);
+                self.session.borrow_mut().publish_snapshot();
                 let report = self
                     .background
                     .wait_player_build(&self.session, job_id)
@@ -177,17 +178,7 @@ impl EditorServices {
                 errors: vec![start.result.message],
             },
         };
-        Ok(BuildReport {
-            profile: profile.id,
-            result: report.result,
-            output_path: profile.output_path,
-            executable_path: None,
-            duration: report.duration,
-            warnings: Vec::new(),
-            errors: report.errors,
-            stages: Vec::new(),
-            bundle_size: None,
-        })
+        Ok(report.into())
     }
 }
 
@@ -198,7 +189,7 @@ fn invalid(message: impl Into<String>) -> (EditorHostErrorKind, String) {
 /// The player build a selection names. A supplied profile may override the
 /// output path, startup node and AOT choice of its target's platform
 /// profile; its id, name and development flag must match that profile.
-fn resolve_profile(selection: BuildSelection) -> Result<(PlayerBuild, BuildProfile), String> {
+fn resolve_profile(selection: BuildSelection) -> Result<PlayerBuild, String> {
     let (token, configuration, role, supplied) = match selection {
         BuildSelection::Id(id) => {
             let (token, configuration, role) =
@@ -219,7 +210,7 @@ fn resolve_profile(selection: BuildSelection) -> Result<(PlayerBuild, BuildProfi
     let mut build = PlayerBuild::new(target, configuration.profile());
     build.role = role;
     let Some(profile) = supplied else {
-        return Ok((build, platform));
+        return Ok(build);
     };
     let overridden = BuildProfile {
         output_path: profile.output_path.clone(),
@@ -233,7 +224,7 @@ fn resolve_profile(selection: BuildSelection) -> Result<(PlayerBuild, BuildProfi
     build.output_path = (!profile.output_path.is_empty()).then(|| profile.output_path.clone().into());
     build.startup_node_asset = (!profile.startup_node_asset.is_empty()).then(|| profile.startup_node_asset.clone());
     build.aot = profile.aot;
-    Ok((build, profile))
+    Ok(build)
 }
 
 #[cfg(test)]

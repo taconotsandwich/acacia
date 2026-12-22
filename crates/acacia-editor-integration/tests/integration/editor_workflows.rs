@@ -2,11 +2,7 @@ use acacia_api_desc::{
     ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue, FieldType,
 };
 use acacia_api_manifest::DescriptorManifest;
-use acacia_editor::{
-    host::EditorHost,
-    session::{EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus, EditorSession},
-    state::AssetLifecycleState,
-};
+use acacia_editor::{host::EditorHost, session::EditorSession, state::AssetLifecycleState};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
 use acacia_script_fields::field_map::{FIELD_MAP_VERSION, FieldBlobEntry, reflection::seal_script_layout_fingerprint};
 use std::collections::BTreeMap;

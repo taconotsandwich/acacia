@@ -20,7 +20,7 @@ pub(crate) use platform_builder::PlatformBuilder;
 mod play_wait;
 pub(crate) use play_wait::report_play_build_cancelled;
 mod workflow;
-use acacia_editor_protocol::build::BuildResultKind;
+use acacia_editor_protocol::build::{BuildReport, BuildResultKind};
 pub use player::{BuildStage, PlayerBuild, PlayerBuildOrigin, PlayerBuildReport};
 pub use workflow::{BuildFollowUp, BuildUpdate, EditorExtensionReload};
 
@@ -299,7 +299,7 @@ impl BuildService {
                 start
             }
             Err(error) => {
-                session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, "Build failed to start.");
+                session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, error.to_string());
                 self.player_builds.push((
                     Some(job_id),
                     PlayerBuildReport {

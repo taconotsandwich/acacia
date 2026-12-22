@@ -1,5 +1,5 @@
 use super::*;
-use acacia_editor::session::{EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus, RunJobSnapshot};
+use acacia_editor::session::{EditorJobKind, EditorJobStatus, RunJobSnapshot};
 use acacia_editor::state::ConsoleEntry;
 use acacia_ui_api::{
     UIActionPayload, UIActionPayloadData, UICollectionId, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue,
@@ -212,10 +212,7 @@ fn a_task_s_cancel_button_cancels_its_run_job() {
         .handle()
         .with_session(|session| {
             for label in ["First import", "Second import"] {
-                let job = session.enqueue_job_request(
-                    EditorJobRequest::new(EditorJobKind::ImportAssets, label)
-                        .with_operation(EditorJobOperation::Background),
-                );
+                let job = session.enqueue_job(EditorJobKind::ImportAssets, label);
                 session.start_job(job);
             }
         })

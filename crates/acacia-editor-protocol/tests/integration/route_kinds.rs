@@ -11,10 +11,10 @@ use acacia_editor_protocol::routes::{
 };
 
 /// Routes the editor services serve.
-const LIVE_BOUND_ROUTES: usize = 15;
+const LIVE_BOUND_ROUTES: usize = 14;
 
 /// Every `LiveRoute` variant; each one must have exactly one spec.
-const LIVE_ROUTES: [LiveRoute; 15] = [
+const LIVE_ROUTES: [LiveRoute; 14] = [
     LiveRoute::BuildPlayer,
     LiveRoute::ViewportRenderFrame,
     LiveRoute::GameViewRenderFrame,
@@ -26,7 +26,6 @@ const LIVE_ROUTES: [LiveRoute; 15] = [
     LiveRoute::BuildScripts,
     LiveRoute::BakeReflectionProbes,
     LiveRoute::BakeSceneLighting,
-    LiveRoute::CancelJob,
     LiveRoute::ReloadScripts,
     LiveRoute::SelectAsset,
     LiveRoute::TimelineScrub,

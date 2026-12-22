@@ -105,7 +105,6 @@ mod builtin;
 mod diagnostics;
 mod headless;
 mod inspection;
-mod jobs;
 mod launcher;
 mod live;
 mod managed_editor;
@@ -123,7 +122,6 @@ pub use build::BuildRoute;
 pub use diagnostics::DiagnosticsRoute;
 pub use headless::HeadlessRoute;
 pub use inspection::InspectionRoute;
-pub use jobs::JobsRoute;
 pub use launcher::LauncherRoute;
 pub use managed_editor::ManagedEditorRoute;
 pub use packages::PackagesRoute;
@@ -156,7 +154,6 @@ pub enum Route {
     World(WorldRoute),
     Inspection(InspectionRoute),
     Diagnostics(DiagnosticsRoute),
-    Jobs(JobsRoute),
     Live(super::LiveRoute),
     ManagedEditor(ManagedEditorRoute),
     Project(ProjectRoute),
@@ -219,18 +216,16 @@ pub mod api {
         EDITOR_SESSION_INSPECTOR_SET_VALUE, EDITOR_SESSION_SETTINGS_PAGE_EDIT_FIELDS,
         EDITOR_SESSION_SETTINGS_PAGE_GET_REVISION, EDITOR_SESSION_SETTINGS_PAGE_VALUE,
     };
-    pub use super::jobs::api::{EDITOR_SESSION_JOBS_LIST, EDITOR_SESSION_JOBS_RUN, EDITOR_SESSION_JOBS_RUN_NEXT};
     pub use super::launcher::api::{
         LAUNCHER_EDITOR_START, LAUNCHER_PROJECTS_CHECK, LAUNCHER_PROJECTS_CREATE, LAUNCHER_PROJECTS_LIST,
         LAUNCHER_PROJECTS_REGISTER, LAUNCHER_PROJECTS_REMOVE, LAUNCHER_SETTINGS_GET, LAUNCHER_SETTINGS_SET,
     };
     pub use super::live::api::{
-        EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB, EDITOR_SESSION_GAME_VIEW_RENDER_FRAME,
-        EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS, EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS,
-        EDITOR_SESSION_VIEWPORT_RENDER_FRAME, EDITOR_WINDOW_ASSETS_SELECT, EDITOR_WINDOW_DOCK_SELECT_PANEL,
-        EDITOR_WINDOW_GAME_VIEW_INPUT_STATE, EDITOR_WINDOW_GAME_VIEW_PLAY, EDITOR_WINDOW_GAME_VIEW_SEND_INPUT,
-        EDITOR_WINDOW_GAME_VIEW_SEND_TEXT, EDITOR_WINDOW_TIMELINE_SCRUB, PROJECT_BUILD, PROJECT_CLEAN,
-        PROJECT_LIGHTING_BAKE, PROJECT_SCRIPTS_BUILD,
+        EDITOR_SESSION_GAME_VIEW_RENDER_FRAME, EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS,
+        EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS, EDITOR_SESSION_VIEWPORT_RENDER_FRAME, EDITOR_WINDOW_ASSETS_SELECT,
+        EDITOR_WINDOW_DOCK_SELECT_PANEL, EDITOR_WINDOW_GAME_VIEW_INPUT_STATE, EDITOR_WINDOW_GAME_VIEW_PLAY,
+        EDITOR_WINDOW_GAME_VIEW_SEND_INPUT, EDITOR_WINDOW_GAME_VIEW_SEND_TEXT, EDITOR_WINDOW_TIMELINE_SCRUB,
+        PROJECT_BUILD, PROJECT_CLEAN, PROJECT_LIGHTING_BAKE, PROJECT_SCRIPTS_BUILD,
     };
     pub use super::managed_editor::api::{
         EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE, EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS,
@@ -305,7 +300,6 @@ pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<RouteSlice>> = std::sync::LazyL
         (90, world::ROUTES),
         (100, inspection::ROUTES),
         (110, diagnostics::ROUTES),
-        (140, jobs::ROUTES),
         (150, live::ROUTES),
         (155, managed_editor::ROUTES),
         (160, project::ROUTES),

@@ -7,24 +7,17 @@ use crate::{
     },
     session::EditorCommandResult,
 };
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::job_finished_value,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 impl EditorSession {
-    /// A bare session imports before it answers, so the job is already over.
+    /// A bare session imports before it answers.
     pub(super) fn import_assets_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let AssetImportRequest { paths, force } = match asset_import_request(request) {
             Ok(import) => import,
             Err(response) => return response,
         };
         let (result, imported) = self.import_assets(&paths, force);
-        let value = imported.map(|assets| {
-            job_finished_value(
-                result.message.clone(),
-                EditorHostValue::from_json(asset_import_report(&assets)),
-            )
-        });
+        let value = imported.map(|assets| EditorHostValue::from_json(asset_import_report(&assets)));
         command_response(result, value)
     }
 

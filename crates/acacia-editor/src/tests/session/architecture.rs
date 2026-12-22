@@ -198,6 +198,6 @@ fn jobs_wire_namespace_is_session_owned() {
     assert!(
         rust_sources(&protocol_root)
             .iter()
-            .any(|(_, source)| source.contains("Acacia.Editor.Session.Jobs.List"))
+            .any(|(_, source)| source.contains("Acacia.Editor.Session.Jobs.Cancel"))
     );
 }

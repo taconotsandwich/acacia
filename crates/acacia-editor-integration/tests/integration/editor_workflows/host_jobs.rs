@@ -60,7 +60,7 @@ fn host_route_asset_job_undo_workflow() {
         EditorHostValue::List(vec!["assets/custom/dependency.txt".into()]),
     ));
     assert!(imported_dependency.is_success());
-    let dependency_id = serde_json::to_value(&imported_dependency.value).unwrap()["result"]["assetIds"][0]
+    let dependency_id = serde_json::to_value(&imported_dependency.value).unwrap()["assetIds"][0]
         .as_str()
         .unwrap()
         .to_string();

@@ -44,8 +44,7 @@ impl Project {
         let response = self.import(paths, force);
         assert!(response.is_success(), "{response:?}");
         let value = serde_json::to_value(response.value).unwrap();
-        assert!(value["jobId"].is_null(), "{value}");
-        serde_json::from_value(value["result"]["assetIds"].clone()).unwrap()
+        serde_json::from_value(value["assetIds"].clone()).unwrap()
     }
 
     fn asset_at(&self, path: &str) -> Option<String> {

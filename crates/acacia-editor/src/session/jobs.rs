@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use super::{
-    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession,
-    merge_refresh_hints,
-};
+use super::{EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession};
 
 fn unix_time_ms() -> u64 {
     SystemTime::now()
@@ -80,42 +77,9 @@ pub struct RunJobSnapshot {
     pub duration_ms: Option<f64>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum EditorJobOperation {
-    NoOp,
-    /// Owned by a background coordinator; Run cannot complete it synchronously.
-    Background,
-    SaveWorld,
-    BuildScripts,
-    ReimportStaleAssets,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct EditorJobRequest {
-    pub kind: EditorJobKind,
-    pub label: String,
-    pub operation: EditorJobOperation,
-}
-
-impl EditorJobRequest {
-    pub fn new(kind: EditorJobKind, label: impl Into<String>) -> Self {
-        Self {
-            kind,
-            label: label.into(),
-            operation: EditorJobOperation::NoOp,
-        }
-    }
-
-    pub fn with_operation(mut self, operation: EditorJobOperation) -> Self {
-        self.operation = operation;
-        self
-    }
-}
-
 #[derive(Debug)]
 pub(super) struct JobDomain {
     snapshots: Vec<EditorJobSnapshot>,
-    operations: Vec<(EditorJobId, EditorJobOperation)>,
     started_at: HashMap<EditorJobId, Instant>,
     next_id: u64,
     run_jobs: Vec<RunJobSnapshot>,
@@ -125,7 +89,6 @@ impl Default for JobDomain {
     fn default() -> Self {
         Self {
             snapshots: Vec::new(),
-            operations: Vec::new(),
             started_at: HashMap::new(),
             next_id: 1,
             run_jobs: Vec::new(),
@@ -154,53 +117,23 @@ impl JobDomain {
         queued.cloned().collect()
     }
 
-    fn enqueue(&mut self, request: EditorJobRequest) -> EditorJobId {
+    fn enqueue(&mut self, kind: EditorJobKind, label: String) -> EditorJobId {
         let id = EditorJobId(self.next_id);
         self.next_id += 1;
-        let label = request.label;
         self.snapshots.push(EditorJobSnapshot {
             id,
-            kind: request.kind,
-            label: label.clone(),
+            kind,
+            message: format!("Queued {label}."),
+            label,
             status: EditorJobStatus::Queued,
             progress_percent: 0,
-            message: format!("Queued {label}."),
             error_kind: None,
             result: None,
             queued_at_ms: unix_time_ms(),
             started_at_ms: None,
             duration_ms: None,
         });
-        self.operations.push((id, request.operation));
         id
-    }
-
-    fn next_queued_id(&self) -> Option<EditorJobId> {
-        self.snapshots
-            .iter()
-            .find(|job| job.status == EditorJobStatus::Queued)
-            .map(|job| job.id)
-    }
-
-    fn status(&self, id: EditorJobId) -> Option<EditorJobStatus> {
-        self.snapshots
-            .iter()
-            .find(|job| job.id == id)
-            .map(|job| job.status.clone())
-    }
-
-    fn operation(&self, id: EditorJobId) -> EditorJobOperation {
-        self.operations
-            .iter()
-            .find(|(job_id, _)| *job_id == id)
-            .map(|(_, operation)| operation.clone())
-            .unwrap_or(EditorJobOperation::NoOp)
-    }
-
-    fn is_cancelled(&self, id: EditorJobId) -> bool {
-        self.snapshots
-            .iter()
-            .any(|job| job.id == id && job.status == EditorJobStatus::Cancelled)
     }
 
     fn start(&mut self, id: EditorJobId) -> EditorCommandResult {
@@ -341,7 +274,6 @@ impl JobDomain {
                 )
         }) {
             self.snapshots.retain(|job| job.id != id);
-            self.operations.retain(|(job_id, _)| *job_id != id);
             self.started_at.remove(&id);
         }
     }
@@ -413,91 +345,7 @@ impl EditorSession {
     }
 
     pub fn enqueue_job(&mut self, kind: EditorJobKind, label: impl Into<String>) -> EditorJobId {
-        self.enqueue_job_request(EditorJobRequest::new(kind, label))
-    }
-
-    pub fn enqueue_job_request(&mut self, request: EditorJobRequest) -> EditorJobId {
-        self.jobs.enqueue(request)
-    }
-
-    pub fn run_next_job(&mut self) -> EditorCommandResult {
-        let Some(id) = self.jobs.next_queued_id() else {
-            return EditorCommandResult::no_op("No queued jobs.", "jobs", vec![EditorRefreshHint::Jobs]);
-        };
-        self.run_job(id)
-    }
-
-    pub fn run_job(&mut self, id: EditorJobId) -> EditorCommandResult {
-        let Some(status) = self.jobs.status(id) else {
-            return JobDomain::missing_job(id);
-        };
-
-        match status {
-            EditorJobStatus::Queued => {
-                let started = self.start_job(id);
-                if started.status != EditorCommandStatus::Succeeded {
-                    return started;
-                }
-            }
-            EditorJobStatus::Running => {}
-            EditorJobStatus::Succeeded | EditorJobStatus::Failed | EditorJobStatus::Cancelled => {
-                return EditorCommandResult::no_op(
-                    format!("Job {} is already terminal.", id.value()),
-                    "jobs",
-                    vec![EditorRefreshHint::Jobs],
-                );
-            }
-        }
-
-        let operation = self.jobs.operation(id);
-        let result = match operation {
-            EditorJobOperation::Background => {
-                return EditorCommandResult::no_op(
-                    "The background worker owns this job.",
-                    "jobs",
-                    vec![EditorRefreshHint::Jobs],
-                );
-            }
-            EditorJobOperation::NoOp => {
-                self.update_job_progress(id, 100, "Job completed.");
-                EditorCommandResult::succeeded("Job completed.", "jobs", vec![EditorRefreshHint::Jobs])
-            }
-            EditorJobOperation::SaveWorld => self.save_world(),
-            EditorJobOperation::BuildScripts => self.build_scripts(),
-            EditorJobOperation::ReimportStaleAssets => self.reimport_stale_assets(),
-        };
-
-        if self.jobs.is_cancelled(id) {
-            return EditorCommandResult::no_op(
-                format!("Job {} was cancelled.", id.value()),
-                "jobs",
-                vec![EditorRefreshHint::Jobs],
-            );
-        }
-
-        match result.status {
-            EditorCommandStatus::Succeeded | EditorCommandStatus::NoOp => {
-                let operation_refresh_hints = result.refresh_hints.clone();
-                let message = if result.message.is_empty() {
-                    "Job completed.".to_string()
-                } else {
-                    result.message.clone()
-                };
-                let mut completed = self.complete_job(id, message);
-                merge_refresh_hints(&mut completed.refresh_hints, operation_refresh_hints);
-                completed
-            }
-            EditorCommandStatus::Failed => {
-                let operation_refresh_hints = result.refresh_hints;
-                let mut failed = self.fail_job(
-                    id,
-                    result.error_kind.clone().unwrap_or(EditorCommandErrorKind::Unknown),
-                    result.message,
-                );
-                merge_refresh_hints(&mut failed.refresh_hints, operation_refresh_hints);
-                failed
-            }
-        }
+        self.jobs.enqueue(kind, label.into())
     }
 
     pub fn start_job(&mut self, id: EditorJobId) -> EditorCommandResult {

@@ -40,7 +40,6 @@ pub enum LiveArguments {
     DockSelectPanel(String),
     BuildScripts,
     LightingBake(LightingBakeAction),
-    CancelJob(u64),
     ReloadScripts,
     SelectAsset(String),
     TimelineScrub(TimelineScrubAction),
@@ -94,12 +93,6 @@ pub fn validate_live_arguments(
         LiveRoute::BakeSceneLighting => Ok(LiveArguments::LightingBake(LightingBakeAction::Scene {
             profile: optional_string(arguments, "profile")?,
         })),
-        LiveRoute::CancelJob => Ok(LiveArguments::CancelJob(
-            arguments
-                .get("id")
-                .and_then(EditorHostValue::as_u64)
-                .ok_or(RouteArgumentError::MissingJobId)?,
-        )),
         LiveRoute::ReloadScripts => Ok(LiveArguments::ReloadScripts),
         LiveRoute::SelectAsset => Ok(LiveArguments::SelectAsset(required_string(arguments, "path")?)),
         LiveRoute::TimelineScrub => {

@@ -1,16 +1,9 @@
 ---
 source: crates/acacia-editor-integration/tests/integration/editor_ux_snapshots.rs
-assertion_line: 28
 expression: value
 ---
 {
   "consoleEntries": {
-    "error": null,
-    "message": "",
-    "refreshHints": [],
-    "value": []
-  },
-  "jobs": {
     "error": null,
     "message": "",
     "refreshHints": [],

@@ -32,7 +32,6 @@ pub enum RouteArgumentError {
     InvalidPlayAction {
         action: String,
     },
-    MissingJobId,
     UnexpectedTimelineScrubTime,
     InvalidTimelineScrubAction {
         action: String,
@@ -94,7 +93,6 @@ impl fmt::Display for RouteArgumentError {
                     "GameView.Play 'action' must be enter, stop, pause, resume, step, or state; got '{action}'."
                 )
             }
-            Self::MissingJobId => write!(f, "Diagnostics.CancelJob requires an unsigned job id."),
             Self::UnexpectedTimelineScrubTime => write!(f, "TimelineScrub end does not accept 'time'."),
             Self::InvalidTimelineScrubAction { action } => {
                 write!(

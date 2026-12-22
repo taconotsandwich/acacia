@@ -18,10 +18,10 @@ acacia_editor_protocol::route_group! {
             ("agentMaxSlopeDegrees", "f64", false, "Max walkable slope in degrees (default 45)."),
             ("twoSided", "bool", false, "Treat both face windings as walkable (default false; set when input winding is inconsistent)."),
         ],
-        result: "object { message: string, result?: { polygonCount, vertexCount, boundsMin, boundsMax } }",
+        result: "object { polygonCount, vertexCount, boundsMin, boundsMax }",
         requirements: [acacia_editor_protocol::routes::RouteRequirement::RuntimeBackend, acacia_editor_protocol::routes::RouteRequirement::AnyEnginePackage(&["acacia-navigation2d", "acacia-navigation3d"])],
         refresh: [],
-        notes: ["A running editor or headless session bakes in a play child of its own, one bake at a time, and answers at once; an agentic run waits for the bake before it finishes and reports its result, and cancelling the run cancels the bake. A bare session with no background services bakes before it answers, with the report as the result. Fails on malformed geometry (lengths not multiples of 3, out-of-range index) or when no navigation-capable runtime backend is installed."],
+        notes: ["A running editor or headless session bakes in a play child of its own, one bake at a time: a run waits for it, cancelling the run cancels the bake, and code in the editor's process gets the run job to observe at once, as jobId. A bare session with no background services bakes before it answers. Fails on malformed geometry (lengths not multiples of 3, out-of-range index) or when no navigation-capable runtime backend is installed."],
     }
 }
 

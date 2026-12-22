@@ -38,6 +38,15 @@ fn create(name: String) -> Result<Value, RouteError> {
         .map_err(|error| RouteError::new("host_failed", error.to_string()))
 }
 
+/// Start a build as editor code does while a run's step calls it, and return the
+/// route's reply.
+#[route("Fixture.Editor.Session.Build", scope = "session")]
+fn build() -> Result<Value, RouteError> {
+    EditorContext::current()
+        .and_then(|context| context.invoke(routes::api::PROJECT_BUILD, json!({"target":"web"})))
+        .map_err(|error| RouteError::new("host_failed", error.to_string()))
+}
+
 #[route("Fixture.Editor.Session.Fail", scope = "session")]
 fn fail() -> Result<(), RouteError> {
     Err(RouteError::new("fixture_failure", "Stop here"))

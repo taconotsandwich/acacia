@@ -245,15 +245,11 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_GRAPH_SEARCH_ENTRIES = "Acacia.Editor.Session.Graph.SearchEntries";
     internal const string EDITOR_SESSION_GRAPH_NODE_PREVIEWS = "Acacia.Editor.Session.Graph.NodePreviews";
 #endif
-    internal const string EDITOR_SESSION_JOBS_RUN_NEXT = "Acacia.Editor.Session.Jobs.RunNext";
-    internal const string EDITOR_SESSION_JOBS_RUN = "Acacia.Editor.Session.Jobs.Run";
-    internal const string EDITOR_SESSION_JOBS_LIST = "Acacia.Editor.Session.Jobs.List";
     internal const string PROJECT_SCRIPTS_BUILD = "Acacia.Project.Scripts.Build";
     internal const string EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS = "Acacia.Editor.Session.Scripting.ReloadScripts";
     internal const string PROJECT_BUILD = "Acacia.Project.Build";
     internal const string EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS = "Acacia.Editor.Session.Lighting.BakeReflections";
     internal const string PROJECT_LIGHTING_BAKE = "Acacia.Project.Lighting.Bake";
-    internal const string EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB = "Acacia.Editor.Session.Diagnostics.CancelJob";
     internal const string PROJECT_CLEAN = "Acacia.Project.Clean";
     internal const string EDITOR_SESSION_VIEWPORT_RENDER_FRAME = "Acacia.Editor.Session.Viewport.RenderFrame";
     internal const string EDITOR_SESSION_GAME_VIEW_RENDER_FRAME = "Acacia.Editor.Session.GameView.RenderFrame";

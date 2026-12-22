@@ -4,9 +4,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use acacia_editor::host::{NavBakeRequest, nav_bake_message, nav_bake_report_value};
 use acacia_editor::play::{NavBakeReport, bake_nav_mesh_in_new_child};
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorSession,
-};
+use acacia_editor::session::{EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorSession};
 
 pub(crate) type NavMeshBaker = Arc<dyn Fn(NavBakeRequest) -> Result<NavBakeReport, String> + Send + Sync>;
 
@@ -42,10 +40,7 @@ impl NavigationBakes {
     }
 
     pub(crate) fn request(&mut self, session: &mut EditorSession, bake: NavBakeRequest) -> EditorJobId {
-        let id = session.enqueue_job_request(
-            EditorJobRequest::new(EditorJobKind::Custom("NavigationBake".into()), "Bake Navmesh")
-                .with_operation(EditorJobOperation::Background),
-        );
+        let id = session.enqueue_job(EditorJobKind::Custom("NavigationBake".into()), "Bake Navmesh");
         self.waiting.push_back((id, bake));
         id
     }

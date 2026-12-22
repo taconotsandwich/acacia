@@ -96,9 +96,9 @@ Package: none. Zone: runtime.
    so a client can tell when the routes it holds differ from the host's.
 3. Every route has exactly one scope. Only Session queries and undoable
    Session routes may join an atomic batch, whose rollback is one undo.
-4. An editor answers a job route with a job id, or null when the work ended
-   first, and refuses its command-line-only arguments. The command line answers
-   with the result of the ended work.
+4. `run` of a job route ends with the spec's `result`, in an editor as on the
+   command line. Code in the editor that calls the route gets the run job's id at
+   once, or null for ended work; an editor refuses command-line-only arguments.
 5. Wire types are defined only here. Requests and responses reject unknown
    fields, and refuse non-finite numbers rather than write null.
 6. The registry is installed once; `ensure_editor_registry_with` builds it.

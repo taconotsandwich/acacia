@@ -137,7 +137,7 @@ public sealed partial class EditorApiSurfaceTests
     public void EditorAssets_ReimportForcesAnImportOfTheAssetsPath()
     {
         var host = new RecordingHost();
-        var importJob = new EditorJobStart(7, "Importing assets/hero.png.");
+        var importJob = new EditorJobStart("job-7", "Importing assets/hero.png.");
         host.ReturnValues["Acacia.Editor.Session.Assets.GetPath"] = "assets/hero.png";
         host.ReturnValues["Acacia.Project.Import"] = importJob;
 
@@ -162,7 +162,7 @@ public sealed partial class EditorApiSurfaceTests
             IsDirty: false,
             PlayModeState.Edit
         );
-        var importJob = new EditorJobStart(7, "Importing assets/hero.png.");
+        var importJob = new EditorJobStart("job-7", "Importing assets/hero.png.");
         var importOptions = new AssetImportOptions(Force: true);
         var refreshOptions = new AssetRefreshOptions(AssetRefreshMode.ImportStale);
         var refreshResult = new AssetRefreshResult(AssetCount: 4, StaleCount: 2, ImportedCount: 2);
@@ -262,13 +262,13 @@ public sealed partial class EditorApiSurfaceTests
     public void NativeEditorHost_SerializesAssetImportOptionsForRustHost()
     {
         var transport = new RecordingTransport();
-        transport.ResponseJson = HostSuccessJobStart("7", "Importing assets/hero.png.");
+        transport.ResponseJson = HostSuccessJobStart("\"job-7\"", "Importing assets/hero.png.");
         var importOptions = new AssetImportOptions(Force: true);
 
         using (EditorApi.InstallNativeHost(transport))
         {
             Assert.Equal(
-                new EditorJobStart(7, "Importing assets/hero.png."),
+                new EditorJobStart("job-7", "Importing assets/hero.png."),
                 EditorAssets.Import("assets/hero.png", importOptions)
             );
 

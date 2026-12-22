@@ -1,44 +1,44 @@
 use acacia_asset::RuntimeRole;
 use acacia_editor::host::command_response;
-use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorRefreshHint};
+use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint};
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse,
     build::{DirectBuildRequest, PlayerBuildCall},
-    routes::job_start_value,
 };
 
 use super::EditorServices;
 use crate::builds::{PlayerBuild, PlayerBuildOrigin};
+use crate::live_routes::{RequestOutcome, RouteCaller};
 
 impl EditorServices {
     /// `Project.Build`: handles both direct player build arguments
-    /// (which need no platform-build package and return a job id) and
-    /// pipeline build requests (`id` or `profile` object with optional
-    /// `options`).
-    pub(crate) fn build_player_route(&self, call: PlayerBuildCall) -> EditorHostResponse {
+    /// (which need no platform-build package) and pipeline build requests
+    /// (`id` or `profile` object with optional `options`).
+    pub(crate) fn build_player_route(&self, call: PlayerBuildCall, caller: RouteCaller) -> RequestOutcome {
         match call {
-            PlayerBuildCall::Pipeline(request) => self.build_pipeline_route(request),
+            PlayerBuildCall::Pipeline(request) => self.build_pipeline_route(request, caller),
             PlayerBuildCall::Direct(direct) => self.start_direct_player_build(direct),
         }
     }
 
-    fn start_direct_player_build(&self, direct: DirectBuildRequest) -> EditorHostResponse {
+    fn start_direct_player_build(&self, direct: DirectBuildRequest) -> RequestOutcome {
         if self.session.borrow().project_path().is_empty() {
-            return EditorHostResponse::error(EditorHostErrorKind::State, "No project is open.");
+            return EditorHostResponse::error(EditorHostErrorKind::State, "No project is open.").into();
         }
         let build = match direct_player_build(direct) {
             Ok(build) => build,
             Err(message) => {
-                return self.refuse_player_build(message, EditorCommandErrorKind::Validation);
+                return self
+                    .refuse_player_build(message, EditorCommandErrorKind::Validation)
+                    .into();
             }
         };
         let start = self
             .background
             .start_player_build_for(&self.session, &self.editor_events, Some(build), false);
         self.deliver_pending_editor_events();
-        let value = job_start_value(start.job_id.map(EditorJobId::value), start.result.message.clone());
-        command_response(start.result, Some(value))
+        RequestOutcome::began(start.result, start.job_id)
     }
 
     fn refuse_player_build(&self, message: String, kind: EditorCommandErrorKind) -> EditorHostResponse {

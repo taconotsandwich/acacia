@@ -1,74 +1,6 @@
 use super::*;
 
 #[test]
-fn session_runs_queued_noop_jobs() {
-    let mut session = EditorSession::new();
-    let job_id = session.enqueue_job_request(EditorJobRequest::new(
-        EditorJobKind::Custom("noop".to_string()),
-        "No-op",
-    ));
-
-    let result = session.run_next_job();
-
-    assert_eq!(result.status, EditorCommandStatus::Succeeded);
-    assert_eq!(session.jobs()[0].id, job_id);
-    assert_eq!(session.jobs()[0].status, EditorJobStatus::Succeeded);
-    assert_eq!(session.jobs()[0].progress_percent, 100);
-}
-
-#[test]
-fn session_run_job_executes_save_world_operation() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    let root_id = session.snapshot().nodes[0].id.clone();
-    session.select_node(&root_id);
-    session.rename_selected_node("Player");
-    let job_id = session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::SaveWorld, "Save world").with_operation(EditorJobOperation::SaveWorld),
-    );
-
-    let result = session.run_job(job_id);
-
-    assert_eq!(result.status, EditorCommandStatus::Succeeded);
-    assert!(result.refresh_hints.contains(&EditorRefreshHint::Jobs));
-    assert!(result.refresh_hints.contains(&EditorRefreshHint::World));
-    assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
-    assert_eq!(session.jobs()[0].status, EditorJobStatus::Succeeded);
-    assert!(!session.snapshot().is_world_dirty);
-
-    let (reopened, _) = EditorSession::open_project(&project_dir, None).unwrap();
-    assert_eq!(reopened.snapshot().nodes[0].name, "Player");
-}
-
-#[test]
-fn session_run_job_reports_operation_failures() {
-    let mut session = EditorSession::new();
-    let job_id = session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::SaveWorld, "Save world").with_operation(EditorJobOperation::SaveWorld),
-    );
-
-    let result = session.run_job(job_id);
-
-    assert_eq!(result.status, EditorCommandStatus::Failed);
-    assert_eq!(session.jobs()[0].status, EditorJobStatus::Failed);
-    assert_eq!(session.jobs()[0].error_kind, Some(EditorCommandErrorKind::Project));
-}
-
-#[test]
-fn session_run_job_respects_cancelled_jobs() {
-    let mut session = EditorSession::new();
-    let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Build scripts");
-    session.start_job(job_id);
-    session.cancel_job(job_id);
-
-    let result = session.run_job(job_id);
-
-    assert_eq!(result.status, EditorCommandStatus::NoOp);
-    assert_eq!(session.jobs()[0].status, EditorJobStatus::Cancelled);
-}
-
-#[test]
 fn session_imports_and_reimports_assets() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -184,35 +116,6 @@ fn session_create_asset_folder_requires_open_project() {
     assert_eq!(result.status, EditorCommandStatus::Failed);
     assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Project));
     assert_eq!(result.message, "No project is open.");
-}
-
-#[test]
-fn session_runs_stale_asset_reimport_jobs() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    let asset_path = project_dir.join("assets/custom/job.txt");
-    std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
-    std::fs::write(&asset_path, "job").unwrap();
-    assert!(session.import_asset("assets/custom/job.txt").is_success());
-    std::fs::write(&asset_path, "changed").unwrap();
-    let job_id = session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::ImportAssets, "Reimport stale assets")
-            .with_operation(EditorJobOperation::ReimportStaleAssets),
-    );
-
-    let result = session.run_job(job_id);
-
-    assert_eq!(result.status, EditorCommandStatus::Succeeded);
-    assert_eq!(session.jobs()[0].status, EditorJobStatus::Succeeded);
-    assert!(
-        session
-            .snapshot()
-            .assets
-            .iter()
-            .any(|asset| asset.path == "assets/custom/job.txt"
-                && asset.lifecycle_state == crate::state::AssetLifecycleState::Imported)
-    );
 }
 
 #[test]

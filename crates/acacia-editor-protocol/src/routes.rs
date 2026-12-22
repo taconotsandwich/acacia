@@ -17,8 +17,8 @@ pub use route_type::{RouteField, RouteType};
 pub use live::{LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction, validate_live_arguments};
 pub use registry::{
     AgenticRoute, ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute,
-    InspectionRoute, JobsRoute, LauncherRoute, ManagedEditorRoute, PackagesRoute, ProjectRoute, ROUTE_GROUPS, Route,
-    UndoRoute, WorldDocumentRoute, WorldRoute, api,
+    InspectionRoute, LauncherRoute, ManagedEditorRoute, PackagesRoute, ProjectRoute, ROUTE_GROUPS, Route, UndoRoute,
+    WorldDocumentRoute, WorldRoute, api,
 };
 pub use similar::{closest_routes_hint, similar_routes};
 
@@ -27,9 +27,9 @@ pub enum RouteKind {
     Query,
     Command,
     CommandValue,
-    /// A command whose work goes on after it answers: the reply carries the
-    /// `jobId` to follow through `Session.Jobs.List`, or a null id when the
-    /// surface finished the work before answering.
+    /// A command whose work takes a while. A `run` step lasts until the work is
+    /// over and ends with the route's result. Code in the editor's process gets
+    /// a [`job_start_value`] at once instead.
     Job,
 }
 
@@ -141,7 +141,6 @@ pub enum LiveRoute {
     BuildScripts,
     BakeReflectionProbes,
     BakeSceneLighting,
-    CancelJob,
     ReloadScripts,
     SelectAsset,
     TimelineScrub,
@@ -321,22 +320,13 @@ pub fn registry_fingerprint() -> String {
     format!("{hash:016x}")
 }
 
-/// The reply of every [`RouteKind::Job`] route: the job to follow, or null when
-/// the work already finished, and what starting it said.
-pub fn job_start_value(job_id: Option<u64>, message: impl Into<String>) -> EditorHostValue {
+/// What code in the editor's process gets from a [`RouteKind::Job`] route: the
+/// run job to observe, or null when the work is already over, and what starting
+/// it said.
+pub fn job_start_value(job_id: Option<String>, message: impl Into<String>) -> EditorHostValue {
     object([
-        ("jobId", job_id.map_or(EditorHostValue::Null, EditorHostValue::U64)),
+        ("jobId", job_id.map_or(EditorHostValue::Null, EditorHostValue::String)),
         ("message", EditorHostValue::String(message.into())),
-    ])
-}
-
-/// The reply of a [`RouteKind::Job`] route whose work finished before it
-/// answered, with what the job would have left as its result.
-pub fn job_finished_value(message: impl Into<String>, result: EditorHostValue) -> EditorHostValue {
-    object([
-        ("jobId", EditorHostValue::Null),
-        ("message", EditorHostValue::String(message.into())),
-        ("result", result),
     ])
 }
 

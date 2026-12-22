@@ -301,23 +301,37 @@ impl EditorServices {
         self.editor_events.postprocess_assets(changes, &self.session);
     }
 
+    /// Answer a request of code in the editor's process.
     pub fn dispatch(
         &self,
         host: &acacia_editor::host::EditorHost,
         metrics: crate::render_coordinator::tick::EditorSurfaceMetrics,
         request: &acacia_editor_protocol::EditorHostRequest,
     ) -> acacia_editor_protocol::EditorHostResponse {
+        self.dispatch_from(host, metrics, request, crate::live_routes::RouteCaller::Code)
+            .response
+    }
+
+    pub(crate) fn dispatch_from(
+        &self,
+        host: &acacia_editor::host::EditorHost,
+        metrics: crate::render_coordinator::tick::EditorSurfaceMetrics,
+        request: &acacia_editor_protocol::EditorHostRequest,
+        caller: crate::live_routes::RouteCaller,
+    ) -> crate::live_routes::RequestOutcome {
         if self.session.try_borrow_mut().is_err() {
             return acacia_editor_protocol::EditorHostResponse::error(
                 acacia_editor_protocol::EditorHostErrorKind::State,
                 "editor route dispatch cannot be reentered",
-            );
+            )
+            .into();
         }
         if self.agentic_pumping.get() && *self.agentic_project.borrow() != self.project_root() {
             return acacia_editor_protocol::EditorHostResponse::error(
                 acacia_editor_protocol::EditorHostErrorKind::State,
                 "The invocation's project changed; editor access is unavailable while its old task retires",
-            );
+            )
+            .into();
         }
         if self.agentic_atomic.get()
             && let Some(refusal) = crate::agentic::jobs::atomic_refusal(&request.api)
@@ -325,7 +339,8 @@ impl EditorServices {
             return acacia_editor_protocol::EditorHostResponse::error(
                 acacia_editor_protocol::EditorHostErrorKind::State,
                 refusal,
-            );
+            )
+            .into();
         }
         let _span = tracing::info_span!(
             target: "acacia::editor_host",
@@ -335,24 +350,24 @@ impl EditorServices {
         .entered();
         self.route_dispatches.set(self.route_dispatches.get() + 1);
         self.background.drain_logs(&mut self.session.borrow_mut());
-        let dispatch = || crate::live_routes::dispatch_request(host, self, metrics, request).response;
+        let dispatch = || crate::live_routes::dispatch_request(host, self, metrics, request, caller);
         // An invocation's steps are timed and named by the invocation.
-        let mut response = if self.agentic_pumping.get() {
+        let mut outcome = if self.agentic_pumping.get() {
             dispatch()
         } else {
             self.agentic_board.timed(None, &request.api, dispatch)
         };
         self.background.drain_logs(&mut self.session.borrow_mut());
-        let hints = acacia_editor::protocol::refresh_hints(&response);
+        let hints = acacia_editor::protocol::refresh_hints(&outcome.response);
         let refresh = self.render.refresh_editor(&mut self.session.borrow_mut(), &hints);
-        response.refresh_hints = refresh.hints.iter().map(|hint| format!("{hint:?}")).collect();
+        outcome.response.refresh_hints = refresh.hints.iter().map(|hint| format!("{hint:?}")).collect();
         // A run's own steps end first, so that a job one starts is followed by
         // that run and not adopted.
         if !self.agentic_pumping.get() {
             crate::agentic::jobs::adopt_session_jobs(self);
         }
         self.session.borrow_mut().publish_snapshot();
-        response
+        outcome
     }
 
     /// Run an authoring command and refresh the renderer from what it changed.

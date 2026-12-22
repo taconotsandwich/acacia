@@ -11,10 +11,10 @@ route_group! {
             ("paths", "list<string>", true, "Project-relative asset paths under assets/, at least one. A subasset's path imports the file it comes from."),
             ("force", "bool", false, "Import again even where the cached import is current; defaults to false."),
         ],
-        result: "object { jobId: u64 | null, message: string, result?: { assetIds: list<string> } }",
+        result: "object { assetIds: list<string> }",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["A running editor or headless session imports on a background worker and answers at once with the job's id; follow it through Session.Jobs.List, where the finished job's result names the asset of each path, in order. One path that cannot be imported fails the whole batch. An agentic run waits for that job before it finishes and reports that result. A bare session with no background services imports before it answers, with jobId null and the result in the reply."],
+        notes: ["The result names the asset of each path, in order. One path that cannot be imported fails the whole batch. A running editor or headless session imports on a background worker: a run waits for it, and code in the editor's process gets the run job to observe at once, as jobId. A bare session with no background services imports before it answers."],
     }
     EDITOR_SESSION_ASSETS_CREATE_PRIMITIVE_MESH => AssetsEditorAssetsCreatePrimitiveMesh {
         api: "Acacia.Editor.Session.Assets.CreatePrimitiveMesh",

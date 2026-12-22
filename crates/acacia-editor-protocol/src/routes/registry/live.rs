@@ -4,7 +4,6 @@ pub mod api {
     pub const PROJECT_BUILD: &str = "Acacia.Project.Build";
     pub const EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS: &str = "Acacia.Editor.Session.Lighting.BakeReflections";
     pub const PROJECT_LIGHTING_BAKE: &str = "Acacia.Project.Lighting.Bake";
-    pub const EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB: &str = "Acacia.Editor.Session.Diagnostics.CancelJob";
     pub const PROJECT_CLEAN: &str = "Acacia.Project.Clean";
     pub const EDITOR_SESSION_VIEWPORT_RENDER_FRAME: &str = "Acacia.Editor.Session.Viewport.RenderFrame";
     pub const EDITOR_SESSION_GAME_VIEW_RENDER_FRAME: &str = "Acacia.Editor.Session.GameView.RenderFrame";
@@ -29,14 +28,14 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         agent: true,
         requirements: &[RouteRequirement::OpenProject],
-        description: "Start the project's C# script build on the active editor surface.",
+        description: "Build the project's C# scripts on the active editor surface.",
         arguments: &[],
-        result: "object { jobId: u64 | null, message: string }",
+        result: "object { message: string }",
         refresh: &[RefreshTarget::Scripts],
         notes: &[
-            "The build runs as a job, and the answer is its id; follow it through Session.Jobs.List, whose final \
-             message says how it ended. An agentic run waits for that job before it finishes. A failure to start \
-             carries dotnet diagnostics in the error message. Requires the dotnet toolchain.",
+            "A run waits for the build and ends with the message it ended with; cancelling the run stops the build. \
+             Code in the editor's process gets the run job to observe at once, as jobId. A failure carries the \
+             dotnet diagnostics in the error message. Requires the dotnet toolchain.",
         ],
         route: Route::Live(LiveRoute::BuildScripts),
     },
@@ -68,7 +67,7 @@ pub static ROUTES: &[RouteSpec] = &[
         description: "Build a runnable player (game) for the open project by running the `acacia build` pipeline \
                       (import assets, pack nodes, generate catalog, compile C# + runtime, link, bundle).",
         arguments: PLAYER_BUILD_ARGUMENTS,
-        result: "object { jobId: u64 | null, message: string } | BuildReport",
+        result: "object BuildReport",
         refresh: &[
             RefreshTarget::Project,
             RefreshTarget::Jobs,
@@ -81,12 +80,12 @@ pub static ROUTES: &[RouteSpec] = &[
              plus optional options).",
             "The `acacia build` command line takes only the direct arguments; it runs the build in its \
              own process and returns the BuildReport.",
-            "Long-running: invokes the cargo + dotnet toolchains as a subprocess. Direct builds and pipeline requests \
-             with waitForCompletion=false start the build as a job and answer at once with its id; follow it through \
-             Session.Jobs.List, whose final message carries the build output. Pipeline requests with \
-             waitForCompletion=true (default) wait for completion and return a BuildReport. An agentic run waits for a \
-             started job before it finishes. A failure to start carries the reason in the error message. Requires the \
-             cargo and dotnet toolchains.",
+            "Long-running: invokes the cargo + dotnet toolchains as a subprocess. A run waits for the build, ends with \
+             its BuildReport and stops the build when it is cancelled, whatever waitForCompletion says. Code in the \
+             editor's process gets the run job to observe at once, as jobId, from a direct build or a pipeline request \
+             with waitForCompletion=false; with waitForCompletion=true (default) it is held until the build ends and \
+             gets the BuildReport. A build that fails carries the reason in the error message. Requires the cargo and \
+             dotnet toolchains.",
         ],
         route: Route::Live(LiveRoute::BuildPlayer),
     },
@@ -102,8 +101,9 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { message: string }",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &[
-            "The bake runs in the editor while the call answers at once; an agentic run waits for it and ends with its \
-             message, with each phase it passes as a job.progress event. Cancelling the run cancels the bake.",
+            "A run waits for the bake and ends with the message it ended with, with each phase it passes as a \
+             job.progress event; cancelling the run cancels the bake. Code in the editor's process gets the run job \
+             to observe at once, as jobId.",
         ],
         route: Route::Live(LiveRoute::BakeReflectionProbes),
     },
@@ -124,29 +124,11 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { message: string }",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &[
-            "The bake runs in the editor while the call answers at once; an agentic run waits for it and ends with its \
-             message, with each phase it passes as a job.progress event. Cancelling the run cancels the bake.",
+            "A run waits for the bake and ends with the message it ended with, with each phase it passes as a \
+             job.progress event; cancelling the run cancels the bake. Code in the editor's process gets the run job \
+             to observe at once, as jobId.",
         ],
         route: Route::Live(LiveRoute::BakeSceneLighting),
-    },
-    RouteSpec {
-        constant: "EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB",
-        api: api::EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB,
-        kind: RouteKind::Command,
-        scope: RouteScope::Session,
-        agent: true,
-        requirements: &[RouteRequirement::OpenProject],
-        description: "Request cancellation from the job's existing background owner.",
-        arguments: &[RouteArgument {
-            name: "id",
-            ty: "u64",
-            required: true,
-            description: "Editor job id.",
-        }],
-        result: "command result",
-        refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
-        notes: &[],
-        route: Route::Live(LiveRoute::CancelJob),
     },
     RouteSpec {
         constant: "PROJECT_CLEAN",

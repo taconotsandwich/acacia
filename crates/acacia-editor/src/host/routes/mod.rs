@@ -13,7 +13,6 @@ pub(super) mod build;
 pub(super) mod diagnostics;
 pub(super) mod headless;
 pub(super) mod inspection;
-pub(super) mod jobs;
 pub(super) mod launcher;
 pub(super) mod packages;
 pub mod profiler;
@@ -39,7 +38,6 @@ pub(super) fn dispatch(session: &mut EditorSession, route: Route, request: &Edit
         Route::Inspection(route) => inspection::dispatch(session, route, request),
         Route::Diagnostics(route) => diagnostics::dispatch(session, route, request),
         Route::Package(route) => super::package_routes::dispatch(session, route, request),
-        Route::Jobs(route) => jobs::dispatch(session, route, request),
         Route::Live(_) | Route::ManagedEditor(_) | Route::Project(_) | Route::Agentic(_) => {
             EditorHost::missing_route(&request.api)
         }

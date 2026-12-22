@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 248,
-  "registeredRouteCount": 248,
+  "describedRouteCount": 244,
+  "registeredRouteCount": 244,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -422,7 +422,7 @@ expression: value
           ]
         }
       ],
-      "result": "object { message: string, result?: { polygonCount, vertexCount, boundsMin, boundsMax } }",
+      "result": "object { polygonCount, vertexCount, boundsMin, boundsMax }",
       "scope": "session"
     },
     {
@@ -1181,7 +1181,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "object { jobId: u64 | null, message: string, result?: { assetIds: list<string> } }",
+      "result": "object { assetIds: list<string> }",
       "scope": "project"
     },
     {
@@ -4231,43 +4231,6 @@ expression: value
       "scope": "session"
     },
     {
-      "api": "Acacia.Editor.Session.Jobs.RunNext",
-      "arguments": [],
-      "kind": "command",
-      "refresh": [
-        "jobs"
-      ],
-      "requirements": [],
-      "result": "command result",
-      "scope": "session"
-    },
-    {
-      "api": "Acacia.Editor.Session.Jobs.Run",
-      "arguments": [
-        {
-          "name": "id",
-          "required": true,
-          "type": "u64"
-        }
-      ],
-      "kind": "command",
-      "refresh": [
-        "jobs"
-      ],
-      "requirements": [],
-      "result": "command result",
-      "scope": "session"
-    },
-    {
-      "api": "Acacia.Editor.Session.Jobs.List",
-      "arguments": [],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [],
-      "result": "list<EditorJobSnapshot>",
-      "scope": "session"
-    },
-    {
       "api": "Acacia.Project.Scripts.Build",
       "arguments": [],
       "kind": "job",
@@ -4277,7 +4240,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "object { jobId: u64 | null, message: string }",
+      "result": "object { message: string }",
       "scope": "project"
     },
     {
@@ -4374,7 +4337,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "object { jobId: u64 | null, message: string } | BuildReport",
+      "result": "object BuildReport",
       "scope": "project"
     },
     {
@@ -4411,26 +4374,6 @@ expression: value
       ],
       "result": "object { message: string }",
       "scope": "project"
-    },
-    {
-      "api": "Acacia.Editor.Session.Diagnostics.CancelJob",
-      "arguments": [
-        {
-          "name": "id",
-          "required": true,
-          "type": "u64"
-        }
-      ],
-      "kind": "command",
-      "refresh": [
-        "jobs",
-        "console"
-      ],
-      "requirements": [
-        "open-project"
-      ],
-      "result": "command result",
-      "scope": "session"
     },
     {
       "api": "Acacia.Project.Clean",

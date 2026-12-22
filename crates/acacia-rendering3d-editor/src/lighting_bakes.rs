@@ -2,10 +2,7 @@
 //! traced on a worker and reflection probes captured by the Viewport's
 //! renderer, published as the saved world's baked lighting sources.
 
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorRefreshHint,
-    EditorSession,
-};
+use acacia_editor::session::{EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorRefreshHint, EditorSession};
 use acacia_editor_host::lighting_bakes::{LightingBakeJobs, LightingBakeProvider};
 use acacia_editor_host::render_coordinator::RenderCoordinator;
 use acacia_editor_protocol::routes::LightingBakeAction;
@@ -103,10 +100,7 @@ impl LightingBakeJobs for LightingBakes {
                 )
             }
         };
-        let id = session.enqueue_job_request(
-            EditorJobRequest::new(EditorJobKind::Custom("LightingBake".into()), label)
-                .with_operation(EditorJobOperation::Background),
-        );
+        let id = session.enqueue_job(EditorJobKind::Custom("LightingBake".into()), label);
         session.start_job(id);
         self.active = Some(Active { id, input, work });
         if matches!(&self.active.as_ref().unwrap().work, Work::Capture { .. }) {
