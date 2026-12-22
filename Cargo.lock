@@ -3620,6 +3620,7 @@ name = "acacia-module-files"
 version = "0.1.0"
 dependencies = [
  "syn 3.0.9",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

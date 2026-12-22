@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 syn = { version = "=3.0.9", features = ["full"] }
+thiserror.workspace = true
 
 [lints]
 workspace = true
