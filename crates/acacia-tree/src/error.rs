@@ -6,7 +6,7 @@ use core::fmt;
 
 /// A value that breaks a tree rule, at `path` (`"first.next"`, `"costs[\"wood\"]"`,
 /// `"numbers[1]"`), or a whole-tree problem when the path is empty.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub struct TreeError {
     path: String,
     detail: String,
@@ -91,8 +91,6 @@ impl fmt::Display for TreeError {
         }
     }
 }
-
-impl core::error::Error for TreeError {}
 
 impl From<TreeError> for acacia_core::PersistenceError {
     fn from(error: TreeError) -> Self {

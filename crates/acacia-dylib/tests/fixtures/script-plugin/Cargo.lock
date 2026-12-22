@@ -378,6 +378,7 @@ dependencies = [
  "glam",
  "libm",
  "serde",
+ "thiserror",
  "uuid",
  "xxhash-rust",
 ]

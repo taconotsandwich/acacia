@@ -7,7 +7,7 @@ publish = false
 
 [features]
 default = ["std"]
-std = ["acacia-binary/std", "acacia-core/std", "glam/std", "serde/std", "uuid/std"]
+std = ["acacia-binary/std", "acacia-core/std", "glam/std", "serde/std", "thiserror/std", "uuid/std"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", default-features = false }
@@ -15,6 +15,7 @@ acacia-core = { path = "../acacia-core", default-features = false }
 glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
 libm = { version = "=0.2.16", default-features = false }
 serde = { version = "=1.0.230", default-features = false, features = ["alloc"] }
+thiserror = { version = "=2.0.21", default-features = false }
 uuid = { version = "=1.29.0", default-features = false }
 xxhash-rust = { workspace = true, features = ["const_xxh64"] }
 
