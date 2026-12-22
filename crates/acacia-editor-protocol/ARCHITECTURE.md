@@ -130,13 +130,10 @@ Package: none. Zone: runtime.
 ## Testing
 
 - `src/tests/`: registry, envelope helpers, asset, build, callback,
-  event, field path, viewport and agentic session types, and the job
-  store on a temporary project;
-  `src/tests/editor_lock.rs` covers who gets a project, the record beside
-  the lock, stale records and a project change; `src/tests/launcher/`
-  covers the launcher lock and control socket; `src/tests/startup/`
-  covers the files, snapshot updates and durations, and when the report
-  writes.
+  event, field path, viewport and agentic session types; the job store on
+  a temporary project; who gets a project's editor lock and what its
+  record says; the launcher lock and control socket; the startup files,
+  snapshot updates and durations, and when the report writes.
 - `tests/integration/`: one binary covering wire shapes and value
   accessors, route names, kinds, groups, result types, similar-name
   hints, the fingerprint, the registry contract, and source scans that

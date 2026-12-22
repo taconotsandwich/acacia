@@ -53,9 +53,8 @@ JSON line per generated row for the `rows-breadth` and
 step's build group, `package-steps` checks the step package rule and writes
 its violations, `covering` prints the steps that check a change to a JSON
 array of paths for the step runner's `--covering` filter, `engine-profile`
-resolves a selector, or `core` when it is empty, and `with-benchmark-features`
-runs a cargo command with the benchmark features and active engine profile
-of the packages it names.
+resolves a selector, and `with-benchmark-features` runs a cargo command
+with the benchmark features and active engine profile of its packages.
 
 ## Invariants and decisions
 
@@ -107,17 +106,14 @@ of the packages it names.
 12. Only `catalog_steps` reads `ACACIA_ENGINE_PROFILE`; the parser takes
     the profile it rewrites for, so a test parses the same steps under any
     profile. `full_catalog_steps` gives the steps as their recipes write
-    them and keeps each root's parse for the process, since a parse runs
-    `just` and reads cargo metadata and formal and the tests read it often.
+    them, parsed once per root and process, as that runs `just` and cargo.
 13. Under a narrow engine profile, default-features commands for the
     scoped hosts `scoped_host_context` maps are rewritten to
     `--no-default-features --features` for the profile's packages. A row
-    naming the features its tests need is left out of a profile without
-    them.
-    A `dotnet test` step is left out when every test its filter names is
-    in a source `managed-sources.toml` keeps out of the profile's build.
-    One whose tests cannot be told runs, a filter no source answers to
-    among them, so a misspelled filter still fails.
+    whose tests need features the profile lacks is left out, as is a
+    `dotnet test` step whose filter names only tests in sources that
+    `managed-sources.toml` keeps out of the build. One whose tests cannot
+    be told runs, so a misspelled filter still fails.
 14. `resolve_profile` alone applies the verifier's default profile: no
     selector resolves the bundled `DEFAULT_ENGINE_PROFILE` (`core`) as
     `default`, a given selector wins as `given`, and `full` runs only when
