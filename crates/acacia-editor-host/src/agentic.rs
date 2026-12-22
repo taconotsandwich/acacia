@@ -202,6 +202,8 @@ fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
         provider: None,
     };
     let mut tools: Vec<_> = routes::route_specs()
+        // No dispatch reaches the C#-served routes, so no host lists them.
+        .filter(|spec| !matches!(spec.binding, routes::RouteBinding::Managed(_)))
         .filter(|spec| spec.binding != routes::RouteBinding::Cli)
         .filter(|spec| {
             !services.agentic_board.headless()

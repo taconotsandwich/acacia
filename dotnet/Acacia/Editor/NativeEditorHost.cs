@@ -46,11 +46,6 @@ internal sealed class NativeEditorHost : IEditorHost
             );
         }
 
-        if (_events.TryDispatch(request, out var eventResponse))
-        {
-            return eventResponse;
-        }
-
         if (_editorDeclarations.TryDispatch(request, out var declarationResponse))
         {
             return declarationResponse;

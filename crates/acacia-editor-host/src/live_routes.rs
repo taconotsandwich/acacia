@@ -18,7 +18,7 @@ pub fn resolve_control_route(request: &EditorHostRequest) -> Result<ControlRoute
         RouteBinding::Live(_) | RouteBinding::Override { .. } => {
             validate_live_arguments(spec, &request.arguments).map(ControlRoute::Live)
         }
-        RouteBinding::Agentic(_) | RouteBinding::Cli => Ok(ControlRoute::Missing),
+        RouteBinding::Managed(_) | RouteBinding::Agentic(_) | RouteBinding::Cli => Ok(ControlRoute::Missing),
     }
 }
 

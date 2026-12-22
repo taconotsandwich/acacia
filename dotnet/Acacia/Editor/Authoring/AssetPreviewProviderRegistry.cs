@@ -3,12 +3,7 @@ namespace Acacia.Editor.Authoring;
 public static class AssetPreviewProviderRegistry
 {
     public static void Register<TProvider>(Func<TProvider> factory)
-        where TProvider : AssetPreviewProvider =>
-        EditorApi.Invoke(
-            Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER,
-            EditorApi.Arg("providerType", typeof(TProvider)),
-            EditorApi.Arg("factory", factory)
-        );
+        where TProvider : AssetPreviewProvider => EditorApi.NativeHost.Declarations.RegisterPreviewProvider(factory);
 
     public static IReadOnlyList<AssetPreviewProviderDescriptor> GetRegisteredProviders() =>
         EditorApi.Invoke<IReadOnlyList<AssetPreviewProviderDescriptor>>(

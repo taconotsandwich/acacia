@@ -67,20 +67,7 @@ public sealed class EditorEventsTests
         var events = new ManagedEditorEventHost();
         ConsoleLogLevel? heard = null;
         Action<ConsoleLogEntry> handler = entry => heard = entry.Level;
-        Assert.True(
-            events.TryDispatch(
-                new EditorHostRequest(
-                    Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE,
-                    new Dictionary<string, object?>
-                    {
-                        ["kind"] = EditorEventKind.ConsoleEntryReceived,
-                        ["handler"] = handler,
-                    },
-                    ExpectedResultType: null
-                ),
-                out _
-            )
-        );
+        events.Subscribe(EditorEventKind.ConsoleEntryReceived, handler);
 
         events.Raise(ConsoleEntry(level));
 
@@ -152,19 +139,41 @@ public sealed class EditorEventsTests
         events.Close();
         Action handler = () => { };
 
-        Assert.True(
-            events.TryDispatch(
-                new EditorHostRequest(
-                    Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE,
-                    new Dictionary<string, object?> { ["kind"] = EditorEventKind.UndoChanged, ["handler"] = handler },
-                    ExpectedResultType: null
-                ),
-                out var response
-            )
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            events.Subscribe(EditorEventKind.UndoChanged, handler)
         );
 
-        Assert.Equal(EditorHostErrorKind.HostFailure, response.Error?.Kind);
+        Assert.Contains("has unloaded", error.Message);
         Assert.Equal(0, events.Count);
+    }
+
+    [Fact]
+    public void A_handler_must_match_its_event()
+    {
+        var events = new ManagedEditorEventHost();
+        Action handler = () => { };
+
+        var error = Assert.Throws<ArgumentException>(() => events.Subscribe(EditorEventKind.WorldChanged, handler));
+
+        Assert.Contains("WorldChanged handler must be", error.Message);
+        Assert.Equal(0, events.Count);
+    }
+
+    [Fact]
+    public void Unsubscribing_removes_the_latest_equal_handler_only()
+    {
+        var events = new ManagedEditorEventHost();
+        var heard = 0;
+        Action handler = () => heard++;
+        events.Subscribe(EditorEventKind.UndoChanged, handler);
+        events.Subscribe(EditorEventKind.UndoChanged, handler);
+
+        events.Unsubscribe(EditorEventKind.UndoChanged, handler);
+        events.Unsubscribe(EditorEventKind.HierarchyChanged, handler);
+
+        Assert.Equal(1, events.Count);
+        events.Raise("""{"kind":"undoChanged"}""");
+        Assert.Equal(1, heard);
     }
 
     // The old session is dropped, as a reload drops it, and only a weak

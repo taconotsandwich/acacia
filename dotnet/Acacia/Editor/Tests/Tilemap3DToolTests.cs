@@ -152,11 +152,10 @@ public sealed class Tilemap3DToolTests
         Assert.Equal(expected.M11, matrix[0], 4);
     }
 
-    private sealed class Fixture : IEditorHost, IDisposable
+    private sealed class Fixture : IEditorHostTransport, IDisposable
     {
         private readonly IDisposable _registration;
         private readonly NativeEditorHostTransport _native;
-        private readonly NativeEditorHost _host;
         private readonly IDisposable _scope;
         internal readonly Tilemap3DPaintTool Tool = new();
         internal NodePose3D Transform = NodePose3D.Identity;
@@ -172,8 +171,7 @@ public sealed class Tilemap3DToolTests
                 Path.Combine(AppContext.BaseDirectory, library)
             );
             _native = new NativeEditorHostTransport();
-            _host = new NativeEditorHost(_native);
-            _scope = EditorApi.InstallBridge(new EditorHostBridge(this));
+            _scope = EditorApi.InstallNativeHost(this);
             var brush = Tilemap3DBrush.Current;
             brush.TileId = 7;
             brush.Orientation = CellOrientation.Identity;
@@ -185,43 +183,70 @@ public sealed class Tilemap3DToolTests
 
         internal void Activate() => Tool.Activated();
 
-        public EditorHostResponse Dispatch(EditorHostRequest request)
+        public string Dispatch(string requestJson)
         {
-            switch (request.Api)
+            using var request = JsonDocument.Parse(requestJson);
+            switch (request.RootElement.GetProperty("api").GetString())
             {
                 case Routes.EDITOR_SESSION_SELECTION_NODES:
-                    return EditorHostResponse.Success(new NodeRef[] { new("tiles") });
+                    return Success(new[] { "tiles" });
                 case Routes.EDITOR_SESSION_SELECTION_ACTIVE:
-                    return EditorHostResponse.Success(new NodeRef("tiles"));
+                    return Success("tiles");
                 case Routes.EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D:
-                    return EditorHostResponse.Success(Transform);
-                case Routes.EDITOR_SESSION_INSPECTOR_GET_COMPONENT_SCHEMAS:
-                    return EditorHostResponse.Success(
-                        new ComponentSchema[]
+                    var (position, rotation, scale) = (Transform.Position, Transform.Rotation, Transform.Scale);
+                    return Success(
+                        new
                         {
-                            new(Tilemap3DValues.Component, "Tilemap 3D", InspectorSchemaSource.Generated, false, []),
+                            position = new[] { position.X, position.Y, position.Z },
+                            rotation = new[] { rotation.X, rotation.Y, rotation.Z, rotation.W },
+                            scale = new[] { scale.X, scale.Y, scale.Z },
+                        }
+                    );
+                case Routes.EDITOR_SESSION_INSPECTOR_GET_COMPONENT_SCHEMAS:
+                    return Success(
+                        new[]
+                        {
+                            new
+                            {
+                                componentType = Tilemap3DValues.Component.StableId,
+                                displayName = "Tilemap 3D",
+                                source = nameof(InspectorSchemaSource.Generated),
+                                allowMultiple = false,
+                                properties = Array.Empty<object>(),
+                            },
                         }
                     );
                 case Routes.EDITOR_SESSION_INSPECTOR_GET_VALUE:
-                    string name = ((PropertyPath)request.Arguments["path"]!).Value;
-                    return EditorHostResponse.Success(
-                        name is "Tileset" ? PropertyValue.Asset(new(Guid.Parse("00000000-0000-0000-0000-000000000001")))
-                        : name is "TileData" ? PropertyValue.Asset(default)
-                        : PropertyValue.Float(name.StartsWith("CellSize", StringComparison.Ordinal) ? 1 : 0.5)
+                    string name = request.RootElement.GetProperty("arguments").GetProperty("path").GetString()!;
+                    return Success(
+                        name is "Tileset" ? Value(new { asset = "00000000-0000-0000-0000-000000000001" })
+                        : name is "TileData" ? Value(new { asset = Guid.Empty })
+                        : Value(new { @float = name.StartsWith("CellSize", StringComparison.Ordinal) ? 1 : 0.5 })
                     );
                 case Routes.EDITOR_SESSION_TILESET3D_GET_TILES:
-                    return EditorHostResponse.Success(
-                        JsonSerializer.Serialize(new[] { Tile(7, "Floor"), Tile(8, "Ramp") })
-                    );
+                    return Success(JsonSerializer.Serialize(new[] { Tile(7, "Floor"), Tile(8, "Ramp") }));
                 case Routes.EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED:
-                    return EditorHostResponse.Success();
+                    return Success(null);
                 case Routes.EDITOR_WINDOW_TOOLS_SET_ACTIVE:
                     Activations++;
-                    return EditorHostResponse.Success();
+                    return Success(null);
                 default:
-                    return _host.Dispatch(request);
+                    return _native.Dispatch(requestJson);
             }
         }
+
+        private static string Success(object? value) =>
+            JsonSerializer.Serialize(
+                new
+                {
+                    value,
+                    error = (object?)null,
+                    message = "",
+                    refreshHints = Array.Empty<string>(),
+                }
+            );
+
+        private static object Value(object value) => new { kind = nameof(PropertyValueKind.Value), value };
 
         private static object Tile(int id, string name) =>
             new

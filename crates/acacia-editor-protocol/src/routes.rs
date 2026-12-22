@@ -15,8 +15,8 @@ pub use route_type::{RouteField, RouteType};
 pub use live::{LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction, validate_live_arguments};
 pub use registry::{
     AgenticRoute, ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute,
-    HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute, ROUTE_GROUPS, UndoRoute, WorldDocumentRoute,
-    WorldRoute, api,
+    HostRoute, InspectionRoute, JobsRoute, LauncherRoute, ManagedEditorRoute, PackagesRoute, ROUTE_GROUPS, UndoRoute,
+    WorldDocumentRoute, WorldRoute, api,
 };
 pub use similar::{closest_routes_hint, similar_routes};
 
@@ -59,6 +59,7 @@ impl RouteScope {
 pub enum RouteSurface {
     Host,
     Live,
+    Managed,
     Agentic,
     Cli,
 }
@@ -68,6 +69,7 @@ impl RouteSurface {
         match self {
             Self::Host => "host",
             Self::Live => "live",
+            Self::Managed => "managed",
             Self::Agentic => "agentic",
             Self::Cli => "cli",
         }
@@ -196,6 +198,8 @@ pub enum RouteBinding {
         host: HostRoute,
         live: LiveRoute,
     },
+    /// C# editor code serves it.
+    Managed(ManagedEditorRoute),
     Agentic(AgenticRoute),
     /// The `acacia` command line runs it in its own process; no editor serves it.
     Cli,
@@ -205,21 +209,21 @@ impl RouteBinding {
     pub const fn host(self) -> Option<HostRoute> {
         match self {
             Self::Host(route) | Self::Override { host: route, .. } => Some(route),
-            Self::Live(_) | Self::Agentic(_) | Self::Cli => None,
+            Self::Live(_) | Self::Managed(_) | Self::Agentic(_) | Self::Cli => None,
         }
     }
 
     pub const fn live(self) -> Option<LiveRoute> {
         match self {
             Self::Live(route) | Self::Override { live: route, .. } => Some(route),
-            Self::Host(_) | Self::Agentic(_) | Self::Cli => None,
+            Self::Host(_) | Self::Managed(_) | Self::Agentic(_) | Self::Cli => None,
         }
     }
 
     pub const fn agentic(self) -> Option<AgenticRoute> {
         match self {
             Self::Agentic(route) => Some(route),
-            Self::Host(_) | Self::Live(_) | Self::Override { .. } | Self::Cli => None,
+            Self::Host(_) | Self::Live(_) | Self::Override { .. } | Self::Managed(_) | Self::Cli => None,
         }
     }
 
@@ -228,6 +232,7 @@ impl RouteBinding {
             Self::Host(_) => &[RouteSurface::Host],
             Self::Live(_) => &[RouteSurface::Live],
             Self::Override { .. } => &[RouteSurface::Host, RouteSurface::Live],
+            Self::Managed(_) => &[RouteSurface::Managed],
             Self::Agentic(_) => &[RouteSurface::Agentic],
             Self::Cli => &[RouteSurface::Cli],
         }
@@ -328,7 +333,6 @@ pub fn route_specs() -> impl Iterator<Item = &'static RouteSpec> {
 pub fn route_ids() -> impl Iterator<Item = RouteId> {
     route_specs()
         .map(RouteSpec::id)
-        .chain(registry::managed_route_ids().iter().copied())
         .chain(registry::builtin_route_ids().iter().copied())
 }
 

@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 227,
-  "registeredRouteCount": 227,
+  "describedRouteCount": 246,
+  "registeredRouteCount": 246,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -5375,6 +5375,339 @@ expression: value
       "scope": "window",
       "surfaces": [
         "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.CreateMenu.GetNodeEntries",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "list<object { id: string, menuPath: string, displayName: string, dimension: string (general | 2d | 3d), components: list<object { stableId: string, displayName: string }>, iconId: string, order: i32, placement: string (none | transform2d | transform3d), commandId?: string }>",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.Tools.GetRegisteredTools",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "list<object { id: string, displayName: string, dimensions: list<string>, icon: string, order: i32, componentTarget?: string, engine?: bool }>",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.AssetActionRegistry.Execute",
+      "arguments": [
+        {
+          "name": "context",
+          "required": true,
+          "type": "object { actionId: string, asset: string, path: string, arguments?: object }"
+        }
+      ],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "command result",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.AssetActionRegistry.GetRegisteredActions",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "list<object { id: string, menuPath: string, displayName: string, extensions: list<string>, iconId: string, order: i32, commandId?: string }>",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.AssetPreviewProviderRegistry.GetRegisteredProviders",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "list<object { id: string, displayName: string, extensions: list<string>, dataTypes: list<string>, order: i32 }>",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.Windows.Repaint",
+      "arguments": [
+        {
+          "name": "window",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "command result",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.Windows.Close",
+      "arguments": [
+        {
+          "name": "window",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "dock"
+      ],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "command result",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.WindowRegistry.GetRegisteredWindows",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "list<object { id: string, title: string, category: string, defaultDockArea: string, instances: string, opens: list<object { dataType: string, extension: string, order: i32 }> }>",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.Windows.Open",
+      "arguments": [
+        {
+          "name": "windowType",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "dock"
+      ],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "string | null",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.Windows.OpenNew",
+      "arguments": [
+        {
+          "name": "windowType",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "dock"
+      ],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "string | null",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.Windows.TryFind",
+      "arguments": [
+        {
+          "name": "windowType",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "string | null",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.WindowRegistry.Close",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "dock"
+      ],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "command result",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.WindowRegistry.GetOpenWindows",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "list<string>",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.Commands.Execute",
+      "arguments": [
+        {
+          "name": "commandId",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "context",
+          "required": false,
+          "type": "object { commandId: string, arguments?: object }"
+        }
+      ],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "command result",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.Commands.GetRegisteredCommands",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "list<object { id: string, displayName: string, category: string, description: string }>",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.Commands.Search",
+      "arguments": [
+        {
+          "name": "query",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "list<object { id: string, displayName: string, category: string, description: string }>",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.Commands.GetRegisteredMenuItems",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "list<object { path: string, commandId: string, order: i32 }>",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.Commands.GetRegisteredShortcuts",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "list<object { commandId: string, shortcut: string, context?: string }>",
+      "scope": "window",
+      "surfaces": [
+        "managed"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Window.OverlayRegistry.GetRegisteredOverlays",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "list<object { id: string, title: string, defaultDisplay: bool }>",
+      "scope": "window",
+      "surfaces": [
+        "managed"
       ]
     },
     {

@@ -28,7 +28,6 @@ internal sealed partial class ManagedEditorWindowHost
         {
             response = request.Api switch
             {
-                Routes.EDITOR_WINDOW_WINDOW_REGISTRY_REGISTER => Register(request),
                 Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorHostResponse.Success(
                     GetRegisteredWindows()
                 ),
@@ -61,8 +60,7 @@ internal sealed partial class ManagedEditorWindowHost
         }
 
         return request.Api
-            is Routes.EDITOR_WINDOW_WINDOW_REGISTRY_REGISTER
-                or Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
+            is Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
                 or Routes.EDITOR_WINDOW_WINDOWS_OPEN
                 or Routes.EDITOR_WINDOW_WINDOWS_OPEN_NEW
                 or Routes.EDITOR_WINDOW_WINDOWS_TRY_FIND
@@ -152,70 +150,62 @@ internal sealed partial class ManagedEditorWindowHost
     private IReadOnlyList<string> GetOpenWindows() =>
         _openWindows.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray();
 
-    private EditorHostResponse Register(EditorHostRequest request)
+    internal void Register(Type windowType, EditorWindowDescriptor descriptor, Func<EditorWindow> factory)
     {
-        var windowType = request.RequiredArgument<Type>("windowType");
-        var descriptor = request.RequiredArgument<EditorWindowDescriptor>("descriptor");
-        var factory = request.RequiredArgument<Func<EditorWindow>>("factory");
+        ArgumentNullException.ThrowIfNull(windowType);
+        ArgumentNullException.ThrowIfNull(descriptor);
+        ArgumentNullException.ThrowIfNull(factory);
         if (!typeof(EditorWindow).IsAssignableFrom(windowType))
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
+            throw new ArgumentException(
                 $"Editor window type '{windowType.FullName}' does not inherit EditorWindow."
             );
         }
 
         if (string.IsNullOrWhiteSpace(descriptor.Id))
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
+            throw new ArgumentException(
                 "Editor window descriptor id must not be empty."
             );
         }
 
         if (string.IsNullOrWhiteSpace(descriptor.Title))
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
+            throw new ArgumentException(
                 $"Editor window '{descriptor.Id}' must have a title."
             );
         }
 
         if (descriptor.Category is null)
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
+            throw new ArgumentException(
                 $"Editor window '{descriptor.Id}' must have a category."
             );
         }
 
         if (!EnumGuards.IsDefined(descriptor.DefaultDockArea))
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
+            throw new ArgumentException(
                 $"Editor window '{descriptor.Id}' has an unknown dock area {(int)descriptor.DefaultDockArea}."
             );
         }
 
         if (!EnumGuards.IsDefined(descriptor.Instances))
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
+            throw new ArgumentException(
                 $"Editor window '{descriptor.Id}' has an unknown instance policy {(int)descriptor.Instances}."
             );
         }
 
         if (_registrations.ContainsKey(descriptor.Id))
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
+            throw new ArgumentException(
                 $"An editor window is already registered with id '{descriptor.Id}'."
             );
         }
 
         _registrations[descriptor.Id] = new ManagedWindowRegistration(windowType, descriptor, factory);
         NormalizeInitialization(_registrations[descriptor.Id]);
-        return EditorHostResponse.Success();
     }
 
     /// <summary>The open window with <paramref name="id"/>, or null.</summary>

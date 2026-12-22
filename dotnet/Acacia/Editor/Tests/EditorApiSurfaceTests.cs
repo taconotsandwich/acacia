@@ -124,9 +124,7 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(worldDocumentId, saveAs.Arguments["id"]);
         Assert.Equal("assets/worlds/alt.acacia", saveAs.Arguments["path"]);
 
-        var setActiveTool = Assert.Single(bridge.Calls, call =>
-            call.Api == "Acacia.Editor.Window.Viewport.ActiveTool"
-        );
+        var setActiveTool = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Window.Viewport.ActiveTool");
         Assert.Equal(viewportId, setActiveTool.Arguments["id"]);
         Assert.Equal(ViewportTool.Move, setActiveTool.Arguments["value"]);
 
@@ -204,27 +202,6 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Contains(host.Calls, call =>
             call.Api == "Acacia.Launcher.Editor.Start" && call.ExpectedResultType is null
         );
-    }
-
-    [Fact]
-    public void EditorHostBridge_CoversPublicStaticEditorFacade()
-    {
-        var host = new RecordingHost();
-
-        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
-        {
-            foreach (var member in StaticEditorFacadeMembers())
-            {
-                var exception = Record.Exception(member.Invoke);
-                Assert.False(
-                    exception is EditorBridgeUnavailableException
-                        || (exception as TargetInvocationException)?.InnerException is EditorBridgeUnavailableException,
-                    $"Unexpected missing bridge for {member.Name}"
-                );
-            }
-        }
-
-        Assert.NotEmpty(host.Calls);
     }
 
     [Fact]
@@ -521,10 +498,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.True(filter.GetProperty("includeCollapsed").GetBoolean());
         }
 
-        Assert.Equal(
-            "Acacia.Editor.Session.Console.SetErrorPauseEnabled",
-            RequestApi(transport.RequestJsons[1])
-        );
+        Assert.Equal("Acacia.Editor.Session.Console.SetErrorPauseEnabled", RequestApi(transport.RequestJsons[1]));
         using (var document = JsonDocument.Parse(transport.RequestJsons[1]))
         {
             var root = document.RootElement;
@@ -538,8 +512,7 @@ public sealed partial class EditorApiSurfaceTests
     {
         var transport = new RecordingTransport();
         transport.ResponsesByApi["Acacia.Project.EnginePackages.List"] = HostSuccessEnginePackageState();
-        transport.ResponsesByApi["Acacia.Project.EnginePackages.SetEnabled"] =
-            HostSuccessEnginePackageSelection();
+        transport.ResponsesByApi["Acacia.Project.EnginePackages.SetEnabled"] = HostSuccessEnginePackageSelection();
 
         using (EditorApi.InstallNativeHost(transport))
         {

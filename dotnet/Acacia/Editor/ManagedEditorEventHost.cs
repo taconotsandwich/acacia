@@ -28,31 +28,6 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
 
     internal int Count => _subscriptions.Count;
 
-    public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
-    {
-        try
-        {
-            response = request.Api switch
-            {
-                Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE => Subscribe(request),
-                Routes.EDITOR_WINDOW_EVENTS_UNSUBSCRIBE => Unsubscribe(request),
-                _ => EditorHostResponse.Success(),
-            };
-        }
-        catch (ArgumentException ex)
-        {
-            response = EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, ex.Message);
-            return true;
-        }
-        catch (InvalidOperationException ex)
-        {
-            response = EditorHostResponse.Failure(EditorHostErrorKind.HostFailure, ex.Message);
-            return true;
-        }
-
-        return request.Api is Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE or Routes.EDITOR_WINDOW_EVENTS_UNSUBSCRIBE;
-    }
-
     /// <summary>Drop every subscription and refuse new ones.</summary>
     public void Close()
     {
@@ -117,9 +92,9 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         }
     }
 
-    private EditorHostResponse Subscribe(EditorHostRequest request)
+    internal void Subscribe(EditorEventKind kind, Delegate handler)
     {
-        var (kind, handler) = Subscription(request);
+        RequireHandler(kind, handler);
         if (_closed)
         {
             throw new InvalidOperationException(
@@ -129,13 +104,12 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         }
 
         _subscriptions.Add((kind, handler));
-        return EditorHostResponse.Success();
     }
 
-    // Removes the latest equal subscription, as a multicast delegate does.
-    private EditorHostResponse Unsubscribe(EditorHostRequest request)
+    /// <summary>Remove the latest equal subscription, as a multicast delegate does.</summary>
+    internal void Unsubscribe(EditorEventKind kind, Delegate handler)
     {
-        var (kind, handler) = Subscription(request);
+        RequireHandler(kind, handler);
         var index = _subscriptions.FindLastIndex(subscription =>
             subscription.Kind == kind && subscription.Handler.Equals(handler)
         );
@@ -143,14 +117,11 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         {
             _subscriptions.RemoveAt(index);
         }
-
-        return EditorHostResponse.Success();
     }
 
-    private static (EditorEventKind Kind, Delegate Handler) Subscription(EditorHostRequest request)
+    private static void RequireHandler(EditorEventKind kind, Delegate handler)
     {
-        var kind = request.RequiredArgument<EditorEventKind>("kind");
-        var handler = request.RequiredArgument<Delegate>("handler");
+        ArgumentNullException.ThrowIfNull(handler);
         var expected = kind switch
         {
             EditorEventKind.PlayModeChanged => typeof(Action<PlayModeState>),
@@ -171,8 +142,6 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         {
             throw new ArgumentException($"A {kind} handler must be {expected.Name}, not {handler.GetType().Name}.");
         }
-
-        return (kind, handler);
     }
 
     private static (EditorEventKind Kind, object? Argument) Decode(string eventJson)
