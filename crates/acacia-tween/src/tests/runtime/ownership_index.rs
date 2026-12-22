@@ -2,7 +2,7 @@ use crate::{TweenClip, TweenClock, TweenPlugin, TweenTarget, TweenUpdatePhase, r
 use acacia_ecs::{World, transform3d::Transform3D};
 
 fn assert_empty(world: &World) {
-    let runtime = world.get_resource::<super::super::TweenRuntime>().unwrap();
+    let runtime = world.get_resource::<super::super::Tween>().unwrap();
     assert!(runtime.ownership.heads.is_empty());
     assert_eq!(runtime.ownership.reserved, 0);
 }
@@ -15,17 +15,19 @@ fn retirement_releases_buckets_across_entity_and_slot_reuse() {
     for _ in 0..128 {
         let entity = world.spawn();
         world.add_component(entity, Transform3D::default());
-        let handle = TweenClip::to(
-            TweenTarget::local_position_3d(entity).unwrap(),
-            glam::Vec3::X,
-            1.,
-            Default::default(),
+        let handle = crate::engine::clip_play(
+            &TweenClip::to(
+                TweenTarget::local_position_3d(entity).unwrap(),
+                glam::Vec3::X,
+                1.,
+                Default::default(),
+            )
+            .unwrap(),
+            &mut world,
         )
-        .unwrap()
-        .play(&mut world)
         .unwrap();
         runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-        handle.kill(&mut world).unwrap();
+        crate::engine::handle_kill(&handle, &mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
         assert_empty(&world);
         world.despawn(entity);
@@ -40,24 +42,26 @@ fn a_word_keeps_its_other_writers_when_one_retires() {
     let entity = world.spawn();
     world.add_component(entity, Transform3D::default());
     let play = |world: &mut World| {
-        TweenClip::to(
-            TweenTarget::local_position_3d(entity).unwrap(),
-            glam::Vec3::X,
-            1.,
-            crate::TweenSettings {
-                conflict: crate::TweenConflictPolicy::Coexist,
-                ..Default::default()
-            },
+        crate::engine::clip_play(
+            &TweenClip::to(
+                TweenTarget::local_position_3d(entity).unwrap(),
+                glam::Vec3::X,
+                1.,
+                crate::TweenSettings {
+                    conflict: crate::TweenConflictPolicy::Coexist,
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+            world,
         )
-        .unwrap()
-        .play(world)
         .unwrap()
     };
     let handles = [play(&mut world), play(&mut world), play(&mut world)];
     runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     // Middle, then head, then the last writer, exercising each unlink path.
     for index in [1, 2, 0] {
-        handles[index].kill(&mut world).unwrap();
+        crate::engine::handle_kill(&handles[index], &mut world).unwrap();
     }
     TweenPlugin::drain_callbacks(&mut world);
     assert_empty(&world);

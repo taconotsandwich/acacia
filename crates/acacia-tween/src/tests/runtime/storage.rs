@@ -25,26 +25,26 @@ fn byte_budget_counts_all_vectors_and_rejects_oversized_histories() {
 
 #[test]
 fn reset_trims_spare_storage_without_erasing_settled_waits() {
-    use crate::{TweenClip, TweenOutcome, TweenPlugin, handle::tests::settled, runtime::TweenRuntime};
+    use crate::{TweenClip, TweenOutcome, TweenPlugin, handle::tests::settled, runtime::Tween};
     let mut world = acacia_ecs::World::new();
     let clip = TweenClip::delay(1.)
         .unwrap()
         .append(TweenClip::delay(1.).unwrap())
         .unwrap();
-    let old = clip.play(&mut world).unwrap();
+    let old = crate::engine::clip_play(&clip, &mut world).unwrap();
     let mut old_wait = old.wait_async(&mut world, None).unwrap();
-    old.kill(&mut world).unwrap();
+    crate::engine::handle_kill(&old, &mut world).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
-    assert!(world.get_resource::<TweenRuntime>().unwrap().storage.retained_bytes > 0);
-    let active = clip.play(&mut world).unwrap();
+    assert!(world.get_resource::<Tween>().unwrap().storage.retained_bytes > 0);
+    let active = crate::engine::clip_play(&clip, &mut world).unwrap();
     let mut active_wait = active.wait_async(&mut world, None).unwrap();
     TweenPlugin::reset(&mut world);
-    assert_eq!(world.get_resource::<TweenRuntime>().unwrap().storage.retained_bytes, 0);
+    assert_eq!(world.get_resource::<Tween>().unwrap().storage.retained_bytes, 0);
     assert_eq!(settled(&mut old_wait).outcome, TweenOutcome::Killed);
     assert_eq!(settled(&mut active_wait).outcome, TweenOutcome::SessionReset);
-    clip.play(&mut world).unwrap().complete(&mut world).unwrap();
+    crate::engine::handle_complete(&crate::engine::clip_play(&clip, &mut world).unwrap(), &mut world).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
-    assert!(world.get_resource::<TweenRuntime>().unwrap().storage.retained_bytes > 0);
+    assert!(world.get_resource::<Tween>().unwrap().storage.retained_bytes > 0);
 }
 
 #[test]
@@ -60,17 +60,17 @@ fn recycled_storage_releases_captures_while_old_waits_stay_settled() {
             std::hint::black_box(&captured);
         }))
         .unwrap();
-    let old = clip.play(&mut world).unwrap();
+    let old = crate::engine::clip_play(&clip, &mut world).unwrap();
     let mut wait = old.wait_async(&mut world, None).unwrap();
     drop(clip);
-    old.kill(&mut world).unwrap();
+    crate::engine::handle_kill(&old, &mut world).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
     assert!(weak.upgrade().is_none());
     for _ in 0..32 {
-        let next = TweenClip::delay(2.).unwrap().play(&mut world).unwrap();
+        let next = crate::engine::clip_play(&TweenClip::delay(2.).unwrap(), &mut world).unwrap();
         assert_ne!(old.id(), next.id());
         assert_eq!(settled(&mut wait).outcome, TweenOutcome::Killed);
-        next.kill(&mut world).unwrap();
+        crate::engine::handle_kill(&next, &mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
     }
     drop(world);

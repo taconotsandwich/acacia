@@ -18,6 +18,7 @@ use crate::{
     error::TweenError,
     id::{SlotId, TweenId},
     lifecycle::TweenOutcome,
+    runtime::Control,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -343,59 +344,66 @@ impl TweenHandle {
         Ok(self)
     }
 
-    pub(crate) fn is_active(&self, world: &World) -> bool {
-        crate::runtime::is_active(world, self.id)
-    }
-
     /// The live playback's state, or `None` once it has retired.
     pub(crate) fn get_snapshot(&self, world: &World) -> Option<TweenSnapshot> {
         crate::runtime::snapshot(world, self.id)
     }
 
-    pub(crate) fn pause(&self, world: &mut World) -> Result<(), TweenError> {
-        crate::runtime::control(world, self, crate::runtime::Control::Pause)
+    /// Whether this playback is running or paused, or was started and not yet
+    /// admitted.
+    pub fn is_active(&self, tween: &crate::Tween) -> bool {
+        tween.is_active(self.id)
     }
 
-    pub(crate) fn resume(&self, world: &mut World) -> Result<(), TweenError> {
-        crate::runtime::control(world, self, crate::runtime::Control::Resume)
+    pub fn pause(&self, tween: &mut crate::Tween) -> Result<(), TweenError> {
+        tween.request_control(self, Control::Pause)
     }
 
-    pub(crate) fn kill(&self, world: &mut World) -> Result<(), TweenError> {
-        crate::runtime::control(world, self, crate::runtime::Control::Terminate(TweenOutcome::Killed))
+    pub fn resume(&self, tween: &mut crate::Tween) -> Result<(), TweenError> {
+        tween.request_control(self, Control::Resume)
     }
 
-    pub(crate) fn cancel(&self, world: &mut World) -> Result<(), TweenError> {
-        crate::runtime::control(world, self, crate::runtime::Control::Terminate(TweenOutcome::Canceled))
+    pub fn kill(&self, tween: &mut crate::Tween) -> Result<(), TweenError> {
+        tween.request_control(self, Control::Terminate(TweenOutcome::Killed))
     }
 
-    pub(crate) fn complete(&self, world: &mut World) -> Result<(), TweenError> {
-        crate::runtime::control(world, self, crate::runtime::Control::Complete)
+    pub fn cancel(&self, tween: &mut crate::Tween) -> Result<(), TweenError> {
+        tween.request_control(self, Control::Terminate(TweenOutcome::Canceled))
     }
 
-    pub(crate) fn seek(&self, world: &mut World, seconds: f64) -> Result<(), TweenError> {
-        crate::error::validate_time(seconds)?;
-        crate::runtime::control(world, self, crate::runtime::Control::Seek(seconds))
+    pub fn complete(&self, tween: &mut crate::Tween) -> Result<(), TweenError> {
+        tween.request_control(self, Control::Complete)
     }
 
-    pub(crate) fn set_progress(&self, world: &mut World, progress: f64) -> Result<(), TweenError> {
-        if !progress.is_finite() || !(0.0..=1.0).contains(&progress) {
-            return Err(TweenError::InvalidTime);
-        }
-        if !self.id.is_valid() {
-            return Err(TweenError::InvalidHandle);
-        }
-        let Some(snapshot) = self.get_snapshot(world) else {
-            return Ok(());
-        };
-        if !snapshot.duration.is_finite() {
-            return Err(TweenError::InvalidTime);
-        }
-        self.seek(world, snapshot.duration * progress)
+    pub fn seek(&self, tween: &mut crate::Tween, seconds: f64) -> Result<(), TweenError> {
+        tween.request_control(self, seek_control(seconds)?)
     }
 
-    pub(crate) fn set_time_scale(&self, world: &mut World, time_scale: f32) -> Result<(), TweenError> {
-        let time_scale = f64::from(time_scale);
-        crate::error::validate_time(time_scale)?;
-        crate::runtime::control(world, self, crate::runtime::Control::TimeScale(time_scale))
+    /// Seeks to `progress` of the playback's whole duration, from 0 to 1.
+    pub fn set_progress(&self, tween: &mut crate::Tween, progress: f64) -> Result<(), TweenError> {
+        tween.request_progress(self, progress)
+    }
+
+    pub fn set_time_scale(&self, tween: &mut crate::Tween, time_scale: f32) -> Result<(), TweenError> {
+        tween.request_control(self, time_scale_control(time_scale)?)
+    }
+}
+
+pub(crate) fn seek_control(seconds: f64) -> Result<Control, TweenError> {
+    crate::error::validate_time(seconds)?;
+    Ok(Control::Seek(seconds))
+}
+
+pub(crate) fn time_scale_control(time_scale: f32) -> Result<Control, TweenError> {
+    let time_scale = f64::from(time_scale);
+    crate::error::validate_time(time_scale)?;
+    Ok(Control::TimeScale(time_scale))
+}
+
+pub(crate) fn check_progress(progress: f64) -> Result<(), TweenError> {
+    if progress.is_finite() && (0.0..=1.0).contains(&progress) {
+        Ok(())
+    } else {
+        Err(TweenError::InvalidTime)
     }
 }

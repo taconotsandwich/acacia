@@ -1,5 +1,5 @@
 use acacia_ecs::{World, transform3d::Transform3D};
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 use acacia_tween::{
     TweenClip, TweenClock, TweenCompleted, TweenCycleMode, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
@@ -28,7 +28,7 @@ fn mass_convergence_and_completion_events_cover_500_native_playbacks() {
         let entity = world.spawn();
         world.add_component(entity, Transform3D::identity());
         entities.push(entity);
-        Tween::position(&mut world, entity, Vec3::ONE, 1.0, TweenSettings::default()).unwrap();
+        WorldTween::position(&mut world, entity, Vec3::ONE, 1.0, TweenSettings::default()).unwrap();
     }
     tick(&mut world, 0.5);
     for &entity in &entities {
@@ -44,6 +44,6 @@ fn mass_convergence_and_completion_events_cover_500_native_playbacks() {
             Vec3::ONE
         );
     }
-    assert_eq!(Tween::active_count(&world), 0);
+    assert_eq!(WorldTween::active_count(&world), 0);
     assert_eq!(completed_count(&mut world), 500);
 }

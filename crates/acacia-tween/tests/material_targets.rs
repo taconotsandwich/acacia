@@ -9,7 +9,7 @@ use acacia_ecs::World;
 use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialStore, PbrMaterial};
 use acacia_render::material::{MaterialPropertyKind as Kind, material_property_key};
 use acacia_render3d::MaterialId;
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 use acacia_tween::{
     TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
     TweenTarget, TweenUpdatePhase, runtime,
@@ -505,7 +505,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
 fn one_shot_sequence_prepares_authored_material_override_store() {
     let mut world = World::new();
     let (_, id) = scene::install(&mut world);
-    let handle = Tween::sequence(&mut world)
+    let handle = WorldTween::sequence(&mut world)
         .unwrap()
         .append(
             TweenTarget::material_float(id, "roughness").unwrap(),

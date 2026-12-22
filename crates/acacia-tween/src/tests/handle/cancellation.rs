@@ -4,7 +4,7 @@ use crate::{TweenClip, TweenOutcome, TweenPlugin, handle::tests::settled};
 #[test]
 fn repeated_abandoned_waits_share_playback_owned_subscriptions() {
     let mut world = acacia_ecs::World::new();
-    let handle = TweenClip::delay(10.).unwrap().play(&mut world).unwrap();
+    let handle = crate::engine::clip_play(&TweenClip::delay(10.).unwrap(), &mut world).unwrap();
     let token = TweenCancellationToken::new();
     let same_token = token.clone();
     for _ in 0..4096 {
@@ -29,13 +29,13 @@ fn shared_token_entries_release_independently_on_retirement_and_world_drop() {
     let token = TweenCancellationToken::new();
     let mut handles: Vec<_> = (0..512)
         .map(|_| {
-            let handle = TweenClip::delay(10.).unwrap().play(&mut world).unwrap();
+            let handle = crate::engine::clip_play(&TweenClip::delay(10.).unwrap(), &mut world).unwrap();
             let wait = handle.wait_async(&mut world, Some(&token)).unwrap();
             (handle, wait)
         })
         .collect();
     for index in (0..handles.len()).step_by(2).rev() {
-        handles[index].0.complete(&mut world).unwrap();
+        crate::engine::handle_complete(&handles[index].0, &mut world).unwrap();
     }
     assert_eq!(token.0.lock().unwrap().playbacks.len(), 256);
     drop(world);

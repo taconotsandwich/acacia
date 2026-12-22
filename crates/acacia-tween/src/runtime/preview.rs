@@ -6,7 +6,7 @@ use std::sync::{
 use acacia_ecs::{Resource, World};
 
 use super::{
-    TweenRuntime,
+    Tween,
     playback::{NodeContent, Playback},
     target::ResolvedTarget,
 };
@@ -41,7 +41,7 @@ impl PreviewEntry {
         if count == 0 {
             return;
         }
-        if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+        if let Some(runtime) = world.get_resource_mut::<Tween>() {
             runtime.outputs.preview_writers -= count;
             self.playback.release_output_slots(&mut runtime.outputs);
             runtime.release_outputs(&mut self.playback);
@@ -111,13 +111,13 @@ pub fn begin(world: &mut World, clip: &TweenClip, bindings: &TweenBindings) -> R
     super::session::ensure_creation_allowed(world)?;
     collect_abandoned(world);
     crate::TweenPlugin::ensure_initialized(world)?;
-    if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+    if let Some(runtime) = world.get_resource_mut::<Tween>() {
         runtime.play_headroom = 0;
     }
     let mut playback = Playback::compile_mode(world, clip, bindings, 0, true)?;
     check_conflicts(world, &playback)?;
     if world
-        .get_resource_mut::<TweenRuntime>()
+        .get_resource_mut::<Tween>()
         .is_some_and(|runtime| runtime.playbacks.iter_mut().any(|(_, other)| playback.conflicts(other)))
     {
         return Err(TweenError::ConflictingTarget);
@@ -138,14 +138,14 @@ pub fn begin(world: &mut World, clip: &TweenClip, bindings: &TweenBindings) -> R
     }
     let outputs = playback.output_count();
     if outputs != 0 {
-        let runtime = world.get_resource::<TweenRuntime>().expect("initialized runtime");
+        let runtime = world.get_resource::<Tween>().expect("initialized runtime");
         if runtime.marker_budget(world) < outputs * 3 {
             return Err(TweenError::CapacityExceeded);
         }
         playback.marker_reservations = Some(runtime.callback_budget.reserve(outputs as u32)?);
         drop(runtime);
         world
-            .get_resource_mut::<TweenRuntime>()
+            .get_resource_mut::<Tween>()
             .expect("initialized runtime")
             .outputs
             .preview_writers += outputs;
@@ -174,7 +174,7 @@ fn sync_open(world: &mut World) {
     let open = world
         .get_resource_mut::<Previews>()
         .is_some_and(|previews| !previews.0.is_empty());
-    if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+    if let Some(runtime) = world.get_resource_mut::<Tween>() {
         runtime.previews_open = open;
     }
 }
@@ -213,7 +213,7 @@ pub fn seek(world: &mut World, lease: &Arc<PreviewLease>, time: f64) -> Result<(
                 .iter_mut()
                 .find(|entry| Arc::ptr_eq(lease, &entry.lease))
                 .ok_or(TweenError::InvalidHandle)?;
-            if let Some(runtime) = world.get_resource::<TweenRuntime>() {
+            if let Some(runtime) = world.get_resource::<Tween>() {
                 runtime.require_output_space(world, entry.playback.new_outputs(&runtime.outputs))?;
             }
             entry.restore_values(world);

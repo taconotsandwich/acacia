@@ -2,86 +2,26 @@ use core::marker::PhantomData;
 use std::sync::Arc;
 
 use acacia_core::{Color, ComponentTypeId, Entity};
-use acacia_value::{Value, ValueShape};
+use acacia_value::ValueShape;
 use glam::{Quat, Vec2, Vec3, Vec4};
 
 use crate::error::TweenError;
 
-pub trait TweenType: crate::engine::TweenTypeSeal + Copy + Send + Sync + 'static {
-    const SHAPE: ValueShape;
-    fn into_value(self) -> Value;
-    fn from_value(value: Value) -> Option<Self>;
-}
-
-pub trait TweenRgba: TweenType {}
-impl TweenRgba for Color {}
-impl TweenRgba for Vec4 {}
-
-impl TweenType for f32 {
-    const SHAPE: ValueShape = ValueShape::Float;
-    fn into_value(self) -> Value {
-        Value::from_f32(self)
-    }
-    fn from_value(value: Value) -> Option<Self> {
-        if let Value::Float(value) = value {
-            Some(value as f32)
-        } else {
-            None
-        }
-    }
-}
-
-impl TweenType for Color {
-    const SHAPE: ValueShape = ValueShape::Color;
-    fn into_value(self) -> Value {
-        Value::Color(self)
-    }
-    fn from_value(value: Value) -> Option<Self> {
-        if let Value::Color(value) = value {
-            Some(value)
-        } else {
-            None
-        }
-    }
-}
-
-macro_rules! tween_type {
-    ($ty:ty, $shape:ident) => {
-        impl TweenType for $ty {
-            const SHAPE: ValueShape = ValueShape::$shape;
-            fn into_value(self) -> Value {
-                Value::$shape(self)
-            }
-            fn from_value(value: Value) -> Option<Self> {
-                if let Value::$shape(value) = value {
-                    Some(value)
-                } else {
-                    None
-                }
-            }
-        }
-    };
-}
-tween_type!(Vec2, Vec2);
-tween_type!(Vec3, Vec3);
-tween_type!(Vec4, Vec4);
-tween_type!(Quat, Quat);
+/// The value types a tween animates: `f32`, `Vec2`, `Vec3`, `Vec4`, `Quat` and
+/// `Color`.
+pub trait TweenType: crate::engine::TweenTypeSeal + Copy + Send + Sync + 'static {}
+impl TweenType for f32 {}
+impl TweenType for Vec2 {}
+impl TweenType for Vec3 {}
+impl TweenType for Vec4 {}
+impl TweenType for Quat {}
+impl TweenType for Color {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TweenAxis {
     X,
     Y,
     Z,
-}
-
-pub trait TweenVector: TweenType {
-    const DIMENSIONS: u8;
-}
-impl TweenVector for Vec2 {
-    const DIMENSIONS: u8 = 2;
-}
-impl TweenVector for Vec3 {
-    const DIMENSIONS: u8 = 3;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -241,8 +181,14 @@ transform_targets!(f32; local_rotation_2d => LocalRotation2D, world_rotation_2d 
 transform_targets!(Quat; local_rotation_3d => LocalRotation3D, world_rotation_3d => WorldRotation3D);
 
 impl TweenTarget<f32> {
-    pub fn axis<T: TweenVector>(target: TweenTarget<T>, axis: TweenAxis) -> Result<Self, TweenError> {
-        if axis as u8 >= T::DIMENSIONS {
+    /// One axis of a `Vec2` or `Vec3` target.
+    pub fn axis<T: TweenType>(target: TweenTarget<T>, axis: TweenAxis) -> Result<Self, TweenError> {
+        let dimensions = match T::SHAPE {
+            ValueShape::Vec2 => 2,
+            ValueShape::Vec3 => 3,
+            _ => return Err(TweenError::TypeMismatch),
+        };
+        if axis as u8 >= dimensions {
             return Err(TweenError::TypeMismatch);
         }
         Ok(Self::channels(target, 1 << axis as u8))
@@ -256,7 +202,7 @@ impl TweenTarget<f32> {
         Ok(Self::channels(TweenTarget::local_scale_3d(entity)?, 7))
     }
 
-    fn channels<T: TweenVector>(target: TweenTarget<T>, mask: u8) -> Self {
+    fn channels<T: TweenType>(target: TweenTarget<T>, mask: u8) -> Self {
         Self {
             binding: TargetBinding::Channels {
                 source: Arc::new(target.binding),

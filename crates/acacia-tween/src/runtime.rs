@@ -22,6 +22,7 @@ mod advancement;
 pub(crate) use advancement::run_manual;
 mod capture;
 mod control;
+pub(crate) use control::set_progress;
 #[doc(hidden)]
 pub use control::{Control, control};
 pub(crate) mod definition;
@@ -44,6 +45,7 @@ use events::Notification;
 mod playback;
 #[doc(hidden)]
 pub mod preview;
+pub(crate) mod requests;
 mod storage;
 pub use preview::TweenPreview;
 pub(crate) mod schedule;
@@ -57,7 +59,10 @@ use playback::Playback;
 
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
 
-pub struct TweenRuntime {
+/// The tween service: every live playback of a world, and the starts and
+/// controls scripts queue for it. Engine code drives it through the world; a
+/// script reaches it as a resource.
+pub struct Tween {
     instance: u64,
     session: u64,
     sequence: u64,
@@ -115,13 +120,17 @@ pub struct TweenRuntime {
     resetting: bool,
     previews_open: bool,
     scheduled: Vec<ScheduledNotification>,
+    /// Starts and controls scripts asked for, applied by the next advance.
+    requests: Vec<requests::Request>,
+    /// The reserved slot the start being applied fills.
+    admitting: Option<SlotId>,
     #[cfg(feature = "ui")]
     pub(crate) ui_tracks: ui_tracks::UITrackBank,
 }
 
-impl Resource for TweenRuntime {}
+impl Resource for Tween {}
 
-impl Drop for TweenRuntime {
+impl Drop for Tween {
     fn drop(&mut self) {
         for (_, playback) in self.playbacks.iter_mut() {
             playback.update_snapshot();
@@ -143,12 +152,8 @@ impl Drop for TweenRuntime {
     }
 }
 
-impl TweenRuntime {
-    pub fn new(capacity: u32) -> Self {
-        Self::with_capacity(capacity.into()).expect("valid tween capacities")
-    }
-
-    pub fn with_capacity(limits: crate::TweenCapacity) -> Result<Self, TweenError> {
+impl Tween {
+    pub(crate) fn with_capacity(limits: crate::TweenCapacity) -> Result<Self, TweenError> {
         let capacity = limits.validate()?;
         #[cfg(feature = "profiler")]
         acacia_profiler::scope::reserve(8, 1024);
@@ -196,6 +201,8 @@ impl TweenRuntime {
             installed: false,
             resetting: false,
             previews_open: false,
+            requests: Vec::new(),
+            admitting: None,
             #[cfg(feature = "ui")]
             ui_tracks: ui_tracks::UITrackBank::default(),
         })
@@ -216,10 +223,11 @@ impl TweenRuntime {
         self.installed && !self.resetting && !self.previews_open
     }
 
-    pub fn active_count(&self) -> usize {
+    /// Playbacks admitted and not yet retired.
+    pub(crate) fn live_count(&self) -> usize {
         self.playbacks.len()
     }
-    pub fn snapshots(&self) -> impl ExactSizeIterator<Item = crate::TweenSnapshot> + '_ {
+    pub(crate) fn snapshots(&self) -> impl ExactSizeIterator<Item = crate::TweenSnapshot> + '_ {
         self.playbacks.iter().map(|(_, playback)| playback.current_snapshot())
     }
 
@@ -231,17 +239,17 @@ impl TweenRuntime {
             .flatten()
     }
 
-    pub fn capacity(&self) -> usize {
+    pub(crate) fn capacity(&self) -> usize {
         self.playbacks.capacity()
     }
 
-    pub fn limits(&self) -> crate::TweenCapacity {
+    pub(crate) fn limits(&self) -> crate::TweenCapacity {
         self.limits
     }
 
     pub(crate) fn statistics(&self, world: &World) -> crate::TweenStatistics {
         crate::TweenStatistics {
-            live_tweens: self.active_count() as u32 - self.live_sequences,
+            live_tweens: self.live_count() as u32 - self.live_sequences,
             live_sequences: self.live_sequences,
             reserved_callbacks: self.callback_budget.used(),
             pending_notifications: self.pending_count(world) as u32,
@@ -266,7 +274,7 @@ impl TweenRuntime {
             return Ok(());
         }
         let external = ExternalPending::of(world);
-        let reserved = self.active_count() + self.live_callback_nodes + self.outputs.preview_writers * 2;
+        let reserved = self.live_count() + self.live_callback_nodes + self.outputs.preview_writers * 2;
         if self.pending_count_with(external) + reserved + additional > self.limits.pending_notifications as usize {
             Err(TweenError::CapacityExceeded)
         } else {
@@ -281,7 +289,7 @@ impl TweenRuntime {
     fn marker_budget_with(&self, external: ExternalPending) -> usize {
         (self.limits.pending_notifications as usize).saturating_sub(
             self.pending_count_with(external)
-                + self.active_count()
+                + self.live_count()
                 + self.live_callback_nodes
                 + self.live_outputs
                 + self.outputs.preview_writers * 2,
@@ -289,9 +297,11 @@ impl TweenRuntime {
     }
 }
 
-/// Advance one time domain and update phase. User callbacks remain queued until
-/// dispatch, allowing all native bookkeeping to finish before reentrant code.
+/// Advance one time domain and update phase, after applying what scripts queued
+/// on the [`Tween`] resource. User callbacks remain queued until dispatch,
+/// allowing all native bookkeeping to finish before reentrant code.
 pub fn advance(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdatePhase) -> Result<(), TweenError> {
+    requests::apply(world);
     advancement::run(world, delta, clock, phase)
 }
 
@@ -304,7 +314,7 @@ pub(crate) fn preflight(
     measure_stage!(Preflight);
     #[cfg(feature = "profiler")]
     let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_preflight");
-    let Some(runtime) = world.get_resource::<TweenRuntime>() else {
+    let Some(runtime) = world.get_resource::<Tween>() else {
         return Ok(());
     };
     // Every live writer needing a new sample is the worst case. Only when that
@@ -349,7 +359,7 @@ pub(crate) fn dispatch_into(world: &mut World, sink: &mut impl crate::dispatch::
 
 pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::Sink, reset: bool) {
     measure_stage!(Delivery);
-    let Some(runtime) = world.get_resource_mut::<TweenRuntime>() else {
+    let Some(runtime) = world.get_resource_mut::<Tween>() else {
         return;
     };
     if runtime.dispatching && !reset || runtime.reset_dispatching {
@@ -370,7 +380,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     let mut delivery = crate::output::queue::OutputDelivery::vacant();
     for _ in 0..outputs {
         let Some(runtime) = world
-            .get_resource_mut::<TweenRuntime>()
+            .get_resource_mut::<Tween>()
             .filter(|runtime| runtime.instance == instance)
         else {
             break;
@@ -382,7 +392,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
         delivery.dispatch(world, sink);
     }
     if let Some(runtime) = world
-        .get_resource_mut::<TweenRuntime>()
+        .get_resource_mut::<Tween>()
         .filter(|runtime| runtime.instance == instance)
     {
         runtime.in_flight_notifications -= 1;
@@ -390,7 +400,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     }
     for _ in 0..count {
         let callback = world
-            .get_resource_mut::<TweenRuntime>()
+            .get_resource_mut::<Tween>()
             .filter(|r| r.instance == instance && r.session == session)
             .and_then(|r| {
                 let event = r.callbacks.pop_front()?;
@@ -402,7 +412,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
         };
         let spare = callback.dispatch(world, sink);
         if let Some(runtime) = world
-            .get_resource_mut::<TweenRuntime>()
+            .get_resource_mut::<Tween>()
             .filter(|runtime| runtime.instance == instance)
         {
             runtime.in_flight_notifications -= 1;
@@ -414,7 +424,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
         }
     }
     if let Some(runtime) = world
-        .get_resource_mut::<TweenRuntime>()
+        .get_resource_mut::<Tween>()
         .filter(|runtime| runtime.instance == instance)
     {
         runtime.dispatching = was_dispatching;
@@ -428,7 +438,7 @@ pub(crate) fn kill_all(world: &mut World, entity: acacia_core::Entity) {
     if entity == acacia_core::Entity::PLACEHOLDER {
         return;
     }
-    world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+    world.resource_scope::<Tween, _>(|world, runtime| {
         runtime.ordered.clear();
         for (id, playback) in runtime.playbacks.iter_mut() {
             if playback.nodes.iter().any(|node| {
@@ -446,7 +456,7 @@ pub(crate) fn kill_all(world: &mut World, entity: acacia_core::Entity) {
 }
 
 pub fn copy_snapshots(world: &World, destination: &mut [crate::TweenSnapshot]) -> usize {
-    let Some(runtime) = world.get_resource::<TweenRuntime>() else {
+    let Some(runtime) = world.get_resource::<Tween>() else {
         return 0;
     };
     let mut written = 0;
@@ -459,12 +469,13 @@ pub fn copy_snapshots(world: &World, destination: &mut [crate::TweenSnapshot]) -
 
 pub(crate) fn active_count(world: &World) -> u32 {
     world
-        .get_resource::<TweenRuntime>()
-        .map_or(0, |r| r.active_count() as u32)
+        .get_resource::<Tween>()
+        .map_or(0, |runtime| runtime.active_count())
 }
 
 fn retire_session(world: &mut World) {
-    world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+    world.resource_scope::<Tween, _>(|world, runtime| {
+        runtime.discard_requests();
         runtime.session = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         runtime.scheduled_diagnostics = diagnostics::empty();
         // Keep releases and terminal delivery, suppress user markers and pending
@@ -506,7 +517,7 @@ pub(crate) fn register_retirement_callback<R>(
     if !id.is_valid() {
         return Err(TweenError::InvalidHandle);
     }
-    let Some(runtime) = world.get_resource_mut::<TweenRuntime>() else {
+    let Some(runtime) = world.get_resource_mut::<Tween>() else {
         return Ok(None);
     };
     if runtime.session != id.session {
@@ -536,9 +547,8 @@ fn with_outputs<R>(
     write: impl FnOnce(&mut World, &mut crate::output::queue::OutputQueue) -> R,
 ) -> R {
     let mut write = Some(write);
-    let scoped = world.resource_scope::<TweenRuntime, _>(|world, runtime| {
-        (write.take().expect("runs once"))(world, &mut runtime.outputs)
-    });
+    let scoped = world
+        .resource_scope::<Tween, _>(|world, runtime| (write.take().expect("runs once"))(world, &mut runtime.outputs));
     match (scoped, write) {
         (Some(result), _) => result,
         (None, Some(write)) => write(world, &mut crate::output::queue::OutputQueue::new(0)),
@@ -552,7 +562,7 @@ pub fn observe(world: &mut World, id: TweenId) -> Result<Option<Arc<PlaybackLeas
     if !id.is_valid() {
         return Err(TweenError::InvalidHandle);
     }
-    let Some(runtime) = world.get_resource_mut::<TweenRuntime>() else {
+    let Some(runtime) = world.get_resource_mut::<Tween>() else {
         return Ok(None);
     };
     if runtime.session != id.session {
@@ -569,12 +579,11 @@ pub fn observe(world: &mut World, id: TweenId) -> Result<Option<Arc<PlaybackLeas
 }
 
 pub(crate) fn is_active(world: &World, id: TweenId) -> bool {
-    snapshot(world, id).is_some_and(|snapshot| snapshot.result.is_none())
+    world
+        .get_resource::<Tween>()
+        .is_some_and(|runtime| runtime.is_active(id))
 }
 
 pub fn snapshot(world: &World, id: TweenId) -> Option<crate::TweenSnapshot> {
-    world
-        .get_resource::<TweenRuntime>()?
-        .live(id)
-        .map(Playback::current_snapshot)
+    world.get_resource::<Tween>()?.live(id).map(Playback::current_snapshot)
 }

@@ -16,20 +16,22 @@ fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
     world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
     world.add_component(entity, Transform3D::identity());
-    let handle = TweenClip::to(
-        TweenTarget::local_position_3d(entity).unwrap(),
-        glam::Vec3::ONE,
-        1.,
-        Default::default(),
+    let handle = crate::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::local_position_3d(entity).unwrap(),
+            glam::Vec3::ONE,
+            1.,
+            Default::default(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
     runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     let lease = runtime::observe(&mut world, handle.id()).unwrap().unwrap();
     let mut wait = handle.wait_async(&mut world, None).unwrap();
     world
-        .resource_scope::<TweenRuntime, _>(|world, runtime| {
+        .resource_scope::<Tween, _>(|world, runtime| {
             let playback = runtime.playbacks.get_mut(lease.id).unwrap();
             std::thread::scope(|scope| {
                 scope
@@ -73,7 +75,7 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
         for requested in [TweenOutcome::Completed, TweenOutcome::SessionReset] {
             let mut world = World::new();
             TweenPlugin::initialize(&mut world, 4).unwrap();
-            let handle = TweenClip::delay(1.).unwrap().play(&mut world).unwrap();
+            let handle = crate::engine::clip_play(&TweenClip::delay(1.).unwrap(), &mut world).unwrap();
             let lease = runtime::observe(&mut world, handle.id()).unwrap().unwrap();
             let completed = Arc::new(AtomicUsize::new(0));
             let observed = completed.clone();
@@ -93,7 +95,7 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
             runtime::advance(&mut world, 0.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 
             let terminal = world
-                .resource_scope::<TweenRuntime, _>(|world, runtime| {
+                .resource_scope::<Tween, _>(|world, runtime| {
                     let playback = runtime.playbacks.get_mut(lease.id).unwrap();
                     // The update already owns playback/world access. A lease-only
                     // retirement wins before its evaluation and cleanup finish.

@@ -125,16 +125,18 @@ impl TweenClip {
             .as_ref()
             .map_err(|error| *error)
     }
-    pub(crate) fn play(&self, world: &mut World) -> Result<crate::handle::TweenHandle, TweenError> {
-        self.play_with(world, crate::bindings::TweenBindings::empty())
-    }
-
-    pub(crate) fn play_with(
+    /// Starts a playback of this clip with its named targets and callbacks
+    /// bound; empty bindings play a clip with no named targets.
+    pub fn play(
         &self,
-        world: &mut World,
+        tween: &mut crate::Tween,
         bindings: &crate::bindings::TweenBindings,
     ) -> Result<crate::handle::TweenHandle, TweenError> {
-        crate::runtime::play(world, self, bindings)
+        self.prepare()?;
+        tween.request_start(crate::runtime::direct::Start::Clip {
+            clip: self.clone(),
+            bindings: bindings.clone(),
+        })
     }
     pub fn to<T: TweenType>(
         target: TweenTarget<T>,

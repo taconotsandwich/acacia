@@ -3,7 +3,7 @@ use acacia_audio::{
     Audio, AudioClip, AudioCommand, AudioMixerSettings, AudioPlayOptions, AudioVoiceId, Fade, engine::AudioState,
 };
 use acacia_ecs::World;
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 use acacia_tween::{
     TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
     TweenTarget, TweenUpdatePhase, runtime,
@@ -160,7 +160,7 @@ fn audio_ownership_is_per_voice_and_property() {
     .unwrap();
     tick(&mut world, 0.25);
     let next = acacia_tween::engine::clip_play(&clip(voice, 0.25), &mut world).unwrap();
-    Tween::kill_all(&mut world, acacia_core::Entity::PLACEHOLDER);
+    WorldTween::kill_all(&mut world, acacia_core::Entity::PLACEHOLDER);
     assert!(
         acacia_tween::engine::handle_is_active(&old, &world)
             && acacia_tween::engine::handle_is_active(&next, &world)
@@ -223,5 +223,5 @@ fn missing_audio_state_and_stopped_voices_are_rejected_without_reservations() {
         acacia_tween::engine::clip_play(&clip(voice, 0.), &mut world),
         Err(TweenError::MissingBinding)
     ));
-    assert_eq!(Tween::active_count(&world), 0);
+    assert_eq!(WorldTween::active_count(&world), 0);
 }

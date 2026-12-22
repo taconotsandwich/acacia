@@ -5,7 +5,7 @@ use acacia_ecs::World;
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 #[cfg(feature = "camera-3d")]
 use acacia_render3d::{Camera3D, ProjectionType};
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 #[cfg(feature = "camera-2d")]
 use acacia_tween::{TweenBindings, TweenPreview};
 use acacia_tween::{
@@ -363,10 +363,10 @@ fn camera2d_size_adapter_conflicts_with_typed_zoom_and_kill_all() {
         acacia_tween::engine::handle_is_active(&zoom, &world)
             && acacia_tween::engine::handle_is_active(&other_size, &world)
     );
-    Tween::kill_all(&mut world, other);
+    WorldTween::kill_all(&mut world, other);
     assert_eq!(reported_outcome(&mut world, &other_size), TweenOutcome::Killed);
     assert!(acacia_tween::engine::handle_is_active(&zoom, &world));
-    Tween::kill_all(&mut world, two);
+    WorldTween::kill_all(&mut world, two);
     assert_eq!(reported_outcome(&mut world, &zoom), TweenOutcome::Killed);
 }
 
@@ -387,7 +387,7 @@ fn camera3d_kill_all_finds_camera_targets() {
         acacia_tween::engine::handle_is_active(&fov_handle, &world)
             && acacia_tween::engine::handle_is_active(&other_handle, &world)
     );
-    Tween::kill_all(&mut world, three);
+    WorldTween::kill_all(&mut world, three);
     assert_eq!(reported_outcome(&mut world, &fov_handle), TweenOutcome::Killed);
     assert!(acacia_tween::engine::handle_is_active(&other_handle, &world));
 }
@@ -413,7 +413,7 @@ fn camera2d_properties_reject_invalid_endpoints_and_missing_binding() {
             Err(TweenError::InvalidValue)
         ));
     }
-    assert_eq!(Tween::active_count(&world), 0);
+    assert_eq!(WorldTween::active_count(&world), 0);
 }
 
 #[cfg(feature = "camera-3d")]
@@ -444,5 +444,5 @@ fn camera3d_properties_reject_invalid_endpoints_and_incompatible_projection_type
         ),
         Err(TweenError::MissingBinding)
     ));
-    assert_eq!(Tween::active_count(&world), 0);
+    assert_eq!(WorldTween::active_count(&world), 0);
 }

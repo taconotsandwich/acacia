@@ -3,6 +3,8 @@ use crate::id::SlotId;
 struct Slot {
     generation: u32,
     dense: Option<u32>,
+    /// Held for a value that arrives later through [`Arena::fill`].
+    reserved: bool,
 }
 
 /// What an arena slot holds while nothing lives in it.
@@ -29,6 +31,7 @@ impl<T: Vacant> Arena<T> {
                 .map(|_| Slot {
                     generation: 0,
                     dense: None,
+                    reserved: false,
                 })
                 .collect(),
             data: (0..capacity).map(|_| T::empty()).collect(),
@@ -50,6 +53,56 @@ impl<T: Vacant> Arena<T> {
         slot.dense = Some(dense as u32);
         self.ids.push(id);
         Some((id, &mut self.data[dense]))
+    }
+
+    /// Takes a slot whose value arrives later, so its identity can be handed out
+    /// first. The slot holds nothing until [`fill`](Self::fill) and is not free
+    /// again until [`release`](Self::release).
+    pub fn reserve(&mut self) -> Option<SlotId> {
+        let index = self.free.pop()?;
+        let slot = &mut self.slots[index as usize];
+        slot.reserved = true;
+        Some(SlotId {
+            index,
+            generation: slot.generation,
+        })
+    }
+
+    /// Makes a reserved slot live and returns its vacant value to overwrite.
+    #[inline(always)]
+    pub fn fill(&mut self, id: SlotId) -> Option<&mut T> {
+        let slot = self.slots.get_mut(id.index as usize)?;
+        if !slot.reserved || slot.generation != id.generation {
+            return None;
+        }
+        slot.reserved = false;
+        let dense = self.ids.len();
+        slot.dense = Some(dense as u32);
+        self.ids.push(id);
+        Some(&mut self.data[dense])
+    }
+
+    /// Frees a reserved slot that was never filled. Its identity goes stale.
+    pub fn release(&mut self, id: SlotId) -> bool {
+        let Some(slot) = self.slots.get_mut(id.index as usize) else {
+            return false;
+        };
+        if !slot.reserved || slot.generation != id.generation {
+            return false;
+        }
+        slot.reserved = false;
+        if let Some(generation) = slot.generation.checked_add(1) {
+            slot.generation = generation;
+            self.free.push(id.index);
+        }
+        true
+    }
+
+    /// Whether `id` names a slot reserved and not yet filled.
+    pub fn is_reserved(&self, id: SlotId) -> bool {
+        self.slots
+            .get(id.index as usize)
+            .is_some_and(|slot| slot.reserved && slot.generation == id.generation)
     }
 
     #[inline(always)]

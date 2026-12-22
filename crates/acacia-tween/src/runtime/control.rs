@@ -1,6 +1,6 @@
 use acacia_ecs::world::World;
 
-use super::TweenRuntime;
+use super::Tween;
 use crate::{error::TweenError, handle::TweenHandle, lifecycle::TweenOutcome};
 
 pub enum Control {
@@ -12,6 +12,21 @@ pub enum Control {
     TimeScale(f64),
 }
 
+/// Seeks `handle` to `progress` of its whole duration.
+pub(crate) fn set_progress(world: &mut World, handle: &TweenHandle, progress: f64) -> Result<(), TweenError> {
+    crate::handle::check_progress(progress)?;
+    if !handle.id().is_valid() {
+        return Err(TweenError::InvalidHandle);
+    }
+    let Some(snapshot) = super::snapshot(world, handle.id()) else {
+        return Ok(());
+    };
+    if !snapshot.duration.is_finite() {
+        return Err(TweenError::InvalidTime);
+    }
+    control(world, handle, Control::Seek(snapshot.duration * progress))
+}
+
 pub fn control(world: &mut World, handle: &TweenHandle, control: Control) -> Result<(), TweenError> {
     let id = handle.id();
     if !id.is_valid() {
@@ -19,7 +34,7 @@ pub fn control(world: &mut World, handle: &TweenHandle, control: Control) -> Res
     }
     let slot = id.slot;
     world
-        .resource_scope::<TweenRuntime, _>(|world, runtime| {
+        .resource_scope::<Tween, _>(|world, runtime| {
             // A retired playback has nothing left to control.
             if runtime
                 .live(id)

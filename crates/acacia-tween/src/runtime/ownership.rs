@@ -1,8 +1,8 @@
-use super::{TweenRuntime, advancement::Step, playback::NodeContent};
+use super::{Tween, advancement::Step, playback::NodeContent};
 use crate::{TweenConflictPolicy, TweenOutcome, id::SlotId};
 use acacia_ecs::World;
 
-impl TweenRuntime {
+impl Tween {
     /// Root policy governs other roots. Within a composition, authored node
     /// order gives later overlapping children explicit write precedence.
     pub(super) fn claim(&mut self, world: &mut World, id: SlotId, through: f64, step: Option<Step>) -> bool {

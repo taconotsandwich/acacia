@@ -49,7 +49,7 @@ fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
 #[test]
 fn a_one_shot_sequence_starts_on_the_storage_of_the_last_one() {
     use acacia_ecs::transform3d::Transform3D;
-    use acacia_tween::engine::Tween;
+    use acacia_tween::engine::WorldTween;
     use acacia_tween::{TweenHandle, TweenTarget};
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform");
@@ -57,7 +57,7 @@ fn a_one_shot_sequence_starts_on_the_storage_of_the_last_one() {
     let entity = world.spawn();
     world.add_component(entity, Transform3D::default());
     let start = |world: &mut World| -> TweenHandle {
-        Tween::sequence(world)
+        WorldTween::sequence(world)
             .unwrap()
             .join(
                 TweenTarget::local_position_3d(entity).unwrap(),
@@ -289,7 +289,7 @@ fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
 #[test]
 fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
     use acacia_ecs::transform3d::Transform3D;
-    use acacia_tween::engine::Tween;
+    use acacia_tween::engine::WorldTween;
     use acacia_tween::{TweenClip, TweenConflictPolicy, TweenSettings, TweenTarget};
     use std::sync::{
         Arc,
@@ -331,7 +331,7 @@ fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
             }
             let (_, allocations) = allocations_during(|| {
                 if kill {
-                    Tween::kill_all(&mut world, entity);
+                    WorldTween::kill_all(&mut world, entity);
                 } else {
                     runtime::advance(&mut world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
                 }
@@ -340,7 +340,7 @@ fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
             assert_eq!(allocations, 0, "kill={kill}, wave={wave}");
             assert_eq!(terminations.load(Ordering::Relaxed), 1024 * wave);
             assert_eq!(markers.load(Ordering::Relaxed), if kill { 0 } else { 1024 * wave });
-            assert_eq!(Tween::active_count(&world), 0);
+            assert_eq!(WorldTween::active_count(&world), 0);
             world.swap_events();
         }
     }
@@ -364,16 +364,13 @@ fn empty_ticks_preserve_resource_allocations() {
 #[test]
 fn native_timeline_steady_updates_allocate_nothing_at_sparse_and_dense_occupancy() {
     use acacia_ecs::transform3d::Transform3D;
-    use acacia_tween::{
-        TweenClip, TweenClock, TweenSettings, TweenTarget, TweenUpdatePhase,
-        runtime::{self, TweenRuntime},
-    };
+    use acacia_tween::{TweenClip, TweenClock, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
     use glam::Vec3;
     for capacity in [64, 65_536] {
         for live in [0, 1, 32, 33] {
             let mut world = World::new();
             world.register_component::<Transform3D>("Transform3D");
-            world.insert_resource(TweenRuntime::new(capacity));
+            world.insert_resource(acacia_tween::engine::tween_new(capacity));
             for _ in 0..live {
                 let entity = world.spawn();
                 world.add_component(entity, Transform3D::identity());

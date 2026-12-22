@@ -13,7 +13,7 @@ use crate::{
     lifecycle::{TweenOutcome, TweenTerminated},
 };
 
-use super::{TweenRuntime, playback::NodeContent};
+use super::{Tween, playback::NodeContent};
 
 #[cfg(test)]
 #[path = "../tests/runtime/events.rs"]
@@ -44,7 +44,7 @@ pub(super) enum Notification {
     },
 }
 
-impl TweenRuntime {
+impl Tween {
     pub(super) fn retire_scheduled(&mut self, world: &mut World, id: SlotId, outcome: TweenOutcome, at: f64) {
         let Some(root_order) = self.playbacks.get(id).map(|playback| playback.sequence) else {
             return;

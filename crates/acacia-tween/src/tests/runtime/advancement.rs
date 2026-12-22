@@ -57,7 +57,7 @@ fn a_domain_schedule_lasts_only_until_a_root_changes() {
         runtime::advance(world, FRAME, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     }
     fn covered(world: &World) -> bool {
-        let runtime = world.get_resource::<runtime::TweenRuntime>().unwrap();
+        let runtime = world.get_resource::<runtime::Tween>().unwrap();
         let domain = runtime
             .domain_order
             .domain_if_present(TweenClock::GAME, TweenUpdatePhase::Update)
@@ -78,19 +78,19 @@ fn a_domain_schedule_lasts_only_until_a_root_changes() {
         },
     )
     .unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = crate::engine::clip_play(&clip, &mut world).unwrap();
     assert!(!covered(&world));
     tick(&mut world);
     assert!(covered(&world));
-    handle.set_time_scale(&mut world, 2.).unwrap();
+    crate::engine::handle_set_time_scale(&handle, &mut world, 2.).unwrap();
     assert!(!covered(&world));
     tick(&mut world);
     assert!(covered(&world));
-    let other = clip.play(&mut world).unwrap();
+    let other = crate::engine::clip_play(&clip, &mut world).unwrap();
     assert!(!covered(&world));
     tick(&mut world);
     assert!(covered(&world));
-    other.kill(&mut world).unwrap();
+    crate::engine::handle_kill(&other, &mut world).unwrap();
     assert!(!covered(&world));
 }
 
@@ -112,20 +112,22 @@ fn an_owners_retirement_waker_interrupts_the_remaining_claims() {
             },
         )
         .unwrap();
-        let first = clip.play(&mut world).unwrap();
-        let second = clip.play(&mut world).unwrap();
+        let first = crate::engine::clip_play(&clip, &mut world).unwrap();
+        let second = crate::engine::clip_play(&clip, &mut world).unwrap();
         runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-        let incoming = TweenClip::to(
-            target,
-            Vec3::Y,
-            1.,
-            TweenSettings {
-                clock: TweenClock::Manual,
-                ..Default::default()
-            },
+        let incoming = crate::engine::clip_play(
+            &TweenClip::to(
+                target,
+                Vec3::Y,
+                1.,
+                TweenSettings {
+                    clock: TweenClock::Manual,
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+            &mut world,
         )
-        .unwrap()
-        .play(&mut world)
         .unwrap();
         let waker = Waker::from(Arc::new(InterruptOnWake {
             lease: runtime::observe(&mut world, incoming.id()).unwrap().unwrap(),
@@ -139,7 +141,7 @@ fn an_owners_retirement_waker_interrupts_the_remaining_claims() {
         );
         TweenPlugin::advance_manual(&mut world, 0.).unwrap();
         assert_eq!(settled(&mut wait).outcome, TweenOutcome::Replaced);
-        assert!(second.is_active(&world));
+        assert!(crate::engine::handle_is_active(&second, &world));
         assert_eq!(
             settled(&mut incoming_wait).outcome,
             if terminal {
@@ -164,35 +166,40 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             let entity = world.spawn();
             world.add_component(entity, Transform3D::identity());
             let target = TweenTarget::local_position_3d(entity).unwrap();
-            let owner = TweenClip::to(target.clone(), Vec3::X * 10., 10., Default::default())
-                .unwrap()
-                .play(&mut world)
-                .unwrap();
+            let owner = crate::engine::clip_play(
+                &TweenClip::to(target.clone(), Vec3::X * 10., 10., Default::default()).unwrap(),
+                &mut world,
+            )
+            .unwrap();
             runtime::advance(&mut world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
             let owner_before = owner.get_snapshot(&world).unwrap();
-            let incoming = TweenClip::to(
-                target,
-                Vec3::X * 20.,
-                1.,
-                TweenSettings {
-                    clock: TweenClock::Manual,
-                    conflict: policy,
-                    ..Default::default()
-                },
+            let incoming = crate::engine::clip_play(
+                &TweenClip::to(
+                    target,
+                    Vec3::X * 20.,
+                    1.,
+                    TweenSettings {
+                        clock: TweenClock::Manual,
+                        conflict: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap(),
+                &mut world,
             )
-            .unwrap()
-            .play(&mut world)
             .unwrap();
-            let trigger = TweenClip::delay(0.)
-                .unwrap()
-                .with(TweenSettings {
-                    clock: TweenClock::Manual,
-                    update_phase: TweenUpdatePhase::EarlyUpdate,
-                    ..Default::default()
-                })
-                .unwrap()
-                .play(&mut world)
-                .unwrap();
+            let trigger = crate::engine::clip_play(
+                &TweenClip::delay(0.)
+                    .unwrap()
+                    .with(TweenSettings {
+                        clock: TweenClock::Manual,
+                        update_phase: TweenUpdatePhase::EarlyUpdate,
+                        ..Default::default()
+                    })
+                    .unwrap(),
+                &mut world,
+            )
+            .unwrap();
             let waker = Waker::from(Arc::new(InterruptOnWake {
                 lease: runtime::observe(&mut world, incoming.id()).unwrap().unwrap(),
                 terminal,
@@ -210,7 +217,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
                 TweenOutcome::Canceled
             };
             assert_eq!(settled(&mut incoming_wait).outcome, outcome);
-            assert!(owner.is_active(&world));
+            assert!(crate::engine::handle_is_active(&owner, &world));
             assert_eq!(owner.get_snapshot(&world).unwrap(), owner_before);
             assert_eq!(
                 world.get_component::<Transform3D>(entity).unwrap().local_position(),

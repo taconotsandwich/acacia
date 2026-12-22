@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, hierarchy::Parent, transform3d::Transform3D};
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 use acacia_tween::{TweenBindings, TweenClip, TweenError, TweenPlugin, TweenPreview, TweenTarget, runtime};
 use glam::Vec3;
 
@@ -45,7 +45,7 @@ fn preview_scrubs_reused_graph_silently_and_drop_restores_original_pose() {
             assert_eq!(x(preview.world(), entity), expected);
         }
         preview.seek(1.5).unwrap();
-        assert_eq!(Tween::active_count(preview.world()), 0);
+        assert_eq!(WorldTween::active_count(preview.world()), 0);
         assert!(runtime::dispatch(preview.world_mut()).is_empty());
     }
     assert_eq!(x(&world, entity), 4.);

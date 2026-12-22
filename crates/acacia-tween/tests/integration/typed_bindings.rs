@@ -1,10 +1,10 @@
 use super::outcomes::reported_outcome;
 use acacia_core::ComponentTypeId;
 use acacia_ecs::World;
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 use acacia_tween::{
-    TweenAxis, TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenSettings, TweenTarget,
-    TweenUpdatePhase, runtime,
+    TweenAxis, TweenBindings, TweenClip, TweenClock, TweenEffects, TweenError, TweenOutcome, TweenPunchSettings,
+    TweenSettings, TweenShakeSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::{Quat, Vec2, Vec3, Vec4};
 use std::{alloc::Layout, mem::offset_of};
@@ -134,9 +134,9 @@ fn native_fields_use_typed_accessors_for_every_supported_value() {
             rotation: Quat::IDENTITY,
         },
     );
-    let scalar = Tween::float(&mut world, e, scalar, 10., 1., TweenSettings::default()).unwrap();
-    Tween::color(&mut world, e, v4, Vec4::ONE, 1., TweenSettings::default()).unwrap();
-    Tween::to(
+    let scalar = WorldTween::float(&mut world, e, scalar, 10., 1., TweenSettings::default()).unwrap();
+    WorldTween::color(&mut world, e, v4, Vec4::ONE, 1., TweenSettings::default()).unwrap();
+    WorldTween::to(
         &mut world,
         TweenTarget::component(e, v2).unwrap(),
         Vec2::splat(4.),
@@ -144,7 +144,7 @@ fn native_fields_use_typed_accessors_for_every_supported_value() {
         TweenSettings::default(),
     )
     .unwrap();
-    Tween::to(
+    WorldTween::to(
         &mut world,
         TweenTarget::component(e, v3).unwrap(),
         Vec3::splat(6.),
@@ -152,7 +152,7 @@ fn native_fields_use_typed_accessors_for_every_supported_value() {
         TweenSettings::default(),
     )
     .unwrap();
-    Tween::to(
+    WorldTween::to(
         &mut world,
         TweenTarget::component(e, rotation).unwrap(),
         Quat::from_rotation_z(1.),
@@ -220,6 +220,62 @@ fn byte_field_metadata_validates_layout_and_rejects_redefinition() {
     assert_eq!(f32::from_ne_bytes(bytes[4..8].try_into().unwrap()), 1.);
     assert_eq!(f32::from_ne_bytes(bytes[8..12].try_into().unwrap()), 2.);
     assert_eq!(f32::from_ne_bytes(bytes[12..16].try_into().unwrap()), 3.);
+}
+
+#[test]
+fn axes_colors_and_effects_refuse_shapes_they_cannot_animate() {
+    let named = |name: &str| TweenTarget::<Vec2>::named(name).unwrap();
+    assert!(TweenTarget::axis(named("flat"), TweenAxis::Y).is_ok());
+    assert_eq!(
+        TweenTarget::axis(named("flat"), TweenAxis::Z).err(),
+        Some(TweenError::TypeMismatch)
+    );
+    assert!(TweenTarget::axis(TweenTarget::<Vec3>::named("deep").unwrap(), TweenAxis::Z).is_ok());
+    assert_eq!(
+        TweenTarget::axis(TweenTarget::<Quat>::named("turn").unwrap(), TweenAxis::X).err(),
+        Some(TweenError::TypeMismatch)
+    );
+    assert_eq!(
+        TweenTarget::axis(TweenTarget::<f32>::named("one").unwrap(), TweenAxis::X).err(),
+        Some(TweenError::TypeMismatch)
+    );
+
+    let shake = TweenShakeSettings {
+        frequency: 10.,
+        damping: 1.,
+        seed: 1,
+    };
+    let punch = TweenPunchSettings {
+        frequency: 10.,
+        damping: 1.,
+    };
+    let turn = || TweenTarget::<Quat>::named("turn").unwrap();
+    assert_eq!(
+        TweenEffects::shake(turn(), Quat::IDENTITY, 1., shake).err(),
+        Some(TweenError::TypeMismatch)
+    );
+    assert_eq!(
+        TweenEffects::punch(turn(), Quat::IDENTITY, 1., punch).err(),
+        Some(TweenError::TypeMismatch)
+    );
+    assert!(TweenEffects::shake(TweenTarget::<Vec3>::named("deep").unwrap(), Vec3::ONE, 1., shake).is_ok());
+    assert!(TweenEffects::punch(TweenTarget::<f32>::named("one").unwrap(), 1., 1., punch).is_ok());
+
+    let mut world = World::new();
+    world.register_component::<Values>("Values");
+    let v3 = acacia_tween::engine::binding_register_native::<_, Values>(
+        &mut world,
+        "v3",
+        offset_of!(Values, v3) as u32,
+        |v| v.v3,
+        |v, x| v.v3 = x,
+    )
+    .unwrap();
+    let entity = world.spawn();
+    assert_eq!(
+        WorldTween::color(&mut world, entity, v3, Vec3::ONE, 1., TweenSettings::default()).err(),
+        Some(TweenError::TypeMismatch)
+    );
 }
 
 #[test]
@@ -297,8 +353,8 @@ fn registered_native_fields_conflict_with_transform_adapters_by_actual_range() {
     .unwrap();
     let e = world.spawn();
     world.add_component(e, Transform3D::default());
-    let old = Tween::position(&mut world, e, Vec3::ONE, 1., TweenSettings::default()).unwrap();
-    Tween::to(
+    let old = WorldTween::position(&mut world, e, Vec3::ONE, 1., TweenSettings::default()).unwrap();
+    WorldTween::to(
         &mut world,
         TweenTarget::component(e, binding).unwrap(),
         Vec3::splat(4.),

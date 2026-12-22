@@ -55,17 +55,17 @@ pub use capacity::{TweenCapacity, TweenStatistics};
 pub use clip::TweenClip;
 pub use completion::TweenCompleted;
 pub use dispatch::{TweenCallbackFailure, TweenDispatchReport};
-pub use effects::{TweenEffectValue, TweenEffects, TweenPunchSettings, TweenShakeSettings};
+pub use effects::{TweenEffects, TweenPunchSettings, TweenShakeSettings};
 pub use error::TweenError;
 pub use handle::{TweenCancellationToken, TweenHandle, TweenPlaybackState, TweenResult, TweenSnapshot};
 pub use id::TweenId;
 pub use lifecycle::{TweenOutcome, TweenTerminated};
 pub use registry::TweenRegistry;
 pub use repeat::TweenRepeat;
-pub use runtime::{TweenPreview, diagnostics::TweenAdvanceDiagnostic};
+pub use runtime::{Tween, TweenPreview, diagnostics::TweenAdvanceDiagnostic};
 pub use sequence::TweenSequence;
 pub use settings::{TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase};
-pub use target::{TweenAxis, TweenRgba, TweenTarget, TweenType, TweenVector};
+pub use target::{TweenAxis, TweenTarget, TweenType};
 pub use typed_binding::TweenBinding;
 
 use acacia_app::{App, Plugin};
@@ -104,15 +104,13 @@ impl TweenPlugin {
     pub fn initialize(world: &mut acacia_ecs::World, capacity: impl Into<TweenCapacity>) -> Result<(), TweenError> {
         let capacity = capacity.into();
         capacity.validate()?;
-        let existing = world
-            .get_resource::<runtime::TweenRuntime>()
-            .map(|runtime| runtime.limits());
+        let existing = world.get_resource::<runtime::Tween>().map(|runtime| runtime.limits());
         if let Some(existing) = existing {
             if existing != capacity {
                 return Err(TweenError::InitializationMismatch);
             }
         } else {
-            world.insert_resource(runtime::TweenRuntime::with_capacity(capacity)?);
+            world.insert_resource(runtime::Tween::with_capacity(capacity)?);
         }
         if world.get_resource::<TweenRegistry>().is_none() {
             world.insert_resource(TweenRegistry::default());
@@ -123,9 +121,7 @@ impl TweenPlugin {
         world.register_event::<TweenCompleted>();
         world.register_event::<TweenTerminated>();
         let (capacity, pending_budget) = {
-            let runtime = world
-                .get_resource::<runtime::TweenRuntime>()
-                .expect("initialized runtime");
+            let runtime = world.get_resource::<runtime::Tween>().expect("initialized runtime");
             (runtime.capacity(), runtime.limits().pending_notifications as usize)
         };
         world.events().send_queue::<TweenCompleted>().reserve(capacity);
@@ -140,14 +136,14 @@ impl TweenPlugin {
         }
         let resetting = runtime::session::is_resetting(world);
         world
-            .get_resource_mut::<runtime::TweenRuntime>()
+            .get_resource_mut::<runtime::Tween>()
             .expect("initialized runtime")
             .mark_installed(resetting);
         Ok(())
     }
 
     pub(crate) fn ensure_initialized(world: &mut acacia_ecs::World) -> Result<(), TweenError> {
-        let capacity = match world.get_resource_mut::<runtime::TweenRuntime>() {
+        let capacity = match world.get_resource_mut::<runtime::Tween>() {
             Some(runtime) if runtime.is_installed() => return Ok(()),
             Some(runtime) => runtime.limits(),
             None => TweenCapacity::default(),
@@ -157,7 +153,7 @@ impl TweenPlugin {
 
     pub fn get_statistics(world: &acacia_ecs::World) -> TweenStatistics {
         world
-            .get_resource::<runtime::TweenRuntime>()
+            .get_resource::<runtime::Tween>()
             .map_or_else(TweenStatistics::default, |runtime| runtime.statistics(world))
     }
 }
