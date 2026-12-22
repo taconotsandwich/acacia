@@ -5063,6 +5063,7 @@ dependencies = [
  "acacia-inspection",
  "acacia-process-supervisor",
  "acacia-project",
+ "acacia-web-bundle-server",
  "tempfile",
  "thiserror 2.0.21",
  "tungstenite",

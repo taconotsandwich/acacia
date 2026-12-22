@@ -29,9 +29,9 @@ Package: none. Zone: tooling.
 | `desktop` | Finds the packaged executable in the build's bundle directory, spawns it from its own directory under `ProcessContainment`, polls until exit, the smoke deadline or cancellation |
 | `android` | Assembles the debug APK with the emitted Gradle project's wrapper, picks a ready `adb` device, installs, launches the `NativeActivity`, checks liveness with `pidof` |
 | `ios` | Builds the emitted Xcode project with `xcodebuild` for `iphonesimulator`, boots a simulator, installs and launches with `simctl` (macOS only) |
-| `web` | A small HTTP static server over the Web bundle: `GET` and `HEAD`, content types, path traversal refused, WebSocket upgrades routed to the relay |
-| `web_relay` | `WebInspectRelay`, the inspection relay for the browser player |
-| `error` | `RunError`: build, manifest, I/O, target, player, mobile tool, and web relay errors |
+| `web` | Runs a `WebBundleServer` over the Web bundle until the smoke deadline or cancellation, opens the default browser |
+| `web_relay` | `WebInspectRelay`, the inspection relay for the browser player, as the server's `WebBundleRoutes` |
+| `error` | `RunError`: build, manifest, I/O, target, player, mobile tool, web server and web relay errors |
 
 ## Key types
 
@@ -76,8 +76,9 @@ then the launched product, and the run ends with `RunError::Interrupted`.
    run even with a success status; a smoke duration of zero is refused.
 3. A desktop player always dies with the run: `RunningPlayer` terminates
    its `ProcessContainment` and kills the child on drop.
-4. The Web server binds `127.0.0.1` only and serves only canonical files
-   inside the bundle directory.
+4. `acacia-web-bundle-server` decides what a request of a Web run gets;
+   the relay takes only the upgrades of its two paths. The server stops
+   before the relay does, so no upgrade reaches a relay that has shut down.
 5. A cancelled server gets `SERVER_SHUTDOWN` to end by itself, since a
    terminal's Ctrl-C reaches it too, and is then killed. An app launched on a
    device or simulator is left running.
@@ -88,9 +89,9 @@ then the launched product, and the run ends with `RunError::Interrupted`.
   `BuildContext`, `TargetPlatform`, `resolve_android_sdk`,
   `sanitize_identifier`), `acacia-project` (`ProjectManifest`),
   `acacia-inspection` (`remote` wire format, tokens),
-  `acacia-process-supervisor` (`ProcessContainment`), `acacia-fs`
-  (`find_executable` for `adb`, `xcrun`, `xcodebuild`; `test-support` in
-  dev-dependencies for desktop player test fixtures).
+  `acacia-process-supervisor` (`ProcessContainment`),
+  `acacia-web-bundle-server` (the Web server and its routes), `acacia-fs`
+  (`find_executable` for `adb`, `xcrun`, `xcodebuild`).
 - Dependent: `acacia-cli`, behind its `run` feature.
 
 ## Features
@@ -105,9 +106,9 @@ then the launched product, and the run ends with `RunError::Interrupted`.
 - `src/tests/`: `run` covers smoke validation, server host checks and the
   `simctl` device parser; `src/tests/desktop.rs` runs shell-script players
   for exit propagation, the smoke deadline and cancellation; `src/tests/run/web`
-  covers path resolution, content types, `GET` and `HEAD`, browser
-  launch commands, and a relay round trip between a fake player and TCP
-  and WebSocket clients.
+  covers serving until cancelled, the port, browser launch commands, the
+  upgrades the relay takes, and a relay round trip between a fake player
+  and TCP and WebSocket clients.
 - Steps: `breadth.acacia-run`.
 
 ## Entry points

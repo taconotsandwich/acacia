@@ -4,7 +4,7 @@ Serves a built web bundle to browsers on this computer: one directory on
 127.0.0.1, with the headers a page needs to be cross-origin isolated, and
 with routes its owner adds in front of the files.
 
-Package: none. Zone: dev.
+Package: none. Zone: tooling.
 
 ## Responsibilities
 
@@ -70,7 +70,7 @@ Package: none. Zone: dev.
 ## Dependencies
 
 - No workspace crate. `thiserror`; `tempfile` in tests.
-- Dependents: none.
+- Dependent: `acacia-run`, whose routes are the inspect relay.
 
 ## Testing
 
@@ -82,4 +82,4 @@ Package: none. Zone: dev.
 
 ## Entry points
 
-- `WebBundleServer::start`.
+- `WebBundleServer::start`, called by `acacia-run`'s Web run.

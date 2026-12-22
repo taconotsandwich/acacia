@@ -1,92 +1,69 @@
+use std::fs;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::time::Instant;
+
 use super::*;
-use std::io::Read;
-
-#[test]
-fn resolves_root_and_rejects_traversal() {
-    let temp = tempfile::tempdir().unwrap();
-    fs::write(temp.path().join("index.html"), "ok").unwrap();
-    let root = temp.path().canonicalize().unwrap();
-
-    assert_eq!(resolve_request_path(&root, "/").unwrap(), root.join("index.html"));
-    assert_eq!(
-        resolve_request_path(&root, "/%2e%2e/secret"),
-        Err(PathResolutionError::Forbidden)
-    );
-    assert_eq!(
-        resolve_request_path(&root, "/%2E%2E/secret"),
-        Err(PathResolutionError::Forbidden)
-    );
-    assert_eq!(
-        resolve_request_path(&root, "/..\\secret"),
-        Err(PathResolutionError::BadRequest)
-    );
-}
-
-#[test]
-fn reports_browser_asset_content_types() {
-    assert_eq!(content_type(Path::new("index.html")), "text/html; charset=utf-8");
-    assert_eq!(content_type(Path::new("main.js")), "text/javascript; charset=utf-8");
-    assert_eq!(content_type(Path::new("chunk.mjs")), "text/javascript; charset=utf-8");
-    assert_eq!(content_type(Path::new("style.css")), "text/css; charset=utf-8");
-    assert_eq!(content_type(Path::new("runtime.wasm")), "application/wasm");
-    assert_eq!(
-        content_type(Path::new("manifest.json")),
-        "application/json; charset=utf-8"
-    );
-    assert_eq!(content_type(Path::new("icon.png")), "image/png");
-    assert_eq!(content_type(Path::new("photo.jpg")), "image/jpeg");
-    assert_eq!(content_type(Path::new("photo.jpeg")), "image/jpeg");
-    assert_eq!(content_type(Path::new("anim.gif")), "image/gif");
-    assert_eq!(content_type(Path::new("logo.svg")), "image/svg+xml");
-    assert_eq!(content_type(Path::new("font.woff")), "font/woff");
-    assert_eq!(content_type(Path::new("font.woff2")), "font/woff2");
-    assert_eq!(content_type(Path::new("font.ttf")), "font/ttf");
-    assert_eq!(content_type(Path::new("font.eot")), "application/vnd.ms-fontobject");
-    assert_eq!(content_type(Path::new("data.acaciapack")), "application/octet-stream");
-}
-
-#[test]
-fn serves_get_and_head_requests() {
-    let temp = tempfile::tempdir().unwrap();
-    fs::write(temp.path().join("index.html"), "player").unwrap();
-    fs::write(temp.path().join("worker.js"), "self.onmessage = () => {};").unwrap();
-    let root = temp.path().canonicalize().unwrap();
-
-    let get = request_once(&root, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
-    assert!(get.starts_with("HTTP/1.1 200 OK\r\n"));
-    assert!(get.ends_with("\r\n\r\nplayer"));
-
-    let head = request_once(&root, "HEAD / HTTP/1.1\r\nHost: localhost\r\n\r\n");
-    assert!(head.starts_with("HTTP/1.1 200 OK\r\n"));
-    assert!(head.ends_with("\r\n\r\n"));
-    assert!(!head.ends_with("player"));
-
-    let worker = request_once(&root, "GET /worker.js HTTP/1.1\r\nHost: localhost\r\n\r\n");
-    assert!(worker.starts_with("HTTP/1.1 200 OK\r\n"));
-    for response in [&get, &head, &worker] {
-        assert!(response.contains("\r\nCross-Origin-Opener-Policy: same-origin\r\n"));
-        assert!(response.contains("\r\nCross-Origin-Embedder-Policy: require-corp\r\n"));
-        assert!(response.contains("\r\nCross-Origin-Resource-Policy: same-origin\r\n"));
-    }
-}
 
 #[test]
 fn a_web_run_serves_until_it_is_cancelled() {
     let temp = tempfile::tempdir().unwrap();
     fs::write(temp.path().join("index.html"), "player").unwrap();
-    let root = temp.path().canonicalize().unwrap();
-    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let address = listener.local_addr().unwrap();
+    let server = start_server(temp.path(), None, None).unwrap();
+    let address = server.address();
     let cancellation = AtomicBool::new(false);
     std::thread::scope(|scope| {
-        let server = scope.spawn(|| serve(listener, &root, None, None, &cancellation));
+        let run = scope.spawn(|| serve(server, None, &cancellation));
         for _ in 0..2 {
             assert!(request(address, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n").ends_with("player"));
         }
         cancellation.store(true, std::sync::atomic::Ordering::Release);
-        assert!(matches!(server.join().unwrap(), Err(RunError::Interrupted)));
+        assert!(matches!(run.join().unwrap(), Err(RunError::Interrupted)));
     });
     assert!(TcpStream::connect(address).is_err());
+}
+
+#[test]
+fn a_web_run_serves_on_the_port_it_was_given() {
+    let temp = tempfile::tempdir().unwrap();
+    let taken = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = taken.local_addr().unwrap().port();
+
+    let error = start_server(temp.path(), Some(port), None).err().unwrap().to_string();
+    assert!(
+        error.starts_with(&format!("failed to bind the Web development server on port {port}: ")),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_relay_takes_only_its_own_websocket_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join("index.html"), "player").unwrap();
+    let relay = WebInspectRelay::bind(RunInspectConfig {
+        listen_addr: "127.0.0.1:0".parse().unwrap(),
+        token: acacia_inspection::InspectToken::generate(),
+    })
+    .unwrap();
+    let server = start_server(temp.path(), None, Some(&relay)).unwrap();
+
+    for (path, answer) in [
+        ("/__acacia/inspect/player", "HTTP/1.1 101 "),
+        ("/__acacia/inspect/client", "HTTP/1.1 101 "),
+        ("/__acacia/inspect/other", "HTTP/1.1 404 "),
+        ("/", "HTTP/1.1 200 "),
+    ] {
+        let response = request(
+            server.address(),
+            &format!(
+                "GET {path} HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n\
+                 Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
+                 Sec-WebSocket-Version: 13\r\n\r\n"
+            ),
+        );
+        assert!(response.starts_with(answer), "{path}: {response}");
+    }
+    relay.shutdown();
 }
 
 #[test]
@@ -130,20 +107,6 @@ fn request(address: std::net::SocketAddr, request: &str) -> String {
     response
 }
 
-fn request_once(root: &Path, text: &str) -> String {
-    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let address = listener.local_addr().unwrap();
-    let root = root.to_path_buf();
-    let server = std::thread::spawn(move || {
-        let (stream, _) = listener.accept().unwrap();
-        serve_connection(stream, &root).unwrap();
-    });
-
-    let response = request(address, text);
-    server.join().unwrap();
-    response
-}
-
 #[test]
 fn websocket_relay_bridges_player_and_remote_inspection_clients() {
     use acacia_inspection::remote::{decode_frame, encode_frame};
@@ -163,19 +126,10 @@ fn websocket_relay_bridges_player_and_remote_inspection_clients() {
 
     let temp = tempfile::tempdir().unwrap();
     fs::write(temp.path().join("index.html"), "player").unwrap();
-    let root = temp.path().canonicalize().unwrap();
-    let http_listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let http_addr = http_listener.local_addr().unwrap();
-    let http_relay = Arc::clone(&relay);
+    let server = start_server(temp.path(), None, Some(&relay)).unwrap();
+    let http_addr = server.address();
     let http_thread = std::thread::spawn(move || {
-        serve(
-            http_listener,
-            &root,
-            Some(Duration::from_secs(4)),
-            Some(&http_relay),
-            &AtomicBool::new(false),
-        )
-        .unwrap();
+        serve(server, Some(Duration::from_secs(4)), &AtomicBool::new(false)).unwrap();
     });
 
     // Simulated WASM player dialing outbound to `/__acacia/inspect/player`.
@@ -288,38 +242,6 @@ fn websocket_relay_bridges_player_and_remote_inspection_clients() {
     player_stop.store(true, std::sync::atomic::Ordering::Relaxed);
     let _ = player_thread.join();
     let _ = http_thread.join();
-}
-
-#[test]
-fn request_line_length_boundary_allows_8192_and_rejects_non_get_ws_upgrade() {
-    let temp = tempfile::tempdir().unwrap();
-    fs::write(temp.path().join("index.html"), "player").unwrap();
-    let root = temp.path().canonicalize().unwrap();
-
-    let exact_prefix = "GET /";
-    let exact_suffix = " HTTP/1.1";
-    let exact_len = 8192 - exact_prefix.len() - exact_suffix.len();
-    let exact_req = format!(
-        "{exact_prefix}{}{exact_suffix}\r\nHost: localhost\r\n\r\n",
-        "a".repeat(exact_len)
-    );
-    let exact_resp = request_once(&root, &exact_req);
-    assert!(exact_resp.starts_with("HTTP/1.1 404 Not Found\r\n"), "{exact_resp}");
-
-    let long_req = format!(
-        "{exact_prefix}{}{exact_suffix}\r\nHost: localhost\r\n\r\n",
-        "a".repeat(exact_len + 1)
-    );
-    let long_resp = request_once(&root, &long_req);
-    assert!(long_resp.starts_with("HTTP/1.1 414 URI Too Long\r\n"), "{long_resp}");
-
-    let post_ws = request_once(
-        &root,
-        "POST /__acacia/inspect/player HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n\r\n",
-    );
-    assert!(post_ws.starts_with("HTTP/1.1 405 Method Not Allowed\r\n"), "{post_ws}");
-    assert_eq!(crate::run::web::find_header_end(b"GET / HTTP/1.1\n\nbody"), Some(16));
-    assert_eq!(crate::run::web::find_header_end(b"GET / HTTP/1.1\n"), None);
 }
 
 #[test]
