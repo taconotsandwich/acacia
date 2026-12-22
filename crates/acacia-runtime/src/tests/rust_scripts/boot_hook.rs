@@ -126,14 +126,9 @@ fn packed_player_hook_runs_after_binary_load_and_before_production_script_attach
 
 #[test]
 fn packed_discovery_keeps_gameplay_scripts_pending_and_hook_failure_is_fatal() {
-    #[derive(Debug, PartialEq, Eq)]
+    #[derive(Debug, PartialEq, Eq, thiserror::Error)]
+    #[error("fixture mismatch")]
     struct FixtureMismatch;
-    impl std::fmt::Display for FixtureMismatch {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.write_str("fixture mismatch")
-        }
-    }
-    impl std::error::Error for FixtureMismatch {}
 
     for rejected in [false, true] {
         let (directory, config, node_id) = packed_fixture();

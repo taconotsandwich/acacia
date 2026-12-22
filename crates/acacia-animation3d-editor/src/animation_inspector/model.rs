@@ -17,45 +17,16 @@ use acacia_graph_editor::inspector_lines::{InspectorLine, InspectorRouteError, I
 use crate::routes::api;
 
 /// Failure inspecting or driving animation state through editor routes.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum AnimationInspectorError {
-    Route(InspectorRouteError),
+    #[error("{0}")]
+    Route(#[from] InspectorRouteError),
+    #[error("A reading names no source")]
     MissingSource,
+    #[error("An entry names no entity")]
     MissingEntity,
-    Decode(serde_json::Error),
-}
-
-impl std::fmt::Display for AnimationInspectorError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Route(source) => write!(f, "{source}"),
-            Self::MissingSource => write!(f, "A reading names no source"),
-            Self::MissingEntity => write!(f, "An entry names no entity"),
-            Self::Decode(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for AnimationInspectorError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Route(source) => Some(source),
-            Self::Decode(source) => Some(source),
-            Self::MissingSource | Self::MissingEntity => None,
-        }
-    }
-}
-
-impl From<InspectorRouteError> for AnimationInspectorError {
-    fn from(source: InspectorRouteError) -> Self {
-        Self::Route(source)
-    }
-}
-
-impl From<serde_json::Error> for AnimationInspectorError {
-    fn from(source: serde_json::Error) -> Self {
-        Self::Decode(source)
-    }
+    #[error("{0}")]
+    Decode(#[from] serde_json::Error),
 }
 
 const NOTHING_RUNNING: &str = "Nothing is running. Enter Play, preview the open graph, or show a sprite clip.";
