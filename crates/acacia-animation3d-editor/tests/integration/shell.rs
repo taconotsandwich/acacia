@@ -9,7 +9,7 @@ use acacia_window::PRIMARY_WINDOW_ID;
 #[allow(dead_code)]
 #[path = "../../../acacia-editor-app/src/tests/editor_driver.rs"]
 mod driver;
-use driver::{edited_document, fixture_from, host_frame, host_frame_after, run_until_idle, wait};
+use driver::{edited_document, fixture_from, host_frame, host_frame_after, run_until_idle, service_thread, wait};
 
 mod support;
 use support::*;

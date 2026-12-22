@@ -146,7 +146,7 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
     session.set_script_change_policy(ScriptChangePolicy::ReloadAfterPlay);
     session.set_script_reload_state(ScriptReloadState::Building);
     session.lock_script_reload();
-    session.enqueue_job(EditorJobKind::Custom("old".to_string()), "old job");
+    let old_job = session.enqueue_job(EditorJobKind::Custom("old".to_string()), "old job");
     session.push_console_entry(ConsoleEntry::info("old project", "test"));
     session
         .install_play_backend(ReplacementBackend::inactive_with_error_log())
@@ -157,12 +157,8 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
 
     assert_eq!(session.project_path(), second_root.to_string_lossy());
     assert!(session.jobs().is_empty());
-    assert_eq!(
-        session
-            .enqueue_job(EditorJobKind::Custom("new".to_string()), "new job")
-            .value(),
-        1
-    );
+    let new_job = session.enqueue_job(EditorJobKind::Custom("new".to_string()), "new job");
+    assert_eq!(new_job.value(), old_job.value() + 1, "an id names one job");
     assert_eq!(session.script_reload_state(), ScriptReloadState::Idle);
     assert!(!session.script_reload_locked());
     assert_eq!(session.script_change_policy(), ScriptChangePolicy::ReloadAfterPlay);

@@ -59,6 +59,9 @@ fn a_route_records_its_job_with_the_report_it_replies_with() {
     assert_eq!(result["value"], reply.value.unwrap());
     assert_eq!(result["value"]["checked"], 2);
     assert_eq!(result["error"], json!({"code":"failed","message":error.to_string()}));
+    assert_eq!(job.label, api::PROJECT_CHECK);
+    assert_eq!(job.message, error.to_string());
+    assert_eq!(job.progress_percent, 0);
     assert_eq!(job.started_at_ms, Some(job.queued_at_ms));
     assert!(job.duration_ms.is_some_and(|duration| duration > 0.0));
 
@@ -67,6 +70,8 @@ fn a_route_records_its_job_with_the_report_it_replies_with() {
     assert!(reply.error.is_none());
     let job = recorded(root, &reply);
     assert_eq!(job.status, JobStatus::Succeeded);
+    assert_eq!(job.message, "Completed Acacia.Project.Check.");
+    assert_eq!(job.progress_percent, 100);
     assert_eq!(job.result.unwrap(), json!({"value":reply.value.unwrap()}));
 
     let reply = call(api::PROJECT_DOCTOR, Some(root), json!({})).unwrap();

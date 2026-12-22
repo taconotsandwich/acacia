@@ -20,6 +20,31 @@ impl SessionHandle {
     where
         F: FnOnce(&mut EditorSession) -> EditorCommandResult + Send + 'static,
     {
+        self.submit_state(move |state| state.command(job));
+    }
+
+    /// [`Self::submit`] for a command that needs the services, which refreshes
+    /// the renderer itself. A session without services refuses it.
+    pub fn submit_services<F>(&self, job: F)
+    where
+        F: FnOnce(&std::rc::Rc<EditorServices>) -> EditorCommandResult + Send + 'static,
+    {
+        self.submit_state(move |state| {
+            let result = match state.services() {
+                Some(services) => job(services),
+                None => EditorCommandResult::failed(
+                    "The editor services are unavailable.",
+                    "editor",
+                    EditorCommandErrorKind::State,
+                    Vec::new(),
+                ),
+            };
+            state.with_session(|session| session.publish_snapshot());
+            result
+        });
+    }
+
+    fn submit_state(&self, job: impl FnOnce(&mut SessionState) -> EditorCommandResult + Send + 'static) {
         let feed = Arc::clone(&self.feed);
         self.feed.queue();
         #[cfg(feature = "test-support")]
@@ -29,7 +54,7 @@ impl SessionHandle {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .send(SessionMessage::Submit(Box::new(move |state| {
-                let result = state.command(job);
+                let result = job(state);
                 #[cfg(feature = "test-support")]
                 observers
                     .lock()

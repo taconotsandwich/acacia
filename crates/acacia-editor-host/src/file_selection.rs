@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use acacia_editor::project_paths::project_relative_path;
 use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 
+use crate::editor_services::EditorServices;
+
 enum Target {
     Import,
     Move { id: String, source: String },
@@ -51,15 +53,21 @@ impl FileSelection {
         })
     }
 
-    pub fn finish(self, session: &mut EditorSession, picked: &Path) -> EditorCommandResult {
-        if Path::new(session.project_path()) != self.directory || session.play_session_state().is_active() {
+    /// Do what the file was picked for: start its import, or move the asset or
+    /// save the world there. Call with no session borrow held.
+    pub fn finish(self, services: &EditorServices, picked: &Path) -> EditorCommandResult {
+        let stale = {
+            let session = services.session().borrow();
+            Path::new(session.project_path()) != self.directory || session.play_session_state().is_active()
+        };
+        if stale {
             return stale_selection();
         }
         let argument =
             project_relative_path(&self.directory, picked).unwrap_or_else(|| picked.to_string_lossy().into_owned());
         match self.target {
-            Target::Import => session.import_asset(&argument),
-            Target::Move { id, source } => {
+            Target::Import => services.start_asset_import(&[argument], false).result,
+            Target::Move { id, source } => services.command(|session| {
                 if !session
                     .snapshot()
                     .assets
@@ -69,13 +77,13 @@ impl FileSelection {
                     return stale_selection();
                 }
                 session.move_asset(&id, &argument)
-            }
-            Target::SaveWorld { document, roots } => {
+            }),
+            Target::SaveWorld { document, roots } => services.command(|session| {
                 if session.world_document_path() != Some(document.as_str()) || world_roots(session) != roots {
                     return stale_selection();
                 }
                 session.save_world_as(&argument)
-            }
+            }),
         }
     }
 }

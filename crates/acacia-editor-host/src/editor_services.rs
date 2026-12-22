@@ -346,9 +346,27 @@ impl EditorServices {
         let hints = acacia_editor::protocol::refresh_hints(&response);
         let refresh = self.render.refresh_editor(&mut self.session.borrow_mut(), &hints);
         response.refresh_hints = refresh.hints.iter().map(|hint| format!("{hint:?}")).collect();
+        // A run's own steps end first, so that a job one starts is followed by
+        // that run and not adopted.
+        if !self.agentic_pumping.get() {
+            crate::agentic::jobs::adopt_session_jobs(self);
+        }
         self.session.borrow_mut().publish_snapshot();
         response
     }
+
+    /// Run an authoring command and refresh the renderer from what it changed.
+    /// Call with no session borrow held.
+    pub fn command(
+        &self,
+        job: impl FnOnce(&mut EditorSession) -> acacia_editor::session::EditorCommandResult,
+    ) -> acacia_editor::session::EditorCommandResult {
+        let mut session = self.session.borrow_mut();
+        let mut result = job(&mut session);
+        result.refresh_hints = self.render.refresh_editor(&mut session, &result.refresh_hints).hints;
+        result
+    }
+
     pub fn project_root(&self) -> Option<PathBuf> {
         let session = self.session.borrow();
         (!session.project_path().is_empty()).then(|| PathBuf::from(session.project_path()))

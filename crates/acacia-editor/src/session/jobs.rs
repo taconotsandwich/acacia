@@ -13,7 +13,9 @@ fn unix_time_ms() -> u64 {
         .as_millis() as u64
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+/// Names one job for as long as the session lives: a project opened later does
+/// not use the ids of an earlier one again.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Hash)]
 pub struct EditorJobId(pub(super) u64);
 
 impl EditorJobId {
@@ -117,7 +119,10 @@ impl Default for JobDomain {
 
 impl JobDomain {
     pub(super) fn reset_project(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            next_id: self.next_id,
+            ..Self::default()
+        };
     }
 
     fn snapshots(&self) -> Vec<EditorJobSnapshot> {
@@ -126,6 +131,11 @@ impl JobDomain {
 
     fn job(&self, id: EditorJobId) -> Option<EditorJobSnapshot> {
         self.snapshots.iter().find(|job| job.id == id).cloned()
+    }
+
+    fn queued_after(&self, seen: Option<EditorJobId>) -> Vec<EditorJobSnapshot> {
+        let queued = self.snapshots.iter().filter(|job| Some(job.id) > seen);
+        queued.cloned().collect()
     }
 
     fn enqueue(&mut self, request: EditorJobRequest) -> EditorJobId {
@@ -306,10 +316,9 @@ impl JobDomain {
         )
     }
 
-    fn forget_finished(&mut self, id: EditorJobId, label: &str) {
+    fn forget_finished(&mut self, id: EditorJobId) {
         if self.snapshots.iter().any(|job| {
             job.id == id
-                && job.label == label
                 && matches!(
                     job.status,
                     EditorJobStatus::Succeeded | EditorJobStatus::Failed | EditorJobStatus::Cancelled
@@ -364,6 +373,12 @@ impl EditorSession {
     /// One job as it stands now, while the session still holds it.
     pub fn job(&self, id: EditorJobId) -> Option<EditorJobSnapshot> {
         self.jobs.job(id)
+    }
+
+    /// The jobs queued since `seen`, oldest first, or every job the session
+    /// holds when none was seen.
+    pub fn jobs_after(&self, seen: Option<EditorJobId>) -> Vec<EditorJobSnapshot> {
+        self.jobs.queued_after(seen)
     }
 
     pub fn enqueue_job(&mut self, kind: EditorJobKind, label: impl Into<String>) -> EditorJobId {
@@ -500,8 +515,8 @@ impl EditorSession {
     }
 
     /// Release one retained terminal job without touching other services' history.
-    pub fn forget_finished_job(&mut self, id: EditorJobId, label: &str) {
-        self.jobs.forget_finished(id, label);
+    pub fn forget_finished_job(&mut self, id: EditorJobId) {
+        self.jobs.forget_finished(id);
     }
 
     /// Drop every terminal job (Succeeded / Failed / Cancelled) from the queue,

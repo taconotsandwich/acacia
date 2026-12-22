@@ -241,6 +241,30 @@ fn session_reimports_stale_assets() {
 }
 
 #[test]
+fn stale_asset_sources_name_the_sources_changed_since_their_import() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    for name in ["assets/first.txt", "assets/second.txt"] {
+        std::fs::write(project_dir.join(name), "v1").unwrap();
+        assert!(session.import_asset(name).is_success());
+    }
+    assert_eq!(session.stale_asset_sources().unwrap(), Vec::<String>::new());
+
+    std::fs::write(project_dir.join("assets/second.txt"), "changed").unwrap();
+
+    assert_eq!(session.stale_asset_sources().unwrap(), ["assets/second.txt"]);
+    assert!(
+        session.assets().iter().any(|asset| asset.path == "assets/second.txt"
+            && asset.lifecycle_state != crate::state::AssetLifecycleState::Imported),
+        "looking for them shows them as out of date"
+    );
+
+    let refused = EditorSession::new().stale_asset_sources().unwrap_err();
+    assert_eq!(refused.status, EditorCommandStatus::Failed);
+}
+
+#[test]
 fn session_undo_redo_restores_renamed_asset_files() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");

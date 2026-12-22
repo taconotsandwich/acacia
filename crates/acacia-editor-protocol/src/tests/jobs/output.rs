@@ -16,6 +16,12 @@ fn images_survive_text_truncation_and_escaped_text_stays_bounded() {
 }
 
 #[test]
+fn a_job_s_message_is_cut_between_characters() {
+    assert_eq!(job_message("Imported 2 assets."), "Imported 2 assets.");
+    assert_eq!(job_message(&"éa".repeat(4096)), "éa".repeat(1365));
+}
+
+#[test]
 fn oversized_images_are_explicitly_omitted() {
     let value = bounded(
         json!({"value":{"pngBase64":"a".repeat(9 * 1024 * 1024)}}),

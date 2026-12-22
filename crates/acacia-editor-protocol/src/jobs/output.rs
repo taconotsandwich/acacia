@@ -1,10 +1,19 @@
-//! Results small enough to keep in a job's record and to send in one message.
+//! Results and messages small enough to keep in a job's record and to send to
+//! every reader of it.
 
 use crate::agentic::MAX_MESSAGE_BYTES;
 use serde_json::{Value, json};
 
 /// Keeps the whole of a result that does not fit, answering with where it went.
 pub type Spill<'a> = &'a mut dyn FnMut(&str) -> Option<String>;
+
+const MAX_JOB_MESSAGE_BYTES: usize = 4096;
+
+/// `text` as a job's message, cut when it is too long for one. The job's result
+/// keeps the whole of a longer error.
+pub fn job_message(text: &str) -> String {
+    text[..text.floor_char_boundary(MAX_JOB_MESSAGE_BYTES)].to_owned()
+}
 
 /// `value` with its text cut to a preview when it outgrows `max_bytes`. Images
 /// have an allowance of their own, so the text budget does not turn a

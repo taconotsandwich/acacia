@@ -285,7 +285,14 @@ fn commands_reach_a_windowed_editor_from_its_project_and_never_stop_it() {
                 let value = if api == "agentic.session" {
                     registration.clone()
                 } else {
-                    json!({ "jobId": "window:1", "status": "succeeded", "cancellationRequested": false })
+                    json!({
+                        "jobId": "window:1",
+                        "label": "Fixture",
+                        "status": "succeeded",
+                        "progressPercent": 100,
+                        "message": "",
+                        "cancellationRequested": false
+                    })
                 };
                 requests.lock().unwrap().push(api);
                 let reply = json!({ "value": value, "error": null, "message": "", "refreshHints": [] });

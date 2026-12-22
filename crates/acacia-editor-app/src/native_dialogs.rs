@@ -123,7 +123,7 @@ fn update_with(world: &mut World, mut start_launcher: impl FnMut()) {
                     | DialogKind::SaveWorld(selection),
                     DialogResponse::File(Some(path)),
                 ) => {
-                    session.command(move |session| selection.finish(session, &path));
+                    session.with_services(move |services| selection.finish(services, &path));
                 }
                 (
                     DialogKind::ImportAsset(_) | DialogKind::MoveAsset(_) | DialogKind::SaveWorld(_),

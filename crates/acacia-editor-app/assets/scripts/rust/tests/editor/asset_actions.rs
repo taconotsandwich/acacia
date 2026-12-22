@@ -1,4 +1,5 @@
 use super::*;
+use acacia_editor::session::EditorJobStatus;
 use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
 
 pub(super) fn context(app: &mut App, entity: acacia_core::Entity, asset: Option<&str>) {
@@ -94,6 +95,72 @@ fn native_asset_menu_forwards_file_requests_and_respects_modal_ownership() {
     run_until_idle(&mut app);
     assert!(source.exists());
     assert!(app.world.resource::<EditorPlatform>().requests.is_empty());
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// [`asset_preview::project_fixture`] over live services, whose import worker
+/// finishes nothing until a session frame runs.
+fn live_project() -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
+    let temp = tempfile::tempdir().unwrap();
+    let session = asset_preview::project_session(&temp.path().join("preview"));
+    let (app, thread, entity) = service_fixture_with(session);
+    (temp, app, thread, entity)
+}
+
+/// The label and status of each job, once the session has served every
+/// message sent before.
+fn jobs(thread: &SessionThread) -> Vec<(String, EditorJobStatus)> {
+    let jobs = thread.handle().with_session(|session| session.jobs()).unwrap();
+    jobs.into_iter().map(|job| (job.label, job.status)).collect()
+}
+
+#[test]
+fn asset_context_reimports_the_clicked_source_as_a_job() {
+    let (_temp, mut app, thread, entity) = live_project();
+    let snapshot = thread.handle().read().snapshot;
+    let asset = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .unwrap();
+    let name = asset.path.rsplit('/').next().unwrap();
+    context(&mut app, entity, Some(&asset.id));
+    command(&mut app, entity, "asset-context", "asset-reimport");
+    let started = jobs(&thread);
+    assert_eq!(started.len(), 1, "{started:?}");
+    assert_eq!(started[0].0, format!("Import {name}"));
+    assert!(matches!(
+        started[0].1,
+        EditorJobStatus::Queued | EditorJobStatus::Running
+    ));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn the_assets_menu_reimports_the_changed_sources_as_a_job() {
+    use acacia_window::WindowMenus;
+    let (_temp, mut app, thread, _) = live_project();
+    let reimport = |app: &mut App| {
+        let menus = app.world.resource_mut::<WindowMenus>();
+        assert!(menus.activate(PRIMARY_WINDOW_ID, "asset:reimport-stale", false));
+        run_until_idle(app);
+    };
+    let snapshot = thread.handle().read().snapshot;
+    let asset = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .unwrap();
+    let source = std::path::Path::new(&snapshot.project_path).join(&asset.path);
+    let before = jobs(&thread);
+    assert!(before.is_empty(), "{before:?}");
+    std::fs::write(&source, std::fs::read_to_string(&source).unwrap() + "\n").unwrap();
+    reimport(&mut app);
+    let started = jobs(&thread);
+    assert_eq!(started.len(), 1, "{started:?}");
+    assert!(started[0].0.starts_with("Import "), "{started:?}");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -231,7 +298,7 @@ fn undoing_a_created_assets_selection_clears_its_tile_and_offers_redo() {
 
 #[test]
 fn asset_file_requests_capture_the_source_and_a_stale_menu_cannot_delete_another_asset() {
-    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let (_temp, mut app, thread, entity) = live_project();
     let snapshot = thread.handle().read().snapshot;
     let asset = snapshot
         .assets
@@ -274,7 +341,7 @@ fn asset_file_requests_capture_the_source_and_a_stale_menu_cannot_delete_another
     let path = destination.clone();
     let result = thread
         .handle()
-        .command(move |session| selection.finish(session, &path))
+        .with_services(move |services| selection.finish(services, &path))
         .unwrap();
     assert!(result.is_success(), "{result:?}");
     assert!(destination.exists());

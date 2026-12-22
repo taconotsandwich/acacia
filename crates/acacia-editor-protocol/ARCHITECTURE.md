@@ -45,7 +45,7 @@ Package: none. Zone: runtime.
 | `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed.rs` lists managed route ids; `ROUTE_GROUPS` |
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
 | `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `SessionRegistration`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
-| `jobs` | `Job`, `JobId`, `JobStatus`, `JobStore`: a session's job records and result artifacts under `.acacia/editor/jobs/<session>/`; `new_session_id`, `duration_ms`; `jobs::output` cuts a result to its byte limit and spills the whole to an artifact |
+| `jobs` | `Job`, `JobId`, `JobStatus`, `JobStore`: a session's job records and result artifacts under `.acacia/editor/jobs/<session>/`; `new_session_id`, `duration_ms`; `jobs::output` cuts a message or a result to its byte limit and spills the whole result to an artifact |
 | `callback` | Two-phase byte exchange helpers for managed editor callbacks |
 | `editor_lock` | `EditorLock`, `EditorPresence`, `EditorRecord`, `EditorEndpoint`, `HostMode`, `find_editor`, `ensure_closed`, `EditorLockError` |
 | `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types; `build` holds the profiles (`BuildProfileId::new` names target, configuration and role), `DirectBuildRequest`, `PlayerBuildCall` and the `BuildReport` with its output and executable paths |
@@ -71,9 +71,9 @@ Package: none. Zone: runtime.
   entries and other extensions.
 - `LinkedPackageEditor`: a registry entry naming a package editor crate
   compiled into the editor process, by its Rust plugin name.
-- `Job`: one run job's record, with its `JobId` (`<session uuid>:<sequence>`)
-  and `JobStatus`. `JobStore` writes records whole and holds `alive.lock` for
-  the session's life; a job its session left unfinished reads `Interrupted`.
+- `Job`: a run job's `JobId` (`<session uuid>:<sequence>`), `JobStatus`, label,
+  progress and message. `JobStore` writes records whole and holds `alive.lock`
+  for the session's life; a job it left unfinished reads `Interrupted`.
 - `EditorPresence`: the lock an editor process holds as it opens,
   replaces and closes its project, and the endpoint its record names.
   `find_editor` answers who holds a project's lock (`OpenEditor`).

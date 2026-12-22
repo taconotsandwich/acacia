@@ -156,6 +156,9 @@ impl EditorServices {
             run_after_build,
         );
         self.deliver_pending_editor_events();
+        // The wait below holds the session thread, so other threads need the
+        // build's job on the board before it.
+        crate::agentic::jobs::adopt_session_jobs(self);
         let report = match start.job_id {
             Some(job_id) => {
                 let report = self

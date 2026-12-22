@@ -175,6 +175,14 @@ impl EditorSession {
         }
     }
 
+    /// Read every source again and answer with those whose assets are out of
+    /// date, for a worker to import.
+    pub fn stale_asset_sources(&mut self) -> Result<Vec<String>, EditorCommandResult> {
+        self.project_import_service()
+            .and_then(|service| project::stale_project_asset_sources(&service, &mut self.workspace.state))
+            .map_err(|error| self.report_project_error("Stale asset reimport failed", "assets", error))
+    }
+
     pub fn reimport_stale_assets(&mut self) -> EditorCommandResult {
         let service = match self.project_import_service() {
             Ok(service) => service,

@@ -461,6 +461,31 @@ fn clear_finished_jobs_retains_active_and_drops_terminal() {
 }
 
 #[test]
+fn one_finished_job_is_forgotten_and_an_active_one_is_kept() {
+    let mut session = EditorSession::new();
+    let first = session.enqueue_job(EditorJobKind::ImportAssets, "First");
+    let second = session.enqueue_job(EditorJobKind::ImportAssets, "Second");
+    session.start_job(first);
+    session.complete_job(first, "Imported.");
+    session.forget_finished_job(first);
+    session.forget_finished_job(second);
+    let remaining: Vec<EditorJobId> = session.jobs().iter().map(|job| job.id).collect();
+    assert_eq!(remaining, vec![second]);
+}
+
+#[test]
+fn the_jobs_queued_since_one_was_seen_are_listed_in_order() {
+    let mut session = EditorSession::new();
+    let first = session.enqueue_job(EditorJobKind::ImportAssets, "First");
+    let second = session.enqueue_job(EditorJobKind::BuildScripts, "Second");
+    let third = session.enqueue_job(EditorJobKind::SaveWorld, "Third");
+    let after = |seen| -> Vec<EditorJobId> { session.jobs_after(seen).iter().map(|job| job.id).collect() };
+    assert_eq!(after(None), vec![first, second, third]);
+    assert_eq!(after(Some(first)), vec![second, third]);
+    assert!(after(Some(third)).is_empty());
+}
+
+#[test]
 fn snapshot_includes_live_jobs() {
     let mut session = EditorSession::new();
     assert!(session.snapshot().jobs.is_empty());
