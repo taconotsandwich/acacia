@@ -1,5 +1,3 @@
-use std::fmt;
-
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -8,32 +6,16 @@ use acacia_scripting_core::script_host::ScriptTypeId;
 pub mod data_assets;
 
 /// Failure reported by an administrative reset hook.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum AdministrativeResetError {
     /// A global lock protecting administrative state was poisoned.
+    #[error("administrative reset failed: {resource} lock is poisoned")]
     LockPoisoned { resource: &'static str },
     /// A package reset hook failed with an underlying error.
+    #[error("{source}")]
     Hook {
         source: Box<dyn std::error::Error + Send + Sync>,
     },
-}
-
-impl fmt::Display for AdministrativeResetError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::LockPoisoned { resource } => write!(f, "administrative reset failed: {resource} lock is poisoned"),
-            Self::Hook { source } => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for AdministrativeResetError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::LockPoisoned { .. } => None,
-            Self::Hook { source } => Some(source.as_ref()),
-        }
-    }
 }
 
 pub type AdministrativeResetHook = fn() -> Result<(), AdministrativeResetError>;

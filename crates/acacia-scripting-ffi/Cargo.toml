@@ -43,6 +43,7 @@ acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false }
 glam.workspace = true
 serde.workspace = true
+thiserror.workspace = true
 uuid.workspace = true
 tracing.workspace = true
 xxhash-rust.workspace = true

@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
@@ -16,60 +15,26 @@ use {
 use super::ScriptPacketStorageError;
 
 /// Failure returned by [`collect_deferred_script_references_from_world`].
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum DeferredReferenceCollectionError {
+    #[error("entity is not alive during deferred reference collection")]
     EntityNotAlive,
+    #[error("managed script store is not installed")]
     MissingManagedScriptStore,
+    #[error("field map is not installed")]
     MissingFieldMap,
+    #[error("attached script type {script_type_id:#018x} is missing from the authoritative field map")]
     MissingScriptLayout { script_type_id: u64 },
+    #[error("attached script type {script_type_id:#018x} fixed field storage has the wrong size")]
     FixedFieldStorageSizeMismatch { script_type_id: u64 },
+    #[error("attached script type {script_type_id:#018x} dynamic field {field:?} is missing")]
     MissingDynamicField { script_type_id: u64, field: String },
-    ReferenceTable(ReferenceTableError),
+    #[error("deferred reference collection failed: {0}")]
+    ReferenceTable(#[source] ReferenceTableError),
+    #[error("deferred reference collection has no managed collection callback")]
     MissingManagedDispatchCallback,
-    EpochExhausted(ScriptPacketStorageError),
-}
-
-impl fmt::Display for DeferredReferenceCollectionError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EntityNotAlive => f.write_str("entity is not alive during deferred reference collection"),
-            Self::MissingManagedScriptStore => f.write_str("managed script store is not installed"),
-            Self::MissingFieldMap => f.write_str("field map is not installed"),
-            Self::MissingScriptLayout { script_type_id } => write!(
-                f,
-                "attached script type {script_type_id:#018x} is missing from the authoritative field map"
-            ),
-            Self::FixedFieldStorageSizeMismatch { script_type_id } => write!(
-                f,
-                "attached script type {script_type_id:#018x} fixed field storage has the wrong size"
-            ),
-            Self::MissingDynamicField { script_type_id, field } => write!(
-                f,
-                "attached script type {script_type_id:#018x} dynamic field {field:?} is missing"
-            ),
-            Self::ReferenceTable(error) => write!(f, "deferred reference collection failed: {error}"),
-            Self::MissingManagedDispatchCallback => {
-                f.write_str("deferred reference collection has no managed collection callback")
-            }
-            Self::EpochExhausted(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for DeferredReferenceCollectionError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ReferenceTable(error) => Some(error),
-            Self::EpochExhausted(error) => Some(error),
-            Self::EntityNotAlive
-            | Self::MissingManagedScriptStore
-            | Self::MissingFieldMap
-            | Self::MissingScriptLayout { .. }
-            | Self::FixedFieldStorageSizeMismatch { .. }
-            | Self::MissingDynamicField { .. }
-            | Self::MissingManagedDispatchCallback => None,
-        }
-    }
+    #[error("{0}")]
+    EpochExhausted(#[source] ScriptPacketStorageError),
 }
 
 fn collect_script_roots(
