@@ -93,6 +93,7 @@ dependencies = [
  "glam",
  "libm",
  "serde",
+ "thiserror",
 ]
 
 [[package]]

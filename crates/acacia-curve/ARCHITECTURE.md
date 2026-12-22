@@ -76,7 +76,7 @@ storage.
 ## Dependencies
 
 - Workspace: `acacia-core` and `acacia-value`, without default features.
-  External: `glam`, `libm`, `serde`.
+  External: `glam`, `libm`, `serde`, `thiserror`.
 - `acacia-ui-api` depends on it, and `dependency_contract` limits that
   crate's first-party closure to `acacia-api-desc`, `acacia-binary`,
   `acacia-core`, this crate, `acacia-derive`, `acacia-ecs`,
@@ -90,7 +90,7 @@ storage.
 ## Features
 
 - `std` (default): turns on `std` in `acacia-core`, `acacia-value`,
-  `glam` and `serde`.
+  `glam`, `serde` and `thiserror`.
 
 ## Testing
 

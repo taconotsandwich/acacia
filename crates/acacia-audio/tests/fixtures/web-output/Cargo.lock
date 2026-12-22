@@ -520,6 +520,7 @@ dependencies = [
  "glam",
  "libm",
  "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
