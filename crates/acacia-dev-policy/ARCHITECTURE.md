@@ -22,14 +22,14 @@ Package: none. Zone: dev.
   temporary checkouts with stub tools, so a script change is tested
   without a real toolchain run.
 - Checks C ABI spelling (`crates/*/api/*.toml`), 2D/3D crate/module names,
-  acronyms, `#[deprecated]`, vague error variants, `.config/rust-public-api.tsv`
-  freshness (catalog-derived features and `glam` types), and `script-surface-audit`.
+  acronyms, `#[deprecated]`, vague error variants, `rust.script-doc-hidden`,
+  `.config/rust-public-api.tsv` freshness, and `script-surface-audit`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `src/naming_policy` | public acronym spelling (`acronym`), C ABI spelling (`c_abi`), 2D/3D crate/module names (`dimension_names`), `#[deprecated]` ban (`deprecated`), vague error variants (`vague_error_variant`), derive attributes and struct field order (`derive_attributes`), crate-to-assembly map and catalog-derived feature sets (`script_crates`), `pub mod script` discovery and no-glob validation (`script_module`), `pub type` alias expansion (`type_alias`), script-module seed report (`script_seed`), opt-in closure, world-type privacy, and `#[doc(hidden)]` checks (`script_surface_audit/{mod,closure,doc_hidden}`), and `.config/rust-public-api.tsv` generation and freshness (`rust_public_api`, parser in `rust_public_api/parser`, type-only `glam` rows in `rust_public_api/glam_types`) |
+| `src/naming_policy` | public acronym spelling (`acronym`), C ABI spelling (`c_abi`), 2D/3D crate/module names (`dimension_names`), `#[deprecated]` ban (`deprecated`), vague error variants (`vague_error_variant`), derive attributes and struct field order (`derive_attributes`), crate-to-assembly map and catalog-derived feature sets (`script_crates`), `pub mod script` discovery and no-glob validation (`script_module`), `pub type` alias expansion (`type_alias`), script-module seed report (`script_seed`), opt-in closure (with `Self` projections and `bitflags::iter::*`), world-type privacy, and `#[doc(hidden)]` checks (`script_surface_audit/{mod,closure,doc_hidden}`; `doc_hidden` also runs in `run_all_rules`), and `.config/rust-public-api.tsv` generation and freshness (`rust_public_api`, parser in `rust_public_api/parser`, type-only `glam` rows in `rust_public_api/glam_types`) |
 | `src/bin/naming_policy.rs` | Reporting, check, `rust-public-api` freshness, `script-seed`, and `script-surface-audit` CLI (`naming-policy`) |
 | `src/tests/dependency_contract` | The editor app never reaches `acacia-script-host` through `acacia-editor-runtime` (in-process play), `acacia-editor-cli` never reaches it at all (`acacia-play-child` is the positive control), `acacia-import-worker` builds never reach any `*-shader-aot` crate (`acacia-import/shader-compiler` is the positive control), `acacia-play-child` normal dependencies never reach `acacia-shader-aot`, `acacia-rendering-shader-aot` or any `*-shader-aot` crate (`acacia-build` is the positive control), and `acacia-play-child` with `project-tests` and every `editor-package-*` feature leaves `acacia-node/node-references` and `acacia-runtime/input-maps` off until those switches are enabled |
 | `src/tests/naming_policy` | Unit tests of every `naming_policy` rule, catalog feature derivation, `glam` inclusion, `script_surface_audit`, and the public-API, alias, and seed parsers; `acronym/` holds the acronym spelling tests |

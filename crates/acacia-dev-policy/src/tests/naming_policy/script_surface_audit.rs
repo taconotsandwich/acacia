@@ -146,6 +146,76 @@ pub fn acacia_demo::script::make<T: core::clone::Clone>(T) -> core::option::Opti
 }
 
 #[test]
+fn closure_check_handles_qualified_impl_generics_self_projections_and_bitflags_iter() {
+    let other_exports = BTreeSet::from(["SettingBlock".to_owned()]);
+    let main_exports = BTreeSet::from([
+        "TweenClip".to_owned(),
+        "ZoneProfile".to_owned(),
+        "PhysicsDebugFlags".to_owned(),
+    ]);
+    let other_api = "pub struct acacia_core::setting::block::SettingBlock\n";
+    let main_api = concat!(
+        "pub struct acacia_demo::script::TweenClip\n",
+        "impl acacia_demo::TweenClip\n",
+        "pub fn acacia_demo::TweenClip::to_vec2<impl core::convert::Into<glam::f32::vec2::Vec2>>",
+        "(&mut self, impl core::convert::Into<glam::f32::vec2::Vec2>) -> &mut Self\n",
+        "pub fn acacia_demo::TweenClip::with_block<",
+        "impl core::convert::Into<acacia_core::setting::block::SettingBlock>>",
+        "(&mut self, impl core::convert::Into<acacia_core::setting::block::SettingBlock>) -> &mut Self\n",
+        "pub struct acacia_demo::script::ZoneProfile\n",
+        "impl core::str::traits::FromStr for acacia_demo::ZoneProfile\n",
+        "pub type acacia_demo::ZoneProfile::Err = Self::Error\n",
+        "pub fn acacia_demo::ZoneProfile::from_str(&str) -> core::result::Result<Self, Self::Error>\n",
+        "pub struct acacia_demo::script::PhysicsDebugFlags\n",
+        "impl acacia_demo::PhysicsDebugFlags\n",
+        "pub fn acacia_demo::PhysicsDebugFlags::iter(&self) -> bitflags::iter::Iter<Self>\n",
+        "pub fn acacia_demo::PhysicsDebugFlags::iter_names(&self) -> bitflags::iter::IterNames<Self>\n",
+        "impl core::iter::traits::collect::IntoIterator for acacia_demo::PhysicsDebugFlags\n",
+        "pub type acacia_demo::PhysicsDebugFlags::IntoIter = bitflags::iter::Iter<Self>\n",
+        "pub fn acacia_demo::PhysicsDebugFlags::into_iter(self) -> Self::IntoIter\n",
+    );
+
+    let violations = check_closure(&[
+        CrateScriptApi {
+            package: "acacia-core",
+            exported_names: &other_exports,
+            foreign_sources: &BTreeMap::new(),
+            public_api_text: other_api,
+        },
+        CrateScriptApi {
+            package: "acacia-demo",
+            exported_names: &main_exports,
+            foreign_sources: &BTreeMap::new(),
+            public_api_text: main_api,
+        },
+    ]);
+    assert!(violations.is_empty(), "unexpected violations: {violations:?}");
+
+    let bad_exports = BTreeSet::from(["BadFlags".to_owned()]);
+    let bad_api = concat!(
+        "pub struct acacia_demo::script::BadFlags\n",
+        "impl acacia_demo::BadFlags\n",
+        "pub fn acacia_demo::BadFlags::raw_flags(&self) -> bitflags::Flags\n",
+        "pub fn acacia_demo::BadFlags::bad_impl<impl core::convert::Into<acacia_demo::internal::Hidden>>",
+        "(&self, impl core::convert::Into<acacia_demo::internal::Hidden>)\n",
+    );
+    let bad_violations = check_closure(&[CrateScriptApi {
+        package: "acacia-demo",
+        exported_names: &bad_exports,
+        foreign_sources: &BTreeMap::new(),
+        public_api_text: bad_api,
+    }]);
+    let messages = bad_violations
+        .iter()
+        .map(|v| v.message.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(messages.contains("bitflags::Flags"), "got:\n{messages}");
+    assert!(messages.contains("acacia_demo::internal::Hidden"), "got:\n{messages}");
+    assert_eq!(bad_violations.len(), 2, "got: {bad_violations:?}");
+}
+
+#[test]
 fn closure_check_flags_non_script_types_across_all_positions() {
     let exports = BTreeSet::from([
         "BadTrait".to_owned(),

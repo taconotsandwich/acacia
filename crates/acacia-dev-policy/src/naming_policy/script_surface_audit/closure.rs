@@ -1,6 +1,7 @@
 //! Rule 4 (`rust.script-closure`): every type mentioned by a script item must
 //! itself be a script item or come from `std`, `core`, `alloc`, `glam`, or
-//! `uuid`, with seal supertraits in `<crate>::engine` as the sole exception.
+//! `uuid`, with seal supertraits in `<crate>::engine`, `Self` projections, and
+//! `bitflags::iter::*` iterator types as explicit exceptions.
 
 use std::collections::BTreeSet;
 
@@ -572,8 +573,8 @@ fn check_generic_param_bounds(
     violations: &mut Vec<Violation>,
 ) {
     for param in split_top_level_commas(generics) {
-        if let Some((_, bounds)) = param.split_once(':') {
-            let bounds = bounds.trim();
+        if let Some(colon_idx) = find_single_colon(param) {
+            let bounds = param[colon_idx + 1..].trim();
             if !bounds.is_empty() {
                 check_fragment_types(
                     bounds,
@@ -668,7 +669,10 @@ fn is_allowed_type_path(
         return true;
     }
     let root = strip_generics(segs[0]);
-    if ALLOWED_EXTERNAL_CRATES.contains(&root) {
+    if root == "Self" || ALLOWED_EXTERNAL_CRATES.contains(&root) {
+        return true;
+    }
+    if root == "bitflags" && segs.len() >= 3 && strip_generics(segs[1]) == "iter" {
         return true;
     }
     if allow_seal && segs.len() >= 3 && root == current_crate_ident && strip_generics(segs[1]) == "engine" {
