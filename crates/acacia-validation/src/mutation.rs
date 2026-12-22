@@ -169,48 +169,24 @@ impl fmt::Display for ExpiredMutationInput {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum MutationEvidenceError {
+    #[error("{0}")]
     InvalidMutationId(MutationIdError),
+    #[error("{0}")]
     InvalidControlId(NegativeControlIdError),
-    InvalidDigest {
-        field: &'static str,
-        value: String,
-    },
+    #[error("mutation evidence {field} digest `{value}` is invalid")]
+    InvalidDigest { field: &'static str, value: String },
+    #[error("mutation evidence digest mismatch: declared {declared}, expected {expected}")]
     DigestMismatch {
         declared: EvidenceDigest,
         expected: EvidenceDigest,
     },
-    Expired {
-        changed: ExpiredMutationInput,
-    },
+    #[error("mutation evidence expired because its bound {changed} changed")]
+    Expired { changed: ExpiredMutationInput },
+    #[error("invalid mutation evidence encoding: {0}")]
     InvalidEncoding(String),
 }
-
-impl fmt::Display for MutationEvidenceError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidMutationId(error) => error.fmt(formatter),
-            Self::InvalidControlId(error) => error.fmt(formatter),
-            Self::InvalidDigest { field, value } => {
-                write!(formatter, "mutation evidence {field} digest `{value}` is invalid")
-            }
-            Self::DigestMismatch { declared, expected } => write!(
-                formatter,
-                "mutation evidence digest mismatch: declared {declared}, expected {expected}"
-            ),
-            Self::Expired { changed } => write!(
-                formatter,
-                "mutation evidence expired because its bound {changed} changed"
-            ),
-            Self::InvalidEncoding(message) => {
-                write!(formatter, "invalid mutation evidence encoding: {message}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for MutationEvidenceError {}
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]

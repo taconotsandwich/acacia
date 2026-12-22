@@ -1,32 +1,13 @@
-use std::fmt;
-
 use crate::{CatalogCompleteness, CatalogValidationError, EvidenceDigest, ValidationCatalog};
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum CatalogParseError {
-    Json(serde_json::Error),
-    Validation(CatalogValidationError),
+    #[error("invalid validation catalog JSON: {0}")]
+    Json(#[source] serde_json::Error),
+    #[error("{0}")]
+    Validation(#[source] CatalogValidationError),
+    #[error("validation catalog JSON is not canonically encoded")]
     Noncanonical,
-}
-
-impl fmt::Display for CatalogParseError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Json(error) => write!(formatter, "invalid validation catalog JSON: {error}"),
-            Self::Validation(error) => error.fmt(formatter),
-            Self::Noncanonical => formatter.write_str("validation catalog JSON is not canonically encoded"),
-        }
-    }
-}
-
-impl std::error::Error for CatalogParseError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Json(error) => Some(error),
-            Self::Validation(error) => Some(error),
-            Self::Noncanonical => None,
-        }
-    }
 }
 
 impl ValidationCatalog {

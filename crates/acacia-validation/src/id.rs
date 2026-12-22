@@ -47,22 +47,11 @@ macro_rules! canonical_policy_id {
             }
         }
 
-        #[derive(Debug, Clone, PartialEq, Eq)]
+        #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+        #[error("{} ID `{value}` must be canonical lowercase dot/kebab-case", $label)]
         pub struct $error {
             value: String,
         }
-
-        impl fmt::Display for $error {
-            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                write!(
-                    formatter,
-                    concat!($label, " ID `{}` must be canonical lowercase dot/kebab-case"),
-                    self.value
-                )
-            }
-        }
-
-        impl std::error::Error for $error {}
     };
 }
 
@@ -110,31 +99,19 @@ impl<'de> Deserialize<'de> for RequirementId {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RequirementIdError {
+    #[error("requirement id is empty")]
     Empty,
+    #[error("requirement id must contain at least three segments")]
     TooFewSegments,
+    #[error("requirement id contains an empty segment")]
     EmptySegment,
+    #[error("requirement id segments must begin and end with an ASCII lowercase letter or digit")]
     InvalidSegmentBoundary,
+    #[error("requirement id contains invalid character {0:?}")]
     InvalidCharacter(char),
 }
-
-impl fmt::Display for RequirementIdError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Empty => formatter.write_str("requirement id is empty"),
-            Self::TooFewSegments => formatter.write_str("requirement id must contain at least three segments"),
-            Self::EmptySegment => formatter.write_str("requirement id contains an empty segment"),
-            Self::InvalidSegmentBoundary => formatter
-                .write_str("requirement id segments must begin and end with an ASCII lowercase letter or digit"),
-            Self::InvalidCharacter(character) => {
-                write!(formatter, "requirement id contains invalid character {character:?}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for RequirementIdError {}
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
@@ -176,33 +153,19 @@ impl<'de> Deserialize<'de> for EvidenceDefinitionId {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EvidenceDefinitionIdError {
+    #[error("evidence definition id is empty")]
     Empty,
+    #[error("evidence definition id must contain at least two segments")]
     TooFewSegments,
+    #[error("evidence definition id contains an empty segment")]
     EmptySegment,
+    #[error("evidence definition id segments must begin and end with an ASCII lowercase letter or digit")]
     InvalidSegmentBoundary,
+    #[error("evidence definition id contains invalid character {0:?}")]
     InvalidCharacter(char),
 }
-
-impl fmt::Display for EvidenceDefinitionIdError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Empty => formatter.write_str("evidence definition id is empty"),
-            Self::TooFewSegments => formatter.write_str("evidence definition id must contain at least two segments"),
-            Self::EmptySegment => formatter.write_str("evidence definition id contains an empty segment"),
-            Self::InvalidSegmentBoundary => formatter.write_str(
-                "evidence definition id segments must begin and end with an ASCII lowercase letter or digit",
-            ),
-            Self::InvalidCharacter(character) => write!(
-                formatter,
-                "evidence definition id contains invalid character {character:?}"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for EvidenceDefinitionIdError {}
 
 fn validate_requirement_id(value: &str) -> Result<(), RequirementIdError> {
     if value.is_empty() {

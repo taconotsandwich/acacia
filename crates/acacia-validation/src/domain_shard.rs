@@ -45,23 +45,12 @@ impl<'de> Deserialize<'de> for DomainShardId {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("domain shard ID `{value}` is invalid: {reason}")]
 pub struct DomainShardIdError {
     value: String,
     reason: &'static str,
 }
-
-impl fmt::Display for DomainShardIdError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "domain shard ID `{}` is invalid: {}",
-            self.value, self.reason
-        )
-    }
-}
-
-impl std::error::Error for DomainShardIdError {}
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(transparent)]
@@ -111,22 +100,11 @@ impl<'de> Deserialize<'de> for GherkinScenarioId {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("Gherkin scenario ID `{value}` must be lowercase kebab-case with a numeric ordinal suffix")]
 pub struct GherkinScenarioIdError {
     value: String,
 }
-
-impl fmt::Display for GherkinScenarioIdError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "Gherkin scenario ID `{}` must be lowercase kebab-case with a numeric ordinal suffix",
-            self.value
-        )
-    }
-}
-
-impl std::error::Error for GherkinScenarioIdError {}
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -346,7 +324,8 @@ pub enum DomainShardIssue {
     },
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("validation domain shard contains {} issue(s)", .issues.len())]
 pub struct DomainShardValidationError {
     issues: Vec<DomainShardIssue>,
 }
@@ -358,43 +337,14 @@ impl DomainShardValidationError {
     }
 }
 
-impl fmt::Display for DomainShardValidationError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "validation domain shard contains {} issue(s)",
-            self.issues.len()
-        )
-    }
-}
-
-impl std::error::Error for DomainShardValidationError {}
-
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum DomainShardParseError {
-    Json(serde_json::Error),
-    Validation(DomainShardValidationError),
+    #[error("invalid domain shard JSON: {0}")]
+    Json(#[source] serde_json::Error),
+    #[error("{0}")]
+    Validation(#[source] DomainShardValidationError),
+    #[error("domain shard does not use canonical byte encoding")]
     NonCanonical,
-}
-
-impl fmt::Display for DomainShardParseError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Json(error) => write!(formatter, "invalid domain shard JSON: {error}"),
-            Self::Validation(error) => error.fmt(formatter),
-            Self::NonCanonical => formatter.write_str("domain shard does not use canonical byte encoding"),
-        }
-    }
-}
-
-impl std::error::Error for DomainShardParseError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Json(error) => Some(error),
-            Self::Validation(error) => Some(error),
-            Self::NonCanonical => None,
-        }
-    }
 }
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -416,40 +366,18 @@ pub enum DomainShardMergeIssue {
     },
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum DomainShardMergeError {
+    #[error("domain shard `{shard_id}` is invalid: {source}")]
     InvalidShard {
         shard_id: DomainShardId,
+        #[source]
         source: DomainShardValidationError,
     },
+    #[error("domain shard merge contains {} duplicate identity issue(s)", .0.len())]
     MergeIssues(Vec<DomainShardMergeIssue>),
-    Catalog(CatalogValidationError),
-}
-
-impl fmt::Display for DomainShardMergeError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidShard { shard_id, source } => {
-                write!(formatter, "domain shard `{shard_id}` is invalid: {source}")
-            }
-            Self::MergeIssues(issues) => write!(
-                formatter,
-                "domain shard merge contains {} duplicate identity issue(s)",
-                issues.len()
-            ),
-            Self::Catalog(error) => write!(formatter, "merged domain catalog is invalid: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for DomainShardMergeError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidShard { source, .. } => Some(source),
-            Self::Catalog(error) => Some(error),
-            Self::MergeIssues(_) => None,
-        }
-    }
+    #[error("merged domain catalog is invalid: {0}")]
+    Catalog(#[source] CatalogValidationError),
 }
 
 pub fn merge_domain_shards(

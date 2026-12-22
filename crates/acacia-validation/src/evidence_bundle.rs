@@ -1,5 +1,3 @@
-use std::fmt;
-
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -15,31 +13,14 @@ pub struct EvidenceBundle {
     pub(crate) mappings: Vec<EvidenceMapping>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EvidenceBundleParseError {
-    Json(serde_json::Error),
-    Validation(EvidenceValidationError),
+    #[error("invalid evidence bundle JSON: {0}")]
+    Json(#[source] serde_json::Error),
+    #[error("{0}")]
+    Validation(#[source] EvidenceValidationError),
+    #[error("evidence bundle JSON is not canonically encoded")]
     Noncanonical,
-}
-
-impl fmt::Display for EvidenceBundleParseError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Json(error) => write!(formatter, "invalid evidence bundle JSON: {error}"),
-            Self::Validation(error) => error.fmt(formatter),
-            Self::Noncanonical => formatter.write_str("evidence bundle JSON is not canonically encoded"),
-        }
-    }
-}
-
-impl std::error::Error for EvidenceBundleParseError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Json(error) => Some(error),
-            Self::Validation(error) => Some(error),
-            Self::Noncanonical => None,
-        }
-    }
 }
 
 impl EvidenceBundle {
@@ -85,100 +66,44 @@ pub enum EvidenceMergeMode {
     Release,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EvidenceMergeError {
+    #[error("cannot merge an empty evidence bundle set")]
     Empty,
+    #[error("evidence bundle {index} is invalid")]
     InvalidBundle {
         index: usize,
+        #[source]
         source: EvidenceValidationError,
     },
+    #[error("evidence bundle {index} records commit `{actual}` instead of `{expected}`")]
     MixedCommit {
         expected: GitCommit,
         actual: GitCommit,
         index: usize,
     },
+    #[error("evidence bundle {index} records catalog `{actual}` instead of `{expected}`")]
     MixedCatalog {
         expected: EvidenceDigest,
         actual: EvidenceDigest,
         index: usize,
     },
-    DirtyRelease {
-        index: usize,
-    },
-    DuplicateRun {
-        run_id: EvidenceDigest,
-    },
+    #[error("release evidence bundle {index} records a dirty repository")]
+    DirtyRelease { index: usize },
+    #[error("evidence bundle set replays run `{run_id}`")]
+    DuplicateRun { run_id: EvidenceDigest },
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EvidenceBundleSetParseError {
-    Json(serde_json::Error),
-    Merge(EvidenceMergeError),
+    #[error("invalid evidence bundle set JSON: {0}")]
+    Json(#[source] serde_json::Error),
+    #[error("{0}")]
+    Merge(#[source] EvidenceMergeError),
+    #[error("evidence bundle set summary does not match its bundles")]
     SummaryMismatch,
+    #[error("evidence bundle set JSON is not canonically encoded")]
     Noncanonical,
-}
-
-impl fmt::Display for EvidenceBundleSetParseError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Json(error) => write!(formatter, "invalid evidence bundle set JSON: {error}"),
-            Self::Merge(error) => error.fmt(formatter),
-            Self::SummaryMismatch => formatter.write_str("evidence bundle set summary does not match its bundles"),
-            Self::Noncanonical => formatter.write_str("evidence bundle set JSON is not canonically encoded"),
-        }
-    }
-}
-
-impl std::error::Error for EvidenceBundleSetParseError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Json(error) => Some(error),
-            Self::Merge(error) => Some(error),
-            Self::SummaryMismatch | Self::Noncanonical => None,
-        }
-    }
-}
-
-impl fmt::Display for EvidenceMergeError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Empty => formatter.write_str("cannot merge an empty evidence bundle set"),
-            Self::InvalidBundle { index, .. } => {
-                write!(formatter, "evidence bundle {index} is invalid")
-            }
-            Self::MixedCommit {
-                expected,
-                actual,
-                index,
-            } => write!(
-                formatter,
-                "evidence bundle {index} records commit `{actual}` instead of `{expected}`"
-            ),
-            Self::MixedCatalog {
-                expected,
-                actual,
-                index,
-            } => write!(
-                formatter,
-                "evidence bundle {index} records catalog `{actual}` instead of `{expected}`"
-            ),
-            Self::DirtyRelease { index } => {
-                write!(formatter, "release evidence bundle {index} records a dirty repository")
-            }
-            Self::DuplicateRun { run_id } => {
-                write!(formatter, "evidence bundle set replays run `{run_id}`")
-            }
-        }
-    }
-}
-
-impl std::error::Error for EvidenceMergeError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidBundle { source, .. } => Some(source),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,7 +1,4 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fmt,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
     CatalogCompleteness, CatalogValidationError, EvidenceBundle, EvidenceDigest, EvidenceMapping,
@@ -67,49 +64,17 @@ impl CatalogAssessment {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum AssessmentError {
-    Catalog(CatalogValidationError),
-    Evidence(EvidenceValidationError),
+    #[error("{0}")]
+    Catalog(#[from] CatalogValidationError),
+    #[error("{0}")]
+    Evidence(#[from] EvidenceValidationError),
+    #[error("evidence binds catalog `{actual}` but assessment requires `{expected}`")]
     CatalogDigestMismatch {
         expected: EvidenceDigest,
         actual: EvidenceDigest,
     },
-}
-
-impl fmt::Display for AssessmentError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Catalog(error) => error.fmt(formatter),
-            Self::Evidence(error) => error.fmt(formatter),
-            Self::CatalogDigestMismatch { expected, actual } => write!(
-                formatter,
-                "evidence binds catalog `{actual}` but assessment requires `{expected}`"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for AssessmentError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Catalog(error) => Some(error),
-            Self::Evidence(error) => Some(error),
-            Self::CatalogDigestMismatch { .. } => None,
-        }
-    }
-}
-
-impl From<CatalogValidationError> for AssessmentError {
-    fn from(error: CatalogValidationError) -> Self {
-        Self::Catalog(error)
-    }
-}
-
-impl From<EvidenceValidationError> for AssessmentError {
-    fn from(error: EvidenceValidationError) -> Self {
-        Self::Evidence(error)
-    }
 }
 
 impl ValidationCatalog {

@@ -14,7 +14,8 @@ use crate::{
 #[serde(transparent)]
 pub struct GitCommit(String);
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("Git commit `{value}` is not a canonical 40- or 64-digit lowercase object ID")]
 pub struct GitCommitError {
     value: String,
 }
@@ -43,18 +44,6 @@ impl fmt::Display for GitCommit {
         formatter.write_str(&self.0)
     }
 }
-
-impl fmt::Display for GitCommitError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "Git commit `{}` is not a canonical 40- or 64-digit lowercase object ID",
-            self.value
-        )
-    }
-}
-
-impl std::error::Error for GitCommitError {}
 
 impl<'de> Deserialize<'de> for GitCommit {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -186,31 +175,14 @@ pub struct RunProvenance {
     log_digests: Vec<NamedDigest>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum RunProvenanceParseError {
-    Json(serde_json::Error),
-    Validation(EvidenceValidationError),
+    #[error("invalid run provenance JSON: {0}")]
+    Json(#[source] serde_json::Error),
+    #[error("{0}")]
+    Validation(#[source] EvidenceValidationError),
+    #[error("run provenance JSON is not canonically encoded")]
     Noncanonical,
-}
-
-impl fmt::Display for RunProvenanceParseError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Json(error) => write!(formatter, "invalid run provenance JSON: {error}"),
-            Self::Validation(error) => error.fmt(formatter),
-            Self::Noncanonical => formatter.write_str("run provenance JSON is not canonically encoded"),
-        }
-    }
-}
-
-impl std::error::Error for RunProvenanceParseError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Json(error) => Some(error),
-            Self::Validation(error) => Some(error),
-            Self::Noncanonical => None,
-        }
-    }
 }
 
 impl RunProvenance {

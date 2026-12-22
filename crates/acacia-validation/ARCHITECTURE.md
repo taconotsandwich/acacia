@@ -75,7 +75,7 @@ is a pass or a report-only run, 1 a failed gate, 2 an input error.
 
 ## Dependencies
 
-- `serde`, `serde_json`, `sha2`, `clap`; no workspace crates.
+- `serde`, `serde_json`, `sha2`, `thiserror`, `clap`; no workspace crates.
 - Dependents: `acacia-dev-formal` and `acacia-test-runner` (contract
   coverage).
 
