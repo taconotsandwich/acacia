@@ -1,7 +1,7 @@
 use std::fs;
 
 use acacia_editor_protocol::editor_lock::{EditorLock, HostMode};
-use acacia_editor_protocol::routes::{HostRoute, api, route_spec};
+use acacia_editor_protocol::routes::{Route, api, route_spec};
 use acacia_project::manifest::ProjectManifest;
 use tempfile::TempDir;
 
@@ -33,7 +33,7 @@ impl Fixture {
     fn send(&self, api: &str, arguments: serde_json::Value) -> EditorHostResponse {
         acacia_editor_protocol::ensure_editor_registry_with(|_| {});
         let spec = route_spec(api).unwrap();
-        let Some(HostRoute::Launcher(route)) = spec.binding.host() else {
+        let Route::Launcher(route) = spec.route else {
             panic!("{api} is no Launcher route");
         };
         let EditorHostValue::Object(arguments) = EditorHostValue::from_json(arguments) else {

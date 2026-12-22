@@ -3,13 +3,7 @@ namespace Acacia.Editor.Viewports;
 public static class EditorOverlayRegistry
 {
     public static void Register<TOverlay>(EditorOverlayDescriptor descriptor, Func<TOverlay> factory)
-        where TOverlay : EditorOverlay =>
-        EditorApi.Invoke(
-            Routes.EDITOR_WINDOW_OVERLAY_REGISTRY_REGISTER,
-            EditorApi.Arg("overlayType", typeof(TOverlay)),
-            EditorApi.Arg("descriptor", descriptor),
-            EditorApi.Arg("factory", factory)
-        );
+        where TOverlay : EditorOverlay => EditorApi.NativeHost.Overlays.Register(descriptor, factory);
 
     public static IReadOnlyList<EditorOverlayDescriptor> GetRegisteredOverlays() =>
         EditorApi.Invoke<IReadOnlyList<EditorOverlayDescriptor>>(

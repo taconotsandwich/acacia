@@ -3,11 +3,7 @@ namespace Acacia.Editor.Windows;
 public static class EditorCommands
 {
     public static void Register(CommandDescriptor descriptor, Action<CommandContext> handler) =>
-        EditorApi.Invoke(
-            Routes.EDITOR_WINDOW_COMMANDS_REGISTER,
-            EditorApi.Arg("descriptor", descriptor),
-            EditorApi.Arg("handler", handler)
-        );
+        EditorApi.NativeHost.Declarations.RegisterCommand(descriptor, handler);
 
     public static void Execute(string commandId) =>
         EditorApi.Invoke(Routes.EDITOR_WINDOW_COMMANDS_EXECUTE, EditorApi.Arg("commandId", commandId));
@@ -25,10 +21,10 @@ public static class EditorCommands
         );
 
     public static void RegisterMenuItem(MenuItemDescriptor descriptor) =>
-        EditorApi.Invoke(Routes.EDITOR_WINDOW_COMMANDS_REGISTER_MENU_ITEM, EditorApi.Arg("descriptor", descriptor));
+        EditorApi.NativeHost.Declarations.RegisterMenuItem(descriptor);
 
     public static void RegisterShortcut(ShortcutBinding shortcut) =>
-        EditorApi.Invoke(Routes.EDITOR_WINDOW_COMMANDS_REGISTER_SHORTCUT, EditorApi.Arg("shortcut", shortcut));
+        EditorApi.NativeHost.Declarations.RegisterShortcut(shortcut);
 
     public static IReadOnlyList<MenuItemDescriptor> GetRegisteredMenuItems() =>
         EditorApi.Invoke<IReadOnlyList<MenuItemDescriptor>>(Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS);

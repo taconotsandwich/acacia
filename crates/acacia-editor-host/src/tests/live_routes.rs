@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{
     EditorHostErrorKind,
-    routes::{HostRoute, LauncherRoute, PlayAction, TimelineScrubAction, api},
+    routes::{LauncherRoute, PlayAction, TimelineScrubAction, api},
 };
 
 #[test]
@@ -34,7 +34,7 @@ fn resolve_control_route_json(line: &str) -> Result<ControlRoute, String> {
 }
 
 #[test]
-fn registry_resolves_live_host_override_and_missing_routes() {
+fn registry_resolves_live_host_managed_and_missing_routes() {
     assert!(matches!(
         resolve_control_route_json(
             r#"{"api":"Acacia.Editor.Session.Viewport.RenderFrame","arguments":{"width":320,"height":180}}"#
@@ -82,6 +82,12 @@ fn registry_resolves_live_host_override_and_missing_routes() {
         Ok(ControlRoute::Host(_))
     ));
     assert!(matches!(
+        resolve_control_route_json(
+            r#"{"api":"Acacia.Editor.Window.Windows.Open","arguments":{"windowType":"Game.Inventory"}}"#
+        ),
+        Ok(ControlRoute::Managed)
+    ));
+    assert!(matches!(
         resolve_control_route_json(r#"{"api":"Acacia.Editor.Session.Live.RenderFrame","arguments":{}}"#),
         Ok(ControlRoute::Missing)
     ));
@@ -98,10 +104,7 @@ fn a_start_of_an_editor_resolves_to_its_typed_host_binding() {
     let ControlRoute::Host(spec) = resolve_control_route(&request).unwrap() else {
         panic!("a start must resolve as a host route");
     };
-    assert_eq!(
-        spec.binding,
-        RouteBinding::Host(HostRoute::Launcher(LauncherRoute::LauncherLauncherOpenProject))
-    );
+    assert_eq!(spec.route, Route::Launcher(LauncherRoute::LauncherLauncherOpenProject));
 }
 
 #[test]
@@ -166,6 +169,18 @@ fn registry_validates_live_arguments_before_dispatch() {
         resolve_control_route_json(r#"{"api":"Acacia.Editor.Session.Viewport.RenderFrame","arguments":{"bogus":1}}"#)
             .is_err()
     );
+}
+
+#[test]
+fn registry_validates_the_arguments_of_managed_routes() {
+    for arguments in [
+        r#"{}"#,
+        r#"{"windowType":3}"#,
+        r#"{"windowType":"Game.Inventory","bogus":1}"#,
+    ] {
+        let line = format!(r#"{{"api":"Acacia.Editor.Window.Windows.Open","arguments":{arguments}}}"#);
+        assert!(resolve_control_route_json(&line).is_err(), "{arguments}");
+    }
 }
 
 #[test]

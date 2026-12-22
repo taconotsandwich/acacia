@@ -339,6 +339,34 @@ impl EditorServices {
         result.and(windows)
     }
 
+    /// Run a route in the C# editor code. The windows it opened, closed or
+    /// changed show at the next [`Self::deliver_editor_events`].
+    pub(crate) fn dispatch_managed_route(
+        &self,
+        request: &acacia_editor_protocol::EditorHostRequest,
+    ) -> acacia_editor_protocol::EditorHostResponse {
+        use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
+        if !self.uses_managed_extensions() {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("C# editor code serves '{}', and none is loaded", request.api),
+            );
+        }
+        let depth = self.session.borrow().operation_scope_depth();
+        let response = acacia_editor_protocol::encode_request(request)
+            .map_err(|error| error.to_string())
+            .and_then(|request| {
+                crate::managed_editor::invoke_startup_json("DispatchStartupRoute", &request)
+                    .map_err(|error| error.to_string())
+            });
+        self.session
+            .borrow_mut()
+            .close_operation_scopes(depth, "the editor extension code returned");
+        self.editor_events.invalidate_menu_state();
+        self.window_refresh_due.set(true);
+        response.unwrap_or_else(|error| EditorHostResponse::error(EditorHostErrorKind::HostFailure, error))
+    }
+
     pub fn shutdown_with_host(self: &Rc<Self>) {
         let _host = self.extension_scope();
         self.shutdown();

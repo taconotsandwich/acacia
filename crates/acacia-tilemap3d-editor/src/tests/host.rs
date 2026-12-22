@@ -7,7 +7,7 @@ use acacia_editor::host::package_routes::LiveRouteServices;
 use acacia_editor::session::{EditorJobId, EditorSession};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostValue,
-    routes::{HostRoute, PackageRoute, RouteBinding, route_spec},
+    routes::{PackageRoute, Route, route_spec},
 };
 
 /// Live services whose managed brush answers or fails as told, recording the
@@ -59,7 +59,7 @@ impl LiveRouteServices for Editor {
 }
 
 fn route(api: &str) -> PackageRoute {
-    let RouteBinding::Host(HostRoute::Package(route)) = route_spec(api).unwrap().binding else {
+    let Route::Package(route) = route_spec(api).unwrap().route else {
         panic!("{api} must be a package route");
     };
     route

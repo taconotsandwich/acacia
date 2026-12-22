@@ -75,26 +75,19 @@ internal sealed partial class ManagedEditorDeclarationHost
         {
             response = request.Api switch
             {
-                Routes.EDITOR_WINDOW_COMMANDS_REGISTER => RegisterCommand(request),
                 Routes.EDITOR_WINDOW_COMMANDS_EXECUTE => ExecuteCommand(request),
                 Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS => EditorHostResponse.Success(Commands()),
                 Routes.EDITOR_WINDOW_COMMANDS_SEARCH => EditorHostResponse.Success(
                     SearchCommands(RequiredString(request, "query"))
                 ),
-                Routes.EDITOR_WINDOW_COMMANDS_REGISTER_MENU_ITEM => RegisterMenuItem(request),
                 Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS => EditorHostResponse.Success(MenuItems()),
-                Routes.EDITOR_WINDOW_COMMANDS_REGISTER_SHORTCUT => RegisterShortcut(request),
                 Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS => EditorHostResponse.Success(Shortcuts()),
-                Routes.EDITOR_WINDOW_CREATE_MENU_REGISTER => RegisterCreateEntry(request),
                 Routes.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES => EditorHostResponse.Success(CreateEntries()),
-                Routes.EDITOR_WINDOW_TOOLS_REGISTER => RegisterTool(request),
                 Routes.EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS => EditorHostResponse.Success(Tools()),
-                Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_REGISTER => RegisterAssetAction(request),
                 Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE => ExecuteAssetAction(request),
                 Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS => EditorHostResponse.Success(
                     AssetActions()
                 ),
-                Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER => RegisterPreviewProvider(request),
                 Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS =>
                     EditorHostResponse.Success(PreviewProviders()),
                 _ => null,
@@ -112,37 +105,27 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
 
         return request.Api
-            is Routes.EDITOR_WINDOW_COMMANDS_REGISTER
-                or Routes.EDITOR_WINDOW_COMMANDS_EXECUTE
+            is Routes.EDITOR_WINDOW_COMMANDS_EXECUTE
                 or Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS
                 or Routes.EDITOR_WINDOW_COMMANDS_SEARCH
-                or Routes.EDITOR_WINDOW_COMMANDS_REGISTER_MENU_ITEM
                 or Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS
-                or Routes.EDITOR_WINDOW_COMMANDS_REGISTER_SHORTCUT
                 or Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS
-                or Routes.EDITOR_WINDOW_CREATE_MENU_REGISTER
                 or Routes.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES
-                or Routes.EDITOR_WINDOW_TOOLS_REGISTER
                 or Routes.EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS
-                or Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_REGISTER
                 or Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE
                 or Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
-                or Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER
                 or Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS;
     }
 
-    private EditorHostResponse RegisterCommand(EditorHostRequest request)
+    internal void RegisterCommand(CommandDescriptor descriptor, Action<CommandContext> handler)
     {
-        var descriptor = request.RequiredArgument<CommandDescriptor>("descriptor");
-        var handler = request.RequiredArgument<Delegate>("handler");
+        ArgumentNullException.ThrowIfNull(descriptor);
+        ArgumentNullException.ThrowIfNull(handler);
         ValidateCommand(descriptor);
-        if (_commands.ContainsKey(descriptor.Id))
+        if (!_commands.TryAdd(descriptor.Id, new CommandRegistration(descriptor, handler)))
         {
-            return Duplicate("command", descriptor.Id);
+            throw Duplicate("command", descriptor.Id);
         }
-
-        _commands[descriptor.Id] = new CommandRegistration(descriptor, handler);
-        return EditorHostResponse.Success();
     }
 
     private EditorHostResponse ExecuteCommand(EditorHostRequest request)
@@ -159,7 +142,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        InvokeAction<CommandContext>(registration.Handler, context, $"command '{context.CommandId}'");
+        InvokeAction(registration.Handler, context, $"command '{context.CommandId}'");
         return EditorHostResponse.Success();
     }
 
@@ -189,50 +172,45 @@ internal sealed partial class ManagedEditorDeclarationHost
             .ToArray();
     }
 
-    private EditorHostResponse RegisterMenuItem(EditorHostRequest request)
+    internal void RegisterMenuItem(MenuItemDescriptor descriptor)
     {
-        var descriptor = request.RequiredArgument<MenuItemDescriptor>("descriptor");
+        ArgumentNullException.ThrowIfNull(descriptor);
         ValidateMenuItem(descriptor);
         if (!_commands.ContainsKey(descriptor.CommandId))
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
+            throw new ArgumentException(
                 $"Menu item '{descriptor.Path}' references unregistered command '{descriptor.CommandId}'."
             );
         }
 
-        if (_menuItemsByPath.ContainsKey(descriptor.Path))
+        if (!_menuItemsByPath.TryAdd(descriptor.Path, descriptor))
         {
-            return Duplicate("menu item", descriptor.Path);
+            throw Duplicate("menu item", descriptor.Path);
         }
-
-        _menuItemsByPath[descriptor.Path] = descriptor;
-        return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<MenuItemDescriptor> MenuItems() =>
         _menuItemsByPath.Values.OrderBy(item => item.Order).ThenBy(item => item.Path, StringComparer.Ordinal).ToArray();
 
-    private EditorHostResponse RegisterShortcut(EditorHostRequest request)
+    internal void RegisterShortcut(ShortcutBinding shortcut)
     {
-        var shortcut = request.RequiredArgument<ShortcutBinding>("shortcut");
+        ArgumentNullException.ThrowIfNull(shortcut);
         ValidateShortcut(shortcut);
         if (!_commands.ContainsKey(shortcut.CommandId))
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
+            throw new ArgumentException(
                 $"Shortcut '{shortcut.Shortcut}' references unregistered command '{shortcut.CommandId}'."
             );
         }
 
         if (_shortcutsByCommand.ContainsKey(shortcut.CommandId))
         {
-            return Duplicate("shortcut command", shortcut.CommandId);
+            throw Duplicate("shortcut command", shortcut.CommandId);
         }
 
         if (_shortcutsByChord.ContainsKey((shortcut.Context, shortcut.Shortcut)))
         {
-            return Duplicate(
+            throw Duplicate(
                 "shortcut",
                 shortcut.Context is null ? shortcut.Shortcut : $"{shortcut.Shortcut} in {shortcut.Context}"
             );
@@ -240,23 +218,19 @@ internal sealed partial class ManagedEditorDeclarationHost
 
         _shortcutsByCommand[shortcut.CommandId] = shortcut;
         _shortcutsByChord[(shortcut.Context, shortcut.Shortcut)] = shortcut;
-        return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<ShortcutBinding> Shortcuts() =>
         _shortcutsByCommand.Values.OrderBy(shortcut => shortcut.CommandId, StringComparer.Ordinal).ToArray();
 
-    private EditorHostResponse RegisterCreateEntry(EditorHostRequest request)
+    internal void RegisterCreateEntry(NodeCreationDescriptor descriptor)
     {
-        var descriptor = request.RequiredArgument<NodeCreationDescriptor>("descriptor");
+        ArgumentNullException.ThrowIfNull(descriptor);
         ValidateCreateDescriptor(descriptor);
-        if (_createEntries.ContainsKey(descriptor.Id))
+        if (!_createEntries.TryAdd(descriptor.Id, descriptor))
         {
-            return Duplicate("node creation entry", descriptor.Id);
+            throw Duplicate("node creation entry", descriptor.Id);
         }
-
-        _createEntries[descriptor.Id] = descriptor;
-        return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<NodeCreationDescriptor> CreateEntries() =>
@@ -265,34 +239,28 @@ internal sealed partial class ManagedEditorDeclarationHost
             .ThenBy(entry => entry.MenuPath, StringComparer.Ordinal)
             .ToArray();
 
-    private EditorHostResponse RegisterTool(EditorHostRequest request)
+    internal void RegisterTool(EditorToolDescriptor descriptor)
     {
-        var descriptor = request.RequiredArgument<EditorToolDescriptor>("descriptor");
+        ArgumentNullException.ThrowIfNull(descriptor);
         ValidateToolDescriptor(descriptor);
-        if (_tools.ContainsKey(descriptor.Id))
+        if (!_tools.TryAdd(descriptor.Id, descriptor))
         {
-            return Duplicate("editor tool", descriptor.Id);
+            throw Duplicate("editor tool", descriptor.Id);
         }
-
-        _tools[descriptor.Id] = descriptor;
-        return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<EditorToolDescriptor> Tools() =>
         _tools.Values.OrderBy(tool => tool.Order).ThenBy(tool => tool.Id, StringComparer.Ordinal).ToArray();
 
-    private EditorHostResponse RegisterAssetAction(EditorHostRequest request)
+    internal void RegisterAssetAction(AssetActionDescriptor descriptor, Action<AssetActionContext> handler)
     {
-        var descriptor = request.RequiredArgument<AssetActionDescriptor>("descriptor");
-        var handler = request.RequiredArgument<Delegate>("handler");
+        ArgumentNullException.ThrowIfNull(descriptor);
+        ArgumentNullException.ThrowIfNull(handler);
         ValidateAssetActionDescriptor(descriptor);
-        if (_assetActions.ContainsKey(descriptor.Id))
+        if (!_assetActions.TryAdd(descriptor.Id, new AssetActionRegistration(descriptor, handler)))
         {
-            return Duplicate("asset action", descriptor.Id);
+            throw Duplicate("asset action", descriptor.Id);
         }
-
-        _assetActions[descriptor.Id] = new AssetActionRegistration(descriptor, handler);
-        return EditorHostResponse.Success();
     }
 
     private EditorHostResponse ExecuteAssetAction(EditorHostRequest request)
@@ -306,7 +274,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        InvokeAction<AssetActionContext>(registration.Handler, context, $"asset action '{context.ActionId}'");
+        InvokeAction(registration.Handler, context, $"asset action '{context.ActionId}'");
         return EditorHostResponse.Success();
     }
 
@@ -317,28 +285,17 @@ internal sealed partial class ManagedEditorDeclarationHost
             .ThenBy(action => action.MenuPath, StringComparer.Ordinal)
             .ToArray();
 
-    private EditorHostResponse RegisterPreviewProvider(EditorHostRequest request)
+    internal void RegisterPreviewProvider(Func<AssetPreviewProvider> factory)
     {
-        var providerType = request.RequiredArgument<Type>("providerType");
-        var factory = request.RequiredArgument<Delegate>("factory");
-        if (!typeof(AssetPreviewProvider).IsAssignableFrom(providerType))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
-                $"Preview provider type '{providerType.FullName}' does not inherit AssetPreviewProvider."
-            );
-        }
-
-        var provider = CreateProvider(factory);
+        ArgumentNullException.ThrowIfNull(factory);
+        var provider = factory()
+            ?? throw new InvalidOperationException("Asset preview provider factory returned null.");
         var descriptor = provider.Descriptor;
         ValidatePreviewProviderDescriptor(descriptor);
-        if (_previewProviders.ContainsKey(descriptor.Id))
+        if (!_previewProviders.TryAdd(descriptor.Id, new AssetPreviewProviderRegistration(descriptor, provider)))
         {
-            return Duplicate("asset preview provider", descriptor.Id);
+            throw Duplicate("asset preview provider", descriptor.Id);
         }
-
-        _previewProviders[descriptor.Id] = new AssetPreviewProviderRegistration(providerType, descriptor, provider);
-        return EditorHostResponse.Success();
     }
 
     internal AssetPreviewProvider? PreviewProvider(string id) =>
@@ -566,42 +523,29 @@ internal sealed partial class ManagedEditorDeclarationHost
     private static bool Contains(string haystack, string needle) =>
         haystack.Contains(needle, StringComparison.OrdinalIgnoreCase);
 
-    private static AssetPreviewProvider CreateProvider(Delegate factory)
-    {
-        var value = factory.Method.Invoke(factory.Target, Array.Empty<object>());
-        return value as AssetPreviewProvider
-            ?? throw new InvalidOperationException(
-                $"Asset preview provider factory returned {value?.GetType().FullName ?? "null"}."
-            );
-    }
-
-    private static void InvokeAction<T>(Delegate action, T value, string label)
+    private static void InvokeAction<T>(Action<T> action, T value, string label)
     {
         try
         {
-            action.DynamicInvoke(value);
+            action(value);
         }
-        catch (Exception ex) when (ex is System.Reflection.TargetInvocationException)
+        catch (Exception ex)
         {
-            throw new InvalidOperationException($"{label} failed: {ex.InnerException?.Message ?? ex.Message}");
+            throw new InvalidOperationException($"{label} failed: {ex.Message}");
         }
     }
 
     private static string RequiredString(EditorHostRequest request, string name) =>
         request.RequiredArgument<string>(name);
 
-    private static EditorHostResponse Duplicate(string kind, string id) =>
-        EditorHostResponse.Failure(
-            EditorHostErrorKind.InvalidArguments,
-            $"A {kind} is already registered with id '{id}'."
-        );
+    private static ArgumentException Duplicate(string kind, string id) =>
+        new($"A {kind} is already registered with id '{id}'.");
 
-    private sealed record CommandRegistration(CommandDescriptor Descriptor, Delegate Handler);
+    private sealed record CommandRegistration(CommandDescriptor Descriptor, Action<CommandContext> Handler);
 
-    private sealed record AssetActionRegistration(AssetActionDescriptor Descriptor, Delegate Handler);
+    private sealed record AssetActionRegistration(AssetActionDescriptor Descriptor, Action<AssetActionContext> Handler);
 
     private sealed record AssetPreviewProviderRegistration(
-        Type ProviderType,
         AssetPreviewProviderDescriptor Descriptor,
         AssetPreviewProvider Provider
     );

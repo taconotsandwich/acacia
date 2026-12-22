@@ -529,9 +529,9 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void PublicStaticEditorFacade_IsBridgeCallable()
     {
-        var bridge = new RecordingBridge();
+        var transport = new RecordingTransport();
 
-        using (EditorApi.InstallBridge(bridge))
+        using (EditorApi.InstallNativeHost(transport))
         {
             foreach (var member in StaticEditorFacadeMembers())
             {
@@ -544,7 +544,38 @@ public sealed partial class EditorApiSurfaceTests
             }
         }
 
-        Assert.NotEmpty(bridge.Calls);
+        Assert.NotEmpty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void Registrations_ReachTheSessionsHostOnly()
+    {
+        var command = new CommandDescriptor("acacia.tests.direct", "Direct", "Tests", "");
+        void Register() => EditorCommands.Register(command, _ => { });
+        void Subscribe() => EditorEvents.SelectionChanged += _ => { };
+
+        var bridge = new RecordingBridge();
+        using (EditorApi.InstallBridge(bridge))
+        {
+            Assert.Throws<EditorBridgeUnavailableException>(Register);
+            Assert.Throws<EditorBridgeUnavailableException>(Subscribe);
+        }
+        Assert.Empty(bridge.Calls);
+
+        var transport = new RecordingTransport();
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            Exception? elsewhere = null;
+            var thread = new Thread(() => elsewhere = Record.Exception(Register));
+            thread.Start();
+            thread.Join();
+            Assert.IsType<EditorBridgeUnavailableException>(elsewhere);
+
+            Register();
+            Subscribe();
+            Assert.Equal(command, Assert.Single(EditorCommands.GetRegisteredCommands()));
+        }
+        Assert.Empty(transport.RequestJsons);
     }
 
     private static IEnumerable<StaticFacadeMember> StaticEditorFacadeMembers()

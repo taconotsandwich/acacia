@@ -6,12 +6,7 @@ public static class EditorWindowRegistry
         where TWindow : EditorWindow => Register(typeof(TWindow), descriptor, factory);
 
     internal static void Register(Type windowType, EditorWindowDescriptor descriptor, Func<EditorWindow> factory) =>
-        EditorApi.Invoke(
-            Routes.EDITOR_WINDOW_WINDOW_REGISTRY_REGISTER,
-            EditorApi.Arg("windowType", windowType),
-            EditorApi.Arg("descriptor", descriptor),
-            EditorApi.Arg("factory", factory)
-        );
+        EditorApi.NativeHost.Windows.Register(windowType, descriptor, factory);
 
     public static IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
         EditorApi.Invoke<IReadOnlyList<EditorWindowDescriptor>>(

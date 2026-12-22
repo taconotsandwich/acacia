@@ -1,4 +1,4 @@
-use acacia_editor_protocol::routes::{RouteBinding, RouteScope, route_specs};
+use acacia_editor_protocol::routes::{Route, RouteScope, route_specs};
 
 use super::*;
 use crate::tests::read_back;
@@ -38,7 +38,7 @@ fn the_table_serves_each_command_line_route_and_only_project_routes() {
         );
     }
     let left_out = if cfg!(feature = "run") { "" } else { api::PROJECT_RUN };
-    for spec in route_specs().filter(|spec| spec.binding == RouteBinding::Cli && spec.api != left_out) {
+    for spec in route_specs().filter(|spec| matches!(spec.route, Route::Project(_)) && spec.api != left_out) {
         assert!(
             ROUTES.iter().any(|route| route.api == spec.api),
             "nothing serves {}",

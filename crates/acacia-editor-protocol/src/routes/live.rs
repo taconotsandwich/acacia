@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::EditorHostValue;
 
-use super::{LiveRoute, RouteArgumentError, RouteSpec, validate_argument_shape};
+use super::{LiveRoute, Route, RouteArgumentError, RouteSpec, validate_argument_shape};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlayAction {
@@ -51,10 +51,9 @@ pub fn validate_live_arguments(
     arguments: &BTreeMap<String, EditorHostValue>,
 ) -> Result<LiveArguments, RouteArgumentError> {
     validate_argument_shape(spec, arguments)?;
-    let route = spec
-        .binding
-        .live()
-        .ok_or(RouteArgumentError::NoLiveBinding { api: spec.api })?;
+    let Route::Live(route) = spec.route else {
+        return Err(RouteArgumentError::NotLive { api: spec.api });
+    };
     match route {
         LiveRoute::BuildPlayer => {
             crate::build::PlayerBuildCall::parse(spec.api, arguments).map(LiveArguments::BuildPlayer)

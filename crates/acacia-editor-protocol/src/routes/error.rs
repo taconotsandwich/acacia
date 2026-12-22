@@ -21,7 +21,7 @@ pub enum RouteArgumentError {
         api: &'static str,
         argument: &'static str,
     },
-    NoLiveBinding {
+    NotLive {
         api: &'static str,
     },
     MissingActiveToolViewportId,
@@ -78,7 +78,7 @@ impl fmt::Display for RouteArgumentError {
             Self::CommandLineArgument { api, argument } => {
                 write!(f, "Route '{api}' takes argument '{argument}' only on the command line.")
             }
-            Self::NoLiveBinding { api } => write!(f, "Route '{api}' has no live binding."),
+            Self::NotLive { api } => write!(f, "The editor services do not serve route '{api}'."),
             Self::MissingActiveToolViewportId => write!(f, "ActiveTool requires a non-empty viewport 'id'."),
             Self::InvalidActiveToolValue => write!(f, "ActiveTool 'value' must be a non-empty tool id."),
             Self::InvalidBuildSelection => f.write_str(

@@ -1,5 +1,5 @@
 use acacia_editor_protocol::routes::{
-    HostRoute, RouteKind, RouteSpec, closest_routes_hint, route_spec, validate_argument_shape,
+    Route, RouteKind, RouteSpec, closest_routes_hint, route_spec, validate_argument_shape,
 };
 
 use crate::session::EditorSession;
@@ -8,6 +8,15 @@ use super::{EditorHost, routes};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
 impl EditorHost {
+    /// Whether this host runs the route on a session. The rest are served by
+    /// the editor services, C# editor code, the socket or the command line.
+    pub const fn serves(spec: &RouteSpec) -> bool {
+        !matches!(
+            spec.route,
+            Route::Live(_) | Route::ManagedEditor(_) | Route::Agentic(_) | Route::Project(_)
+        )
+    }
+
     pub fn dispatch(&self, session: &mut EditorSession, request: EditorHostRequest) -> EditorHostResponse {
         let Some(spec) = route_spec(&request.api) else {
             return Self::missing_route(&request.api);
@@ -63,13 +72,13 @@ impl EditorHost {
 
     /// Validate a registry-backed host request before a composition root
     /// intercepts its execution to apply visible process or presentation
-    /// effects. Every host surface therefore enforces the same API identity,
-    /// argument shape, and host-binding checks.
+    /// effects. Every host surface therefore checks the API identity, the
+    /// argument shape and that the host serves the route in the same way.
     pub fn validate_request_spec(
         &self,
         spec: &RouteSpec,
         request: &EditorHostRequest,
-    ) -> Result<HostRoute, EditorHostResponse> {
+    ) -> Result<Route, EditorHostResponse> {
         if request.api != spec.api {
             return Err(EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
@@ -85,10 +94,10 @@ impl EditorHost {
                 error.to_string(),
             ));
         }
-        let Some(route) = spec.binding.host() else {
+        if !Self::serves(spec) {
             return Err(Self::missing_route(&request.api));
-        };
-        Ok(route)
+        }
+        Ok(spec.route)
     }
 
     pub(crate) fn dispatch_json_response(&self, session: &mut EditorSession, request_json: &str) -> EditorHostResponse {

@@ -2,8 +2,8 @@
 
 The editor core: the authoring session that owns an open project, its
 worlds, assets, selection, undo history, jobs, previews and play state;
-the host that serves every Rust-bound route against that session; and
-the panel snapshot every editor surface reads.
+the host that serves the routes that need only that session; and the
+panel snapshot every editor surface reads.
 
 Package: `acacia-editor`. Zone: tooling.
 
@@ -19,8 +19,8 @@ Package: `acacia-editor`. Zone: tooling.
   import worker, or `None` for the installed one, and keeps it for every
   import service (including package refreshes and replacements).
 - Serves routes: `EditorHost` validates each `EditorHostRequest` against
-  its `RouteSpec`, dispatches it to the session and publishes the result
-  (direct `Acacia.Project.Build` runs; pipeline requests fail on bare sessions).
+  its `RouteSpec`, dispatches it to the session and publishes the result.
+  A bare session has no route for builds and script reloads.
 - Publishes the session as an `EditorPanelSnapshot` through a `SnapshotHandle`
   other threads read; the Tasks panel shows its `run_jobs` (`RunJobSnapshot`).
 - Records undoable commands with an `EditorTransactionId` and journals
@@ -38,7 +38,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, domain errors (`SessionPlayError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes` (`ManagedToolQueryError`), `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle`, `ToolActivationError` |
-| `project` | Project files: asset documents, lifecycle, registry, import settings, builds (a player build reads the CLI's `--json` `BuildReport`, and `clean_project_player` runs `acacia clean`), scripts, settings tables, the edit journal |
+| `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`clean_project_player` runs `acacia clean`), scripts, settings tables, the edit journal |
 | `presentation`, `panels`, `viewport` | View state (`BuildTargetError`, `GameViewError`), panel descriptors and availability, viewport surface types |
 | `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
 | `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |
@@ -67,8 +67,8 @@ Package: `acacia-editor`. Zone: tooling.
 1. A query route is answered from the published snapshot and never reaches the
    session's route table; every other route runs against the session and then
    publishes, so a query after a command sees its effect.
-2. Every host surface validates the api, argument shape and host binding
-   through `validate_request_spec` before running a route.
+2. Before any host surface runs a route, `validate_request_spec` checks
+   its api, its argument shape and that `EditorHost::serves` it.
 3. Readers take the snapshot by `Arc`, never a deep clone, and every
    publish raises the version, even one equal to the last.
 4. A fresh `EditorTransactionId` is generated per undoable command;

@@ -11,9 +11,9 @@ Package: none. Zone: runtime.
 
 - Defines `EditorHostRequest`, `EditorHostResponse`, `EditorHostValue`
   and `EditorHostError` with their JSON encode and decode functions.
-- Declares every Rust-served route once as a `RouteSpec`: constant, api
-  name, kind, scope, requirements, arguments, result, refresh targets
-  and surface. Lists the managed (C#) route and built-in tool names.
+- Declares every route once as a `RouteSpec`: constant, api name, kind,
+  scope, requirements, arguments, result, refresh targets and `Route`.
+  Lists the built-in tool names, which carry no spec.
 - Merges package route groups from the process-wide `EditorRegistry`
   into `ROUTE_GROUPS` in a fixed order.
 - Defines the three agentic tools and their arguments, limits and the
@@ -40,8 +40,8 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | crate root | Envelope types, `JoinedFailuresError`, `join_failures`, `EditorRegistry`, `LinkedPackageEditor`, `install_editor_registry`, `ensure_editor_registry_with`, `editor_registry` |
-| `routes` | `RouteSpec`, `RouteKind`, `RouteScope`, `RouteSurface`, `RouteBinding`, `RouteRequirement`, `RefreshTarget`, `RouteArgumentError`, `route_specs`, `route_spec`, `route_ids`, `registry_fingerprint`, argument validation |
-| `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed.rs` lists managed route ids; `ROUTE_GROUPS` |
+| `routes` | `RouteSpec`, `RouteKind`, `RouteScope`, `Route`, `RouteRequirement`, `RefreshTarget`, `RouteArgumentError`, `route_specs`, `route_spec`, `route_ids`, `registry_fingerprint`, argument validation |
+| `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed_editor.rs` holds the routes C# editor code serves; `ROUTE_GROUPS` |
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
 | `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `SessionRegistration`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
 | `jobs` | `Job`, `JobId`, `JobStatus`, `JobStore`: a session's job records and result artifacts under `.acacia/editor/jobs/<session>/`; `new_session_id`, `duration_ms`; `jobs::output` cuts a message or a result to its byte limit and spills the whole result to an artifact |
@@ -58,13 +58,13 @@ Package: none. Zone: runtime.
   agentic tool with input and output schemas.
 - `RouteScope`: what a route acts on: a project folder (`Project`), the
   launcher (`Launcher`), one open project's session (`Session`) or a
-  headed editor's windows (`Window`). `list` gives it for each tool.
-- `RouteBinding`: which surface serves a route: the host session
-  (`HostRoute`), the live windowed editor (`LiveRoute`), both (`Override`),
-  the `acacia` command line in its own process (`Cli`, which no editor
-  lists or runs), or the socket transport surface (`AgenticRoute`, queried
-  through `agentic_route_specs` and `agentic_route_spec`, with wire verbs
-  `list`, `run`, `observe`, `agentic.session` and `agentic.stop`).
+  headed editor's windows (`Window`). An editor serves a route only when
+  it serves the route's scope, and `list` gives the scope of each tool.
+- `Route`: which route a spec declares, for the code that serves it to
+  match. It does not name a server: each host lists and runs the routes it
+  has a handler for. No editor has one for a `ProjectRoute`, which the
+  `acacia` command line serves, and `agentic_route_specs` lists the verbs of
+  the socket transport (`AgenticRoute`).
 - `EditorRegistry`: a type-keyed set of lists, installed once per process,
   through which package editor crates contribute `PackageRouteGroup`
   entries and other extensions.

@@ -2,8 +2,10 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Acacia.Editor.Authoring;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Windows;
+using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -135,6 +137,191 @@ public sealed class EditorPluginLiveHostTests
             next?.Dispose();
             first.Dispose();
         }
+    }
+
+    private sealed class RoutedWindow : EditorWindow
+    {
+        public const string Id = "tests.routed";
+    }
+
+    private static JsonElement Route(
+        EditorPluginBootstrap.EditorPluginStartupSession session,
+        string api,
+        object? arguments = null
+    ) =>
+        JsonSerializer.SerializeToElement(
+            session.DispatchRoute(JsonSerializer.Serialize(new { api, arguments = arguments ?? new { } })),
+            EditorPluginBootstrap.JsonOptions
+        );
+
+    private static JsonElement RouteValue(
+        EditorPluginBootstrap.EditorPluginStartupSession session,
+        string api,
+        object? arguments = null
+    )
+    {
+        var response = Route(session, api, arguments);
+        Assert.True(response.GetProperty("error").ValueKind == JsonValueKind.Null, response.ToString());
+        return response.GetProperty("value");
+    }
+
+    private static string RouteError(
+        EditorPluginBootstrap.EditorPluginStartupSession session,
+        string api,
+        object? arguments = null
+    )
+    {
+        var response = Route(session, api, arguments);
+        Assert.True(response.GetProperty("error").ValueKind == JsonValueKind.Object, response.ToString());
+        return response.GetProperty("error").GetProperty("kind").GetString()!;
+    }
+
+    [Fact]
+    public void A_dispatched_route_names_open_windows_by_id_and_window_types_by_full_name()
+    {
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
+        session.Invoke(() =>
+            EditorWindowRegistry.Register(
+                new EditorWindowDescriptor(RoutedWindow.Id, "Routed", "Tests", DockArea.Right),
+                () => new RoutedWindow()
+            )
+        );
+        var windowType = typeof(RoutedWindow).FullName;
+
+        var registered = RouteValue(session, Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS)
+            .EnumerateArray()
+            .Single(window => window.GetProperty("id").GetString() == RoutedWindow.Id);
+        Assert.Equal("Routed", registered.GetProperty("title").GetString());
+        Assert.Equal("Right", registered.GetProperty("defaultDockArea").GetString());
+        Assert.Equal(
+            JsonValueKind.Null,
+            RouteValue(session, Routes.EDITOR_WINDOW_WINDOWS_TRY_FIND, new { windowType }).ValueKind
+        );
+
+        Assert.Equal(
+            RoutedWindow.Id,
+            RouteValue(session, Routes.EDITOR_WINDOW_WINDOWS_OPEN, new { windowType }).GetString()
+        );
+        Assert.Equal(
+            RoutedWindow.Id,
+            RouteValue(session, Routes.EDITOR_WINDOW_WINDOWS_TRY_FIND, new { windowType }).GetString()
+        );
+        Assert.Equal(
+            [RoutedWindow.Id],
+            RouteValue(session, Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS)
+                .EnumerateArray()
+                .Select(id => id.GetString()!)
+        );
+        RouteValue(session, Routes.EDITOR_WINDOW_WINDOWS_REPAINT, new { window = RoutedWindow.Id });
+        Assert.Equal(1UL, session.Windows.GetOpenWindowContents()[RoutedWindow.Id].Repaints);
+
+        RouteValue(session, Routes.EDITOR_WINDOW_WINDOWS_CLOSE, new { window = RoutedWindow.Id });
+        Assert.Null(session.Windows.OpenWindow(RoutedWindow.Id));
+        Assert.Equal(
+            "InvalidArguments",
+            RouteError(session, Routes.EDITOR_WINDOW_WINDOWS_CLOSE, new { window = RoutedWindow.Id })
+        );
+        Assert.Equal(
+            "InvalidArguments",
+            RouteError(session, Routes.EDITOR_WINDOW_WINDOWS_OPEN, new { windowType = "Tests.Unregistered" })
+        );
+    }
+
+    [Fact]
+    public void A_dispatched_route_runs_commands_and_asset_actions_with_their_context()
+    {
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
+        CommandContext? command = null;
+        AssetActionContext? action = null;
+        session.Invoke(() =>
+        {
+            EditorCommands.Register(new CommandDescriptor("tests.command", "Command", "Tests", ""), context =>
+                command = context
+            );
+            EditorCommands.Register(new CommandDescriptor("tests.throws", "Throws", "Tests", ""), _ =>
+                throw new ArgumentException("the handler refused")
+            );
+            AssetActionRegistry.Register(
+                new AssetActionDescriptor("tests.action", "Tests/Action", "Action", [".txt"], "document", 0),
+                context => action = context
+            );
+        });
+
+        RouteValue(session, Routes.EDITOR_WINDOW_COMMANDS_EXECUTE, new { commandId = "tests.command" });
+        Assert.Equal("tests.command", command!.CommandId);
+        Assert.Empty(command.Arguments);
+        RouteValue(
+            session,
+            Routes.EDITOR_WINDOW_COMMANDS_EXECUTE,
+            new
+            {
+                commandId = (string?)null,
+                context = new { commandId = "tests.command", arguments = new { mode = "fast" } },
+            }
+        );
+        Assert.Equal("fast", command.Arguments["mode"]);
+
+        const string asset = "0b1f1c1e-6a55-4a67-9f0e-0a2d5e6f7a8b";
+        RouteValue(
+            session,
+            Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE,
+            new
+            {
+                context = new
+                {
+                    actionId = "tests.action",
+                    asset,
+                    path = "assets/notes.txt",
+                    arguments = new { mode = "slow" },
+                },
+            }
+        );
+        Assert.Equal("tests.action", action!.ActionId);
+        Assert.Equal(AssetId.Parse(asset), action.Asset);
+        Assert.Equal("assets/notes.txt", action.Path);
+        Assert.Equal("slow", action.Arguments["mode"]);
+
+        Assert.Equal(
+            "HostFailure",
+            RouteError(session, Routes.EDITOR_WINDOW_COMMANDS_EXECUTE, new { commandId = "tests.throws" })
+        );
+        Assert.Equal(
+            "MissingRoute",
+            RouteError(session, Routes.EDITOR_WINDOW_COMMANDS_EXECUTE, new { commandId = "tests.unknown" })
+        );
+        foreach (
+            var arguments in new object[]
+            {
+                new { },
+                new { context = new { arguments = new { mode = "fast" } } },
+                new { context = new { commandId = "tests.command", arguments = new { mode = 1 } } },
+                new { context = new { commandId = "tests.command", arguments = "fast" } },
+            }
+        )
+            Assert.Equal("InvalidArguments", RouteError(session, Routes.EDITOR_WINDOW_COMMANDS_EXECUTE, arguments));
+        Assert.Equal(
+            "InvalidArguments",
+            RouteError(
+                session,
+                Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE,
+                new
+                {
+                    context = new
+                    {
+                        actionId = "tests.action",
+                        asset = "notes",
+                        path = "assets/notes.txt",
+                    },
+                }
+            )
+        );
+    }
+
+    [Fact]
+    public void A_dispatched_route_the_native_editor_serves_is_refused_without_calling_it()
+    {
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
+        Assert.Equal("MissingRoute", RouteError(session, Routes.EDITOR_SESSION_CONSOLE_CLEAR));
     }
 
     private static void SetField(object target, string name, object value) =>

@@ -1,11 +1,10 @@
 route_group! {
-    pub enum DiagnosticsRoute;
+    pub enum DiagnosticsRoute in Diagnostics;
     pub static ROUTES;
     EDITOR_SESSION_CONSOLE_GET_ENTRIES => DiagnosticsEditorConsoleGetEntries {
         api: "Acacia.Editor.Session.Console.GetEntries",
         kind: Query,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleGetEntries)),
         description: "Read editor console entries.",
         arguments: [
             ("filter", "object { minimumLevel?: string, search?: string, category?: string, includeCollapsed?: bool }", false, "Console entry filter."),
@@ -20,7 +19,6 @@ route_group! {
         api: "Acacia.Editor.Session.Console.Clear",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleClear)),
         description: "Clear editor console entries.",
         arguments: [
         ],
@@ -33,7 +31,6 @@ route_group! {
         api: "Acacia.Editor.Session.Console.SetErrorPauseEnabled",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleSetErrorPauseEnabled)),
         description: "Set whether PlayMode pauses when the runtime logs an error.",
         arguments: [
             ("enabled", "bool", true, "Error-pause enabled state."),
@@ -47,7 +44,6 @@ route_group! {
         api: "Acacia.Editor.Session.Console.SetCollapseEnabled",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleSetCollapseEnabled)),
         description: "Set whether console duplicate collapse is enabled.",
         arguments: [
             ("enabled", "bool", true, "Collapse enabled state."),
@@ -61,7 +57,6 @@ route_group! {
         api: "Acacia.Editor.Session.Console.SetClearOnPlay",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleSetClearOnPlay)),
         description: "Set whether the console clears when entering play mode.",
         arguments: [
             ("enabled", "bool", true, "Clear-on-play state."),
@@ -75,7 +70,6 @@ route_group! {
         api: "Acacia.Editor.Session.Console.Execute",
         kind: CommandValue,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleExecute)),
         description: "Execute an editor console command line.",
         arguments: [
             ("commandLine", "string", true, "Console command line."),
@@ -89,7 +83,6 @@ route_group! {
         api: "Acacia.Editor.Session.Console.GetCommands",
         kind: Query,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleGetCommands)),
         description: "List available editor console commands.",
         arguments: [
         ],
@@ -102,9 +95,6 @@ route_group! {
         api: "Acacia.Editor.Session.Profiler.Target",
         kind: CommandValue,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(
-            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerTarget),
-        ),
         description: "Read or set the active profiler inspection target.",
         arguments: [
             (
@@ -123,9 +113,6 @@ route_group! {
         api: "Acacia.Editor.Session.Profiler.Config",
         kind: CommandValue,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(
-            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerConfig),
-        ),
         description: "Read or update the active profiler target configuration.",
         arguments: [
             (
@@ -148,9 +135,6 @@ route_group! {
         api: "Acacia.Editor.Session.Profiler.GetSnapshot",
         kind: CommandValue,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(
-            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerGetSnapshot),
-        ),
         description: "Capture frame summaries and selected frame detail from the active profiler target.",
         arguments: [
             ("frameId", "u64", false, "Frame number to detail; omitted selects the latest frame."),
@@ -175,9 +159,6 @@ route_group! {
         api: "Acacia.Editor.Session.Profiler.GetFrame",
         kind: CommandValue,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(
-            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerGetFrame),
-        ),
         description: "Read detailed telemetry for one captured frame on the active profiler target.",
         arguments: [
             ("frameId", "u64", true, "Frame number to read."),
@@ -200,9 +181,6 @@ route_group! {
         api: "Acacia.Editor.Session.Profiler.GetFrames",
         kind: CommandValue,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(
-            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerGetFrames),
-        ),
         description: "Read detailed telemetry for an inclusive frame range on the active profiler target.",
         arguments: [
             ("range", "object { startFrame: u64, endFrame: u64 }", true, "Inclusive frame range."),
@@ -225,9 +203,6 @@ route_group! {
         api: "Acacia.Editor.Session.Profiler.Clear",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(
-            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerClear),
-        ),
         description: "Clear captured frames on the active profiler target.",
         arguments: [],
         result: "command result",
@@ -239,9 +214,6 @@ route_group! {
         api: "Acacia.Editor.Session.Profiler.Pause",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(
-            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerPause),
-        ),
         description: "Pause profiler sample recording on the active profiler target.",
         arguments: [],
         result: "command result",
@@ -253,9 +225,6 @@ route_group! {
         api: "Acacia.Editor.Session.Profiler.Resume",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(
-            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerResume),
-        ),
         description: "Resume profiler sample recording on the active profiler target.",
         arguments: [],
         result: "command result",
@@ -267,9 +236,6 @@ route_group! {
         api: "Acacia.Editor.Session.Profiler.ExportChromeTrace",
         kind: CommandValue,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(
-            crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerExportChromeTrace),
-        ),
         description: "Export captured frames from the active profiler target as Chrome trace JSON.",
         arguments: [
             (

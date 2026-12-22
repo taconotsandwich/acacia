@@ -58,17 +58,7 @@ public sealed class ManagedAssetPostprocessorsTests
         var events = new ManagedEditorEventHost();
         AssetChanges? heard = null;
         Action<AssetChanges> handler = changes => heard = changes;
-        Assert.True(
-            events.TryDispatch(
-                new EditorHostRequest(
-                    Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE,
-                    new Dictionary<string, object?> { ["kind"] = EditorEventKind.AssetsChanged, ["handler"] = handler },
-                    ExpectedResultType: null
-                ),
-                out var response
-            )
-        );
-        Assert.Null(response.Error);
+        events.Subscribe(EditorEventKind.AssetsChanged, handler);
 
         events.Raise($$"""{"kind":"assetsChanged","changes":{{ChangesJson}}}""");
 

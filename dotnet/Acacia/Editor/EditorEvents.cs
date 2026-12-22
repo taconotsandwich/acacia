@@ -83,15 +83,12 @@ public static class EditorEvents
         remove => Unsubscribe(EditorEventKind.ProfilerFrameReceived, value);
     }
 
+    // A null handler subscribes and unsubscribes nothing, as on any C# event.
     private static void Subscribe(EditorEventKind kind, Delegate? handler)
     {
         if (handler is not null)
         {
-            EditorApi.Invoke(
-                Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE,
-                EditorApi.Arg("kind", kind),
-                EditorApi.Arg("handler", handler)
-            );
+            Host.Subscribe(kind, handler);
         }
     }
 
@@ -99,11 +96,16 @@ public static class EditorEvents
     {
         if (handler is not null)
         {
-            EditorApi.Invoke(
-                Routes.EDITOR_WINDOW_EVENTS_UNSUBSCRIBE,
-                EditorApi.Arg("kind", kind),
-                EditorApi.Arg("handler", handler)
-            );
+            Host.Unsubscribe(kind, handler);
         }
     }
+
+    private static ManagedEditorEventHost Host =>
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || (ACACIA_ENGINE_PACKAGE_ACACIA_UI && ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING)
+        EditorApi.NativeHost.Events;
+#else
+        throw new EditorBridgeUnavailableException(
+            "The selected managed packages do not include the editor authoring transport."
+        );
+#endif
 }

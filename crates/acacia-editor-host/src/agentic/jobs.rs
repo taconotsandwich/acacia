@@ -301,7 +301,8 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
                 .iter()
                 .find(|tool| tool.descriptor.name == call.operation)
                 .ok_or_else(|| {
-                    AgenticError::new("missing_tool", format!("No operation '{}' is loaded", call.operation))
+                    let message = format!("No operation '{}' is loaded", call.operation);
+                    missing_tool(services, &call.operation, message)
                 })?;
             if read_only && tool.descriptor.kind != AgenticToolKind::Query {
                 return Err(read_only_refusal(&call.operation));

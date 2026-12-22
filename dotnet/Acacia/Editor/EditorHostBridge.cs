@@ -8,6 +8,21 @@ internal sealed class EditorHostBridge : IEditorBridge
 
     internal void Retire() => _retired = true;
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || (ACACIA_ENGINE_PACKAGE_ACACIA_UI && ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING)
+    /// <summary>
+    /// The managers that keep what the session's editor code registered. A registration hands them a delegate, which
+    /// no route carries, so it calls them directly, on the thread the routes are held to.
+    /// </summary>
+    internal NativeEditorHost NativeHost
+    {
+        get
+        {
+            VerifyAccess();
+            return _host as NativeEditorHost ?? throw new EditorBridgeUnavailableException();
+        }
+    }
+#endif
+
     private void VerifyAccess()
     {
         if (_retired || Environment.CurrentManagedThreadId != _ownerThread)

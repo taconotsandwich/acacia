@@ -9,6 +9,7 @@
 //! this module is on a production path; it is compiled for this crate's own
 //! tests and behind `route-samples` for the CLI's.
 
+use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::routes::{ROUTE_GROUPS, RouteSpec};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
@@ -17,7 +18,7 @@ pub fn host_bound_specs() -> impl Iterator<Item = &'static RouteSpec> {
     ROUTE_GROUPS
         .iter()
         .flat_map(|group| group.iter())
-        .filter(|spec| spec.binding.host().is_some())
+        .filter(|spec| EditorHost::serves(spec))
 }
 
 /// A request that satisfies `validate_argument_shape` for `spec`: every required

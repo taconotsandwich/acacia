@@ -205,27 +205,6 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void EditorHostBridge_CoversPublicStaticEditorFacade()
-    {
-        var host = new RecordingHost();
-
-        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
-        {
-            foreach (var member in StaticEditorFacadeMembers())
-            {
-                var exception = Record.Exception(member.Invoke);
-                Assert.False(
-                    exception is EditorBridgeUnavailableException
-                        || (exception as TargetInvocationException)?.InnerException is EditorBridgeUnavailableException,
-                    $"Unexpected missing bridge for {member.Name}"
-                );
-            }
-        }
-
-        Assert.NotEmpty(host.Calls);
-    }
-
-    [Fact]
     public void EditorHostBridge_MapsHostErrorsToEditorExceptions()
     {
         var host = new RecordingHost();

@@ -12,7 +12,7 @@ use crate::launcher::tests::launcher_in;
 /// fails with a routing message, not just a count.
 const HOST_QUERY_ROUTES: usize = 44;
 /// Host-bound routes that mutate: every `Command` plus every `CommandValue`.
-const HOST_MUTATING_ROUTES: usize = 107;
+const HOST_MUTATING_ROUTES: usize = 104;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     crate::initialize_editor_registry();
@@ -23,7 +23,7 @@ fn host_bound_specs() -> impl Iterator<Item = &'static RouteSpec> {
     ROUTE_GROUPS
         .iter()
         .flat_map(|group| group.iter())
-        .filter(|spec| spec.binding.host().is_some())
+        .filter(|spec| EditorHost::serves(spec))
 }
 
 /// A request that satisfies `validate_argument_shape` for `spec`: every
@@ -68,10 +68,9 @@ fn query_routes_answer_from_the_snapshot_and_mutating_routes_do_not() {
     let mut answered_from_snapshot = 0;
     let mut mutating = 0;
     for spec in host_bound_specs() {
-        let route = spec.binding.host().expect("host-bound route");
         let request = request_for(spec);
         let routed = router.dispatch(&request).is_some();
-        let fanned_out = EditorHost.answer_query(&published.snapshot, route, &request);
+        let fanned_out = EditorHost.answer_query(&published.snapshot, spec.route, &request);
         let unhandled = fanned_out == EditorHost::missing_route(spec.api);
         match spec.kind {
             RouteKind::Query => {

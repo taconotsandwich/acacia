@@ -18,7 +18,7 @@ pub(crate) fn validate_queries() {
     for route in BURST_QUERIES {
         let spec = route_spec(route).unwrap_or_else(|| panic!("route '{route}' is not registered"));
         assert_eq!(spec.kind, RouteKind::Query, "route '{route}' is not a query");
-        assert!(spec.binding.host().is_some(), "route '{route}' is not host bound");
+        assert!(EditorHost::serves(spec), "route '{route}' is not host bound");
     }
 }
 

@@ -1,14 +1,25 @@
+/// Declares a group of routes: the enum that names them, their `api`
+/// constants and their specs. The group is `in` the [`Route`] variant that
+/// holds its enum or, for the routes of an engine package, in that package.
 #[macro_export]
 macro_rules! route_group {
+    (@route $package:literal, $route:ident, $variant:ident) => {
+        $crate::routes::Route::Package($crate::routes::PackageRoute {
+            package: $package,
+            operation: stringify!($variant),
+        })
+    };
+    (@route $group:ident, $route:ident, $variant:ident) => {
+        $crate::routes::Route::$group($route::$variant)
+    };
     (
-        pub enum $route:ident;
+        pub enum $route:ident in $group:tt;
         pub static $routes:ident;
         $(
             $constant:ident => $variant:ident {
                 api: $api:literal,
                 kind: $kind:ident,
                 scope: $scope:ident,
-                binding: $binding:expr,
                 description: $description:literal,
                 arguments: [
                     $(($argument:literal, $ty:literal, $required:literal, $argument_description:literal)),* $(,)?
@@ -60,7 +71,7 @@ macro_rules! route_group {
                     result: $result,
                     refresh: &[$($refresh),*],
                     notes: &[$($note),*],
-                    binding: $binding,
+                    route: $crate::route_group!(@route $group, $route, $variant),
                 },
             )*
         ];
@@ -95,7 +106,7 @@ mod inspection;
 mod jobs;
 mod launcher;
 mod live;
-mod managed;
+mod managed_editor;
 mod packages;
 mod project;
 mod undo;
@@ -112,7 +123,9 @@ pub use headless::HeadlessRoute;
 pub use inspection::InspectionRoute;
 pub use jobs::JobsRoute;
 pub use launcher::LauncherRoute;
+pub use managed_editor::ManagedEditorRoute;
 pub use packages::PackagesRoute;
+pub use project::ProjectRoute;
 pub use undo::UndoRoute;
 pub use world::WorldRoute;
 pub use world_document::WorldDocumentRoute;
@@ -125,12 +138,10 @@ pub(super) const fn builtin_route_ids() -> &'static [super::RouteId] {
     builtin::ROUTE_IDS
 }
 
-pub(super) const fn managed_route_ids() -> &'static [super::RouteId] {
-    managed::ROUTE_IDS
-}
-
+/// Which route a spec declares, for the code that serves it to match. It says
+/// nothing about who serves the route: each host does that for itself.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum HostRoute {
+pub enum Route {
     Headless(HeadlessRoute),
     Application(ApplicationRoute),
     Authoring(AuthoringRoute),
@@ -144,6 +155,10 @@ pub enum HostRoute {
     Inspection(InspectionRoute),
     Diagnostics(DiagnosticsRoute),
     Jobs(JobsRoute),
+    Live(super::LiveRoute),
+    ManagedEditor(ManagedEditorRoute),
+    Project(ProjectRoute),
+    Agentic(AgenticRoute),
     Package(super::PackageRoute),
 }
 
@@ -177,9 +192,9 @@ pub mod api {
         EDITOR_WINDOW_TOOLS_SET_ACTIVE, EDITOR_WINDOW_VIEWPORT_ACTIVE_TOOL, EDITOR_WINDOW_VIEWPORT_SNAP_SETTINGS,
     };
     pub use super::build::api::{
-        EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD, EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS,
-        EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE, EDITOR_SESSION_SCRIPTING_SET_SCRIPT_CHANGE_POLICY,
-        EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD, PROJECT_BUILD, PROJECT_SCRIPTS_BUILD, PROJECT_SCRIPTS_CREATE,
+        EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD, EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE,
+        EDITOR_SESSION_SCRIPTING_SET_SCRIPT_CHANGE_POLICY, EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD,
+        PROJECT_SCRIPTS_CREATE,
     };
     pub use super::builtin::api::{EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS, PROJECT_JOBS_READ_ARTIFACT};
     pub use super::diagnostics::api::{
@@ -209,26 +224,22 @@ pub mod api {
     };
     pub use super::live::api::{
         EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB, EDITOR_SESSION_GAME_VIEW_RENDER_FRAME,
-        EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS, EDITOR_SESSION_VIEWPORT_RENDER_FRAME, EDITOR_WINDOW_ASSETS_SELECT,
-        EDITOR_WINDOW_DOCK_SELECT_PANEL, EDITOR_WINDOW_GAME_VIEW_INPUT_STATE, EDITOR_WINDOW_GAME_VIEW_PLAY,
-        EDITOR_WINDOW_GAME_VIEW_SEND_INPUT, EDITOR_WINDOW_GAME_VIEW_SEND_TEXT, EDITOR_WINDOW_TIMELINE_SCRUB,
-        PROJECT_CLEAN, PROJECT_LIGHTING_BAKE,
+        EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS, EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS,
+        EDITOR_SESSION_VIEWPORT_RENDER_FRAME, EDITOR_WINDOW_ASSETS_SELECT, EDITOR_WINDOW_DOCK_SELECT_PANEL,
+        EDITOR_WINDOW_GAME_VIEW_INPUT_STATE, EDITOR_WINDOW_GAME_VIEW_PLAY, EDITOR_WINDOW_GAME_VIEW_SEND_INPUT,
+        EDITOR_WINDOW_GAME_VIEW_SEND_TEXT, EDITOR_WINDOW_TIMELINE_SCRUB, PROJECT_BUILD, PROJECT_CLEAN,
+        PROJECT_LIGHTING_BAKE, PROJECT_SCRIPTS_BUILD,
     };
-    pub use super::managed::api::{
+    pub use super::managed_editor::api::{
         EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE, EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS,
-        EDITOR_WINDOW_ASSET_ACTION_REGISTRY_REGISTER,
-        EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS,
-        EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER, EDITOR_WINDOW_COMMANDS_EXECUTE,
+        EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS, EDITOR_WINDOW_COMMANDS_EXECUTE,
         EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS, EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS,
-        EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS, EDITOR_WINDOW_COMMANDS_REGISTER,
-        EDITOR_WINDOW_COMMANDS_REGISTER_MENU_ITEM, EDITOR_WINDOW_COMMANDS_REGISTER_SHORTCUT,
-        EDITOR_WINDOW_COMMANDS_SEARCH, EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES, EDITOR_WINDOW_CREATE_MENU_REGISTER,
-        EDITOR_WINDOW_EVENTS_SUBSCRIBE, EDITOR_WINDOW_EVENTS_UNSUBSCRIBE,
-        EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS, EDITOR_WINDOW_OVERLAY_REGISTRY_REGISTER,
-        EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS, EDITOR_WINDOW_TOOLS_REGISTER, EDITOR_WINDOW_WINDOW_REGISTRY_CLOSE,
+        EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS, EDITOR_WINDOW_COMMANDS_SEARCH,
+        EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES, EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS,
+        EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS, EDITOR_WINDOW_WINDOW_REGISTRY_CLOSE,
         EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS, EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS,
-        EDITOR_WINDOW_WINDOW_REGISTRY_REGISTER, EDITOR_WINDOW_WINDOWS_CLOSE, EDITOR_WINDOW_WINDOWS_OPEN,
-        EDITOR_WINDOW_WINDOWS_OPEN_NEW, EDITOR_WINDOW_WINDOWS_REPAINT, EDITOR_WINDOW_WINDOWS_TRY_FIND,
+        EDITOR_WINDOW_WINDOWS_CLOSE, EDITOR_WINDOW_WINDOWS_OPEN, EDITOR_WINDOW_WINDOWS_OPEN_NEW,
+        EDITOR_WINDOW_WINDOWS_REPAINT, EDITOR_WINDOW_WINDOWS_TRY_FIND,
     };
     pub use super::packages::api::{PROJECT_ENGINE_PACKAGES_LIST, PROJECT_ENGINE_PACKAGES_SET_ENABLED};
     pub use super::project::api::{PROJECT_CHECK, PROJECT_DOCTOR, PROJECT_RUN};
@@ -294,6 +305,7 @@ pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<RouteSlice>> = std::sync::LazyL
         (110, diagnostics::ROUTES),
         (140, jobs::ROUTES),
         (150, live::ROUTES),
+        (155, managed_editor::ROUTES),
         (160, project::ROUTES),
     ];
     groups.extend(

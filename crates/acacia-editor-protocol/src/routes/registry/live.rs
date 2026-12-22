@@ -1,4 +1,7 @@
 pub mod api {
+    pub const PROJECT_SCRIPTS_BUILD: &str = "Acacia.Project.Scripts.Build";
+    pub const EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS: &str = "Acacia.Editor.Session.Scripting.ReloadScripts";
+    pub const PROJECT_BUILD: &str = "Acacia.Project.Build";
     pub const EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS: &str = "Acacia.Editor.Session.Lighting.BakeReflections";
     pub const PROJECT_LIGHTING_BAKE: &str = "Acacia.Project.Lighting.Bake";
     pub const EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB: &str = "Acacia.Editor.Session.Diagnostics.CancelJob";
@@ -15,10 +18,75 @@ pub mod api {
 }
 
 use crate::routes::{
-    LiveRoute, RefreshTarget, RouteArgument, RouteBinding, RouteKind, RouteRequirement, RouteScope, RouteSpec,
+    LiveRoute, RefreshTarget, Route, RouteArgument, RouteKind, RouteRequirement, RouteScope, RouteSpec,
 };
 
 pub static ROUTES: &[RouteSpec] = &[
+    RouteSpec {
+        constant: "PROJECT_SCRIPTS_BUILD",
+        api: api::PROJECT_SCRIPTS_BUILD,
+        kind: RouteKind::Job,
+        scope: RouteScope::Project,
+        requirements: &[RouteRequirement::OpenProject],
+        description: "Start the project's C# script build on the active editor surface.",
+        arguments: &[],
+        result: "object { jobId: u64 | null, message: string }",
+        refresh: &[RefreshTarget::Scripts],
+        notes: &[
+            "The build runs as a job, and the answer is its id; follow it through Session.Jobs.List, whose final \
+             message says how it ended. An agentic run waits for that job before it finishes. A failure to start \
+             carries dotnet diagnostics in the error message. Requires the dotnet toolchain.",
+        ],
+        route: Route::Live(LiveRoute::BuildScripts),
+    },
+    RouteSpec {
+        constant: "EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS",
+        api: api::EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS,
+        kind: RouteKind::CommandValue,
+        scope: RouteScope::Session,
+        requirements: &[
+            RouteRequirement::RuntimeBackend,
+            RouteRequirement::ActivePlaySession,
+            RouteRequirement::CompiledScripts,
+        ],
+        description: "Reload managed scripts inside the active play session using the current built assembly.",
+        arguments: &[],
+        result: "object: { mode, message }",
+        refresh: &[RefreshTarget::Scripts],
+        notes: &["Errors when no managed play session is active, reload is locked, or reload/reattach fails."],
+        route: Route::Live(LiveRoute::ReloadScripts),
+    },
+    RouteSpec {
+        constant: "PROJECT_BUILD",
+        api: api::PROJECT_BUILD,
+        kind: RouteKind::Job,
+        scope: RouteScope::Project,
+        requirements: &[RouteRequirement::OpenProject],
+        description: "Build a runnable player (game) for the open project by running the `acacia build` pipeline \
+                      (import assets, pack nodes, generate catalog, compile C# + runtime, link, bundle).",
+        arguments: PLAYER_BUILD_ARGUMENTS,
+        result: "object { jobId: u64 | null, message: string } | BuildReport",
+        refresh: &[
+            RefreshTarget::Project,
+            RefreshTarget::Jobs,
+            RefreshTarget::Console,
+            RefreshTarget::Scripts,
+        ],
+        notes: &[
+            "Pass either direct player build arguments (target, profile string, role, outputPath, \
+             startupNodeAsset, aot) or a pipeline request (exactly one of id or profile object, \
+             plus optional options).",
+            "The `acacia build` command line takes only the direct arguments; it runs the build in its \
+             own process and returns the BuildReport.",
+            "Long-running: invokes the cargo + dotnet toolchains as a subprocess. Direct builds and pipeline requests \
+             with waitForCompletion=false start the build as a job and answer at once with its id; follow it through \
+             Session.Jobs.List, whose final message carries the build output. Pipeline requests with \
+             waitForCompletion=true (default) wait for completion and return a BuildReport. An agentic run waits for a \
+             started job before it finishes. A failure to start carries the reason in the error message. Requires the \
+             cargo and dotnet toolchains.",
+        ],
+        route: Route::Live(LiveRoute::BuildPlayer),
+    },
     RouteSpec {
         constant: "EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS",
         api: api::EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS,
@@ -30,14 +98,14 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "u64 EditorJobId",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::BakeReflectionProbes),
+        route: Route::Live(LiveRoute::BakeReflectionProbes),
     },
     RouteSpec {
         constant: "PROJECT_LIGHTING_BAKE",
         api: api::PROJECT_LIGHTING_BAKE,
         kind: RouteKind::CommandValue,
         scope: RouteScope::Project,
-        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
+        requirements: &[RouteRequirement::OpenProject],
         description: "Bake the saved world's probe volumes and lightmaps off the editor thread.",
         arguments: &[RouteArgument {
             name: "profile",
@@ -48,14 +116,14 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "u64 EditorJobId",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::BakeSceneLighting),
+        route: Route::Live(LiveRoute::BakeSceneLighting),
     },
     RouteSpec {
         constant: "EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB",
         api: api::EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB,
         kind: RouteKind::Command,
         scope: RouteScope::Session,
-        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
+        requirements: &[RouteRequirement::OpenProject],
         description: "Request cancellation from the job's existing background owner.",
         arguments: &[RouteArgument {
             name: "id",
@@ -66,14 +134,14 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "command result",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::CancelJob),
+        route: Route::Live(LiveRoute::CancelJob),
     },
     RouteSpec {
         constant: "PROJECT_CLEAN",
         api: api::PROJECT_CLEAN,
         kind: RouteKind::Command,
         scope: RouteScope::Project,
-        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
+        requirements: &[RouteRequirement::OpenProject],
         description: "Remove the products and caches of a project's builds.",
         arguments: &[
             RouteArgument {
@@ -110,7 +178,7 @@ pub static ROUTES: &[RouteSpec] = &[
             "The `acacia clean` command line takes either an id or any of role, target and profile, ",
             "cleans everything when given none, and returns object { removed: list<string> }, the removed paths."
         )],
-        binding: RouteBinding::Live(LiveRoute::BuildPipelineClean),
+        route: Route::Live(LiveRoute::BuildPipelineClean),
     },
     RouteSpec {
         constant: "EDITOR_SESSION_VIEWPORT_RENDER_FRAME",
@@ -127,7 +195,7 @@ pub static ROUTES: &[RouteSpec] = &[
             "A headless session draws it offscreen, opening a GPU device at its first capture, and fails when the machine has none.",
             "width and height must be supplied together.",
         ],
-        binding: RouteBinding::Live(LiveRoute::ViewportRenderFrame),
+        route: Route::Live(LiveRoute::ViewportRenderFrame),
     },
     RouteSpec {
         constant: "EDITOR_SESSION_GAME_VIEW_RENDER_FRAME",
@@ -144,7 +212,7 @@ pub static ROUTES: &[RouteSpec] = &[
             "A headless session draws it offscreen, opening a GPU device at its first capture, and fails when the machine has none.",
             "width and height must be supplied together.",
         ],
-        binding: RouteBinding::Live(LiveRoute::GameViewRenderFrame),
+        route: Route::Live(LiveRoute::GameViewRenderFrame),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_GAME_VIEW_PLAY",
@@ -162,7 +230,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object visible play state",
         refresh: &[RefreshTarget::GameView, RefreshTarget::PlayState],
         notes: &["This route controls the same runtime instance shown by the shell."],
-        binding: RouteBinding::Live(LiveRoute::GameViewPlay),
+        route: Route::Live(LiveRoute::GameViewPlay),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_GAME_VIEW_SEND_TEXT",
@@ -180,7 +248,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { queuedText: string, playing: bool }",
         refresh: &[RefreshTarget::GameView],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::GameViewSendText),
+        route: Route::Live(LiveRoute::GameViewSendText),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_GAME_VIEW_SEND_INPUT",
@@ -198,7 +266,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { queuedKeys: list<string>, playing: bool }",
         refresh: &[RefreshTarget::GameView],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::GameViewSendInput),
+        route: Route::Live(LiveRoute::GameViewSendInput),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_GAME_VIEW_INPUT_STATE",
@@ -211,7 +279,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object runtime input state",
         refresh: &[],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::GameViewInputState),
+        route: Route::Live(LiveRoute::GameViewInputState),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_DOCK_SELECT_PANEL",
@@ -229,7 +297,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { panel: string }",
         refresh: &[RefreshTarget::Dock],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::DockSelectPanel),
+        route: Route::Live(LiveRoute::DockSelectPanel),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_ASSETS_SELECT",
@@ -247,7 +315,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { selected: string }",
         refresh: &[RefreshTarget::Assets, RefreshTarget::Inspector, RefreshTarget::Timeline],
         notes: &["Equivalent to selecting the asset in the visible asset browser."],
-        binding: RouteBinding::Live(LiveRoute::SelectAsset),
+        route: Route::Live(LiveRoute::SelectAsset),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_TIMELINE_SCRUB",
@@ -273,7 +341,92 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object timeline scrub state",
         refresh: &[RefreshTarget::Timeline, RefreshTarget::Viewport],
         notes: &["End rejects a time argument and update requires an active scrub."],
-        binding: RouteBinding::Live(LiveRoute::TimelineScrub),
+        route: Route::Live(LiveRoute::TimelineScrub),
+    },
+];
+
+const PLAYER_BUILD_ARGUMENTS: &[RouteArgument] = &[
+    RouteArgument {
+        name: "profile",
+        ty: "string | object",
+        required: false,
+        description: "Build profile: 'dev' (default) or 'release' for direct builds, \
+                      or a BuildProfile object for pipeline builds.",
+    },
+    RouteArgument {
+        name: "target",
+        ty: "string",
+        required: false,
+        description: "Target platform (e.g. linux, windows, web); defaults to the host platform.",
+    },
+    RouteArgument {
+        name: "role",
+        ty: "string",
+        required: false,
+        description: "Player role: 'client' (default) or 'server'.",
+    },
+    RouteArgument {
+        name: "outputPath",
+        ty: "string",
+        required: false,
+        description: "Player bundle destination, relative to the project.",
+    },
+    RouteArgument {
+        name: "startupNodeAsset",
+        ty: "string",
+        required: false,
+        description: "Project-relative startup node override.",
+    },
+    RouteArgument {
+        name: "aot",
+        ty: "bool",
+        required: false,
+        description: "Requested AOT state; must agree with a fixed target runtime.",
+    },
+    RouteArgument {
+        name: "id",
+        ty: "string",
+        required: false,
+        description: "Canonical target-dev or target-release profile id \
+                      (with a -server suffix for the server) for pipeline builds.",
+    },
+    RouteArgument {
+        name: "options",
+        ty: "object | null",
+        required: false,
+        description: "Build options for pipeline builds; omitted means defaults.",
+    },
+    RouteArgument {
+        name: "host",
+        ty: "string",
+        required: false,
+        description: "Host profile of the project's [build.host.<name>] tables. Command line only.",
+    },
+    RouteArgument {
+        name: "managedMode",
+        ty: "string",
+        required: false,
+        description: "Managed scripting runtime: 'coreclr' or 'nativeaot'. Command line only.",
+    },
+    RouteArgument {
+        name: "sizeReport",
+        ty: "bool",
+        required: false,
+        description: "Report the bundle's size by category and group. Command line only.",
+    },
+    RouteArgument {
+        name: "sizeReference",
+        ty: "integer",
+        required: false,
+        description: "Size in bytes the size report compares the bundle with; asks for the report too. \
+                      Command line only.",
+    },
+    RouteArgument {
+        name: "importCacheRetry",
+        ty: "string",
+        required: false,
+        description: "Whether an import that fails on a cache entry clears it and runs again: 'once' or \
+                      'off'. Command line only.",
     },
 ];
 

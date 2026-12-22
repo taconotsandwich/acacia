@@ -1,11 +1,10 @@
 route_group! {
-    pub enum AuthoringRoute;
+    pub enum AuthoringRoute in Authoring;
     pub static ROUTES;
     EDITOR_WINDOW_TOOLS_SET_ACTIVE => AuthoringEditorToolsSetActive {
         api: "Acacia.Editor.Window.Tools.SetActive",
         kind: Command,
         scope: Window,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive)),
         description: "Make a viewport tool active: a built-in tool (select, move, rotate, scale) or a tool an editor plugin declares. Undo returns to the previous tool.",
         arguments: [
             ("tool", "string", true, "Tool id."),
@@ -19,7 +18,6 @@ route_group! {
         api: "Acacia.Editor.Window.Viewport.SnapSettings",
         kind: CommandValue,
         scope: Window,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::ViewportsViewportSnapSettings)),
         description: "Read or set the world viewport's authoring snap settings for this editor session.",
         arguments: [
             ("id", "string", true, "World viewport id: world."),
@@ -34,7 +32,6 @@ route_group! {
         api: "Acacia.Editor.Window.Viewport.ActiveTool",
         kind: CommandValue,
         scope: Window,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::ViewportsViewportActiveTool)),
         description: "Read or set the session's active viewport tool.",
         arguments: [
             ("id", "string", true, "Viewport id."),

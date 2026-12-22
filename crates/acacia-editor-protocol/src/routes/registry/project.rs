@@ -4,7 +4,14 @@ pub mod api {
     pub const PROJECT_RUN: &str = "Acacia.Project.Run";
 }
 
-use crate::routes::{RouteArgument, RouteBinding, RouteKind, RouteScope, RouteSpec};
+use crate::routes::{Route, RouteArgument, RouteKind, RouteScope, RouteSpec};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProjectRoute {
+    Check,
+    Doctor,
+    Run,
+}
 
 /// The Project routes only the `acacia` command line serves.
 pub static ROUTES: &[RouteSpec] = &[
@@ -53,7 +60,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { checked: u64, errors: list<string>, duration_ms: f64 }",
         refresh: &[],
         notes: &["The job fails when the report holds an error."],
-        binding: RouteBinding::Cli,
+        route: Route::Project(ProjectRoute::Check),
     },
     RouteSpec {
         constant: "PROJECT_DOCTOR",
@@ -70,7 +77,7 @@ pub static ROUTES: &[RouteSpec] = &[
         ),
         refresh: &[],
         notes: &["The job fails when a required tool is missing."],
-        binding: RouteBinding::Cli,
+        route: Route::Project(ProjectRoute::Doctor),
     },
     RouteSpec {
         constant: "PROJECT_RUN",
@@ -129,6 +136,6 @@ pub static ROUTES: &[RouteSpec] = &[
             "The job runs as long as the player does; cancelling it stops the player.",
             "A server run takes no smokeSeconds.",
         ],
-        binding: RouteBinding::Cli,
+        route: Route::Project(ProjectRoute::Run),
     },
 ];

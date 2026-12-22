@@ -14,7 +14,7 @@ fn the_linked_graph_query_agrees_with_session_dispatch_without_a_graph() {
     let mut session = EditorSession::new();
     let request = EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SNAPSHOT);
     let spec = route_spec(&request.api).unwrap();
-    let snapshot = host.answer_query(&session.snapshot(), spec.binding.host().unwrap(), &request);
+    let snapshot = host.answer_query(&session.snapshot(), spec.route, &request);
     let dispatch = host.dispatch_spec_through_session(&mut session, spec, &request);
     assert_eq!(snapshot, dispatch);
     assert!(snapshot.is_success(), "{snapshot:?}");
@@ -62,7 +62,7 @@ fn shader_graph_compile_route_accepts_graph_color_vector_args() {
         )
         .with_argument("output", EditorHostValue::F64(1.0));
     let spec = route_spec(&request.api).unwrap();
-    let snapshot = host.answer_query(&session.snapshot(), spec.binding.host().unwrap(), &request);
+    let snapshot = host.answer_query(&session.snapshot(), spec.route, &request);
     let response = host.dispatch(&mut session, request);
     assert!(response.is_success(), "{response:?}");
     assert_eq!(snapshot, response);

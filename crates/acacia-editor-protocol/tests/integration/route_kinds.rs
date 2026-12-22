@@ -1,20 +1,19 @@
 //! Pins the route classification as data: every route spec in `ROUTE_GROUPS`
-//! declares a kind, a surface and a binding, and every live route variant is
-//! bound exactly once. The per-kind, per-surface and per-group counts count
+//! declares its parts and a route of its own, and every live route variant has
+//! exactly one spec. The per-kind, per-handler and per-group counts count
 //! package routes too, so they are pinned where every package's routes link:
 //! `acacia-editor-cli`'s `route_registry`.
 
 use std::collections::BTreeSet;
 
 use acacia_editor_protocol::routes::{
-    AgenticRoute, LiveRoute, RouteBinding, RouteKind, RouteSurface, agentic_route_spec, agentic_route_specs,
-    route_specs,
+    AgenticRoute, LiveRoute, Route, RouteKind, agentic_route_spec, agentic_route_specs, route_specs,
 };
 
-/// Routes reachable on the live surface (`Live` plus `Override` bindings).
+/// Routes the editor services serve.
 const LIVE_BOUND_ROUTES: usize = 15;
 
-/// Every `LiveRoute` variant; each one must be bound by exactly one spec.
+/// Every `LiveRoute` variant; each one must have exactly one spec.
 const LIVE_ROUTES: [LiveRoute; 15] = [
     LiveRoute::BuildPlayer,
     LiveRoute::ViewportRenderFrame,
@@ -44,20 +43,10 @@ fn kind_label(kind: RouteKind) -> &'static str {
     }
 }
 
-/// The surfaces each binding shape must report, likewise exhaustive.
-fn expected_surfaces(binding: RouteBinding) -> &'static [RouteSurface] {
-    match binding {
-        RouteBinding::Host(_) => &[RouteSurface::Host],
-        RouteBinding::Live(_) => &[RouteSurface::Live],
-        RouteBinding::Override { .. } => &[RouteSurface::Host, RouteSurface::Live],
-        RouteBinding::Agentic(_) => &[RouteSurface::Agentic],
-        RouteBinding::Cli => &[RouteSurface::Cli],
-    }
-}
-
 #[test]
-fn every_route_declares_a_kind_a_surface_and_a_binding() {
+fn every_route_declares_its_parts_and_a_route_of_its_own() {
     crate::initialize_editor_registry();
+    let mut declared = Vec::new();
     for spec in route_specs() {
         let api = spec.api;
         assert!(!spec.constant.is_empty(), "route '{api}' has no constant");
@@ -68,27 +57,11 @@ fn every_route_declares_a_kind_a_surface_and_a_binding() {
             kind_label(spec.kind),
             "route '{api}' reports an unexpected kind label"
         );
-        let surfaces = spec.binding.surfaces();
-        assert!(!surfaces.is_empty(), "route '{api}' declares no surface");
-        assert_eq!(
-            surfaces,
-            expected_surfaces(spec.binding),
-            "route '{api}' declares surfaces its binding does not support"
-        );
         assert!(
-            spec.binding.host().is_some() || spec.binding.live().is_some() || spec.binding == RouteBinding::Cli,
-            "route '{api}' is bound to no surface"
+            !declared.contains(&spec.route),
+            "route '{api}' declares the route of another spec"
         );
-        assert_eq!(
-            spec.binding.host().is_some(),
-            surfaces.contains(&RouteSurface::Host),
-            "route '{api}' disagrees with itself about the host surface"
-        );
-        assert_eq!(
-            spec.binding.live().is_some(),
-            surfaces.contains(&RouteSurface::Live),
-            "route '{api}' disagrees with itself about the live surface"
-        );
+        declared.push(spec.route);
         assert_eq!(spec.id().api, api, "route '{api}' reports a foreign id");
         assert_eq!(
             spec.id().constant,
@@ -126,17 +99,17 @@ fn every_route_argument_is_fully_declared() {
 }
 
 #[test]
-fn every_live_route_variant_is_bound_exactly_once() {
+fn every_live_route_variant_has_exactly_one_spec() {
     crate::initialize_editor_registry();
     let mut bound = 0;
     for live in LIVE_ROUTES {
-        let matches = route_specs().filter(|spec| spec.binding.live() == Some(live)).count();
-        assert_eq!(matches, 1, "live route {live:?} is not bound exactly once");
+        let matches = route_specs().filter(|spec| spec.route == Route::Live(live)).count();
+        assert_eq!(matches, 1, "live route {live:?} does not have exactly one spec");
         bound += matches;
     }
     assert_eq!(
         bound, LIVE_BOUND_ROUTES,
-        "the live route table and the live bindings disagree"
+        "the live route table and the live specs disagree"
     );
 }
 
@@ -153,12 +126,11 @@ fn every_agentic_route_variant_is_registered_with_a_route_spec() {
     for (variant, expected_api) in variants {
         let matches: Vec<_> = agentic_route_specs()
             .iter()
-            .filter(|spec| spec.binding.agentic() == Some(variant))
+            .filter(|spec| spec.route == Route::Agentic(variant))
             .collect();
-        assert_eq!(matches.len(), 1, "agentic route {variant:?} must be bound once");
+        assert_eq!(matches.len(), 1, "agentic route {variant:?} must have one spec");
         let spec = matches[0];
         assert_eq!(spec.api, expected_api, "unexpected api for {variant:?}");
-        assert_eq!(spec.binding.surfaces(), &[RouteSurface::Agentic]);
         assert_eq!(agentic_route_spec(spec.api), Some(spec));
     }
 }

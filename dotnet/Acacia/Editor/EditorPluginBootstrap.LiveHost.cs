@@ -1,5 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Acacia.Editor.Authoring;
+using Acacia.Editor.Viewports;
+using Acacia.Editor.Windows;
 using Acacia.Engine;
 
 namespace Acacia.Editor;
@@ -46,6 +49,148 @@ internal static partial class EditorPluginBootstrap
     public static unsafe void BindPluginSignatureCheck(
         delegate* unmanaged[Cdecl]<byte*, nuint, byte*, nuint, byte*, nuint, int> check
     ) => NativePluginSignatures.BindHost(check);
+
+    [ThreadStatic]
+    private static System.Runtime.InteropServices.GCHandle _routeResponse;
+
+    /// <summary>
+    /// Serve one route the loaded session's C# editor code answers. The request
+    /// is JSON <c>{api, arguments}</c>; the answer is an editor host response
+    /// in a buffer that stays pinned until this thread's next call.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(DispatchStartupRoute))]
+    public static unsafe int DispatchStartupRoute(byte* request, int length, byte** output, int* outputLength)
+    {
+        object? response = null;
+        var code = WithStartupSession(request, length, (session, json) => response = session.DispatchRoute(json));
+        if (code == 0)
+            PinJson(ref _routeResponse, response, output, outputLength);
+        return code;
+    }
+
+    internal sealed partial class EditorPluginStartupSession
+    {
+        /// <summary>
+        /// Serves a route for a caller outside the C# editor code. Its JSON
+        /// names an open window by its id and a window type by its full name.
+        /// </summary>
+        internal object DispatchRoute(string json)
+        {
+            object? answer = null;
+            Invoke(() =>
+            {
+                using var document = JsonDocument.Parse(json);
+                var root = document.RootElement;
+                var api = root.GetProperty("api").GetString() ?? throw new JsonException("Missing api");
+                var response = ServeRoute(api, root.GetProperty("arguments"));
+                answer = new
+                {
+                    Value = RouteValue(response.Value),
+                    Error = response.Error is { } error ? new { Kind = error.Kind.ToString(), error.Message } : null,
+                    Message = "",
+                    RefreshHints = Array.Empty<string>(),
+                };
+            });
+            return answer!;
+        }
+
+        private EditorHostResponse ServeRoute(string api, JsonElement arguments)
+        {
+            Dictionary<string, object?> decoded;
+            try
+            {
+                decoded = arguments
+                    .EnumerateObject()
+                    .Where(argument => argument.Value.ValueKind != JsonValueKind.Null)
+                    .ToDictionary(
+                        argument => argument.Name,
+                        argument => RouteArgument(api, argument),
+                        StringComparer.Ordinal
+                    );
+            }
+            catch (ArgumentException error)
+            {
+                return EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, error.Message);
+            }
+
+            return _host.TryDispatchManaged(new EditorHostRequest(api, decoded, null), out var response)
+                ? response
+                : EditorHostResponse.Failure(
+                    EditorHostErrorKind.MissingRoute,
+                    $"C# editor code does not serve the route '{api}'."
+                );
+        }
+
+        private object? RouteArgument(string api, JsonProperty argument)
+        {
+            var value = argument.Value;
+            switch (argument.Name)
+            {
+                case "windowType":
+                    var type = RouteText(value, argument.Name);
+                    return Windows.RegisteredType(type)
+                        ?? throw new ArgumentException($"No editor window of type '{type}' is registered.");
+                case "window":
+                    var id = RouteText(value, argument.Name);
+                    return Windows.OpenWindow(id) ?? throw new ArgumentException($"Editor window '{id}' is not open.");
+                case "context" when api == Routes.EDITOR_WINDOW_COMMANDS_EXECUTE:
+                    return new CommandContext(RouteField(value, "commandId"), RouteTexts(value));
+                case "context":
+                    var asset = RouteField(value, "asset");
+                    return new AssetActionContext(
+                        RouteField(value, "actionId"),
+                        AssetId.TryParse(asset, out var parsed)
+                            ? parsed
+                            : throw new ArgumentException($"'{asset}' is not an asset id."),
+                        RouteField(value, "path"),
+                        RouteTexts(value)
+                    );
+                default:
+                    return RouteText(value, argument.Name);
+            }
+        }
+
+        private static string RouteText(JsonElement value, string name) =>
+            value.ValueKind == JsonValueKind.String
+                ? value.GetString()!
+                : throw new ArgumentException($"'{name}' must be a string.");
+
+        private static string RouteField(JsonElement context, string name) =>
+            context.TryGetProperty(name, out var value)
+                ? RouteText(value, name)
+                : throw new ArgumentException($"'context' needs '{name}'.");
+
+        private static Dictionary<string, string> RouteTexts(JsonElement context)
+        {
+            if (!context.TryGetProperty("arguments", out var arguments) || arguments.ValueKind == JsonValueKind.Null)
+                return new(StringComparer.Ordinal);
+            if (arguments.ValueKind != JsonValueKind.Object)
+                throw new ArgumentException("'arguments' must be an object of strings.");
+            return arguments
+                .EnumerateObject()
+                .ToDictionary(
+                    argument => argument.Name,
+                    argument => RouteText(argument.Value, argument.Name),
+                    StringComparer.Ordinal
+                );
+        }
+
+        private object? RouteValue(object? value) =>
+            value switch
+            {
+                EditorWindow window => Windows.OpenId(window),
+                IEnumerable<EditorWindowDescriptor> windows => windows.Select(ToDto).ToArray(),
+                IEnumerable<CommandDescriptor> commands => commands.Select(ToDto).ToArray(),
+                IEnumerable<MenuItemDescriptor> items => items.Select(ToDto).ToArray(),
+                IEnumerable<ShortcutBinding> shortcuts => shortcuts.Select(ToDto).ToArray(),
+                IEnumerable<NodeCreationDescriptor> entries => entries.Select(ToDto).ToArray(),
+                IEnumerable<EditorToolDescriptor> tools => tools.Select(ToDto).ToArray(),
+                IEnumerable<AssetActionDescriptor> actions => actions.Select(ToDto).ToArray(),
+                IEnumerable<AssetPreviewProviderDescriptor> providers => providers.Select(ToDto).ToArray(),
+                IEnumerable<EditorOverlayDescriptor> overlays => overlays.Select(ToDto).ToArray(),
+                _ => value,
+            };
+    }
 
     [ThreadStatic]
     private static byte[]? _windowSnapshot;

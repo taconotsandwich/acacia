@@ -1,25 +1,4 @@
-use crate::{
-    play::ScriptReloadResult,
-    session::{ScriptChangePolicy, ScriptReloadState},
-};
-use acacia_editor_protocol::EditorHostValue;
-use acacia_scripting_core::ScriptReloadMode;
-
-use super::object;
-
-pub(crate) fn script_reload_result_value(result: &ScriptReloadResult) -> EditorHostValue {
-    object([
-        (
-            "mode",
-            match result.mode {
-                ScriptReloadMode::Patch => "Patch",
-                ScriptReloadMode::Full => "Full",
-            }
-            .into(),
-        ),
-        ("message", result.message.clone().into()),
-    ])
-}
+use crate::session::{ScriptChangePolicy, ScriptReloadState};
 
 pub(crate) fn script_reload_state_label(state: ScriptReloadState) -> &'static str {
     match state {

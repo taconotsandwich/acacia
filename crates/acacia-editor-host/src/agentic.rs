@@ -205,15 +205,7 @@ fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
         provider: None,
     };
     let mut tools: Vec<_> = routes::route_specs()
-        .filter(|spec| spec.binding != routes::RouteBinding::Cli)
-        .filter(|spec| {
-            !services.agentic_board.headless()
-                || spec.binding.host().is_some()
-                || matches!(
-                    spec.binding.live(),
-                    Some(routes::LiveRoute::ViewportRenderFrame | routes::LiveRoute::GameViewRenderFrame)
-                )
-        })
+        .filter(|spec| crate::live_routes::serves(services, spec))
         .map(|spec| scoped(route_descriptor(spec), spec.scope))
         .collect();
     tools.push(scoped(jobs::cancel_descriptor(), routes::RouteScope::Session));
@@ -244,6 +236,15 @@ fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
     Ok(tools)
 }
 
+/// Why the operation is not one `run` accepts: its scope is one this editor
+/// does not serve, or else what `message` says.
+fn missing_tool(services: &EditorServices, operation: &str, message: String) -> AgenticError {
+    match crate::live_routes::scope_refusal(services, operation) {
+        Some(refusal) => AgenticError::new("wrong_scope", refusal),
+        None => AgenticError::new("missing_tool", message),
+    }
+}
+
 fn list(services: &EditorServices, args: ListArguments) -> Result<Value, AgenticError> {
     let limit = args.limit.unwrap_or(DEFAULT_LIST_LIMIT);
     if !(1..=MAX_LIST_LIMIT).contains(&limit) {
@@ -264,8 +265,14 @@ fn list(services: &EditorServices, args: ListArguments) -> Result<Value, Agentic
         })
         .map(|tool| tool.listed(args.schema))
         .collect();
-    if args.operation.is_some() && tools.is_empty() {
-        return Err(AgenticError::new("missing_tool", "No matching operation is loaded"));
+    if let Some(operation) = &args.operation
+        && tools.is_empty()
+    {
+        return Err(missing_tool(
+            services,
+            operation,
+            "No matching operation is loaded".into(),
+        ));
     }
     let total = tools.len();
     let page: Vec<_> = tools.into_iter().skip(args.offset).take(limit).collect();

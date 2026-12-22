@@ -28,7 +28,14 @@ internal sealed class NativeEditorHost : IEditorHost
 
     internal ManagedEditorEventHost Events => _events;
 
-    public EditorHostResponse Dispatch(EditorHostRequest request)
+    public EditorHostResponse Dispatch(EditorHostRequest request) =>
+        TryDispatchManaged(request, out var response) ? response : DispatchNative(request);
+
+    /// <summary>
+    /// Serves a route the C# editor code answers itself: its windows, commands, tools, overlays and asset
+    /// extensions. False for a route the native editor serves.
+    /// </summary>
+    internal bool TryDispatchManaged(EditorHostRequest request, out EditorHostResponse response)
     {
         if (
             !_presentWindows
@@ -40,33 +47,16 @@ internal sealed class NativeEditorHost : IEditorHost
                     or Routes.EDITOR_WINDOW_WINDOWS_CLOSE
         )
         {
-            return EditorHostResponse.Failure(
+            response = EditorHostResponse.Failure(
                 EditorHostErrorKind.MissingRoute,
                 $"{request.Api} requires an editor shell capability unavailable in the authoring test host."
             );
+            return true;
         }
 
-        if (_events.TryDispatch(request, out var eventResponse))
-        {
-            return eventResponse;
-        }
-
-        if (_editorDeclarations.TryDispatch(request, out var declarationResponse))
-        {
-            return declarationResponse;
-        }
-
-        if (_editorWindows.TryDispatch(request, out var editorWindowResponse))
-        {
-            return editorWindowResponse;
-        }
-
-        if (_editorOverlays.TryDispatch(request, out var editorOverlayResponse))
-        {
-            return editorOverlayResponse;
-        }
-
-        return DispatchNative(request);
+        return _editorDeclarations.TryDispatch(request, out response)
+            || _editorWindows.TryDispatch(request, out response)
+            || _editorOverlays.TryDispatch(request, out response);
     }
 
     private EditorHostResponse DispatchNative(EditorHostRequest request)

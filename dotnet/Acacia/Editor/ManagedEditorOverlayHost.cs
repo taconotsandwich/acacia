@@ -16,28 +16,16 @@ internal sealed class ManagedEditorOverlayHost
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
-        try
+        if (request.Api != Routes.EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS)
         {
-            switch (request.Api)
-            {
-                case Routes.EDITOR_WINDOW_OVERLAY_REGISTRY_REGISTER:
-                    response = Register(request);
-                    return true;
-                case Routes.EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS:
-                    response = EditorHostResponse.Success(
-                        _registrations.Values.Select(registration => registration.Descriptor).ToArray()
-                    );
-                    return true;
-                default:
-                    response = EditorHostResponse.Success();
-                    return false;
-            }
+            response = EditorHostResponse.Success();
+            return false;
         }
-        catch (ArgumentException ex)
-        {
-            response = EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, ex.Message);
-            return true;
-        }
+
+        response = EditorHostResponse.Success(
+            _registrations.Values.Select(registration => registration.Descriptor).ToArray()
+        );
+        return true;
     }
 
     /// <summary>The viewports whose overlays are created, by id.</summary>
@@ -195,31 +183,16 @@ internal sealed class ManagedEditorOverlayHost
     private LiveOverlay? Find(string viewport, string id) =>
         _viewports.TryGetValue(viewport, out var live) ? live.Find(entry => entry.Id == id) : null;
 
-    private EditorHostResponse Register(EditorHostRequest request)
+    internal void Register(EditorOverlayDescriptor descriptor, Func<EditorOverlay> factory)
     {
-        var overlayType = request.RequiredArgument<Type>("overlayType");
-        var descriptor = request.RequiredArgument<EditorOverlayDescriptor>("descriptor");
-        var factory = request.RequiredArgument<Func<EditorOverlay>>("factory");
-        if (!typeof(EditorOverlay).IsAssignableFrom(overlayType))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
-                $"Overlay type '{overlayType.FullName}' does not inherit EditorOverlay."
-            );
-        }
-
+        ArgumentNullException.ThrowIfNull(descriptor);
+        ArgumentNullException.ThrowIfNull(factory);
         ManagedEditorDeclarationHost.RequireId(descriptor.Id, "editor overlay id");
         ManagedEditorDeclarationHost.RequireText(descriptor.Title, "editor overlay title");
-        if (_registrations.ContainsKey(descriptor.Id))
+        if (!_registrations.TryAdd(descriptor.Id, new OverlayRegistration(descriptor, factory)))
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
-                $"An editor overlay is already registered with id '{descriptor.Id}'."
-            );
+            throw new ArgumentException($"An editor overlay is already registered with id '{descriptor.Id}'.");
         }
-
-        _registrations[descriptor.Id] = new OverlayRegistration(descriptor, factory);
-        return EditorHostResponse.Success();
     }
 
     private sealed record OverlayRegistration(EditorOverlayDescriptor Descriptor, Func<EditorOverlay> Factory);
