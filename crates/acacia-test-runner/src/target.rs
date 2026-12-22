@@ -1,5 +1,4 @@
 use std::{
-    fmt,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -7,35 +6,17 @@ use std::{
 use acacia_test::TestHost;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ParseTestTargetError {
+    #[error("test target must be native, web, android, or ios-simulator")]
     Unknown { value: String },
 }
 
-impl fmt::Display for ParseTestTargetError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unknown { .. } => f.write_str("test target must be native, web, android, or ios-simulator"),
-        }
-    }
-}
-
-impl std::error::Error for ParseTestTargetError {}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ParseTestRuntimeError {
+    #[error("managed runtime must be default, coreclr, or nativeaot")]
     Unknown { value: String },
 }
-
-impl fmt::Display for ParseTestRuntimeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unknown { .. } => f.write_str("managed runtime must be default, coreclr, or nativeaot"),
-        }
-    }
-}
-
-impl std::error::Error for ParseTestRuntimeError {}
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]

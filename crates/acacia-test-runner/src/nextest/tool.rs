@@ -136,120 +136,91 @@ impl PinnedNextest {
 }
 
 /// Why the pinned `cargo-nextest` executable could not be resolved.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum NextestToolError {
     /// An explicit override or the embedded pin is invalid.
+    #[error("could not resolve pinned cargo-nextest {}: {}", pinned_version(), .0)]
     Misconfigured(String),
     /// Running a candidate executable with `--version` failed before it exited.
+    #[error(
+        "could not resolve pinned cargo-nextest {}: failed to run {} --version: {source}",
+        pinned_version(),
+        binary.display()
+    )]
     VersionProbe {
         binary: PathBuf,
+        #[source]
         source: acacia_process_supervisor::ProcessRunError,
     },
     /// There is no managed archive for this host.
+    #[error(
+        "no pinned cargo-nextest archive for {os}/{arch}; set {NEXTEST_PATH_ENV} to cargo-nextest {}",
+        pinned_version()
+    )]
     UnsupportedHost { os: String, arch: String },
     /// The Acacia cache directory could not be located.
+    #[error(
+        "could not install cargo-nextest {}: could not locate the Acacia cache directory \
+         (see ACACIA_HOME); set {NEXTEST_PATH_ENV} to use an existing copy",
+        pinned_version()
+    )]
     CacheDirectoryUnavailable,
     /// A filesystem operation failed while preparing or publishing the managed binary.
-    InstallIO { binary: PathBuf, source: std::io::Error },
+    #[error(
+        "could not install cargo-nextest {}: {}: {source}; \
+         set {NEXTEST_PATH_ENV} to use an existing copy",
+        pinned_version(),
+        binary.display()
+    )]
+    InstallIO {
+        binary: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     /// Acquiring the per-cache install lock failed.
+    #[error(
+        "could not install cargo-nextest {}: {}: {source}; \
+         set {NEXTEST_PATH_ENV} to use an existing copy",
+        pinned_version(),
+        binary.display()
+    )]
     InstallLock {
         binary: PathBuf,
+        #[source]
         source: acacia_process_supervisor::ProcessRunError,
     },
     /// Downloading the managed binary is disabled by `CARGO_NET_OFFLINE`.
+    #[error(
+        "could not install cargo-nextest {}: {}: downloads are disabled by CARGO_NET_OFFLINE; \
+         set {NEXTEST_PATH_ENV} to use an existing copy",
+        pinned_version(),
+        binary.display()
+    )]
     OfflineDownloadsDisabled { binary: PathBuf },
     /// Downloading or extracting the managed archive failed.
+    #[error(
+        "could not install cargo-nextest {}: {}: {source}; \
+         set {NEXTEST_PATH_ENV} to use an existing copy",
+        pinned_version(),
+        binary.display()
+    )]
     InstallDownload {
         binary: PathBuf,
+        #[source]
         source: acacia_download::DownloadError,
     },
     /// The extracted archive did not contain only the expected executable at its root.
+    #[error(
+        "could not install cargo-nextest {}: {}: archive must contain only {} at its root; \
+         set {NEXTEST_PATH_ENV} to use an existing copy",
+        pinned_version(),
+        binary.display(),
+        expected_name.to_string_lossy()
+    )]
     UnexpectedArchiveLayout { binary: PathBuf, expected_name: OsString },
     /// The caller canceled or its deadline elapsed.
-    Interrupted(acacia_process_supervisor::ProcessRunError),
-}
-
-impl std::fmt::Display for NextestToolError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Misconfigured(reason) => write!(
-                formatter,
-                "could not resolve pinned cargo-nextest {}: {reason}",
-                pinned_version()
-            ),
-            Self::VersionProbe { binary, source } => write!(
-                formatter,
-                "could not resolve pinned cargo-nextest {}: failed to run {} --version: {source}",
-                pinned_version(),
-                binary.display()
-            ),
-            Self::UnsupportedHost { os, arch } => write!(
-                formatter,
-                "no pinned cargo-nextest archive for {os}/{arch}; set {NEXTEST_PATH_ENV} to cargo-nextest {}",
-                pinned_version()
-            ),
-            Self::CacheDirectoryUnavailable => write!(
-                formatter,
-                "could not install cargo-nextest {}: could not locate the Acacia cache directory \
-                 (see ACACIA_HOME); set {NEXTEST_PATH_ENV} to use an existing copy",
-                pinned_version()
-            ),
-            Self::InstallIO { binary, source } => write!(
-                formatter,
-                "could not install cargo-nextest {}: {}: {source}; \
-                 set {NEXTEST_PATH_ENV} to use an existing copy",
-                pinned_version(),
-                binary.display()
-            ),
-            Self::InstallLock { binary, source } => write!(
-                formatter,
-                "could not install cargo-nextest {}: {}: {source}; \
-                 set {NEXTEST_PATH_ENV} to use an existing copy",
-                pinned_version(),
-                binary.display()
-            ),
-            Self::OfflineDownloadsDisabled { binary } => write!(
-                formatter,
-                "could not install cargo-nextest {}: {}: downloads are disabled by CARGO_NET_OFFLINE; \
-                 set {NEXTEST_PATH_ENV} to use an existing copy",
-                pinned_version(),
-                binary.display()
-            ),
-            Self::InstallDownload { binary, source } => write!(
-                formatter,
-                "could not install cargo-nextest {}: {}: {source}; \
-                 set {NEXTEST_PATH_ENV} to use an existing copy",
-                pinned_version(),
-                binary.display()
-            ),
-            Self::UnexpectedArchiveLayout { binary, expected_name } => write!(
-                formatter,
-                "could not install cargo-nextest {}: {}: archive must contain only {} at its root; \
-                 set {NEXTEST_PATH_ENV} to use an existing copy",
-                pinned_version(),
-                binary.display(),
-                expected_name.to_string_lossy()
-            ),
-            Self::Interrupted(error) => error.fmt(formatter),
-        }
-    }
-}
-
-impl std::error::Error for NextestToolError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::VersionProbe { source, .. } => Some(source),
-            Self::InstallIO { source, .. } => Some(source),
-            Self::InstallLock { source, .. } => Some(source),
-            Self::InstallDownload { source, .. } => Some(source),
-            Self::Interrupted(error) => Some(error),
-            Self::Misconfigured(_)
-            | Self::UnsupportedHost { .. }
-            | Self::CacheDirectoryUnavailable
-            | Self::OfflineDownloadsDisabled { .. }
-            | Self::UnexpectedArchiveLayout { .. } => None,
-        }
-    }
+    #[error("{0}")]
+    Interrupted(#[source] acacia_process_supervisor::ProcessRunError),
 }
 
 /// Resolve the pinned `cargo-nextest` executable for this host, installing it on a cache miss.
