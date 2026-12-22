@@ -24,7 +24,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `import` | `cmd_import` and `cmd_import_report`: import everything under the assets folder for one target, print retried cache entries and Stage 2 compile diagnostics to stderr, and return the `ImportReport` |
+| `import` | `cmd_import_report`: import everything under the assets folder for one target, print retried cache entries, Stage 2 compile diagnostics and a summary to stderr, and return the `ImportReport`; `cmd_import_paths`: import the named project-relative assets, forced or not, and return the asset of each. Both end once the caller sets their cancellation flag |
 | `import_model` | `cmd_import_source`, `stage_external_model`, `cmd_import_model_with_service` (`import-worker-fixtures`); `ImportModelReport`, `StagedModel`, `StagedDependency`, `StagedDependencyKind`; path safety and the texture settings table |
 | `import_model::format` | `ModelFormat` from the file extension and its `dependencies`, through each format crate's model dependency function |
 | `error` | `ImportCliError`, wrapping manifest, import, registry, loader, I/O, and model staging errors |
@@ -114,7 +114,7 @@ force-imports the model and commits.
 
 ## Entry points
 
-- `cmd_import`, `cmd_import_report` and `cmd_import_source`, called by
-  the `Import` command in `crates/acacia-cli/src/main.rs`.
+- `cmd_import_report`, `cmd_import_paths` and `cmd_import_source`, called by
+  the import route in `crates/acacia-cli/src/import.rs`.
 - `stage_external_model` and `cmd_import_model_with_service`, used by
   `tests/integration/main.rs`.

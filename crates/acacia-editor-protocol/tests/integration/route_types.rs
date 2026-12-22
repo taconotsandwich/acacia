@@ -135,7 +135,11 @@ fn optional_arguments_may_be_null_and_required_ones_may_not() {
         ("force".to_string(), EditorHostValue::Null),
     ]);
     assert!(validate_argument_types(spec, &arguments).is_ok());
-    let arguments = BTreeMap::from([("paths".to_string(), EditorHostValue::Null)]);
+    let spec = route_spec(api::EDITOR_SESSION_WORLD_NODES_SET_ENABLED).unwrap();
+    let arguments = BTreeMap::from([
+        ("node".to_string(), EditorHostValue::Null),
+        ("enabled".to_string(), value(json!(true))),
+    ]);
     assert!(validate_argument_types(spec, &arguments).is_err());
 }
 

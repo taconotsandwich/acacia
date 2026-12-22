@@ -101,6 +101,14 @@ pub enum CliError {
         source: Box<acacia_lightbake::LightingBakeProfileError>,
     },
 
+    #[cfg(feature = "import")]
+    #[error("an import takes paths or a source, not both, and a force only with paths")]
+    ImportSelection,
+
+    #[cfg(feature = "lighting")]
+    #[error("a lighting bake needs the scene to bake")]
+    LightingSceneRequired,
+
     #[cfg(feature = "lighting")]
     #[error(transparent)]
     LightingBake(Box<acacia_lightbake::SceneBakeError>),

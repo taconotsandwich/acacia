@@ -19,10 +19,16 @@ use acacia_editor_protocol::{
 };
 use serde_json::{Value, json};
 
+#[cfg(feature = "lighting")]
+use crate::bake_lighting;
 #[cfg(feature = "build")]
 use crate::build;
+#[cfg(feature = "import")]
+use crate::import;
 #[cfg(feature = "run")]
 use crate::run;
+#[cfg(feature = "editor")]
+use crate::scripts;
 use crate::{check, doctor, error::CliError};
 
 struct HostedRoute {
@@ -55,6 +61,21 @@ static ROUTES: &[HostedRoute] = &[
         api: api::PROJECT_RUN,
         run: run::run,
     },
+    #[cfg(feature = "import")]
+    HostedRoute {
+        api: api::PROJECT_IMPORT,
+        run: import::run,
+    },
+    #[cfg(feature = "editor")]
+    HostedRoute {
+        api: api::PROJECT_SCRIPTS_BUILD,
+        run: scripts::run,
+    },
+    #[cfg(feature = "lighting")]
+    HostedRoute {
+        api: api::PROJECT_LIGHTING_BAKE,
+        run: bake_lighting::run,
+    },
 ];
 
 /// One call of a route, its arguments of the types the route's spec declares.
@@ -69,6 +90,16 @@ pub struct RouteCall<'a> {
 impl RouteCall<'_> {
     pub fn is_cancelled(&self) -> bool {
         self.cancellation.load(Ordering::Acquire)
+    }
+
+    /// Fail as cancelled once the work is to stop, so a handler does not start
+    /// what its caller no longer wants.
+    pub fn ensure_running(&self) -> Result<(), CliError> {
+        if self.is_cancelled() {
+            Err(CliError::Cancelled)
+        } else {
+            Ok(())
+        }
     }
 
     /// The project of a route that acts on nothing else.

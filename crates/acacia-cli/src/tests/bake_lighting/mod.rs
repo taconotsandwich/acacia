@@ -1,6 +1,10 @@
-use std::fs;
+use std::{fs, sync::atomic::AtomicBool};
+
+use acacia_editor_protocol::jobs::{JobStatus, JobStore};
+use serde_json::json;
 
 use super::*;
+use crate::tests::read_back;
 
 #[cfg(feature = "acacia-rendering3d")]
 fn scene_source() -> String {
@@ -79,4 +83,72 @@ fn bake_lighting_reports_bad_profiles_and_missing_scenes() {
         CliError::LightingProfileRead { path, .. } if path == absent
     ));
     assert_eq!(fs::read_dir(project.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn a_bake_route_without_a_scene_fails_and_a_cancelled_one_ends_cancelled() {
+    let project = tempfile::tempdir().unwrap();
+    fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = 'baked'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let reply = routes::run(
+        api::PROJECT_LIGHTING_BAKE,
+        Some(project.path()),
+        json!({}),
+        Arc::default(),
+    )
+    .unwrap();
+    assert!(matches!(reply.error, Some(CliError::LightingSceneRequired)));
+    let job = JobStore::read(project.path(), reply.job_id.unwrap().as_str()).unwrap();
+    assert_eq!(job.status, JobStatus::Failed);
+
+    let reply = routes::run(
+        api::PROJECT_LIGHTING_BAKE,
+        Some(project.path()),
+        json!({"scene":"room.acacia"}),
+        Arc::new(AtomicBool::new(true)),
+    )
+    .unwrap();
+    assert!(matches!(reply.error, Some(CliError::Cancelled)));
+    let job = JobStore::read(project.path(), reply.job_id.unwrap().as_str()).unwrap();
+    assert_eq!(job.status, JobStatus::Cancelled);
+    assert!(job.cancellation_requested);
+}
+
+#[cfg(feature = "acacia-rendering3d")]
+#[test]
+fn a_bake_route_records_the_files_it_wrote_and_the_warnings_it_raised() {
+    let project = tempfile::tempdir().unwrap();
+    fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = 'baked'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    fs::create_dir(project.path().join("scenes")).unwrap();
+    fs::write(project.path().join("scenes/room.acacia"), scene_source()).unwrap();
+    fs::write(
+        project.path().join("fast.acaciadata"),
+        "type = \"LightingBakeProfileAsset\"\nsamples = 4\nbounces = 1\n",
+    )
+    .unwrap();
+
+    let reply = routes::run(
+        api::PROJECT_LIGHTING_BAKE,
+        Some(project.path()),
+        json!({"scene":"scenes/room.acacia","profile":"fast.acaciadata"}),
+        Arc::default(),
+    )
+    .unwrap();
+
+    assert!(reply.error.is_none(), "{:?}", reply.error);
+    let value = reply.value.unwrap();
+    let written = project
+        .path()
+        .join("scenes/room.lighting-probes-00000000-0000-0000-0000-000000000010.acaciadata");
+    assert_eq!(value["written"], json!([written.display().to_string()]));
+    assert_eq!(value["warnings"], json!([]));
+    let job = JobStore::read(project.path(), reply.job_id.unwrap().as_str()).unwrap();
+    assert_eq!(job.result.unwrap()["value"], read_back(&value));
 }

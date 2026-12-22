@@ -17,6 +17,15 @@ pub enum ImportCliError {
     #[error(transparent)]
     IO(#[from] std::io::Error),
 
+    #[error("the import was canceled")]
+    Canceled,
+
+    #[error("'{path}' is not a path under assets/")]
+    AssetPathOutsideAssets { path: String },
+
+    #[error("the import of '{path}' published no asset")]
+    AssetNotImported { path: String },
+
     #[error("no assets/ directory under {}", .project.display())]
     MissingAssetsDirectory { project: PathBuf },
 

@@ -2,6 +2,7 @@
 
 pub mod editor;
 pub mod error;
+pub mod scripts;
 
 pub use acacia_editor::project::EnvOverrides;
 pub use acacia_editor_host::logs::console_tracing_layer;

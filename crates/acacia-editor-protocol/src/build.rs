@@ -274,7 +274,7 @@ pub enum PlayerBuildCall {
 
 /// Refuse the arguments `names` lists, which a route takes on the command line
 /// and the editor has no use for.
-fn refuse_command_line_arguments(
+pub fn refuse_command_line_arguments(
     api: &'static str,
     arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
     names: &[&'static str],

@@ -12,7 +12,8 @@ Package: none. Zone: tooling.
   reports, `--watch` and the global `--trace-out`.
 - Owns the commands no other crate holds: `check`, `doctor`, `pkg`, the
   node-file merge driver and `--watch`; serves the `Acacia.Project` routes
-  `check`, `doctor`, `build`, `clean` and `run` are the short forms of.
+  `check`, `doctor`, `build`, `clean`, `run`, `import`, `lighting bake` and, with
+  `editor`, `scripts build`: their verbs of the same names are the short forms.
 - Holds no build, run, import, test, editor or MCP logic; `acacia-build`,
   `acacia-run`, `acacia-import-cli`, `acacia-test-runner`, `acacia-lightbake`,
   `acacia-editor-cli` and `acacia-editor-mcp` do, each behind a feature.
@@ -29,7 +30,9 @@ Package: none. Zone: tooling.
 | `new_project` | `cmd_new`: creates through `acacia_launcher::project::create_project`, so the project joins the launcher's list |
 | `pkg` | The `acacia pkg` commands; `src/pkg/override_path.rs` prints the machine-local override file |
 | `project_test` | `acacia test`: `TestAction` (`--suite cargo\|engine`) over `TestRunner`; `src/project_test/output.rs` and `src/project_test/reports.rs` write human, JSON, JSON Lines and JUnit results |
-| `bake_lighting` | `BuildAction` and `cmd_bake_lighting` over `acacia-lightbake` |
+| `import` | The import route (`ImportArguments`, `cmd_import`) over `acacia-import-cli`: every asset, the named `paths` or a model `source` to stage; `target`, `role`, `source`, `publishBaseline` and `importCacheRetry` are the command line's alone |
+| `bake_lighting` | `BuildAction`, the lighting bake route (`BakeArguments`, its `scene` the command line's alone) and `cmd_bake_lighting` over `acacia-lightbake` |
+| `scripts` | With `editor`, the script build route over `acacia_editor_cli::scripts`; stages go to stderr |
 | `mcp` | `McpArgs` and `cmd_mcp`: the options of `acacia_editor_mcp::serve`, from flags or the `ACACIA_EDITOR_MCP_*` variables; the HTTP tokens come from the variables only |
 | `watch` | `Input`, `project_inputs` and `rerun_on_change` |
 | `merge_tool` | `cmd_merge_tool`: `three_way_merge` of node files for git |
@@ -79,7 +82,7 @@ Package: none. Zone: tooling.
 5. On Linux `build.rs` exports the binary's `acacia_*` symbols, where CoreCLR
    in the editor's headless play backend finds its `acacia_ffi` entry points,
    and sets the run path `$ORIGIN/../lib`, where a bundle keeps its libraries.
-6. A job's `value` is the `--json` report. The first Ctrl-C cancels the route's
+6. A job's `value` is the `--json` report (a bake's: files written and warnings). The first Ctrl-C cancels the route's
    work, whose job ends `Cancelled`; the second ends the process. A cancelled
    build that leaves processes behind ends `Failed` and says so.
 
@@ -129,17 +132,13 @@ Package: none. Zone: tooling.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux x86_64,
   `acacia-rendering`, ignored) launch products through `tests/product_harness/`.
   `examples/network_workloads.rs` drives the network benchmark.
-- Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
-  `fast.cli-command-output`, `fast.cli-bake-lighting`,
-  `fast.cli-import-workflows`, `fast.cli-managed-sdk`, `fast.cli-persistence`,
-  `fast.test-framework-cli`, `fast.test-framework-cli-process`,
-  `release.cli-minimal-build`, `release.cli-default-build`,
-  `release.cli-full-build`, `isolation.cli-nostd-export`, `web.cli-export`,
-  `dogfood.backend-conformance`, `android.cli-export`, `ios.cli-export`,
-  `android.cli-export-device`, `linux.cli-export`, `linux.editor-hierarchy`,
-  `formal.reachability.benchmark-workloads`, `net.server-base-images`,
-  `net.image-publish`, `net.server-images`, `net.kubernetes`, `net.impairment`,
-  `gpu.acacia-cli-fixture`.
+- Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`, `fast.cli-command-output`,
+  `fast.cli-bake-lighting`, `fast.cli-import-workflows`, `fast.cli-managed-sdk`, `fast.cli-persistence`,
+  `fast.test-framework-cli`, `fast.test-framework-cli-process`, `release.cli-minimal-build`,
+  `release.cli-default-build`, `release.cli-full-build`, `isolation.cli-nostd-export`, `web.cli-export`,
+  `dogfood.backend-conformance`, `android.cli-export`, `ios.cli-export`, `android.cli-export-device`,
+  `linux.cli-export`, `linux.editor-hierarchy`, `formal.reachability.benchmark-workloads`, `net.server-base-images`,
+  `net.image-publish`, `net.server-images`, `net.kubernetes`, `net.impairment`, `gpu.acacia-cli-fixture`.
 
 ## Entry points
 

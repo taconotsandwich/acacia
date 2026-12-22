@@ -5,6 +5,8 @@ pub mod build;
 pub mod check;
 pub mod doctor;
 pub mod error;
+#[cfg(feature = "import")]
+pub mod import;
 pub mod manifest;
 #[cfg(feature = "acacia-agent")]
 pub mod mcp;
@@ -16,6 +18,8 @@ pub mod project_test;
 pub mod routes;
 #[cfg(feature = "run")]
 pub mod run;
+#[cfg(feature = "editor")]
+pub mod scripts;
 pub mod validate_node;
 pub mod watch;
 
