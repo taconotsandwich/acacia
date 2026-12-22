@@ -1,36 +1,21 @@
 use acacia_core::__private::collections::HashMap;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::fmt;
 
 use acacia_ecs::Resource;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ScriptReferenceRegistryError {
+    #[error("script reference metadata already owns script '{script}'")]
     DuplicateScript { script: String },
+    #[error(
+        "script reference metadata gives '{current}' the former name '{former}', \
+         which another script already has or claims"
+    )]
     ClaimedFormerName { current: String, former: String },
+    #[error("no selected script host owns authored script '{script}'")]
     UnownedScript { script: String },
 }
-
-impl fmt::Display for ScriptReferenceRegistryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::DuplicateScript { script } => {
-                write!(f, "script reference metadata already owns script '{script}'")
-            }
-            Self::ClaimedFormerName { current, former } => write!(
-                f,
-                "script reference metadata gives '{current}' the former name '{former}', \
-                 which another script already has or claims"
-            ),
-            Self::UnownedScript { script } => {
-                write!(f, "no selected script host owns authored script '{script}'")
-            }
-        }
-    }
-}
-
-impl core::error::Error for ScriptReferenceRegistryError {}
 
 const DICTIONARY_KEY_FIELD: &str = "Key";
 const DICTIONARY_VALUE_FIELD: &str = "Value";

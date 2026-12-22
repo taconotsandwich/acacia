@@ -97,8 +97,8 @@ Package: `acacia-core`. Zone: runtime.
 ## Dependencies
 
 - `acacia-core`, `acacia-ecs`, `acacia-binary` (AVAL tables),
-  `acacia-api-desc`, `glam`, `xxhash-rust`; `managed-data` adds `serde`,
-  `serde_json`, `thiserror` and `uuid`.
+  `acacia-api-desc`, `glam`, `thiserror`, `xxhash-rust`; `managed-data`
+  adds `serde`, `serde_json` and `uuid`.
 - Must not depend on `acacia-node`, `acacia-scripting-core`,
   `acacia-scripting-ffi` or `acacia-script-host` (cycles).
 - Dependents: `acacia-scripting-core`, `acacia-scripting-ffi`,

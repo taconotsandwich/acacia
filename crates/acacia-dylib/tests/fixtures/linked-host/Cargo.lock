@@ -247,6 +247,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "glam",
+ "thiserror",
  "xxhash-rust",
 ]
 

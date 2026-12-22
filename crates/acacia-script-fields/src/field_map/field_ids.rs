@@ -1,6 +1,5 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::fmt;
 
 use super::types::{DynamicFieldEntry, FieldBlobEntry, FieldEntry};
 
@@ -129,48 +128,25 @@ fn validate_field_name(name: &str) -> Result<(), FieldIdError> {
     Ok(())
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum FieldIdError {
+    #[error("field ID space is exhausted")]
     TooManyFields,
+    #[error("field has an empty canonical name")]
     EmptyName,
+    #[error("duplicate fixed field leaf {name} at offset {ecs_offset} with tag {type_tag}")]
     DuplicateFixedLeaf {
         ecs_offset: u16,
         name: String,
         type_tag: u8,
     },
+    #[error("canonical field name {name} is assigned to both IDs {first_id} and {second_id}")]
     DuplicateCanonicalName {
         name: String,
         first_id: u32,
         second_id: u32,
     },
 }
-
-impl fmt::Display for FieldIdError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::TooManyFields => formatter.write_str("field ID space is exhausted"),
-            Self::EmptyName => formatter.write_str("field has an empty canonical name"),
-            Self::DuplicateFixedLeaf {
-                ecs_offset,
-                name,
-                type_tag,
-            } => write!(
-                formatter,
-                "duplicate fixed field leaf {name} at offset {ecs_offset} with tag {type_tag}"
-            ),
-            Self::DuplicateCanonicalName {
-                name,
-                first_id,
-                second_id,
-            } => write!(
-                formatter,
-                "canonical field name {name} is assigned to both IDs {first_id} and {second_id}"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for FieldIdError {}
 
 #[cfg(test)]
 #[path = "../tests/field_map/field_ids.rs"]
