@@ -1,5 +1,3 @@
-use std::fmt;
-
 use crate::AudioBackend;
 use crate::backend::AudioBackendInternal;
 use acacia_app::SettingsError;
@@ -7,14 +5,19 @@ use acacia_app::SettingsError;
 use super::AudioMixerSettings;
 
 /// Failures collected while opening the requested output and any configured fallbacks.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum OutputSelectionError {
-    Primary(Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    Primary(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("{primary}; default output also failed: {default}")]
     DefaultFailed {
+        #[source]
         primary: Box<dyn std::error::Error + Send + Sync>,
         default: Box<dyn std::error::Error + Send + Sync>,
     },
+    #[error("{primary}{}; {} fallback also failed: {fallback}", default_failure(.default.as_deref()), .backend.id())]
     FallbackFailed {
+        #[source]
         primary: Box<dyn std::error::Error + Send + Sync>,
         default: Option<Box<dyn std::error::Error + Send + Sync>>,
         backend: AudioBackend,
@@ -22,36 +25,10 @@ pub enum OutputSelectionError {
     },
 }
 
-impl fmt::Display for OutputSelectionError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Primary(primary) => write!(f, "{primary}"),
-            Self::DefaultFailed { primary, default } => {
-                write!(f, "{primary}; default output also failed: {default}")
-            }
-            Self::FallbackFailed {
-                primary,
-                default,
-                backend,
-                fallback,
-            } => {
-                write!(f, "{primary}")?;
-                if let Some(default) = default {
-                    write!(f, "; default output also failed: {default}")?;
-                }
-                write!(f, "; {} fallback also failed: {fallback}", backend.id())
-            }
-        }
-    }
-}
-
-impl std::error::Error for OutputSelectionError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Primary(primary) | Self::DefaultFailed { primary, .. } | Self::FallbackFailed { primary, .. } => {
-                Some(primary.as_ref())
-            }
-        }
+fn default_failure(default: Option<&(dyn std::error::Error + Send + Sync + 'static)>) -> String {
+    match default {
+        None => String::new(),
+        Some(default) => format!("; default output also failed: {default}"),
     }
 }
 

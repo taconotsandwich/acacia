@@ -54,6 +54,7 @@ acacia-app = { path = "../acacia-app" }
 glam = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+thiserror = { workspace = true }
 postcard = { workspace = true }
 bitflags = { workspace = true }
 crossbeam-channel = { workspace = true }
