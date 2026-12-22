@@ -3,7 +3,6 @@
 //! A game's bus reads through the link, a clip on a thread of its own. What the
 //! view shows always comes from the analyzers: nothing here measures anything.
 
-use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -20,39 +19,14 @@ use crate::live::views::{LiveSource, mix_edit, status_line};
 use acacia_audio_session_editor::live::{LiveCommandId, LiveCommandState, LiveObservation, LiveStatus};
 
 /// Failure when parsing spectrum options or starting clip analysis.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum SpectrumAnalysisError {
+    #[error("{field} must be a number, not '{value}'.")]
     InvalidNumber { field: &'static str, value: String },
+    #[error("The window is rectangular, hann, hamming or blackman, not '{value}'.")]
     InvalidWindow { value: String },
-    SpawnWorker(io::Error),
-}
-
-impl From<io::Error> for SpectrumAnalysisError {
-    fn from(error: io::Error) -> Self {
-        Self::SpawnWorker(error)
-    }
-}
-
-impl fmt::Display for SpectrumAnalysisError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidNumber { field, value } => write!(f, "{field} must be a number, not '{value}'."),
-            Self::InvalidWindow { value } => write!(
-                f,
-                "The window is rectangular, hann, hamming or blackman, not '{value}'."
-            ),
-            Self::SpawnWorker(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for SpectrumAnalysisError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::SpawnWorker(error) => Some(error),
-            Self::InvalidNumber { .. } | Self::InvalidWindow { .. } => None,
-        }
-    }
+    #[error("{0}")]
+    SpawnWorker(#[from] io::Error),
 }
 
 /// How long a reading goes without news before the view says it is held.

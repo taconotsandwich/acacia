@@ -1,6 +1,5 @@
 //! What a view needs from the link, so that its tests can also script the link.
 
-use std::fmt;
 use std::sync::Arc;
 
 use acacia_audio::AudioLiveEdit;
@@ -10,43 +9,14 @@ use acacia_audio_session_editor::live::{
 };
 
 /// Failure when building or sending a live audio edit through a [`LiveSource`].
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum LiveSourceError {
-    Live(LiveError),
-    InvalidEdit(serde_json::Error),
+    #[error("{0}")]
+    Live(#[from] LiveError),
+    #[error("{0}")]
+    InvalidEdit(#[from] serde_json::Error),
+    #[error("The live audio source is read-only.")]
     ReadOnly,
-}
-
-impl From<LiveError> for LiveSourceError {
-    fn from(error: LiveError) -> Self {
-        Self::Live(error)
-    }
-}
-
-impl From<serde_json::Error> for LiveSourceError {
-    fn from(error: serde_json::Error) -> Self {
-        Self::InvalidEdit(error)
-    }
-}
-
-impl fmt::Display for LiveSourceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Live(error) => write!(f, "{error}"),
-            Self::InvalidEdit(error) => write!(f, "{error}"),
-            Self::ReadOnly => write!(f, "The live audio source is read-only."),
-        }
-    }
-}
-
-impl std::error::Error for LiveSourceError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Live(error) => Some(error),
-            Self::InvalidEdit(error) => Some(error),
-            Self::ReadOnly => None,
-        }
-    }
 }
 
 pub trait LiveSource {
