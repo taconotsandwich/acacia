@@ -10,6 +10,11 @@ use acacia_ecs::World;
 /// Packed project data to use in place of the data discovered beside the
 /// executable, when that directory exists.
 pub(crate) const DATA_DIR: &str = "data.dir";
+/// The world to start in, as `[build].startup_world` names one: the source
+/// file, relative to the project. Unset means the world of the build. The
+/// browser build ignores it, because whoever writes a link to the page chooses
+/// its address.
+pub(crate) const WORLD_STARTUP: &str = "world.startup";
 /// The address remote inspection listens on. Unset means it does not run.
 pub(crate) const INSPECT_LISTEN: &str = "inspect.listen";
 /// The 64-character hex bearer token of remote inspection. Unset means a

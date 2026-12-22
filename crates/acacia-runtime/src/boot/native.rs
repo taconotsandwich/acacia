@@ -33,6 +33,8 @@ impl<'a> AppBoot<'a> {
     /// [`launch_values`](crate::launch_values()). They are in the world before
     /// any plugin builds. Data discovery prefers the directory `data.dir`
     /// names when it exists; data selected with [`AppBoot::at`] ignores it.
+    /// Either way `world.startup` names the world to start in, in place of the
+    /// build's.
     pub fn launch_values(mut self, values: LaunchValues) -> Self {
         self.launch_values = values;
         self

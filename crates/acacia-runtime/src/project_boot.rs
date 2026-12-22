@@ -1,4 +1,5 @@
-use acacia_app::App;
+use acacia_app::{App, LaunchValues};
+use acacia_loader::StartupWorldPaths;
 
 use crate::StartupError;
 #[cfg(feature = "native-plugin-embedded")]
@@ -12,7 +13,7 @@ use crate::persistence::configure_persistence;
 use crate::{
     RuntimeConfig,
     asset_data::{discover_data_dir, mount_asset_data},
-    launch::{DATA_DIR, launch_value},
+    launch::{DATA_DIR, WORLD_STARTUP, launch_value},
     project_time::configure_fixed_timestep,
     world_boot::load_startup_node,
 };
@@ -24,10 +25,38 @@ pub(crate) fn load_project(
     data_dir: Option<std::path::PathBuf>,
 ) -> Option<(std::path::PathBuf, RuntimeConfig)> {
     let data_dir = data_dir.or_else(|| {
-        let values = app.world.resource::<acacia_app::LaunchValues>();
+        let values = app.world.resource::<LaunchValues>();
         discover_data_dir(launch_value(&values, DATA_DIR).map(std::path::Path::new))
     });
-    load_discovered_project(app, data_dir)
+    let (data_dir, mut config) = load_discovered_project(app, data_dir)?;
+    let selected = select_startup_world(&app.world.resource::<LaunchValues>(), &data_dir, &mut config);
+    if let Err(error) = selected {
+        StartupError::record(app, error);
+        return None;
+    }
+    Some((data_dir, config))
+}
+
+/// Put the world [`WORLD_STARTUP`] names in place of the build's. Everything
+/// after this reads the config, so the log and [`AppBootInfo`] name the world
+/// that loads.
+fn select_startup_world(
+    values: &LaunchValues,
+    data_dir: &std::path::Path,
+    config: &mut RuntimeConfig,
+) -> Result<(), String> {
+    let Some(path) = launch_value(values, WORLD_STARTUP) else {
+        return Ok(());
+    };
+    let world = StartupWorldPaths::new(path).map_err(|error| format!("{WORLD_STARTUP}: {error}"))?;
+    if !data_dir.join(world.packed()).is_file() {
+        return Err(format!(
+            "{WORLD_STARTUP}: this build has no world '{path}'; only worlds under assets/worlds/ are packed"
+        ));
+    }
+    config.startup_world = Some(world.source().to_owned());
+    config.startup_node_bin = Some(world.packed().to_owned());
+    Ok(())
 }
 
 fn load_discovered_project(

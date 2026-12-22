@@ -190,6 +190,167 @@ fn a_missing_or_blank_data_dir_falls_through_to_discovery() {
     }
 }
 
+/// The root node of the world the build names.
+#[cfg(not(feature = "native-plugin-embedded"))]
+const HOME_ROOT: uuid::Uuid = uuid::Uuid::from_u128(0x10);
+/// The root node of another world the build packed.
+#[cfg(not(feature = "native-plugin-embedded"))]
+const ARENA_ROOT: uuid::Uuid = uuid::Uuid::from_u128(0x20);
+
+#[cfg(not(feature = "native-plugin-embedded"))]
+fn pack_world(data_dir: &std::path::Path, packed: &str, root: uuid::Uuid) {
+    let source = format!(
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "world"
+format_version = {}
+
+[[node]]
+id = "{root}"
+name = "Root"
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+"#,
+        acacia_node::NODE_FILE_FORMAT
+    );
+    let node_file = acacia_node::parse_node_file(&source).unwrap();
+    let path = data_dir.join(packed);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, acacia_node::binary::write::write_binary(&node_file).unwrap()).unwrap();
+}
+
+/// A build that starts in `home` and also packed `levels/arena`.
+#[cfg(not(feature = "native-plugin-embedded"))]
+fn fixture_with_worlds() -> tempfile::TempDir {
+    let directory = fixture();
+    let manifest_path = directory.path().join("runtime.bin");
+    let mut manifest = acacia_loader::binary_manifest::from_bytes(&std::fs::read(&manifest_path).unwrap()).unwrap();
+    manifest.startup_world = Some("assets/worlds/home.acacia".into());
+    manifest.startup_node_bin = Some("worlds/home.bin".into());
+    std::fs::write(
+        &manifest_path,
+        acacia_loader::binary_manifest::encode(&manifest).unwrap(),
+    )
+    .unwrap();
+    pack_world(directory.path(), "worlds/home.bin", HOME_ROOT);
+    pack_world(directory.path(), "worlds/levels/arena.bin", ARENA_ROOT);
+    directory
+}
+
+/// The root of the world `values` starts in, and the source and the packed
+/// path the boot tells its services.
+#[cfg(not(feature = "native-plugin-embedded"))]
+fn started_world(data_dir: &std::path::Path, values: LaunchValues) -> (uuid::Uuid, Option<String>, Option<String>) {
+    let mut told = None;
+    let mut app = build_app(AppBoot::at(data_dir).launch_values(values).prepare(|app, info| {
+        let loaded = [HOME_ROOT, ARENA_ROOT]
+            .into_iter()
+            .filter(|root| app.world.lookup_by_id(*root).is_some())
+            .collect::<Vec<_>>();
+        let [root] = loaded[..] else {
+            panic!("one world must load, found the roots {loaded:?}");
+        };
+        told = Some((root, info.startup_world.clone(), info.startup_node_bin.clone()));
+        Ok(())
+    }))
+    .unwrap();
+    app.shutdown().unwrap();
+    told.unwrap()
+}
+
+#[cfg(not(feature = "native-plugin-embedded"))]
+#[test]
+fn the_world_a_launch_names_replaces_the_builds_for_every_service() {
+    let directory = fixture_with_worlds();
+    let arena = (
+        ARENA_ROOT,
+        Some("assets/worlds/levels/arena.acacia".to_owned()),
+        Some("worlds/levels/arena.bin".to_owned()),
+    );
+    let from_env = crate::launch_values(
+        [(
+            "ACACIA_WORLD_STARTUP".into(),
+            "assets/worlds/levels/arena.acacia".into(),
+        )],
+        [],
+    )
+    .unwrap();
+    assert_eq!(started_world(directory.path(), from_env), arena);
+    let respelled = launch_values(&[("world.startup", r" ./assets\worlds\levels\arena.acacia ")]);
+    assert_eq!(started_world(directory.path(), respelled), arena);
+}
+
+#[cfg(not(feature = "native-plugin-embedded"))]
+#[test]
+fn an_unset_or_blank_startup_world_leaves_the_builds() {
+    let directory = fixture_with_worlds();
+    let home = (
+        HOME_ROOT,
+        Some("assets/worlds/home.acacia".to_owned()),
+        Some("worlds/home.bin".to_owned()),
+    );
+    for values in [
+        LaunchValues::default(),
+        launch_values(&[("world.startup", "")]),
+        launch_values(&[("world.startup", "  ")]),
+    ] {
+        assert_eq!(started_world(directory.path(), values), home);
+    }
+}
+
+#[cfg(not(feature = "native-plugin-embedded"))]
+#[test]
+fn a_startup_world_the_build_cannot_load_stops_the_start() {
+    let directory = fixture_with_worlds();
+    std::fs::create_dir(directory.path().join("worlds/folder.bin")).unwrap();
+    let missing = "only worlds under assets/worlds/ are packed";
+    for (path, reason) in [
+        (
+            "/assets/worlds/home.acacia",
+            "'/assets/worlds/home.acacia' must be relative to the project".to_owned(),
+        ),
+        (
+            "assets/../worlds/home.acacia",
+            "'assets/../worlds/home.acacia' must stay inside the project".to_owned(),
+        ),
+        (
+            "worlds/home.acacia",
+            "'worlds/home.acacia' must be under assets/".to_owned(),
+        ),
+        (
+            "assets/worlds/home.bin",
+            "'assets/worlds/home.bin' must name a .acacia file".to_owned(),
+        ),
+        (
+            "assets/scenes/cave.acacia",
+            format!("this build has no world 'assets/scenes/cave.acacia'; {missing}"),
+        ),
+        (
+            "assets/worlds/folder.acacia",
+            format!("this build has no world 'assets/worlds/folder.acacia'; {missing}"),
+        ),
+    ] {
+        let mut prepared = false;
+        let boot = AppBoot::at(directory.path())
+            .launch_values(launch_values(&[("world.startup", path)]))
+            .prepare(|_, _| {
+                prepared = true;
+                Ok(())
+            });
+        let error = build_app(boot).err().expect("a bad startup world must stop the start");
+        let AppPreparationError::Startup(startup) = error else {
+            panic!("only the start must fail, got {error}");
+        };
+        assert_eq!(startup.errors(), [format!("world.startup: {reason}")]);
+        assert!(!prepared);
+    }
+}
+
 #[cfg(all(feature = "project-tests", not(feature = "native-plugin-embedded")))]
 #[test]
 fn a_test_session_leaves_published_values_in_the_world() {

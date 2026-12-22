@@ -39,8 +39,8 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Flow
 
-`build_app` puts the `LaunchValues` in the world, then adds `DefaultPlugins` (or `ServerPlugins`);
-`load_project` loads `RuntimeConfig`, and `add_platform_plugins_for_config` adds the plugins before the GPU,
+`build_app` puts the `LaunchValues` in the world, then adds `DefaultPlugins` (or `ServerPlugins`); `load_project` loads
+`RuntimeConfig`, with the world `world.startup` names if set (not on the web), and `add_platform_plugins_for_config` adds the plugins before the GPU,
 the device, then render, package and tail plugins. `boot_project` runs: plugin product check, persistence,
 asset mount, settings, fixed timestep, color space, audio output, application services, native plugins, C#
 scripts, Rust scripts, data pre-cache, renderer assembly, startup node, `prepare`, script routing and the
