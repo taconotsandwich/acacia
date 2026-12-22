@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use acacia_asset::AssetRegistryError;
+use acacia_loader::StartupWorldError;
 use acacia_node::NodeError;
 use acacia_pkg::asset_merge::CrossBoundaryViolation;
 use acacia_script_fields::ScriptReferenceRegistryError;
@@ -102,23 +103,8 @@ pub enum AssetBuildError {
     #[error("invalid compiled script metadata: {0}")]
     InvalidCompiledScriptMetadata(#[source] std::io::Error),
 
-    #[error("startup_world must not be empty")]
-    EmptyStartupWorld,
-
-    #[error("startup_world must be project-relative")]
-    AbsoluteStartupWorld { path: PathBuf },
-
-    #[error("startup_world must point to a .acacia node file")]
-    StartupWorldNotAcacia { path: PathBuf },
-
-    #[error("startup_world must stay inside the project")]
-    StartupWorldOutsideProject { path: PathBuf },
-
-    #[error("startup_world must be under assets/")]
-    StartupWorldOutsideAssets { path: PathBuf },
-
-    #[error("startup_world must point to a .acacia file under assets/")]
-    StartupWorldMissingFileName { path: PathBuf },
+    #[error("invalid startup_world: {0}")]
+    InvalidStartupWorld(#[source] StartupWorldError),
 
     #[error("node file {} is outside assets/", path.display())]
     NodeFileOutsideAssets { path: PathBuf },

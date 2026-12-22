@@ -1,9 +1,12 @@
+use acacia_loader::StartupWorldPaths;
+
 use super::{BuildContext, BuildError, BuildOptions, BuildProfile, ManagedHostMode, TargetPlatform};
+use crate::error::AssetBuildError;
 
 pub(super) fn apply(ctx: &mut BuildContext, options: &BuildOptions) -> Result<Option<ManagedHostMode>, BuildError> {
     let mode = managed_mode(ctx.target, ctx.profile, options)?;
     if let Some(startup) = &options.startup_node_asset {
-        super::runtime_manifest::validated_startup_world_path(startup)?;
+        StartupWorldPaths::new(startup).map_err(AssetBuildError::InvalidStartupWorld)?;
         ctx.manifest.build.startup_world = Some(startup.clone());
     }
     ctx.import_cache_retry = options.import_cache_retry;

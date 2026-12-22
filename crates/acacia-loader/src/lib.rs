@@ -41,6 +41,7 @@ pub mod provider;
 mod registry;
 #[cfg(feature = "std")]
 pub mod server;
+mod startup_world;
 
 #[cfg(feature = "std")]
 pub use binary_catalog::BinaryCatalog;
@@ -78,6 +79,7 @@ pub use provider::HttpProvider;
 pub use provider::{AssetProvider, LocalProvider, MemoryProvider, PackedMemoryProvider};
 #[cfg(feature = "std")]
 pub use server::{AssetEvent, AssetServer};
+pub use startup_world::{StartupWorldError, StartupWorldPaths};
 
 pub mod engine;
 pub mod script;

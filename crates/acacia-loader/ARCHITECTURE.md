@@ -22,8 +22,9 @@ Package: `acacia-core`. Zone: runtime.
 - Owns eviction (`PriorityTier`, `LruPool`, `AssetMemoryConfig`,
   `MemoryPressureEvent`) and the resident memory census
   (`ResidentFootprint`, `ResidentMemory`, `ResidentMemorySnapshot`).
-- Owns `AssetLoaderPlugin`, the `RuntimeManifest` codec, and
-  `ContentImage`, the content blob booted by generated `no_std` hosts.
+- Owns `AssetLoaderPlugin`, the `RuntimeManifest` codec,
+  `StartupWorldPaths`, the one rule from a world's source file to its packed
+  file, and `ContentImage`, the content blob booted by generated `no_std` hosts.
 
 ## Layout
 
@@ -37,7 +38,7 @@ Package: `acacia-core`. Zone: runtime.
 | `eviction`, `memory` | Priority tiers, the unreferenced pool and the budget; footprints and the allocation ledger in `src/memory/ledger.rs` |
 | `group_handle`, `plugin`, `error` | `GroupHandle`; `AssetLoaderPlugin` and its systems; `AssetError` |
 | `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, exact-target import snapshot mounts over `published_outputs` (`mount_project_imports`, rejecting absent manifests while accepting published empty ones) and the published objects of loads that did not decode (`decode_failures`) in `src/development/project_import.rs` |
-| `binary_manifest`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest` (baked renderers, defaults, `BakedQualityLevel`s); `ContentImage`, `ContentImageBuilder` |
+| `binary_manifest`, `startup_world`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest` (baked renderers, defaults, `BakedQualityLevel`s); `StartupWorldPaths`, `StartupWorldError`; `ContentImage`, `ContentImageBuilder` |
 | `inspection`, `registry` | The `acacia.loader` inspection provider, which `AssetLoaderPlugin` registers under `std`; private maps and queues |
 | `engine`, `src/script.rs` | Cross-crate `asset_error_from_binary` and `handle_*` loader-internal helpers; explicit opt-in script API re-exports |
 
@@ -98,8 +99,8 @@ runs `enforce_memory_budget` every 30 frames.
 7. The registry hands out clones and snapshots, never guards, so no lock
    outlives its call while the server calls back into itself.
 8. No `unsafe` code (`forbid(unsafe_code)`). Without `std` the crate keeps
-   handles, loaders, `RuntimeManifest`, `ContentImage` and the memory
-   types; the server, catalogs, providers and eviction need `std`.
+   handles, loaders, `RuntimeManifest`, `StartupWorldPaths`, `ContentImage`
+   and the memory types; the server, catalogs, providers and eviction need `std`.
 
 ## Dependencies
 

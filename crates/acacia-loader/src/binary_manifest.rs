@@ -108,7 +108,10 @@ pub struct GraphicsManifest {
 pub struct RuntimeManifest {
     pub engine_identity: EngineBuildIdentity,
     pub project_name: String,
+    /// The startup world's source file, relative to the project.
     pub startup_world: Option<String>,
+    /// The file it is packed to, relative to the data directory, by the rule
+    /// of [`StartupWorldPaths`](crate::StartupWorldPaths).
     pub startup_node_bin: Option<String>,
     pub engine_packages: Vec<String>,
     pub project_settings: Vec<String>,

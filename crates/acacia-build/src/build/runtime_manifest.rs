@@ -1,14 +1,12 @@
-use std::path::{Component, Path, PathBuf};
-
 use acacia_app::SettingsScope;
 use acacia_core::SoftwareAdapterPolicy;
 use acacia_engine_packages::{EnginePackageDomain, catalog, package_spec};
-use acacia_loader::{GraphicsManifest, RendererManifest, RuntimeManifest};
+use acacia_loader::{GraphicsManifest, RendererManifest, RuntimeManifest, StartupWorldPaths};
 use acacia_project::manifest::{PersistenceSection, load_persistence_settings};
 
 use super::runtime::engine_package_runs_in_role;
 use crate::build::BuildContext;
-use crate::error::BuildError;
+use crate::error::{AssetBuildError, BuildError};
 
 /// Write `runtime.bin` and return the renderers it bakes, with a warning for
 /// each feature of theirs a WebGPU device cannot draw.
@@ -43,8 +41,10 @@ fn write_runtime_manifest(
     let startup_world = ctx.manifest.build.startup_world.clone();
     let startup_node_bin = startup_world
         .as_deref()
-        .map(packed_node_path_for_startup_world)
-        .transpose()?;
+        .map(StartupWorldPaths::new)
+        .transpose()
+        .map_err(AssetBuildError::InvalidStartupWorld)?
+        .map(|world| world.packed().to_owned());
     let persistence = load_persistence_settings(&ctx.project_dir)?;
     let protection = persistence_protection(&persistence)?;
     let persistence_secret_key_env = persistence.secret_key_env_name().map(str::to_string);
@@ -398,55 +398,6 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), Build
 
     eprintln!("  staged {} project settings files", selection.files.len());
     Ok(())
-}
-
-fn packed_node_path_for_startup_world(path: &str) -> Result<String, BuildError> {
-    let project_relative = validated_startup_world_path(path)?;
-    let mut packed = project_relative
-        .strip_prefix("assets")
-        .map(Path::to_path_buf)
-        .map_err(|_| crate::error::AssetBuildError::StartupWorldOutsideAssets {
-            path: project_relative.clone(),
-        })?;
-    if packed.as_os_str().is_empty() {
-        return Err(crate::error::AssetBuildError::StartupWorldMissingFileName { path: project_relative }.into());
-    }
-    packed.set_extension("bin");
-    Ok(packed.to_string_lossy().replace('\\', "/"))
-}
-
-pub(super) fn validated_startup_world_path(path: &str) -> Result<PathBuf, BuildError> {
-    let source = Path::new(path);
-    if source.as_os_str().is_empty() {
-        return Err(crate::error::AssetBuildError::EmptyStartupWorld.into());
-    }
-    if source.is_absolute() {
-        return Err(crate::error::AssetBuildError::AbsoluteStartupWorld {
-            path: source.to_path_buf(),
-        }
-        .into());
-    }
-    if source.extension().and_then(|value| value.to_str()) != Some("acacia") {
-        return Err(crate::error::AssetBuildError::StartupWorldNotAcacia {
-            path: source.to_path_buf(),
-        }
-        .into());
-    }
-
-    let mut normalized = PathBuf::new();
-    for component in source.components() {
-        match component {
-            Component::Normal(value) => normalized.push(value),
-            Component::CurDir => {}
-            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err(crate::error::AssetBuildError::StartupWorldOutsideProject {
-                    path: source.to_path_buf(),
-                }
-                .into());
-            }
-        }
-    }
-    Ok(normalized)
 }
 
 fn validate_manifest_software_adapter(policy: SoftwareAdapterPolicy) -> Result<SoftwareAdapterPolicy, BuildError> {

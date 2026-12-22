@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_fs::{WalkOptions, walk_files};
 use acacia_import::{ProjectImportService, RegistryValidationMode};
+use acacia_loader::StartupWorldPaths;
 use acacia_node::{NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 use acacia_script_fields::{
@@ -14,7 +15,6 @@ use acacia_script_fields::{
 use crate::error::AssetBuildError;
 
 use super::node_capabilities::PackedNodeCapabilities;
-use super::runtime_manifest::validated_startup_world_path;
 use super::{BuildContext, BuildError};
 
 pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), BuildError> {
@@ -266,7 +266,8 @@ pub(super) fn step_pack_nodes_with_catalog(
     }
 
     if let Some(startup_world) = ctx.manifest.build.startup_world.as_deref() {
-        let startup_path = startup_world_source_path(ctx, startup_world)?;
+        let startup_world = StartupWorldPaths::new(startup_world).map_err(AssetBuildError::InvalidStartupWorld)?;
+        let startup_path = ctx.project_dir.join(startup_world.source());
         let out_path = pack_node_file(&inputs, &startup_path, &mut resolver, &mut capabilities)?;
         if packed_outputs.insert(out_path) {
             count += 1;
@@ -447,20 +448,6 @@ fn load_build_field_map(ctx: &BuildContext) -> Result<Option<FieldMapResource>, 
     load_named_field_map(&output_dir)
         .map(Some)
         .map_err(|source| AssetBuildError::InvalidCompiledScriptMetadata(source).into())
-}
-
-fn startup_world_source_path(ctx: &BuildContext, path: &str) -> Result<PathBuf, BuildError> {
-    let project_relative = validated_startup_world_path(path)?;
-    let asset_relative =
-        project_relative
-            .strip_prefix("assets")
-            .map_err(|_| AssetBuildError::StartupWorldOutsideAssets {
-                path: project_relative.clone(),
-            })?;
-    if asset_relative.as_os_str().is_empty() {
-        return Err(AssetBuildError::StartupWorldMissingFileName { path: project_relative }.into());
-    }
-    Ok(ctx.project_dir.join(project_relative))
 }
 
 fn asset_relative_path(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf, BuildError> {

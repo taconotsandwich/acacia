@@ -5,11 +5,12 @@ use acacia_engine_packages::{
     PLATFORM_BUILD_PACKAGE, ResolvedEnginePackages, host_platform_package_id, platform_build_target,
     platform_build_targets, resolve_engine_packages,
 };
+use acacia_loader::StartupWorldPaths;
 use acacia_project::manifest::{BuildHostKind, BuildHostProfile, HostSelection, ImportCacheRetry, ProjectManifest};
 
 use super::paths::BuildPaths;
 use super::runtime::runtime_engine_package_ids_for_build;
-use crate::error::BuildError;
+use crate::error::{AssetBuildError, BuildError};
 use crate::platform::{BuildProfile, ManagedHostMode, ResolvedBuildTarget, TargetPlatform};
 
 fn has_configured_platform_package(packages: &ResolvedEnginePackages) -> bool {
@@ -150,7 +151,7 @@ impl BuildContext {
         if role.is_server()
             && let Some(startup) = manifest.build.server_startup_world.clone()
         {
-            super::runtime_manifest::validated_startup_world_path(&startup)?;
+            StartupWorldPaths::new(&startup).map_err(AssetBuildError::InvalidStartupWorld)?;
             manifest.build.startup_world = Some(startup);
         }
         let selection = manifest.build.host.select(host)?;
