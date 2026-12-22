@@ -33,8 +33,7 @@ Package: none. Zone: runtime.
   `ACACIA_EDITOR_STARTUP_DIR` names, the editor's `StartupReport` and the
   launcher's reads of those files.
 - Defines the single-instance launcher lock and control socket
-  (`launcher`): `try_acquire_lock`, `LauncherControlGuard` and
-  `send_focus` over `launcher.lock` and `launcher.sock`.
+  (`launcher`) over `launcher.lock` and `launcher.sock`.
 
 ## Layout
 
@@ -73,7 +72,8 @@ Package: none. Zone: runtime.
   compiled into the editor process, by its Rust plugin name.
 - `Job`: one run job's record, with its `JobId` (`<session uuid>:<sequence>`)
   and `JobStatus`. `JobStore` writes records whole and holds `alive.lock` for
-  the session's life; a job its session left unfinished reads `Interrupted`.
+  the session's life; a job left unfinished reads `Interrupted`. Opening one
+  forgets ended sessions past the 16 newest that are older than a day.
 - `EditorPresence`: the lock an editor process holds as it opens,
   replaces and closes its project, and the endpoint its record names.
   `find_editor` answers who holds a project's lock (`OpenEditor`).
