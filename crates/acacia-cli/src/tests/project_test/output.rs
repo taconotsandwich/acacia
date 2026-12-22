@@ -94,13 +94,9 @@ fn failed_run_writes_both_reports_before_returning_a_failing_exit_outcome() {
     let junit_path = directory.path().join("ci/reports/results.xml");
     let report = report(TestStatus::Failed);
     let mut output = Vec::new();
-    let result = finish_report(
-        &mut output,
-        OutputFormat::Json,
-        &report,
-        Some(&json_path),
-        Some(&junit_path),
-    );
+    write_reports(&report, Some(&json_path), Some(&junit_path)).unwrap();
+    output::report(&mut output, OutputFormat::Json, &report).unwrap();
+    let result = require_success(&report);
     assert!(matches!(
         result,
         Err(CliError::ProjectTestsFailed {

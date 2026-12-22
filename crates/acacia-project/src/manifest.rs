@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::play_plan::{PlayNameError, PlayPlan, PlayPlanError, validate_play_name};
 
 mod build_config;
+mod engine_packages;
 mod graphics_config;
 mod native_build;
 mod native_plugin_dep;
@@ -15,6 +16,7 @@ pub use build_config::{
     BuildFeaturesSection, BuildHostKind, BuildHostProfile, BuildHostSection, BuildReleaseSection,
     DEFAULT_BARE_HEAP_BYTES, HostProfileSelectError, HostSelection, TracingLevel,
 };
+pub use engine_packages::{engine_packages_manifest_bytes, engine_packages_value};
 pub use graphics_config::GraphicsSection;
 pub use native_build::{NativeBuildStep, VALID_NATIVE_BUILD_TARGETS};
 pub use native_plugin_dep::{NativePluginDep, NativePluginSource};

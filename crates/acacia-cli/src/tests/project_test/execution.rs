@@ -37,38 +37,19 @@ fn discovery_selection_combines_shared_filters_and_rejects_unknown_ids() {
     assert!(failure.message.contains("movement::run"));
 }
 
-#[test]
-fn cancellation_before_start_is_delivered_when_the_run_id_arrives() {
-    let cancellation = Cancellation::default();
-    assert_eq!(cancellation.interrupt(), None);
-    assert!(cancellation.started("run-a"));
-    assert_eq!(cancellation.interrupt().as_deref(), Some("run-a"));
-    cancellation.finished();
-    assert_eq!(cancellation.interrupt(), None);
-}
-
-#[derive(clap::Parser)]
-struct TestCli {
-    #[command(subcommand)]
-    action: super::super::TestAction,
-}
-
-fn run_args(project: &std::path::Path, format: &str) -> RunArgs {
-    use clap::Parser;
-    let cli = TestCli::try_parse_from([
-        "acacia-test",
-        "run",
-        "--project",
-        project.to_str().unwrap(),
-        "--format",
-        format,
-    ])
-    .unwrap();
-    match cli.action {
-        super::super::TestAction::Run(args) => args,
-        _ => unreachable!(),
+fn call(project: &std::path::Path, cancelled: bool) -> RouteCall<'_> {
+    RouteCall {
+        project: Some(project),
+        arguments: serde_json::json!({}),
+        cancellation: Arc::new(AtomicBool::new(cancelled)),
     }
 }
+
+const NO_REPORTS: ReportPaths = ReportPaths {
+    json: None,
+    junit: None,
+    coverage: None,
+};
 
 #[test]
 fn interrupted_cli_run_emits_one_terminal_failure_without_losing_cancellation() {
@@ -78,18 +59,23 @@ fn interrupted_cli_run_emits_one_terminal_failure_without_losing_cancellation() 
         assert!(canceled.load(Ordering::Acquire));
         Err(TestFailure::new(FailureKind::Canceled, "compilation canceled"))
     });
-    for format in ["json", "jsonl"] {
-        let cancellation = Cancellation::default();
-        cancellation.interrupt();
+    for format in [OutputFormat::Json, OutputFormat::Jsonl] {
         let mut bytes = Vec::new();
-        let failure = run(&runner, &cancellation, run_args(project.path(), format), &mut bytes).unwrap_err();
+        let failure = run(
+            &runner,
+            &call(project.path(), true),
+            &TestRunRequest::new(project.path()),
+            format,
+            &NO_REPORTS,
+            &mut bytes,
+        )
+        .unwrap_err();
         assert!(matches!(
             failure,
             CliError::ProjectTest(ref inner)
                 if inner.kind == FailureKind::Canceled && inner.message.contains("compilation canceled")
         ));
-        assert_eq!(cancellation.interrupt(), None);
-        if format == "json" {
+        if format == OutputFormat::Json {
             let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
             let failure: TestFailure = serde_json::from_value(value["error"].clone()).unwrap();
             assert_eq!(failure.kind, FailureKind::Canceled);
@@ -104,6 +90,32 @@ fn interrupted_cli_run_emits_one_terminal_failure_without_losing_cancellation() 
             assert!(matches!(events[1], TestEvent::RunFailed { .. }));
         }
     }
+}
+
+#[test]
+fn a_cancellation_that_arrives_during_a_run_cancels_its_build() {
+    use std::sync::atomic::Ordering;
+    let project = tempfile::tempdir().unwrap();
+    let call = call(project.path(), false);
+    let flag = Arc::clone(&call.cancellation);
+    let runner = TestRunner::with_builder(move |_, _, canceled| {
+        flag.store(true, Ordering::Release);
+        while !canceled.load(Ordering::Acquire) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        Err(TestFailure::new(FailureKind::Canceled, "compilation canceled"))
+    });
+    let mut bytes = Vec::new();
+    let failure = run(
+        &runner,
+        &call,
+        &TestRunRequest::new(project.path()),
+        OutputFormat::Jsonl,
+        &NO_REPORTS,
+        &mut bytes,
+    )
+    .unwrap_err();
+    assert!(matches!(failure, CliError::ProjectTest(ref inner) if inner.kind == FailureKind::Canceled));
 }
 
 #[test]
@@ -122,37 +134,31 @@ fn a_broken_output_pipe_cancels_work_and_releases_the_active_run() {
         assert!(canceled.load(std::sync::atomic::Ordering::Acquire));
         Err(TestFailure::new(FailureKind::Canceled, "output closed"))
     });
-    let cancellation = Cancellation::default();
     let error = run(
         &runner,
-        &cancellation,
-        run_args(project.path(), "jsonl"),
+        &call(project.path(), false),
+        &TestRunRequest::new(project.path()),
+        OutputFormat::Jsonl,
+        &NO_REPORTS,
         &mut BrokenPipe,
     )
     .unwrap_err();
     assert!(matches!(error, CliError::IO(error) if error.kind() == std::io::ErrorKind::BrokenPipe));
-    assert_eq!(cancellation.interrupt(), None);
 }
 
 #[test]
 fn interrupted_cli_list_reports_cancellation_without_starting_a_build() {
-    use clap::Parser;
     let project = tempfile::tempdir().unwrap();
-    let cli = TestCli::try_parse_from([
-        "acacia-test",
-        "list",
-        "--project",
-        project.path().to_str().unwrap(),
-        "--format",
-        "json",
-    ])
-    .unwrap();
-    let super::super::TestAction::List(args) = cli.action else {
-        unreachable!()
-    };
     let runner = TestRunner::with_builder(|_, _, _| panic!("interrupted listing started a build"));
     let mut bytes = Vec::new();
-    let error = list(&runner, Arc::new(AtomicBool::new(true)), args, &mut bytes).unwrap_err();
+    let error = list(
+        &runner,
+        Arc::new(AtomicBool::new(true)),
+        &TestRunRequest::new(project.path()),
+        OutputFormat::Json,
+        &mut bytes,
+    )
+    .unwrap_err();
     assert!(matches!(
         error,
         CliError::ProjectTest(ref inner) if inner.kind == FailureKind::Canceled

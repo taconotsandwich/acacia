@@ -5,10 +5,10 @@ use acacia_editor_protocol::{
 
 use std::path::PathBuf;
 
-use acacia_engine_packages::{EnginePackageDomain, EnginePackageKind, catalog, resolve_engine_packages};
-use acacia_project::manifest::ProjectManifest;
+use acacia_engine_packages::resolve_engine_packages;
+use acacia_project::manifest::{ProjectManifest, engine_packages_manifest_bytes, engine_packages_value};
 
-use crate::host::{engine_packages_manifest_bytes, list_string_arg, object};
+use crate::host::{list_string_arg, object};
 
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
@@ -78,7 +78,7 @@ impl EditorSession {
             }
         };
 
-        EditorHostResponse::success(Some(engine_packages_value(&packages)))
+        EditorHostResponse::success(Some(EditorHostValue::from_json(engine_packages_value(&packages))))
     }
 
     fn set_engine_packages_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -282,46 +282,4 @@ impl EditorSession {
         }
         EditorHostResponse::success(Some(object(response)))
     }
-}
-
-fn engine_packages_value(packages: &acacia_engine_packages::ResolvedEnginePackages) -> EditorHostValue {
-    let requested = packages
-        .requested()
-        .iter()
-        .cloned()
-        .map(EditorHostValue::String)
-        .collect::<Vec<_>>();
-    let enabled = packages
-        .enabled()
-        .iter()
-        .cloned()
-        .map(EditorHostValue::String)
-        .collect::<Vec<_>>();
-    let package_values = catalog()
-        .iter()
-        .filter(|package| package.domain != EnginePackageDomain::Editor)
-        .map(|package| {
-            object([
-                ("id", package.id.to_string().into()),
-                ("displayName", package.display_name.to_string().into()),
-                ("description", package.description.to_string().into()),
-                ("required", (package.kind == EnginePackageKind::Required).into()),
-                (
-                    "requested",
-                    packages.requested().iter().any(|id| id == package.id).into(),
-                ),
-                ("enabled", packages.contains(package.id).into()),
-                (
-                    "requires",
-                    EditorHostValue::List(package.requires.iter().map(|id| (*id).to_string().into()).collect()),
-                ),
-            ])
-        })
-        .collect::<Vec<_>>();
-
-    object([
-        ("requested", EditorHostValue::List(requested)),
-        ("enabled", EditorHostValue::List(enabled)),
-        ("packages", EditorHostValue::List(package_values)),
-    ])
 }

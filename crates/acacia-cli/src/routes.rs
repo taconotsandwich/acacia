@@ -21,9 +21,11 @@ use serde_json::{Value, json};
 
 #[cfg(feature = "build")]
 use crate::build;
+#[cfg(feature = "test")]
+use crate::project_test;
 #[cfg(feature = "run")]
 use crate::run;
-use crate::{check, doctor, error::CliError};
+use crate::{check, doctor, engine_packages, error::CliError, pkg};
 
 struct HostedRoute {
     api: &'static str,
@@ -40,6 +42,14 @@ static ROUTES: &[HostedRoute] = &[
         api: api::PROJECT_DOCTOR,
         run: doctor::run,
     },
+    HostedRoute {
+        api: api::PROJECT_ENGINE_PACKAGES_LIST,
+        run: engine_packages::run_list,
+    },
+    HostedRoute {
+        api: api::PROJECT_ENGINE_PACKAGES_SET_ENABLED,
+        run: engine_packages::run_set_enabled,
+    },
     #[cfg(feature = "build")]
     HostedRoute {
         api: api::PROJECT_BUILD,
@@ -55,6 +65,48 @@ static ROUTES: &[HostedRoute] = &[
         api: api::PROJECT_RUN,
         run: run::run,
     },
+    #[cfg(feature = "test")]
+    HostedRoute {
+        api: api::PROJECT_TEST_LIST,
+        run: project_test::run_list,
+    },
+    #[cfg(feature = "test")]
+    HostedRoute {
+        api: api::PROJECT_TEST_RUN,
+        run: project_test::run_run,
+    },
+    HostedRoute {
+        api: api::PROJECT_PACKAGES_INSTALL,
+        run: pkg::run_install,
+    },
+    HostedRoute {
+        api: api::PROJECT_PACKAGES_ADD,
+        run: pkg::run_add,
+    },
+    HostedRoute {
+        api: api::PROJECT_PACKAGES_REMOVE,
+        run: pkg::run_remove,
+    },
+    HostedRoute {
+        api: api::PROJECT_PACKAGES_UPDATE,
+        run: pkg::run_update,
+    },
+    HostedRoute {
+        api: api::PROJECT_PACKAGES_LIST,
+        run: pkg::run_list,
+    },
+    HostedRoute {
+        api: api::PROJECT_PACKAGES_OVERRIDE_PATH,
+        run: pkg::run_override_path,
+    },
+    HostedRoute {
+        api: api::PROJECT_PACKAGES_NEW,
+        run: pkg::run_new,
+    },
+    HostedRoute {
+        api: api::PROJECT_PACKAGES_PUBLISH,
+        run: pkg::run_publish,
+    },
 ];
 
 /// One call of a route, its arguments of the types the route's spec declares.
@@ -69,6 +121,15 @@ pub struct RouteCall<'a> {
 impl RouteCall<'_> {
     pub fn is_cancelled(&self) -> bool {
         self.cancellation.load(Ordering::Acquire)
+    }
+
+    /// Fail with `Cancelled` once the work is to stop.
+    pub fn ensure_running(&self) -> Result<(), CliError> {
+        if self.is_cancelled() {
+            Err(CliError::Cancelled)
+        } else {
+            Ok(())
+        }
     }
 
     /// The project of a route that acts on nothing else.
@@ -111,7 +172,7 @@ pub fn run_in_foreground(api: &str, project: Option<&Path>, arguments: Value) ->
 /// The flag Ctrl-C sets, for all the work of this process: a process takes one
 /// handler. Work that does not heed the first Ctrl-C ends with the process at
 /// the second.
-fn interruption() -> Result<Arc<AtomicBool>, CliError> {
+pub(crate) fn interruption() -> Result<Arc<AtomicBool>, CliError> {
     static INTERRUPTED: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
     let mut interrupted = INTERRUPTED.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(flag) = &*interrupted {
@@ -152,6 +213,13 @@ pub fn run(
     let cancelled = call.is_cancelled();
     let (status, result) = match &outcome {
         Ok(RouteReport { value, failure: None }) => (JobStatus::Succeeded, json!({"value":value})),
+        Ok(RouteReport {
+            value,
+            failure: Some(error),
+        }) if matches!(error, CliError::Cancelled) => (
+            JobStatus::Cancelled,
+            json!({"value":value,"error":{"code":"cancelled","message":error.to_string()}}),
+        ),
         Ok(RouteReport {
             value,
             failure: Some(error),

@@ -4,6 +4,7 @@ pub mod bake_lighting;
 pub mod build;
 pub mod check;
 pub mod doctor;
+pub mod engine_packages;
 pub mod error;
 pub mod manifest;
 #[cfg(feature = "acacia-agent")]

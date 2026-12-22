@@ -1,4 +1,5 @@
 use super::*;
+use acacia_project::manifest::engine_packages_manifest_bytes;
 
 #[test]
 fn opening_a_project_recovers_pending_manifest_and_import_head_together() {

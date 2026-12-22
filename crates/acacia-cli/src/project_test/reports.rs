@@ -7,9 +7,7 @@ use std::{
     path::Path,
 };
 
-pub(super) fn finish_report(
-    output: &mut impl Write,
-    format: OutputFormat,
+pub(super) fn write_reports(
     report: &TestRunReport,
     json_report: Option<&Path>,
     junit_report: Option<&Path>,
@@ -22,8 +20,7 @@ pub(super) fn finish_report(
         prepare_report_path(path)?;
         acacia_test_runner::write_junit(report, path)?;
     }
-    output::report(output, format, report)?;
-    require_success(report)
+    Ok(())
 }
 
 pub(super) fn prepare_report_path(path: &Path) -> Result<(), io::Error> {

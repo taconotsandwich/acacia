@@ -120,26 +120,6 @@ pub(crate) fn list_string_arg(request: &EditorHostRequest, name: &str) -> Result
         .collect()
 }
 
-pub(crate) fn engine_packages_manifest_bytes(
-    project_root: &std::path::Path,
-    manifest_bytes: &[u8],
-    requested: &[String],
-) -> Result<Vec<u8>, String> {
-    let manifest_path = project_root.join("acacia.toml");
-    let text = std::str::from_utf8(manifest_bytes)
-        .map_err(|err| format!("failed to decode {}: {err}", manifest_path.display()))?;
-    let mut document = text
-        .parse::<toml_edit::DocumentMut>()
-        .map_err(|err| format!("failed to parse {}: {err}", manifest_path.display()))?;
-    let mut enabled = toml_edit::Array::default();
-    for package in requested {
-        enabled.push(package.as_str());
-    }
-    enabled.set_trailing_comma(false);
-    document["engine"]["packages"]["enabled"] = toml_edit::value(enabled);
-    Ok(document.to_string().into_bytes())
-}
-
 pub fn u64_arg(request: &EditorHostRequest, name: &str) -> Result<u64, EditorHostResponse> {
     request
         .arguments

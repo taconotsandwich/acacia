@@ -103,7 +103,21 @@ impl Editor {
 }
 
 /// The routes only the `acacia` command line serves.
-const COMMAND_LINE_ROUTES: [&str; 3] = [api::PROJECT_CHECK, api::PROJECT_DOCTOR, api::PROJECT_RUN];
+const COMMAND_LINE_ROUTES: [&str; 13] = [
+    api::PROJECT_CHECK,
+    api::PROJECT_DOCTOR,
+    api::PROJECT_RUN,
+    api::PROJECT_TEST_LIST,
+    api::PROJECT_TEST_RUN,
+    api::PROJECT_PACKAGES_INSTALL,
+    api::PROJECT_PACKAGES_ADD,
+    api::PROJECT_PACKAGES_REMOVE,
+    api::PROJECT_PACKAGES_UPDATE,
+    api::PROJECT_PACKAGES_LIST,
+    api::PROJECT_PACKAGES_OVERRIDE_PATH,
+    api::PROJECT_PACKAGES_NEW,
+    api::PROJECT_PACKAGES_PUBLISH,
+];
 
 fn specs_in(scopes: &[RouteScope]) -> BTreeSet<String> {
     routes::route_specs()

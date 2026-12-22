@@ -153,6 +153,60 @@ fn clean_prints_the_folders_its_job_record_names() {
     assert!(project.join("builds/client/linux/dev").exists());
 }
 
+#[test]
+fn pkg_list_prints_the_packages_its_job_record_names() {
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    write_project(project);
+    fs::write(
+        project.join("packages.lock"),
+        format!(
+            "version = {}\n\n[[package]]\nname = \"leaf\"\nversion = \"1.0.0\"\n\
+            source = \"src\"\ncommit = \"aaaaaaaa\"\ndependencies = []\n",
+            acacia_pkg::lockfile::LOCKFILE_VERSION
+        ),
+    )
+    .unwrap();
+    let arguments = ["pkg", "list"];
+    let (stdout, stderr) = finished(run_cli(project, &arguments), 0, &arguments);
+    assert_eq!(stderr, "");
+    assert!(stdout.starts_with("leaf"), "{stdout}");
+    let job = recorded_job(project).unwrap();
+    assert_eq!(job.status, JobStatus::Succeeded);
+    assert_eq!(job.label, "Acacia.Project.Packages.List");
+    let result = job.result.unwrap();
+    assert_eq!(result["value"]["locked"], true);
+    assert_eq!(result["value"]["packages"][0]["name"], "leaf");
+}
+
+#[cfg(feature = "test")]
+#[test]
+fn a_test_list_that_cannot_discover_fails_its_job_with_the_printed_error() {
+    let directory = tempfile::tempdir().unwrap();
+    write_project(directory.path());
+    let arguments = [
+        "test",
+        "list",
+        "--suite",
+        "engine",
+        "--format",
+        "json",
+        "--build-timeout-secs",
+        "5",
+    ];
+    let output = run_cli(directory.path(), &arguments);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let stdout: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let job = recorded_job(directory.path()).unwrap();
+    assert_eq!(job.status, JobStatus::Failed);
+    assert_eq!(job.label, "Acacia.Project.Test.List");
+    assert_eq!(
+        job.result.unwrap()["error"]["message"],
+        stdout["error"]["message"],
+        "{stdout}"
+    );
+}
+
 #[cfg(feature = "run")]
 #[test]
 fn a_run_that_cannot_start_fails_its_job_with_the_printed_error() {
