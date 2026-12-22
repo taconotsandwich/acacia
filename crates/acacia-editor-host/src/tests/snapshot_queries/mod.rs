@@ -12,7 +12,7 @@ use super::*;
 /// fails with a routing message, not just a count.
 const HOST_QUERY_ROUTES: usize = 44;
 /// Host-bound routes that mutate: every `Command` plus every `CommandValue`.
-const HOST_MUTATING_ROUTES: usize = 106;
+const HOST_MUTATING_ROUTES: usize = 103;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     crate::initialize_editor_registry();

@@ -2,8 +2,8 @@
 
 The editor core: the authoring session that owns an open project, its
 worlds, assets, selection, undo history, jobs, previews and play state;
-the host that serves every Rust-bound route against that session; and
-the panel snapshot every editor surface reads.
+the host that serves the routes that need only that session; and the
+panel snapshot every editor surface reads.
 
 Package: `acacia-editor`. Zone: tooling.
 
@@ -19,8 +19,8 @@ Package: `acacia-editor`. Zone: tooling.
   import worker, or `None` for the installed one, and keeps it for every
   import service (including package refreshes and replacements).
 - Serves routes: `EditorHost` validates each `EditorHostRequest` against
-  its `RouteSpec`, dispatches it to the session and publishes the result
-  (direct `Acacia.Project.Build` runs; pipeline requests fail on bare sessions).
+  its `RouteSpec`, dispatches it to the session and publishes the result.
+  A bare session has no route for builds and script reloads.
 - Publishes the session as an `EditorPanelSnapshot` through a
   `SnapshotHandle` that other threads read.
 - Records undoable commands with an `EditorTransactionId` and journals
@@ -38,7 +38,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, domain errors (`SessionPlayError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes` (`ManagedToolQueryError`), `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle`, `ToolActivationError` |
-| `project` | Project files: asset documents, lifecycle, registry, import settings, builds (a player build reads the CLI's `--json` `BuildReport`, and `clean_project_player` runs `acacia clean`), scripts, settings tables, the edit journal |
+| `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`clean_project_player` runs `acacia clean`), scripts, settings tables, the edit journal |
 | `presentation`, `panels`, `viewport` | View state (`BuildTargetError`, `GameViewError`), panel descriptors and availability, viewport surface types |
 | `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
 | `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |

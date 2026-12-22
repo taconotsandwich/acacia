@@ -148,7 +148,7 @@ order = 0
     )
     .unwrap();
 
-    // Build the project's C# via the editor host (BuildScripts route).
+    // Build the project's C#.
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     let opened = host.dispatch(
@@ -157,7 +157,7 @@ order = 0
             .with_argument("path", project.display().to_string().into()),
     );
     assert!(opened.is_success(), "open project: {opened:?}");
-    let built = host.dispatch(&mut session, EditorHostRequest::new("Acacia.Project.Scripts.Build"));
+    let built = session.build_scripts();
     if !built.is_success() {
         let _ = std::fs::remove_dir_all(&project);
         skip_or_fail(format!("dotnet build unavailable: {built:?}"));

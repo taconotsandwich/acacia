@@ -896,23 +896,6 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Project.Scripts.Build",
-      "arguments": [],
-      "kind": "job",
-      "refresh": [
-        "scripts"
-      ],
-      "requirements": [
-        "open-project"
-      ],
-      "result": "object { jobId: u64 | null, message: string }",
-      "scope": "project",
-      "surfaces": [
-        "host",
-        "live"
-      ]
-    },
-    {
       "api": "Acacia.Editor.Session.Scripting.ScriptReloadState",
       "arguments": [],
       "kind": "query",
@@ -945,25 +928,6 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Session.Scripting.ReloadScripts",
-      "arguments": [],
-      "kind": "command+value",
-      "refresh": [
-        "scripts"
-      ],
-      "requirements": [
-        "runtime-backend",
-        "active-play-session",
-        "compiled-scripts"
-      ],
-      "result": "object: { mode, message }",
-      "scope": "session",
-      "surfaces": [
-        "host",
-        "live"
-      ]
-    },
-    {
       "api": "Acacia.Editor.Session.Scripting.LockScriptReload",
       "arguments": [],
       "kind": "command+value",
@@ -989,67 +953,6 @@ expression: value
       "scope": "session",
       "surfaces": [
         "host"
-      ]
-    },
-    {
-      "api": "Acacia.Project.Build",
-      "arguments": [
-        {
-          "name": "profile",
-          "required": false,
-          "type": "string | object"
-        },
-        {
-          "name": "target",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "role",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "outputPath",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "startupNodeAsset",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "aot",
-          "required": false,
-          "type": "bool"
-        },
-        {
-          "name": "id",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "options",
-          "required": false,
-          "type": "object | null"
-        }
-      ],
-      "kind": "job",
-      "refresh": [
-        "project",
-        "jobs",
-        "console",
-        "scripts"
-      ],
-      "requirements": [
-        "open-project"
-      ],
-      "result": "object { jobId: u64 | null, message: string } | BuildReport",
-      "scope": "project",
-      "surfaces": [
-        "host",
-        "live"
       ]
     },
     {
@@ -5077,6 +4980,100 @@ expression: value
       ]
     },
     {
+      "api": "Acacia.Project.Scripts.Build",
+      "arguments": [],
+      "kind": "job",
+      "refresh": [
+        "scripts"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { jobId: u64 | null, message: string }",
+      "scope": "project",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Session.Scripting.ReloadScripts",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [
+        "scripts"
+      ],
+      "requirements": [
+        "runtime-backend",
+        "active-play-session",
+        "compiled-scripts"
+      ],
+      "result": "object: { mode, message }",
+      "scope": "session",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Project.Build",
+      "arguments": [
+        {
+          "name": "profile",
+          "required": false,
+          "type": "string | object"
+        },
+        {
+          "name": "target",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "role",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "outputPath",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "startupNodeAsset",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "aot",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "name": "id",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "options",
+          "required": false,
+          "type": "object | null"
+        }
+      ],
+      "kind": "job",
+      "refresh": [
+        "project",
+        "jobs",
+        "console",
+        "scripts"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { jobId: u64 | null, message: string } | BuildReport",
+      "scope": "project",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
       "api": "Acacia.Editor.Session.Lighting.BakeReflections",
       "arguments": [],
       "kind": "command+value",
@@ -5109,7 +5106,6 @@ expression: value
         "console"
       ],
       "requirements": [
-        "visible-editor",
         "open-project"
       ],
       "result": "u64 EditorJobId",
@@ -5133,7 +5129,6 @@ expression: value
         "console"
       ],
       "requirements": [
-        "visible-editor",
         "open-project"
       ],
       "result": "command result",
@@ -5157,7 +5152,6 @@ expression: value
         "console"
       ],
       "requirements": [
-        "visible-editor",
         "open-project"
       ],
       "result": "command result",

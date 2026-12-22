@@ -11,7 +11,7 @@ use acacia_editor_protocol::routes::{
     route_specs,
 };
 
-/// Routes reachable on the live surface (`Live` plus `Override` bindings).
+/// Routes the editor services serve (`Live` bindings).
 const LIVE_BOUND_ROUTES: usize = 15;
 
 /// Every `LiveRoute` variant; each one must be bound by exactly one spec.
@@ -49,7 +49,6 @@ fn expected_surfaces(binding: RouteBinding) -> &'static [RouteSurface] {
     match binding {
         RouteBinding::Host(_) => &[RouteSurface::Host],
         RouteBinding::Live(_) => &[RouteSurface::Live],
-        RouteBinding::Override { .. } => &[RouteSurface::Host, RouteSurface::Live],
         RouteBinding::Managed(_) => &[RouteSurface::Managed],
         RouteBinding::Agentic(_) => &[RouteSurface::Agentic],
         RouteBinding::Cli => &[RouteSurface::Cli],

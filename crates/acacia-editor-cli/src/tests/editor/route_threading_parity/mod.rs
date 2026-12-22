@@ -56,10 +56,10 @@ fn temp_token(temp: &tempfile::TempDir) -> String {
 /// has to print the same line and carry the same refresh hints.
 ///
 /// Neither session opens a project, which is what makes the whole table safe to
-/// walk in a unit test: with no project path the two routes that shell out to a
-/// toolchain (`Project.Scripts.Build`, `Project.Build`) fail on `NoOpenProject`
-/// before spawning anything. Both sides see the routes in the registry's order,
-/// so a route whose answer depends on what ran before it sees the same history.
+/// walk in a unit test: with no project path a route that writes project files
+/// fails before it touches any. Both sides see the routes in the registry's
+/// order, so a route whose answer depends on what ran before it sees the same
+/// history.
 #[test]
 fn every_host_bound_route_answers_the_same_on_the_session_thread_and_in_thread() {
     // One manifest, cloned: the two sessions must differ only in which thread

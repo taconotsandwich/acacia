@@ -79,6 +79,11 @@ pub fn bake_lighting(
     services: &crate::editor_services::EditorServices,
     action: acacia_editor_protocol::routes::LightingBakeAction,
 ) -> EditorHostResponse {
+    if services.agentic_board.headless() && action == acacia_editor_protocol::routes::LightingBakeAction::Reflections {
+        return live_error_response(
+            "Reflection probes are captured from the frames the viewport draws, and a headless editor draws none",
+        );
+    }
     match services.start_lighting_bake(action) {
         Ok(id) => {
             let mut response = EditorHostResponse::success(Some(id.value().into()));

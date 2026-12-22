@@ -41,13 +41,10 @@ internal static class Routes
     internal const string EDITOR_SESSION_TILEMAP3D_BRUSH_GET_STATE = "Acacia.Editor.Session.Tilemap3DBrush.GetState";
     internal const string EDITOR_SESSION_TILEMAP3D_BRUSH_SET_STATE = "Acacia.Editor.Session.Tilemap3DBrush.SetState";
     internal const string EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED = "Acacia.Editor.Session.Tilemap3DBrush.Changed";
-    internal const string PROJECT_SCRIPTS_BUILD = "Acacia.Project.Scripts.Build";
     internal const string EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE = "Acacia.Editor.Session.Scripting.ScriptReloadState";
     internal const string EDITOR_SESSION_SCRIPTING_SET_SCRIPT_CHANGE_POLICY = "Acacia.Editor.Session.Scripting.SetScriptChangePolicy";
-    internal const string EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS = "Acacia.Editor.Session.Scripting.ReloadScripts";
     internal const string EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD = "Acacia.Editor.Session.Scripting.LockScriptReload";
     internal const string EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD = "Acacia.Editor.Session.Scripting.UnlockScriptReload";
-    internal const string PROJECT_BUILD = "Acacia.Project.Build";
     internal const string PROJECT_SCRIPTS_CREATE = "Acacia.Project.Scripts.Create";
     internal const string PROJECT_ENGINE_PACKAGES_LIST = "Acacia.Project.EnginePackages.List";
     internal const string PROJECT_ENGINE_PACKAGES_SET_ENABLED = "Acacia.Project.EnginePackages.SetEnabled";
@@ -216,6 +213,9 @@ internal static class Routes
     internal const string EDITOR_SESSION_JOBS_RUN_NEXT = "Acacia.Editor.Session.Jobs.RunNext";
     internal const string EDITOR_SESSION_JOBS_RUN = "Acacia.Editor.Session.Jobs.Run";
     internal const string EDITOR_SESSION_JOBS_LIST = "Acacia.Editor.Session.Jobs.List";
+    internal const string PROJECT_SCRIPTS_BUILD = "Acacia.Project.Scripts.Build";
+    internal const string EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS = "Acacia.Editor.Session.Scripting.ReloadScripts";
+    internal const string PROJECT_BUILD = "Acacia.Project.Build";
     internal const string EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS = "Acacia.Editor.Session.Lighting.BakeReflections";
     internal const string PROJECT_LIGHTING_BAKE = "Acacia.Project.Lighting.Bake";
     internal const string EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB = "Acacia.Editor.Session.Diagnostics.CancelJob";

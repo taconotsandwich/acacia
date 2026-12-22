@@ -449,12 +449,6 @@ impl PlayDomain {
         Ok(())
     }
 
-    pub(super) fn active_has_scripts(&self) -> bool {
-        self.backend
-            .as_ref()
-            .is_some_and(|backend| backend.is_active() && backend.scripts_loaded())
-    }
-
     pub(super) fn reload_active_scripts(
         &mut self,
         project_root: &Path,
@@ -509,19 +503,6 @@ impl PlayDomain {
         self.backend_mut()?
             .refresh_imports()
             .map_err(|error| SessionPlayError::RefreshImportsFailed(Box::new(error)))
-    }
-
-    pub(super) fn stop_for_script_reload(&mut self) -> Result<(), SessionPlayError> {
-        let backend = self.backend.as_mut().ok_or(SessionPlayError::NoBackendForReload)?;
-        backend
-            .exit()
-            .map_err(|error| SessionPlayError::Backend(Box::new(error)))?;
-        self.own_loop = None;
-        self.frames = None;
-        self.viewport_sent = false;
-        self.reset_world();
-        self.session_state = PlaySessionState::Stopped;
-        Ok(())
     }
 
     fn finish_step<T>(

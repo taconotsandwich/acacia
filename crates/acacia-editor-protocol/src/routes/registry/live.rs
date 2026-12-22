@@ -1,4 +1,7 @@
 pub mod api {
+    pub const PROJECT_SCRIPTS_BUILD: &str = "Acacia.Project.Scripts.Build";
+    pub const EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS: &str = "Acacia.Editor.Session.Scripting.ReloadScripts";
+    pub const PROJECT_BUILD: &str = "Acacia.Project.Build";
     pub const EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS: &str = "Acacia.Editor.Session.Lighting.BakeReflections";
     pub const PROJECT_LIGHTING_BAKE: &str = "Acacia.Project.Lighting.Bake";
     pub const EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB: &str = "Acacia.Editor.Session.Diagnostics.CancelJob";
@@ -20,6 +23,69 @@ use crate::routes::{
 
 pub static ROUTES: &[RouteSpec] = &[
     RouteSpec {
+        constant: "PROJECT_SCRIPTS_BUILD",
+        api: api::PROJECT_SCRIPTS_BUILD,
+        kind: RouteKind::Job,
+        scope: RouteScope::Project,
+        requirements: &[RouteRequirement::OpenProject],
+        description: "Start the project's C# script build on the active editor surface.",
+        arguments: &[],
+        result: "object { jobId: u64 | null, message: string }",
+        refresh: &[RefreshTarget::Scripts],
+        notes: &[
+            "The build runs as a job, and the answer is its id; follow it through Session.Jobs.List, whose final \
+             message says how it ended. An agentic run waits for that job before it finishes. A failure to start \
+             carries dotnet diagnostics in the error message. Requires the dotnet toolchain.",
+        ],
+        binding: RouteBinding::Live(LiveRoute::BuildScripts),
+    },
+    RouteSpec {
+        constant: "EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS",
+        api: api::EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS,
+        kind: RouteKind::CommandValue,
+        scope: RouteScope::Session,
+        requirements: &[
+            RouteRequirement::RuntimeBackend,
+            RouteRequirement::ActivePlaySession,
+            RouteRequirement::CompiledScripts,
+        ],
+        description: "Reload managed scripts inside the active play session using the current built assembly.",
+        arguments: &[],
+        result: "object: { mode, message }",
+        refresh: &[RefreshTarget::Scripts],
+        notes: &["Errors when no managed play session is active, reload is locked, or reload/reattach fails."],
+        binding: RouteBinding::Live(LiveRoute::ReloadScripts),
+    },
+    RouteSpec {
+        constant: "PROJECT_BUILD",
+        api: api::PROJECT_BUILD,
+        kind: RouteKind::Job,
+        scope: RouteScope::Project,
+        requirements: &[RouteRequirement::OpenProject],
+        description: "Build a runnable player (game) for the open project by running the `acacia build` pipeline \
+                      (import assets, pack nodes, generate catalog, compile C# + runtime, link, bundle).",
+        arguments: PLAYER_BUILD_ARGUMENTS,
+        result: "object { jobId: u64 | null, message: string } | BuildReport",
+        refresh: &[
+            RefreshTarget::Project,
+            RefreshTarget::Jobs,
+            RefreshTarget::Console,
+            RefreshTarget::Scripts,
+        ],
+        notes: &[
+            "Pass either direct player build arguments (target, profile string, role, outputPath, \
+             startupNodeAsset, aot) or a pipeline request (exactly one of id or profile object, \
+             plus optional options).",
+            "Long-running: invokes the cargo + dotnet toolchains as a subprocess. Direct builds and pipeline requests \
+             with waitForCompletion=false start the build as a job and answer at once with its id; follow it through \
+             Session.Jobs.List, whose final message carries the build output. Pipeline requests with \
+             waitForCompletion=true (default) wait for completion and return a BuildReport. An agentic run waits for a \
+             started job before it finishes. A failure to start carries the reason in the error message. Requires the \
+             cargo and dotnet toolchains.",
+        ],
+        binding: RouteBinding::Live(LiveRoute::BuildPlayer),
+    },
+    RouteSpec {
         constant: "EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS",
         api: api::EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS,
         kind: RouteKind::CommandValue,
@@ -37,7 +103,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_LIGHTING_BAKE,
         kind: RouteKind::CommandValue,
         scope: RouteScope::Project,
-        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
+        requirements: &[RouteRequirement::OpenProject],
         description: "Bake the saved world's probe volumes and lightmaps off the editor thread.",
         arguments: &[RouteArgument {
             name: "profile",
@@ -55,7 +121,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB,
         kind: RouteKind::Command,
         scope: RouteScope::Session,
-        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
+        requirements: &[RouteRequirement::OpenProject],
         description: "Request cancellation from the job's existing background owner.",
         arguments: &[RouteArgument {
             name: "id",
@@ -73,7 +139,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_CLEAN,
         kind: RouteKind::Command,
         scope: RouteScope::Project,
-        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
+        requirements: &[RouteRequirement::OpenProject],
         description: "Remove the products and caches of a build profile.",
         arguments: &[RouteArgument {
             name: "id",
@@ -248,6 +314,59 @@ pub static ROUTES: &[RouteSpec] = &[
         refresh: &[RefreshTarget::Timeline, RefreshTarget::Viewport],
         notes: &["End rejects a time argument and update requires an active scrub."],
         binding: RouteBinding::Live(LiveRoute::TimelineScrub),
+    },
+];
+
+const PLAYER_BUILD_ARGUMENTS: &[RouteArgument] = &[
+    RouteArgument {
+        name: "profile",
+        ty: "string | object",
+        required: false,
+        description: "Build profile: 'dev' (default) or 'release' for direct builds, \
+                      or a BuildProfile object for pipeline builds.",
+    },
+    RouteArgument {
+        name: "target",
+        ty: "string",
+        required: false,
+        description: "Target platform (e.g. linux, windows, web); defaults to the host platform.",
+    },
+    RouteArgument {
+        name: "role",
+        ty: "string",
+        required: false,
+        description: "Player role: 'client' (default) or 'server'.",
+    },
+    RouteArgument {
+        name: "outputPath",
+        ty: "string",
+        required: false,
+        description: "Player bundle destination, relative to the project.",
+    },
+    RouteArgument {
+        name: "startupNodeAsset",
+        ty: "string",
+        required: false,
+        description: "Project-relative startup node override.",
+    },
+    RouteArgument {
+        name: "aot",
+        ty: "bool",
+        required: false,
+        description: "Requested AOT state; must agree with a fixed target runtime.",
+    },
+    RouteArgument {
+        name: "id",
+        ty: "string",
+        required: false,
+        description: "Canonical target-dev or target-release profile id \
+                      (with a -server suffix for the server) for pipeline builds.",
+    },
+    RouteArgument {
+        name: "options",
+        ty: "object | null",
+        required: false,
+        description: "Build options for pipeline builds; omitted means defaults.",
     },
 ];
 

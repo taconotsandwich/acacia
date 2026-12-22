@@ -357,7 +357,7 @@ crates/acacia-editor-protocol/src/lib.rs	-	1
 crates/acacia-editor-protocol/src/routes/registry/application.rs	-	33
 crates/acacia-editor-protocol/src/routes/registry/assets.rs	-	53
 crates/acacia-editor-protocol/src/routes/registry/authoring.rs	-	7
-crates/acacia-editor-protocol/src/routes/registry/build.rs	-	13
+crates/acacia-editor-protocol/src/routes/registry/build.rs	-	7
 crates/acacia-editor-protocol/src/routes/registry/diagnostics.rs	-	9
 crates/acacia-editor-protocol/src/routes/registry/headless.rs	-	1
 crates/acacia-editor-protocol/src/routes/registry/inspection.rs	-	41

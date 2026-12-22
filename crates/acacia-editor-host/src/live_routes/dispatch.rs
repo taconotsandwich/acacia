@@ -1,6 +1,5 @@
 use super::editor::bake_lighting;
 use super::*;
-use crate::editor_services::EditorServices;
 use crate::game_view_metrics::game_view_surface_metrics;
 use crate::render_coordinator::tick::EditorSurfaceMetrics;
 use acacia_editor::{
@@ -66,10 +65,17 @@ pub fn dispatch_request(
             dock_changed: false,
         };
     }
+    if let Some(refusal) = scope_refusal(services, &request.api) {
+        return RequestOutcome {
+            response: EditorHostResponse::error(EditorHostErrorKind::State, refusal),
+            dock_changed: false,
+        };
+    }
     let mut dock_changed = false;
     let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match resolve_control_route(request) {
         Ok(ControlRoute::Live(arguments)) => dispatch_live(services, metrics, arguments, &mut dock_changed),
         Ok(ControlRoute::Host(spec)) => dispatch_host(host, services, metrics, spec, request),
+        Ok(ControlRoute::Managed) => services.dispatch_managed_route(request),
         Ok(ControlRoute::Missing) => EditorHost::missing_route(&request.api),
         Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()),
     }))

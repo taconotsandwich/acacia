@@ -194,10 +194,6 @@ pub enum LiveRoute {
 pub enum RouteBinding {
     Host(HostRoute),
     Live(LiveRoute),
-    Override {
-        host: HostRoute,
-        live: LiveRoute,
-    },
     /// C# editor code serves it.
     Managed(ManagedEditorRoute),
     Agentic(AgenticRoute),
@@ -208,14 +204,14 @@ pub enum RouteBinding {
 impl RouteBinding {
     pub const fn host(self) -> Option<HostRoute> {
         match self {
-            Self::Host(route) | Self::Override { host: route, .. } => Some(route),
+            Self::Host(route) => Some(route),
             Self::Live(_) | Self::Managed(_) | Self::Agentic(_) | Self::Cli => None,
         }
     }
 
     pub const fn live(self) -> Option<LiveRoute> {
         match self {
-            Self::Live(route) | Self::Override { live: route, .. } => Some(route),
+            Self::Live(route) => Some(route),
             Self::Host(_) | Self::Managed(_) | Self::Agentic(_) | Self::Cli => None,
         }
     }
@@ -223,7 +219,7 @@ impl RouteBinding {
     pub const fn agentic(self) -> Option<AgenticRoute> {
         match self {
             Self::Agentic(route) => Some(route),
-            Self::Host(_) | Self::Live(_) | Self::Override { .. } | Self::Managed(_) | Self::Cli => None,
+            Self::Host(_) | Self::Live(_) | Self::Managed(_) | Self::Cli => None,
         }
     }
 
@@ -231,7 +227,6 @@ impl RouteBinding {
         match self {
             Self::Host(_) => &[RouteSurface::Host],
             Self::Live(_) => &[RouteSurface::Live],
-            Self::Override { .. } => &[RouteSurface::Host, RouteSurface::Live],
             Self::Managed(_) => &[RouteSurface::Managed],
             Self::Agentic(_) => &[RouteSurface::Agentic],
             Self::Cli => &[RouteSurface::Cli],

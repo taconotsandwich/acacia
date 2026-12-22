@@ -59,14 +59,13 @@ Package: none. Zone: runtime.
   agentic tool with input and output schemas.
 - `RouteScope`: what a route acts on: a project folder (`Project`), the
   launcher (`Launcher`), one open project's session (`Session`) or a
-  headed editor's windows (`Window`). `list` gives it for each tool.
-- `RouteBinding`: which surface serves a route: the host session
-  (`HostRoute`), the live windowed editor (`LiveRoute`), both (`Override`),
-  the loaded C# editor code (`ManagedEditorRoute`), the `acacia` command
-  line in its own process (`Cli`, which no editor lists or runs), or the
-  socket transport surface (`AgenticRoute`, queried
-  through `agentic_route_specs` and `agentic_route_spec`, with wire verbs
-  `list`, `run`, `observe`, `agentic.session` and `agentic.stop`).
+  headed editor's windows (`Window`). An editor serves a route only when
+  it serves the route's scope, and `list` gives the scope of each tool.
+- `RouteBinding`: what serves a route: the editor host on the session
+  (`HostRoute`), the editor services (`LiveRoute`), loaded C# editor code
+  (`ManagedEditorRoute`), the `acacia` command line (`Cli`, which no editor
+  lists or runs) or the socket transport (`AgenticRoute`, whose verbs
+  `agentic_route_specs` lists).
 - `EditorRegistry`: a type-keyed set of lists, installed once per process,
   through which package editor crates contribute `PackageRouteGroup`
   entries and other extensions.

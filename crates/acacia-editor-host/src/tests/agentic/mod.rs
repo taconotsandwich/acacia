@@ -16,6 +16,7 @@ mod job_records;
 mod jobs_limit;
 mod off_thread;
 mod offscreen;
+mod scopes;
 pub(super) use abandoning::Stubbed;
 
 #[agentic_tool(
@@ -142,6 +143,7 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
 #[test]
 fn list_gives_the_scope_of_every_route_and_session_tool() {
     let services = fixture();
+    services.agentic_board.set_headless(false);
     for schema in [false, true] {
         let listed = |operation: &str| {
             let response = invoke(&services, "list", json!({"operation":operation,"schema":schema}));
@@ -183,22 +185,16 @@ fn an_editor_neither_lists_nor_runs_a_route_only_the_command_line_serves() {
 #[test]
 fn headless_discovery_omits_window_routes_and_rejects_them() {
     let services = fixture();
-    assert!(
-        !invoke(
+    for tool in ["list", "run"] {
+        let refused = invoke(
             &services,
-            "list",
-            json!({"operation":routes::api::EDITOR_WINDOW_DOCK_SELECT_PANEL})
-        )
-        .is_success()
-    );
-    assert!(
-        !invoke(
-            &services,
-            "run",
-            json!({"operation":routes::api::EDITOR_WINDOW_DOCK_SELECT_PANEL})
-        )
-        .is_success()
-    );
+            tool,
+            json!({"operation":routes::api::EDITOR_WINDOW_DOCK_SELECT_PANEL}),
+        );
+        assert!(!refused.is_success(), "{tool}: {refused:?}");
+        let value = serde_json::to_value(refused.value).unwrap();
+        assert_eq!(value["error"]["code"], "wrong_scope", "{tool}: {value}");
+    }
     services.shutdown_with_host();
 }
 

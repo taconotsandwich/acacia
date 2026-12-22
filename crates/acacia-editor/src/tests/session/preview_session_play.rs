@@ -88,17 +88,6 @@ fn a_run_that_dies_inside_a_step_counts_as_leaving_play() {
     );
 }
 
-#[test]
-fn stopping_play_for_a_script_reload_counts_as_leaving_play() {
-    let (_temp, mut session) = play_session(FixtureBackend::default());
-    session.enter_play_mode().unwrap();
-    let (_, opened_during_play) = open(&mut session, PreviewSubject::World, Default::default());
-
-    session.stop_play_for_script_reload().unwrap();
-
-    assert_eq!(heard(&opened_during_play), torn_down_by(PreviewEvent::PlayExited));
-}
-
 fn close_world_document(session: &mut EditorSession) {
     session.close_world_document();
 }

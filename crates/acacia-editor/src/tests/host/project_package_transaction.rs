@@ -155,11 +155,11 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
         .project_import_service()
         .expect_err("pending cleanup must block import access");
     assert!(blocked.to_string().contains("project import writes remain blocked"));
-    for api in [
-        "Acacia.Editor.Session.Application.EnterPlayMode",
-        "Acacia.Project.Scripts.Build",
+    for request in [
+        EditorHostRequest::new("Acacia.Editor.Session.Application.EnterPlayMode"),
+        EditorHostRequest::new("Acacia.Project.Scripts.Create").with_argument("name", "Blocked".into()),
     ] {
-        let blocked_route = host.dispatch(EditorHostRequest::new(api));
+        let blocked_route = host.dispatch(request);
         let error = blocked_route
             .error
             .expect("project operation must be blocked during recovery");
@@ -459,7 +459,8 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
     let still_stale = stale_host.session.snapshot();
     assert_eq!(still_stale.assets, stale_snapshot.assets);
     assert_eq!(still_stale.component_descriptors, stale_snapshot.component_descriptors);
-    let blocked = stale_host.dispatch(EditorHostRequest::new("Acacia.Project.Scripts.Build"));
+    let blocked = stale_host
+        .dispatch(EditorHostRequest::new("Acacia.Project.Scripts.Create").with_argument("name", "Blocked".into()));
     assert_eq!(
         blocked
             .error

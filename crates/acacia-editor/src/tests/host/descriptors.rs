@@ -243,11 +243,18 @@ fn registry_argument_shape_is_executable_at_the_host_boundary() {
 }
 
 #[test]
-fn bare_host_refuses_pipeline_build_requests_on_build_player() {
+fn a_bare_session_has_no_route_for_builds_and_script_reloads() {
     crate::initialize_editor_registry();
     let mut host = EditorFixture::new();
-    let response = host.dispatch(EditorHostRequest::new(api::PROJECT_BUILD).with_argument("id", "linux-dev".into()));
-    let error = response.error.expect("bare host must refuse pipeline build requests");
-    assert_eq!(error.kind, EditorHostErrorKind::State);
-    assert!(error.message.contains("live editor session"), "{}", error.message);
+    for api in [
+        api::PROJECT_BUILD,
+        api::PROJECT_SCRIPTS_BUILD,
+        api::EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS,
+    ] {
+        let error = host
+            .dispatch(EditorHostRequest::new(api))
+            .error
+            .unwrap_or_else(|| panic!("a bare session answered {api}"));
+        assert_eq!(error.kind, EditorHostErrorKind::MissingRoute, "{api}");
+    }
 }

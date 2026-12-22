@@ -39,9 +39,7 @@ internal sealed partial class ManagedEditorWindowHost
                 Routes.EDITOR_WINDOW_WINDOW_REGISTRY_CLOSE => Close(request),
                 Routes.EDITOR_WINDOW_WINDOWS_CLOSE => CloseInstance(request),
                 Routes.EDITOR_WINDOW_WINDOWS_REPAINT => Repaint(request),
-                Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(
-                    GetOpenWindows()
-                ),
+                Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(GetOpenWindows()),
                 _ => EditorHostResponse.Failure(
                     EditorHostErrorKind.MissingRoute,
                     $"Editor window host does not handle route '{request.Api}'."
@@ -157,30 +155,22 @@ internal sealed partial class ManagedEditorWindowHost
         ArgumentNullException.ThrowIfNull(factory);
         if (!typeof(EditorWindow).IsAssignableFrom(windowType))
         {
-            throw new ArgumentException(
-                $"Editor window type '{windowType.FullName}' does not inherit EditorWindow."
-            );
+            throw new ArgumentException($"Editor window type '{windowType.FullName}' does not inherit EditorWindow.");
         }
 
         if (string.IsNullOrWhiteSpace(descriptor.Id))
         {
-            throw new ArgumentException(
-                "Editor window descriptor id must not be empty."
-            );
+            throw new ArgumentException("Editor window descriptor id must not be empty.");
         }
 
         if (string.IsNullOrWhiteSpace(descriptor.Title))
         {
-            throw new ArgumentException(
-                $"Editor window '{descriptor.Id}' must have a title."
-            );
+            throw new ArgumentException($"Editor window '{descriptor.Id}' must have a title.");
         }
 
         if (descriptor.Category is null)
         {
-            throw new ArgumentException(
-                $"Editor window '{descriptor.Id}' must have a category."
-            );
+            throw new ArgumentException($"Editor window '{descriptor.Id}' must have a category.");
         }
 
         if (!EnumGuards.IsDefined(descriptor.DefaultDockArea))
@@ -199,9 +189,7 @@ internal sealed partial class ManagedEditorWindowHost
 
         if (_registrations.ContainsKey(descriptor.Id))
         {
-            throw new ArgumentException(
-                $"An editor window is already registered with id '{descriptor.Id}'."
-            );
+            throw new ArgumentException($"An editor window is already registered with id '{descriptor.Id}'.");
         }
 
         _registrations[descriptor.Id] = new ManagedWindowRegistration(windowType, descriptor, factory);
@@ -210,6 +198,16 @@ internal sealed partial class ManagedEditorWindowHost
 
     /// <summary>The open window with <paramref name="id"/>, or null.</summary>
     internal EditorWindow? OpenWindow(string id) => _openWindows.GetValueOrDefault(id)?.Window;
+
+    /// <summary>The id <paramref name="window"/> is open under, or null when it is not open.</summary>
+    internal string? OpenId(EditorWindow window) =>
+        _openWindows.FirstOrDefault(entry => ReferenceEquals(entry.Value.Window, window)).Key;
+
+    /// <summary>The registered window type with the full name <paramref name="fullName"/>, or null.</summary>
+    internal Type? RegisteredType(string fullName) =>
+        _registrations
+            .Values.Select(registration => registration.WindowType)
+            .FirstOrDefault(type => type.FullName == fullName);
 
     /// <summary>The ids of the windows registered with type <paramref name="windowType"/>.</summary>
     internal IEnumerable<string> WindowIds(Type windowType) =>
@@ -390,9 +388,7 @@ internal sealed partial class ManagedEditorWindowHost
 
     private EditorHostResponse CloseInstance(EditorHostRequest request)
     {
-        var window = request.RequiredArgument<EditorWindow>("window");
-        var id = _openWindows.FirstOrDefault(entry => ReferenceEquals(entry.Value.Window, window)).Key;
-        if (id is not null)
+        if (OpenId(request.RequiredArgument<EditorWindow>("window")) is { } id)
             RequestClose(id);
         return EditorHostResponse.Success();
     }

@@ -13,14 +13,10 @@ use acacia_editor_protocol::routes::{
 
 /// Every route spec declared across `ROUTE_GROUPS`.
 const TOTAL_ROUTES: usize = 246;
-/// Routes reachable on the host surface (`Host` plus `Override` bindings).
-const HOST_BOUND_ROUTES: usize = 212;
-/// Routes reachable on the live surface (`Live` plus `Override` bindings).
+/// Routes the editor host serves on the session (`Host` bindings).
+const HOST_BOUND_ROUTES: usize = 209;
+/// Routes the editor services serve (`Live` bindings).
 const LIVE_BOUND_ROUTES: usize = 16;
-/// Routes that only exist on the live surface (`Live` bindings).
-const LIVE_ONLY_ROUTES: usize = 13;
-/// Routes bound on both surfaces at once (`Override` bindings).
-const OVERRIDE_ROUTES: usize = 3;
 /// Routes C# editor code serves (`Managed` bindings).
 const MANAGED_ROUTES: usize = 19;
 /// Routes only the `acacia` command line serves (`Cli` bindings).
@@ -29,10 +25,10 @@ const CLI_ONLY_ROUTES: usize = 2;
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 53;
 const HOST_COMMAND: usize = 74;
-const HOST_COMMAND_VALUE: usize = 81;
-const HOST_JOB: usize = 4;
+const HOST_COMMAND_VALUE: usize = 80;
+const HOST_JOB: usize = 2;
 
-/// Every route per kind, live-only, C#-served and command-line routes included.
+/// Every route per kind, live, C#-served and command-line routes included.
 const TOTAL_QUERY: usize = 69;
 const TOTAL_COMMAND: usize = 81;
 const TOTAL_COMMAND_VALUE: usize = 91;
@@ -57,7 +53,7 @@ const GROUP_LENGTHS: [(&str, usize); 27] = [
     ("terrain2d", 8),
     ("authoring", 3),
     ("tilemap3d", 6),
-    ("build", 8),
+    ("build", 5),
     ("packages", 2),
     ("world_document", 10),
     ("launcher", 7),
@@ -74,7 +70,7 @@ const GROUP_LENGTHS: [(&str, usize); 27] = [
     ("animation", 7),
     ("graph", 30),
     ("jobs", 3),
-    ("live", 13),
+    ("live", 16),
     ("managed_editor", 19),
     ("project", 2),
 ];
@@ -147,32 +143,19 @@ fn route_surface_counts_match_the_pinned_totals() {
     crate::initialize_editor_registry();
     let host_bound = route_specs().filter(|spec| is_host_bound(spec)).count();
     let live_bound = route_specs().filter(|spec| spec.binding.live().is_some()).count();
-    let live_only = route_specs()
-        .filter(|spec| matches!(spec.binding, RouteBinding::Live(_)))
-        .count();
     let managed = route_specs()
         .filter(|spec| matches!(spec.binding, RouteBinding::Managed(_)))
         .count();
     let cli_only = route_specs().filter(|spec| spec.binding == RouteBinding::Cli).count();
-    let overrides = route_specs()
-        .filter(|spec| matches!(spec.binding, RouteBinding::Override { .. }))
-        .count();
 
     assert_eq!(host_bound, HOST_BOUND_ROUTES, "host-bound route count moved");
     assert_eq!(live_bound, LIVE_BOUND_ROUTES, "live-bound route count moved");
-    assert_eq!(live_only, LIVE_ONLY_ROUTES, "live-only route count moved");
-    assert_eq!(overrides, OVERRIDE_ROUTES, "override route count moved");
     assert_eq!(managed, MANAGED_ROUTES, "C#-served route count moved");
     assert_eq!(cli_only, CLI_ONLY_ROUTES, "command-line route count moved");
     assert_eq!(
-        host_bound + live_only + managed + cli_only,
+        host_bound + live_bound + managed + cli_only,
         TOTAL_ROUTES,
-        "host-bound, live-only, C#-served and command-line routes do not cover the registry"
-    );
-    assert_eq!(
-        live_bound - overrides,
-        live_only,
-        "live-bound routes are not the live-only routes plus the overrides"
+        "host-bound, live-bound, C#-served and command-line routes do not cover the registry"
     );
 }
 

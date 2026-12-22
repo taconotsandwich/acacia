@@ -20,7 +20,7 @@ use super::*;
 /// kind fails with a routing message rather than a silent gap in the round trip
 /// below.
 const HOST_QUERY_ROUTES: usize = 44;
-const HOST_MUTATING_ROUTES: usize = 106;
+const HOST_MUTATING_ROUTES: usize = 103;
 
 /// How long a test waits for the session thread before calling it hung. Every
 /// wait here is on work that takes microseconds; the margin is for a loaded box.
@@ -113,10 +113,8 @@ fn the_session_is_built_and_served_on_one_thread_of_its_own() {
 /// equivalent in-thread session, hints included.
 ///
 /// Neither session opens a project. That is what keeps the table safe to walk:
-/// with no project path, the two routes that shell out to a toolchain
-/// (`Project.Scripts.Build` to dotnet, `Project.Build` to the acacia CLI) fail
-/// on `NoOpenProject` before spawning anything, so a unit test can drive all 153
-/// routes without launching a build.
+/// with no project path, a route that writes project files fails before it
+/// touches any.
 #[test]
 fn every_host_bound_route_answers_the_same_through_the_handle() {
     let threaded_temp = tempfile::tempdir().expect("tempdir");

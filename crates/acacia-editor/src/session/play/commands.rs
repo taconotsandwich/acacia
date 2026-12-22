@@ -397,10 +397,6 @@ impl EditorSession {
         Ok(true)
     }
 
-    pub fn active_play_has_scripts(&self) -> bool {
-        self.play.active_has_scripts()
-    }
-
     pub fn reload_active_play_scripts(&mut self) -> Result<ScriptReloadResult, SessionPlayError> {
         let project_root = PathBuf::from(self.project_path());
         self.play.reload_active_scripts(&project_root)
@@ -431,14 +427,6 @@ impl EditorSession {
         }
         self.play.refresh_imports()?;
         Ok(true)
-    }
-
-    pub fn stop_play_for_script_reload(&mut self) -> Result<(), SessionPlayError> {
-        let result = self.play.stop_for_script_reload();
-        self.workspace.state.forget_running_nodes();
-        self.sync_previews_with_play();
-        self.sync_profiler_target_with_play();
-        result
     }
 
     fn forward_play_logs(&mut self, logs: Vec<PlayLog>) {

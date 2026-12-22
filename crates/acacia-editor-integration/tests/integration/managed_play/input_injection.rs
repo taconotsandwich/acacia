@@ -171,7 +171,7 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
             .with_argument("path", project.display().to_string().into()),
     );
     assert!(opened.is_success(), "open project: {opened:?}");
-    let built = host.dispatch(&mut session, EditorHostRequest::new("Acacia.Project.Scripts.Build"));
+    let built = session.build_scripts();
     if !built.is_success() {
         let _ = std::fs::remove_dir_all(&project);
         skip_or_fail(format!("dotnet build unavailable: {built:?}"));

@@ -159,7 +159,8 @@ fn failed_early_manifest_rollback_sets_the_session_recovery_gate() {
         b"[project]\nname = \"external-edit\"\n"
     );
 
-    let blocked = host.dispatch(EditorHostRequest::new("Acacia.Project.Scripts.Build"));
+    let blocked =
+        host.dispatch(EditorHostRequest::new("Acacia.Project.Scripts.Create").with_argument("name", "Blocked".into()));
     let blocked_error = blocked
         .error
         .expect("session must be gated after failed early rollback");
