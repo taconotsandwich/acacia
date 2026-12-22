@@ -109,7 +109,8 @@ submission queued. `poll` retires signalled fences in order;
 - `acacia-rhi` (the contract), `acacia-core`, `acacia-paths` (pipeline
   cache files), `acacia-vulkan-host` and
   `acacia-vulkan-video-capabilities`; `ash`, `vk-mem`, `spirv`, `sha2`,
-  `postcard`, `serde`, `raw-window-handle`; `naga` with `authoring`.
+  `postcard`, `serde`, `raw-window-handle`, `thiserror`; `naga` with
+  `authoring`.
 - Must not depend on another RHI backend: `validate_host_graph` in
   `acacia-build` rejects a runtime host graph with a second backend crate.
 - Dependents: `acacia-gpu` (Linux and Windows:

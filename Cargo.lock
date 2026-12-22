@@ -4965,6 +4965,7 @@ dependencies = [
  "serde",
  "sha2",
  "spirv",
+ "thiserror 2.0.21",
  "vk-mem",
 ]
 
