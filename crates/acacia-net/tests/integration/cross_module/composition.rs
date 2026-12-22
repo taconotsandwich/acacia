@@ -1,12 +1,8 @@
-//! A server clamps an owned component before replication sends it.
-//!
-//! These use typed components because a `NetworkValidator` reads its component by the id of its
-//! Rust type, and a script's column has an id of its own.
+//! A server clamps an owned component before typed replication sends it.
 
 use std::net::SocketAddr;
 
 use acacia_app::App;
-use acacia_core::Entity;
 use acacia_ecs::Component;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;

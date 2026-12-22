@@ -2,9 +2,10 @@
 //!
 //! Validation is per-component, not per-entity. New
 //! ownable entity types require no new validator code; only new component
-//! types do. The validation pipeline calls `validate(curr, prev, dt, ctx)`
-//! once per (owned entity, registered component) tuple per tick on the
-//! server before NetSync.
+//! types do. A Rust script is validated like a component, by its whole state.
+//! The validation pipeline calls `validate(curr, prev, dt, ctx)` once per
+//! (owned entity, registered component) tuple per tick on the server, before
+//! either replication path emits.
 //!
 //! On violation a validator can either `Clamp` the value to a safe
 //! replacement (typical for out-of-range numeric inputs) or `Reject` the
@@ -147,9 +148,18 @@ pub trait NetworkValidator: Component {
 
 /// Type-erased per-component runner. Closes over the concrete `T` so the
 /// pipeline can dispatch without knowing the validator types at compile
-/// time. Returns `true` if the value was modified (clamp / restore).
-pub(crate) type ValidatorRunFn =
-    Arc<dyn Fn(&mut World, Entity, &ValidatorContext<'_>) -> ValidationRunResult + Send + Sync + 'static>;
+/// time. Takes the column that [`RegisteredValidator::column`] found for `T`.
+pub(crate) type ValidatorRunFn = Arc<
+    dyn Fn(&mut World, Entity, ComponentTypeId, &ValidatorContext<'_>) -> ValidationRunResult + Send + Sync + 'static,
+>;
+
+/// One registered validator type.
+pub(crate) struct RegisteredValidator {
+    /// Finds the column that holds the type's values in a world. A pass asks
+    /// once, not once per entity.
+    pub(crate) column: fn(&World) -> ComponentTypeId,
+    pub(crate) run: ValidatorRunFn,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ValidationRunResult {
@@ -176,7 +186,7 @@ pub(crate) struct ValidatorContext<'a> {
 /// [`crate::authority::register_default_validators`]) or by game code
 /// adding custom validators.
 pub struct ValidatorRegistry {
-    pub(crate) runners: HashMap<ComponentTypeId, ValidatorRunFn>,
+    pub(crate) runners: HashMap<ComponentTypeId, RegisteredValidator>,
     /// Stable Rust `TypeId` lookup is used by the baseline storage to key
     /// each component without re-resolving the dynamic id.
     pub(crate) rust_to_component: HashMap<TypeId, ComponentTypeId>,
@@ -190,20 +200,21 @@ impl ValidatorRegistry {
         }
     }
 
-    /// Register a validator for component `T`. Replaces any prior
-    /// registration for the same `T`.
+    /// Register a validator for `T`, a component or a Rust script. Replaces
+    /// any prior registration for the same `T`.
     pub fn register<T>(&mut self)
     where
         T: NetworkValidator + Clone + Send + Sync + 'static,
     {
         let comp_id = ComponentTypeId::of::<T>();
         self.rust_to_component.insert(TypeId::of::<T>(), comp_id);
-        let runner: ValidatorRunFn = Arc::new(
-            move |world: &mut World, entity: Entity, ctx: &ValidatorContext<'_>| -> ValidationRunResult {
-                run_one::<T>(world, entity, ctx)
+        self.runners.insert(
+            comp_id,
+            RegisteredValidator {
+                column: column_of::<T>,
+                run: Arc::new(run_one::<T>),
             },
         );
-        self.runners.insert(comp_id, runner);
     }
 
     /// Number of registered validators.
@@ -225,17 +236,46 @@ impl Default for ValidatorRegistry {
 
 impl Resource for ValidatorRegistry {}
 
+/// The column of `T`'s values in `world`. The script registry issues a Rust
+/// script's column an id of its own; any other component's id is that of its
+/// Rust type.
+fn column_of<T: Component>(world: &World) -> ComponentTypeId {
+    #[cfg(feature = "native-script-replication")]
+    if let Some(column) = world
+        .get_resource::<crate::replication::script::NativeScriptReplication>()
+        .and_then(|native| {
+            native
+                .registry
+                .get(acacia_scripting_core::ScriptTypeId::from_name(T::name()))?
+                .component_type_id()
+        })
+    {
+        return column;
+    }
+    #[cfg(not(feature = "native-script-replication"))]
+    let _ = world;
+    ComponentTypeId::of::<T>()
+}
+
 /// Run a single validator on a single (entity, T) tuple. Reads the
 /// baseline, calls validate, applies the outcome, and updates the baseline
 /// snapshot if the value changed.
-fn run_one<T>(world: &mut World, entity: Entity, ctx: &ValidatorContext<'_>) -> ValidationRunResult
+fn run_one<T>(
+    world: &mut World,
+    entity: Entity,
+    column: ComponentTypeId,
+    ctx: &ValidatorContext<'_>,
+) -> ValidationRunResult
 where
     T: NetworkValidator + Clone + Send + Sync + 'static,
 {
     // Snapshot the current value (clone so we can drop the borrow on world
     // before issuing the validation call, which itself reads world).
-    let current: T = match world.get_component::<T>(entity) {
-        Some(v) => v.clone(),
+    let current: T = match world
+        .component_row_by_id(entity, column)
+        .and_then(|row| row.typed::<T>().cloned())
+    {
+        Some(v) => v,
         None => return ValidationRunResult::MissingComponent,
     };
     // Read the baseline. If there is none, this is the first tick we are
@@ -288,7 +328,11 @@ where
             ValidationRunResult::Accepted
         }
         Err((outcome, replacement)) => {
-            if let Some(slot) = world.get_component_mut::<T>(entity) {
+            // The mutable row marks the value changed, which is how
+            // replication finds it.
+            if let Some(mut row) = world.component_row_mut_by_id(entity, column)
+                && let Some(slot) = row.typed_mut::<T>()
+            {
                 *slot = replacement.clone();
             }
             ctx.baseline.put_typed::<T>(entity, replacement);

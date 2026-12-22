@@ -1,6 +1,5 @@
 use std::num::NonZeroU64;
 
-use acacia_core::Entity;
 use acacia_net::replication::{EcsIrClientReplication, EcsIrServerReplication, NetworkEntityRegistry};
 
 use super::*;
@@ -34,13 +33,6 @@ fn place(session: &mut ScriptSession, entity: Entity, x: f32) {
         .world
         .track(entity, Vec3::new(x, 0.0, 0.0), NetworkVisibility::Spatial)
         .unwrap();
-}
-
-/// The health of the client's replica, if it has one.
-fn replicated_health(session: &ScriptSession, entity: Entity) -> Option<i32> {
-    session
-        .replica(entity)
-        .map(|replica| session.client.read(replica).health)
 }
 
 /// The newest batch the server sent, once the client applied it and the server received its

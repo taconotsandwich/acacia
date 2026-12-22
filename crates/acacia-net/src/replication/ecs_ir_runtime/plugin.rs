@@ -65,6 +65,8 @@ impl Plugin for EcsIrReplicationPlugin {
         app.schedule
             .configure_set_order(Phase::EarlyUpdate, "script_network_pump", ECS_IR_APPLY_SET);
         app.schedule
+            .configure_set_order(Phase::LateUpdate, crate::authority::NET_VALIDATE_SET, ECS_IR_EMIT_SET);
+        app.schedule
             .configure_set_order(Phase::LateUpdate, "net_interest", ECS_IR_EMIT_SET);
         app.schedule
             .configure_set_order(Phase::LateUpdate, ECS_IR_EMIT_SET, "net_flush");

@@ -28,7 +28,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/launch.rs` | The `net.*` launch keys: `from_launch` of `NetworkServerOptions` and `NetworkClientOptions`, and the bound endpoints `net_publish_bound` publishes |
 | `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError`, and postcard payloads; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
-| `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator`, `AuthorityPlugin` (`net_validate`) |
+| `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator` (covers components and Rust scripts, not C# script state), `AuthorityPlugin` (`net_validate`) |
 | `interest` | `InterestPlugin`, `InterestTracker`: spatial-grid relevancy and per-client spawn and despawn (`net_interest`) |
 | `replication` | The typed path: `ReplicatedTypeId`, ticks, acks, `ReplicationPlugin` (`net_sync`), `ReplicationApplied` |
 | `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | The ECS-IR path: server emission, client apply, wire types, the plugin |
@@ -70,8 +70,8 @@ Package: `acacia-networking`. Zone: runtime.
 2. `FixedUpdate` and `Update`: `net_predict` steps predicted state; a
    client applies replication in `net_sync`, ordered before `net_interp`.
 3. `LateUpdate`: `net_validate` and `net_interest` run before `net_sync`
-   (server emission, client acks); `net_replication_emit` and
-   `net_replication_transport_send` follow `net_interest`.
+   (server emission, client acks) and before `net_replication_emit`, which
+   `net_replication_transport_send` follows.
 4. `net_flush` runs last in `LateUpdate` and pumps the driver, so this
    frame's sends reach the wire.
 
