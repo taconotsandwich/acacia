@@ -56,6 +56,7 @@ use dirty_marks::{DirtyInvalidation, DirtyMarks};
 /// Visible-range culling expands the orthogonal bbox by ±1 cell to cover
 /// diamond overlap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum TilemapProjection {
     #[default]
     Orthogonal,

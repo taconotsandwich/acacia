@@ -126,6 +126,7 @@ fn cpu_packed_quads(tilemap: &Tilemap2D, layout: Layout, origin: Vec2, range: Ti
             let centre = match layout.projection {
                 TilemapProjection::Orthogonal => origin + (Vec2::new(x, y) + 0.5) * cell,
                 TilemapProjection::Isometric => origin + Vec2::new(x - y, -(x + y)) * cell * 0.5,
+                other => panic!("no reference cell centre for {other:?}"),
             };
             Some(Quad {
                 min: centre - QUAD * 0.5,
