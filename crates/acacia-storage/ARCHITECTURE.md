@@ -34,7 +34,6 @@ Package: `acacia-persistence`. Zone: runtime.
 | `backend_console` | `ConsolePersistenceProvider` and `ConsoleSdkBackend`, the seam a console SDK implements |
 | `backend_protected` | `ProtectedBackend`, `PersistenceProtection`, `PersistenceEncryption`, `PersistenceIntegrity` |
 | `clock` | Save and options timestamps, from `js_sys` on wasm32 |
-| `script` | The script API: `FilesystemBackend` and `PersistenceBackend`, for a game that keeps its own files beside its saves |
 
 ## Key types
 
@@ -110,10 +109,10 @@ Package: `acacia-persistence`. Zone: runtime.
   `sha2`, `uuid` (nonces), `dirs`; `web-sys`, `js-sys` and `base64` on
   wasm32.
 - Dependents, each through its `acacia-persistence` feature unless
-  noted: `acacia-runtime`, the `acacia` facade (re-exported as
-  `persistence`), `acacia-build` (parses the protection names a build
-  bakes in); `acacia-persistence-ffi`; `acacia-persistence-editor` in
-  tests.
+  noted: `acacia-runtime`, the `acacia` facade (its `persistence` module
+  re-exports the `acacia-core` types, not this crate), `acacia-build`
+  (parses the protection names a build bakes in);
+  `acacia-persistence-ffi`; `acacia-persistence-editor` in tests.
 
 ## Testing
 

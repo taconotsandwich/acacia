@@ -312,8 +312,7 @@ pub mod rendering3d {
     };
 }
 
-/// `Acacia.Engine.Persistence`: save slots, options and their storage
-/// backends.
+/// `Acacia.Engine.Persistence`: save slots and options.
 #[cfg(feature = "acacia-persistence")]
 pub mod persistence {
     pub use acacia_core::script::{
@@ -322,7 +321,6 @@ pub mod persistence {
     };
     #[cfg(feature = "script")]
     pub use acacia_script_rs::script::{Options, OptionsType, SaveSystem};
-    pub use acacia_storage::script::{FilesystemBackend, PersistenceBackend};
 }
 #[cfg(feature = "acacia-terrain2d")]
 pub use acacia_terrain_runtime::script::terrain2d;

@@ -52,8 +52,8 @@ Package: none. Zone: runtime.
   `CollisionSettings`; either physics package), `post` (its 3D overrides with `acacia-rendering3d`), `rendering`
   (camera, `CameraRenderOverrides`, `CullingParams`, `CullingResults`, `RenderPipelineEvents`/`RenderPipelineEvent`/`RenderPipelineEventKind`, sort, texture, `Font`, `TextRenderer`, `ColorSpace`, `RenderLayerSettings`, `TextureWrapMode`, `RenderPassEvent`, `MaterialPassTag`,
   `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, script feature passes), `rendering3d` (`acacia-render3d`, `acacia-material`, `acacia-mesh`, `acacia-line`, the 3D
-  settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`), `persistence` (`acacia-storage`, save
-  types, `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window`, `WindowMode`,
+  settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`), `persistence` (save types,
+  `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window`, `WindowMode`,
   `CursorLockMode`). `app`, `core`, `ecs` and `script` stay whole and keep what they share with these.
 - `ui` is the `acacia-ui` crate whole, under the UI API freeze, until the UI
   review gives it a script module; the twin check leaves it out.
