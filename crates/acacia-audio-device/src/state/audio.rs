@@ -602,8 +602,10 @@ impl Audio {
         self.state.effect_param(handle, index)
     }
 
-    pub fn add_effect(&mut self, voice: AudioVoiceId, config: &AudioEffectConfig) -> Result<AudioEffect, AudioError> {
-        self.state.add_effect(voice, config)
+    /// Add a built-in effect of `kind` at its default settings; set its
+    /// parameters by index with that kind's `Audio*Param` enum.
+    pub fn add_effect(&mut self, voice: AudioVoiceId, kind: AudioEffectKind) -> Result<AudioEffect, AudioError> {
+        self.state.add_effect(voice, &AudioEffectConfig::for_kind(kind)?)
     }
 
     pub fn remove_effect(&mut self, handle: AudioEffect) -> Result<(), AudioError> {

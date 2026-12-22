@@ -13,8 +13,12 @@ Package: `acacia-audio`. Zone: runtime.
   `Reverb`, `ConvolutionReverb`, `PitchShift`, `Harmonizer`, `Normalize`,
   distortion, bitcrusher, phaser and tremolo.
 - Owns `AudioEffectKind`, the numbering the config tag and the managed
-  `AudioEffectKind` share, and each effect's `AudioEffectParameterInfo`
-  table.
+  `AudioEffectKind` share, each effect's `AudioEffectParameterInfo`
+  table, and one parameter enum per built-in kind (`AudioReverbParam` and
+  the rest) naming that table's indices, the twins of C#'s.
+- `AudioEffectConfig` is engine configuration, not script API: a script,
+  like C#, adds an effect by `AudioEffectKind` and sets its parameters by
+  index.
 - Owns `AudioEffectConfig`, the serializable description an effect is built
   from on the control thread, and `AudioEffectParameterValue` and
   `PreparedAudioEffectParameterValue`, the values a parameter takes.
@@ -32,6 +36,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `effects::dynamics`, `effects::multiband`, `effects::normalize` | `Compressor`, `Gate`, `Limiter`; `MultibandDynamics` with Linkwitz-Riley crossovers, lookahead and an optional fourth band (`src/effects/multiband/top.rs`); `Normalize` |
 | `effects::reverb`, `effects::convolution`, `effects::impulse_response` | Eight-line feedback delay network `Reverb`; partitioned overlap-save `ConvolutionReverb` and `prepare_impulse_response` (`convolution`) |
 | `effects::pitch_shift`, `effects::harmonizer`, `effects::distortion`, `effects::bitcrusher` | Spectral `PitchShift`, `Harmonizer`, `Distortion`, `Bitcrusher` |
+| `effects::params` | `AudioLowPassParam` through `AudioHarmonizerParam`: the parameter index enums of the built-in kinds |
 | `effects::parameter` | `AudioEffectParameterInfo`, `AudioEffectParameterShape`, `AudioEffectParameterValue`, `validate_effect`; `src/effects/parameter/prepared.rs` holds `PreparedAudioEffectParameterValue` |
 | `effects::config` | `AudioEffectConfig`, its defaults, `for_kind`, `build` and `build_with_ir` |
 | `effects::snapshot`, `effects::sidechain`, `effects::tail`, `effects::owned` | Processor snapshots over `postcard`; `AudioEffectSidechain`; `AudioEffectParameterRange`; the private `OwnedEffect` wrapper that holds an effect's memory reservation |
