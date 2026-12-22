@@ -101,3 +101,15 @@ fn turning_parameters_are_the_roots_of_the_derivative_inside_the_segment() {
     let flat = CubicSegment::new([2.0, 2.0, 2.0, 2.0]);
     assert_eq!(flat.turning_parameters().count(), 0);
 }
+
+#[test]
+fn higher_derivatives_bend_and_jerk_the_segment() {
+    // 1 + 3u - 3u^2 + 2u^3 in Bernstein form: points 1, 2, 2, 3.
+    let segment = CubicSegment::new([1.0_f64, 2.0, 2.0, 3.0]);
+    assert_eq!(segment.value(0.5), 1.0 + 1.5 - 0.75 + 0.25);
+    assert_eq!(segment.derivative(0.5), 3.0 - 3.0 + 1.5);
+    assert_eq!(segment.second_derivative(0.0), -6.0);
+    assert_eq!(segment.second_derivative(0.5), 0.0);
+    assert_eq!(segment.second_derivative(1.0), 6.0);
+    assert_eq!(segment.third_derivative(), 12.0);
+}

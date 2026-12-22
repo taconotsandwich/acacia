@@ -346,6 +346,13 @@ typedef uint8_t acacia_curve_interpolation;
 #define ACACIA_CURVE_INTERPOLATION_CUBIC_SPLINE 2
 #define ACACIA_CURVE_INTERPOLATION_CUBIC_HERMITE 3
 
+typedef uint8_t acacia_curve_extrapolation;
+#define ACACIA_CURVE_EXTRAPOLATION_CLAMP 0
+#define ACACIA_CURVE_EXTRAPOLATION_LOOP 1
+#define ACACIA_CURVE_EXTRAPOLATION_PING_PONG 2
+#define ACACIA_CURVE_EXTRAPOLATION_LOOP_WITH_OFFSET 3
+#define ACACIA_CURVE_EXTRAPOLATION_LINEAR 4
+
 typedef uint8_t acacia_action_phase;
 #define ACACIA_ACTION_PHASE_WAITING 0
 #define ACACIA_ACTION_PHASE_STARTED 1
@@ -4027,7 +4034,8 @@ acacia_status_code acacia_readback_release(uint64_t handle);
 acacia_status_code acacia_curve_ease_evaluate(acacia_ffi_ease ease, float time, float* output);
 acacia_status_code acacia_curve_ease_validate(acacia_ffi_ease ease);
 acacia_status_code acacia_curve_validate_keys(const acacia_ffi_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t shape, uint8_t normalized);
-acacia_status_code acacia_curve_sample(const acacia_ffi_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t shape, float time, acacia_ffi_curve_value* output);
+acacia_status_code acacia_curve_sample(const acacia_ffi_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t pre_extrapolation, uint8_t post_extrapolation, uint8_t shape, float time, acacia_ffi_curve_value* output);
+acacia_status_code acacia_curve_wrap_time(float first, float last, uint8_t pre_extrapolation, uint8_t post_extrapolation, float time, float* out_time);
 acacia_status_code acacia_curve_step_index(const float* times, uint32_t count, float time, uint32_t* out_index);
 acacia_status_code acacia_curve_find_segment(const float* times, uint32_t count, float time, uint32_t* out_lower, float* out_alpha);
 acacia_status_code acacia_data_register_type(uint64_t type_id, const uint8_t* name_ptr, int32_t name_len);

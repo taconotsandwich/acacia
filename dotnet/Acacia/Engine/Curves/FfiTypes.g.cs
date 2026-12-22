@@ -27,3 +27,12 @@ public enum CurveInterpolation : byte
     CubicHermite = 3,
 }
 
+public enum CurveExtrapolation : byte
+{
+    Clamp = 0,
+    Loop = 1,
+    PingPong = 2,
+    LoopWithOffset = 3,
+    Linear = 4,
+}
+

@@ -1,7 +1,8 @@
 use acacia_core::Color;
+use acacia_curve::engine::{CurveKeySource, sample_keys, wrap_time};
 use acacia_curve::{
-    Curve, CurveError, CurveInterpolation, CurveKey, CurveValue, Ease, EaseWire, MAX_CURVE_KEYS, find_segment_by,
-    sample_segment, step_index_by,
+    Curve, CurveError, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue, Ease, EaseWire, MAX_CURVE_KEYS,
+    find_segment_by, step_index_by,
 };
 use acacia_ffi_abi::{ArgError, Out, guard, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -79,6 +80,13 @@ pub fn decode_ease(wire: FfiEase) -> Result<Ease, StatusCode> {
 fn decode_interpolation(raw: u8) -> Result<CurveInterpolation, StatusCode> {
     acacia_curve::engine::curve_interpolation_from_u8(raw).ok_or_else(|| {
         set_last_error("invalid curve interpolation mode");
+        StatusCode::InvalidArgument
+    })
+}
+
+fn decode_extrapolation(raw: u8) -> Result<CurveExtrapolation, StatusCode> {
+    acacia_curve::engine::curve_extrapolation_from_u8(raw).ok_or_else(|| {
+        set_last_error("invalid curve extrapolation mode");
         StatusCode::InvalidArgument
     })
 }
@@ -200,44 +208,57 @@ fn validate_typed<T: CurveValue>(
     result.map(|_| ()).map_err(curve_err)
 }
 
-fn sample_typed<T: CurveValue>(
-    raw: &[FfiCurveKey],
+/// Raw C ABI keys read as typed curve keys.
+struct RawKeys<'a, T> {
+    keys: &'a [FfiCurveKey],
     unpack: fn(FfiCurveValue) -> T,
-    pack: fn(T) -> FfiCurveValue,
-    interpolation: CurveInterpolation,
-    time: f32,
-) -> Result<FfiCurveValue, StatusCode> {
-    if raw.is_empty() {
-        return Ok(pack(T::zero()));
-    }
-    if raw.len() == 1 {
-        return Ok(pack(unpack(raw[0].value)));
-    }
-    if interpolation == CurveInterpolation::Step {
-        let index = raw
-            .partition_point(|k| k.time.total_cmp(&time).is_le())
-            .saturating_sub(1);
-        return Ok(pack(unpack(raw[index].value)));
+}
+
+impl<T> CurveKeySource<T> for RawKeys<'_, T> {
+    type Error = StatusCode;
+
+    fn len(&self) -> usize {
+        self.keys.len()
     }
 
-    let (idx, alpha) = find_segment_by(
-        raw.len(),
-        |i| raw[i].time,
-        |t| raw.binary_search_by(|k| k.time.total_cmp(&t)),
-        time,
-    );
-    let k0 = to_curve_key(&raw[idx], unpack)?;
-    let k1 = to_curve_key(&raw[idx + 1], unpack)?;
-    let p0 = (idx > 0).then(|| unpack(raw[idx - 1].value));
-    let p3 = (idx + 2 < raw.len()).then(|| unpack(raw[idx + 2].value));
-    Ok(pack(sample_segment(
-        interpolation,
-        p0.as_ref(),
-        &k0,
-        &k1,
-        p3.as_ref(),
-        alpha,
-    )))
+    fn time(&self, index: usize) -> f32 {
+        self.keys[index].time
+    }
+
+    fn value(&self, index: usize) -> T {
+        (self.unpack)(self.keys[index].value)
+    }
+
+    fn key(&self, index: usize) -> Result<CurveKey<T>, StatusCode> {
+        to_curve_key(&self.keys[index], self.unpack)
+    }
+
+    fn search_time(&self, time: f32) -> Result<usize, usize> {
+        self.keys.binary_search_by(|key| key.time.total_cmp(&time))
+    }
+
+    fn count_at_or_before(&self, time: f32) -> usize {
+        self.keys.partition_point(|key| key.time.total_cmp(&time).is_le())
+    }
+}
+
+/// How a curve samples: its interpolation and its extrapolation before and after its keys.
+#[derive(Clone, Copy)]
+struct Sampling {
+    interpolation: CurveInterpolation,
+    pre: CurveExtrapolation,
+    post: CurveExtrapolation,
+}
+
+fn sample_typed<T: CurveValue>(
+    keys: &[FfiCurveKey],
+    unpack: fn(FfiCurveValue) -> T,
+    pack: fn(T) -> FfiCurveValue,
+    sampling: Sampling,
+    time: f32,
+) -> Result<FfiCurveValue, StatusCode> {
+    let keys = RawKeys { keys, unpack };
+    sample_keys(&keys, sampling.interpolation, sampling.pre, sampling.post, time).map(pack)
 }
 
 /// # Safety
@@ -334,6 +355,8 @@ pub unsafe extern "C" fn acacia_curve_sample(
     keys: *const FfiCurveKey,
     count: u32,
     interpolation: u8,
+    pre_extrapolation: u8,
+    post_extrapolation: u8,
     shape: u8,
     time: f32,
     output: Out<'_, FfiCurveValue>,
@@ -352,6 +375,19 @@ pub unsafe extern "C" fn acacia_curve_sample(
             Ok(i) => i,
             Err(status) => return status,
         };
+        let pre = match decode_extrapolation(pre_extrapolation) {
+            Ok(e) => e,
+            Err(status) => return status,
+        };
+        let post = match decode_extrapolation(post_extrapolation) {
+            Ok(e) => e,
+            Err(status) => return status,
+        };
+        let sampling = Sampling {
+            interpolation,
+            pre,
+            post,
+        };
         let shape = match decode_shape(shape) {
             Ok(s) => s,
             Err(status) => return status,
@@ -366,12 +402,12 @@ pub unsafe extern "C" fn acacia_curve_sample(
             }
         };
         let res = match shape {
-            ValueShape::Float => sample_typed(keys, unpack_float, pack_float, interpolation, time),
-            ValueShape::Vec2 => sample_typed(keys, unpack_vec2, pack_vec2, interpolation, time),
-            ValueShape::Vec3 => sample_typed(keys, unpack_vec3, pack_vec3, interpolation, time),
-            ValueShape::Vec4 => sample_typed(keys, unpack_vec4, pack_vec4, interpolation, time),
-            ValueShape::Quat => sample_typed(keys, unpack_quat, pack_quat, interpolation, time),
-            ValueShape::Color => sample_typed(keys, unpack_color, pack_color, interpolation, time),
+            ValueShape::Float => sample_typed(keys, unpack_float, pack_float, sampling, time),
+            ValueShape::Vec2 => sample_typed(keys, unpack_vec2, pack_vec2, sampling, time),
+            ValueShape::Vec3 => sample_typed(keys, unpack_vec3, pack_vec3, sampling, time),
+            ValueShape::Vec4 => sample_typed(keys, unpack_vec4, pack_vec4, sampling, time),
+            ValueShape::Quat => sample_typed(keys, unpack_quat, pack_quat, sampling, time),
+            ValueShape::Color => sample_typed(keys, unpack_color, pack_color, sampling, time),
             _ => Err(StatusCode::InvalidArgument),
         };
         match res {
@@ -460,6 +496,41 @@ pub unsafe extern "C" fn acacia_curve_find_segment(
         );
         out_lower.write(lower as u32);
         out_alpha.write(alpha);
+        StatusCode::Ok
+    })
+}
+
+/// # Safety
+/// `out_time` is a valid non-null pointer to writable `f32`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_curve_wrap_time(
+    first: f32,
+    last: f32,
+    pre_extrapolation: u8,
+    post_extrapolation: u8,
+    time: f32,
+    out_time: Out<'_, f32>,
+) -> StatusCode {
+    guard(|| {
+        if out_time.is_null() {
+            return report("out_time", ArgError::Null { len: None });
+        }
+        if !time.is_finite() || !first.is_finite() || !last.is_finite() {
+            return curve_err(CurveError::NonFiniteTime);
+        }
+        if first > last {
+            return curve_err(CurveError::UnsortedTime);
+        }
+        let pre = match decode_extrapolation(pre_extrapolation) {
+            Ok(e) => e,
+            Err(status) => return status,
+        };
+        let post = match decode_extrapolation(post_extrapolation) {
+            Ok(e) => e,
+            Err(status) => return status,
+        };
+        out_time.write(wrap_time(first, last, pre, post, time));
         StatusCode::Ok
     })
 }

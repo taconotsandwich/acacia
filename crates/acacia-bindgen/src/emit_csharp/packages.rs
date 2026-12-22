@@ -262,6 +262,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "StepPosition"
         | "EaseDirection"
         | "CurveInterpolation"
+        | "CurveExtrapolation"
         | "FfiEase"
         | "FfiCurveValue"
         | "FfiCurveKey" => Some("acacia-core"),

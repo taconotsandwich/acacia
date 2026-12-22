@@ -199,7 +199,7 @@ fn apply_ease_or_curve_field(
             let curve: Curve<f32> = serde_json::from_value(ctx.setting["curve"].clone()).map_err(invalid)?;
             let mut keys = curve.as_keys().unwrap_or(&[]).to_vec();
             keys.remove(option);
-            let updated = Curve::try_normalized(&keys, curve.interpolation).map_err(invalid)?;
+            let updated = rebuilt(&curve, &keys, curve.interpolation)?;
             document.set_field(
                 ctx.index,
                 "/settings/curve",
@@ -284,6 +284,19 @@ fn apply_ease_direction(document: &mut TweenDocument, ctx: &EditContext<'_>) -> 
     }
 }
 
+/// `keys` as a normalized curve that keeps the extrapolation of the curve it
+/// was edited from.
+fn rebuilt(
+    curve: &Curve<f32>,
+    keys: &[CurveKey<f32>],
+    interpolation: CurveInterpolation,
+) -> Result<Curve<f32>, EditorProjectError> {
+    let mut updated = Curve::try_normalized(keys, interpolation).map_err(invalid)?;
+    updated.pre_extrapolation = curve.pre_extrapolation;
+    updated.post_extrapolation = curve.post_extrapolation;
+    Ok(updated)
+}
+
 fn apply_curve_interpolation(document: &mut TweenDocument, ctx: &EditContext<'_>) -> Result<(), EditorProjectError> {
     let curve: Curve<f32> = serde_json::from_value(ctx.setting["curve"].clone()).map_err(invalid)?;
     let target = if ctx.option() == 0 {
@@ -303,7 +316,7 @@ fn apply_curve_interpolation(document: &mut TweenDocument, ctx: &EditContext<'_>
             ease: k.ease,
         })
         .collect();
-    let updated = Curve::try_normalized(&keys, target).map_err(invalid)?;
+    let updated = rebuilt(&curve, &keys, target)?;
     document.set_field(
         ctx.index,
         "/settings/curve",
@@ -411,7 +424,7 @@ fn edit_curve_key(document: &mut TweenDocument, node: usize, path: &str, val: f6
         "out_tangent" => k.out_tangent = Some(val),
         _ => return Err(invalid("unknown curve key field")),
     }
-    let updated = Curve::try_normalized(&keys, curve.interpolation).map_err(invalid)?;
+    let updated = rebuilt(&curve, &keys, curve.interpolation)?;
     document.set_field(
         node,
         "/settings/curve",
@@ -447,7 +460,7 @@ fn insert_key(document: &mut TweenDocument, node: usize, time: f64) -> Result<()
         CurveKey::new(time_f32, sampled)
     };
     keys.insert(next, inserted);
-    let updated = Curve::try_normalized(&keys, curve.interpolation).map_err(invalid)?;
+    let updated = rebuilt(&curve, &keys, curve.interpolation)?;
     document.set_field(
         node,
         "/settings/curve",

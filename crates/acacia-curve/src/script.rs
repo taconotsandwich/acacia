@@ -2,6 +2,7 @@
 
 pub use crate::Curve;
 pub use crate::CurveError;
+pub use crate::CurveExtrapolation;
 pub use crate::CurveInterpolation;
 pub use crate::CurveKey;
 pub use crate::CurveKeyIter;

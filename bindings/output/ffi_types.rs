@@ -58,6 +58,18 @@ impl FfiCurveInterpolation {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiCurveExtrapolation(pub u8);
+
+impl FfiCurveExtrapolation {
+    pub const CLAMP: Self = Self(0);
+    pub const LOOP: Self = Self(1);
+    pub const PING_PONG: Self = Self(2);
+    pub const LOOP_WITH_OFFSET: Self = Self(3);
+    pub const LINEAR: Self = Self(4);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshBakeSettings2DFfi {
     pub max_verts_per_poly: u8,

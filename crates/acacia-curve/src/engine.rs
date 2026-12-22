@@ -4,7 +4,8 @@
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::curve::{Curve, CurveBacking, CurveInterpolation, CurveKey, CurveValue};
+pub use crate::curve::sampling::{CurveKeySource, sample_keys, wrap_time};
+use crate::curve::{Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue};
 use crate::ease::{Ease, EaseDirection, EaseWire, StepPosition};
 use crate::error::CurveError;
 pub use crate::segment::{CubicSegment, SegmentPoint, SegmentScalar};
@@ -32,6 +33,11 @@ pub fn curve_validate_normalized<T: CurveValue>(curve: &Curve<T>) -> Result<(), 
 /// Decode a [`CurveInterpolation`] from its raw wire byte.
 pub const fn curve_interpolation_from_u8(raw: u8) -> Option<CurveInterpolation> {
     CurveInterpolation::from_u8_internal(raw)
+}
+
+/// Decode a [`CurveExtrapolation`] from its raw wire byte.
+pub const fn curve_extrapolation_from_u8(raw: u8) -> Option<CurveExtrapolation> {
+    CurveExtrapolation::from_u8_internal(raw)
 }
 
 /// Encode `ease` into its fixed 20-byte [`EaseWire`] form.

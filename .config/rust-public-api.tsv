@@ -2293,10 +2293,13 @@ acacia-curve	Acacia.Engine	const	Ease	EASE_OUT		script
 acacia-curve	Acacia.Engine	const	Ease	SMOOTH_STEP		script
 acacia-curve	Acacia.Engine	data_enum	Ease			script
 acacia-curve	Acacia.Engine	enum	CurveError			script
+acacia-curve	Acacia.Engine	enum	CurveExtrapolation			script
 acacia-curve	Acacia.Engine	enum	CurveInterpolation			script
 acacia-curve	Acacia.Engine	enum	EaseDirection			script
 acacia-curve	Acacia.Engine	enum	StepPosition			script
 acacia-curve	Acacia.Engine	field	Curve	interpolation		script
+acacia-curve	Acacia.Engine	field	Curve	post_extrapolation		script
+acacia-curve	Acacia.Engine	field	Curve	pre_extrapolation		script
 acacia-curve	Acacia.Engine	field	CurveKey	ease		script
 acacia-curve	Acacia.Engine	field	CurveKey	in_tangent		script
 acacia-curve	Acacia.Engine	field	CurveKey	out_tangent		script
@@ -2356,6 +2359,11 @@ acacia-curve	Acacia.Engine	variant	CurveError	NonFiniteTime	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	NonFiniteValue	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	TooManyKeys	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	UnsortedTime	unit	script
+acacia-curve	Acacia.Engine	variant	CurveExtrapolation	Clamp	unit	script
+acacia-curve	Acacia.Engine	variant	CurveExtrapolation	Linear	unit	script
+acacia-curve	Acacia.Engine	variant	CurveExtrapolation	Loop	unit	script
+acacia-curve	Acacia.Engine	variant	CurveExtrapolation	LoopWithOffset	unit	script
+acacia-curve	Acacia.Engine	variant	CurveExtrapolation	PingPong	unit	script
 acacia-curve	Acacia.Engine	variant	CurveInterpolation	CubicHermite	unit	script
 acacia-curve	Acacia.Engine	variant	CurveInterpolation	CubicSpline	unit	script
 acacia-curve	Acacia.Engine	variant	CurveInterpolation	Linear	unit	script
