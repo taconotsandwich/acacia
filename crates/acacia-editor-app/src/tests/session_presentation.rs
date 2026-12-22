@@ -42,9 +42,8 @@ fn watched(handle: &SessionHandle) -> Arc<Wakes> {
     handle.with_session(|_| ());
     wakes
 }
-fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::LogCollectorSender) {
+fn live_session() -> (SessionThread, acacia_console::LogCollectorSender) {
     crate::initialize_editor_registry();
-    let recents = temp.path().join("recent-projects.toml");
     let (logs, receiver) = acacia_console::LogCollector::channel();
     let thread = SessionThread::spawn_services(move || {
         use acacia_editor_host::{
@@ -52,10 +51,8 @@ fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::Log
             world_view::WorldViews,
         };
         use acacia_rendering_editor::viewport::ViewportRenderer;
-        let session = acacia_editor::session::EditorSession::default()
-            .with_launcher(acacia_editor::recent::LauncherService::with_recents_path(recents));
         EditorServices::new(EditorServiceInputs {
-            session: std::rc::Rc::new(std::cell::RefCell::new(session)),
+            session: std::rc::Rc::new(std::cell::RefCell::new(acacia_editor::session::EditorSession::default())),
             managed_editor: std::rc::Rc::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             world_views: Some(WorldViews {
@@ -186,8 +183,7 @@ fn next_presentation(handle: &SessionHandle) -> Option<Vec<EditorDomOp>> {
 
 #[test]
 fn what_editor_code_writes_on_the_session_thread_reaches_the_shell_world_with_the_next_frame() {
-    let temp = tempfile::tempdir().unwrap();
-    let (thread, _logs) = live_session(&temp);
+    let (thread, _logs) = live_session();
     let handle = thread.handle();
     let (mut shell, canvas) = shell(&handle);
     forward_presentation(&mut shell);
@@ -227,8 +223,7 @@ fn what_editor_code_writes_on_the_session_thread_reaches_the_shell_world_with_th
 
 #[test]
 fn a_write_still_waiting_for_its_frame_cannot_take_back_a_later_one() {
-    let temp = tempfile::tempdir().unwrap();
-    let (thread, _logs) = live_session(&temp);
+    let (thread, _logs) = live_session();
     let handle = thread.handle();
     let (mut shell, canvas) = shell(&handle);
     forward_presentation(&mut shell);
@@ -270,8 +265,7 @@ fn a_write_still_waiting_for_its_frame_cannot_take_back_a_later_one() {
 
 #[test]
 fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_same_frame() {
-    let temp = tempfile::tempdir().unwrap();
-    let (thread, _logs) = live_session(&temp);
+    let (thread, _logs) = live_session();
     let handle = thread.handle();
     let (mut shell, canvas) = shell(&handle);
     let go = element(&shell, canvas, "go");
@@ -315,8 +309,7 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
 fn input_no_handler_reads_reaches_a_busy_session_without_holding_up_the_frame() {
     use std::sync::atomic::AtomicBool;
 
-    let temp = tempfile::tempdir().unwrap();
-    let (thread, _logs) = live_session(&temp);
+    let (thread, _logs) = live_session();
     let handle = thread.handle();
     let (mut shell, canvas) = shell(&handle);
     forward_presentation(&mut shell);

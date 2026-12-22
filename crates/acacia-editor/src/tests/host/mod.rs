@@ -1,6 +1,6 @@
 use super::*;
+use crate::launcher::tests::FileLauncher;
 use crate::play::PlayModeBackend;
-use crate::recent::LauncherService;
 use crate::session::{EditorCommandStatus, EditorSession};
 use crate::state::Node;
 use crate::state::{EditorState, SerializedReferenceEditorMetadata};
@@ -38,7 +38,7 @@ impl EditorFixture {
         }
     }
 
-    fn with_parts(session: EditorSession, launcher: LauncherService) -> Self {
+    fn with_parts(session: EditorSession, launcher: FileLauncher) -> Self {
         Self {
             host: EditorHost::new(),
             session: session.with_launcher(launcher),

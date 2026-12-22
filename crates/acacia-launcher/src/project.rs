@@ -6,7 +6,10 @@ use acacia_engine_packages::{
     EditorPackageBuildManifest, EnginePackageDomain, EnginePackageKind, catalog, enabled_platform_build_targets,
     resolve_engine_packages,
 };
-use acacia_project::manifest::{ProjectManifest, normalize_project_dir_input, validate_project_name};
+use acacia_project::manifest::{
+    ProjectDirectoryStatus, ProjectManifest, normalize_project_dir_input, validate_project_directory,
+    validate_project_name,
+};
 use acacia_project::scaffold::{self, PackageScaffoldOptions, ProjectError, ScaffoldOptions};
 
 use crate::LauncherError;
@@ -300,17 +303,86 @@ pub fn register_project(
     config: &mut LauncherConfig,
     path: impl AsRef<Path>,
 ) -> Result<ProjectInfo, LauncherError> {
+    list_project(store, config, path.as_ref(), |config, path| {
+        upsert_record(&mut config.known_projects, path, None);
+    })
+}
+
+/// Put the project at `path`, which an editor opens, on the list as the
+/// project opened last.
+pub fn record_opened_project(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: impl AsRef<Path>,
+) -> Result<ProjectInfo, LauncherError> {
+    list_project(store, config, path.as_ref(), mark_recent)
+}
+
+fn list_project(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: &Path,
+    record: impl FnOnce(&mut LauncherConfig, PathBuf),
+) -> Result<ProjectInfo, LauncherError> {
     store.reload(config)?;
-    let path = listed_path(config, project_folder(path.as_ref())?);
+    let path = listed_path(config, project_folder(path)?);
     if !path.exists() {
         return Err(LauncherError::ProjectNotFound(path.display().to_string()));
     }
     ProjectManifest::load(&path)?;
     clear_excluded_project(config, &path);
-    upsert_record(&mut config.known_projects, path.clone(), None);
+    record(config, path.clone());
     store.save_config(config)?;
     let last_opened_unix = last_opened(config, &path);
     Ok(project_info(config, path, last_opened_unix))
+}
+
+/// A project opened before, as a menu of them names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecentProject {
+    /// The name its `acacia.toml` gives, or its folder's when that does not
+    /// load.
+    pub name: String,
+    pub path: PathBuf,
+}
+
+/// The projects opened last, the latest first, as the state file holds them
+/// now. This only reads, so a program that watches the file can ask each time
+/// it changes; a file that cannot be read gives none.
+pub fn recent_projects(store: &LauncherStore) -> Vec<RecentProject> {
+    store
+        .recent_records()
+        .into_iter()
+        .map(|record| RecentProject {
+            name: match ProjectManifest::load(&record.path) {
+                Ok(manifest) => manifest.project.name,
+                Err(_) => record
+                    .path
+                    .file_name()
+                    .unwrap_or(record.path.as_os_str())
+                    .to_string_lossy()
+                    .into_owned(),
+            },
+            path: record.path,
+        })
+        .collect()
+}
+
+/// Drop the recent projects that would not open any more. They stay on the
+/// list, which says what is wrong with each.
+pub fn prune_recent_projects(store: &LauncherStore, config: &mut LauncherConfig) -> Result<(), LauncherError> {
+    store.reload(config)?;
+    config
+        .recent_projects
+        .retain(|record| validate_project_directory(&record.path) == ProjectDirectoryStatus::Valid);
+    store.save_config(config)
+}
+
+/// Forget which projects were opened last. The list keeps every project.
+pub fn clear_recent_projects(store: &LauncherStore, config: &mut LauncherConfig) -> Result<(), LauncherError> {
+    store.reload(config)?;
+    config.recent_projects.clear();
+    store.save_config(config)
 }
 
 /// The folder of the project at `path`, which may name its `acacia.toml`.

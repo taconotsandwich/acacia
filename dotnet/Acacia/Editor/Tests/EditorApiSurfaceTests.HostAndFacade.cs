@@ -10,6 +10,7 @@ using Acacia.Editor.Windows;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Xunit;
+using EditorLauncher = Acacia.Editor.Launcher.Launcher;
 
 namespace Acacia.Editor.Tests;
 
@@ -271,6 +272,65 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void NativeEditorHost_MapsLauncherProjectsAndSettings()
+    {
+        var transport = new RecordingTransport();
+        transport.ResponsesByApi["Acacia.Launcher.Projects.List"] = """
+            {
+              "value": [
+                {
+                  "path": "/projects/opened",
+                  "name": "opened",
+                  "engineVersion": "0.1.0",
+                  "lastOpened": "2026-03-04T05:06:07+00:00",
+                  "status": "Valid"
+                },
+                {
+                  "path": "/projects/added",
+                  "name": "added",
+                  "engineVersion": "",
+                  "lastOpened": null,
+                  "status": "DirectoryMissing"
+                }
+              ],
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Launcher.Settings.Get"] = """
+            {
+              "value": { "projectRoot": "/projects", "graphicsBackend": "native" },
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var projects = EditorLauncher.RecentProjects;
+            Assert.Equal(["opened", "added"], projects.Select(project => project.Name));
+            Assert.Equal(new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero), projects[0].LastOpened);
+            Assert.Null(projects[1].LastOpened);
+            Assert.Equal(Acacia.Editor.Launcher.LauncherProjectStatusKind.DirectoryMissing, projects[1].Status);
+
+            var settings = EditorLauncher.Settings;
+            Assert.Equal("/projects", settings.ProjectRoot);
+            EditorLauncher.Settings = settings with { GraphicsBackend = "wgpu" };
+        }
+
+        var request = Assert.Single(transport.RequestJsons, requestJson =>
+            RequestApi(requestJson) == "Acacia.Launcher.Settings.Set"
+        );
+        using var document = JsonDocument.Parse(request);
+        var arguments = document.RootElement.GetProperty("arguments");
+        Assert.Equal(2, arguments.EnumerateObject().Count());
+        Assert.Equal("/projects", arguments.GetProperty("projectRoot").GetString());
+        Assert.Equal("wgpu", arguments.GetProperty("graphicsBackend").GetString());
+    }
+
+    [Fact]
     public void NativeEditorHost_MapsWorldNodeReferencesAcrossCalls()
     {
         var transport = new RecordingTransport();
@@ -383,23 +443,16 @@ public sealed partial class EditorApiSurfaceTests
             $"Native host must execute the staged import worker: {configuredWorkerPath}"
         );
 
-        var projectName = $"acacia-editor-native-smoke-{Guid.NewGuid():N}";
-        var projectLocation = Path.GetTempPath();
-        var projectPath = Path.Combine(projectLocation, projectName);
+        var projectPath = Path.Combine(Path.GetTempPath(), $"acacia-editor-native-smoke-{Guid.NewGuid():N}");
         try
         {
+            CopyDirectory(SampleProject("sample-core"), projectPath);
             using var registration = NativeEditorHostTransport.RegisterLibraryPathForTesting(libraryPath);
             using var transport = new NativeEditorHostTransport();
             using (EditorApi.InstallNativeHost(transport))
             {
                 Assert.Equal(PlayModeState.Edit, EditorApplication.PlayModeState);
-                EditorApi.Invoke(
-                    Routes.LAUNCHER_PROJECTS_CREATE,
-                    EditorApi.Arg(
-                        "options",
-                        new Acacia.Editor.Launcher.NewProjectOptions(projectName, projectLocation, "sample-core")
-                    )
-                );
+                EditorApi.Invoke(Routes.LAUNCHER_EDITOR_START, EditorApi.Arg("path", projectPath));
 
                 var created = WorldNodes.CreateNode(new NodeCreateOptions("Parity Node", NodeDimension.General));
                 Selection.Set(created);
@@ -421,6 +474,25 @@ public sealed partial class EditorApiSurfaceTests
             {
                 Directory.Delete(projectPath, recursive: true);
             }
+        }
+    }
+
+    private static string SampleProject(
+        string name,
+        [System.Runtime.CompilerServices.CallerFilePath] string source = ""
+    ) => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../samples", name));
+
+    private static void CopyDirectory(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var directory in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories))
+        {
+            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, directory)));
+        }
+
+        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        {
+            File.Copy(file, Path.Combine(to, Path.GetRelativePath(from, file)));
         }
     }
 

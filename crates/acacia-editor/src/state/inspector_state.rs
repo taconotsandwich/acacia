@@ -211,6 +211,7 @@ impl EditorState {
             play_input_error: None,
             play_input_trace_paused: false,
             recent_projects: Vec::new(),
+            launcher: Default::default(),
             player_window_size: {
                 let player = acacia_app::PlayerSettings::default();
                 (player.default_width, player.default_height)

@@ -4,12 +4,7 @@ use std::sync::atomic::AtomicUsize;
 #[test]
 fn a_closed_session_does_not_keep_requesting_window_frames() {
     crate::initialize_editor_registry();
-    let temp = tempfile::tempdir().unwrap();
-    let recents = temp.path().join("recent-projects.toml");
-    let thread = SessionThread::spawn(move || {
-        EditorSession::default().with_launcher(LauncherService::with_recents_path(recents))
-    })
-    .unwrap();
+    let thread = SessionThread::spawn(EditorSession::default).unwrap();
     let handle = thread.handle();
     thread.stop().unwrap();
     let demand = FrameDemand::new(
@@ -35,12 +30,7 @@ fn a_closed_session_does_not_keep_requesting_window_frames() {
 #[test]
 fn dock_sync_completes_frames_while_the_session_is_busy() {
     crate::initialize_editor_registry();
-    let temp = tempfile::tempdir().unwrap();
-    let recents = temp.path().join("recent-projects.toml");
-    let thread = SessionThread::spawn(move || {
-        EditorSession::default().with_launcher(LauncherService::with_recents_path(recents))
-    })
-    .unwrap();
+    let thread = SessionThread::spawn(EditorSession::default).unwrap();
     let handle = thread.handle();
     let (release, held) = mpsc::channel();
     let (entered, busy) = mpsc::channel();

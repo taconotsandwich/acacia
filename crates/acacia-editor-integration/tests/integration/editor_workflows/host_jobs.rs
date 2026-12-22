@@ -5,15 +5,7 @@ use acacia_asset::{ImportActionIdentity, ImportAssetDependency, ProjectImportSto
 fn host_route_asset_job_undo_workflow() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let recents = temp.path().join("recents.toml");
-    let launcher = LauncherService::with_recents_path(&recents);
-    let mut host = EditorFixture::with_launcher(launcher);
-
-    let created = host.dispatch(
-        EditorHostRequest::new("Acacia.Launcher.Projects.Create")
-            .with_argument("path", project_dir.display().to_string().into()),
-    );
-    assert!(created.is_success());
+    let mut host = EditorFixture::with_project(&project_dir);
     assert_eq!(host.session.snapshot().project_name, "sample-project");
 
     let asset_path = project_dir.join("assets/custom/host.txt");

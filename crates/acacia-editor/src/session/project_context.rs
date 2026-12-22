@@ -21,12 +21,6 @@ pub enum ProjectReplacementError {
     Project(Box<EditorProjectError>),
     #[error("component manifest resolution failed: {0}")]
     ComponentManifest(#[from] ComponentManifestRefreshError),
-    #[error("project replacement rollback failed after {cause}: {cleanup}")]
-    Rollback {
-        #[source]
-        cause: Box<ProjectReplacementError>,
-        cleanup: std::io::Error,
-    },
 }
 
 /// Failure reloading the open project's enabled packages and asset registry.
@@ -62,7 +56,6 @@ pub(crate) struct PreparedProjectReplacement {
     import_service: ProjectImportService,
     project: LoadedProjectInfo,
     resolved_component_manifest: Option<DescriptorManifest>,
-    created_project_dir: Option<PathBuf>,
     claim: project::ProjectClaim,
 }
 
@@ -101,23 +94,6 @@ impl CommittedPackageRefresh {
         self.import_lease
             .take()
             .expect("committed package refresh retains its import lease")
-    }
-}
-
-impl PreparedProjectReplacement {
-    pub(crate) fn rollback_created_project(self) -> Result<(), std::io::Error> {
-        let Self {
-            import_service,
-            created_project_dir,
-            claim,
-            ..
-        } = self;
-        drop(import_service);
-        drop(claim);
-        match created_project_dir {
-            Some(path) if path.exists() => std::fs::remove_dir_all(path),
-            _ => Ok(()),
-        }
     }
 }
 
@@ -226,61 +202,11 @@ impl EditorSession {
         let mut candidate_state = EditorState::default();
         let (project, import_service) =
             project::open_project_into_state(&mut candidate_state, path, self.workspace.import_worker())?;
-        self.finish_project_replacement(candidate_state, import_service, project, None, claim)
-    }
-
-    pub(crate) fn prepare_created_project_replacement(
-        &self,
-        path: impl AsRef<Path>,
-        template_id: Option<String>,
-    ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
-        self.preflight_project_replacement()?;
-        let path = path.as_ref();
-        let created_project_dir = (!path.exists()).then(|| path.to_path_buf());
-        let prepared = (|| {
-            let mut candidate_state = EditorState::default();
-            let (project, import_service) =
-                project::create_project_into_state(&mut candidate_state, path, template_id)?;
-            let claim = self.project_lock.claim(path)?;
-            self.finish_project_replacement(
-                candidate_state,
-                import_service,
-                project,
-                created_project_dir.clone(),
-                claim,
-            )
-        })();
-
-        match prepared {
-            Ok(prepared) => Ok(prepared),
-            Err(cause) => {
-                if let Some(project_dir) = created_project_dir
-                    && project_dir.exists()
-                    && let Err(cleanup) = std::fs::remove_dir_all(&project_dir)
-                {
-                    return Err(ProjectReplacementError::Rollback {
-                        cause: Box::new(cause),
-                        cleanup,
-                    });
-                }
-                Err(cause)
-            }
-        }
-    }
-
-    fn finish_project_replacement(
-        &self,
-        mut candidate_state: EditorState,
-        import_service: ProjectImportService,
-        project: LoadedProjectInfo,
-        created_project_dir: Option<PathBuf>,
-        claim: project::ProjectClaim,
-    ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
         candidate_state.set_settings_categories(self.workspace.state.settings_categories().to_vec());
         candidate_state.set_settings_pages(self.workspace.state.settings_pages().to_vec());
         candidate_state.set_user_paths(self.workspace.state.user_paths().cloned());
-        let candidate_manifest = self.resolved_component_manifest(&project.project_dir)?;
-        if let Some(manifest) = &candidate_manifest {
+        let resolved_component_manifest = self.resolved_component_manifest(&project.project_dir)?;
+        if let Some(manifest) = &resolved_component_manifest {
             candidate_state.set_component_manifest(manifest.clone());
         }
 
@@ -288,8 +214,7 @@ impl EditorSession {
             candidate_state,
             import_service,
             project,
-            resolved_component_manifest: candidate_manifest,
-            created_project_dir,
+            resolved_component_manifest,
             claim,
         })
     }

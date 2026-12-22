@@ -48,6 +48,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-import = { path = "../acacia-import", default-features = false }
+acacia-launcher = { path = "../acacia-launcher" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }

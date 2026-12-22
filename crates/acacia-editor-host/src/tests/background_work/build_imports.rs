@@ -114,7 +114,7 @@ impl Fixture {
         )
         .unwrap();
         let (session, _) = EditorSession::open_project(temp.path(), None).unwrap();
-        let session = session.with_launcher(LauncherService::with_recents_path(temp.path().join("recents.toml")));
+        let session = session.with_launcher(launcher_in(&temp.path().join("user")));
         let (_sender, receiver) = LogCollector::channel();
         let background = BackgroundWorkCoordinator::new(
             receiver,

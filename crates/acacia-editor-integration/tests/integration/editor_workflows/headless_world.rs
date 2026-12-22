@@ -5,13 +5,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("headless-project");
-    let mut host = EditorFixture::new();
-
-    let created = host.dispatch(
-        EditorHostRequest::new("Acacia.Launcher.Projects.Create")
-            .with_argument("path", project_dir.display().to_string().into()),
-    );
-    assert!(created.is_success());
+    let mut host = EditorFixture::with_project(&project_dir);
     host.session
         .set_component_manifest(headless_component_manifest(&project_dir));
 

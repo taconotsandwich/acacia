@@ -2447,7 +2447,6 @@ files = [
   "Inspection/InspectorTarget.cs",
   "Inspection/FieldPath.cs",
   "Inspection/InspectorValues.cs",
-  "Launcher/LauncherTheme.cs",
   "Launcher/LauncherProjectStatusKind.cs",
   "Launcher/LauncherSettings.cs",
   "Launcher/LauncherProjectStatus.cs",

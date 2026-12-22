@@ -43,7 +43,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
 | `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |
 | `protocol` | Refresh hints, `normalize_snapshot`, the session replay log (`SessionReplayError`) |
-| `recent` | `RecentProjectEntry`, `LauncherService` |
+| `launcher` | `SessionLauncher`, `LauncherHandle`, `RecentProjectEntry` |
 | `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings (`SettingsValueError`, including provider defaults resolved under authored files) and preferences |
 | `asset_tree`, `project_paths`, `authoring_source`, `file_stamp`, `project_capabilities` | Path math, node asset reading (`NodeAssetReadError`), file change stamps, per-project panel and build target availability (`ManifestError`) |
 | `play`, `test_play_backend` | Re-exports `acacia-editor-play`; a play backend that runs no game (`test-support`) |
@@ -57,15 +57,16 @@ Package: `acacia-editor`. Zone: tooling.
 - `EditorHost`: a stateless dispatcher over a session.
 - `SnapshotHandle`: a versioned shared slot holding the latest
   `EditorPanelSnapshot`.
-- `LauncherService`: the entry point for opening, creating and
-  registering projects and tracking recent ones.
+- `SessionLauncher`: the launcher's project list as a session calls it, given
+  by the host (`EditorSession::with_launcher`). It answers the Launcher routes
+  but `Editor.Start`, which a session without one refuses, and records each
+  project the session opens.
 
 ## Invariants and decisions
 
-1. A query route is answered from the published snapshot and never
-   reaches the session's route table; every other route runs against the
-   session and then publishes, so a query after a command sees its
-   effect.
+1. A query route is answered from the published snapshot and never reaches the
+   session's route table; every other route runs against the session and then
+   publishes, so a query after a command sees its effect.
 2. Every host surface validates the api, argument shape and host binding
    through `validate_request_spec` before running a route.
 3. Readers take the snapshot by `Arc`, never a deep clone, and every
@@ -83,10 +84,9 @@ Package: `acacia-editor`. Zone: tooling.
 7. Previews have owners, and the session tears them down when a document
    closes, an asset is replaced, the project switches or Play starts or
    stops. Preview ids are never reused.
-8. `PlaySessionState` belongs to the session alone. Play builds run
-   outside IPC deadlines and include feature-specific images for projects
-   without Rust scripts.
-   The loads Play failed to decode, from each enter, step, poll, frame
+8. `PlaySessionState` belongs to the session alone. Play builds run outside
+   IPC deadlines and include feature-specific images for projects without Rust
+   scripts. The loads Play failed to decode, from each enter, step, poll, frame
    and refusal, and those editor code reports (`EditorState::report_failed_load`)
    reach the host's import service through `take_failed_loads`.
 9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or

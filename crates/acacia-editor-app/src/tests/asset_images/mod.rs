@@ -8,7 +8,6 @@ use acacia_app::FrameDemand;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_editor::dock::controller::DockState;
-use acacia_editor::recent::LauncherService;
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
@@ -28,15 +27,12 @@ const TILES: &str = r#"<!DOCTYPE html><html><body>
 </body></html>"#;
 
 /// A live session with no project open.
-fn session(temp: &tempfile::TempDir) -> SessionThread {
+fn session() -> SessionThread {
     crate::initialize_editor_registry();
-    let recents = temp.path().join("recent-projects.toml");
     SessionThread::spawn_services(move || {
         let (_, logs) = acacia_console::LogCollector::channel();
         EditorServices::new(EditorServiceInputs {
-            session: Rc::new(RefCell::new(
-                EditorSession::default().with_launcher(LauncherService::with_recents_path(recents)),
-            )),
+            session: Rc::new(RefCell::new(EditorSession::default())),
             managed_editor: Default::default(),
             dock: DockState::new(),
             world_views: Some(acacia_editor_host::world_view::WorldViews {
@@ -108,8 +104,7 @@ fn tile(world: &World, canvas: Entity, name: &str, project: &str, asset: &str) -
 /// tile's thumbnail.
 #[test]
 fn a_frame_drawn_while_the_session_thread_is_busy_does_not_wait_for_thumbnails() {
-    let temp = tempfile::tempdir().unwrap();
-    let thread = session(&temp);
+    let thread = session();
     let handle = thread.handle();
     handle.run_frames(Duration::from_millis(2), std::task::Waker::noop().clone());
     let (mut world, canvas) = tiles_world(handle.clone());

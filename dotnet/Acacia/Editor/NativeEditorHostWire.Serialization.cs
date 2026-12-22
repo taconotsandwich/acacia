@@ -256,13 +256,6 @@ internal static partial class NativeEditorHostWire
                     ["endFrame"] = EditorHostWireValue.U64(typed.EndFrame),
                 }
             ),
-            LauncherSettings typed => EditorHostWireValue.Object(
-                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
-                {
-                    ["defaultProjectDirectory"] = EditorHostWireValue.String(typed.DefaultProjectDirectory),
-                    ["theme"] = EditorHostWireValue.String(typed.Theme.ToString()),
-                }
-            ),
             NewProjectOptions typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {

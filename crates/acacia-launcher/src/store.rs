@@ -59,16 +59,16 @@ pub struct LauncherStore {
 }
 
 impl LauncherStore {
+    pub fn new(paths: AcaciaPaths) -> Self {
+        Self { paths }
+    }
+
     pub fn discover() -> Result<Self, LauncherError> {
-        Ok(Self {
-            paths: AcaciaPaths::discover()?,
-        })
+        Ok(Self::new(AcaciaPaths::discover()?))
     }
 
     pub fn at(root: impl Into<PathBuf>) -> Self {
-        Self {
-            paths: AcaciaPaths::from_root(root.into()),
-        }
+        Self::new(AcaciaPaths::from_root(root.into()))
     }
 
     pub fn paths(&self) -> &AcaciaPaths {
@@ -130,6 +130,18 @@ impl LauncherStore {
             self.save_config(&config)?;
         }
         Ok(LoadedConfig { config, set_aside })
+    }
+
+    /// The recent projects the state file holds now, and none when it cannot
+    /// be read. Unlike [`Self::load_config`] this only reads: nothing is
+    /// written, dropped or set aside.
+    pub(crate) fn recent_records(&self) -> Vec<ProjectRecord> {
+        let state = fs::read_to_string(self.state_path())
+            .ok()
+            .and_then(|text| toml::from_str::<LauncherStateFile>(&text).ok());
+        state
+            .and_then(|state| normalize_records(state.recent_projects).ok())
+            .unwrap_or_default()
     }
 
     /// Take what the files hold now into `config`. Every launcher, editor and

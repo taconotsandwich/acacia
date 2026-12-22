@@ -13,7 +13,6 @@ use acacia_editor::{
     protocol::{
         SessionReplayLog, SessionReplayOptions, dispatch_session_line, replay_session_log, snapshot::normalize_snapshot,
     },
-    recent::LauncherService,
     session::EditorSession,
 };
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
@@ -47,11 +46,11 @@ impl SnapshotEditor {
     }
 }
 
-fn test_host(root: &Path) -> SnapshotEditor {
+fn test_host() -> SnapshotEditor {
     crate::initialize_editor_registry();
     let mut editor = SnapshotEditor {
         host: EditorHost::new(),
-        session: EditorSession::new().with_launcher(LauncherService::with_recents_path(root.join("recents.toml"))),
+        session: EditorSession::new(),
     };
     // Mirror the shell's startup wiring (acacia-editor-app startup_host.rs):
     // validation and the inspector consult the package-filtered builtin
@@ -75,9 +74,10 @@ fn resolve_component_manifest_for_project(
 }
 
 fn create_project(host: &mut SnapshotEditor, project_dir: &Path) {
+    EditorSession::create_project(project_dir, None).expect("create the project");
     dispatch_ok(
         host,
-        EditorHostRequest::new("Acacia.Launcher.Projects.Create")
+        EditorHostRequest::new("Acacia.Launcher.Editor.Start")
             .with_argument("path", project_dir.display().to_string().into()),
     );
 }

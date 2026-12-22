@@ -7,7 +7,6 @@ use std::time::Duration;
 use acacia_app::FrameDemand;
 use acacia_ecs::World;
 use acacia_editor::dock::controller::DockState;
-use acacia_editor::recent::LauncherService;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
 use acacia_editor_host::session_thread::SessionThread;
@@ -131,14 +130,10 @@ fn without_the_main_window_origin_the_platform_places_a_floating_panel() {
 #[test]
 fn an_unchanged_frame_does_not_ask_the_session_for_the_dock() {
     crate::initialize_editor_registry();
-    let temp = tempfile::tempdir().unwrap();
-    let recents = temp.path().join("recent-projects.toml");
     let thread = SessionThread::spawn_services(move || {
         let (_, logs) = acacia_console::LogCollector::channel();
         EditorServices::new(EditorServiceInputs {
-            session: Rc::new(RefCell::new(
-                EditorSession::default().with_launcher(LauncherService::with_recents_path(recents)),
-            )),
+            session: Rc::new(RefCell::new(EditorSession::default())),
             managed_editor: Default::default(),
             dock: DockState::new(),
             world_views: Some(acacia_editor_host::world_view::WorldViews {
@@ -201,12 +196,7 @@ fn settle_dock(world: &mut World, handle: &acacia_editor_host::session_thread::S
 #[test]
 fn a_frame_does_not_wait_for_the_dock_while_a_submitted_command_runs() {
     crate::initialize_editor_registry();
-    let temp = tempfile::tempdir().unwrap();
-    let recents = temp.path().join("recent-projects.toml");
-    let thread = SessionThread::spawn(move || {
-        EditorSession::default().with_launcher(LauncherService::with_recents_path(recents))
-    })
-    .unwrap();
+    let thread = SessionThread::spawn(EditorSession::default).unwrap();
     let handle = thread.handle();
     let (release, held) = mpsc::channel::<()>();
     let (entered, busy) = mpsc::channel();

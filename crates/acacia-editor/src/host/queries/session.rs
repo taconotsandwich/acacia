@@ -2,7 +2,6 @@
 //! launcher, undo) answered from a published snapshot.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
 
 use acacia_editor_protocol::routes::{
     ApplicationRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, JobsRoute, LauncherRoute, UndoRoute,
@@ -10,10 +9,9 @@ use acacia_editor_protocol::routes::{
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use crate::host::{
-    console_command_value, console_entry_value, console_level_rank, job_value, launcher_project_info_value,
-    launcher_project_status_value, launcher_settings_value, nullable_string_response, object, object_bool_field,
-    object_field, object_string_field, script_change_policy_label, script_reload_state_label, session_value,
-    snapshot_value, string_arg,
+    console_command_value, console_entry_value, console_level_rank, job_value, nullable_string_response, object,
+    object_bool_field, object_field, object_string_field, script_change_policy_label, script_reload_state_label,
+    session_value, snapshot_value,
 };
 use crate::state::{EditorPanelSnapshot, console_entries_with_diagnostics};
 
@@ -69,9 +67,9 @@ pub(in crate::host) fn answer_launcher(
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     match route {
-        LauncherRoute::LauncherLauncherSettings => Some(launcher_settings()),
-        LauncherRoute::LauncherLauncherRecentProjects => Some(recent_projects(snapshot)),
-        LauncherRoute::LauncherLauncherValidateProjectPath => Some(validate_project_path(request)),
+        LauncherRoute::LauncherLauncherSettings
+        | LauncherRoute::LauncherLauncherRecentProjects
+        | LauncherRoute::LauncherLauncherValidateProjectPath => Some(snapshot.launcher.dispatch(route, request)),
         _ => None,
     }
 }
@@ -101,35 +99,6 @@ pub(in crate::host) fn play_mode_state(snapshot: &EditorPanelSnapshot) -> Editor
     EditorHostResponse::success(Some(snapshot.play_session_state.editor_mode_name().to_string().into()))
 }
 
-/// The launcher's recent-project list, as the session last published it.
-pub(in crate::host) fn recent_projects(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
-    EditorHostResponse::success(Some(EditorHostValue::List(
-        snapshot
-            .recent_projects
-            .iter()
-            .cloned()
-            .map(launcher_project_info_value)
-            .collect(),
-    )))
-}
-
-/// Validate a project path against the disk.
-///
-/// Nothing here reads editor state: the answer is a function of the requested
-/// path and what is on disk under it, so the session and the snapshot path call
-/// the same validation.
-pub(in crate::host) fn validate_project_path(request: &EditorHostRequest) -> EditorHostResponse {
-    let path = match string_arg(request, "path") {
-        Ok(path) => path,
-        Err(response) => return response,
-    };
-    let status = crate::recent::validate_project_path(&path);
-    let (name, version) = acacia_project::manifest::ProjectManifest::load(&PathBuf::from(&path))
-        .map(|manifest| (manifest.project.name, manifest.engine.version))
-        .unwrap_or_else(|_| (String::new(), String::new()));
-    EditorHostResponse::success(Some(launcher_project_status_value(status, name, version)))
-}
-
 pub(in crate::host) fn script_reload_state(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
     EditorHostResponse::success(Some(object([
         ("state", script_reload_state_label(snapshot.script_reload_state).into()),
@@ -145,10 +114,6 @@ pub(in crate::host) fn session_jobs(snapshot: &EditorPanelSnapshot) -> EditorHos
     EditorHostResponse::success(Some(EditorHostValue::List(
         snapshot.jobs.iter().cloned().map(job_value).collect(),
     )))
-}
-
-pub(in crate::host) fn launcher_settings() -> EditorHostResponse {
-    EditorHostResponse::success(Some(launcher_settings_value()))
 }
 
 pub(in crate::host) fn can_undo(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {

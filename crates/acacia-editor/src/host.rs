@@ -1,7 +1,5 @@
 #[path = "host/dispatch.rs"]
 mod dispatch;
-#[path = "host/launcher_project_command.rs"]
-mod launcher_project_command;
 pub mod package_routes;
 #[path = "host/queries.rs"]
 mod queries;
@@ -13,7 +11,6 @@ pub use routes::profiler as profiler_routes;
 #[path = "host/values.rs"]
 mod values;
 
-pub use launcher_project_command::LauncherProjectCommand;
 pub(crate) use route_args::*;
 pub(crate) use values::*;
 pub use values::{

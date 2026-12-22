@@ -10,8 +10,8 @@ use super::{
     AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField, InspectorSection, Node,
     ScriptBehaviorEntry, TimelinePanelView,
 };
+use crate::launcher::{LauncherHandle, RecentProjectEntry};
 use crate::play::{PlayCursor, PlaySessionState, PlayTextInput};
-use crate::recent::RecentProjectEntry;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EditorPanelSnapshot {
@@ -157,6 +157,8 @@ pub struct EditorPanelSnapshot {
     pub play_input_trace_paused: bool,
     /// The launcher's recent projects, newest first. Session-owned.
     pub recent_projects: Vec<RecentProjectEntry>,
+    /// The launcher that answers the Launcher queries. Session-owned.
+    pub launcher: LauncherHandle,
     /// The window size the project's player settings give the built player,
     /// which the Game View offers beside a free size. Session-owned.
     pub player_window_size: (u32, u32),

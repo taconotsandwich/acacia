@@ -25,7 +25,7 @@ fn main() -> Result<(), String> {
     if arguments.next().is_some() || !directory.is_dir() {
         return Err("run requires a prepared fixture directory".into());
     }
-    let mut measurements = measure(directory.join("recent-projects.toml"));
+    let mut measurements = measure();
     measurements.latencies.sort_unstable();
     assert_eq!(measurements.latencies.len(), 48);
     record_context(

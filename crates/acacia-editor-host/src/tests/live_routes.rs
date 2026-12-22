@@ -92,22 +92,16 @@ fn registry_resolves_live_host_override_and_missing_routes() {
 }
 
 #[test]
-fn visible_project_window_routes_are_intercepted_by_typed_host_bindings() {
+fn a_start_of_an_editor_resolves_to_its_typed_host_binding() {
     crate::initialize_editor_registry();
-    for (api_name, expected) in [
-        (api::LAUNCHER_EDITOR_START, LauncherRoute::LauncherLauncherOpenProject),
-        (
-            api::LAUNCHER_PROJECTS_CREATE,
-            LauncherRoute::LauncherLauncherCreateProject,
-        ),
-    ] {
-        let request = EditorHostRequest::new(api_name);
-        let spec = match resolve_control_route(&request).unwrap() {
-            ControlRoute::Host(spec) => spec,
-            _ => panic!("{api_name} must resolve as a host route"),
-        };
-        assert_eq!(spec.binding, RouteBinding::Host(HostRoute::Launcher(expected)));
-    }
+    let request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START);
+    let ControlRoute::Host(spec) = resolve_control_route(&request).unwrap() else {
+        panic!("a start must resolve as a host route");
+    };
+    assert_eq!(
+        spec.binding,
+        RouteBinding::Host(HostRoute::Launcher(LauncherRoute::LauncherLauncherOpenProject))
+    );
 }
 
 #[test]

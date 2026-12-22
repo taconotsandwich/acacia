@@ -185,7 +185,8 @@ fn set_settings(
     Ok(None)
 }
 
-fn project_value(project: &ProjectInfo) -> EditorHostValue {
+/// `project` as the routes answer it.
+pub fn project_value(project: &ProjectInfo) -> EditorHostValue {
     EditorHostValue::from_json(json!({
         "path": project.path.display().to_string(),
         "name": project.name,

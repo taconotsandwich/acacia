@@ -4,7 +4,7 @@ use super::*;
 fn route_and_error_ux_contract_snapshot() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("ux-error-game");
-    let mut host = test_host(temp.path());
+    let mut host = test_host();
     create_project(&mut host, &project_dir);
     host.session.set_component_manifest(ux_component_manifest(&project_dir));
 

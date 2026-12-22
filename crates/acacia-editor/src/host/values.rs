@@ -24,28 +24,15 @@ pub(crate) use scripts::{
 };
 pub(crate) use snapshot::{asset_value, console_entry_value, snapshot_value, world_node_value_with_children};
 
-use crate::{
-    recent::{LauncherProjectResult, LauncherServiceError, RecentProjectEntry},
-    session::EditorJobSnapshot,
-    state::EditorPanelSnapshot,
-};
+use crate::{session::EditorJobSnapshot, state::EditorPanelSnapshot};
 
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHostValue};
+use acacia_editor_protocol::{EditorHostResponse, EditorHostValue};
 
 pub(crate) fn node_file_to_host_value(node_file: &acacia_node::NodeFile) -> EditorHostValue {
     match serde_json::to_value(node_file) {
         Ok(value) => EditorHostValue::from_json(value),
         Err(_) => EditorHostValue::Null,
     }
-}
-
-pub(crate) fn launcher_error_response(prefix: &str, err: LauncherServiceError) -> EditorHostResponse {
-    let kind = match err {
-        LauncherServiceError::EmptyPath | LauncherServiceError::InvalidPath(_) => EditorHostErrorKind::Validation,
-        LauncherServiceError::Project(_) | LauncherServiceError::Manifest(_) => EditorHostErrorKind::Project,
-        LauncherServiceError::IO(_) => EditorHostErrorKind::IO,
-    };
-    EditorHostResponse::error(kind, format!("{prefix}: {err}"))
 }
 
 pub(crate) fn nullable_string_response(value: String) -> EditorHostResponse {
@@ -116,69 +103,6 @@ pub(crate) fn importer_descriptor_value(descriptor: acacia_import::ImporterMetad
             EditorHostValue::List(descriptor.extensions.into_iter().map(EditorHostValue::String).collect()),
         ),
         ("stage", stage.into()),
-    ])
-}
-
-pub(crate) fn recent_project_value(project: RecentProjectEntry) -> EditorHostValue {
-    object([("name", project.name.into()), ("path", project.path.into())])
-}
-
-pub(crate) fn launcher_settings_value() -> EditorHostValue {
-    let default_project_directory = dirs::document_dir()
-        .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
-        .display()
-        .to_string();
-    object([
-        ("defaultProjectDirectory", default_project_directory.into()),
-        ("theme", "System".into()),
-    ])
-}
-
-pub(crate) fn launcher_project_status_value(
-    status: acacia_project::manifest::ProjectDirectoryStatus,
-    name: String,
-    engine_version: String,
-) -> EditorHostValue {
-    use acacia_project::manifest::ProjectDirectoryStatus;
-    let (kind, message) = match status {
-        ProjectDirectoryStatus::Valid => ("Valid", "Project is valid."),
-        ProjectDirectoryStatus::DirectoryMissing => ("DirectoryMissing", "Project directory is missing."),
-        ProjectDirectoryStatus::ManifestMissing => ("ManifestMissing", "Project manifest is missing."),
-        ProjectDirectoryStatus::ManifestInvalid => ("ManifestInvalid", "Project manifest is invalid."),
-    };
-    object([
-        ("kind", kind.into()),
-        ("name", name.into()),
-        ("engineVersion", engine_version.into()),
-        ("message", message.into()),
-    ])
-}
-
-pub(crate) fn launcher_project_info_value(project: RecentProjectEntry) -> EditorHostValue {
-    object([
-        ("path", project.path.into()),
-        ("name", project.name.into()),
-        ("engineVersion", env!("CARGO_PKG_VERSION").into()),
-        ("lastOpened", "1970-01-01T00:00:00+00:00".into()),
-        ("status", "Valid".into()),
-    ])
-}
-
-pub(crate) fn launcher_project_result_value(result: LauncherProjectResult) -> EditorHostValue {
-    object([
-        ("action", format!("{:?}", result.action).into()),
-        (
-            "project",
-            result
-                .project
-                .map(recent_project_value)
-                .unwrap_or(EditorHostValue::Null),
-        ),
-        (
-            "recentProjects",
-            EditorHostValue::List(result.recent_projects.into_iter().map(recent_project_value).collect()),
-        ),
-        ("message", result.message.into()),
     ])
 }
 

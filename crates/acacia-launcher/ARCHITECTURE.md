@@ -24,7 +24,7 @@ Package: none. Zone: tooling.
   the `Projects.Create` route) from a template or a package list, and lists
   it. Removes one by moving it to the trash or by dropping its list entry.
 - Answers the `Acacia.Launcher.Projects` and `Acacia.Launcher.Settings` routes
-  over a `LauncherStore`, for any host.
+  over a `LauncherStore`, for any host, and records the projects editors open.
 - Starts the editor that ships beside the launcher, follows its start
   through the snapshot the editor keeps (`acacia_editor_protocol::startup`)
   and watches it until it exits.
@@ -40,8 +40,8 @@ Package: none. Zone: tooling.
 | `config` | `LauncherConfig`, `ProjectRecord`, `EditorSession`, `graphics_backend_label` |
 | `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash` |
 | `instance` | `LauncherInstancePaths`, `LauncherInstance`, `StartLauncherOutcome`, `focus_running` |
-| `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project root, scanning, creation, registration, reveal, package and template options; `project::checks` holds `ProjectCheck` |
-| `routes` | `dispatch`: the handler of each Launcher route, its arguments, the values it answers and the error kind of each `LauncherError` |
+| `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project root, scanning, creation, registration, the recent projects (`RecentProject`), reveal, package and template options; `project::checks` holds `ProjectCheck` |
+| `routes` | `dispatch`: the handler of each Launcher route, its arguments, the values it answers (`project_value` for a project) and the error kind of each `LauncherError` |
 | `sessions` | `delete_project`, `unregister_project`, `editor_running` |
 | `launch` | `launch_plan`, `launch_project`, `Launch`, `EditorLaunch`, the editor package manifest check, `resolve_editor_executable`; `launch::progress` holds `OpeningProgress` and `OpeningOutcome`, `launch::watch` follows a start (`follow_start`) and the editor after it (`wait_exit`) |
 | `src/time.rs` | The time as Unix seconds, ISO 8601 and the stamp in a file's name |
@@ -114,13 +114,15 @@ weighs each step by how long it took in the project's `last.json`.
 7. Settings and state files reject unknown keys. A file that cannot be read
    is renamed aside (`SetAside`) and its defaults are used. Each is written
    beside itself and renamed over, so no reader sees part of one.
-8. Launchers, `acacia new` and route hosts all write these files, so
+8. Launchers, editors, `acacia new` and route hosts all write these files, so
    each change reads them again (`reload`) right before it is made and saved.
 9. The list holds a folder once, however a path to it is spelled. A path to a
    project's `acacia.toml` names its folder, except when creating.
 10. Creating never replaces a folder unless asked (`NewProject::force`, which
     only `acacia new --force` sets), and never one an editor has open.
 11. `Acacia.Launcher.Editor.Start` is answered by the editor it opens in.
+12. Every recent project is on the list too, so forgetting the recent ones
+    (`prune_recent_projects`, `clear_recent_projects`) takes none off it.
 
 ## Dependencies
 
@@ -129,8 +131,8 @@ weighs each step by how long it took in the project's `last.json`.
   (`startup`, `editor_lock`, the routes and their wire types),
   `acacia-process-supervisor`; `objc2-foundation` for the macOS trash, `trash`
   elsewhere.
-- Dependents: `acacia-launcher-app`, `acacia-launcher-ui` and `acacia-cli`
-  (`acacia new`).
+- Dependents: `acacia-launcher-app`, `acacia-launcher-ui`, `acacia-cli`
+  (`acacia new`), `acacia-editor-host` (the project list of its session).
 
 ## Testing
 

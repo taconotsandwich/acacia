@@ -9,7 +9,6 @@ use std::task::{Wake, Waker};
 use std::time::{Duration, Instant};
 
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
-use acacia_editor::recent::LauncherService;
 use acacia_editor::session::{EditorSession, PlayFrame};
 use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
@@ -171,11 +170,10 @@ fn a_file_written_while_play_runs_reaches_the_running_game() {
     std::fs::write(root.join("acacia.toml"), MANIFEST).unwrap();
     acacia_gpu_test_support::play_project_on_linked_gpu(&root);
     std::fs::write(root.join(HUD), hud("first")).unwrap();
-    let recents = temp.path().join("recent-projects.toml");
     let opened = root.clone();
     let (thread, _logs) = live_session_of(move || {
         let (_, session) = acacia_editor_host::project_init::open_project(&opened).unwrap();
-        session.with_launcher(LauncherService::with_recents_path(recents))
+        session
     });
     let handle = thread.handle();
     let child = play_child();
