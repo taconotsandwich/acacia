@@ -4,26 +4,53 @@
 
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::playback::{PlaybackContribution, PlaybackHandle, PlaybackResult, PlaybackTable};
+use acacia_core::playback::{PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackTable};
 
 use super::Animator3D;
+use crate::engine;
 use crate::graph::eval::{
-    AnimationSeekEvents, ChannelCommand, FollowOnOptions, PlayChannel, PlayStateOptions, PlaybackOutcome, StateSeek,
-    StateTarget,
+    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, ChannelCommand,
+    FollowOnOptions, PlayChannel, PlayStateOptions, PlaybackOutcome, StateSeek, StateTarget,
 };
 use crate::graph::node::GraphNode;
 
 impl Animator3D {
+    /// Ask a state's channel to show it. The channel applies the request in its
+    /// next evaluation; the handle is valid at once and reads the outcome.
+    /// `None`, and nothing queued, when the fade is negative or not finite or
+    /// its curve's parameters are invalid.
+    pub fn play_state(
+        &mut self,
+        state: &AnimationState,
+        fade: AnimationFade,
+        restart: AnimationRestart,
+        sync: AnimationSync,
+        owner: PlaybackOwner,
+    ) -> Option<PlaybackHandle> {
+        let options = engine::check_play_state(fade, restart, sync, owner).ok()?;
+        Some(engine::animator_play_state(self, state.target(), options))
+    }
+
+    /// Move the state's clips to `normalized_time` of their duration, if it is
+    /// the state shown when its channel next evaluates. Silent with
+    /// [`AnimationSeekEvents::Silent`], for a scrub that must not fire gameplay
+    /// events. `false`, and nothing queued, when `normalized_time` is not finite.
+    pub fn seek_state(&mut self, state: &AnimationState, normalized_time: f32, events: AnimationSeekEvents) -> bool {
+        engine::check_seek_state(normalized_time)
+            .map(|normalized| engine::animator_seek_state(self, state.target(), normalized, events))
+            .is_ok()
+    }
+
     /// Ask a playback channel to show `target`. A newer play on the same channel
     /// replaces this one if both are still queued. The returned handle answers
     /// queries whether or not the play is accepted.
-    pub(crate) fn play_state(&mut self, target: StateTarget, options: PlayStateOptions) -> PlaybackHandle {
+    pub(crate) fn play_state_target(&mut self, target: StateTarget, options: PlayStateOptions) -> PlaybackHandle {
         let handle = self.playbacks.issue();
         self.play_state_as(handle, target, options);
         handle
     }
 
-    /// [`Self::play_state`] for a handle from [`Self::issue_playback`].
+    /// [`Self::play_state_target`] for a handle from [`Self::issue_playback`].
     pub(crate) fn play_state_as(&mut self, handle: PlaybackHandle, target: StateTarget, options: PlayStateOptions) {
         if !self.playbacks.begin(handle, options.owner) {
             return;
@@ -106,7 +133,7 @@ impl Animator3D {
     /// Move the shown state's clips of `target`'s channel to `normalized` of
     /// their duration, when the channel next evaluates. A later seek replaces
     /// this one; a seek naming a state not shown by then does nothing.
-    pub(crate) fn seek_state(&mut self, target: StateTarget, normalized: f32, events: AnimationSeekEvents) {
+    pub(crate) fn seek_state_target(&mut self, target: StateTarget, normalized: f32, events: AnimationSeekEvents) {
         if !normalized.is_finite() {
             return;
         }

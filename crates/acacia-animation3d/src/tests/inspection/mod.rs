@@ -181,7 +181,7 @@ impl Scene {
     }
 
     fn play_as(&mut self, target: StateTarget, fade: f32, owner: PlaybackOwner) -> PlaybackHandle {
-        self.animator().play_state(
+        self.animator().play_state_target(
             target,
             PlayStateOptions {
                 fade,
@@ -361,7 +361,7 @@ fn a_state_restarting_itself_from_rest_is_no_interruption() {
     let mut scene = scene(true);
     scene.play(FALL, 0.0);
     scene.tick(2);
-    scene.animator().play_state(
+    scene.animator().play_state_target(
         FALL,
         PlayStateOptions {
             fade: 0.5,

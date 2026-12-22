@@ -217,7 +217,7 @@ impl Scene {
     }
 
     pub(in crate::systems) fn play(&mut self, state: StateTarget, fade: f32) -> PlaybackHandle {
-        self.animator.play_state(
+        self.animator.play_state_target(
             state,
             PlayStateOptions {
                 fade,

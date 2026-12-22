@@ -18,7 +18,10 @@ use crate::clip::{AdditiveMode, AnimationClip, ClipStreamError, ClipTrackStorage
 use crate::clip_source::AnimationClipSource;
 use crate::components::{AnimationStateError, Animator3D, AnimatorState, OutgoingMontage};
 use crate::graph::descriptor::AnimationParameterKind;
-use crate::graph::eval::{AnimationSeekEvents, FollowOnOptions, GraphInstance, PlayStateOptions, StateTarget};
+use crate::graph::eval::{
+    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationSync, FollowOnOptions, GraphInstance,
+    PlayStateOptions, StateTarget,
+};
 use crate::graph::node::{AnimationGraph, GraphNode, StateDebugInfo};
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 use crate::lod_mode::AnimationLodMode;
@@ -389,12 +392,63 @@ pub fn animator_restore_state(animator: &mut Animator3D, state: &AnimatorState) 
     animator.restore_state(state)
 }
 
+/// The restart mode a C ABI byte names, or `None` for one it does not.
+pub fn animation_restart_from_raw(raw: u8) -> Option<AnimationRestart> {
+    AnimationRestart::from_raw(raw)
+}
+
+/// The sync mode a C ABI byte names, or `None` for one it does not.
+pub fn animation_sync_from_raw(raw: u8) -> Option<AnimationSync> {
+    AnimationSync::from_raw(raw)
+}
+
+/// The seek event mode a C ABI byte names, or `None` for one it does not.
+pub fn animation_seek_events_from_raw(raw: u8) -> Option<AnimationSeekEvents> {
+    AnimationSeekEvents::from_raw(raw)
+}
+
+/// Fade seconds as a state play or follow-on takes them: finite and not negative.
+pub fn check_fade_seconds(seconds: f32) -> Result<f32, &'static str> {
+    if seconds.is_finite() && seconds >= 0.0 {
+        Ok(seconds)
+    } else {
+        Err("fade must be finite and not negative")
+    }
+}
+
+/// A state play's options, checked as scripts and the C ABI give them.
+pub fn check_play_state(
+    fade: AnimationFade,
+    restart: AnimationRestart,
+    sync: AnimationSync,
+    owner: PlaybackOwner,
+) -> Result<PlayStateOptions, &'static str> {
+    let seconds = check_fade_seconds(fade.seconds)?;
+    let curve = fade.curve.validate().map_err(|_| "unknown blend curve")?;
+    Ok(PlayStateOptions {
+        fade: seconds,
+        curve,
+        restart,
+        sync,
+        owner,
+    })
+}
+
+/// A state seek's normalized time, which must be finite.
+pub fn check_seek_state(normalized: f32) -> Result<f32, &'static str> {
+    if normalized.is_finite() {
+        Ok(normalized)
+    } else {
+        Err("seek time must be finite")
+    }
+}
+
 pub fn animator_play_state(
     animator: &mut Animator3D,
     target: StateTarget,
     options: PlayStateOptions,
 ) -> PlaybackHandle {
-    animator.play_state(target, options)
+    animator.play_state_target(target, options)
 }
 
 pub fn animator_play_state_as(
@@ -431,7 +485,7 @@ pub fn animator_seek_state(
     normalized: f32,
     events: AnimationSeekEvents,
 ) {
-    animator.seek_state(target, normalized, events);
+    animator.seek_state_target(target, normalized, events);
 }
 
 pub fn animator_set_owned_parameter(animator: &mut Animator3D, owner: PlaybackOwner, name: &str, value: Value) -> bool {

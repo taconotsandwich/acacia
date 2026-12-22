@@ -3,10 +3,12 @@
 
 use super::*;
 use crate::graph::descriptor::*;
-use crate::graph::eval::{AnimationSeekEvents, PlayStateOptions, StateTarget};
+use crate::graph::eval::{
+    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, PlayStateOptions, StateTarget,
+};
 use crate::graph::parameter::AnimationFloat;
 use crate::tags::TagEventType;
-use acacia_core::playback::{PlaybackContribution, PlaybackResult};
+use acacia_core::playback::{PlaybackContribution, PlaybackOwner, PlaybackResult};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
 /// Tagged: range "range" over [0.5, 0.75) and point "point" at 0.25.
@@ -132,7 +134,7 @@ fn update(app: &mut App, dt: f32) -> Vec<(String, TagEventType)> {
 }
 
 fn on_tagged(app: &mut App, entity: Entity) {
-    animator(app, entity).play_state(TAGGED, PlayStateOptions::default());
+    animator(app, entity).play_state_target(TAGGED, PlayStateOptions::default());
     // The clip's start holds no tag, so entering it fires nothing.
     assert!(update(app, 0.125).is_empty());
 }
@@ -141,7 +143,7 @@ fn on_tagged(app: &mut App, entity: Entity) {
 fn a_render_frame_applies_no_request_and_advances_nothing() {
     let (mut app, entity) = channel_scene();
     update(&mut app, 0.125);
-    let handle = animator(&mut app, entity).play_state(TAGGED, PlayStateOptions::default());
+    let handle = animator(&mut app, entity).play_state_target(TAGGED, PlayStateOptions::default());
     let before = animator(&mut app, entity).graph_instance.state.clone();
 
     for _ in 0..4 {
@@ -176,7 +178,7 @@ fn a_request_wakes_an_animator_with_nothing_left_to_advance() {
         update(&mut app, 0.125);
     }
 
-    let handle = animator(&mut app, entity).play_state(TAGGED, PlayStateOptions::default());
+    let handle = animator(&mut app, entity).play_state_target(TAGGED, PlayStateOptions::default());
     update(&mut app, 0.125);
     let shown = animator(&mut app, entity).playback_status(handle);
     assert_eq!(shown.result, PlaybackResult::Rejected);
@@ -188,10 +190,96 @@ fn a_request_applies_on_an_animator_at_speed_zero() {
     animator(&mut app, entity).speed = 0.0;
     update(&mut app, 0.125);
     update(&mut app, 0.125);
-    let handle = animator(&mut app, entity).play_state(TAGGED, PlayStateOptions::default());
+    let handle = animator(&mut app, entity).play_state_target(TAGGED, PlayStateOptions::default());
     update(&mut app, 0.125);
     let shown = animator(&mut app, entity).playback_status(handle);
     assert_eq!(shown.contribution, PlaybackContribution::Active);
+}
+
+fn tagged_state() -> AnimationState {
+    AnimationState {
+        channel: AnimationNodeId(TAGGED.channel),
+        index: TAGGED.state,
+        name: "Tagged".to_string(),
+    }
+}
+
+#[test]
+fn a_state_named_by_its_channel_and_index_plays_and_seeks() {
+    let (mut app, entity) = channel_scene();
+    let owner = acacia_core::engine::playback_owner_from_raw(3);
+    let handle = animator(&mut app, entity)
+        .play_state(
+            &tagged_state(),
+            AnimationFade::default(),
+            AnimationRestart::Restart,
+            AnimationSync::None,
+            owner,
+        )
+        .expect("a cut with a valid curve plays");
+    update(&mut app, 0.0625);
+    let shown = animator(&mut app, entity).playback_status(handle);
+    assert_eq!(shown.result, PlaybackResult::Active);
+    assert_eq!(shown.contribution, PlaybackContribution::Active);
+
+    assert!(animator(&mut app, entity).seek_state(&tagged_state(), 0.5, AnimationSeekEvents::ResolveRanges));
+    assert_eq!(
+        update(&mut app, 0.0625),
+        vec![("range".to_string(), TagEventType::Enter)]
+    );
+
+    animator(&mut app, entity).release_owner(owner);
+    assert_eq!(
+        animator(&mut app, entity).playback_status(handle).result,
+        PlaybackResult::Unknown
+    );
+}
+
+#[test]
+fn a_state_play_or_seek_with_invalid_input_queues_nothing() {
+    let (mut app, entity) = channel_scene();
+    on_tagged(&mut app, entity);
+    let state = tagged_state();
+    let animator = animator(&mut app, entity);
+    let queued = |animator: &Animator3D| {
+        let channel = &animator.graph_instance.runtime.playback_channels[&TAGGED.channel];
+        (channel.commands.len(), channel.seek.is_some())
+    };
+    let before = queued(animator);
+    for seconds in [f32::NAN, f32::INFINITY, -0.25] {
+        let fade = AnimationFade {
+            seconds,
+            curve: acacia_curve::Ease::Linear,
+        };
+        let played = animator.play_state(
+            &state,
+            fade,
+            AnimationRestart::Restart,
+            AnimationSync::None,
+            PlaybackOwner::NONE,
+        );
+        assert_eq!(played, None);
+    }
+    let bad_curve = AnimationFade {
+        seconds: 0.25,
+        curve: acacia_curve::Ease::Steps {
+            count: 0,
+            position: acacia_curve::StepPosition::JumpEnd,
+        },
+    };
+    assert_eq!(
+        animator.play_state(
+            &state,
+            bad_curve,
+            AnimationRestart::Restart,
+            AnimationSync::None,
+            PlaybackOwner::NONE
+        ),
+        None
+    );
+    assert!(!animator.seek_state(&state, f32::NAN, AnimationSeekEvents::Silent));
+    assert_eq!(queued(animator), before);
+    assert_eq!(before, (0, false));
 }
 
 #[test]
@@ -199,7 +287,7 @@ fn a_silent_seek_fires_nothing_and_a_range_it_lands_in_still_ends() {
     let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
 
-    animator(&mut app, entity).seek_state(TAGGED, 0.5, AnimationSeekEvents::Silent);
+    animator(&mut app, entity).seek_state_target(TAGGED, 0.5, AnimationSeekEvents::Silent);
     assert!(update(&mut app, 0.0625).is_empty());
     assert!(animator(&mut app, entity).is_tag_active("range"));
 
@@ -212,14 +300,14 @@ fn a_seek_that_resolves_ranges_fires_where_it_lands() {
     let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
 
-    animator(&mut app, entity).seek_state(TAGGED, 0.5, AnimationSeekEvents::ResolveRanges);
+    animator(&mut app, entity).seek_state_target(TAGGED, 0.5, AnimationSeekEvents::ResolveRanges);
     assert_eq!(
         update(&mut app, 0.0625),
         vec![("range".to_string(), TagEventType::Enter)]
     );
     assert!(animator(&mut app, entity).is_tag_active("range"));
 
-    animator(&mut app, entity).seek_state(TAGGED, 0.0, AnimationSeekEvents::ResolveRanges);
+    animator(&mut app, entity).seek_state_target(TAGGED, 0.0, AnimationSeekEvents::ResolveRanges);
     assert_eq!(
         update(&mut app, 0.0625),
         vec![("range".to_string(), TagEventType::Exit)]
@@ -231,7 +319,7 @@ fn a_seek_does_not_fire_the_points_it_jumps_over() {
     let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
 
-    animator(&mut app, entity).seek_state(TAGGED, 0.875, AnimationSeekEvents::ResolveRanges);
+    animator(&mut app, entity).seek_state_target(TAGGED, 0.875, AnimationSeekEvents::ResolveRanges);
     assert!(update(&mut app, 0.0625).is_empty());
 }
 
@@ -240,7 +328,7 @@ fn playback_after_a_seek_crosses_the_points_ahead_of_it() {
     let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
 
-    animator(&mut app, entity).seek_state(TAGGED, 0.1875, AnimationSeekEvents::ResolveRanges);
+    animator(&mut app, entity).seek_state_target(TAGGED, 0.1875, AnimationSeekEvents::ResolveRanges);
     assert!(update(&mut app, 0.03125).is_empty());
     assert_eq!(
         update(&mut app, 0.0625),
@@ -256,7 +344,7 @@ fn a_silent_seek_only_silences_its_own_update() {
     let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
 
-    animator(&mut app, entity).seek_state(TAGGED, 0.1875, AnimationSeekEvents::Silent);
+    animator(&mut app, entity).seek_state_target(TAGGED, 0.1875, AnimationSeekEvents::Silent);
     assert!(update(&mut app, 0.03125).is_empty());
     assert_eq!(update(&mut app, 0.125).len(), 2);
 }
@@ -267,7 +355,7 @@ fn scrubbing_fires_nothing_and_playback_after_it_does() {
     on_tagged(&mut app, entity);
 
     for normalized in [0.625, 0.125, 0.875, 0.25, 0.6875, 0.0] {
-        animator(&mut app, entity).seek_state(TAGGED, normalized, AnimationSeekEvents::Silent);
+        animator(&mut app, entity).seek_state_target(TAGGED, normalized, AnimationSeekEvents::Silent);
         assert!(update(&mut app, 0.015625).is_empty());
     }
 
@@ -284,7 +372,7 @@ fn scrubbing_fires_nothing_and_playback_after_it_does() {
 fn reverse_playback_fires_what_it_crosses() {
     let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
-    animator(&mut app, entity).seek_state(TAGGED, 0.5, AnimationSeekEvents::Silent);
+    animator(&mut app, entity).seek_state_target(TAGGED, 0.5, AnimationSeekEvents::Silent);
     update(&mut app, 0.0625);
     assert!(animator(&mut app, entity).is_tag_active("range"));
 

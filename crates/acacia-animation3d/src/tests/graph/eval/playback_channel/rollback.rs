@@ -83,7 +83,7 @@ impl Controller {
     }
 
     fn play(&mut self, state: u16, fade: f32) -> PlaybackHandle {
-        self.animator.play_state(
+        self.animator.play_state_target(
             StateTarget {
                 channel: CHANNEL,
                 state,

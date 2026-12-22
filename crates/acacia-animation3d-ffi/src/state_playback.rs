@@ -1,7 +1,5 @@
 use acacia_animation3d::engine;
-use acacia_animation3d::graph::eval::{
-    AnimationRestart, AnimationSeekEvents, AnimationSync, FollowOnOptions, PlayStateOptions, StateTarget,
-};
+use acacia_animation3d::graph::eval::{AnimationFade, FollowOnOptions, StateTarget};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::Entity;
 use acacia_curve::engine::ease_from_wire;
@@ -17,10 +15,6 @@ use acacia_scripting_ffi::domain_commands::push_domain_command;
 fn invalid_argument(message: &str) -> StatusCode {
     set_last_error(message);
     StatusCode::InvalidArgument
-}
-
-fn is_valid_seconds(seconds: f32) -> bool {
-    seconds.is_finite() && seconds >= 0.0
 }
 
 /// Ask a playback channel node to show one of its states. The channel applies the
@@ -48,25 +42,21 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
         if out.is_null() {
             return invalid_argument("null output pointer");
         }
-        if !is_valid_seconds(fade) {
-            return invalid_argument("fade must be finite and not negative");
-        }
         let Ok(curve) = ease_from_wire(curve.into()) else {
             return invalid_argument("unknown blend curve");
         };
-        let Some(restart) = AnimationRestart::from_raw(restart) else {
+        let Some(restart) = engine::animation_restart_from_raw(restart) else {
             return invalid_argument("unknown restart mode");
         };
-        let Some(sync) = AnimationSync::from_raw(sync) else {
+        let Some(sync) = engine::animation_sync_from_raw(sync) else {
             return invalid_argument("unknown sync mode");
         };
         let target = StateTarget { channel, state };
-        let options = PlayStateOptions {
-            fade,
-            curve,
-            restart,
-            sync,
-            owner: acacia_core::engine::playback_owner_from_raw(owner),
+        let fade = AnimationFade { seconds: fade, curve };
+        let owner = acacia_core::engine::playback_owner_from_raw(owner);
+        let options = match engine::check_play_state(fade, restart, sync, owner) {
+            Ok(options) => options,
+            Err(message) => return invalid_argument(message),
         };
 
         if is_deferred() {
@@ -125,13 +115,13 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
         if out.is_null() {
             return invalid_argument("null output pointer");
         }
-        if !is_valid_seconds(fade) || !is_valid_seconds(early_fade) {
+        if engine::check_fade_seconds(fade).is_err() || engine::check_fade_seconds(early_fade).is_err() {
             return invalid_argument("fade times must be finite and not negative");
         }
         let Ok(curve) = ease_from_wire(curve.into()) else {
             return invalid_argument("unknown blend curve");
         };
-        let Some(sync) = AnimationSync::from_raw(sync) else {
+        let Some(sync) = engine::animation_sync_from_raw(sync) else {
             return invalid_argument("unknown sync mode");
         };
         let predecessor = handle_from_raw(predecessor.id);
@@ -188,10 +178,11 @@ pub extern "C" fn acacia_animator3d_seek_state(
     events: u8,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !normalized.is_finite() {
-            return invalid_argument("seek time must be finite");
-        }
-        let Some(events) = AnimationSeekEvents::from_raw(events) else {
+        let normalized = match engine::check_seek_state(normalized) {
+            Ok(normalized) => normalized,
+            Err(message) => return invalid_argument(message),
+        };
+        let Some(events) = engine::animation_seek_events_from_raw(events) else {
             return invalid_argument("unknown seek event mode");
         };
         let target = StateTarget { channel, state };

@@ -5,6 +5,8 @@ use acacia_core::playback::{PlaybackContribution, PlaybackHandle, PlaybackOwner,
 use acacia_curve::Ease;
 use serde::{Deserialize, Serialize};
 
+use crate::graph::descriptor::AnimationNodeId;
+
 /// How many follow-ons a channel keeps; one more is rejected.
 pub const MAX_FOLLOW_ONS: usize = 4;
 /// How many fading playbacks a channel tracks. The oldest beyond this reads as
@@ -21,6 +23,33 @@ pub struct StateTarget {
     pub state: u16,
 }
 
+/// A state of a playback channel node, as scripts name it: the channel's
+/// authored id, the state's index in authoring order and its name. The name
+/// only reads back for people; the channel and index pick the state.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AnimationState {
+    pub channel: AnimationNodeId,
+    pub index: u16,
+    pub name: String,
+}
+
+impl AnimationState {
+    pub(crate) fn target(&self) -> StateTarget {
+        StateTarget {
+            channel: self.channel.0,
+            state: self.index,
+        }
+    }
+}
+
+/// A blend into a played state. The default cuts.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct AnimationFade {
+    /// Seconds of blend from the pose shown. Zero cuts.
+    pub seconds: f32,
+    pub curve: Ease,
+}
+
 /// What a play does when its state already shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[repr(u8)]
@@ -33,7 +62,7 @@ pub enum AnimationRestart {
 }
 
 impl AnimationRestart {
-    pub fn from_raw(raw: u8) -> Option<Self> {
+    pub(crate) fn from_raw(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::Restart),
             1 => Some(Self::Continue),
@@ -54,7 +83,7 @@ pub enum AnimationSync {
 }
 
 impl AnimationSync {
-    pub fn from_raw(raw: u8) -> Option<Self> {
+    pub(crate) fn from_raw(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::None),
             1 => Some(Self::NormalizedTime),
@@ -78,7 +107,7 @@ pub enum AnimationSeekEvents {
 }
 
 impl AnimationSeekEvents {
-    pub fn from_raw(raw: u8) -> Option<Self> {
+    pub(crate) fn from_raw(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::Silent),
             1 => Some(Self::ResolveRanges),

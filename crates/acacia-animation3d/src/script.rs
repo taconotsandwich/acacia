@@ -35,6 +35,16 @@ pub use crate::graph::descriptor::AnimationParameterId;
 #[cfg(feature = "runtime")]
 pub use crate::graph::descriptor::AnimationSlotId;
 #[cfg(feature = "runtime")]
+pub use crate::graph::eval::AnimationFade;
+#[cfg(feature = "runtime")]
+pub use crate::graph::eval::AnimationRestart;
+#[cfg(feature = "runtime")]
+pub use crate::graph::eval::AnimationSeekEvents;
+#[cfg(feature = "runtime")]
+pub use crate::graph::eval::AnimationState;
+#[cfg(feature = "runtime")]
+pub use crate::graph::eval::AnimationSync;
+#[cfg(feature = "runtime")]
 pub use crate::graph::node::AnimationGraph;
 #[cfg(feature = "runtime")]
 pub use crate::graph::node::ChainIKSolver;

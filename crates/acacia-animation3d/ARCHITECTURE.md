@@ -147,4 +147,4 @@ Package: `acacia-animation3d`. Zone: runtime.
 - `AnimationRuntimePlugin` (`acacia-runtime`, `acacia-editor-manifest`); `AnimationPlugin3D` (`acacia-rendering3d`).
 - `register_animation_loaders`, `register_animation_node_descriptors`; `AnimatorInspectionProvider`, `install_animation_inspection`, `AnimationPreview`.
 - `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationCheckpoint::capture`.
-- `script`: opt-in script surface re-exporting 3D animation assets, graph ids, typed parameter handles, animator and playback types.
+- `script`: opt-in script surface re-exporting 3D animation assets, graph ids, typed parameter handles, states, fades, animator and playback types.

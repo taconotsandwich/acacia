@@ -267,7 +267,7 @@ fn fixture_state(state: u16) -> StateTarget {
 }
 
 fn blend_to_second_state(f: &mut Fixture) {
-    f.animator.play_state(
+    f.animator.play_state_target(
         fixture_state(1),
         PlayStateOptions {
             fade: 1.0,
@@ -285,7 +285,7 @@ fn round_trips(checkpoint: &AnimatorState) {
 fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
     let mut f = fixture();
     advance(&mut f);
-    let played = f.animator.play_state(
+    let played = f.animator.play_state_target(
         fixture_state(1),
         PlayStateOptions {
             fade: 0.3,
@@ -297,7 +297,7 @@ fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
         .then_state(played, fixture_state(0), FollowOnOptions::default());
     advance(&mut f);
     f.animator
-        .seek_state(fixture_state(1), 0.5, AnimationSeekEvents::Silent);
+        .seek_state_target(fixture_state(1), 0.5, AnimationSeekEvents::Silent);
 
     let checkpoint = f.animator.capture_state().unwrap();
     round_trips(&checkpoint);
@@ -316,7 +316,9 @@ fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
 fn restore_replays_a_request_still_queued_exactly() {
     let mut f = fixture();
     advance(&mut f);
-    let played = f.animator.play_state(fixture_state(1), PlayStateOptions::default());
+    let played = f
+        .animator
+        .play_state_target(fixture_state(1), PlayStateOptions::default());
     let checkpoint = f.animator.capture_state().unwrap();
     round_trips(&checkpoint);
     let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
