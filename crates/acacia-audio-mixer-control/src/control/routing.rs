@@ -34,7 +34,13 @@ impl<H: ControlHost> AudioMixer<H> {
             .map(|send| send.level)
     }
 
-    pub fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: AudioSendTap) -> Result<(), AudioError> {
+    pub(crate) fn set_send(
+        &mut self,
+        source: BusId,
+        target: BusId,
+        level: f32,
+        tap: AudioSendTap,
+    ) -> Result<(), AudioError> {
         let mut proposed = self.layout.copy(&self.memory)?;
         if !proposed.set_send(source, target, level, tap) {
             return Err(invalid("send", "invalid send, cycle, or send capacity exhausted"));
@@ -54,11 +60,11 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn remove_send(&mut self, source: BusId, target: BusId, tap: AudioSendTap) -> Result<(), AudioError> {
+    pub(crate) fn remove_send(&mut self, source: BusId, target: BusId, tap: AudioSendTap) -> Result<(), AudioError> {
         self.set_send(source, target, 0.0, tap)
     }
 
-    pub fn set_sidechain(&mut self, bus: BusId, key: BusId, settings: Sidechain) -> Result<(), AudioError> {
+    pub(crate) fn set_sidechain(&mut self, bus: BusId, key: BusId, settings: Sidechain) -> Result<(), AudioError> {
         self.change_sidechain(
             bus,
             Some(SidechainDuck {
@@ -71,7 +77,7 @@ impl<H: ControlHost> AudioMixer<H> {
         )
     }
 
-    pub fn clear_sidechain(&mut self, bus: BusId) -> Result<(), AudioError> {
+    pub(crate) fn clear_sidechain(&mut self, bus: BusId) -> Result<(), AudioError> {
         self.change_sidechain(bus, None)
     }
 

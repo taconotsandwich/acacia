@@ -1,6 +1,7 @@
 use crate::conversions::modulator::encode;
 use crate::conversions::modulator::resolve;
 use crate::ffi_types::{FfiAudioModulator, FfiAudioModulatorHandle};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi::{In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;

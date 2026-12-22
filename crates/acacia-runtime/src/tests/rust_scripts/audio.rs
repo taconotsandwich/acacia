@@ -3,9 +3,10 @@ mod script_fixture;
 use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 use acacia_audio::engine::AudioState;
 use acacia_audio::{
-    Audio, AudioClock, AudioDevices, AudioEvents, AudioInput, AudioMixer, AudioMixerSettings, AudioNotice, BeatClock,
-    BusId, DspClock,
+    Audio, AudioClock, AudioDevices, AudioEffectConfig, AudioEvents, AudioInput, AudioMixer, AudioMixerSettings,
+    AudioNotice, BeatClock, BusId, DspClock,
 };
+use acacia_audio_mixer::config::AudioMasterConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_script_fields::PendingScriptFields;
 use std::sync::Arc;
@@ -15,7 +16,13 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     let _guard = super::fixtures::lock_fixtures();
     let mut app = super::fixture_app();
     script_fixture::script_audio_plugin_reset();
-    let config = AudioMixerSettings::default();
+    let config = AudioMixerSettings {
+        master: AudioMasterConfig {
+            effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
     let mut engine = MixerEngine::new_from_config(&config);
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let state = AudioState::new(sender, &config);

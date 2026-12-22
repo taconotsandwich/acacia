@@ -1138,10 +1138,6 @@ acacia-audio	Acacia.Engine	method	AudioMemory	set_limit	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMemory	usage	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	activate_snapshot	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	add_automation_point	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioMixer	add_custom_effect	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioMixer	add_effect	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioMixer	add_native_effect	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioMixer	apply_preset	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	automation_points	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	bus	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	bus_effect_latency_frames	self|fallible	script
@@ -1150,7 +1146,6 @@ acacia-audio	Acacia.Engine	method	AudioMixer	bus_meter	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	bus_volume	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	buses	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	cancel_automation	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioMixer	clear_sidechain	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	constant_q	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	constant_q_running	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	deactivate_snapshot	self|fallible	script
@@ -1185,12 +1180,10 @@ acacia-audio	Acacia.Engine	method	AudioMixer	read_constant_q	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	read_loudness_histogram	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	read_spectrum	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	reap_pcm	self	script
-acacia-audio	Acacia.Engine	method	AudioMixer	register_snapshot	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	release_modulator	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	remove_automation_points	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	remove_effect	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	remove_modulator	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioMixer	remove_send	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	replace_automation	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	reset_costs	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	reset_effect_cost	self|fallible	script
@@ -1206,15 +1199,11 @@ acacia-audio	Acacia.Engine	method	AudioMixer	set_bus_muted	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	set_bus_paused	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	set_bus_soloed	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	set_bus_volume	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioMixer	set_effect	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	set_effect_bypass	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	set_effect_param	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	set_effect_sidechain	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	set_impulse_response	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	set_latency_compensation	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioMixer	set_modulator	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioMixer	set_send	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioMixer	set_sidechain	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	set_vca_volume	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	snapshot	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	snapshot_active	self	script

@@ -49,6 +49,19 @@ type = "single"
 clip = "project://assets/step.wav"
 "#;
 
+// An event that holds the imported snapshot, the way a game reaches one.
+const SNAPSHOT_EVENT: &str = r#"
+name = "managed-processor-snapshot-event"
+bus = "Master"
+priority = 128
+max_instances = 1
+stealing = "none"
+
+[instrument]
+type = "snapshot"
+snapshot = "managed_processor.acaciadata"
+"#;
+
 const SNAPSHOT: &str = r#"
 type = "acacia.audio.audiosnapshot"
 name = "underwater"
@@ -348,12 +361,30 @@ fn converted_snapshot_fixture_applies_to_the_mix() {
         ..Default::default()
     };
     let (sender, receiver) = crossbeam_channel::bounded(config.command_queue_capacity);
-    let audio = AudioState::new(sender, &config);
+    let mut audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-    mixer.register_snapshot(&snapshot).unwrap();
-    mixer
-        .activate_snapshot("managed-processor-snapshot", Default::default())
-        .unwrap();
+    let mut beat = BeatClock::new(audio.clock_handle());
+    let mut events = AudioEvents::new(&audio, 8, 7).unwrap();
+    let definition: AudioEvent = toml::from_str(SNAPSHOT_EVENT).unwrap();
+    let id = events.create(Arc::new(definition)).unwrap();
+    events.start(id, Quantization::Immediate).unwrap();
+
+    let handle = Handle::<AudioSnapshot>::new(baked.asset);
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, snapshot));
+    let mut resolved = Vec::new();
+    events.update(
+        &mut audio,
+        &mut mixer,
+        &mut beat,
+        |_| panic!("the snapshot event plays no clip"),
+        |_| panic!("the snapshot event has no child event"),
+        |path| {
+            resolved.push(path.to_string());
+            Ok(handle.clone())
+        },
+    );
+    assert_eq!(resolved, vec!["managed_processor.acaciadata".to_string()]);
     assert!(mixer.snapshot_active("managed-processor-snapshot"));
     mixer.update_snapshots().unwrap();
     let commands: Vec<_> = receiver.try_iter().collect();

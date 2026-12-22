@@ -9,6 +9,7 @@ use acacia_audio_mixer::mixer::topology::GraphLayout;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::{config::AudioBusConfig, config::AudioMixerSettings};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn config() -> AudioMixerSettings {

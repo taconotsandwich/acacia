@@ -6,6 +6,7 @@ use acacia_audio_device::AudioMixer;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_mixer_control::test_effect as fixture;
 

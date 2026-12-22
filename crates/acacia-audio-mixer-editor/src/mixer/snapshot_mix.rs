@@ -3,6 +3,7 @@
 //! the current mixer, and never works out a weighted sum here.
 
 use acacia_audio_mixer::event::automation::MASTER_BUS;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::f32::consts::TAU;
 
 use acacia_app::App;

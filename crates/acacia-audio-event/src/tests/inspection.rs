@@ -1,5 +1,6 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{BusId, clip::AudioClip};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_bank::AudioBankAssetKind;
 use acacia_audio_clock::BeatClock;

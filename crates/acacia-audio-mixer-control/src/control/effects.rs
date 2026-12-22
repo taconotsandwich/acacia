@@ -5,7 +5,7 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::effects::chain::preparation::PreparedEffectInternal;
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn set_effect(
+    pub(crate) fn set_effect(
         &mut self,
         bus: BusId,
         slot: usize,

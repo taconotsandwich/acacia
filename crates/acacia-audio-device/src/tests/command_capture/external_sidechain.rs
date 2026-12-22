@@ -10,6 +10,7 @@ use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 fn dynamics(key: Option<BusId>) -> AudioEffectConfig {
     let mut config = AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();

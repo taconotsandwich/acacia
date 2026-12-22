@@ -32,7 +32,7 @@ impl<H: ControlHost> AudioMixer<H> {
     /// Install or clear a sample-rate bus modulator. Supports gain, insert
     /// parameters and sends. Pause (including a paused ancestor) freezes phase;
     /// mute, solo and a missing send do not. Replacement restarts phase.
-    pub fn set_modulator(
+    pub(crate) fn set_modulator(
         &mut self,
         bus: BusId,
         slot: usize,

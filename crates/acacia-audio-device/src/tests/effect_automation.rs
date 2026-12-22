@@ -1,6 +1,7 @@
 use crate::*;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_clock::{AudioEffect, AutomationHandle, AutomationPoint, ClockAutomationTarget};

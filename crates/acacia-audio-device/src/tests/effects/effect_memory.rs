@@ -10,6 +10,7 @@ use acacia_audio_mixer::effects::chain::preparation::EffectPreparation;
 use acacia_audio_mixer::effects::chain::preparation::PreparedEffectInternal;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer::effects::chain::preparation::RetainedPreparation;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn gain() -> AudioEffectConfig {

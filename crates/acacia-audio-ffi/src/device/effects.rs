@@ -6,6 +6,7 @@ use crate::value;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
 

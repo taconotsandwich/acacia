@@ -6,6 +6,7 @@ use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::parameter::{AudioEventParameterFlags, AudioEventParameterInfo, ParameterKind};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ecs::World;
 use acacia_inspection::{
     InspectionProviderFactory, InspectionRegistry, InspectionRequest, PlaySessionId, register_provider,

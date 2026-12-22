@@ -3,6 +3,7 @@ use crate::ffi_types::FfiAudioSidechain;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer_control::control::Sidechain;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi::{In, required};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
