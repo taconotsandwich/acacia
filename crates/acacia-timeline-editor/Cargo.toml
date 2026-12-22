@@ -40,6 +40,7 @@ acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-window = { path = "../acacia-window", optional = true }
 glam.workspace = true
 linkme.workspace = true
+thiserror.workspace = true
 toml_edit.workspace = true
 uuid.workspace = true
 
