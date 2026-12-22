@@ -8,15 +8,13 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Responsibilities
 
-- Links the native backend of each desktop target (`acacia-rhi-metal` on
-  macOS, `acacia-rhi-ash` on Linux and Windows) and `acacia-rhi-wgpu`
-  everywhere else or by feature; ranks adapters and opens the `GpuDevice`.
-- Owns the object API renderers record with (`Buffer`, `Texture`,
-  `CommandEncoder`, `RenderPass`, ...), submitted as RHI `CommandPacket`s.
-- Owns the shared GPU resources (stores, pools, `PipelineCache`, uploads,
-  surfaces, readback) and, with `compute`, script-facing compute shaders.
-- Compiles no shaders: a `ShaderModuleDescriptor` carries a compiled
-  `ShaderArtifactPackage`.
+- Links the native backend of each desktop target (`acacia-rhi-metal` on macOS, `acacia-rhi-ash` on Linux
+  and Windows) and `acacia-rhi-wgpu` everywhere else or by feature; ranks adapters and opens the `GpuDevice`.
+- Owns the object API renderers record with (`Buffer`, `Texture`, `CommandEncoder`, `RenderPass`, ...),
+  submitted as RHI `CommandPacket`s.
+- Owns the shared GPU resources (stores, pools, `PipelineCache`, uploads, surfaces, readback) and, with
+  `compute`, script-facing compute shaders.
+- Compiles no shaders: a `ShaderModuleDescriptor` carries a compiled `ShaderArtifactPackage`.
 
 ## Layout
 
@@ -40,15 +38,13 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Key types
 
-- `GpuDevice`: a cloneable ECS resource over one `RhiDevice`. Clones share
-  the device, its latest submission, completion progress and device-lost
-  flag; `GpuDeviceId` is the same for every clone.
+- `GpuDevice`: a cloneable ECS resource over one `RhiDevice`. Clones share the device, its latest
+  submission, completion progress and device-lost flag; `GpuDeviceId` is the same for every clone.
 - `Buffer`, `Texture` and the other `api` objects: clones share one RHI
   handle, destroyed by `destroy` or the last drop. Equality is identity.
 - `CommandBuffer`: one `CommandPacket` plus the objects its commands
   reference, held until `submit` has handed the packet to the backend.
-- `GraphicsConfig`: the backend preference, `AdapterSelection` and
-  `BackendRequirements` a device opens with.
+- `GraphicsConfig`: the backend preference, `AdapterSelection` and `BackendRequirements` a device opens with.
 
 ## Flow
 
@@ -101,22 +97,18 @@ Package: `acacia-rendering`. Zone: runtime.
    reading it cannot submit work.
 10. A surface in linear color space keeps an sRGB swapchain format; gamma
     takes the same layout without sRGB.
-11. An indirect dispatch reads its three `u32` workgroup counts from an
-    `IndirectArguments` compute buffer at a 4-byte aligned offset.
-    `check_indirect_arguments` runs when the FFI queues it and again when
-    `execute_compute_dispatches` runs it, since the buffer may be
-    destroyed in between; a failed dispatch leaves the ones after it
-    queued.
-12. The script `GpuReadbackRequest` frees its data when dropped; its bytes
-    come as an iterator or, with `get_data_into`, in a vector the caller
-    reuses.
+11. An indirect dispatch reads its three `u32` workgroup counts from an `IndirectArguments` compute buffer
+    at a 4-byte aligned offset. `check_indirect_arguments` runs when the FFI queues it and again when
+    `execute_compute_dispatches` runs it, since the buffer may be destroyed in between; a failed dispatch
+    leaves the ones after it queued.
+12. The script `GpuReadbackRequest` frees its data when dropped; its bytes come as an iterator or, with
+    `get_data_into`, in a vector the caller reuses.
 
 ## Dependencies
 
-- `acacia-rhi` and one or two backends per target; `acacia-core`,
-  `acacia-ecs`, `acacia-app`; `acacia-profiler` with `profiler-tracy`.
-  External: `bytemuck`, `thiserror`, `pollster`; `web-time` and `web-sys`
-  on wasm32.
+- `acacia-rhi` and one or two backends per target; `acacia-core`, `acacia-ecs`, `acacia-app`;
+  `acacia-profiler` with `profiler-tracy`. External: `bytemuck`, `thiserror`, `pollster`; `web-time` and
+  `web-sys` on wasm32.
 - `dependency_contract` keeps `acacia-zone` off it (`zone_core_forbids`).
 - Dependents: about fifty crates, among them `acacia-render`,
   `acacia-render3d`, `acacia-shader`, `acacia-material`, `acacia-ui`,
@@ -127,9 +119,8 @@ Package: `acacia-rendering`. Zone: runtime.
 - `submit-validation` (default): enables the backends' `submit-validation`.
 - `compute`: the compute modules and `GpuComputePlugin`; turned on by
   `acacia-shader`, `acacia-runtime` and `acacia`.
-- `wgpu-alternative`: links `acacia-rhi-wgpu` beside the native backend so
-  `GraphicsConfig::backend` can pick either at run time. Inert where wgpu
-  is the only backend.
+- `wgpu-alternative`: links `acacia-rhi-wgpu` beside the native backend so `GraphicsConfig::backend` can
+  pick either at run time. Inert where wgpu is the only backend.
 - `wgpu`: also makes wgpu the default backend. Features unify across a
   build, so `vulkan_video_leaves_acacia_gpu_on_the_native_backend` checks
   that `acacia-video-vulkan` never turns it on.
