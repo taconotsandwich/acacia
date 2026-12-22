@@ -5,6 +5,7 @@ use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_video::engine::{video_budget, video_fail, video_observe, video_open, video_source_request};
 use acacia_video::{
     BackendId, PlaybackSession, SourceRequest, VideoError, VideoErrorCategory, VideoPlaybackState, VideoReadiness,
     VideoSurfaceId,
@@ -42,11 +43,9 @@ fn world_with_surface() -> (World, VideoSurfaceId) {
     let mut world = World::new();
     let entity = world.spawn();
     let id = VideoSurfaceId::authored(entity, "intro");
-    let mut state = VideoState::new();
-    state.open(
-        id.clone(),
-        PlaybackSession::new(Handle::new(AssetId::new()), "clip.webm".into(), state.budget()),
-    );
+    let mut state = VideoState::default();
+    let session = PlaybackSession::new(Handle::new(AssetId::new()), "clip.webm".into(), video_budget(&state));
+    video_open(&mut state, id.clone(), session);
     world.insert_resource(state);
     (world, id)
 }
@@ -153,10 +152,11 @@ fn a_token_naming_no_surface_is_rejected_rather_than_answered() {
 fn a_failure_travels_as_a_category_here_and_a_message_alongside() {
     let (mut world, id) = world_with_surface();
     let failed = VideoSurfaceId::authored(id.entity(), "outro");
-    world
-        .get_resource_mut::<VideoState>()
-        .unwrap()
-        .fail(&failed, VideoPlaybackError::source("no such file"));
+    video_fail(
+        world.get_resource_mut::<VideoState>().unwrap(),
+        &failed,
+        VideoPlaybackError::source("no such file"),
+    );
     let status = enter_world(&mut world, |_| {
         let (status, snapshot) = read(failed.token().value());
         assert_eq!(status, StatusCode::Ok);
@@ -186,7 +186,8 @@ fn a_failure_travels_as_a_category_here_and_a_message_alongside() {
 fn the_deciding_backend_and_the_failing_one_are_separate_fields() {
     let (mut world, id) = world_with_surface();
     let failed = VideoSurfaceId::authored(id.entity(), "outro");
-    world.get_resource_mut::<VideoState>().unwrap().fail(
+    video_fail(
+        world.get_resource_mut::<VideoState>().unwrap(),
         &failed,
         acacia_video::engine::video_playback_error_decode(
             &VideoError::Decode("bad packet".into()),
@@ -273,10 +274,11 @@ fn the_audio_settings_cross_the_abi_and_read_back() {
 fn the_audio_settings_apply_to_a_surface_with_no_session() {
     let (mut world, id) = world_with_surface();
     let failed = VideoSurfaceId::authored(id.entity(), "outro");
-    world
-        .get_resource_mut::<VideoState>()
-        .unwrap()
-        .fail(&failed, VideoPlaybackError::source("no such file"));
+    video_fail(
+        world.get_resource_mut::<VideoState>().unwrap(),
+        &failed,
+        VideoPlaybackError::source("no such file"),
+    );
     let (snapshot, status) = enter_world(&mut world, |_| {
         let status = acacia_video_set_volume(failed.token().value(), 0.5);
         let (_, snapshot) = read(failed.token().value());
@@ -298,7 +300,7 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
 fn an_element_names_the_surface_it_presents() {
     let (mut world, id) = world_with_surface();
     let element = Entity::new(5, 0);
-    world.get_resource_mut::<VideoState>().unwrap().observe(&id, element);
+    video_observe(world.get_resource_mut::<VideoState>().unwrap(), &id, element);
 
     let (status, surface) = enter_world(&mut world, |_| {
         let mut surface = 0u64;
@@ -372,7 +374,7 @@ fn a_source_set_here_is_recorded_for_the_presenter() {
         assert_eq!(status, StatusCode::Ok);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_resource::<VideoState>().unwrap().source_request(&id),
+                video_source_request(&world.get_resource::<VideoState>().unwrap(), &id),
                 Some(&SourceRequest::Set(AssetRef::new(clip)))
             );
         });
@@ -381,7 +383,7 @@ fn a_source_set_here_is_recorded_for_the_presenter() {
     })
     .expect("no world is bound");
     assert_eq!(
-        world.get_resource::<VideoState>().unwrap().source_request(&id),
+        video_source_request(&world.get_resource::<VideoState>().unwrap(), &id),
         Some(&SourceRequest::Clear)
     );
 }
@@ -407,13 +409,7 @@ fn a_source_naming_no_clip_is_rejected_before_the_surface_is_touched() {
     })
     .expect("no world is bound");
 
-    assert!(
-        world
-            .get_resource::<VideoState>()
-            .unwrap()
-            .source_request(&id)
-            .is_none()
-    );
+    assert!(video_source_request(&world.get_resource::<VideoState>().unwrap(), &id).is_none());
 }
 
 /// A clip handed to a token naming no surface is refused like any other

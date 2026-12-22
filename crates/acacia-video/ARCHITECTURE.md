@@ -95,7 +95,7 @@ A device or clip the hardware backend declines falls through to rav1d.
    worker, which keeps its lease until it exits; `worker::reap` joins it.
 8. Filesystem reads are denied by default. Roots come only from
    `VideoFilesystemSettings` (the `video_filesystem` project setting) or
-   `VideoState::allow_filesystem_root`, never from the environment.
+   `engine::video_allow_filesystem_root`, never from the environment.
 9. A compile-time assertion in `src/lib.rs` holds the event, backend
    capability and artifact versions equal to `VIDEO_MANAGED_ABI_VERSION`.
 10. On Linux `decode::av1::native` hides rav1d's `dav1d_*` symbols, so an
@@ -147,4 +147,4 @@ A device or clip the hardware backend declines falls through to rav1d.
 ## Entry points
 
 - `VideoPlugin` (`VideoUIExtension`, `video_ui_bind_pump`, `video-playback` shutdown), `install_backends`; benchmark examples.
-- `script`: opt-in script surface re-exporting `VideoState`, `VideoClip`, `VideoSurface` (`VideoSurface::of` takes the UI element presenting it), `VideoSnapshot`, `VideoEvent`, settings and enums; `engine`: clip loading, ABI codes and selection helpers.
+- `script`: opt-in script surface re-exporting `VideoState` (no public fields or methods; `VideoSurface::of` takes it with the UI element presenting a surface), `VideoClip`, `VideoSurface`, `VideoSnapshot`, `VideoEvent`, settings and enums; `engine`: clip loading, ABI codes, selection helpers and the `VideoState` operations other engine crates perform (`video_surface`, `video_snapshot`, `video_open`, `video_allow_filesystem_root`, ...).

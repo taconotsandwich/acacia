@@ -60,7 +60,7 @@ impl VideoState {
     ///
     /// Resolving is the check: a token for a surface the document no longer
     /// holds gives `None`, so a game cannot address one that is gone.
-    pub fn surface(&mut self, token: VideoSurfaceToken) -> Option<VideoSurface<'_>> {
+    pub(crate) fn surface(&mut self, token: VideoSurfaceToken) -> Option<VideoSurface<'_>> {
         let id = self.find(token)?.clone();
         Some(VideoSurface { state: self, id })
     }

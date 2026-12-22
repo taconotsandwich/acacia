@@ -9641,8 +9641,6 @@ acacia-video	Acacia.Engine	field	VideoSnapshot	state		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	surface		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	surface_is_stable		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	width		script
-acacia-video	Acacia.Engine	field	VideoState	events		script
-acacia-video	Acacia.Engine	field	VideoState	sessions		script
 acacia-video	Acacia.Engine	method	VideoAudioSettings	bus	self	script
 acacia-video	Acacia.Engine	method	VideoAudioSettings	enabled	self	script
 acacia-video	Acacia.Engine	method	VideoAudioSettings	mixer_volume	self|fallible	script
@@ -9668,27 +9666,6 @@ acacia-video	Acacia.Engine	method	VideoPlaybackError	is_retryable	self	script
 acacia-video	Acacia.Engine	method	VideoPlaybackError	message	self	script
 acacia-video	Acacia.Engine	method	VideoPlaybackError	presentation	assoc	script
 acacia-video	Acacia.Engine	method	VideoPlaybackError	source	assoc	script
-acacia-video	Acacia.Engine	method	VideoState	allow_filesystem_root	self	script
-acacia-video	Acacia.Engine	method	VideoState	audio_settings	self	script
-acacia-video	Acacia.Engine	method	VideoState	audio_settings_mut	self	script
-acacia-video	Acacia.Engine	method	VideoState	budget	self	script
-acacia-video	Acacia.Engine	method	VideoState	clear_source_request	self	script
-acacia-video	Acacia.Engine	method	VideoState	fail	self	script
-acacia-video	Acacia.Engine	method	VideoState	filesystem_sources	self	script
-acacia-video	Acacia.Engine	method	VideoState	find	self|fallible	script
-acacia-video	Acacia.Engine	method	VideoState	forget	self	script
-acacia-video	Acacia.Engine	method	VideoState	new	assoc	script
-acacia-video	Acacia.Engine	method	VideoState	observe	self	script
-acacia-video	Acacia.Engine	method	VideoState	open	self	script
-acacia-video	Acacia.Engine	method	VideoState	raise	self	script
-acacia-video	Acacia.Engine	method	VideoState	record_presentation	self	script
-acacia-video	Acacia.Engine	method	VideoState	reload	self	script
-acacia-video	Acacia.Engine	method	VideoState	request_source	self	script
-acacia-video	Acacia.Engine	method	VideoState	set_filesystem_sources	self	script
-acacia-video	Acacia.Engine	method	VideoState	snapshot	self|fallible	script
-acacia-video	Acacia.Engine	method	VideoState	source_request	self|fallible	script
-acacia-video	Acacia.Engine	method	VideoState	surface	self|fallible	script
-acacia-video	Acacia.Engine	method	VideoState	surface_ids	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	audio	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	clear_source	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	get_snapshot	self	script

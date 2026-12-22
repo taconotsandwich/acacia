@@ -68,13 +68,14 @@ fn with_surface(surface: u64, f: impl FnOnce(VideoSurface<'_>)) -> StatusCode {
         return StatusCode::InvalidArgument;
     }
 
-    let found = write_resource_optional::<VideoState, _>(|state| match state.surface(token) {
-        Some(surface) => {
-            f(surface);
-            true
-        }
-        None => false,
-    });
+    let found =
+        write_resource_optional::<VideoState, _>(|state| match acacia_video::engine::video_surface(state, token) {
+            Some(surface) => {
+                f(surface);
+                true
+            }
+            None => false,
+        });
 
     match found {
         Some(Some(true)) => StatusCode::Ok,
@@ -122,7 +123,7 @@ pub extern "C" fn acacia_video_read_snapshot(
         }
 
         let read = write_resource_optional::<VideoState, _>(|state| {
-            let snapshot = state.snapshot(token)?;
+            let snapshot = acacia_video::engine::video_snapshot(state, token)?;
             let error = snapshot.last_error.as_ref();
             let message = error.map_or_else(String::new, |error| error.message().to_owned());
             let ffi = FfiVideoSnapshot {

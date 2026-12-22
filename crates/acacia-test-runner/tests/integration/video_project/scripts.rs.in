@@ -16,6 +16,7 @@ mod tests {
     };
     use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
     use acacia_test::{acacia_test, TestFailure, TestHost, TestPresentation};
+    use acacia_video::engine::{video_budget, video_sessions, video_snapshot, video_surface};
     use acacia_video::{VideoClip, VideoReadiness, VideoPlaybackState, VideoState, VideoSurfaceId};
     use std::time::{Duration, Instant};
 
@@ -59,10 +60,11 @@ mod tests {
                 .resolve_node(test.fixture.node("Video")?)
                 .ok_or_else(|| failure("canvas absent"))?;
             let token = VideoSurfaceId::authored(entity, "picture").token();
-            let snapshot = cx
-                .resource::<VideoState>()
-                .ok_or_else(|| failure("VideoState is not accessible to scripts"))?
-                .snapshot(token);
+            let snapshot = video_snapshot(
+                &cx.resource::<VideoState>()
+                    .ok_or_else(|| failure("VideoState is not accessible to scripts"))?,
+                token,
+            );
             if Instant::now() >= self.deadline.unwrap() {
                 return Err(failure(format!(
                     "video stage {} timed out: snapshot={snapshot:?}, recording={:?}, output={:?}",
@@ -109,9 +111,7 @@ mod tests {
                     )?;
                     test.observe("mixer_pcm_with_native_output", take.status.frames)?;
                     drop(audio);
-                    cx.resource_mut::<VideoState>()
-                        .unwrap()
-                        .surface(token)
+                    video_surface(&mut cx.resource_mut::<VideoState>().unwrap(), token)
                         .unwrap()
                         .pause();
                     self.stage = 2;
@@ -127,9 +127,7 @@ mod tests {
                     Expect::near(snapshot.position, self.position, 1e-9)?;
                     test.observe("pause", snapshot.position)?;
                     self.position = 0.75;
-                    cx.resource_mut::<VideoState>()
-                        .unwrap()
-                        .surface(token)
+                    video_surface(&mut cx.resource_mut::<VideoState>().unwrap(), token)
                         .unwrap()
                         .seek(self.position);
                     self.stage = 4;
@@ -138,8 +136,7 @@ mod tests {
                     && (snapshot.position - self.position).abs() < 0.001 =>
                 {
                     let video = cx.resource::<VideoState>().unwrap();
-                    let frame = video
-                        .sessions
+                    let frame = video_sessions(&video)
                         .get(&VideoSurfaceId::authored(entity, "picture"))
                         .and_then(|session| session.presented());
                     let Some(frame) = frame else {
@@ -158,7 +155,7 @@ mod tests {
                 }
                 9 => {
                     let mut video = cx.resource_mut::<VideoState>().unwrap();
-                    let mut surface = video.surface(token).unwrap();
+                    let mut surface = video_surface(&mut video, token).unwrap();
                     surface.set_looping(false);
                     surface.set_speed(1.25);
                     surface.play();
@@ -172,7 +169,7 @@ mod tests {
                         .map_err(failure)?
                         .asset_ref();
                     let mut video = cx.resource_mut::<VideoState>().unwrap();
-                    let mut surface = video.surface(token).unwrap();
+                    let mut surface = video_surface(&mut video, token).unwrap();
                     surface.set_source(mono);
                     surface.set_looping(true);
                     surface.play();
@@ -184,9 +181,7 @@ mod tests {
                 {
                     test.observe("replacement", snapshot.generation)?;
                     test.capture_frame("replacement", None)?;
-                    cx.resource_mut::<VideoState>()
-                        .unwrap()
-                        .surface(token)
+                    video_surface(&mut cx.resource_mut::<VideoState>().unwrap(), token)
                         .unwrap()
                         .stop();
                     self.stage = 7;
@@ -194,21 +189,19 @@ mod tests {
                 }
                 7 => {
                     Expect::equal(snapshot.state, VideoPlaybackState::Stopped)?;
-                    cx.resource_mut::<VideoState>()
-                        .unwrap()
-                        .surface(token)
+                    video_surface(&mut cx.resource_mut::<VideoState>().unwrap(), token)
                         .unwrap()
                         .clear_source();
                     self.stage = 8;
                 }
                 8 => {
                     let video = cx.resource::<VideoState>().unwrap();
-                    if !video.sessions.is_empty() || video.budget().live_decoders() != 0 {
+                    if !video_sessions(&video).is_empty() || video_budget(&video).live_decoders() != 0 {
                         return Ok(TestStep::WaitFrames(1));
                     }
                     test.observe(
                         "decoder_cleanup",
-                        (video.sessions.len(), video.budget().live_decoders()),
+                        (video_sessions(&video).len(), video_budget(&video).live_decoders()),
                     )?;
                     drop(video);
                     self.cleanup_capture = Some(

@@ -170,10 +170,10 @@ fn positional_surface_marks_stability_flag_zero() {
 fn flush_video_events_populates_both_ecs_events_and_engine_queue() {
     let mut world = World::new();
     world.insert_resource(EngineEventQueue::new());
-    let mut state = VideoState::new();
+    let mut state = VideoState::default();
     let entity = Entity::new(9, 1);
     let id = VideoSurfaceId::authored(entity, "intro");
-    state.raise(&id, VideoEventKind::Ready);
+    acacia_video::engine::video_raise(&mut state, &id, VideoEventKind::Ready);
     world.insert_resource(state);
     flush_video_events(&mut world);
     world.swap_events();

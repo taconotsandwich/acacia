@@ -10,8 +10,9 @@ Package: `acacia-video`. Zone: runtime.
 
 - Exports the element-to-surface lookup, the one-instant snapshot read,
   transport, audio routing and source overrides. Every command goes
-  through the typed `VideoSurface` control of `VideoState`; the crate
-  holds no playback state of its own.
+  through the typed `VideoSurface` control, reached with
+  `acacia_video::engine::video_surface`; the crate holds no playback
+  state of its own.
 - Video lifecycle events reach C# through the engine event queue, which
   `acacia-video` publishes to; this crate exports no event function.
 
