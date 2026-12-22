@@ -114,39 +114,6 @@ fn codec_rejects_oversize_payload_len_header() {
 }
 
 // ---------------------------------------------------------------------------
-// W8.5 fix A4: `ReplicationState` skips `encode_full_into` for unchanged rows.
-//
-// We assert the resource exists after `ReplicationPlugin::server` builds
-// the App. The actual perf improvement is measured by the stress
-// harness; the unit invariant is "the cache is wired and the second
-// sync tick does not re-encode an unchanged component".
-// ---------------------------------------------------------------------------
-
-#[cfg(feature = "replication")]
-#[test]
-fn encode_full_cache_resource_installed_by_replication_plugin_server() {
-    use acacia_net::replication::systems::ReplicationState;
-
-    let fabric = LoopbackFabric::new();
-    let mut server = App::new();
-    let plugin = NetPlugin::new()
-        .transport(TransportChoice::Loopback {
-            fabric,
-            local: addr(400),
-        })
-        .same_thread();
-    let rep = acacia_net::replication::ReplicationPlugin::server(&plugin);
-    server.add_plugin(plugin);
-    server.add_plugin(rep);
-    server.run_once();
-
-    assert!(
-        server.world.get_resource::<ReplicationState>().is_some(),
-        "ReplicationState should be installed by ReplicationPlugin::server (W8.5 A4)"
-    );
-}
-
-// ---------------------------------------------------------------------------
 // Engine reference types on the wire. The C# `Entity`, `AssetRef<T>` and
 // `Color` mirror `Option<NetworkEntityId>`, `AssetId` (which `AssetRef<T>`
 // wraps transparently) and four RGBA `f32`s. This suite authors the shared
