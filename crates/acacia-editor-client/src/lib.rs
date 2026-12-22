@@ -18,7 +18,8 @@ use std::path::{Path, PathBuf};
 mod error;
 mod target;
 pub use error::EditorClientError;
-pub use target::{resolve_target, Target};
+pub use target::resolve_target;
+use target::Target;
 
 use acacia_editor_protocol::{
     decode_response, encode_request, routes::RouteKind, EditorHostRequest, EditorHostResponse,
@@ -46,9 +47,11 @@ impl EditorClient {
         }
     }
 
-    pub fn targeted(socket_path: PathBuf, target: Target) -> Self {
+    /// A client that stays with the one session it finds behind `socket_path`,
+    /// and that session must have `project` open when one is given.
+    pub fn targeted(socket_path: PathBuf, project: Option<PathBuf>) -> Self {
         Self {
-            target: Some(target),
+            target: Some(Target { project }),
             ..Self::new(socket_path)
         }
     }
@@ -191,7 +194,6 @@ impl EditorClient {
                         .get()
                         .ok_or(EditorClientError::UnverifiedTargetedSession)?
                         .clone(),
-                    mode: target.mode.as_str().into(),
                     project: target
                         .project
                         .as_ref()

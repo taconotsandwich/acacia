@@ -71,7 +71,6 @@ fn start_session(project: &Path) -> Session<'_> {
     assert_eq!(started["mode"], "headless");
     Session {
         project,
-        id: started["session"].as_str().unwrap().into(),
         socket: started["socket"].as_str().unwrap().into(),
     }
 }
@@ -80,8 +79,6 @@ fn headless_run(session: &Session<'_>, operation: &str, args: Option<Value>) -> 
     let mut command = vec![
         "editor".to_owned(),
         "headless".to_owned(),
-        "--session".to_owned(),
-        session.id.clone(),
         "run".to_owned(),
         operation.to_owned(),
     ];
@@ -180,8 +177,6 @@ fn assert_initial_state(session: &Session<'_>, project: &Path) {
         &[
             "editor",
             "headless",
-            "--session",
-            &session.id,
             "run",
             GET_TRANSFORM_3D_API,
             "--args",
@@ -733,16 +728,7 @@ fn malformed_run_rename_leaves_every_editor_projection_unchanged() {
     let malformed_args = json!({ "node": CAMERA_ID }).to_string();
     let output = run(
         project,
-        &[
-            "editor",
-            "headless",
-            "--session",
-            &session.id,
-            "run",
-            RENAME_API,
-            "--args",
-            &malformed_args,
-        ],
+        &["editor", "headless", "run", RENAME_API, "--args", &malformed_args],
     );
     assert!(!output.status.success(), "malformed rename unexpectedly succeeded");
     let response: Value = serde_json::from_slice(&output.stdout).expect("parse run error response");

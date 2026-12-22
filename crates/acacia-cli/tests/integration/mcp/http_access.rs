@@ -11,7 +11,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
-use crate::support::{DEADLINE, EditorSocket, McpProcess, tool_value};
+use super::support::{DEADLINE, EditorSocket, McpProcess, tool_value};
 
 /// Read what an HTTP process announces on stderr: the address it serves and,
 /// when it wrote one, the file holding its bearer token.
@@ -253,9 +253,7 @@ async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
         .unwrap();
         let reply = timeout(
             DEADLINE,
-            client.call_tool(
-                CallToolRequestParams::new("editor.run").with_arguments(arguments.as_object().unwrap().clone()),
-            ),
+            client.call_tool(CallToolRequestParams::new("run").with_arguments(arguments.as_object().unwrap().clone())),
         )
         .await
         .unwrap()

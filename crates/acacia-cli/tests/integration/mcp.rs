@@ -1,6 +1,10 @@
-mod http_access;
-mod support;
+//! `acacia mcp` as a client sees it: one process per server, over stdio and
+//! HTTP, in front of a stand-in for an editor's control socket.
 
+mod http_access;
+pub mod support;
+
+use acacia_editor_protocol::editor_lock::{EditorEndpoint, EditorPresence, HostMode, record_path};
 use acacia_editor_protocol::routes::api;
 use rmcp::model::{CallToolRequestParams, ClientConfig, ProtocolVersion};
 use rmcp::transport::StreamableHttpClientTransport;
@@ -21,7 +25,7 @@ async fn a_new_mcp_connection_observes_retained_job_results_images_and_failures(
     let submitted = client
         .request(
             "tools/call",
-            json!({"name":"editor.run","arguments":{"operation":"fixture.async"}}),
+            json!({"name":"run","arguments":{"operation":"fixture.async"}}),
         )
         .await;
     assert_eq!(tool_value(&submitted["result"])["status"], "queued");
@@ -31,7 +35,7 @@ async fn a_new_mcp_connection_observes_retained_job_results_images_and_failures(
     let completed = client
         .request(
             "tools/call",
-            json!({"name":"editor.observe","arguments":{"jobId":id,"waitMs":1000}}),
+            json!({"name":"observe","arguments":{"jobId":id,"waitMs":1000}}),
         )
         .await;
     assert_eq!(tool_value(&completed["result"])["job"]["status"], "succeeded");
@@ -39,7 +43,7 @@ async fn a_new_mcp_connection_observes_retained_job_results_images_and_failures(
     let failed = client
         .request(
             "tools/call",
-            json!({"name":"editor.observe","arguments":{"jobId":"fixture:failed"}}),
+            json!({"name":"observe","arguments":{"jobId":"fixture:failed"}}),
         )
         .await;
     assert_eq!(failed["result"]["isError"], true);
@@ -47,6 +51,49 @@ async fn a_new_mcp_connection_observes_retained_job_results_images_and_failures(
         serde_json::from_str(failed["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(failure["job"]["result"]["error"]["code"], "fixture");
     client.shutdown().await;
+}
+
+/// The lock says whether an editor is open: the record a killed one leaves
+/// behind names a socket nobody should be sent to.
+#[tokio::test]
+async fn the_open_editor_is_reached_from_its_project_alone() {
+    for mode in [HostMode::Live, HostMode::Headless] {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path();
+        let start = || {
+            let mut command = McpProcess::command();
+            command.arg("--project").arg(project);
+            McpProcess {
+                child: command.spawn().unwrap(),
+            }
+        };
+        let socket = project.join("editor.sock");
+        let _editor = EditorSocket::start_on_project(&socket, project);
+        let presence = EditorPresence::open(project, mode).unwrap();
+        presence
+            .answer_on(Some(EditorEndpoint {
+                session: "open".into(),
+                socket,
+            }))
+            .unwrap();
+        let mut client = StdioClient::over(start()).await;
+        let listed = client
+            .request("tools/call", json!({"name": "list", "arguments": {}}))
+            .await;
+        assert_eq!(tool_value(&listed["result"])["request"]["api"], api::AGENTIC_LIST);
+        client.shutdown().await;
+
+        let record = std::fs::read(record_path(project)).unwrap();
+        drop(presence);
+        std::fs::write(record_path(project), record).unwrap();
+        let refused = timeout(DEADLINE, start().child.wait_with_output())
+            .await
+            .expect("MCP process waits for an editor that is gone")
+            .unwrap();
+        assert!(!refused.status.success());
+        let stderr = String::from_utf8(refused.stderr).unwrap();
+        assert!(stderr.contains("No editor has project"), "{stderr}");
+    }
 }
 
 #[tokio::test]
@@ -59,7 +106,7 @@ async fn a_job_that_did_not_succeed_is_an_error_however_it_ended() {
         let ended = client
             .request(
                 "tools/call",
-                json!({"name":"editor.observe","arguments":{"jobId":format!("fixture:{status}")}}),
+                json!({"name":"observe","arguments":{"jobId":format!("fixture:{status}")}}),
             )
             .await;
         assert_eq!(ended["result"]["isError"], true, "{status}");
@@ -73,13 +120,15 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
     let path = dir.path().join("editor.sock");
     let editor = EditorSocket::start(&path);
     let mut client = StdioClient::connect(&path).await;
-    client.request("tools/list", json!({})).await;
+    let tools = client.request("tools/list", json!({})).await["result"]["tools"].take();
+    let names: Vec<_> = tools.as_array().unwrap().iter().map(|tool| &tool["name"]).collect();
+    assert_eq!(names, ["list", "run", "observe"]);
     let arguments = json!({ "node": "node-42" });
     let reply = client
         .request(
             "tools/call",
             json!({
-                "name": "editor.run",
+                "name": "run",
                 "arguments": { "operation": api::WORLD_SELECTION_SET, "args": arguments }
             }),
         )
@@ -90,7 +139,6 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
         value["request"]["arguments"],
         json!({"operation":api::WORLD_SELECTION_SET,"args":arguments})
     );
-    assert_eq!(value["request"]["target"]["mode"], "live");
     assert!(
         value["request"]["target"]["session"]
             .as_str()
@@ -100,7 +148,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
         .request(
             "tools/call",
             json!({
-                "name": "editor.run", "arguments": {"operation":api::VIEWPORT_RENDER_FRAME,"args":{ "width": 1, "height": 1 }}
+                "name": "run", "arguments": {"operation":api::VIEWPORT_RENDER_FRAME,"args":{ "width": 1, "height": 1 }}
             }),
         )
         .await;
@@ -113,7 +161,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
     drop(editor);
     std::fs::remove_file(&path).unwrap();
     let restarted = EditorSocket::start(&path);
-    let reply = client.request("tools/call", json!({ "name": "editor.list" })).await;
+    let reply = client.request("tools/call", json!({ "name": "list" })).await;
     assert_eq!(reply["result"]["isError"], true);
     assert!(
         reply["result"]["content"][0]["text"]
@@ -129,7 +177,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
 async fn stdio_process_reports_missing_editor_as_a_tool_error() {
     let dir = tempfile::tempdir().unwrap();
     let mut client = StdioClient::connect(&dir.path().join("missing.sock")).await;
-    let reply = client.request("tools/call", json!({ "name": "editor.list" })).await;
+    let reply = client.request("tools/call", json!({ "name": "list" })).await;
     assert!(reply.get("error").is_none(), "{reply}");
     assert_eq!(reply["result"]["isError"], true);
     assert!(
@@ -150,7 +198,7 @@ async fn stdio_process_exits_and_closes_a_stalled_editor_connection_on_eof() {
     client
         .send(json!({
             "jsonrpc": "2.0", "id": 100, "method": "tools/call",
-            "params": { "name": "editor.run", "arguments": {"operation": "fixture.edit", "args": { "node": "n1" }} }
+            "params": { "name": "run", "arguments": {"operation": "fixture.edit", "args": { "node": "n1" }} }
         }))
         .await;
     let (connection, _) = timeout(DEADLINE, listener.accept()).await.unwrap().unwrap();
@@ -216,7 +264,7 @@ async fn assert_http_clients_share_the_editor(version: ProtocolVersion, lifecycl
     assert_eq!(first.peer_info().unwrap().protocol_version, version);
     assert_eq!(second.peer_info().unwrap().protocol_version, version);
     let request = |marker| {
-        CallToolRequestParams::new("editor.run").with_arguments(
+        CallToolRequestParams::new("run").with_arguments(
             json!({ "operation": api::HEADLESS_SNAPSHOT, "args": { "marker": marker } })
                 .as_object()
                 .unwrap()
@@ -320,7 +368,7 @@ async fn process_rejects_unknown_options_without_starting_a_transport() {
         .read_to_string(&mut stderr)
         .await
         .unwrap();
-    assert!(stderr.contains("unknown argument '--unknown'"), "{stderr}");
+    assert!(stderr.contains("unexpected argument '--unknown'"), "{stderr}");
 }
 
 #[tokio::test]
@@ -331,7 +379,7 @@ async fn trace_out_records_mcp_call_tool_events() {
     let _editor = EditorSocket::start(&path);
     let mut client = StdioClient::connect_with_options(&path, &["--trace-out", trace_path.to_str().unwrap()]).await;
     let listed = client
-        .request("tools/call", json!({"name": "editor.list", "arguments": {}}))
+        .request("tools/call", json!({"name": "list", "arguments": {}}))
         .await;
     assert_eq!(listed["result"]["isError"], false);
     client.shutdown().await;
@@ -341,7 +389,7 @@ async fn trace_out_records_mcp_call_tool_events() {
     assert!(
         events
             .iter()
-            .any(|event| event["name"] == "mcp_call_tool" && event["args"]["tool"] == "editor.list"),
+            .any(|event| event["name"] == "mcp_call_tool" && event["args"]["tool"] == "list"),
         "{events:?}"
     );
 }
@@ -352,8 +400,8 @@ async fn rust_log_writes_to_stderr_without_corrupting_mcp_stdio() {
     let path = dir.path().join("editor.sock");
     let _editor = EditorSocket::start(&path);
 
-    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_acacia-editor-mcp"))
-        .args(["--host", "live", "--socket"])
+    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_acacia"))
+        .args(["mcp", "--socket"])
         .arg(&path)
         .env("RUST_LOG", "info")
         .stdin(std::process::Stdio::piped())

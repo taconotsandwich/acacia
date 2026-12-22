@@ -23,23 +23,24 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | crate root | `EditorClient`: connect, `request`, `invoke`, `wait_for_job`, `fork`, the peer check, `EditorClientError` |
-| `target` | `Target`, `resolve_target` |
+| `target` | `resolve_target`, and the project check of a targeted client |
 
 ## Key types
 
 - `EditorClient`: one connection to one socket. `fork` opens a second
   connection for concurrent observation that shares the pinned session
   identity, so in-flight replies are never shared.
-- `Target`: the mode, project and session a caller expects. It is
-  checked against the host's `agentic.session` answer
-  (`SessionRegistration`) before each targeted `invoke`.
+  A targeted client stays with one session, and checks the project it was
+  given against the host's `agentic.session` answer
+  (`SessionRegistration`) before each `invoke`.
 
 ## Flow
 
 `resolve_target` uses the given socket, or asks `find_editor`
-(`acacia-editor-protocol`) for the editor that holds the project's lock
-and uses the endpoint its record names when the mode and session match.
-It sends nothing. A targeted `invoke`
+(`acacia-editor-protocol`) for the editor that holds the project's lock,
+windowed or headless, and uses the endpoint its record names. A free lock
+is `NoOpenEditor`, whatever the record says, and a record without an
+endpoint is `EditorNotAnswering`. It sends nothing. A targeted `invoke`
 first asks `agentic.session`, pins the first session identity it sees and
 fails if a later answer names a different one. `observe` with a
 `waitMs` becomes a loop of short observations until the job page is
@@ -72,8 +73,8 @@ terminal, events or a gap arrive, or the deadline passes;
   reconnect-once, no replay of unacknowledged or malformed mutation
   replies, waits by job id, the other-user refusal and session pinning
   across forks.
-- `src/tests/target.rs` resolves targets against editor locks the test
-  holds.
+- `src/tests/target.rs` finds editors by the locks the test holds, and
+  checks the project they report.
 - Step: `breadth.acacia-editor-client`.
 
 ## Entry points

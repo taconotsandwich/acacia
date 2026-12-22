@@ -5,15 +5,10 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
-[[bin]]
-name = "acacia-editor-mcp"
-path = "src/main.rs"
-
 [dependencies]
 acacia-editor-client = { path = "../acacia-editor-client" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-paths = { path = "../acacia-paths" }
-acacia-process-supervisor = { path = "../acacia-process-supervisor", features = ["trace"] }
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }
 hyper = { workspace = true, features = ["http1", "server"] }
 hyper-util = { workspace = true, features = ["service", "tokio"] }
@@ -26,14 +21,9 @@ tower = { version = "=0.5.3", default-features = false, features = ["util"] }
 tracing = { workspace = true }
 
 [dev-dependencies]
-acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
-acacia-api-manifest = { path = "../acacia-api-manifest" }
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
-acacia-editor-test-support = { path = "../acacia-editor-test-support" }
-rcgen = { workspace = true }
-rmcp = { workspace = true, features = ["client", "transport-streamable-http-client-reqwest"] }
+rmcp = { workspace = true, features = ["client"] }
 tempfile = { workspace = true }
-tokio = { workspace = true, features = ["process", "rt-multi-thread", "test-util"] }
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

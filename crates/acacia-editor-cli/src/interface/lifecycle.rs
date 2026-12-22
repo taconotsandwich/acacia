@@ -1,9 +1,9 @@
 use crate::error::EditorCliError as Error;
-use acacia_editor_client::{EditorClient, Target};
+use acacia_editor_client::EditorClient;
 use acacia_editor_protocol::{
     EditorHostResponse,
     agentic::SessionRegistration,
-    editor_lock::{EditorLockError, EditorRecord, HostMode, OpenEditor, editor_dir, ensure_closed, find_editor},
+    editor_lock::{EditorLockError, EditorRecord, HostMode, editor_dir, ensure_closed, find_editor},
 };
 use std::{
     os::unix::process::CommandExt,
@@ -38,8 +38,33 @@ pub(super) async fn start_session(
     super::output(spawn_session(&project, socket.unwrap_or_else(ephemeral_socket), idle_timeout).await?)
 }
 
-/// The socket of the session detached work belongs to: the one already serving
-/// `project`, or one started now, which stops itself when it runs out of work.
+/// The socket of the editor that has `project` open, windowed or headless, or
+/// `None` when no editor has. A headless one that is starting or stopping is
+/// waited for; a windowed one without a socket may never get one, so it is an
+/// error that names it.
+pub(super) async fn socket_of_open_editor(project: &Path) -> Result<Option<PathBuf>, Error> {
+    loop {
+        let Some(editor) = find_editor(project)? else {
+            return Ok(None);
+        };
+        match &editor.record {
+            Some(EditorRecord {
+                endpoint: Some(endpoint),
+                ..
+            }) => return Ok(Some(endpoint.socket.clone())),
+            Some(EditorRecord {
+                mode: HostMode::Live, ..
+            }) => {
+                let project = project.to_path_buf();
+                return Err(EditorLockError::AlreadyOpen { project, editor }.into());
+            }
+            _ => tokio::time::sleep(LOOK_INTERVAL).await,
+        }
+    }
+}
+
+/// The socket of the editor detached work goes to: the one that has `project`
+/// open, or a session started now, which stops itself when it runs out of work.
 ///
 /// Detached runs started together share one session: the project's editor lock
 /// lets one of the hosts they start through, and the others find that one.
@@ -47,39 +72,21 @@ pub(super) async fn session_for_detached_run(project: &Path, idle_timeout: Optio
     let project = project.canonicalize()?;
     let idle_timeout = idle_timeout.unwrap_or(DETACHED_IDLE_TIMEOUT);
     loop {
-        match find_editor(&project)? {
-            Some(OpenEditor {
-                record:
-                    Some(EditorRecord {
-                        mode: HostMode::Headless,
-                        endpoint: Some(endpoint),
-                        ..
-                    }),
-            }) => return Ok(endpoint.socket),
-            Some(
-                editor @ OpenEditor {
-                    record: Some(EditorRecord {
-                        mode: HostMode::Live, ..
-                    }),
-                },
-            ) => return Err(EditorLockError::AlreadyOpen { project, editor }.into()),
-            Some(_) => tokio::time::sleep(LOOK_INTERVAL).await,
-            None => {
-                let socket = ephemeral_socket();
-                let started = match spawn_session(&project, socket.clone(), Some(idle_timeout)).await {
-                    Err(Error::HostExitedDuringStartup { .. }) if find_editor(&project)?.is_some() => continue,
-                    started => started?,
-                };
-                let started: SessionRegistration =
-                    serde_json::to_value(&started.value).and_then(serde_json::from_value)?;
-                eprintln!(
-                    "Started headless session {}; it stops after {} seconds with nothing to do",
-                    started.session,
-                    idle_timeout.as_secs()
-                );
-                return Ok(socket);
-            }
+        if let Some(socket) = socket_of_open_editor(&project).await? {
+            return Ok(socket);
         }
+        let socket = ephemeral_socket();
+        let started = match spawn_session(&project, socket.clone(), Some(idle_timeout)).await {
+            Err(Error::HostExitedDuringStartup { .. }) if find_editor(&project)?.is_some() => continue,
+            started => started?,
+        };
+        let started: SessionRegistration = serde_json::to_value(&started.value).and_then(serde_json::from_value)?;
+        eprintln!(
+            "Started headless session {}; it stops after {} seconds with nothing to do",
+            started.session,
+            idle_timeout.as_secs()
+        );
+        return Ok(socket);
     }
 }
 
@@ -167,14 +174,7 @@ async fn spawn_session(
         elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
         "editor-host process spawned"
     );
-    let mut client = EditorClient::targeted(
-        socket.clone(),
-        Target {
-            mode: HostMode::Headless,
-            project: Some(project.to_owned()),
-            session: None,
-        },
-    );
+    let mut client = EditorClient::targeted(socket.clone(), Some(project.to_owned()));
     loop {
         if let Some(status) = child.try_wait()? {
             return Err(Error::HostExitedDuringStartup {

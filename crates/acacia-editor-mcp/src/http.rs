@@ -9,20 +9,21 @@
 //!
 //! Whoever reaches this endpoint controls the editor, so a listener bound
 //! anywhere but loopback requires `Authorization: Bearer <token>` on every
-//! request: the token supplied in `ACACIA_EDITOR_MCP_HTTP_TOKEN`, or a fresh one
-//! written to a file only this user can read. A loopback listener requires a
-//! token only when one was supplied.
+//! request: the token supplied in [`HttpOptions::token`], or a fresh one written
+//! to a file only this user can read. A loopback listener requires a token only
+//! when one was supplied.
 //!
-//! `ACACIA_EDITOR_MCP_HTTP_READ_TOKEN` supplies a second token, whose holder can
-//! list, observe and run queries and nothing else. Its requests reach a server of
+//! [`HttpOptions::read_only_token`] is a second token, whose holder can list,
+//! observe and run queries and nothing else. Its requests reach a server of
 //! their own, so no session opened with one can be carried on with the other.
 //!
 //! A certificate and key put the listener behind TLS. Tokens cross plain HTTP in
-//! the clear, so `main` refuses that off loopback unless told otherwise.
+//! the clear, so that is refused off loopback unless
+//! [`HttpOptions::allow_plain`] asks for it.
 
 use std::fmt;
 use std::io::{Read, Write};
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -46,6 +47,11 @@ use tower::ServiceExt;
 use crate::server::EditorMcpServer;
 use acacia_editor_client::EditorClient;
 
+/// Where the transport binds when no address is asked for: loopback, port 8422.
+/// It hands whoever reaches it full control of a live editor, so it stays on the
+/// loopback interface until an address is asked for explicitly.
+pub const DEFAULT_HTTP_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8422);
+
 /// The path the MCP endpoint is mounted at, so a client's URL is
 /// `http://<address>/mcp`.
 pub const MCP_PATH: &str = "/mcp";
@@ -56,6 +62,30 @@ const TLS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long to wait after a failed accept, which usually means this process is
 /// out of descriptors and would fail again at once.
 const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
+
+/// Where the transport listens and whom it lets in.
+pub struct HttpOptions {
+    /// Bound as given, off loopback included: reaching the editor from another
+    /// machine is what this transport is for. Port 0 takes a free port.
+    pub address: SocketAddr,
+    /// Puts the listener behind TLS.
+    pub tls: Option<TlsFiles>,
+    /// Serves off loopback without TLS all the same.
+    pub allow_plain: bool,
+    /// The bearer token that grants full control. An empty one counts as none.
+    pub token: Option<String>,
+    /// The bearer token that grants reading only. An empty one counts as none.
+    pub read_only_token: Option<String>,
+}
+
+impl HttpOptions {
+    pub(crate) fn refuse_plain_off_loopback(&self) -> Result<(), HttpTransportError> {
+        if self.address.ip().is_loopback() || self.tls.is_some() || self.allow_plain {
+            return Ok(());
+        }
+        Err(HttpTransportError::PlainOffLoopback { address: self.address })
+    }
+}
 
 /// The PEM files of a listener's certificate chain and private key.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,6 +117,10 @@ pub struct Access {
 /// Failure configuring, binding, or serving the MCP streamable HTTP transport.
 #[derive(Debug)]
 pub enum HttpTransportError {
+    PlainOffLoopback {
+        address: SocketAddr,
+    },
+    RuntimeDir(std::io::Error),
     IdenticalTokens,
     RandomToken(std::io::Error),
     WriteTokenFile {
@@ -114,6 +148,12 @@ pub enum HttpTransportError {
 impl fmt::Display for HttpTransportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::PlainOffLoopback { address } => write!(
+                f,
+                "serving {address} without TLS sends its bearer token in the clear; \
+                 pass --tls-cert and --tls-key, or --allow-plain-http"
+            ),
+            Self::RuntimeDir(source) => write!(f, "cannot prepare the runtime directory: {source}"),
             Self::IdenticalTokens => write!(f, "the full and read-only HTTP tokens must differ"),
             Self::RandomToken(source) => write!(f, "cannot read random bytes for the HTTP token: {source}"),
             Self::WriteTokenFile { path, source } => {
@@ -141,8 +181,9 @@ impl fmt::Display for HttpTransportError {
 impl std::error::Error for HttpTransportError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::IdenticalTokens => None,
-            Self::RandomToken(source)
+            Self::PlainOffLoopback { .. } | Self::IdenticalTokens => None,
+            Self::RuntimeDir(source)
+            | Self::RandomToken(source)
             | Self::WriteTokenFile { source, .. }
             | Self::Bind { source, .. }
             | Self::LocalAddr(source)
@@ -151,6 +192,18 @@ impl std::error::Error for HttpTransportError {
             Self::ConfigureTls(source) | Self::InvalidTlsCredentials(source) => Some(source),
         }
     }
+}
+
+/// Bind the transport, settle the bearer tokens its bound address needs, and
+/// serve until the listener fails. Binding first means a port of 0 names the
+/// token file after the port it actually got.
+pub async fn serve(options: HttpOptions, client: EditorClient) -> Result<(), HttpTransportError> {
+    let listener = bind(options.address).await?;
+    let bound = listener.local_addr().map_err(HttpTransportError::LocalAddr)?;
+    let supplied = |token: Option<String>| token.filter(|token| !token.is_empty());
+    let dir = acacia_paths::runtime::ensure_runtime_dir().map_err(HttpTransportError::RuntimeDir)?;
+    let access = access_for(bound, supplied(options.token), supplied(options.read_only_token), &dir)?;
+    serve_on(listener, client, access, options.tls).await
 }
 
 /// The tokens a listener at `address` requires.

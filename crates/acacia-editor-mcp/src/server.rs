@@ -1,4 +1,4 @@
-//! The `rmcp` [`ServerHandler`] behind every transport of this binary. It
+//! The `rmcp` [`ServerHandler`] behind every transport of this server. It
 //! advertises the three tools of [`crate::tools`] and routes each call through
 //! [`tools::call_tool`], so the SDK owns the protocol (handshake, framing,
 //! version negotiation) while the tool semantics -- image payloads as image
@@ -20,7 +20,7 @@ use tracing::Instrument;
 use crate::tools;
 use acacia_editor_client::EditorClient;
 
-/// Longer than the 30 seconds `editor.observe` may wait, so a full wait finishes
+/// Longer than the 30 seconds `observe` may wait, so a full wait finishes
 /// rather than timing out.
 pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(35);
 
@@ -65,7 +65,7 @@ impl EditorMcpServer {
 impl ServerHandler for EditorMcpServer {
     fn get_info(&self) -> ServerConfig {
         let access = if self.read_only {
-            " This connection is read-only: editor.run accepts queries alone."
+            " This connection is read-only: the run tool accepts queries alone."
         } else {
             ""
         };
@@ -75,7 +75,7 @@ impl ServerHandler for EditorMcpServer {
                 "acacia-editor-mcp",
                 env!("CARGO_PKG_VERSION"),
             ))
-            .with_instructions(format!("Search editor.list, then request the chosen operation with schema=true before editor.run. This connection targets one explicit live or headless session. Live edits share unsaved editor state. Batches stop at the first error and keep earlier edits, unless atomic=true takes them all back. Pass expectRevision from session.status so that an edit based on an old read fails instead of landing on newer work. Carry editor.observe cursors forward, re-query state after a gap, and observe every returned jobId until terminal to obtain its result. Run session.status to learn whether the session is ready for work. Request cancellation through jobs.cancel; disconnects do not cancel work. An abandoned job ignored cancellation and may still be running; an interrupted job's session ended first, so its edits are partial. Never replay an edit with an uncertain outcome automatically.{access}"))
+            .with_instructions(format!("Search with the list tool, then ask it for the chosen operation with schema=true before calling the run tool. This connection stays with one editor session, windowed or headless. Edits share the unsaved state of the editor. Batches stop at the first error and keep earlier edits, unless atomic=true takes them all back. Pass expectRevision from session.status so that an edit based on an old read fails instead of landing on newer work. Carry the observe tool's cursors forward, re-query state after a gap, and observe every returned jobId until terminal to obtain its result. Run session.status to learn whether the session is ready for work. Request cancellation through jobs.cancel; disconnects do not cancel work. An abandoned job ignored cancellation and may still be running; an interrupted job's session ended first, so its edits are partial. Never replay an edit with an uncertain outcome automatically.{access}"))
     }
 
     async fn list_tools(
@@ -100,7 +100,7 @@ impl ServerHandler for EditorMcpServer {
         );
         async move {
             let mut arguments = Value::Object(request.arguments.unwrap_or_default());
-            if self.read_only && name == "editor.run" {
+            if self.read_only && name == "run" {
                 arguments["readOnly"] = json!(true);
             }
             let request = match tools::build_request(&name, &arguments) {

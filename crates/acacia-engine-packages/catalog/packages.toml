@@ -55,7 +55,7 @@ kind = "optional"
 domain = "editor"
 server_runtime_features = []
 requires = ["acacia-core", "acacia-ui", "acacia-script-rs"]
-crates = ["acacia-editor", "acacia-editor-ffi", "acacia-editor-play", "acacia-editor-manifest", "acacia-editor-runtime", "acacia-editor-shaders", "acacia-editor-app", "acacia-editor-ui", "acacia-editor-build", "acacia-editor-cdylib", "acacia-editor-cli", "acacia-editor-host", "acacia-editor-mcp", "acacia-launcher-app", "acacia-play-child", "acacia-test-host", "acacia-dev-inspect", "acacia-package-editor-fixture"]
+crates = ["acacia-editor", "acacia-editor-ffi", "acacia-editor-play", "acacia-editor-manifest", "acacia-editor-runtime", "acacia-editor-shaders", "acacia-editor-app", "acacia-editor-ui", "acacia-editor-build", "acacia-editor-cdylib", "acacia-editor-cli", "acacia-editor-host", "acacia-launcher-app", "acacia-play-child", "acacia-test-host", "acacia-dev-inspect", "acacia-package-editor-fixture"]
 editor_crates = ["acacia-editor-ui"]
 bundle_artifacts = ["managed-editor", "editor-app", "launcher"]
 runtime_features = []
@@ -66,15 +66,16 @@ editor_app_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-rs"]
 [[packages]]
 id = "acacia-agent"
 display_name = "Agent Tooling"
-description = "Selects agent tooling for a build: its Cargo feature in the editor app, the editor CLI and acacia-cli, and its C# define."
+description = "Selects agent tooling for a build: its Cargo feature in the editor app, the editor CLI and acacia-cli, the MCP server acacia mcp serves, and its C# define."
 kind = "optional"
 domain = "tooling"
 requires = ["acacia-core"]
-crates = []
+crates = ["acacia-editor-mcp"]
 runtime_features = []
 import_features = ["acacia-agent"]
 editor_features = ["editor-package-acacia-agent"]
 editor_app_features = ["editor-package-acacia-agent"]
+cli_feature_entries = ["dep:acacia-editor-mcp"]
 
 [[packages]]
 id = "acacia-input"

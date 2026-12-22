@@ -51,11 +51,11 @@ pub fn tool_list() -> Vec<Tool> {
 
 pub fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, ToolRequestError> {
     let api = match name {
-        "editor.list" => {
+        "list" => {
             serde_json::from_value::<ListArguments>(args.clone()).map_err(ToolRequestError::InvalidArguments)?;
             acacia_editor_protocol::routes::api::AGENTIC_LIST
         }
-        "editor.run" => {
+        "run" => {
             serde_json::from_value::<RunArguments>(args.clone())
                 .map_err(ToolRequestError::InvalidArguments)?
                 .calls()
@@ -65,7 +65,7 @@ pub fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, Tool
                 })?;
             acacia_editor_protocol::routes::api::AGENTIC_RUN
         }
-        "editor.observe" => {
+        "observe" => {
             serde_json::from_value::<ObserveArguments>(args.clone()).map_err(ToolRequestError::InvalidArguments)?;
             acacia_editor_protocol::routes::api::AGENTIC_OBSERVE
         }

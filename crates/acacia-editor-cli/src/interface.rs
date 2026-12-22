@@ -1,5 +1,5 @@
 use crate::error::EditorCliError as Error;
-use acacia_editor_client::{Target, resolve_target};
+use acacia_editor_client::resolve_target;
 use acacia_editor_protocol::{
     agentic::{
         DEFAULT_LIST_LIMIT, DEFAULT_OBSERVE_LIMIT, DEFAULT_RUN_MAX_BYTES, ListArguments, MAX_MESSAGE_BYTES,
@@ -20,9 +20,9 @@ mod lifecycle;
 
 #[derive(Subcommand)]
 pub enum EditorAction {
-    /// Control an existing windowed editor, including unsaved state.
+    /// Control the editor that has the project open, including unsaved state.
     Live(EditorOptions),
-    /// Author without a window, in a fresh or explicitly selected session.
+    /// Control that editor, or author without a window when there is none.
     Headless(EditorOptions),
 }
 
@@ -32,8 +32,6 @@ pub struct EditorOptions {
     project: Option<PathBuf>,
     #[arg(long, global = true)]
     socket: Option<PathBuf>,
-    #[arg(long, global = true)]
-    session: Option<String>,
     #[command(subcommand)]
     action: Operation,
 }
@@ -69,9 +67,9 @@ enum Operation {
         /// reports, so an edit based on an old read cannot land on newer work.
         #[arg(long)]
         expect_revision: Option<u64>,
-        /// Return the job ID immediately. In headless mode with no --session or
-        /// --socket, the work goes to the project's running session, or to a new
-        /// one that stops itself once it has nothing to do.
+        /// Return the job ID immediately. In headless mode, when no editor has
+        /// the project open, the work goes to a new session that stops itself
+        /// once it has nothing to do.
         #[arg(long)]
         detach: bool,
         /// Seconds a session started by this command keeps running with nothing
@@ -97,17 +95,19 @@ enum Operation {
 
 pub fn cmd_editor(action: EditorAction) -> Result<(), Error> {
     crate::initialize_editor_registry();
-    let (mode, options) = match action {
-        EditorAction::Live(options) => (HostMode::Live, options),
-        EditorAction::Headless(options) => (HostMode::Headless, options),
+    let (headless, options) = match action {
+        EditorAction::Live(options) => (false, options),
+        EditorAction::Headless(options) => (true, options),
     };
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?
-        .block_on(execute(mode, options))
+        .block_on(execute(headless, options))
 }
 
-async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error> {
+/// Carry out `options`, starting a session for them when no editor has the
+/// project open and the command is a `headless` one.
+async fn execute(headless: bool, mut options: EditorOptions) -> Result<(), Error> {
     if let Operation::Run {
         operation: Some(operation),
         args,
@@ -116,13 +116,8 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
     } = &options.action
         && operation == "session.start"
     {
-        if mode != HostMode::Headless {
+        if !headless {
             return Err(Error::InvalidUsage("session.start belongs to editor headless"));
-        }
-        if options.session.is_some() {
-            return Err(Error::InvalidUsage(
-                "Starting a new session cannot select an existing --session",
-            ));
         }
         if args
             .as_deref()
@@ -144,7 +139,6 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
     if options.project.is_none() && options.socket.is_none() {
         options.project = Some(std::env::current_dir()?);
     }
-    let explicit = options.socket.is_some() || options.session.is_some();
     if matches!(
         options.action,
         Operation::Run {
@@ -159,39 +153,32 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
     }
     let mut owned = None;
     let mut socket = options.socket;
-    if mode == HostMode::Headless && !explicit {
-        if matches!(&options.action, Operation::Run { operation: Some(name), .. } if name == "session.stop") {
-            return Err(Error::InvalidUsage(
-                "session.stop needs an explicit --session or --socket",
-            ));
-        }
+    let stops = matches!(&options.action, Operation::Run { operation: Some(name), .. } if name == "session.stop");
+    if headless
+        && !stops
+        && socket.is_none()
+        && let Some(project) = &options.project
+    {
         if let Operation::Run {
             detach: true,
             idle_timeout,
             ..
         } = &options.action
         {
-            let project = options
-                .project
-                .as_deref()
-                .ok_or(Error::InvalidUsage("Select a --project"))?;
             let idle_timeout = idle_timeout.map(Duration::from_secs);
             socket = Some(lifecycle::session_for_detached_run(project, idle_timeout).await?);
+        } else if let Some(open) = lifecycle::socket_of_open_editor(project).await? {
+            socket = Some(open);
         } else {
-            let project = options.project.clone();
-            let thread = tokio::task::spawn_blocking(move || crate::host::start(project.as_deref())).await??;
+            let project = project.clone();
+            let thread = tokio::task::spawn_blocking(move || crate::host::start(Some(&project))).await??;
             let path = lifecycle::ephemeral_socket();
             let control = thread.handle().start_control(path.clone())?;
             socket = Some(path);
             owned = Some((control, thread));
         }
     }
-    let target = Target {
-        mode,
-        project: options.project,
-        session: options.session,
-    };
-    let mut client = resolve_target(socket, target)?;
+    let mut client = resolve_target(socket, options.project)?;
     let result = match options.action {
         Operation::List {
             query,
@@ -224,11 +211,10 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
             idle_timeout: _,
         } => {
             let parsed_args = args.as_deref().map(read_json).transpose()?;
-            let stop = operation.as_deref() == Some("session.stop");
-            if stop && mode != HostMode::Headless {
+            if stops && !headless {
                 return Err(Error::InvalidUsage("session.stop belongs to editor headless"));
             }
-            if stop && parsed_args.as_ref().is_some_and(|value| *value != json!({})) {
+            if stops && parsed_args.as_ref().is_some_and(|value| *value != json!({})) {
                 return Err(Error::InvalidUsage("session.stop takes no operation arguments"));
             }
             let run_args = RunArguments {
@@ -247,22 +233,29 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
                 expect_revision,
                 read_only: false,
             };
-            let payload = if stop {
+            let payload = if stops {
                 json!({})
             } else {
                 serde_json::to_value(run_args)?
             };
-            let stopping: Option<SessionRegistration> = if stop {
+            let stopping: Option<SessionRegistration> = if stops {
                 let session = client
                     .invoke(acacia_editor_protocol::routes::api::AGENTIC_SESSION, json!({}))
                     .await?;
-                Some(serde_json::to_value(&session.value).and_then(serde_json::from_value)?)
+                let session: SessionRegistration =
+                    serde_json::to_value(&session.value).and_then(serde_json::from_value)?;
+                if session.mode != HostMode::Headless.as_str() {
+                    return Err(Error::InvalidUsage(
+                        "session.stop stops a headless session; close a windowed editor in its window",
+                    ));
+                }
+                Some(session)
             } else {
                 None
             };
             let response = client
                 .invoke(
-                    if stop {
+                    if stops {
                         acacia_editor_protocol::routes::api::AGENTIC_STOP
                     } else {
                         acacia_editor_protocol::routes::api::AGENTIC_RUN
@@ -281,7 +274,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
             }
             // jobs.cancel answers with the state of the job it stopped, which is
             // not this command's own to wait for.
-            if detach || stop || !response.is_success() || operation.as_deref() == Some("jobs.cancel") {
+            if detach || stops || !response.is_success() || operation.as_deref() == Some("jobs.cancel") {
                 output(response)
             } else {
                 let job: Job = serde_json::to_value(&response.value)

@@ -211,6 +211,9 @@ crates/acacia-cli/tests/fixtures/backend-conformance/assets/scripts/csharp/Backe
 crates/acacia-cli/tests/fixtures/backend-conformance/assets/scripts/csharp/ConformanceClientRole.cs	-	2
 crates/acacia-cli/tests/fixtures/backend-conformance/assets/scripts/csharp/ConformanceGameplayClient.cs	-	4
 crates/acacia-cli/tests/integration/editor_sessions.rs	-	1
+crates/acacia-cli/tests/integration/mcp.rs	-	1
+crates/acacia-cli/tests/integration/mcp/http_access.rs	-	1
+crates/acacia-cli/tests/integration/mcp/support.rs	-	2
 crates/acacia-cli/tests/integration/project_test_process.rs	-	2
 crates/acacia-cli/tests/integration/server_images/browser.rs	-	1
 crates/acacia-cli/tests/product_harness/http.rs	-	1
@@ -351,9 +354,6 @@ crates/acacia-editor-integration/tests/integration/runtime_capture.rs	-	1
 crates/acacia-editor-integration/tests/integration/tilemap_palette.rs	-	1
 crates/acacia-editor-integration/tests/integration/ui_ux_snapshots/ui_structure.rs	-	1
 crates/acacia-editor-mcp/src/server.rs	-	1
-crates/acacia-editor-mcp/tests/integration/http_access.rs	-	1
-crates/acacia-editor-mcp/tests/integration/main.rs	-	2
-crates/acacia-editor-mcp/tests/integration/support/mod.rs	-	2
 crates/acacia-editor-protocol/src/lib.rs	-	1
 crates/acacia-editor-protocol/src/routes/registry/application.rs	-	33
 crates/acacia-editor-protocol/src/routes/registry/assets.rs	-	53

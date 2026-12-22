@@ -96,8 +96,8 @@ abort the whole tree, reap the root and finish the readers.
 - `trace`: the `trace` module, installing stderr `fmt` logging with a
   per-layer `EnvFilter` (`RUST_LOG` or caller default), optional
   unfiltered `TraceWriterLayer` Chrome duration events, and an optional
-  caller layer. `acacia-cli`, `acacia-editor-mcp`, `acacia-play-child`
-  and `acacia-import` (`import-worker`) turn it on.
+  caller layer. `acacia-cli`, `acacia-play-child` and `acacia-import`
+  (`import-worker`) turn it on.
 
 ## Testing
 

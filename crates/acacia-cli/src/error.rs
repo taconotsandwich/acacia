@@ -17,6 +17,27 @@ pub enum CliError {
     #[error(transparent)]
     EditorCli(#[from] acacia_editor_cli::EditorCliError),
 
+    #[cfg(feature = "acacia-agent")]
+    #[error(transparent)]
+    Mcp(#[from] acacia_editor_mcp::McpServerError),
+
+    #[cfg(feature = "acacia-agent")]
+    #[error("select an editor with --project or --socket")]
+    McpTargetMissing,
+
+    #[cfg(feature = "acacia-agent")]
+    #[error("--tls-cert and --tls-key need --http")]
+    McpTlsWithoutHttp,
+
+    #[cfg(feature = "acacia-agent")]
+    #[error("{variable} is '{value}', not an <address>:<port> for the HTTP transport: {source}")]
+    McpHttpAddress {
+        variable: &'static str,
+        value: String,
+        #[source]
+        source: std::net::AddrParseError,
+    },
+
     #[cfg(feature = "import")]
     #[error(transparent)]
     ImportCli(Box<acacia_import_cli::ImportCliError>),

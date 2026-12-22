@@ -1,7 +1,7 @@
 # acacia-editor-cli
 
 The `acacia editor` and internal editor commands: agentic access to a
-live or headless editor over its control socket, session replay, and the
+windowed or headless editor over its control socket, session replay, and the
 headless host process those commands start.
 
 Package: `acacia-editor`. Zone: tooling.
@@ -25,7 +25,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Path | Responsibility |
 |---|---|
 | `src/interface.rs` | `EditorAction`, `cmd_editor`: option parsing, target resolution, batch and stream output |
-| `src/interface/lifecycle.rs` | Session start and reuse: `start_session`, `session_for_detached_run`, `spawn_session` (renaming the host's stderr log to `host-<pid>.log`), `wait_until_closed`, `ephemeral_socket` |
+| `src/interface/lifecycle.rs` | Session start and reuse: `start_session`, `socket_of_open_editor`, `session_for_detached_run`, `spawn_session` (renaming the host's stderr log to `host-<pid>.log`), `wait_until_closed`, `ephemeral_socket` |
 | `src/host.rs` | Headless host startup and `serve_headless` |
 | `src/editor.rs` | `InternalEditorAction`, `cmd_internal_editor`, `open_in_process`, `SessionDriver`, the component manifest for a project |
 | `src/package_editors.rs` | Generated `register` calls of the package editor crates |
@@ -34,8 +34,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Key types
 
-- `EditorAction`: `Live` or `Headless`, each with project, socket and
-  session selectors and one operation.
+- `EditorAction`: `Live` or `Headless`, each with project and socket
+  selectors and one operation. Both reach the editor that has the project
+  open, whichever kind it is; `Headless` starts one when there is none.
 - `SessionDriver`: a `SessionThread` holding the editor session, with the
   play backend (`PlayChild`) installed and the project opened.
 - `EditorCliError`: manifest, I/O, editor lock, play-session, replay,
@@ -43,13 +44,13 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Flow
 
-A headless `run` with no `--session` or `--socket` either starts a host
-in this process on an ephemeral socket, or, with `--detach`, reuses the
-headless editor that has the project open or re-runs the current
-executable as `internal editor-host` in a process group of its own.
-`spawn_session` waits until the project's editor record names the host it
-started and the socket it answers on, then the command proceeds through
-`resolve_target` and `EditorClient`.
+A `headless` command with no `--socket` goes to the editor that has the
+project open (`socket_of_open_editor`). When there is none it starts a
+host in this process on an ephemeral socket, or, with `run --detach`,
+re-runs the current executable as `internal editor-host` in a process
+group of its own. `spawn_session` waits until the project's editor record
+names the host it started and the socket it answers on, then the command
+proceeds through `resolve_target` and `EditorClient`.
 
 ## Invariants and decisions
 
@@ -63,9 +64,10 @@ started and the socket it answers on, then the command proceeds through
 3. Detached runs started together share one session: the lock lets one of
    the hosts they start through, and the others use that one. A session
    started for detached work stops after `DETACHED_IDLE_TIMEOUT` idle.
-4. `session.start` belongs to headless mode, and `session.stop` needs an
-   explicit session or socket. `session.stop` answers once the host has
-   let go of its project, so the next command can open it.
+4. `session.start` and `session.stop` belong to `headless`, and
+   `session.stop` stops a headless editor only: a windowed one belongs to
+   its user. It answers once the host has let go of its project, so the
+   next command can open it.
 5. The session thread owns the session; this process only holds a
    handle, and a stopped thread is an error, never a hang.
 
@@ -94,8 +96,9 @@ started and the socket it answers on, then the command proceeds through
 - `src/tests/route_registry/`: descriptor, generated `EditorRoutes.g.cs`
   parity, route-kind count and `route_schema` snapshot tests over the
   linked core and package routes.
-- `src/tests/interface/lifecycle.rs`: renaming the host's staging stderr
-  log to `host-<pid>.log` while the child holds the descriptor open.
+- `src/tests/interface/lifecycle.rs`: which open editors are used, waited
+  for or refused, and renaming the host's staging stderr log to
+  `host-<pid>.log` while the child holds the descriptor open.
 - Steps: `breadth.acacia-editor-cli`, `editor.cli-session`,
   `replay.cli-session-log`. `just check bindgen` runs the route table
   drift check.

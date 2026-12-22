@@ -267,8 +267,7 @@ fn native_window_coverage_preserves_libtest_targets_and_accounts_for_manual_harn
 
 #[test]
 fn named_step_coverage_requires_an_executing_cargo_test_step() {
-    // `acacia-editor-mcp` has only a binary target.
-    let inventory = one_target_packages(&["acacia-editor-mcp"], "bin", InventoryKind::Binary);
+    let inventory = one_target_packages(&["acacia-editor-mcp"], "lib", InventoryKind::Library);
     let named = BTreeSet::from(["acacia-editor-mcp".to_owned()]);
     let executed =
         |steps: &[CatalogStep]| named_step_packages(&cargo_tests(&inventory, steps).expect("cargo test steps"));

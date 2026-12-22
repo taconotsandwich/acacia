@@ -9,16 +9,16 @@ fn typed_requests_reject_ambiguous_batches_and_unknown_arguments() {
         json!({"operation":"x","args":[]}),
         json!({"operation":"x","surprise":true}),
     ] {
-        assert!(build_request("editor.run", &arguments).is_err(), "{arguments}");
+        assert!(build_request("run", &arguments).is_err(), "{arguments}");
     }
     let request = build_request(
-        "editor.run",
+        "run",
         &json!({"batch":[{"operation":"project.check","args":{"name":"oak"}}]}),
     )
     .unwrap();
     assert_eq!(request.api, "run");
-    assert!(build_request("editor.list", &json!({"schema":"yes"})).is_err());
-    assert!(build_request("editor.observe", &json!({"cursor":1})).is_err());
+    assert!(build_request("list", &json!({"schema":"yes"})).is_err());
+    assert!(build_request("observe", &json!({"cursor":1})).is_err());
 }
 
 #[test]
@@ -36,15 +36,15 @@ fn images_are_extracted_from_arbitrary_nested_tool_results() {
 #[test]
 fn atomic_batches_and_expected_revisions_are_advertised_and_accepted() {
     let tools = tool_list();
-    let run = tools.iter().find(|tool| tool.name == "editor.run").unwrap();
+    let run = tools.iter().find(|tool| tool.name == "run").unwrap();
     let properties = run.input_schema["properties"].as_object().unwrap();
     assert!(properties.contains_key("atomic"));
     assert!(properties.contains_key("expectRevision"));
     let request = build_request(
-        "editor.run",
+        "run",
         &json!({"batch":[{"operation":"project.check"}],"atomic":true,"expectRevision":3}),
     )
     .unwrap();
     assert_eq!(request.api, "run");
-    assert!(build_request("editor.run", &json!({"operation":"x","atomic":"yes"})).is_err());
+    assert!(build_request("run", &json!({"operation":"x","atomic":"yes"})).is_err());
 }
