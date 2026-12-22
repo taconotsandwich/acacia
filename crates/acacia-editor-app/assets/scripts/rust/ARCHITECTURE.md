@@ -115,7 +115,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia-editor-host`, `acacia-editor`, `acacia-editor-protocol`,
   `acacia-editor-theme`, `acacia-editor-shaders`, `acacia-script-rs`,
-  `acacia-ui-core`, `acacia-ui-mount`, `acacia-ui-style`, `acacia-ui-api`,
+  `acacia-ui-mount`, `acacia-ui-style`, `acacia-ui-api`,
   `acacia-ui-controls`, `acacia-window`, `acacia-app`, `acacia-curve`,
   `acacia-profiler`, `linkme`.
 - Dependents: `acacia-editor-app`, the package editor crates that add

@@ -166,18 +166,6 @@ name = "acacia-file-lock"
 version = "0.1.0"
 
 [[package]]
-name = "acacia-input-core"
-version = "0.1.0"
-dependencies = [
- "acacia-core",
- "acacia-ecs",
- "foldhash",
- "hashbrown",
- "serde",
- "xxhash-rust",
-]
-
-[[package]]
 name = "acacia-inspection"
 version = "0.1.0"
 dependencies = [
@@ -270,10 +258,8 @@ dependencies = [
  "acacia-app",
  "acacia-binary",
  "acacia-core",
- "acacia-curve",
  "acacia-dylib",
  "acacia-ecs",
- "acacia-input-core",
  "acacia-loader",
  "acacia-script-fields",
  "acacia-script-manifest",

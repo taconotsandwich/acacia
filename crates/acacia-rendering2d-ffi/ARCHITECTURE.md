@@ -56,7 +56,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-render2d` (`render`), `acacia-render`, `acacia-rendering-ffi`,
+- `acacia-render2d` (`render`), `acacia-render`,
   `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
   `acacia-loader`, `acacia-ecs`, `acacia-core`.
 - Dependent: `acacia-runtime`.

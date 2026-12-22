@@ -14,7 +14,6 @@ authoring = ["acacia-ui-core/authoring", "acacia-node/authoring"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-core = { path = "../acacia-core" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-core = { path = "../acacia-ui-core" }

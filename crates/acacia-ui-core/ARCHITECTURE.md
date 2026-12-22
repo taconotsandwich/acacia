@@ -77,7 +77,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `acacia-node` (`default-features = false`, `std`), `acacia-ui-style`,
   `acacia-ui-api`, `acacia-binary`, `acacia-loader`, `acacia-api-desc`,
-  `acacia-core`, `acacia-text`, `serde`, `thiserror`, `tracing`, `uuid`.
+  `acacia-core`, `serde`, `thiserror`, `tracing`, `uuid`.
 - Dependents: `acacia-ui`, `acacia-ui-compiler`, `acacia-ui-mount`,
   `acacia-ui-draw`, `acacia-ui-input`, `acacia-ui-import`, `acacia-ui-ffi`,
   `acacia-ui-editor`, `acacia-runtime`, `acacia-build`, `acacia-import`,

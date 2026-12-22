@@ -91,8 +91,7 @@ input.
 - `acacia-launcher`, `acacia-core`, `acacia-editor-protocol`
   (`unix_now_ms`), `acacia-engine-identity` (`EngineBuildIdentity`),
   `acacia-window` (input frames, menus, clipboard, text input claims),
-  `acacia-script-rs`, `acacia-ui-core`,
-  `acacia-ui-mount`, `acacia-ui-api`.
+  `acacia-script-rs`, `acacia-ui-mount`, `acacia-ui-api`.
 - Dependent: `acacia-launcher-app`, which loads it as the `launcher-ui`
   native plugin.
 

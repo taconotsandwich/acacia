@@ -51,7 +51,7 @@ package editors into `EditorRegistry` for consumers that include it via
 
 - Optional: `acacia-core`, `acacia-ecs`, `acacia-node` (`authoring`, no
   default features), `acacia-binary`, `acacia-asset`, `acacia-loader`,
-  `acacia-window`, `acacia-render2d`, `acacia-tilemap`, `acacia-ui-core`,
+  `acacia-window`, `acacia-render2d`, `acacia-tilemap`,
   `acacia-ui-mount`, `acacia-ui-compiler`.
 - Dependents: `acacia-editor`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-mcp`, `acacia-rendering-editor`, `acacia-ui-editor`,

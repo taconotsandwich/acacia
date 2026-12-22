@@ -8,7 +8,12 @@ publish = false
 # `animation3d-test-support` turns on acacia-animation3d's `runtime-render`
 # for world-view animation tests; no code names the crate.
 [package.metadata.cargo-machete]
-ignored = ["acacia-animation3d"]
+ignored = [
+    "acacia-animation3d",
+    # The editor macros expand to `::acacia_script_rs::__private` paths
+    # that cargo-machete cannot see.
+    "acacia-script-rs",
+]
 
 [features]
 runtime = ["dep:acacia-editor-runtime", "dep:acacia-editor-play", "dep:acacia-editor-shaders", "dep:acacia-shader", "dep:acacia-node"]

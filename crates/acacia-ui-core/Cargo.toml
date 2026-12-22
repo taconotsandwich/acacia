@@ -17,7 +17,6 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
-acacia-text = { path = "../acacia-text", default-features = false }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 serde = { workspace = true }
