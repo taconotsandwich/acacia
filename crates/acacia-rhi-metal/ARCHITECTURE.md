@@ -115,9 +115,9 @@ no lock held.
 ## Dependencies
 
 - `acacia-rhi` (the contract), `acacia-core` (shared enums such as
-  `CompareFunction`); `parking_lot`, `raw-window-handle`, `tracing`; on
-  macOS the `objc2` crates for Metal, Quartz Core, AppKit, IOSurface and
-  Foundation, and `dispatch2`.
+  `CompareFunction`); `parking_lot`, `raw-window-handle`, `thiserror`,
+  `tracing`; on macOS the `objc2` crates for Metal, Quartz Core, AppKit,
+  IOSurface and Foundation, and `dispatch2`.
 - Must not depend on another RHI backend: `validate_host_graph` in
   `acacia-build` rejects a runtime host graph with a second backend crate.
 - Dependents: `acacia-gpu` (macOS, `crates/acacia-gpu/src/selection.rs`)
