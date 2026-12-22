@@ -263,85 +263,54 @@ impl EditorUIDocuments {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EditorUIDocumentError {
+    #[error("No project is open")]
     NoProjectOpen,
-    OpenImportStore(Box<acacia_asset::AssetRegistryError>),
-    OpenProjectImports(Box<acacia_asset::AssetRegistryError>),
-    NotInRegistry {
-        path: String,
-    },
-    AssetNotInProject {
-        id: AssetId,
-    },
-    NotUIDocument {
-        path: String,
-        actual_type: String,
-    },
+    #[error("{0}")]
+    OpenImportStore(#[source] Box<acacia_asset::AssetRegistryError>),
+    #[error("cannot open the project's imports: {0}")]
+    OpenProjectImports(#[source] Box<acacia_asset::AssetRegistryError>),
+    #[error("Editor UI document '{path}' is not in the asset registry")]
+    NotInRegistry { path: String },
+    #[error("asset {id} is not in the project")]
+    AssetNotInProject { id: AssetId },
+    #[error("'{path}' is a {actual_type}, not a UI document")]
+    NotUIDocument { path: String, actual_type: String },
+    #[error("cannot read UI document '{path}': {source}")]
     ReadDocument {
         path: String,
+        #[source]
         source: Box<acacia_asset::AssetRegistryError>,
     },
-    NotImported {
-        path: String,
-    },
+    #[error("UI document '{path}' has not been imported")]
+    NotImported { path: String },
+    #[error("UI document '{path}' does not decode: {source}")]
     DecodeDocument {
         path: String,
+        #[source]
         source: acacia_ui_core::UINodeDocumentError,
     },
+    #[error("cannot read linked stylesheet '{id}': {source}")]
     ReadStylesheet {
         id: AssetId,
+        #[source]
         source: Box<acacia_asset::AssetRegistryError>,
     },
+    #[error("linked stylesheet '{id}' is not UTF-8: {source}")]
     StylesheetNotUtf8 {
         id: AssetId,
+        #[source]
         source: std::string::FromUtf8Error,
     },
-    PackageAsset(Box<acacia_editor_host::editor_services::ExtensionServiceError>),
+    #[error("{0}")]
+    PackageAsset(#[source] Box<acacia_editor_host::editor_services::ExtensionServiceError>),
+    #[error("UI document '{path}' does not decode: {source}")]
     DecodePackageDocument {
         path: String,
+        #[source]
         source: acacia_ui_core::UINodeDocumentError,
     },
-}
-
-impl std::fmt::Display for EditorUIDocumentError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NoProjectOpen => f.write_str("No project is open"),
-            Self::OpenImportStore(source) => write!(f, "{source}"),
-            Self::OpenProjectImports(source) => write!(f, "cannot open the project's imports: {source}"),
-            Self::NotInRegistry { path } => write!(f, "Editor UI document '{path}' is not in the asset registry"),
-            Self::AssetNotInProject { id } => write!(f, "asset {id} is not in the project"),
-            Self::NotUIDocument { path, actual_type } => write!(f, "'{path}' is a {actual_type}, not a UI document"),
-            Self::ReadDocument { path, source } => write!(f, "cannot read UI document '{path}': {source}"),
-            Self::NotImported { path } => write!(f, "UI document '{path}' has not been imported"),
-            Self::DecodeDocument { path, source } | Self::DecodePackageDocument { path, source } => {
-                write!(f, "UI document '{path}' does not decode: {source}")
-            }
-            Self::ReadStylesheet { id, source } => write!(f, "cannot read linked stylesheet '{id}': {source}"),
-            Self::StylesheetNotUtf8 { id, source } => write!(f, "linked stylesheet '{id}' is not UTF-8: {source}"),
-            Self::PackageAsset(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for EditorUIDocumentError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::OpenImportStore(source)
-            | Self::OpenProjectImports(source)
-            | Self::ReadDocument { source, .. }
-            | Self::ReadStylesheet { source, .. } => Some(source.as_ref()),
-            Self::PackageAsset(source) => Some(source.as_ref()),
-            Self::DecodeDocument { source, .. } | Self::DecodePackageDocument { source, .. } => Some(source),
-            Self::StylesheetNotUtf8 { source, .. } => Some(source),
-            Self::NoProjectOpen
-            | Self::NotInRegistry { .. }
-            | Self::AssetNotInProject { .. }
-            | Self::NotUIDocument { .. }
-            | Self::NotImported { .. } => None,
-        }
-    }
 }
 
 #[linkme::distributed_slice(acacia_editor_ui::managed_windows::WINDOW_FRONTENDS)]

@@ -33,31 +33,14 @@ pub enum TearoffEvent {
     Frame(FrameObservation),
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum TearoffWorkloadError {
+    #[error("tearoff preparation requires a fresh absolute directory")]
     InvalidDestination,
-    IO(std::io::Error),
-    Shutdown(Box<dyn std::error::Error + Send + Sync>),
-}
-
-impl std::fmt::Display for TearoffWorkloadError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidDestination => f.write_str("tearoff preparation requires a fresh absolute directory"),
-            Self::IO(source) => write!(f, "{source}"),
-            Self::Shutdown(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for TearoffWorkloadError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidDestination => None,
-            Self::IO(source) => Some(source),
-            Self::Shutdown(source) => Some(source.as_ref()),
-        }
-    }
+    #[error("{0}")]
+    IO(#[source] std::io::Error),
+    #[error("{0}")]
+    Shutdown(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 pub fn prepare_fixture(destination: &Path) -> Result<(), TearoffWorkloadError> {

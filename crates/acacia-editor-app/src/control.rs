@@ -7,29 +7,16 @@ use std::path::{Path, PathBuf};
 
 use crate::arguments::ControlSocket;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ControlInstallError {
-    RuntimeDir(std::io::Error),
-    StartEndpoint { path: PathBuf, source: std::io::Error },
-}
-
-impl std::fmt::Display for ControlInstallError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::RuntimeDir(source) => write!(f, "prepare the editor control endpoint: {source}"),
-            Self::StartEndpoint { path, source } => {
-                write!(f, "start editor control endpoint {}: {source}", path.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for ControlInstallError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::RuntimeDir(source) | Self::StartEndpoint { source, .. } => Some(source),
-        }
-    }
+    #[error("prepare the editor control endpoint: {0}")]
+    RuntimeDir(#[source] std::io::Error),
+    #[error("start editor control endpoint {}: {source}", .path.display())]
+    StartEndpoint {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
 }
 
 struct LiveControl(ControlGuard);

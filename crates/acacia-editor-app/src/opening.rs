@@ -16,28 +16,12 @@ pub struct Opening {
     pub presence: EditorPresence,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum OpeningError {
-    Arguments(EditorArgsError),
-    EditorLock(EditorLockError),
-}
-
-impl std::fmt::Display for OpeningError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Arguments(source) => write!(f, "{source}"),
-            Self::EditorLock(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for OpeningError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Arguments(source) => Some(source),
-            Self::EditorLock(source) => Some(source),
-        }
-    }
+    #[error("{0}")]
+    Arguments(#[source] EditorArgsError),
+    #[error("{0}")]
+    EditorLock(#[source] EditorLockError),
 }
 
 impl Opening {

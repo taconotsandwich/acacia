@@ -19,32 +19,21 @@ pub enum ControlSocket {
     At(PathBuf),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum EditorArgsError {
+    #[error("--serve requires Unix-domain sockets, which are unavailable on this platform")]
     ServeUnsupportedPlatform,
+    #[error("--serve may only be specified once")]
     DuplicateServe,
+    #[error("--serve=<path> needs a UTF-8 socket path")]
     ServePathNonUtf8,
+    #[error("--serve=<path> needs a socket path")]
     ServePathEmpty,
+    #[error("unknown editor argument: {0}")]
     UnknownArgument(String),
+    #[error("the editor accepts one project path")]
     MultipleProjectPaths,
 }
-
-impl std::fmt::Display for EditorArgsError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ServeUnsupportedPlatform => {
-                f.write_str("--serve requires Unix-domain sockets, which are unavailable on this platform")
-            }
-            Self::DuplicateServe => f.write_str("--serve may only be specified once"),
-            Self::ServePathNonUtf8 => f.write_str("--serve=<path> needs a UTF-8 socket path"),
-            Self::ServePathEmpty => f.write_str("--serve=<path> needs a socket path"),
-            Self::UnknownArgument(arg) => write!(f, "unknown editor argument: {arg}"),
-            Self::MultipleProjectPaths => f.write_str("the editor accepts one project path"),
-        }
-    }
-}
-
-impl std::error::Error for EditorArgsError {}
 
 impl EditorArguments {
     pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Self, EditorArgsError> {
