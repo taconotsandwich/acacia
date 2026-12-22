@@ -2,7 +2,7 @@ use std::any::Any;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use acacia_curve::{Curve, CurveBacking, CurveInterpolation, CurveKey};
+use acacia_curve::{Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, CurveKey};
 use glam::{Quat, Vec3};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -197,6 +197,8 @@ pub(crate) struct CurvePayload<T> {
     pub(crate) version: u16,
     pub(crate) keys: CurveKeys<T>,
     pub(crate) interpolation: CurveInterpolation,
+    pub(crate) pre_extrapolation: CurveExtrapolation,
+    pub(crate) post_extrapolation: CurveExtrapolation,
 }
 
 fn validate_timestamps(len: usize, time_at: impl Fn(usize) -> f32) -> Result<(), String> {
@@ -273,10 +275,13 @@ pub(crate) fn compress_curve<T: AclCurveValue>(
             key.value.error(decoded) <= budget && arc
         });
         if valid {
-            return Ok(acacia_curve::engine::curve_from_compressed(
+            let mut compressed = acacia_curve::engine::curve_from_compressed(
                 Arc::new(AclCurveBacking::new(packed)),
                 curve.interpolation,
-            ));
+            );
+            compressed.pre_extrapolation = curve.pre_extrapolation;
+            compressed.post_extrapolation = curve.post_extrapolation;
+            return Ok(compressed);
         }
     }
     Ok(curve.clone())
@@ -347,6 +352,8 @@ pub(crate) mod serde_curve {
             version: CURVE_FORMAT,
             keys,
             interpolation: curve.interpolation,
+            pre_extrapolation: curve.pre_extrapolation,
+            post_extrapolation: curve.post_extrapolation,
         }
         .serialize(serializer)
     }
@@ -358,19 +365,19 @@ pub(crate) mod serde_curve {
         if payload.magic != CURVE_MAGIC || payload.version != CURVE_FORMAT {
             return Err(serde::de::Error::custom("unsupported animation curve header"));
         }
-        match payload.keys {
+        let mut curve = match payload.keys {
             CurveKeys::Lossless(keys) => {
                 let converted: Vec<CurveKey<T>> = keys.into_iter().map(|k| CurveKey::new(k.time, k.value)).collect();
                 validate_lossless_keys(&converted).map_err(serde::de::Error::custom)?;
-                Ok(Curve::new(converted, payload.interpolation))
+                Curve::new(converted, payload.interpolation)
             }
             CurveKeys::Acl(acl) => {
                 acl.validate::<T>().map_err(serde::de::Error::custom)?;
-                Ok(acacia_curve::engine::curve_from_compressed(
-                    Arc::new(AclCurveBacking::new(acl)),
-                    payload.interpolation,
-                ))
+                acacia_curve::engine::curve_from_compressed(Arc::new(AclCurveBacking::new(acl)), payload.interpolation)
             }
-        }
+        };
+        curve.pre_extrapolation = payload.pre_extrapolation;
+        curve.post_extrapolation = payload.post_extrapolation;
+        Ok(curve)
     }
 }

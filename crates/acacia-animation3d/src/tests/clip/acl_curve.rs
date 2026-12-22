@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_binary::typed_payload;
-use acacia_curve::{Curve, CurveInterpolation, CurveKey};
+use acacia_curve::{Curve, CurveExtrapolation, CurveInterpolation, CurveKey};
 use glam::{Quat, Vec3};
 use proptest::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -112,6 +112,24 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
 }
 
 #[test]
+fn compressed_curves_keep_their_extrapolation() {
+    let mut source = Curve::new(
+        (0..128).map(|i| kf(i as f32 / 60.0, (i as f32 * 0.09).sin())).collect(),
+        CurveInterpolation::Linear,
+    );
+    source.pre_extrapolation = CurveExtrapolation::PingPong;
+    source.post_extrapolation = CurveExtrapolation::LoopWithOffset;
+    let packed = compress_curve(&source, 0.001).unwrap();
+    assert!(acacia_curve::engine::curve_is_compressed(&packed));
+    for curve in [packed.clone(), roundtrip(&packed), roundtrip(&source)] {
+        assert_eq!(curve.pre_extrapolation, CurveExtrapolation::PingPong);
+        assert_eq!(curve.post_extrapolation, CurveExtrapolation::LoopWithOffset);
+    }
+    let after = 127.0 / 60.0 + 0.5;
+    assert!((source.sample(after) - roundtrip(&packed).sample(after)).abs() <= 0.003);
+}
+
+#[test]
 fn strict_bounds_keep_lossless_values_and_invalid_sources_report_errors() {
     let source = Curve::new(
         (0..128).map(|i| kf(i as f32, (i as f32).sin() * 1e6)).collect(),
@@ -156,18 +174,24 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
             values: acacia_acl::Keyframes::encode(&[[0.0; 4], [1.0; 4]], 1, 0.0).unwrap(),
         }),
         interpolation: CurveInterpolation::Linear,
+        pre_extrapolation: CurveExtrapolation::Clamp,
+        post_extrapolation: CurveExtrapolation::Loop,
     };
     let make = || CurvePayload::<f32> {
         magic: valid.magic,
         version: valid.version,
         keys: valid.keys.clone(),
         interpolation: valid.interpolation,
+        pre_extrapolation: valid.pre_extrapolation,
+        post_extrapolation: valid.post_extrapolation,
     };
     let encode = |payload: &CurvePayload<f32>| typed_payload::encode("curve", payload).unwrap();
     let accepted = typed_payload::decode::<WrappedCurve<f32>>("curve", &encode(&valid))
         .unwrap()
         .0;
     assert_eq!(accepted.sample(0.5), 0.5);
+    assert_eq!(accepted.post_extrapolation, CurveExtrapolation::Loop);
+    assert_eq!(accepted.sample(1.25), 0.25);
     let bytes = encode(&valid);
     for end in 0..bytes.len() {
         assert!(typed_payload::decode::<WrappedCurve<f32>>("curve", &bytes[..end]).is_err());
@@ -211,6 +235,8 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
             values: acacia_acl::Keyframes::encode(&[[0.0; 4]], 4, 0.0).unwrap(),
         }),
         interpolation: CurveInterpolation::Linear,
+        pre_extrapolation: CurveExtrapolation::Clamp,
+        post_extrapolation: CurveExtrapolation::Clamp,
     };
     assert!(
         typed_payload::decode::<WrappedCurve<Quat>>(
