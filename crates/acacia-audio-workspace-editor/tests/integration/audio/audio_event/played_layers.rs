@@ -2,7 +2,7 @@
 //! they saved: a nested event under its parent's overrides, parameters and bus,
 //! and a blend layer's dragged curve over the parameter's range.
 
-use acacia_audio::{EventState, Fade};
+use acacia_audio::{AudioFade, EventState};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::blend::{LAYERED, drag, label, line, pointer};
@@ -121,7 +121,7 @@ fn a_saved_nest_plays_its_child_under_the_override_and_the_parents_parameter_and
     assert_eq!(stage.events().parameter(inner, "gain"), Some(0.5));
 
     // Stopping the parent stops what it holds.
-    stage.events().stop(root, Fade::NONE).unwrap();
+    stage.events().stop(root, AudioFade::NONE).unwrap();
     stage.rest(1_024);
     stage.settle_voices(0);
     assert_eq!(stage.events().state(root), EventState::Stopped);

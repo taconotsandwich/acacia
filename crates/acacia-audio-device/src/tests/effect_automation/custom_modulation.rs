@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_voice::{
     voice::modulation::AudioModulation, voice::modulation::LfoWaveform, voice::modulation::ModulationTarget,
@@ -121,7 +121,7 @@ fn custom_modulation_rejects_non_float_missing_and_uninstalled_parameters_atomic
         assert!(h.rx.is_empty());
         assert!((h.sample() - 0.1125).abs() < 1e-6);
         for _ in 0..32 {
-            h.audio.set_volume(h.voice, 1.0, Fade::NONE).unwrap();
+            h.audio.set_volume(h.voice, 1.0, AudioFade::NONE).unwrap();
         }
         assert!(matches!(
             install(&mut h, definition(0)),

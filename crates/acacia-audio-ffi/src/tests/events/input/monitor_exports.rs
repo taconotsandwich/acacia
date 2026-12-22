@@ -2,7 +2,7 @@
 //! test ring and a state whose commands land on a receiver.
 
 use crate::ffi_types::{FfiAudioConcurrencyGroup, FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::FadeShape;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
@@ -76,7 +76,7 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
         assert_eq!((start.bus, start.volume, start.priority), (AudioBusId(0), 0.5, 200));
         assert_eq!(
             start.fade_in,
-            Fade {
+            AudioFade {
                 seconds: 0.1,
                 shape: FadeShape::EaseOut,
             }
@@ -90,7 +90,7 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
         assert_eq!(voice_id, AudioVoiceId(voice));
         assert_eq!(
             fade,
-            Fade {
+            AudioFade {
                 seconds: 0.25,
                 shape: FadeShape::Linear,
             }

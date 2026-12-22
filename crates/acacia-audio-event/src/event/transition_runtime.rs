@@ -2,8 +2,8 @@ use super::instance::EventVoice;
 use super::music::EventJump;
 use super::transition_storage::{PreparedLayer, PreviousTransition};
 use super::{AudioEvents, EventInstance, EventState};
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::BeatClock;
-use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioError;
@@ -23,7 +23,7 @@ pub(super) struct PendingTransition {
     pub previous: Option<Box<PreviousTransition>>,
     pub seconds: f64,
     pub quantization: Quantization,
-    pub fade: Fade,
+    pub fade: AudioFade,
     pub late_policy: TransitionLatePolicy,
     pub at: Option<AudioScheduledTime>,
     pub start: Option<Arc<acacia_audio_voice::voice::group::GroupStart>>,
@@ -42,7 +42,7 @@ impl PendingTransition {
     pub fn new(
         seconds: f64,
         quantization: Quantization,
-        fade: Fade,
+        fade: AudioFade,
         late_policy: TransitionLatePolicy,
         immediate_cursor: bool,
         instrument: Option<Arc<PreparedLayer>>,

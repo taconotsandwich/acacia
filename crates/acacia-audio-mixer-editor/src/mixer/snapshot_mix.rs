@@ -8,7 +8,7 @@ use std::f32::consts::TAU;
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioSnapshot, AudioSpeakerLayout, Fade,
+    Audio, AudioClip, AudioFade, AudioMixer, AudioPlayOptions, AudioPlugin, AudioSnapshot, AudioSpeakerLayout,
     engine::AudioState,
 };
 use acacia_loader::AssetLoaderPlugin;
@@ -201,7 +201,7 @@ fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, MixerDocum
         let mixer = app.world.resource_mut::<AudioMixer>();
         for layer in layers {
             mixer.register_snapshot(&layer.snapshot)?;
-            mixer.activate_snapshot(&layer.snapshot.name, Fade::linear(reached / layer.weight))?;
+            mixer.activate_snapshot(&layer.snapshot.name, AudioFade::linear(reached / layer.weight))?;
         }
         mixer
             .find_bus(bus)

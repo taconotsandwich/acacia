@@ -28,8 +28,11 @@ fn voice(run: &mut Run, volume: f32) -> AudioVoiceId {
         .unwrap()
 }
 
-fn fade(seconds: f32) -> Fade {
-    Fade { seconds, ..Fade::NONE }
+fn fade(seconds: f32) -> AudioFade {
+    AudioFade {
+        seconds,
+        ..AudioFade::NONE
+    }
 }
 
 #[test]
@@ -129,7 +132,7 @@ fn hdr_checkpoint_resumes_a_window_mid_release() {
     let loud = voice(&mut run, 1.0);
     voice(&mut run, 0.1);
     run.render(1_024);
-    run.audio.stop(loud, Fade::NONE).unwrap();
+    run.audio.stop(loud, AudioFade::NONE).unwrap();
     run.render(128);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.samples.clear();

@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use std::sync::Arc;
 
 use serde_json::json;
@@ -132,7 +132,7 @@ fn authored_toml_reaches_each_container() {
         panic!("{:?}", definition.instrument);
     };
     assert_eq!(switch.cases.len(), 2);
-    assert_eq!(switch.crossfade, Fade::default());
+    assert_eq!(switch.crossfade, AudioFade::default());
     assert_eq!(switch.child, ChildOptions::default());
 
     let saved = toml::to_string(&definition).unwrap();

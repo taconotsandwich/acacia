@@ -64,7 +64,7 @@ fn a_start_retains_the_bank_of_every_entry_and_the_fallback() {
         h.tick();
         level(&h.render(64), 0.5);
 
-        h.events.stop(root, Fade::NONE).unwrap();
+        h.events.stop(root, AudioFade::NONE).unwrap();
         wait_for_stop(&mut h, root);
         for bank in lines {
             assert!(banks.info(bank).is_err());

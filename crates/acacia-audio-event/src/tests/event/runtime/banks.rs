@@ -250,7 +250,7 @@ fn failed_start_rolls_back_leases_without_stealing_or_changing_state() {
     assert!(h.events.start(missing, Quantization::Immediate).is_err());
     assert_eq!(h.events.state(first), EventState::Playing);
     assert_eq!(banks.info(bank).unwrap().residency_leases, 1);
-    h.events.stop(first, Fade::NONE).unwrap();
+    h.events.stop(first, AudioFade::NONE).unwrap();
     h.tick();
     assert_eq!(banks.info(bank).unwrap().residency_leases, 0);
 }
@@ -313,7 +313,7 @@ fn stop_before_update_and_controller_drop_release_pending_banks() {
         .create(Arc::new(definition(Instrument::Single { clip: reference })))
         .unwrap();
     h.events.start(id, Quantization::NextBeat).unwrap();
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     assert_eq!(banks.info(bank).unwrap().residency_leases, 0);
     h.events.start(id, Quantization::Immediate).unwrap();

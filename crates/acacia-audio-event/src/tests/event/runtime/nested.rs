@@ -81,7 +81,7 @@ fn nested_controls_multiply_and_parent_owns_lifetime() {
     h.events.resume(child).unwrap();
     h.tick();
     level(&h.render(16), 0.0625);
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();
@@ -158,7 +158,7 @@ fn pending_child_loading_can_be_cancelled_without_retained_descendants() {
     let root = begin(&mut h, reference("root", "waiting"));
     h.tick();
     assert!(h.events.child(root).unwrap().is_none());
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     h.events.release(root).unwrap();
     h.tick();
     assert!(h.events.instances.is_empty());

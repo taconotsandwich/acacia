@@ -18,7 +18,7 @@ pub use clock::{
     AudioClock, AudioScheduledTime, AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, BeatNotice,
     BeatTracker, ClockAutomationTarget, DspClock, MusicalTime, Quantization, TempoMap, TempoSegment,
 };
-pub use fade::{Fade, FadeInternal};
+pub use fade::{AudioFade, FadeInternal};
 pub use fade_shape::FadeShape;
 pub use session::AudioSessionState;
 

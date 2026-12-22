@@ -27,12 +27,12 @@ fn releasing_a_snapshot_event_reports_when_its_fade_out_ends() {
     });
     let (audible, scheduled) = (AudioEventId(1), AudioEventId(2));
     mixer
-        .acquire_snapshot_event(audible, duck.clone(), 0.into(), 1.0, Fade::NONE)
+        .acquire_snapshot_event(audible, duck.clone(), 0.into(), 1.0, AudioFade::NONE)
         .unwrap();
     mixer
-        .acquire_snapshot_event(scheduled, duck, 1_000.into(), 1.0, Fade::NONE)
+        .acquire_snapshot_event(scheduled, duck, 1_000.into(), 1.0, AudioFade::NONE)
         .unwrap();
-    let fade = Fade {
+    let fade = AudioFade {
         seconds: 0.01,
         shape: FadeShape::Linear,
     };

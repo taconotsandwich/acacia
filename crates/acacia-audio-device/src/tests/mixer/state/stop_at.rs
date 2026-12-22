@@ -1,4 +1,4 @@
-fn stop_at(mixer: &mut MixerEngine, dsp_sample: u64, fade: Fade) {
+fn stop_at(mixer: &mut MixerEngine, dsp_sample: u64, fade: AudioFade) {
     mixer
         .apply_command(AudioCommand::StopVoiceAt {
             voice_id: AudioVoiceId(1),
@@ -50,7 +50,7 @@ fn a_scheduled_stop_cuts_the_voice_on_its_sample_inside_a_block() {
     let monitor = monitored_ramp(&mut mixer, &clip, None);
     render_mono(&mut mixer, 256);
 
-    stop_at(&mut mixer, 300, Fade::NONE);
+    stop_at(&mut mixer, 300, AudioFade::NONE);
     assert_eq!(pending_stop(&mixer), Some(300));
     let output = render_mono(&mut mixer, 512);
 
@@ -70,7 +70,7 @@ fn a_scheduled_fade_out_starts_on_its_sample() {
     let monitor = monitored_ramp(&mut mixer, &clip, None);
     render_mono(&mut mixer, 256);
 
-    stop_at(&mut mixer, 300, Fade::linear(0.002));
+    stop_at(&mut mixer, 300, AudioFade::linear(0.002));
     let output = render_mono(&mut mixer, 512);
 
     // Full gain up to the stop sample, then 96 frames down to silence.
@@ -92,7 +92,7 @@ fn a_stop_already_due_applies_at_once() {
     let monitor = monitored_ramp(&mut mixer, &clip, None);
     render_mono(&mut mixer, 256);
 
-    stop_at(&mut mixer, 100, Fade::linear(0.002));
+    stop_at(&mut mixer, 100, AudioFade::linear(0.002));
 
     assert_eq!(pending_stop(&mixer), None);
     let voice = mixer.active_voices.get(&AudioVoiceId(1)).unwrap();
@@ -101,7 +101,7 @@ fn a_stop_already_due_applies_at_once() {
     assert_eq!(status.state, acacia_audio_core::AudioRenderState::Stopping);
     assert_eq!(status.dsp_sample, 256);
 
-    stop_at(&mut mixer, 256, Fade::NONE);
+    stop_at(&mut mixer, 256, AudioFade::NONE);
     assert!(mixer.active_voices.is_empty());
     assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Stopped);
 }
@@ -113,7 +113,7 @@ fn a_stop_at_or_before_a_scheduled_start_cancels_the_voice() {
     let monitor = monitored_ramp(&mut mixer, &clip, Some(1_000));
     assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Scheduled);
 
-    stop_at(&mut mixer, 1_000, Fade::linear(0.5));
+    stop_at(&mut mixer, 1_000, AudioFade::linear(0.5));
 
     assert!(mixer.scheduled_voices.is_empty());
     assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Stopped);
@@ -130,7 +130,7 @@ fn a_stop_after_a_scheduled_start_lands_inside_the_starting_block() {
     let clip = ramp_clip(4_800);
     let monitor = monitored_ramp(&mut mixer, &clip, Some(1_000));
 
-    stop_at(&mut mixer, 1_010, Fade::NONE);
+    stop_at(&mut mixer, 1_010, AudioFade::NONE);
     assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Scheduled);
     mixer.advance_clock(992);
     let output = render_mono(&mut mixer, 64);
@@ -153,14 +153,14 @@ fn a_later_stop_replaces_the_pending_one_and_an_immediate_stop_wins() {
     play_ramp(&mut mixer, &clip, VoiceStart::default());
     render_mono(&mut mixer, 256);
 
-    stop_at(&mut mixer, 300, Fade::NONE);
-    stop_at(&mut mixer, 400, Fade::NONE);
+    stop_at(&mut mixer, 300, AudioFade::NONE);
+    stop_at(&mut mixer, 400, AudioFade::NONE);
     assert_eq!(pending_stop(&mixer), Some(400));
 
     mixer
         .apply_command(AudioCommand::StopVoice {
             voice_id: AudioVoiceId(1),
-            fade: Fade::linear(0.002),
+            fade: AudioFade::linear(0.002),
         })
         .unwrap();
     assert_eq!(pending_stop(&mixer), None);
@@ -182,7 +182,7 @@ fn a_pending_stop_fades_a_paused_voice_out_from_where_it_paused() {
         .apply_command(AudioCommand::PauseVoice { voice_id: AudioVoiceId(1) })
         .unwrap();
 
-    stop_at(&mut mixer, 300, Fade::linear(0.002));
+    stop_at(&mut mixer, 300, AudioFade::linear(0.002));
     let output = render_mono(&mut mixer, 512);
 
     assert!(output[..44].iter().all(|sample| *sample == 0.0));
@@ -200,7 +200,7 @@ fn a_pending_stop_never_allocates_on_the_render_thread() {
     let mut output = vec![0.0f32; 256];
 
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        stop_at(&mut mixer, 200, Fade::linear(0.002));
+        stop_at(&mut mixer, 200, AudioFade::linear(0.002));
         mixer.render(&mut output, 256, 1, 48_000);
         mixer.advance_clock(256);
         mixer.render(&mut output, 256, 1, 48_000);

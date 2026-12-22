@@ -10,7 +10,7 @@ use acacia_core::AssetState;
 use acacia_loader::{AssetLoader, AssetLoaderPlugin, AssetServer, LoadContext};
 
 use crate::AudioPlugin;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_event_model::{schema::AudioConversionSettings, schema::AudioStateEntry};
 use acacia_audio_spatial::spatial::occlusion::AudioOcclusion;
 
@@ -22,7 +22,7 @@ fn state_group() -> AudioStateGroup {
             snapshot: None,
         }],
         default_state: "calm".into(),
-        default_transition: Fade::default(),
+        default_transition: AudioFade::default(),
         transitions: Vec::new(),
     }
 }

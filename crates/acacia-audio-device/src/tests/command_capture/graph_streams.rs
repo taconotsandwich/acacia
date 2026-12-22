@@ -269,17 +269,17 @@ fn command_capture_graph_stream_replacement_replays_crossfade_and_decoder_retire
     let voice = run.audio.play(&buffered, &AudioPlayOptions::default()).unwrap();
     run.render(51);
     run.audio
-        .replace_graph(voice, &streamed, 70, Fade::linear(41.0 / 48000.0))
+        .replace_graph(voice, &streamed, 70, AudioFade::linear(41.0 / 48000.0))
         .unwrap();
     run.audio.trigger_graph(voice, "play", 73).unwrap();
     run.render(731);
     run.audio
-        .replace_graph(voice, &streamed, 800, Fade::s_curve(71.0 / 48000.0))
+        .replace_graph(voice, &streamed, 800, AudioFade::s_curve(71.0 / 48000.0))
         .unwrap();
     run.audio.trigger_graph(voice, "play", 803).unwrap();
     run.render(941);
     run.audio
-        .replace_graph(voice, &buffered, 1740, Fade::linear(31.0 / 48000.0))
+        .replace_graph(voice, &buffered, 1740, AudioFade::linear(31.0 / 48000.0))
         .unwrap();
     run.render(137);
     drop(streamed);

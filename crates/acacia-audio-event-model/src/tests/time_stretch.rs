@@ -1,6 +1,6 @@
 use super::*;
 use crate::{EventCommand, SwitchCase, SwitchContainer};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
 fn options(tempo: f32, quality: TimeStretchQuality) -> AudioTimeStretchOptions {
     AudioTimeStretchOptions {
@@ -33,7 +33,7 @@ fn switch() -> Instrument {
             event: "soft".into(),
         }],
         default_event: None,
-        crossfade: Fade::NONE,
+        crossfade: AudioFade::NONE,
         child: Default::default(),
     })
 }

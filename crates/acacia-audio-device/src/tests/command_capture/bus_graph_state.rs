@@ -313,7 +313,7 @@ fn command_capture_replays_graph_with_preexisting_history_and_later_runtime_edit
         .try_send(AudioCommand::SetVcaVolume {
             vca: 0,
             volume: 0.21,
-            fade: Fade::s_curve(0.003),
+            fade: AudioFade::s_curve(0.003),
         })
         .unwrap();
     run.render(197);

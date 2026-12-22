@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioBusId, AudioCommand, AudioMixerSettings, AudioVoiceId, Fade, RenderLimits, STREAMING_VOICE_LATENCY_MS,
+    AudioBusId, AudioCommand, AudioFade, AudioMixerSettings, AudioVoiceId, RenderLimits, STREAMING_VOICE_LATENCY_MS,
     VoiceStart,
 };
 
@@ -57,7 +57,7 @@ fn play(stream: &mut AudioDecodeStream, voice_id: AudioVoiceId) -> MixerEngine {
                 start_frame: 0,
                 looping: false,
                 loop_region: None,
-                fade_in: Fade::NONE,
+                fade_in: AudioFade::NONE,
                 volume: 1.0,
                 playback_rate: 1.0,
                 pan: 0.0,

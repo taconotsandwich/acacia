@@ -153,7 +153,7 @@ fn wide_pcm_keeps_history_during_virtualization_and_resets_it_on_flush() {
             reference.render(frames);
         }
         assert_eq!(writer.completion().playback_state(), AudioRenderState::Virtualized);
-        actual.audio.stop(high, Fade::NONE).unwrap();
+        actual.audio.stop(high, AudioFade::NONE).unwrap();
         assert_eq!(actual.render(29), reference.render(29));
         assert_eq!(writer.completion().playback_state(), AudioRenderState::Playing);
         for stream in [&mut writer, &mut expected_writer] {

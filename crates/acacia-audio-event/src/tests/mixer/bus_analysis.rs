@@ -3,7 +3,7 @@
 
 #[cfg(feature = "analysis")]
 use acacia_audio_analysis::{AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 #[cfg(test)]
@@ -236,7 +236,7 @@ fn reset_forgets_what_was_heard_and_stop_removes_the_row() {
     assert!(heard.max_momentary_lufs.is_some());
 
     AudioState::of_mut(game.world.resource_mut::<Audio>())
-        .stop(voice, Fade::NONE)
+        .stop(voice, AudioFade::NONE)
         .unwrap();
     game.render(BLOCK);
     game.accept(json!({"operation": "reset_loudness", "bus": 0}));

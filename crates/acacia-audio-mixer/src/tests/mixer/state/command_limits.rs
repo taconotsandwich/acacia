@@ -3,7 +3,7 @@ use crate::command::transition::ActiveVoiceInternal;
 use crate::command::{VoiceTransition, VoiceTransitionStorageInternal};
 use crate::mixer::state::ActiveVoice;
 use crate::{AudioCommand, VoiceStart};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioMemory, AudioVoiceId};
 use acacia_audio_voice::voice::group::{GroupStart, MAX_GROUP_VOICES};
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -40,7 +40,7 @@ fn transition(old: usize) -> AudioCommand {
         at: 0,
         fade_at: None,
         fade_ready: false,
-        fade: Fade::NONE,
+        fade: AudioFade::NONE,
         late_policy: crate::TransitionLatePolicy::WaitForReady,
         overlap: false,
         bridge: None,
@@ -110,7 +110,7 @@ fn a_graph_replacement_at_another_rate_is_refused_without_a_control() {
         drop(renderer.take_control());
         AudioCommand::ReplaceSourceGraph {
             voice_id: AudioVoiceId(1),
-            replacement: GraphReplacement::new(renderer, 0, Fade::NONE).unwrap(),
+            replacement: GraphReplacement::new(renderer, 0, AudioFade::NONE).unwrap(),
         }
     };
     let engine = engine();

@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_core::Asset;
 
 use super::*;
@@ -31,11 +31,11 @@ fn state_group() -> AudioStateGroup {
             },
         ],
         default_state: "calm".into(),
-        default_transition: Fade::linear(0.5),
+        default_transition: AudioFade::linear(0.5),
         transitions: vec![AudioStateTransition {
             from: "calm".into(),
             to: "fight".into(),
-            fade: Fade::linear(0.1),
+            fade: AudioFade::linear(0.1),
         }],
     }
 }

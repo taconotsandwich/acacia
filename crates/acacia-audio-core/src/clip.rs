@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 pub(crate) mod generated;
 pub(crate) mod metadata;
-pub use generated::Waveform;
+pub use generated::AudioWaveform;
 pub use metadata::{AudioClipMetadata, AudioCue, AudioSampleLoop};
 
 /// The format tag an imported clip carries. The discriminants are persisted by

@@ -1,5 +1,5 @@
 use acacia_audio_core::WaveformInternal;
-use acacia_audio_core::{AudioError, Waveform};
+use acacia_audio_core::{AudioError, AudioWaveform};
 use serde::{Deserialize, Serialize};
 
 #[path = "oscillator_tables.rs"]
@@ -16,7 +16,7 @@ mod tables;
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AudioOscillatorOptions {
-    pub waveform: Waveform,
+    pub waveform: AudioWaveform,
     pub frequency: f64,
     pub noise_seed: u32,
 }
@@ -24,7 +24,7 @@ pub struct AudioOscillatorOptions {
 impl Default for AudioOscillatorOptions {
     fn default() -> Self {
         Self {
-            waveform: Waveform::Sine,
+            waveform: AudioWaveform::Sine,
             frequency: 440.0,
             noise_seed: 0x9E37_79B9,
         }
@@ -139,7 +139,7 @@ impl Oscillator {
     pub fn sample(&mut self, sample_rate: u32, playback_rate: f32) -> f32 {
         let step = (self.options.frequency * f64::from(playback_rate) / f64::from(sample_rate)).clamp(0.0, 0.499);
         let value = match self.options.waveform {
-            Waveform::Sawtooth | Waveform::Square | Waveform::Triangle => {
+            AudioWaveform::Sawtooth | AudioWaveform::Square | AudioWaveform::Triangle => {
                 self.tables.sample(self.options.waveform, self.phase, step)
             }
             waveform => waveform.sample(self.phase, &mut self.noise),

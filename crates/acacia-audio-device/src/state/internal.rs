@@ -5,7 +5,7 @@ use super::output::secondary::SecondaryOutput;
 use super::source_pose::SourcePose;
 use crate::processor::AudioProcessors;
 use acacia_audio_clock::transport::RuntimeSender;
-use acacia_audio_clock::{DspClock, Fade};
+use acacia_audio_clock::{AudioFade, DspClock};
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioVoiceId};
 use acacia_audio_io::output::AudioOutputFormat;
@@ -92,7 +92,7 @@ pub trait AudioStateInternal: Sized {
         identity: Option<u64>,
         graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
-        fade: acacia_audio_clock::Fade,
+        fade: acacia_audio_clock::AudioFade,
     ) -> Result<(), AudioError>;
 
     fn send_graph_edit(
@@ -240,7 +240,7 @@ pub trait AudioStateInternal: Sized {
         layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
-        fade: Fade,
+        fade: AudioFade,
         ducking: acacia_audio_mixer::command::DuckingRamp,
         late_policy: acacia_audio_mixer::event::TransitionLatePolicy,
         overlap: bool,
@@ -359,7 +359,7 @@ impl AudioStateInternal for AudioState {
         identity: Option<u64>,
         graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
-        fade: acacia_audio_clock::Fade,
+        fade: acacia_audio_clock::AudioFade,
     ) -> Result<(), AudioError> {
         AudioState::replace_graph_edit(self, voice, identity, graph, at, fade)
     }
@@ -569,7 +569,7 @@ impl AudioStateInternal for AudioState {
         layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
-        fade: Fade,
+        fade: AudioFade,
         ducking: acacia_audio_mixer::command::DuckingRamp,
         late_policy: acacia_audio_mixer::event::TransitionLatePolicy,
         overlap: bool,

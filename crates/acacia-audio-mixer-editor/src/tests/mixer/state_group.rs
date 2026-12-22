@@ -1,7 +1,7 @@
 //! State group edits: each comes out as a group the runtime's rules accept and a
 //! name nothing dangles from, or as a refusal that leaves the text alone.
 
-use acacia_audio::{AudioStateGroup, Fade, FadeShape};
+use acacia_audio::{AudioFade, AudioStateGroup, FadeShape};
 
 use crate::mixer::MixerDocumentError;
 use crate::mixer::state_group::{
@@ -22,16 +22,16 @@ fn read(text: &str) -> AudioStateGroup {
 fn states_snapshots_and_transitions_reach_the_file_and_leave_the_rest() {
     let text = plan_add_state(GROUP, "panic").unwrap();
     let text = plan_map_snapshot(&text, "panic", Some(SNAPSHOT.to_string())).unwrap();
-    let text = plan_set_transition(&text, "calm", "panic", Fade::ease_in(0.5)).unwrap();
-    let text = plan_set_default_transition(&text, Fade::linear(0.25)).unwrap();
+    let text = plan_set_transition(&text, "calm", "panic", AudioFade::ease_in(0.5)).unwrap();
+    let text = plan_set_default_transition(&text, AudioFade::linear(0.25)).unwrap();
     let text = plan_set_default_state(&text, "alert").unwrap();
 
     let group = read(&text);
     assert_eq!(group.states.len(), 3);
     assert_eq!(group.default_state, "alert");
     assert_eq!(group.states[2].snapshot.as_deref(), Some(SNAPSHOT));
-    assert_eq!(group.default_transition, Fade::linear(0.25));
-    assert_eq!(group.transitions[0].fade, Fade::ease_in(0.5));
+    assert_eq!(group.default_transition, AudioFade::linear(0.25));
+    assert_eq!(group.transitions[0].fade, AudioFade::ease_in(0.5));
     assert!(text.contains("# the fight music"), "{text}");
     assert!(text.contains("future_key = \"kept\""), "{text}");
 
@@ -47,11 +47,11 @@ fn states_snapshots_and_transitions_reach_the_file_and_leave_the_rest() {
     assert!(table.contains("panic to calm: default"), "{table}");
 
     // A second fade for a pair replaces it, and clearing a map keeps the state.
-    let again = plan_set_transition(&text, "calm", "panic", Fade::linear(1.0)).unwrap();
+    let again = plan_set_transition(&text, "calm", "panic", AudioFade::linear(1.0)).unwrap();
     let again = plan_map_snapshot(&again, "panic", None).unwrap();
     let group = read(&again);
     assert_eq!(group.transitions.len(), 1);
-    assert_eq!(group.transitions[0].fade, Fade::linear(1.0));
+    assert_eq!(group.transitions[0].fade, AudioFade::linear(1.0));
     assert_eq!(group.states[2].snapshot, None);
 
     let fewer = plan_remove_transition(&again, "calm", "panic").unwrap();
@@ -63,8 +63,8 @@ fn states_snapshots_and_transitions_reach_the_file_and_leave_the_rest() {
 
 #[test]
 fn a_rename_follows_every_place_the_group_says_the_name() {
-    let text = plan_set_transition(GROUP, "calm", "alert", Fade::linear(0.5)).unwrap();
-    let text = plan_set_transition(&text, "alert", "calm", Fade::linear(1.0)).unwrap();
+    let text = plan_set_transition(GROUP, "calm", "alert", AudioFade::linear(0.5)).unwrap();
+    let text = plan_set_transition(&text, "alert", "calm", AudioFade::linear(1.0)).unwrap();
     let group = read(&plan_rename_state(&text, "calm", "quiet").unwrap());
     assert_eq!(group.default_state, "quiet");
     assert_eq!(group.states[0].name, "quiet");
@@ -74,7 +74,7 @@ fn a_rename_follows_every_place_the_group_says_the_name() {
 
 #[test]
 fn a_name_that_would_dangle_is_refused() {
-    let with_fade = plan_set_transition(GROUP, "calm", "alert", Fade::linear(0.5)).unwrap();
+    let with_fade = plan_set_transition(GROUP, "calm", "alert", AudioFade::linear(0.5)).unwrap();
     assert!(matches!(
         plan_remove_state(GROUP, "calm"),
         Err(MixerDocumentError::CannotRemoveDefaultState { ref name }) if name == "calm"
@@ -110,16 +110,19 @@ fn a_name_that_would_dangle_is_refused() {
             "must not be empty",
         ),
         (
-            plan_set_transition(GROUP, "calm", "panic", Fade::NONE),
+            plan_set_transition(GROUP, "calm", "panic", AudioFade::NONE),
             "unknown state 'panic'",
         ),
         (
-            plan_set_transition(GROUP, "panic", "calm", Fade::NONE),
+            plan_set_transition(GROUP, "panic", "calm", AudioFade::NONE),
             "unknown state 'panic'",
         ),
-        (plan_set_transition(GROUP, "calm", "calm", Fade::NONE), "must differ"),
         (
-            plan_set_transition(GROUP, "calm", "alert", Fade::linear(-1.0)),
+            plan_set_transition(GROUP, "calm", "calm", AudioFade::NONE),
+            "must differ",
+        ),
+        (
+            plan_set_transition(GROUP, "calm", "alert", AudioFade::linear(-1.0)),
             "non-negative",
         ),
     ] {
@@ -137,7 +140,7 @@ fn a_reference_with_a_problem_is_shown_and_stays() {
 
 #[test]
 fn a_fade_reads_each_shape_and_refuses_what_is_not_one() {
-    assert_eq!(parse_fade("0.5", "").unwrap(), Fade::linear(0.5));
+    assert_eq!(parse_fade("0.5", "").unwrap(), AudioFade::linear(0.5));
     for (name, shape) in [
         ("linear", FadeShape::Linear),
         ("ease_in", FadeShape::EaseIn),

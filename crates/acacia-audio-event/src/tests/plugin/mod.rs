@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, state::AudioSourceVelocityCache};
@@ -404,7 +404,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
     while let Ok(cmd) = rx.try_recv() {
         if let AudioCommand::StopVoice { voice_id, fade } = cmd {
             stopped_ids.push(voice_id);
-            assert_eq!(fade, Fade::NONE);
+            assert_eq!(fade, AudioFade::NONE);
         }
     }
     assert_eq!(stopped_ids.len(), 2);

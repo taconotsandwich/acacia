@@ -1,6 +1,6 @@
 use crate::AudioState;
 use crate::processor::AudioProcessorRegistry;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::processor::registry::AudioProcessorKind;
@@ -86,7 +86,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
         counts.created.load(Ordering::Relaxed),
         acacia_audio_spatial::spatial::listeners::MAX_LISTENERS
     );
-    audio.stop(voice, Fade::NONE).unwrap();
+    audio.stop(voice, AudioFade::NONE).unwrap();
     let mut commands = receiver.try_iter().collect::<Vec<_>>().into_iter();
     let mut output = [0.0; 64];
     let operations = measure_memory_operations(|| {

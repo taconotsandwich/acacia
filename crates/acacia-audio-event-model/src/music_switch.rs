@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::switch::{validate_case_labels, validate_cases};
 use super::{ChildOptions, MusicSync, StingerTable, SwitchCase};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 
@@ -23,9 +23,9 @@ pub struct MusicTransitionRule {
     #[serde(default)]
     pub sync: MusicSync,
     #[serde(default)]
-    pub fade_out: Fade,
+    pub fade_out: AudioFade,
     #[serde(default)]
-    pub fade_in: Fade,
+    pub fade_in: AudioFade,
     /// An event played between the source and the destination.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bridge: Option<String>,
@@ -165,7 +165,7 @@ pub trait MusicSwitchContainerInternal: Sized {
 
     /// The fades of a move, out and in. The same pair crosses the playing segment
     /// into the bridge and the bridge into the destination.
-    fn fades_of(&self, rule: Option<usize>) -> (Fade, Fade);
+    fn fades_of(&self, rule: Option<usize>) -> (AudioFade, AudioFade);
 }
 
 impl MusicSwitchContainerInternal for MusicSwitchContainer {
@@ -204,8 +204,8 @@ impl MusicSwitchContainerInternal for MusicSwitchContainer {
 
     /// The fades of a move, out and in. The same pair crosses the playing segment
     /// into the bridge and the bridge into the destination.
-    fn fades_of(&self, rule: Option<usize>) -> (Fade, Fade) {
-        rule.map_or((Fade::NONE, Fade::NONE), |rule| {
+    fn fades_of(&self, rule: Option<usize>) -> (AudioFade, AudioFade) {
+        rule.map_or((AudioFade::NONE, AudioFade::NONE), |rule| {
             (self.rules[rule].fade_out, self.rules[rule].fade_in)
         })
     }

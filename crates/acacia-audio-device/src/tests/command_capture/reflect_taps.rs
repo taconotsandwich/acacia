@@ -150,7 +150,7 @@ fn a_voice_that_loses_its_slot_and_comes_back_still_has_its_taps() {
     scene.run.render(512);
     assert_eq!(settled(&scene), direct, "the other voice has no taps");
 
-    scene.run.audio.stop(louder, Fade::default()).unwrap();
+    scene.run.audio.stop(louder, AudioFade::default()).unwrap();
     scene.run.render(1_024);
     assert_eq!(settled(&scene), with_tap);
 }

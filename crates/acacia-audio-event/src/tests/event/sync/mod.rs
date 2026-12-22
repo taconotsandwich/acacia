@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
@@ -176,8 +176,8 @@ fn event(instrument: Instrument) -> AudioEvent {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     }
 }
 

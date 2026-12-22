@@ -2,7 +2,7 @@
 //! its routes through the rooms. The mixer reads the meters the engine writes,
 //! as it does in a running game.
 
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -151,7 +151,7 @@ fn a_cleared_window_reads_nothing() {
     mix.render();
     assert_eq!(mix.mixer.bus_hdr(MASTER), None);
     assert!(mix.section().unwrap().hdr.is_empty());
-    mix.audio.stop(voice, Fade::NONE).unwrap();
+    mix.audio.stop(voice, AudioFade::NONE).unwrap();
 }
 
 #[test]

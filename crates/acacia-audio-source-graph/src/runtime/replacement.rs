@@ -8,7 +8,7 @@ use super::{GraphRenderer, controls::GraphControl};
 
 use crate::GraphReplacementState;
 use acacia_audio_capture_api::FadeState;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
@@ -24,7 +24,7 @@ pub struct GraphReplacement {
     pub(crate) renderer: Box<GraphRenderer>,
     pub(crate) status: Arc<ReplacementStatus>,
     pub(crate) at: u64,
-    pub(crate) requested_fade: Fade,
+    pub(crate) requested_fade: AudioFade,
     pub(crate) fade: FadeState,
     pub(crate) started: bool,
     pub(crate) complete: bool,
@@ -44,7 +44,7 @@ impl GraphReplacement {
         self.at
     }
 
-    pub fn requested_fade(&self) -> Fade {
+    pub fn requested_fade(&self) -> AudioFade {
         self.requested_fade
     }
 
@@ -251,12 +251,12 @@ impl GraphVoiceInternal for GraphVoice {
 }
 
 pub trait GraphReplacementInternal: Sized {
-    fn new(renderer: Box<GraphRenderer>, at: u64, fade: Fade) -> Result<Box<Self>, AudioError>;
+    fn new(renderer: Box<GraphRenderer>, at: u64, fade: AudioFade) -> Result<Box<Self>, AudioError>;
     fn status_handle(&self) -> Arc<ReplacementStatus>;
 }
 
 impl GraphReplacementInternal for GraphReplacement {
-    fn new(renderer: Box<GraphRenderer>, at: u64, fade: Fade) -> Result<Box<Self>, AudioError> {
+    fn new(renderer: Box<GraphRenderer>, at: u64, fade: AudioFade) -> Result<Box<Self>, AudioError> {
         let storage = renderer._storage.reserve_additional(size_of::<Self>() as u64)?;
         let status_storage = storage.reserve_additional(arc_storage_bytes::<ReplacementStatus>() as u64)?;
         let duration = fade.duration_samples(renderer.sample_rate());

@@ -283,7 +283,7 @@ fn clock_pause_keeps_scheduled_starts_and_stops_pending_across_large_callbacks()
         .apply_command(AudioCommand::StopVoiceAt {
             voice_id: AudioVoiceId(1),
             at: acacia_audio_clock::AudioScheduledTime::DspSample(16),
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     mixer.clock.set_paused(true);

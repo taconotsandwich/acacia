@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::clock::deadline::{
     DeadlineUpdate, RecordedDeadlineUpdate, RecordedScheduledTime, ReplaySchedule,
@@ -92,7 +92,7 @@ pub enum RecordedTimedCommand<
     StopVoiceAt {
         voice_id: AudioVoiceId,
         at: RecordedScheduledTime,
-        fade: Fade,
+        fade: AudioFade,
     },
     UpdateMusicalDeadlines {
         updates: U,

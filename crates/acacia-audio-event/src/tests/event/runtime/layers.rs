@@ -145,7 +145,7 @@ fn queue_saturation_retries_the_whole_group_without_partial_starts() {
         h.render(1);
     }
     level(&h.render(8), 0.375);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     for _ in 0..3 {
         h.tick();
         h.render(1);

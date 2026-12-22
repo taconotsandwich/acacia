@@ -54,6 +54,7 @@ pub use tremolo::Tremolo;
 pub const MAX_CHANNELS: usize = acacia_audio_core::MAX_AUDIO_CHANNELS;
 
 pub mod parameter;
+pub mod params;
 pub use parameter::{
     AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue, MAX_AUDIO_EFFECT_DATA_BYTES,
     MAX_AUDIO_EFFECT_PARAMETERS, PreparedAudioEffectParameterValue,

@@ -2,7 +2,7 @@ use acacia_app::App;
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::AudioPlugin;
-use acacia_audio_clock::{AudioClock, Fade};
+use acacia_audio_clock::{AudioClock, AudioFade};
 use acacia_audio_core::{AudioClip, AudioRenderState, AudioVoiceId};
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::{
@@ -94,7 +94,7 @@ fn an_update_forgets_a_voice_that_its_late_command_drain_stopped() {
     let clip = AudioClip::buffered(vec![0.25; 256].into(), 48_000, 1, 256, 256.0 / 48_000.0);
     let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
     let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
-    state.stop(voice, Fade::NONE).unwrap();
+    state.stop(voice, AudioFade::NONE).unwrap();
     let monitor = state.voice_monitor(voice).expect("a voice just played is tracked");
     assert_eq!(monitor.read().state, AudioRenderState::Pending);
 

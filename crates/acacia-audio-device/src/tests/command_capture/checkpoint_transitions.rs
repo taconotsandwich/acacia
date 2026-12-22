@@ -55,7 +55,7 @@ fn command_capture_checkpoint_preserves_partly_rendered_transition_fades() {
         let mut run = Run::new();
         let old = transitions::old_voice(&mut run);
         let (mut transition, ready, _) = transitions::waiting(old, 100, false, TransitionLatePolicy::WaitForReady);
-        transition.fade = Fade {
+        transition.fade = AudioFade {
             seconds: 80.5 / 48000.0,
             shape,
         };
@@ -147,7 +147,7 @@ fn command_capture_checkpoint_preserves_transition_cancellation_and_stopping() {
             assert!(progress.try_cancel());
         }
         if mode == 3 {
-            run.audio.stop(AudioVoiceId(90), Fade::linear(0.005)).unwrap();
+            run.audio.stop(AudioVoiceId(90), AudioFade::linear(0.005)).unwrap();
             run.render(19);
         }
         let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -155,7 +155,7 @@ fn command_capture_checkpoint_preserves_transition_cancellation_and_stopping() {
         run.render(17);
         match mode {
             1 => assert!(progress.try_cancel()),
-            2 => run.audio.stop(AudioVoiceId(90), Fade::linear(0.005)).unwrap(),
+            2 => run.audio.stop(AudioVoiceId(90), AudioFade::linear(0.005)).unwrap(),
             _ => (),
         }
         run.render(301);

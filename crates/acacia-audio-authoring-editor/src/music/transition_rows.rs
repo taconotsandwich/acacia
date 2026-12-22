@@ -8,7 +8,8 @@
 //! `marker=<name>` and `sync=<sync>`.
 
 use acacia_audio::{
-    EventLayer, EventTransition, Fade, Quantization, TransitionCondition, TransitionDestination, TransitionLatePolicy,
+    AudioFade, EventLayer, EventTransition, Quantization, TransitionCondition, TransitionDestination,
+    TransitionLatePolicy,
 };
 use acacia_audio_event_model::stinger::MusicSync;
 
@@ -23,8 +24,8 @@ const FIELD: &str = "timeline.transitions";
 
 /// What a transition fades by when its document does not say, as the runtime's
 /// private default has it. A test holds the two together.
-fn default_fade() -> Fade {
-    Fade::linear(0.002)
+fn default_fade() -> AudioFade {
+    AudioFade::linear(0.002)
 }
 
 fn parse_destination(row: &str, text: &str) -> Result<TransitionDestination, Diagnostic> {

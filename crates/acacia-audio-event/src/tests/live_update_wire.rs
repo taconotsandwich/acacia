@@ -1,6 +1,6 @@
 use crate::*;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, VcaId};
 
 use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind, Quantization};
@@ -20,7 +20,7 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         slot: 1,
         generation: u64::MAX,
     };
-    let fade = Fade::s_curve(0.5);
+    let fade = AudioFade::s_curve(0.5);
     let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(

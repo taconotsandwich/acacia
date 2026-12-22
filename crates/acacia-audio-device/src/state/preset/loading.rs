@@ -80,7 +80,7 @@ impl AudioState {
                     || sender
                         .try_send(acacia_audio_mixer::command::AudioCommand::StopVoice {
                             voice_id: voice,
-                            fade: acacia_audio_clock::Fade::NONE,
+                            fade: acacia_audio_clock::AudioFade::NONE,
                         })
                         .is_ok()
                 {

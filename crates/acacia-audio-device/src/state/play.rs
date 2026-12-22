@@ -8,7 +8,7 @@ use glam::Vec3;
 use super::AudioSourceDomain;
 use super::oscillator::StartSource;
 use super::{AudioSourceKey, AudioState, TrackedVoice};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
@@ -116,7 +116,7 @@ impl AudioState {
         self.send_control(AudioCommand::KeyOffVoice { voice_id })
     }
 
-    pub fn stop(&mut self, voice_id: AudioVoiceId, fade: Fade) -> Result<(), AudioError> {
+    pub fn stop(&mut self, voice_id: AudioVoiceId, fade: AudioFade) -> Result<(), AudioError> {
         fade.validate()?;
         self.send_control(AudioCommand::StopVoice { voice_id, fade })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {
@@ -136,7 +136,7 @@ impl AudioState {
         &self,
         voice_id: AudioVoiceId,
         at: acacia_audio_clock::AudioScheduledTime,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         at.validate(self)?;
         fade.validate()?;
@@ -161,7 +161,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn set_volume(&mut self, voice_id: AudioVoiceId, volume: f32, fade: Fade) -> Result<(), AudioError> {
+    pub fn set_volume(&mut self, voice_id: AudioVoiceId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
         validate_non_negative(volume, "volume")?;
         self.send_control(AudioCommand::SetVoiceVolume { voice_id, volume, fade })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {

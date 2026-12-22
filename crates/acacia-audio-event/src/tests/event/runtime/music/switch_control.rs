@@ -310,7 +310,7 @@ fn a_missing_event_with_nothing_playing_ends_the_switch_with_the_report() {
 #[test]
 fn a_label_with_no_case_and_no_default_fades_the_segment_out_and_ends() {
     let mut leaving = rule(named("grass"), ANY, MusicSync::NextBar);
-    leaving.fade_out = Fade::linear(0.1);
+    leaving.fade_out = AudioFade::linear(0.1);
     let mut h = harness();
     let data = switching(container(vec![leaving]));
     let (root, output) = move_at(&mut h, data, 9_600, "nothing", 16_000, 64);
@@ -400,7 +400,7 @@ fn stopping_during_a_move_takes_it_along() {
         if bridged {
             render_to(&mut h, 30_000, 480);
         }
-        h.events.stop(root, Fade::NONE).unwrap();
+        h.events.stop(root, AudioFade::NONE).unwrap();
         settle(&mut h);
         assert_eq!(h.events.state(root), EventState::Stopped, "{bridged}");
         assert_eq!(h.events.instances.len(), 1, "{bridged}");

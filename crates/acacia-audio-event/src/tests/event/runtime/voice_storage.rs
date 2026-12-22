@@ -91,7 +91,7 @@ fn loading_layers_keep_their_handle_storage_admitted_until_stopped() {
     h.tick();
     assert_eq!(memory.usage(None).reserved_bytes, pending);
     assert!(h.events.instance(id).unwrap().error().is_none());
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     assert!(h.events.instance(id).unwrap().pending_layers.is_empty());
@@ -153,7 +153,7 @@ fn transition_retirement_storage_is_ready_before_playback_acceptance() {
         conditions: Vec::new(),
         automatic: false,
         quantization: Quantization::Immediate,
-        fade: Fade::linear(0.05),
+        fade: AudioFade::linear(0.05),
         late_policy: TransitionLatePolicy::WaitForReady,
     });
     let id = h.events.create(Arc::new(data)).unwrap();

@@ -3,12 +3,12 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Fade {
+pub struct AudioFade {
     pub seconds: f32,
     pub shape: FadeShape,
 }
 
-impl Fade {
+impl AudioFade {
     pub fn validate(self) -> Result<(), acacia_audio_core::AudioError> {
         if self.seconds.is_finite() && self.seconds >= 0.0 {
             Ok(())
@@ -57,7 +57,7 @@ pub trait FadeInternal: Sized {
     fn duration_samples(self, sample_rate: u32) -> u32;
 }
 
-impl FadeInternal for Fade {
+impl FadeInternal for AudioFade {
     fn duration_samples(self, sample_rate: u32) -> u32 {
         if !self.seconds.is_finite() || self.seconds <= 0.0 {
             return 0;

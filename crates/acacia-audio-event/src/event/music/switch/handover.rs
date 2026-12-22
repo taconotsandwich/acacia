@@ -11,7 +11,7 @@ use crate::event::music::boundary::music_boundary;
 use crate::event::music::jump::{MusicEntry, stop_event_voices_at};
 use crate::event::tick::EventTick;
 use crate::{event::AudioEvents, event::EventInstance};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
@@ -216,7 +216,12 @@ impl AudioEvents {
         )
     }
 
-    fn take_over(&mut self, instance: &mut EventInstance, child: AudioEventId, fade: Fade) -> Result<(), AudioError> {
+    fn take_over(
+        &mut self,
+        instance: &mut EventInstance,
+        child: AudioEventId,
+        fade: AudioFade,
+    ) -> Result<(), AudioError> {
         self.replace_child(instance, child, fade)?;
         self.instances.get_mut(&child).expect("held segment").music.held = false;
         Ok(())
@@ -228,7 +233,7 @@ impl AudioEvents {
         mut next: Option<AudioEventId>,
         audio: &mut AudioState,
         at: &AudioScheduledTime,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         while let Some(member) = next.and_then(|id| self.instances.get_mut(&id)) {
             stop_event_voices_at(member, audio, at, fade)?;

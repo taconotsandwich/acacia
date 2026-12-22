@@ -93,7 +93,7 @@ fn a_long_chain_stays_flat_and_returns_its_memory() {
     let output = h.render(block);
     assert!(output.iter().any(|sample| *sample > 0.0));
 
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     h.tick();
     h.render(block);
     h.tick();
@@ -164,7 +164,7 @@ fn bank_closure_over_a_cycle_terminates_and_retains_both_events() {
     }
     assert!(h.render(480).iter().any(|sample| *sample > 0.0));
 
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     h.tick();
     h.render(480);
     h.tick();

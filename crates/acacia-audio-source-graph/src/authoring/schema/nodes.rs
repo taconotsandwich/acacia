@@ -7,7 +7,7 @@ use acacia_graph::{GraphMapValue, GraphValue, NodeKindDescriptor, PropertyDescri
 
 use super::{Keys, choice, count, flag, float, key_ref, node_kind, optional, ports, required};
 use crate::{GraphMath, ModalOptions, WindOptions};
-use acacia_audio_core::Waveform;
+use acacia_audio_core::AudioWaveform;
 use acacia_audio_voice::voice::granular::GranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
@@ -58,11 +58,11 @@ fn signal_properties() -> Vec<PropertyDescriptor> {
 fn oscillator_properties() -> Vec<PropertyDescriptor> {
     let defaults = AudioOscillatorOptions::default();
     let waveform = match defaults.waveform {
-        Waveform::Sine => WAVEFORMS[0].0,
-        Waveform::Square => WAVEFORMS[1].0,
-        Waveform::Sawtooth => WAVEFORMS[2].0,
-        Waveform::Triangle => WAVEFORMS[3].0,
-        Waveform::Noise => WAVEFORMS[4].0,
+        AudioWaveform::Sine => WAVEFORMS[0].0,
+        AudioWaveform::Square => WAVEFORMS[1].0,
+        AudioWaveform::Sawtooth => WAVEFORMS[2].0,
+        AudioWaveform::Triangle => WAVEFORMS[3].0,
+        AudioWaveform::Noise => WAVEFORMS[4].0,
     };
     vec![
         choice("options.waveform", "Waveform", &WAVEFORMS, waveform),

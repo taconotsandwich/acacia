@@ -67,7 +67,7 @@ pub(super) fn transition(
         at,
         fade_at: None,
         fade_ready: false,
-        fade: Fade::linear(8.0 / 48000.0),
+        fade: AudioFade::linear(8.0 / 48000.0),
         late_policy: TransitionLatePolicy::WaitForReady,
         overlap: false,
         bridge: None,
@@ -107,7 +107,7 @@ fn command_capture_replays_preclaimed_transition_streams_with_late_pcm_and_flush
                 None,
                 VoiceStart {
                     pan: -0.4,
-                    fade_in: Fade::s_curve(17.0 / 48000.0),
+                    fade_in: AudioFade::s_curve(17.0 / 48000.0),
                     ..Default::default()
                 },
             );

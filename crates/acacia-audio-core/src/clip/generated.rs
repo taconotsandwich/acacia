@@ -9,7 +9,7 @@ use super::AudioClip;
 /// live oscillators band-limit square, sawtooth and triangle harmonics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Waveform {
+pub enum AudioWaveform {
     Sine,
     Square,
     Sawtooth,
@@ -24,7 +24,7 @@ pub trait WaveformInternal {
     fn sample(self, phase: f64, noise: &mut u32) -> f64;
 }
 
-impl WaveformInternal for Waveform {
+impl WaveformInternal for AudioWaveform {
     fn sample(self, phase: f64, noise: &mut u32) -> f64 {
         match self {
             Self::Sine => (TAU * phase).sin(),
@@ -56,7 +56,7 @@ const PEAK: f64 = 0.5;
 impl AudioClip {
     /// A mono buffered clip of `waveform` at `hz` for `seconds` at
     /// `sample_rate`, peaking at 0.5.
-    pub fn generated(waveform: Waveform, hz: f64, seconds: f64, sample_rate: u32) -> Self {
+    pub fn generated(waveform: AudioWaveform, hz: f64, seconds: f64, sample_rate: u32) -> Self {
         let rate = f64::from(sample_rate.max(1));
         let frames = (seconds.max(0.0) * rate).round() as u64;
         let mut noise = 0x9E37_79B9;

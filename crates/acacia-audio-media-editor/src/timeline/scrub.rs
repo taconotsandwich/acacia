@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioClipLoadType, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode,
-    AudioPlayOptions, AudioPlaybackState, AudioVoiceId, Fade, engine::AudioState,
+    Audio, AudioClip, AudioClipLoadType, AudioFade, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode,
+    AudioPlayOptions, AudioPlaybackState, AudioVoiceId, engine::AudioState,
 };
 use acacia_editor_rs::{EditorContext, EditorEventKind};
 
@@ -32,7 +32,7 @@ pub(super) const GRAIN: Duration = Duration::from_millis(120);
 /// How long a stream gets to make that first sound.
 const STREAM_PATIENCE: Duration = Duration::from_secs(1);
 /// What lets a grain go without a click, and how long that may take.
-const CUT: Fade = Fade::linear(0.005);
+const CUT: AudioFade = AudioFade::linear(0.005);
 const LINGER: Duration = Duration::from_millis(100);
 /// How often a worker with a grain sounding runs its engines.
 const TICK: Duration = Duration::from_millis(10);

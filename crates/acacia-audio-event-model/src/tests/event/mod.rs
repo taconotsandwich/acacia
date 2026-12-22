@@ -78,8 +78,8 @@ fn footstep_event() -> AudioEvent {
             loop_region: None,
             ..Default::default()
         },
-        fade_in: acacia_audio_clock::Fade::default(),
-        fade_out: acacia_audio_clock::Fade {
+        fade_in: acacia_audio_clock::AudioFade::default(),
+        fade_out: acacia_audio_clock::AudioFade {
             seconds: 0.1,
             shape: acacia_audio_clock::FadeShape::EaseOut,
         },
@@ -133,8 +133,8 @@ fn optional_sections_default_when_absent() {
     assert!(definition.parameters.is_empty());
     assert!(definition.automation.is_empty());
     assert_eq!(definition.timeline, Timeline::default());
-    assert_eq!(definition.fade_in, acacia_audio_clock::Fade::default());
-    assert_eq!(definition.fade_out, acacia_audio_clock::Fade::default());
+    assert_eq!(definition.fade_in, acacia_audio_clock::AudioFade::default());
+    assert_eq!(definition.fade_out, acacia_audio_clock::AudioFade::default());
 }
 
 #[test]
@@ -231,7 +231,7 @@ fn zero_max_instances_is_rejected() {
 fn asset_reference_walks_agree_on_every_instrument() {
     use crate::timeline::TimelineAction;
     use crate::{EventCommand, EventTransition, TransitionDestination};
-    use acacia_audio_clock::Fade;
+    use acacia_audio_clock::AudioFade;
     use acacia_audio_clock::Quantization;
     use acacia_audio_mixer::event::TransitionLatePolicy;
 
@@ -244,7 +244,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
     };
     let stop = |event: &str| EventCommand::StopEvent {
         event: event.into(),
-        fade: Fade::NONE,
+        fade: AudioFade::NONE,
     };
     let global = || EventCommand::SetGlobalParameter {
         parameter: "gain".into(),
@@ -262,7 +262,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
         conditions: Vec::new(),
         automatic: false,
         quantization: Quantization::Immediate,
-        fade: Fade::NONE,
+        fade: AudioFade::NONE,
         late_policy: TransitionLatePolicy::default(),
     };
     let cases = [
@@ -357,7 +357,7 @@ fn asset_reference_walks_agree_on_every_container_and_stinger() {
         ChildOptions, DialogueEntry, DialogueEvent, MusicPlaylist, MusicRuleMatch, MusicSwitchContainer, MusicSync,
         MusicTransitionRule, PlaylistItem, Stinger, StingerTable, SwitchCase, SwitchContainer,
     };
-    use acacia_audio_clock::Fade;
+    use acacia_audio_clock::AudioFade;
 
     let stingers = |events: &[&str]| StingerTable {
         entries: events
@@ -383,8 +383,8 @@ fn asset_reference_walks_agree_on_every_container_and_stinger() {
         from: MusicRuleMatch::Any,
         to: MusicRuleMatch::Any,
         sync: MusicSync::Immediate,
-        fade_out: Fade::NONE,
-        fade_in: Fade::NONE,
+        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::NONE,
         bridge: bridge.map(str::to_owned),
         destination_marker: None,
     };
@@ -394,7 +394,7 @@ fn asset_reference_walks_agree_on_every_container_and_stinger() {
                 parameter: "surface".into(),
                 cases: vec![case("grass"), case("stone")],
                 default_event: Some("default".into()),
-                crossfade: Fade::NONE,
+                crossfade: AudioFade::NONE,
                 child: ChildOptions::default(),
             }),
             vec!["grass event", "stone event", "default"],

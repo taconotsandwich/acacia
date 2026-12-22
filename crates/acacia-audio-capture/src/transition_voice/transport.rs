@@ -10,7 +10,7 @@ use acacia_audio_voice::voice::routing::VoiceSend;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedPendingStop {
     pub at: RecordedScheduledTime,
-    pub fade: Fade,
+    pub fade: AudioFade,
     pub started: bool,
 }
 

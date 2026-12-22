@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use acacia_audio_capture_api::RecordedDecision;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioClipMetadata, AudioCodec, AudioError, AudioMemory};
 use acacia_audio_mixer::TransitionLatePolicy;
 use acacia_audio_source_graph::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
@@ -181,7 +181,7 @@ fn transition(sample_rate: u32) -> RecordedTransition {
         voices: Vec::new(),
         old: Vec::new(),
         at: 0,
-        fade: Fade::NONE,
+        fade: AudioFade::NONE,
         late_policy: TransitionLatePolicy::default(),
         overlap: false,
         bridge: None,

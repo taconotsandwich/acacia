@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_spatial::AudioAttenuationMode;
 use acacia_audio_spatial::SpatialParams;
 
@@ -37,13 +37,13 @@ fn spatial_params_default_attenuation_model() {
 fn audio_command_stop_voice_fields() {
     let cmd = AudioCommand::StopVoice {
         voice_id: AudioVoiceId(1),
-        fade: Fade::linear(0.2),
+        fade: AudioFade::linear(0.2),
     };
     let AudioCommand::StopVoice { voice_id, fade } = cmd else {
         panic!("unexpected variant");
     };
     assert_eq!(voice_id, AudioVoiceId(1));
-    assert_eq!(fade, Fade::linear(0.2));
+    assert_eq!(fade, AudioFade::linear(0.2));
 }
 
 #[test]
@@ -51,12 +51,12 @@ fn audio_command_set_bus_volume_fields() {
     let cmd = AudioCommand::SetBusVolume {
         bus: AudioBusId(0),
         volume: 0.8,
-        fade: Fade::ease_out(0.05),
+        fade: AudioFade::ease_out(0.05),
     };
     if let AudioCommand::SetBusVolume { bus, volume, fade } = cmd {
         assert_eq!(bus, AudioBusId(0));
         assert!((volume - 0.8).abs() < f32::EPSILON);
-        assert_eq!(fade, Fade::ease_out(0.05));
+        assert_eq!(fade, AudioFade::ease_out(0.05));
     } else {
         panic!("unexpected variant");
     }

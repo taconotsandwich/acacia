@@ -58,7 +58,7 @@ pub struct RecordedVoiceStart<
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
-    pub fade_in: acacia_audio_clock::Fade,
+    pub fade_in: acacia_audio_clock::AudioFade,
     pub volume: f32,
     pub playback_rate: f32,
     pub pan: f32,

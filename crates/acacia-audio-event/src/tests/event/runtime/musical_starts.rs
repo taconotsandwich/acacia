@@ -186,7 +186,7 @@ fn failed_admission_retries_the_grid_and_stopping_before_it_cancels_playback() {
     h.render(1);
     h.beat.set_bpm(60.0).unwrap();
     h.render(1);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     level(&h.render(200), 0.0);
     h.tick();

@@ -6,7 +6,7 @@ use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
 use acacia_audio::{
-    Audio, AudioEventId, AudioEvents, EventInstance, EventState, Fade, Quantization, engine::AudioState,
+    Audio, AudioEventId, AudioEvents, AudioFade, EventInstance, EventState, Quantization, engine::AudioState,
 };
 
 use super::*;
@@ -69,7 +69,7 @@ fn say(stage: &mut Stage, root: AudioEventId, speaker: &str, mood: &str) -> Resu
     };
     let reference = events.instance(child).unwrap().asset_reference().to_owned();
     let output = stage.output(HEARD);
-    stage.events().stop(root, Fade::NONE).unwrap();
+    stage.events().stop(root, AudioFade::NONE).unwrap();
     for _ in 0..STOP_ROUNDS {
         stage.output(HEARD);
     }

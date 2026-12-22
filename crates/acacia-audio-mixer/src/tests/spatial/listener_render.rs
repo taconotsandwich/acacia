@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_spatial::AudioListener;
@@ -362,7 +362,7 @@ fn weighted_fades_advance_once_per_source_frame() {
             1,
             &[1.0; 64],
             VoiceStart {
-                fade_in: Fade::linear(0.001),
+                fade_in: AudioFade::linear(0.001),
                 listeners: selection(mask, ListenerBlend::Weighted),
                 ..Default::default()
             },

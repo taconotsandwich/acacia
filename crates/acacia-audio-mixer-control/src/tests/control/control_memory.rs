@@ -1,7 +1,7 @@
 use super::*;
 use crate::fixture::MixerFixture;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::Fade;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::config::{AudioBusConfig, AudioSendConfig, AudioVcaConfig};
@@ -66,7 +66,7 @@ fn mixer_control_tables_and_owned_names_account_for_retained_allocations() {
     );
     drop(config);
     assert_eq!(mixer.bus(singing).unwrap().path, "Singing");
-    mixer.set_vca_volume(performers, 0.25, Fade::default()).unwrap();
+    mixer.set_vca_volume(performers, 0.25, AudioFade::default()).unwrap();
     assert_eq!(mixer.vca_volume(performers), Some(0.25));
     assert!(matches!(receiver.try_recv().unwrap(), AudioCommand::SetVcaVolume { volume, .. } if volume == 0.25));
     drop(mixer);

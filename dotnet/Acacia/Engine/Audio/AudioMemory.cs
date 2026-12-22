@@ -1,19 +1,21 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Audio;
 
-internal sealed class AudioMemory : IDisposable
+/// <summary>The audio allocation budget: what each category holds and may hold.</summary>
+public sealed class AudioMemory : IDisposable
 {
     private readonly ulong _handle;
     private int _disposed;
 
     private AudioMemory(ulong handle) => _handle = handle;
 
-    public static unsafe AudioMemory Create()
+    internal static unsafe AudioMemory Create()
     {
         ulong handle;
         AudioInterop.Check(NativeMethods.acacia_audio_memory_create((IntPtr)(&handle)), "Audio memory creation failed");
         return new(handle);
     }
 
+    /// <summary>A handle on the running engine's budget; disposing it leaves the budget in place.</summary>
     public static unsafe AudioMemory FromRuntime()
     {
         ulong handle;
@@ -30,7 +32,7 @@ internal sealed class AudioMemory : IDisposable
         return _handle;
     }
 
-    internal unsafe AudioSampleMemory Samples
+    public unsafe AudioSampleMemory Samples
     {
         get
         {
@@ -44,7 +46,7 @@ internal sealed class AudioMemory : IDisposable
     }
 
     /// <summary>A null category selects the total across all engine categories.</summary>
-    internal unsafe AudioMemoryUsage Usage(AudioMemoryCategory? category = null)
+    public unsafe AudioMemoryUsage Usage(AudioMemoryCategory? category = null)
     {
         int nativeCategory = Category(category);
         FfiAudioMemoryUsage value;
@@ -57,7 +59,7 @@ internal sealed class AudioMemory : IDisposable
 
     /// <summary>Defaults to ulong.MaxValue. Lowering below retained storage
     /// fails without changing the limit or evicting banks.</summary>
-    internal void SetLimit(ulong bytes, AudioMemoryCategory? category = null) =>
+    public void SetLimit(ulong bytes, AudioMemoryCategory? category = null) =>
         AudioInterop.Check(
             NativeMethods.acacia_audio_set_memory_limit(RequireHandle(), Category(category), bytes),
             "Audio memory limit change failed"

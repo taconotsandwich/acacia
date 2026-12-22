@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -23,7 +23,7 @@ pub struct SequenceSettings {
     pub loop_count: u32,
     /// How one clip of a continuous start hands over to the next entry. It lasts
     /// at most half of the outgoing clip.
-    pub item_crossfade: Fade,
+    pub item_crossfade: AudioFade,
 }
 
 impl Default for SequenceSettings {
@@ -31,7 +31,7 @@ impl Default for SequenceSettings {
         Self {
             mode: SequenceMode::Step,
             loop_count: 1,
-            item_crossfade: Fade::NONE,
+            item_crossfade: AudioFade::NONE,
         }
     }
 }

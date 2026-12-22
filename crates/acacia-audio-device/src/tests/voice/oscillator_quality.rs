@@ -10,9 +10,9 @@ fn steady_tones_preserve_fundamental_gain_and_keep_aliases_below_minus_96_db() {
     let mut output = fft.make_output_vec();
     let mut scratch = fft.make_scratch_vec();
     for (waveform, expected_peak) in [
-        (Waveform::Sawtooth, 1.0 / PI),
-        (Waveform::Square, 2.0 / PI),
-        (Waveform::Triangle, 4.0 / (PI * PI)),
+        (AudioWaveform::Sawtooth, 1.0 / PI),
+        (AudioWaveform::Square, 2.0 / PI),
+        (AudioWaveform::Triangle, 4.0 / (PI * PI)),
     ] {
         for (sample_rate, playback_rate) in [(44_100, 2.0), (48_000, 1.0), (96_000, 4.0), (48_000, 0.5)] {
             // Coherent tones, including bass, table boundaries, the old folded
@@ -49,7 +49,7 @@ fn steady_tones_preserve_fundamental_gain_and_keep_aliases_below_minus_96_db() {
                         let harmonic = bin / fundamental;
                         !(*bin < FRAMES / 2
                             && bin % fundamental == 0
-                            && (waveform == Waveform::Sawtooth || harmonic % 2 == 1))
+                            && (waveform == AudioWaveform::Sawtooth || harmonic % 2 == 1))
                     })
                     .map(|(_, value)| value.norm_sqr())
                     .sum();
@@ -66,7 +66,7 @@ fn steady_tones_preserve_fundamental_gain_and_keep_aliases_below_minus_96_db() {
 
 #[test]
 fn mixer_block_boundaries_do_not_change_bandlimited_waveforms() {
-    for waveform in [Waveform::Sawtooth, Waveform::Square, Waveform::Triangle] {
+    for waveform in [AudioWaveform::Sawtooth, AudioWaveform::Square, AudioWaveform::Triangle] {
         let (mut audio, mut mixer, rx) = controls();
         let options = AudioOscillatorOptions {
             waveform,

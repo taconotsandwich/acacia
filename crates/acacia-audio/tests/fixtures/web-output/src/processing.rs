@@ -1,8 +1,8 @@
 use std::cell::Cell;
 
 use acacia_audio::{
-    Audio, AudioClip, AudioEffect, AudioEffectConfig, AudioPlayOptions, AudioTimeStretchOptions, AudioVoiceId, Fade,
-    TimeStretchQuality, engine::AudioState,
+    Audio, AudioClip, AudioEffect, AudioEffectConfig, AudioFade, AudioPlayOptions, AudioTimeStretchOptions,
+    AudioVoiceId, TimeStretchQuality, engine::AudioState,
 };
 use wasm_bindgen::prelude::*;
 
@@ -33,7 +33,7 @@ pub fn start_processing(quality: u8, effect: bool) -> Result<u32, JsValue> {
         let app = slot.as_mut().ok_or_else(|| error("no play session"))?;
         let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
         if let Some(voice) = VOICE.take() {
-            state.stop(voice, Fade::NONE).map_err(error)?;
+            state.stop(voice, AudioFade::NONE).map_err(error)?;
         }
         let samples = (0..44_100 * 4)
             .map(|frame| {

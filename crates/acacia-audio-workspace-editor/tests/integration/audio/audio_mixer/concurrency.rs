@@ -1,7 +1,7 @@
 //! The concurrency page: a group reaches the file and comes back from it, one edit
 //! is one undo step, and what conflicts shows.
 
-use acacia_audio::{ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, Fade, FadeShape};
+use acacia_audio::{AudioFade, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, FadeShape};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
@@ -36,7 +36,7 @@ const SETTINGS: ConcurrencySettings = ConcurrencySettings {
     rule: ConcurrencyRule::StopOldest,
     limit_to_owner: true,
     retrigger_seconds: 0.25,
-    steal_fade: Fade {
+    steal_fade: AudioFade {
         seconds: 0.5,
         shape: FadeShape::SCurve,
     },

@@ -106,7 +106,7 @@ fn assert_level(h: &mut Harness, amplitude: f32) {
 }
 
 fn finish(h: &mut Harness, event: AudioEventId) {
-    h.events.stop(event, Fade::default()).unwrap();
+    h.events.stop(event, AudioFade::default()).unwrap();
     h.tick();
     h.render(64);
     h.tick();
@@ -386,7 +386,7 @@ fn inspection_names_the_language_and_lists_documents_apart_from_bank_assets() {
             .iter()
             .all(|asset| asset.kind == AudioBankAssetKind::Clip)
     );
-    h.events.stop_all(Fade::default()).unwrap();
+    h.events.stop_all(AudioFade::default()).unwrap();
     h.tick();
 }
 

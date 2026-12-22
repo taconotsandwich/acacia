@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use acacia_audio::{AudioEventId, AudioOwnerId, EventState, Fade, Quantization};
+use acacia_audio::{AudioEventId, AudioFade, AudioOwnerId, EventState, Quantization};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::{MIXER_PATH, MIXER_WINDOW};
@@ -250,7 +250,7 @@ fn saved_ducking_lowers_the_older_sound_and_lets_it_recover() {
     });
     assert_level(heard[ATTACK + 512], MIDDLE + 0.5 * LOUD, "the older is down");
 
-    stage.events().stop(newest, Fade::NONE).unwrap();
+    stage.events().stop(newest, AudioFade::NONE).unwrap();
     let heard = stage.play(RECOVERY + 2_048);
     let from = rises_from(&heard);
     assert_follows(&heard, from, RECOVERY, |frame| {
@@ -276,7 +276,7 @@ fn saved_ducking_that_may_not_recover_stays_down() {
     let newest = stage.start(&newer, 2);
     assert_level(stage.rest(1_024), MIDDLE + 0.5 * LOUD, "the older is down");
 
-    stage.events().stop(newest, Fade::NONE).unwrap();
+    stage.events().stop(newest, AudioFade::NONE).unwrap();
     stage.rest(1_024);
     stage.settle_voices(1);
     assert_level(stage.rest(4_096), 0.5 * LOUD, "it stays down");

@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::{AudioError, clip::AudioClip};
@@ -186,8 +186,8 @@ fn definition(instrument: Instrument) -> AudioEvent {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     }
 }
 
@@ -361,7 +361,7 @@ fn stopping_retries_after_command_backpressure() {
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopping);
     h.render(1);

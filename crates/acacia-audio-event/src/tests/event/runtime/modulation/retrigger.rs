@@ -53,7 +53,7 @@ fn event_modulator_release_does_not_gate_future_voice_starts() {
     let output = h.render(49);
     assert_level(&output[..2], 0.5);
     assert_level(&output[96..], 0.0);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();

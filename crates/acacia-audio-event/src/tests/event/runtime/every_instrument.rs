@@ -105,7 +105,7 @@ fn instruments() -> Vec<Instrument> {
             parameter: "case".into(),
             cases: vec![case()],
             default_event: None,
-            crossfade: Fade::NONE,
+            crossfade: AudioFade::NONE,
             child: Default::default(),
         }),
         Instrument::Playlist(MusicPlaylist {

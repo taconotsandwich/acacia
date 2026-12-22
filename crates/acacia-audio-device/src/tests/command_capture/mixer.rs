@@ -119,7 +119,7 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
         .try_send(AudioCommand::SetVcaVolume {
             vca: 0,
             volume: 0.2,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     run.render(159);

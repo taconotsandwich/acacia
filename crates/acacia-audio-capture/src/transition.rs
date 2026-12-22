@@ -8,7 +8,7 @@ use acacia_audio_mixer::{
 };
 use acacia_audio_voice::voice::group::GroupStart;
 
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 use std::sync::Arc;
@@ -26,7 +26,7 @@ pub struct RecordedTransition<V = Vec<RecordedPreparedVoice>, O = Vec<AudioVoice
     pub voices: V,
     pub old: O,
     pub at: u64,
-    pub fade: Fade,
+    pub fade: AudioFade,
     pub late_policy: TransitionLatePolicy,
     pub overlap: bool,
     pub bridge: Option<RecordedTransitionBridge>,
@@ -159,7 +159,7 @@ impl RecordedTransition {
             at: self.at,
             fade_at: None,
             fade_ready: false,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
             late_policy: self.late_policy,
             overlap: self.overlap,
             bridge: None,

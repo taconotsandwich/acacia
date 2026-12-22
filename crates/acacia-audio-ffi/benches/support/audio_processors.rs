@@ -232,7 +232,7 @@ pub(crate) fn spatializer(runtime: &CoreClrRuntime, assembly: &Path, pressure: b
             measurement.observe(observed);
             assert!(step(12) > 0);
             host.with_mut(|world| {
-                AudioState::of_mut(world.resource_mut::<Audio>()).stop(voice, acacia_audio::Fade::NONE)
+                AudioState::of_mut(world.resource_mut::<Audio>()).stop(voice, acacia_audio::AudioFade::NONE)
             })
             .unwrap();
             for command in receiver.try_iter() {

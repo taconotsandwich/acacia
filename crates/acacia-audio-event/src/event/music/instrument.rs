@@ -16,8 +16,8 @@ use crate::event::transition_runtime::PendingTransition;
 use crate::event::update::offset_placement;
 use crate::event::voice_options::EventVoiceOptions;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioScheduledTime;
-use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioMixer;
@@ -193,7 +193,7 @@ impl AudioEvents {
             (true, None) if clock >= at.saturating_add(frames) => Ok(false),
             (true, None) => {
                 if let Some(voice) = &request.instrument_voice {
-                    tick.audio.stop_at(voice.id, u64::MAX.into(), Fade::NONE)?;
+                    tick.audio.stop_at(voice.id, u64::MAX.into(), AudioFade::NONE)?;
                 }
                 jump.paused_at = Some(clock);
                 let held = jump.take_held();
@@ -312,7 +312,7 @@ impl AudioEvents {
             let volume =
                 (f64::from(volume * control.gain) * f64::from(voice.layer_volume)).min(f64::from(f32::MAX)) as f32;
             if voice.volume != volume {
-                audio.set_volume(voice.id, volume, Fade::NONE)?;
+                audio.set_volume(voice.id, volume, AudioFade::NONE)?;
                 voice.volume = volume;
             }
             let playback_rate = (playback_rate * control.rate * voice.layer_playback_rate).clamp(1.0 / 16.0, 4.0);

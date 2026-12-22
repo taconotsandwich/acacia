@@ -8,7 +8,7 @@ use acacia_scripting_core::assets::{alloc_asset_handle, loaded_asset};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 
 use crate::value;
-use acacia_audio_core::{AudioClip, Waveform};
+use acacia_audio_core::{AudioClip, AudioWaveform};
 
 /// Copies complete interleaved PCM frames into a loaded clip. The returned
 /// asset handle owns the clip until released with `acacia_asset_handle_release`.
@@ -96,13 +96,13 @@ pub extern "C" fn acacia_audio_clip_generated(
     })
 }
 
-pub(super) fn resolve_waveform(waveform: u8) -> Result<Waveform, StatusCode> {
+pub(super) fn resolve_waveform(waveform: u8) -> Result<AudioWaveform, StatusCode> {
     Ok(match waveform {
-        0 => Waveform::Sine,
-        1 => Waveform::Square,
-        2 => Waveform::Sawtooth,
-        3 => Waveform::Triangle,
-        4 => Waveform::Noise,
+        0 => AudioWaveform::Sine,
+        1 => AudioWaveform::Square,
+        2 => AudioWaveform::Sawtooth,
+        3 => AudioWaveform::Triangle,
+        4 => AudioWaveform::Noise,
         _ => return Err(value::invalid("generated audio waveform is invalid")),
     })
 }

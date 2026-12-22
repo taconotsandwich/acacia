@@ -6,7 +6,7 @@ use acacia_loader::Handle;
 
 use super::tick::EventTick;
 use super::{AudioEvents, EventInstance, EventState};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::Instrument;
@@ -15,10 +15,10 @@ use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 pub(super) struct SnapshotState {
     pending: Option<Handle<AudioSnapshot>>,
     name: Option<String>,
-    fade_out: Fade,
+    fade_out: AudioFade,
     release_at: Option<u64>,
     intensity: f32,
-    pending_fade: Option<Fade>,
+    pending_fade: Option<AudioFade>,
 }
 
 impl Default for SnapshotState {
@@ -26,7 +26,7 @@ impl Default for SnapshotState {
         Self {
             pending: None,
             name: None,
-            fade_out: Fade::NONE,
+            fade_out: AudioFade::NONE,
             release_at: None,
             intensity: 1.0,
             pending_fade: None,
@@ -64,7 +64,12 @@ impl AudioEvents {
     /// pre-start call overrides the asset's attack with this fade. Fades follow
     /// the DSP clock even while paused. The target survives stop/restart; the
     /// next restart uses the asset's attack unless another fade is requested.
-    pub fn set_snapshot_intensity(&mut self, id: AudioEventId, intensity: f32, fade: Fade) -> Result<(), AudioError> {
+    pub fn set_snapshot_intensity(
+        &mut self,
+        id: AudioEventId,
+        intensity: f32,
+        fade: AudioFade,
+    ) -> Result<(), AudioError> {
         if !(0.0..=1.0).contains(&intensity) {
             return Err(acacia_audio_event_model::parameter_value::invalid(
                 "snapshot intensity must be finite and in 0..=1",
@@ -160,10 +165,10 @@ impl AudioEvents {
                 instance
                     .snapshot
                     .pending_fade
-                    .unwrap_or(Fade::linear(data.fade_in_seconds)),
+                    .unwrap_or(AudioFade::linear(data.fade_in_seconds)),
             )?;
             instance.snapshot.name = Some(data.name.clone());
-            instance.snapshot.fade_out = Fade::linear(data.fade_out_seconds);
+            instance.snapshot.fade_out = AudioFade::linear(data.fade_out_seconds);
             instance.snapshot.pending = None;
             instance.snapshot.pending_fade = None;
             instance.start_at = Some(start);

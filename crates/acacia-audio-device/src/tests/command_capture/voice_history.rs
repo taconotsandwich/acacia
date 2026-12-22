@@ -80,7 +80,7 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
                 looping: true,
                 loop_region: Some(17..291),
                 playback_rate: 0.913,
-                fade_in: Fade::s_curve(0.013),
+                fade_in: AudioFade::s_curve(0.013),
                 modulators,
                 effects: EffectChain::from_config(
                     &[AudioEffectConfig::Delay {

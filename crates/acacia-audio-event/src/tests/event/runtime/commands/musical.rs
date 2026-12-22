@@ -54,7 +54,7 @@ fn stopping_a_quantized_control_before_execution_leaves_its_target_unchanged() {
         .unwrap();
     h.events.start(id, Quantization::NextTick).unwrap();
     h.tick();
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     h.render(100);
     h.tick();

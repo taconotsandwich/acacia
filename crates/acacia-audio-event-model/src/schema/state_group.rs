@@ -2,7 +2,7 @@ use acacia_binary::Value;
 use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
 
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::validation::nested_field;
 use acacia_audio_core::{validation::invalid, validation::non_empty};
@@ -22,7 +22,7 @@ pub struct AudioStateTransition {
     pub from: String,
     pub to: String,
     #[serde(default)]
-    pub fade: Fade,
+    pub fade: AudioFade,
 }
 
 /// Mutually exclusive states of the mix: exactly one is current at a time.
@@ -32,7 +32,7 @@ pub struct AudioStateGroup {
     pub states: Vec<AudioStateEntry>,
     pub default_state: String,
     #[serde(default)]
-    pub default_transition: Fade,
+    pub default_transition: AudioFade,
     #[serde(default)]
     pub transitions: Vec<AudioStateTransition>,
 }

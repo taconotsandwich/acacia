@@ -3,7 +3,7 @@ use acacia_audio_core::{
 };
 
 use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -144,7 +144,7 @@ fn matrix_validation_and_backpressure_preserve_the_last_accepted_routing() {
     audio.set_voice_mix_matrix(voice, None).unwrap();
     assert!(audio.voice_mix_matrix(voice).unwrap().is_none());
     rx.recv().unwrap();
-    audio.stop(voice, Fade::NONE).unwrap();
+    audio.stop(voice, AudioFade::NONE).unwrap();
     assert!(audio.voice_mix_matrix(voice).is_err());
     assert!(audio.set_voice_mix_matrix(voice, Some(&next)).is_err());
 }
@@ -430,7 +430,7 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
                 bus: AudioBusId(0),
                 volume: 1.0,
                 priority: u8::MAX,
-                fade_in: Fade::NONE,
+                fade_in: AudioFade::NONE,
             }
         ),
         Err(AudioError::MemoryBudget { .. })

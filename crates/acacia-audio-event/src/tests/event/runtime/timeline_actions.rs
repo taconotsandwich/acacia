@@ -181,7 +181,7 @@ fn stopping_cancels_pending_loading_and_later_actions() {
     let id = begin(&mut h, source(vec![launch(0.0, "child"), action(0.125, 2.0)]));
     h.render(6_001);
     h.tick();
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     acacia_loader::engine::handle_set_loaded(&handle, target());
     h.tick();
     h.render(1);
@@ -273,7 +273,7 @@ fn transitioning_tail_cannot_dispatch_commands_after_the_jump() {
         conditions: Vec::new(),
         automatic: false,
         quantization: Quantization::NextBeat,
-        fade: Fade::linear(0.1),
+        fade: AudioFade::linear(0.1),
         late_policy: TransitionLatePolicy::default(),
     });
     let id = begin(&mut h, data);
@@ -304,7 +304,7 @@ fn a_self_stop_cancels_later_actions_at_the_same_boundary() {
                 position_seconds: 0.125,
                 command: EventCommand::StopEvent {
                     event: "self".into(),
-                    fade: Fade::NONE,
+                    fade: AudioFade::NONE,
                 },
             },
             action(0.125, 1.0),

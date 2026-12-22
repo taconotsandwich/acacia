@@ -3,7 +3,7 @@
 
 use std::f32::consts::TAU;
 
-use acacia_audio::{AudioEventId, EventState, Fade, Quantization};
+use acacia_audio::{AudioEventId, AudioFade, EventState, Quantization};
 
 use super::*;
 use crate::audio_authoring::audio_event::stage::{EDGE, Stage, assert_follows, assert_level, frame_of, ramp};
@@ -45,7 +45,7 @@ fn set_points(document: &mut EventDocument, points: &str, shown: &str) {
 
 /// Stop `id` and wait until `voices` voices remain.
 fn stop(stage: &mut Stage, id: AudioEventId, voices: usize) {
-    stage.events().stop(id, Fade::NONE).unwrap();
+    stage.events().stop(id, AudioFade::NONE).unwrap();
     stage.rest(1_024);
     stage.settle_voices(voices);
 }

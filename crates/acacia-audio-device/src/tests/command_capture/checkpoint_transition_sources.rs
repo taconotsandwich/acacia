@@ -31,7 +31,7 @@ fn command_capture_checkpoint_retimes_and_freezes_shared_transition_deadlines() 
     .into_boxed_slice();
     transition.voices[0].as_mut().unwrap().start_at = Some(start.offset_frames(30));
     transition.voices[1].as_mut().unwrap().start_at = Some(start.offset_frames(80));
-    transition.fade = Fade::linear(40.5 / 48000.0);
+    transition.fade = AudioFade::linear(40.5 / 48000.0);
     ready.store(true, Ordering::Release);
     run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.audio

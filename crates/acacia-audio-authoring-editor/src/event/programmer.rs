@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioClipLoadType, AudioEvent, AudioEventId, AudioEvents, AudioMixerSettings, AudioNotice,
-    EventState, Fade, Quantization, engine::AudioState,
+    Audio, AudioClip, AudioClipLoadType, AudioEvent, AudioEventId, AudioEvents, AudioFade, AudioMixerSettings,
+    AudioNotice, EventState, Quantization, engine::AudioState,
 };
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
@@ -187,7 +187,9 @@ impl Audition {
     /// Stop the event and let go of its instance.
     pub(super) fn stop(&mut self) -> Result<(), String> {
         let events = self.app.world.resource_mut::<AudioEvents>();
-        events.stop(self.event, Fade::NONE).map_err(|error| error.to_string())?;
+        events
+            .stop(self.event, AudioFade::NONE)
+            .map_err(|error| error.to_string())?;
         events.release(self.event).map_err(|error| error.to_string())
     }
 

@@ -106,7 +106,7 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
             .set_send(AudioBusId(41), AudioBusId(9), 0.41, AudioSendTap::PreFader)
             .unwrap();
         run.render(29);
-        run.audio.stop(voice, Fade::linear(0.0007)).unwrap();
+        run.audio.stop(voice, AudioFade::linear(0.0007)).unwrap();
         run.render(211);
         assert!(run.samples.iter().any(|value| value.abs() > 0.01));
         let log = finish(run, capture);

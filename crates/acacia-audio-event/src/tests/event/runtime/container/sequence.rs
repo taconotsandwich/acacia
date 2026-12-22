@@ -16,15 +16,21 @@ const B: f32 = 0.25;
 const C: f32 = 0.125;
 const OVERLAP: usize = 2_400;
 
-fn overlap() -> Fade {
-    Fade::linear(OVERLAP as f32 / 48_000.0)
+fn overlap() -> AudioFade {
+    AudioFade::linear(OVERLAP as f32 / 48_000.0)
 }
 
 fn names(paths: &[&str]) -> Vec<String> {
     paths.iter().map(|path| path.to_string()).collect()
 }
 
-fn sequence(mode: SequenceMode, clips: &[&str], events: &[&str], loop_count: u32, item_crossfade: Fade) -> AudioEvent {
+fn sequence(
+    mode: SequenceMode,
+    clips: &[&str],
+    events: &[&str],
+    loop_count: u32,
+    item_crossfade: AudioFade,
+) -> AudioEvent {
     let mut event = definition(Instrument::Multi {
         clips: names(clips),
         selection: SelectionMode::Sequential,
@@ -39,7 +45,7 @@ fn sequence(mode: SequenceMode, clips: &[&str], events: &[&str], loop_count: u32
     event
 }
 
-fn continuous(clips: &[&str], loop_count: u32, crossfade: Fade) -> AudioEvent {
+fn continuous(clips: &[&str], loop_count: u32, crossfade: AudioFade) -> AudioEvent {
     sequence(SequenceMode::Continuous, clips, &[], loop_count, crossfade)
 }
 
@@ -105,13 +111,13 @@ fn step_mode_plays_the_next_entry_on_each_start_and_wraps_at_the_end() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 480_000, A);
     tone(&mut h, "b", 480_000, B);
-    let event = Arc::new(sequence(SequenceMode::Step, &["a", "b"], &[], 1, Fade::NONE));
+    let event = Arc::new(sequence(SequenceMode::Step, &["a", "b"], &[], 1, AudioFade::NONE));
     for expected in [A, B, A, B, A] {
         let id = h.events.create(event.clone()).unwrap();
         h.events.start(id, Quantization::Immediate).unwrap();
         h.tick();
         level(&h.render(64), expected);
-        h.events.stop(id, Fade::NONE).unwrap();
+        h.events.stop(id, AudioFade::NONE).unwrap();
         h.tick();
         h.render(64);
         h.tick();
@@ -124,7 +130,7 @@ fn a_continuous_sequence_starts_each_entry_on_its_exact_sample_for_each_pass() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 6_000, A);
     tone(&mut h, "b", 9_000, B);
-    let id = begin(&mut h, continuous(&["a", "b"], 2, Fade::NONE));
+    let id = begin(&mut h, continuous(&["a", "b"], 2, AudioFade::NONE));
     h.tick();
     let output = play(&mut h, 64, 31_000);
     spans(
@@ -146,7 +152,7 @@ fn entries_inside_the_start_lookahead_start_in_one_tick() {
     tone(&mut h, "a", 1_000, A);
     tone(&mut h, "b", 1_000, B);
     tone(&mut h, "c", 4_000, C);
-    let id = begin(&mut h, continuous(&["a", "b", "c"], 1, Fade::NONE));
+    let id = begin(&mut h, continuous(&["a", "b", "c"], 1, AudioFade::NONE));
     h.tick();
     assert_eq!(h.events.instances[&id].spawned, 3);
     let output = play(&mut h, 1024, 6_100);
@@ -209,7 +215,7 @@ fn an_item_crossfade_lasts_at_most_half_of_the_outgoing_clip() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 4_800, A);
     tone(&mut h, "b", 4_800, B);
-    begin(&mut h, continuous(&["a", "b"], 1, Fade::linear(1.0)));
+    begin(&mut h, continuous(&["a", "b"], 1, AudioFade::linear(1.0)));
     h.tick();
     let output = play(&mut h, 64, 7_400);
     spans(&output, &[(0, 2_400, A), (4_800, 7_200, B), (7_200, 7_400, 0.0)]);
@@ -221,8 +227,8 @@ fn only_the_first_entry_fades_in() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 4_800, A);
     tone(&mut h, "b", 4_800, B);
-    let mut event = continuous(&["a", "b"], 1, Fade::NONE);
-    event.fade_in = Fade::linear(0.01);
+    let mut event = continuous(&["a", "b"], 1, AudioFade::NONE);
+    event.fade_in = AudioFade::linear(0.01);
     begin(&mut h, event);
     h.tick();
     let output = play(&mut h, 64, 9_600);
@@ -235,8 +241,8 @@ fn only_the_first_entry_fades_in() {
 fn the_first_entry_keeps_the_fade_its_parent_asked_for() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 4_800, A);
-    let id = begin(&mut h, continuous(&["a"], 1, Fade::NONE));
-    h.events.instances.get_mut(&id).unwrap().nested.entry_fade = Some(Fade::linear(0.01));
+    let id = begin(&mut h, continuous(&["a"], 1, AudioFade::NONE));
+    h.events.instances.get_mut(&id).unwrap().nested.entry_fade = Some(AudioFade::linear(0.01));
     h.tick();
     let output = play(&mut h, 64, 4_800);
     assert!((output[2 * 240] - gain(A) / 2.0).abs() < gain(A) / 100.0);
@@ -248,7 +254,7 @@ fn a_zero_loop_count_wraps_until_stopped() {
     let mut h = Harness::new(4096);
     tone(&mut h, "a", 3_000, A);
     tone(&mut h, "b", 3_000, B);
-    let id = begin(&mut h, continuous(&["a", "b"], 0, Fade::NONE));
+    let id = begin(&mut h, continuous(&["a", "b"], 0, AudioFade::NONE));
     h.tick();
     let frames = 30_000;
     let output = play(&mut h, 64, frames);
@@ -257,7 +263,7 @@ fn a_zero_loop_count_wraps_until_stopped() {
         spans(&output, &[(frame, frame + 3_000, amplitude)]);
     }
     assert_eq!(h.events.state(id), EventState::Playing);
-    h.events.stop(id, Fade::linear(0.01)).unwrap();
+    h.events.stop(id, AudioFade::linear(0.01)).unwrap();
     h.tick();
     h.render(544);
     h.tick();
@@ -276,7 +282,7 @@ fn a_stop_overrides_the_scheduled_entry_and_the_scheduled_fade_out() {
     let output = play(&mut h, 64, 5_120);
     spans(&output, &[(0, 5_120, A)]);
     assert_eq!(h.events.instances[&id].spawned, 2);
-    h.events.stop(id, Fade::linear(0.01)).unwrap();
+    h.events.stop(id, AudioFade::linear(0.01)).unwrap();
     h.tick();
     let output = play(&mut h, 64, 4_800);
     assert!(output[0] > 0.9 * gain(A));
@@ -289,7 +295,7 @@ fn the_length_of_an_entry_follows_its_rate() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 9_600, A);
     tone(&mut h, "b", 9_600, B);
-    let id = begin(&mut h, continuous(&["a", "b"], 1, Fade::NONE));
+    let id = begin(&mut h, continuous(&["a", "b"], 1, AudioFade::NONE));
     h.events.set_playback_rate(id, 2.0).unwrap();
     h.tick();
     let output = play(&mut h, 64, 9_700);
@@ -298,7 +304,7 @@ fn the_length_of_an_entry_follows_its_rate() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 9_600, A);
     tone(&mut h, "b", 9_600, B);
-    let id = begin(&mut h, continuous(&["a", "b"], 1, Fade::NONE));
+    let id = begin(&mut h, continuous(&["a", "b"], 1, AudioFade::NONE));
     h.events.set_tempo(id, 2.0).unwrap();
     h.tick();
     assert_eq!(h.events.instances[&id].next_spawn, 0.1);
@@ -309,7 +315,7 @@ fn a_key_off_ends_the_sequence_after_the_current_entry() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 24_000, A);
     tone(&mut h, "b", 24_000, B);
-    let id = begin(&mut h, continuous(&["a", "b"], 1, Fade::NONE));
+    let id = begin(&mut h, continuous(&["a", "b"], 1, AudioFade::NONE));
     h.tick();
     let start = play(&mut h, 64, 4_800);
     h.events.key_off(id).unwrap();
@@ -325,7 +331,7 @@ fn a_pause_holds_the_next_entry_back() {
     let mut h = Harness::new(4096);
     tone(&mut h, "a", 24_000, A);
     tone(&mut h, "b", 4_800, B);
-    let id = begin(&mut h, continuous(&["a", "b"], 1, Fade::NONE));
+    let id = begin(&mut h, continuous(&["a", "b"], 1, AudioFade::NONE));
     h.tick();
     let before = play(&mut h, 64, 4_800);
     h.events.pause(id).unwrap();
@@ -359,7 +365,7 @@ fn a_restart_begins_from_the_first_entry() {
 fn a_missing_entry_stops_the_sequence_with_its_error() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 9_600, A);
-    let id = begin(&mut h, continuous(&["a", "nothing"], 1, Fade::NONE));
+    let id = begin(&mut h, continuous(&["a", "nothing"], 1, AudioFade::NONE));
     h.tick();
     play(&mut h, 64, 9_600);
     assert_eq!(h.events.state(id), EventState::Stopped);
@@ -376,7 +382,7 @@ fn a_missing_entry_stops_the_sequence_with_its_error() {
 fn a_continuous_sequence_refuses_a_seek_and_a_loop_region() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 4_800, A);
-    let id = begin(&mut h, continuous(&["a"], 1, Fade::NONE));
+    let id = begin(&mut h, continuous(&["a"], 1, AudioFade::NONE));
     assert!(h.events.set_timeline_position(id, 0.01).is_err());
 
     let region = Some(acacia_audio_event_model::Region {
@@ -384,14 +390,14 @@ fn a_continuous_sequence_refuses_a_seek_and_a_loop_region() {
         start: 0.0,
         end: 0.05,
     });
-    let mut event = continuous(&["a"], 1, Fade::NONE);
+    let mut event = continuous(&["a"], 1, AudioFade::NONE);
     event.timeline.loop_region = region.clone();
     let refusal = event.validate().unwrap_err().to_string();
     assert!(refusal.contains("loop region"), "{refusal}");
     let error = h.events.create(Arc::new(event)).unwrap_err().to_string();
     assert_eq!(error, refusal);
 
-    let mut event = sequence(SequenceMode::Step, &["a"], &[], 1, Fade::NONE);
+    let mut event = sequence(SequenceMode::Step, &["a"], &[], 1, AudioFade::NONE);
     event.timeline.loop_region = region;
     assert!(h.events.create(Arc::new(event)).is_ok());
 }
@@ -430,7 +436,7 @@ fn a_playing_sequence_ticks_as_cheaply_as_a_nested_parent() {
     leaf(&mut children, "x", B);
     begin(
         &mut children,
-        sequence(SequenceMode::Continuous, &[], &["x"], 1, Fade::NONE),
+        sequence(SequenceMode::Continuous, &[], &["x"], 1, AudioFade::NONE),
     );
     children.tick();
     children.render(64);
@@ -447,7 +453,7 @@ fn a_quantized_start_moves_every_entry() {
     tone(&mut h, "a", 1_000, A);
     tone(&mut h, "b", 1_000, B);
     h.render(64);
-    let event = Arc::new(continuous(&["a", "b"], 1, Fade::NONE));
+    let event = Arc::new(continuous(&["a", "b"], 1, AudioFade::NONE));
     let id = h.events.create(event).unwrap();
     h.events.start(id, Quantization::NextBeat).unwrap();
     h.tick();
@@ -473,7 +479,7 @@ fn an_entry_still_loading_starts_late_and_moves_the_entries_after_it() {
     let late = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&late);
     h.clips.insert("b".into(), late.clone());
-    let id = begin(&mut h, continuous(&["a", "b", "c"], 1, Fade::NONE));
+    let id = begin(&mut h, continuous(&["a", "b", "c"], 1, AudioFade::NONE));
     h.tick();
     let before = play(&mut h, 64, 9_600);
     spans(&before, &[(0, 4_800, A), (4_800, 9_600, 0.0)]);
@@ -489,7 +495,7 @@ fn a_marker_fires_on_the_sequence_timeline() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 4_800, A);
     tone(&mut h, "b", 4_800, B);
-    let mut event = continuous(&["a", "b"], 1, Fade::NONE);
+    let mut event = continuous(&["a", "b"], 1, AudioFade::NONE);
     event.timeline.markers = vec![acacia_audio_event_model::Marker {
         name: "second".into(),
         position_seconds: 0.15,

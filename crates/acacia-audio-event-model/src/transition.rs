@@ -1,6 +1,6 @@
 use super::{AudioEvent, Timeline};
 use crate::instrument::InstrumentInternal as _;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::event::TransitionLatePolicy;
@@ -81,7 +81,7 @@ pub struct EventTransition {
     pub quantization: Quantization,
     #[serde(default = "jump_fade")]
     /// Source fade-out and destination fade-in run together from the boundary.
-    pub fade: Fade,
+    pub fade: AudioFade,
     #[serde(default)]
     pub late_policy: TransitionLatePolicy,
 }
@@ -89,8 +89,8 @@ pub struct EventTransition {
 fn immediate() -> Quantization {
     Quantization::Immediate
 }
-fn jump_fade() -> Fade {
-    Fade::linear(0.002)
+fn jump_fade() -> AudioFade {
+    AudioFade::linear(0.002)
 }
 
 impl Timeline {

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_audio::{EventCommand, Fade, Marker, Region, TimelineAction};
+use acacia_audio::{AudioFade, EventCommand, Marker, Region, TimelineAction};
 
 use acacia_audio_session_editor::document::Diagnostic;
 
@@ -107,7 +107,7 @@ fn parse_command(row: &str, text: &str) -> Result<EventCommand, Diagnostic> {
         }),
         ("stop", []) if !event.is_empty() => Ok(EventCommand::StopEvent {
             event,
-            fade: Fade::default(),
+            fade: AudioFade::default(),
         }),
         ("stop", [fade]) if !event.is_empty() => Ok(EventCommand::StopEvent {
             event,
@@ -155,7 +155,7 @@ fn command_text(command: &EventCommand) -> String {
             }
             row
         }
-        EventCommand::StopEvent { event, fade } if *fade == Fade::default() => {
+        EventCommand::StopEvent { event, fade } if *fade == AudioFade::default() => {
             format!("stop {event}")
         }
         EventCommand::StopEvent { event, fade } => {

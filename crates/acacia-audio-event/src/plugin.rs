@@ -11,9 +11,9 @@ use acacia_app::{App, Plugin};
 use acacia_loader::server::AssetServer;
 
 use acacia_audio_clock::AudioClock;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::DspClock;
-use acacia_audio_clock::Fade;
 use acacia_audio_clock::transport::{RuntimeSender, runtime_channel};
 #[cfg(feature = "opus")]
 use acacia_audio_codec::stream::opus::OpusLoader;
@@ -512,7 +512,7 @@ fn audio_runtime(app: &mut App, config: &AudioMixerSettings, output_mode: Runtim
 /// mixer outlives the schedule that created the voices.
 pub fn stop_active_audio_voices(world: &mut acacia_ecs::World) -> usize {
     if let Some(events) = world.get_resource_mut::<crate::AudioEvents>() {
-        let _ = events.stop_all(Fade::NONE);
+        let _ = events.stop_all(AudioFade::NONE);
     }
     let mut attempted = HashSet::new();
     let mut stopped = HashSet::new();
@@ -555,7 +555,7 @@ fn stop_voice_once(state: &mut AudioState, attempted: &mut HashSet<AudioVoiceId>
         return false;
     }
 
-    if state.stop(voice_id, Fade::NONE).is_err() {
+    if state.stop(voice_id, AudioFade::NONE).is_err() {
         return false;
     }
     state.voice_pool.free(voice_id);

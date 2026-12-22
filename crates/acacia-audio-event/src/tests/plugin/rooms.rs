@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_mixer::state::options::AudioPlacement;
@@ -576,8 +576,8 @@ fn tone(app: &App, name: &str, amplitude: f32) -> String {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     });
     banks
         .insert(bank, "tone", AudioBankAsset::try_from(&definition).unwrap())

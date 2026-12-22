@@ -5,8 +5,8 @@
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin,
-    AudioSpeakerLayout, Fade, HdrConfig, HdrReleaseMode, engine::AudioState,
+    Audio, AudioClip, AudioFade, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions,
+    AudioPlugin, AudioSpeakerLayout, HdrConfig, HdrReleaseMode, engine::AudioState,
 };
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
@@ -200,7 +200,11 @@ impl ViewMix {
 
     fn point(&mut self, window: HdrConfig, input_db: f32) -> Result<WindowPoint, MixerPlanError> {
         let gain = 10.0_f32.powf(input_db / 20.0);
-        AudioState::of_mut(self.app.world.resource_mut::<Audio>()).set_volume(self.voice, gain, Fade::default())?;
+        AudioState::of_mut(self.app.world.resource_mut::<Audio>()).set_volume(
+            self.voice,
+            gain,
+            AudioFade::default(),
+        )?;
         let open = self.with_window(None)?;
         let held = self.with_window(Some(window))?;
         let reduction_db = open - held;

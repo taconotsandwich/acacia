@@ -38,7 +38,7 @@ fn stopping_the_playlist_takes_a_held_segment_with_it() {
         render_for(&mut h, 960, block);
         assert_eq!(h.events.instances.len(), 3, "the event, a and the held b");
 
-        h.events.stop(id, Fade::NONE).unwrap();
+        h.events.stop(id, AudioFade::NONE).unwrap();
         for _ in 0..4 {
             h.tick();
             h.render(block);
@@ -327,7 +327,7 @@ fn a_source_jumps_into_a_playlist_on_its_exit_cue_and_the_playlist_goes_on() {
             conditions: Vec::new(),
             automatic: false,
             quantization: Quantization::Immediate,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
             late_policy: TransitionLatePolicy::default(),
         }];
         let id = begin(&mut h, source);

@@ -1,6 +1,6 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
-pub fn resolve_fade(seconds: f32, shape: u8) -> Result<Fade, acacia_audio_core::AudioError> {
+pub fn resolve_fade(seconds: f32, shape: u8) -> Result<AudioFade, acacia_audio_core::AudioError> {
     let shape = match shape {
         0 => acacia_audio_clock::FadeShape::Linear,
         1 => acacia_audio_clock::FadeShape::EaseIn,
@@ -13,7 +13,7 @@ pub fn resolve_fade(seconds: f32, shape: u8) -> Result<Fade, acacia_audio_core::
             });
         }
     };
-    let fade = Fade { seconds, shape };
+    let fade = AudioFade { seconds, shape };
     fade.validate()?;
     Ok(fade)
 }

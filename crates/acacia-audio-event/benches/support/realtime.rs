@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{AudioBusId, AudioChannelMixMatrix, AudioSpeakerLayout, AudioVoiceId};
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -186,7 +186,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
                 looping: true,
                 volume: 0.01,
                 playback_rate: if id % 2 == 0 { buffer_pitch } else { stream_pitch },
-                fade_in: Fade::linear(0.01),
+                fade_in: AudioFade::linear(0.01),
                 ..VoiceStart::default()
             };
             commands.push(if id % 2 == 0 {

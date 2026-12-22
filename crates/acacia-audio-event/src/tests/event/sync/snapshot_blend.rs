@@ -22,7 +22,7 @@ fn snapshot(name: &str, priority: u8, db: f32) -> AudioSnapshot {
     }
 }
 
-fn activate(h: &mut Harness, data: &AudioSnapshot, fade: Fade) {
+fn activate(h: &mut Harness, data: &AudioSnapshot, fade: AudioFade) {
     h.mixer.register_snapshot(data).unwrap();
     h.mixer.activate_snapshot(&data.name, fade).unwrap();
 }
@@ -53,18 +53,18 @@ pub(super) fn largest_step(h: &mut Harness, samples: impl Iterator<Item = u64>) 
 
 /// Moves between two activations the way a state change does, over one fade.
 fn crossfade(h: &mut Harness, from: &AudioSnapshot, to: &AudioSnapshot) {
-    activate(h, from, Fade::NONE);
-    activate(h, to, Fade::linear(FADE_SECONDS));
+    activate(h, from, AudioFade::NONE);
+    activate(h, to, AudioFade::linear(FADE_SECONDS));
     h.mixer
-        .deactivate_snapshot(&from.name, Fade::linear(FADE_SECONDS))
+        .deactivate_snapshot(&from.name, AudioFade::linear(FADE_SECONDS))
         .unwrap();
 }
 
 #[test]
 fn a_top_layer_starting_over_a_lower_one_has_no_step() {
     let mut h = Harness::new();
-    activate(&mut h, &snapshot("low", 1, -12.0), Fade::NONE);
-    activate(&mut h, &snapshot("top", 2, -3.0), Fade::linear(FADE_SECONDS));
+    activate(&mut h, &snapshot("low", 1, -12.0), AudioFade::NONE);
+    activate(&mut h, &snapshot("top", 2, -3.0), AudioFade::linear(FADE_SECONDS));
     // Nine dB over a second is about 0.0002 dB a sample. The old renderer jumped
     // to the top layer's scaled value, about 12 dB, on the first covered sample.
     assert!(largest_step(&mut h, 0..64) < 0.001);
@@ -77,9 +77,11 @@ fn a_top_layer_starting_over_a_lower_one_has_no_step() {
 #[test]
 fn a_top_layer_releasing_over_a_lower_one_has_no_step() {
     let mut h = Harness::new();
-    activate(&mut h, &snapshot("low", 1, -12.0), Fade::NONE);
-    activate(&mut h, &snapshot("top", 2, -3.0), Fade::NONE);
-    h.mixer.deactivate_snapshot("top", Fade::linear(FADE_SECONDS)).unwrap();
+    activate(&mut h, &snapshot("low", 1, -12.0), AudioFade::NONE);
+    activate(&mut h, &snapshot("top", 2, -3.0), AudioFade::NONE);
+    h.mixer
+        .deactivate_snapshot("top", AudioFade::linear(FADE_SECONDS))
+        .unwrap();
     assert!(largest_step(&mut h, 0..=FADE_FRAMES + 64) < 0.001);
     let around_the_end = FADE_FRAMES - 64..=FADE_FRAMES + 64;
     assert!(largest_step(&mut h, around_the_end) < 0.001);
@@ -172,10 +174,14 @@ fn first_gain(h: &mut Harness) -> f32 {
 fn effect_values_blend_top_down_and_unset_layers_take_nothing() {
     let mut h = Harness::new();
     with_gain_effects(&mut h);
-    activate(&mut h, &effect_snapshot("low", 1, 0, -12.0), Fade::NONE);
-    activate(&mut h, &effect_snapshot("top", 2, 0, -3.0), Fade::linear(FADE_SECONDS));
+    activate(&mut h, &effect_snapshot("low", 1, 0, -12.0), AudioFade::NONE);
+    activate(
+        &mut h,
+        &effect_snapshot("top", 2, 0, -3.0),
+        AudioFade::linear(FADE_SECONDS),
+    );
     // Sets another effect, so at full weight it must not hide the two below.
-    activate(&mut h, &effect_snapshot("other", 3, 1, -6.0), Fade::NONE);
+    activate(&mut h, &effect_snapshot("other", 3, 1, -6.0), AudioFade::NONE);
     h.render(FADE_FRAMES as usize / 4);
     let value = first_gain(&mut h);
     assert!((value + 9.75).abs() < 1e-3, "{value}");
@@ -188,7 +194,7 @@ fn a_partial_effect_layer_alone_still_blends_against_the_base() {
     activate(
         &mut h,
         &effect_snapshot("only", 1, 0, -12.0),
-        Fade::linear(FADE_SECONDS),
+        AudioFade::linear(FADE_SECONDS),
     );
     h.render(FADE_FRAMES as usize / 2);
     let value = first_gain(&mut h);
@@ -205,8 +211,8 @@ fn the_blend_helper_mixes_partly_overlapping_snapshots_as_the_mixer_does() {
     low.effect_params.push(("Master".into(), 0, 0, -12.0));
     let mut top = snapshot("top", 2, -3.0);
     top.effect_params.push(("Master".into(), 0, 0, -3.0));
-    activate(&mut h, &low, Fade::linear(FADE_SECONDS / 2.0));
-    activate(&mut h, &top, Fade::linear(FADE_SECONDS));
+    activate(&mut h, &low, AudioFade::linear(FADE_SECONDS / 2.0));
+    activate(&mut h, &top, AudioFade::linear(FADE_SECONDS));
     let quarter = FADE_FRAMES / 4;
     h.render(quarter as usize);
     let heard_db = sampled_db(&mut h, quarter);

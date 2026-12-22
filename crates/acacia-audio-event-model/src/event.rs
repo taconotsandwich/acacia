@@ -11,7 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::instrument::{EventLayer, Instrument};
 use crate::timeline::Timeline;
 use crate::transition::EventTransition;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::error::AudioError;
 use acacia_audio_core::validation::nested_field;
 use acacia_audio_mixer::event::automation::Automation;
@@ -75,10 +75,10 @@ pub struct AudioEvent {
     pub timeline: Timeline,
     #[serde(default)]
     #[doc(hidden)]
-    pub fade_in: Fade,
+    pub fade_in: AudioFade,
     #[serde(default)]
     #[doc(hidden)]
-    pub fade_out: Fade,
+    pub fade_out: AudioFade,
 }
 
 /// Every asset reference of a definition, in one fixed order. Expanded for

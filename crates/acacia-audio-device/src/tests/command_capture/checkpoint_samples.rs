@@ -46,7 +46,7 @@ fn command_capture_checkpoint_retains_pcm_after_voice_and_asset_release() {
             .unwrap();
         run.samples.clear();
         run.render(31);
-        run.audio.stop(voice, Fade::NONE).unwrap();
+        run.audio.stop(voice, AudioFade::NONE).unwrap();
         run.render(19);
         capture.stop();
         let expected = std::mem::take(&mut run.samples);

@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioBusId, AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions,
+    Audio, AudioBusId, AudioDeviceInfo, AudioError, AudioFade, AudioFileRecording, AudioFileRecordingOptions,
     AudioFileRecordingStatus, AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions,
     AudioInputPermission, AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingStatus,
-    AudioInputSession, AudioMixer, AudioMixerSettings, AudioPlaybackState, AudioVoiceId, Fade, engine::AudioState,
+    AudioInputSession, AudioMixer, AudioMixerSettings, AudioPlaybackState, AudioVoiceId, engine::AudioState,
 };
 
 use super::backend::InputBackend;
@@ -204,7 +204,7 @@ impl InputRig {
             return;
         };
         let audio = self.app.world.resource_mut::<Audio>();
-        if let Err(error) = capture.stop_monitor(audio, Fade::NONE) {
+        if let Err(error) = capture.stop_monitor(audio, AudioFade::NONE) {
             self.message = refusal(&error);
         }
         self.monitor = None;

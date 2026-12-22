@@ -60,7 +60,7 @@ fn bus_volume_set_and_get() {
         let acacia_audio::AudioCommand::SetBusVolume { fade, .. } = rx.try_recv().unwrap() else {
             panic!("expected bus fade");
         };
-        assert_eq!(fade, acacia_audio::Fade::s_curve(0.2));
+        assert_eq!(fade, acacia_audio::AudioFade::s_curve(0.2));
         assert_eq!(
             acacia_audio_mixer_set_bus_volume(1, 0.0, 200, 255),
             StatusCode::InvalidArgument

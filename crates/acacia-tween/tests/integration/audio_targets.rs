@@ -1,6 +1,6 @@
 use super::outcomes::reported_outcome;
 use acacia_audio::{
-    Audio, AudioClip, AudioCommand, AudioMixerSettings, AudioPlayOptions, AudioVoiceId, Fade, engine::AudioState,
+    Audio, AudioClip, AudioCommand, AudioFade, AudioMixerSettings, AudioPlayOptions, AudioVoiceId, engine::AudioState,
 };
 use acacia_ecs::World;
 use acacia_tween::engine::Tween;
@@ -122,7 +122,7 @@ fn stopped_voices_retire_active_paused_and_delayed_tweens_and_forced_completion(
                 acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
             }
             AudioState::of_mut(world.get_resource_mut::<Audio>().unwrap())
-                .stop(voice, Fade::NONE)
+                .stop(voice, AudioFade::NONE)
                 .unwrap();
             if complete {
                 acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
@@ -217,7 +217,7 @@ fn missing_audio_state_and_stopped_voices_are_rejected_without_reservations() {
     ));
     let (voice, _rx) = install(&mut world);
     AudioState::of_mut(world.get_resource_mut::<Audio>().unwrap())
-        .stop(voice, Fade::NONE)
+        .stop(voice, AudioFade::NONE)
         .unwrap();
     assert!(matches!(
         acacia_tween::engine::clip_play(&clip(voice, 0.), &mut world),

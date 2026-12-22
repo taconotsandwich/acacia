@@ -87,7 +87,7 @@ PlayVoice {
         ducking: DuckingRamp {
             initial: 1.0,
             target: 1.0,
-            fade: Fade {
+            fade: AudioFade {
                 seconds: 0.0,
                 shape: Linear,
             },
@@ -136,7 +136,7 @@ PlayVoice {
         start_frame: 0,
         looping: false,
         loop_region: None,
-        fade_in: Fade {
+        fade_in: AudioFade {
             seconds: 0.0,
             shape: Linear,
         },

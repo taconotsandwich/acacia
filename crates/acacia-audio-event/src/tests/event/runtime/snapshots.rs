@@ -84,7 +84,7 @@ fn snapshot_event_holds_shared_mix_until_last_owner_releases() {
     h.events.start(first, Quantization::Immediate).unwrap();
     h.tick();
     level(&h.render(8), -12.0);
-    h.events.stop(first, Fade::NONE).unwrap();
+    h.events.stop(first, AudioFade::NONE).unwrap();
     h.events.release(first).unwrap();
     h.tick();
     assert!(h.events.instance(first).is_none());
@@ -96,19 +96,19 @@ fn manual_activation_and_event_ownership_do_not_cancel_each_other() {
     let mut h = Harness::new(8);
     let data = asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     h.mixer.register_snapshot(&data).unwrap();
-    h.mixer.activate_snapshot("duck", Fade::NONE).unwrap();
+    h.mixer.activate_snapshot("duck", AudioFade::NONE).unwrap();
     tone(&mut h);
     let first = begin(&mut h, None);
     h.tick();
-    h.events.stop(first, Fade::NONE).unwrap();
+    h.events.stop(first, AudioFade::NONE).unwrap();
     h.tick();
     level(&h.render(8), -12.0);
     h.events.start(first, Quantization::Immediate).unwrap();
     h.tick();
-    h.mixer.deactivate_snapshot("duck", Fade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("duck", AudioFade::NONE).unwrap();
     h.tick();
     level(&h.render(8), -12.0);
-    h.events.stop(first, Fade::NONE).unwrap();
+    h.events.stop(first, AudioFade::NONE).unwrap();
     h.tick();
     level(&h.render(8), 0.0);
 }
@@ -155,7 +155,7 @@ fn snapshot_quantizes_bus_ramp_and_cancels_before_scheduled_start() {
         h.tick();
         assert_eq!(h.events.state(id), EventState::Playing);
         if cancel {
-            h.events.stop(id, Fade::linear(0.1)).unwrap();
+            h.events.stop(id, AudioFade::linear(0.1)).unwrap();
             h.tick();
             assert_eq!(h.events.state(id), EventState::Stopped);
         }
@@ -171,12 +171,12 @@ fn snapshot_queue_backpressure_retries_activation_and_release_without_leaking() 
     asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let id = begin(&mut h, None);
-    h.mixer.set_bus_volume(AudioBusId(0), 0.5, Fade::NONE).unwrap();
+    h.mixer.set_bus_volume(AudioBusId(0), 0.5, AudioFade::NONE).unwrap();
     h.tick();
     assert!(h.events.instance(id).unwrap().error().is_none());
     h.render(1);
     h.tick();
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopping);
     h.render(1);
@@ -195,7 +195,7 @@ fn pending_snapshot_can_be_cancelled_and_invalid_assets_report_errors() {
     h.snapshots.insert("duck.acaciadata".into(), pending.clone());
     let id = begin(&mut h, None);
     h.tick();
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert!(!h.mixer.snapshot_active("duck"));
@@ -243,7 +243,7 @@ fn conflicting_snapshot_asset_does_not_replace_an_existing_owner() {
     assert!(h.events.instance(second).unwrap().error().is_some());
     assert_eq!(h.events.state(first), EventState::Sustaining);
     level(&h.render(8), -12.0);
-    h.events.stop(first, Fade::NONE).unwrap();
+    h.events.stop(first, AudioFade::NONE).unwrap();
     h.tick();
     level(&h.render(8), 0.0);
 }

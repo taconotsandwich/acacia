@@ -1,6 +1,6 @@
 //! A rule's row, read and written back.
 
-use acacia_audio::{Fade, FadeShape};
+use acacia_audio::{AudioFade, FadeShape};
 use acacia_audio_event_model::{music_switch::MusicRuleMatch, music_switch::MusicTransitionRule, stinger::MusicSync};
 
 use super::super::super::matrix::rows::{parse_rules, rules_text};
@@ -19,11 +19,11 @@ fn every_field_of_a_rule_comes_back_from_its_row() {
         .enumerate()
         .map(|(index, shape)| MusicTransitionRule {
             sync: MusicSync::NextBeat,
-            fade_out: Fade {
+            fade_out: AudioFade {
                 seconds: index as f32 * 0.25,
                 shape,
             },
-            fade_in: Fade { seconds: 0.125, shape },
+            fade_in: AudioFade { seconds: 0.125, shape },
             ..rule(named(&format!("from {index}")), MusicRuleMatch::Any)
         })
         .collect();
@@ -77,8 +77,8 @@ fn a_row_shows_only_what_differs_from_the_runtimes_defaults() {
         rules,
         [MusicTransitionRule {
             sync: MusicSync::NextBar,
-            fade_out: Fade::linear(0.5),
-            fade_in: Fade {
+            fade_out: AudioFade::linear(0.5),
+            fade_in: AudioFade {
                 seconds: 0.0,
                 shape: FadeShape::EaseIn,
             },
@@ -95,7 +95,10 @@ fn a_row_shows_only_what_differs_from_the_runtimes_defaults() {
         parse_rules("Any -> Any").unwrap(),
         [rule(MusicRuleMatch::Any, MusicRuleMatch::Any)]
     );
-    assert_eq!(rule(MusicRuleMatch::Any, MusicRuleMatch::Any).fade_in, Fade::default());
+    assert_eq!(
+        rule(MusicRuleMatch::Any, MusicRuleMatch::Any).fade_in,
+        AudioFade::default()
+    );
     assert_eq!(rules_text(&parse_rules("Any->Any").unwrap()), "Any -> Any");
     // A row's blank lines and edges mean nothing.
     assert_eq!(parse_rules("\n  grass -> stone  \n\n").unwrap().len(), 1);

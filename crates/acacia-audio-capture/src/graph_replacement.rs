@@ -3,7 +3,7 @@ use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
 
 use super::{RecordedFade, RecordedGraph, graph::BorrowedGraph};
 
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_source_graph::runtime::replacement::{GraphReplacement, GraphVoice};
 use serde::{Deserialize, Serialize};
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 pub struct RecordedGraphReplacementState<G = Box<RecordedGraph>> {
     pub graph: G,
     pub at: u64,
-    pub requested_fade: Fade,
+    pub requested_fade: AudioFade,
     pub fade: RecordedFade,
     pub started: bool,
     pub complete: bool,

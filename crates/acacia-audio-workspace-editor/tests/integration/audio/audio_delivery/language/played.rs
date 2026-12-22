@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acacia_audio::{
-    Audio, AudioBankAsset, AudioLanguageVariants, EventState, Fade, Instrument, Quantization, engine::AudioState,
+    Audio, AudioBankAsset, AudioFade, AudioLanguageVariants, EventState, Instrument, Quantization, engine::AudioState,
 };
 use acacia_audio_authoring_editor::event::event_template;
 use acacia_audio_session_editor::document::parse_valid;
@@ -46,7 +46,7 @@ fn heard(stage: &mut Stage, line: &str) -> Vec<f32> {
     }
     assert_eq!(stage.voices(), 1, "the line started no voice");
     let output = stage.output(HEARD);
-    stage.events().stop(id, Fade::NONE).unwrap();
+    stage.events().stop(id, AudioFade::NONE).unwrap();
     for _ in 0..STOP_ROUNDS {
         stage.output(HEARD);
     }

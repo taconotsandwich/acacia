@@ -20,8 +20,8 @@ mod switch;
 
 const FADE_FRAMES: usize = 4_800;
 
-fn fade() -> Fade {
-    Fade::linear(FADE_FRAMES as f32 / 48_000.0)
+fn fade() -> AudioFade {
+    AudioFade::linear(FADE_FRAMES as f32 / 48_000.0)
 }
 
 /// A constant clip whose level tells it apart in rendered PCM.

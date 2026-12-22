@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::App;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event::{AudioEvents, AudioPlugin};
 use acacia_audio_event_model::Timeline;
@@ -49,8 +49,8 @@ fn owner_scope_crosses_the_c_abi() {
         }],
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     };
     let event = events.create(Arc::new(definition)).unwrap();
     app.add_resource(events);

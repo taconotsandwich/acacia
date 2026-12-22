@@ -75,7 +75,7 @@ pub(super) fn waiting(
             at,
             fade_at: None,
             fade_ready: false,
-            fade: Fade::linear(8.0 / 48000.0),
+            fade: AudioFade::linear(8.0 / 48000.0),
             late_policy: policy,
             overlap,
             bridge: None,
@@ -122,7 +122,7 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
             start_at: Some(80.into()),
             start_time: 0.001,
             looping: true,
-            fade_in: Fade::s_curve(13.7 / 48000.0),
+            fade_in: AudioFade::s_curve(13.7 / 48000.0),
             volume: 0.35,
             pan: 0.3,
             playback_rate: 1.2,
@@ -156,11 +156,11 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
                 &[(&next, options)],
                 false,
                 false,
-                Fade::ease_out(24.3 / 48000.0),
+                AudioFade::ease_out(24.3 / 48000.0),
                 acacia_audio_mixer::command::DuckingRamp {
                     initial: 0.8,
                     target: 0.4,
-                    fade: Fade::linear(39.3 / 48000.0),
+                    fade: AudioFade::linear(39.3 / 48000.0),
                     dsp_sample: 31,
                 },
                 TransitionLatePolicy::WaitForReady,
@@ -169,7 +169,7 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
             )
             .unwrap();
         run.render(200);
-        run.audio.set_volume(voices[0], 0.6, Fade::linear(0.005)).unwrap();
+        run.audio.set_volume(voices[0], 0.6, AudioFade::linear(0.005)).unwrap();
         run.render(4096);
         capture.stop();
         let log = capture.snapshot();
@@ -381,7 +381,7 @@ fn command_capture_replay_retimes_paused_released_transition_voices() {
             &[(&source, options)],
             true,
             true,
-            Fade::linear(8.0 / 48000.0),
+            AudioFade::linear(8.0 / 48000.0),
             Default::default(),
             TransitionLatePolicy::WaitForReady,
             false,
@@ -422,7 +422,7 @@ fn command_capture_replay_supersedes_pending_transition_without_replacing_its_or
             &[(&source, options(300))],
             false,
             false,
-            Fade::linear(0.001),
+            AudioFade::linear(0.001),
             Default::default(),
             TransitionLatePolicy::WaitForReady,
             false,
@@ -436,7 +436,7 @@ fn command_capture_replay_supersedes_pending_transition_without_replacing_its_or
             &[(&source, options(700))],
             false,
             false,
-            Fade::linear(0.001),
+            AudioFade::linear(0.001),
             Default::default(),
             TransitionLatePolicy::WaitForReady,
             false,
@@ -465,7 +465,7 @@ fn command_capture_replay_handles_empty_buffered_transition_destinations() {
             &[(&source, AudioPlayOptions::default())],
             false,
             false,
-            Fade::linear(8.0 / 48000.0),
+            AudioFade::linear(8.0 / 48000.0),
             Default::default(),
             TransitionLatePolicy::WaitForReady,
             false,

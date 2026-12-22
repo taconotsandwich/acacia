@@ -1,6 +1,6 @@
 use crate::AudioState;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::config::AudioSendConfig;
 #[cfg(test)]
@@ -231,7 +231,7 @@ fn hdr_attack_and_release_follow_their_time_constants_at_any_block_size() {
         mix.render(9_600, block);
         assert_eq!(mix.reduction(MASTER), FULL_SCALE_REDUCTION_DB);
 
-        mix.audio.stop(voice, Fade::NONE).unwrap();
+        mix.audio.stop(voice, AudioFade::NONE).unwrap();
         mix.render(256, block);
         let start = mix.reduction(MASTER);
         assert!(start < FULL_SCALE_REDUCTION_DB && start > 0.0);
@@ -260,7 +260,7 @@ fn hdr_linear_release_falls_at_a_fixed_rate() {
         .unwrap();
     let voice = mix.tone(1_000.0, 1.0, MASTER);
     mix.render(256, 64);
-    mix.audio.stop(voice, Fade::NONE).unwrap();
+    mix.audio.stop(voice, AudioFade::NONE).unwrap();
     mix.render(256, 64);
     let start = mix.reduction(MASTER);
     assert!(start < FULL_SCALE_REDUCTION_DB);
@@ -279,7 +279,7 @@ fn hdr_output_returns_to_bit_identical_once_the_window_has_released() {
         let loud = mix.tone(1_000.0, 1.0, MASTER);
         mix.tone(300.0, 0.1, MASTER);
         mix.render(256, 64);
-        mix.audio.stop(loud, Fade::NONE).unwrap();
+        mix.audio.stop(loud, AudioFade::NONE).unwrap();
         mix.render(4_800, 64);
         mix.render(1_024, 64)
     };

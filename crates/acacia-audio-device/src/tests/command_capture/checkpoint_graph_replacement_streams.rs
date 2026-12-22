@@ -77,7 +77,7 @@ fn command_capture_checkpoint_preserves_both_streaming_graphs_across_repeated_ca
         run.audio
             .try_send(AudioCommand::ReplaceSourceGraph {
                 voice_id: AudioVoiceId(71),
-                replacement: GraphReplacement::new(new, 1000, Fade::ease_in(601.0 / 48000.0)).unwrap(),
+                replacement: GraphReplacement::new(new, 1000, AudioFade::ease_in(601.0 / 48000.0)).unwrap(),
             })
             .unwrap();
         run.render(before);

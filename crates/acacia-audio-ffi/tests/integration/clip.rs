@@ -1,4 +1,4 @@
-use acacia_audio::{AudioClip, AudioClipData, AudioCommand, Waveform};
+use acacia_audio::{AudioClip, AudioClipData, AudioCommand, AudioWaveform};
 use acacia_audio_ffi::acacia_audio_clip_generated;
 use acacia_audio_ffi::conversions::{FromFfi, IntoFfi};
 use acacia_ffi_abi::Out;
@@ -93,7 +93,7 @@ fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_output
     use acacia_scripting_core::assets::alloc_asset_handle;
 
     use super::support::kept;
-    let mut clip = AudioClip::generated(Waveform::Sine, 440.0, 1.0, 48000);
+    let mut clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48000);
     clip.metadata = std::sync::Arc::new(AudioClipMetadata {
         ambisonic_format: None,
         speaker_layout: None,
@@ -175,11 +175,11 @@ fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_output
 fn generated_clips_use_owned_asset_handles_and_remain_playable_after_release() {
     let (mut world, rx) = super::support::audio_world();
     for (kind, waveform) in [
-        Waveform::Sine,
-        Waveform::Square,
-        Waveform::Sawtooth,
-        Waveform::Triangle,
-        Waveform::Noise,
+        AudioWaveform::Sine,
+        AudioWaveform::Square,
+        AudioWaveform::Sawtooth,
+        AudioWaveform::Triangle,
+        AudioWaveform::Noise,
     ]
     .into_iter()
     .enumerate()

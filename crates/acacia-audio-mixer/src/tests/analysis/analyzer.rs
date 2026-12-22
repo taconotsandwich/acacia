@@ -6,7 +6,7 @@ use crate::config::{AudioBusConfig, AudioMixerSettings};
 use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
 use acacia_audio_analysis::{AudioAnalyzer, MAX_BUS_ANALYZERS};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, RenderLimits};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
@@ -109,7 +109,7 @@ fn analyzers_see_the_post_fader_block_and_retire_without_callback_frees() {
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(1),
             volume: 0.5,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     let seen = Arc::new(Seen::default());

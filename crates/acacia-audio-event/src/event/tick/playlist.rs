@@ -13,7 +13,7 @@ use crate::event::music::{HeldSegment, MusicEntry, PlaylistRun, entry_seconds, m
 use crate::event::nested::ChildRequest;
 use crate::event::reference::refuse_cycle;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
@@ -152,7 +152,7 @@ impl AudioEvents {
         let request = ChildRequest {
             event: next.event,
             parameters: &next.playlist.child.parameters,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
             at: None,
         };
         if !self.reselect_child(id, instance, tick, request)? {
@@ -216,7 +216,7 @@ impl AudioEvents {
         let entry = MusicEntry {
             event: next.event,
             seconds: next.seconds,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
             at: at.clone(),
         };
         let child = self.start_music_child(id, instance, next.definition, entry, &next.playlist.child.parameters)?;
@@ -260,10 +260,10 @@ impl AudioEvents {
         }
         let playing = instance.nested.children.current;
         if let Some(playing) = playing.and_then(|id| self.instances.get_mut(&id)) {
-            stop_event_voices_at(playing, tick.audio, &held.at, Fade::NONE)?;
+            stop_event_voices_at(playing, tick.audio, &held.at, AudioFade::NONE)?;
         }
         if clock >= held.at.dsp_sample() {
-            self.replace_child(instance, held.child, Fade::NONE)?;
+            self.replace_child(instance, held.child, AudioFade::NONE)?;
             self.instances.get_mut(&held.child).expect("held segment").music.held = false;
             let run = playlist_run(instance);
             run.held = None;

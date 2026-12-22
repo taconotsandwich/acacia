@@ -10,7 +10,7 @@
 //! the mixer has released the ring, and is freed on the game thread.
 
 use crate::AudioOutputFormat;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioError, AudioMemory, AudioVoiceId, ConcurrencyOptions};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_voice::drift::AudioInputDriftOptionsInternal;
@@ -34,7 +34,7 @@ pub struct StreamPlay {
     pub bus: AudioBusId,
     pub volume: f32,
     pub priority: u8,
-    pub fade_in: Fade,
+    pub fade_in: AudioFade,
 }
 
 /// The audio a monitor plays its voice on: `Audio` of `acacia-audio-device`.
@@ -49,7 +49,7 @@ pub trait MonitorHost {
         play: StreamPlay,
     ) -> Result<(AudioVoiceId, VoiceMonitor), AudioError>;
     fn voice_state(&self, voice: AudioVoiceId) -> AudioPlaybackState;
-    fn stop(&mut self, voice: AudioVoiceId, fade: Fade) -> Result<(), AudioError>;
+    fn stop(&mut self, voice: AudioVoiceId, fade: AudioFade) -> Result<(), AudioError>;
 }
 
 /// How to play the microphone back.
@@ -60,7 +60,7 @@ pub struct AudioInputMonitorOptions {
     pub bus: AudioBusId,
     pub volume: f32,
     pub priority: u8,
-    pub fade_in: Fade,
+    pub fade_in: AudioFade,
     /// Microphone audio queued before the voice starts, at the stable capture rate.
     /// The voice then plays that far behind the microphone; the queue takes
     /// callback jitter up to three times as long before frames drop.
@@ -77,7 +77,7 @@ impl Default for AudioInputMonitorOptions {
             bus: AudioBusId(0),
             volume: 1.0,
             priority: 128,
-            fade_in: Fade::NONE,
+            fade_in: AudioFade::NONE,
             latency_ms: 20,
             drift: Some(AudioInputDriftOptions::default()),
         }
@@ -158,7 +158,7 @@ impl SessionState {
     }
 
     /// Stop the monitor voice behind `fade`. The capture keeps running.
-    pub fn stop_monitor(&mut self, audio: &mut impl MonitorHost, fade: Fade) -> Result<(), AudioError> {
+    pub fn stop_monitor(&mut self, audio: &mut impl MonitorHost, fade: AudioFade) -> Result<(), AudioError> {
         let Some(voice) = self.monitor_voice() else {
             return Ok(());
         };

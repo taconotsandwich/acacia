@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use std::sync::Arc;
@@ -134,7 +134,7 @@ fn stop_pause_eviction_and_rejection_have_distinct_states() {
     engine
         .apply_command(AudioCommand::StopVoice {
             voice_id: AudioVoiceId(2),
-            fade: Fade::linear(4.5 / 48_000.0),
+            fade: AudioFade::linear(4.5 / 48_000.0),
         })
         .unwrap();
     assert_eq!(second.read().state, AudioRenderState::Stopping);
@@ -221,7 +221,7 @@ fn stopping_an_empty_stream_finishes_without_callback_memory_operations() {
         engine
             .apply_command(AudioCommand::StopVoice {
                 voice_id: AudioVoiceId(1),
-                fade: Fade::linear(4.5 / 48_000.0),
+                fade: AudioFade::linear(4.5 / 48_000.0),
             })
             .unwrap();
         engine.render(&mut [0.0; 32], 16, 2, 48_000);

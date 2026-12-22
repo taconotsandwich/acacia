@@ -1,8 +1,8 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Audio;
 
 /// <summary>Admitted storage and preparation headroom, excluding allocator,
 /// OS and plugin internals. This is not process memory usage.</summary>
-internal readonly record struct AudioMemoryUsage(
+public readonly record struct AudioMemoryUsage(
     ulong LimitBytes,
     ulong ReservedBytes,
     ulong PeakBytes,

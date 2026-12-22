@@ -103,7 +103,7 @@ fn nested_retirement_uses_capacity_admitted_before_start() {
     let memory = h.audio.memory();
     let usage = memory.usage(None);
     memory.set_limit(None, usage.reserved_bytes).unwrap();
-    h.events.stop(parent, Fade::NONE).unwrap();
+    h.events.stop(parent, AudioFade::NONE).unwrap();
     h.tick();
     assert_eq!(h.events.state(parent), EventState::Stopped);
     assert!(h.events.instance(child).is_none());
@@ -145,7 +145,7 @@ fn full_marker_backlogs_retain_only_referenced_children_without_update_allocatio
     h.tick();
     let children: Vec<_> = parents.iter().map(|id| h.events.child(*id).unwrap().unwrap()).collect();
     for id in parents {
-        h.events.stop(id, Fade::NONE).unwrap();
+        h.events.stop(id, AudioFade::NONE).unwrap();
     }
     h.tick();
     for id in &children {

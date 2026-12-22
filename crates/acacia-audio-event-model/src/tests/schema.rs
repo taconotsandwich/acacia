@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioCodec;
 
 fn settings(codec: AudioCodec, sample_rate: Option<u32>) -> AudioConversionSettings {
@@ -89,7 +89,7 @@ fn a_state_group_references_the_snapshots_its_states_hold() {
             state("fight", Some("mix/fight")),
         ],
         default_state: "calm".into(),
-        default_transition: Fade::NONE,
+        default_transition: AudioFade::NONE,
         transitions: Vec::new(),
     };
     group.validate().expect("a valid group");

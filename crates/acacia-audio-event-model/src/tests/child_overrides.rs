@@ -8,7 +8,7 @@ use crate::{
     DialogueEntry, DialogueEvent, MusicPlaylist, MusicRuleMatch, MusicSwitchContainer, MusicSync, MusicTransitionRule,
     PlaylistItem, SelectionMode, StealingMode, Stinger, StingerTable, SwitchCase, SwitchContainer, Timeline,
 };
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_mixer::{
     event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
     event::parameter::ParameterKind,
@@ -32,8 +32,8 @@ fn definition(instrument: Instrument, parameters: Vec<AudioEventParameterInfo>) 
         parameters,
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     }
 }
 
@@ -89,7 +89,7 @@ fn switch() -> Instrument {
         parameter: "surface".into(),
         cases: vec![case("grass"), case("stone")],
         default_event: Some("default.event".into()),
-        crossfade: Fade::NONE,
+        crossfade: AudioFade::NONE,
         child: weighted(),
     })
 }
@@ -129,8 +129,8 @@ fn music_switch() -> Instrument {
             from: MusicRuleMatch::Any,
             to: MusicRuleMatch::Any,
             sync: MusicSync::Immediate,
-            fade_out: Fade::NONE,
-            fade_in: Fade::NONE,
+            fade_out: AudioFade::NONE,
+            fade_in: AudioFade::NONE,
             bridge: Some("bridge.event".into()),
             destination_marker: None,
         }],

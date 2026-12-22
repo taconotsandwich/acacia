@@ -1,6 +1,6 @@
 use super::bus_path;
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -179,7 +179,7 @@ fn volume_moves_the_gain_and_the_meter_together() {
     let quiet = 0.25 * FRAC_1_SQRT_2;
     assert_reads(&mix.reading(voice), quiet, 0.5 * quiet, 0.5 * quiet);
 
-    mix.audio.set_volume(voice, 0.5, Fade::NONE).unwrap();
+    mix.audio.set_volume(voice, 0.5, AudioFade::NONE).unwrap();
     mix.render(BLOCK);
     let louder = 0.5 * FRAC_1_SQRT_2;
     assert_reads(&mix.reading(voice), louder, 0.5 * louder, 0.5 * louder);
@@ -371,7 +371,7 @@ fn a_virtual_voice_reads_zero_and_its_level_again_on_return() {
     let quieter = 0.25 * FRAC_1_SQRT_2;
     assert_reads(&mix.reading(high), FRAC_1_SQRT_2, quieter, quieter);
 
-    mix.audio.stop(high, Fade::NONE).unwrap();
+    mix.audio.stop(high, AudioFade::NONE).unwrap();
     mix.render(BLOCK);
     assert_reads(&mix.reading(low), FRAC_1_SQRT_2, level, level);
 }
@@ -485,7 +485,7 @@ fn the_section_stays_out_of_the_json_until_a_voice_sounds() {
     let parsed: AudioInspection = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(parsed.mix.unwrap().voices, [mix.reading(voice)]);
 
-    mix.audio.stop(voice, Fade::NONE).unwrap();
+    mix.audio.stop(voice, AudioFade::NONE).unwrap();
     mix.render(BLOCK);
     assert!(!has_section(&json(&mix)), "a stopped voice is gone");
 }
@@ -553,7 +553,7 @@ fn metering_allocates_nothing_on_the_render_path() {
         .collect();
     mix.render(1_024);
     mix.audio.pause(voices[4]).unwrap();
-    mix.audio.stop(voices[5], Fade::NONE).unwrap();
+    mix.audio.stop(voices[5], AudioFade::NONE).unwrap();
     let mut output = vec![0.0; 2_048];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mix.commands();

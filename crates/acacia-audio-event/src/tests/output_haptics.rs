@@ -195,7 +195,7 @@ fn the_bus_fader_moves_the_level_with_it() {
     {
         let mixer = app.world.resource_mut::<AudioMixer>();
         mixer
-            .set_bus_volume(music, 0.5, acacia_audio_clock::Fade::default())
+            .set_bus_volume(music, 0.5, acacia_audio_clock::AudioFade::default())
             .unwrap();
     }
     step(&mut app, 48_000);
@@ -212,7 +212,7 @@ fn silence_stops_the_device_once_and_a_new_sound_moves_it_again() {
     assert!(provider.take().iter().any(|call| matches!(call, Call::Set { .. })));
 
     AudioState::of_mut(app.world.resource_mut::<Audio>())
-        .stop(voice, acacia_audio_clock::Fade::default())
+        .stop(voice, acacia_audio_clock::AudioFade::default())
         .unwrap();
     step(&mut app, 4_096);
     step(&mut app, 4_096);

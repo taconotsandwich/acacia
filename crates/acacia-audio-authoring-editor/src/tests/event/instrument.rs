@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEvents, AudioSendTap, EffectDefinition, EventLayer,
-    EventState, Fade, FadeShape, Instrument, LayerCrossfade, Quantization, SelectionMode, VoiceSend,
+    AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEvents, AudioFade, AudioSendTap, EffectDefinition,
+    EventLayer, EventState, FadeShape, Instrument, LayerCrossfade, Quantization, SelectionMode, VoiceSend,
 };
 
 use super::super::fields::{effect_row, fade_text, layer_row, parse_fade, send_row};
@@ -137,7 +137,7 @@ fn a_layered_instrument_starts_every_layer_with_its_settings() {
     event.validate().unwrap();
     assert_eq!(
         event.fade_in,
-        Fade {
+        AudioFade {
             seconds: 0.25,
             shape: FadeShape::SCurve
         }
@@ -222,7 +222,7 @@ fn stopping_an_instance_ends_its_voice_in_the_engine() {
         .app
         .world
         .resource_mut::<AudioEvents>()
-        .stop(id, Fade::NONE)
+        .stop(id, AudioFade::NONE)
         .unwrap();
     for _ in 0..8 {
         stage.pump(480);
@@ -320,7 +320,7 @@ fn a_field_that_does_not_read_leaves_the_event_as_it_was() {
 fn rows_show_what_they_read() {
     let fade = parse_fade("fade", "0.5 ease_in").unwrap();
     assert_eq!(fade_text(fade), "0.5 ease_in");
-    assert_eq!(parse_fade("fade", "").unwrap(), Fade::NONE);
+    assert_eq!(parse_fade("fade", "").unwrap(), AudioFade::NONE);
     assert_eq!(fade_text(parse_fade("fade", "2").unwrap()), "2 linear");
 
     let mut event = parse(EVENT);

@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
@@ -256,7 +256,7 @@ fn geometry_occlusion_validation_preserves_the_existing_configuration() {
         assert_eq!(h.state().options, options());
     }
     assert!(h.rx.is_empty());
-    h.audio.stop(h.voice, Fade::NONE).unwrap();
+    h.audio.stop(h.voice, AudioFade::NONE).unwrap();
     assert!(h.audio.set_geometry_occlusion(h.voice, Some(options())).is_err());
     assert!(h.audio.voice_geometry_occlusion(h.voice).is_err());
 }

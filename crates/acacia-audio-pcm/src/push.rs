@@ -1,6 +1,6 @@
 use crate::AudioPcmFormat;
 use acacia_audio_capture_api::AudioStreamCursor;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioError, AudioRenderState, AudioVoiceId, ConcurrencyOptions};
 use acacia_audio_spatial::AmbisonicOptions;
 
@@ -16,7 +16,7 @@ pub struct AudioPcmStreamOptions {
     pub bus: AudioBusId,
     pub volume: f32,
     pub priority: u8,
-    pub fade_in: Fade,
+    pub fade_in: AudioFade,
 }
 
 impl Default for AudioPcmStreamOptions {
@@ -30,7 +30,7 @@ impl Default for AudioPcmStreamOptions {
             bus: AudioBusId(0),
             volume: 1.0,
             priority: 128,
-            fade_in: Fade::NONE,
+            fade_in: AudioFade::NONE,
         }
     }
 }

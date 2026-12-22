@@ -83,9 +83,11 @@ fn command_capture_replay_retimes_shared_musical_starts_and_stops() {
     let first = play_at(&mut run, start.clone(), 0.3);
     let second = play_at(&mut run, start.offset_frames(37), 0.5);
     let absolute = play_at(&mut run, 240.into(), 0.2);
-    run.audio.stop_at(first, stop.clone(), Fade::linear(0.001)).unwrap();
-    run.audio.stop_at(second, stop, Fade::NONE).unwrap();
-    run.audio.stop_at(absolute, 910.into(), Fade::NONE).unwrap();
+    run.audio
+        .stop_at(first, stop.clone(), AudioFade::linear(0.001))
+        .unwrap();
+    run.audio.stop_at(second, stop, AudioFade::NONE).unwrap();
+    run.audio.stop_at(absolute, 910.into(), AudioFade::NONE).unwrap();
     run.render(120);
     clock.set_bpm(60.0).unwrap();
     run.render(420);
@@ -116,7 +118,9 @@ fn command_capture_replay_does_not_overwrite_a_queued_tempo_edit_with_old_start_
     assert_eq!(start.dsp_sample(), 480);
     assert!(run.samples[..960].iter().all(|sample| *sample == 0.0));
     assert!(run.samples[960..].iter().any(|sample| sample.abs() > 0.01));
-    run.audio.stop_at(voice, start.offset_frames(300), Fade::NONE).unwrap();
+    run.audio
+        .stop_at(voice, start.offset_frames(300), AudioFade::NONE)
+        .unwrap();
     run.render(300);
     capture.stop();
     let log = capture.snapshot();

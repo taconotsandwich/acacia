@@ -225,7 +225,7 @@ fn picks(seed: u64, starts: usize) -> Vec<String> {
         .map(|_| {
             say(&mut h, root, "hero", "calm");
             let line = line_of(&h, root);
-            h.events.stop(root, Fade::NONE).unwrap();
+            h.events.stop(root, AudioFade::NONE).unwrap();
             wait_for_stop(&mut h, root);
             line
         })
@@ -336,7 +336,7 @@ fn a_label_set_after_the_start_waits_for_the_next_start() {
         assert_eq!(h.events.child(root).unwrap(), Some(child));
         level(&h.render(64), amplitude_of("hero_calm"));
     }
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     wait_for_stop(&mut h, root);
 
     say(&mut h, root, "villain", "calm");

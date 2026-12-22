@@ -2,7 +2,7 @@ use super::evidence::failure;
 use super::live_support::{Fixture, InputProbe};
 use acacia_audio::{
     AudioBackend, AudioClipData, AudioClock, AudioInput, AudioInputOptions, AudioInputSession,
-    AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, Fade,
+    AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, AudioFade,
     AudioRenderState, AudioVoiceId, VoiceMonitor,
 };
 use acacia::script::ScriptCtx;
@@ -283,7 +283,7 @@ impl ScriptTest for LiveLifecycle {
                 self.capture.take().unwrap().stop();
                 let mut audio = cx.resource_mut::<Audio>().unwrap();
                 audio
-                    .stop(self.voice.unwrap(), Fade::NONE)
+                    .stop(self.voice.unwrap(), AudioFade::NONE)
                     .map_err(failure)?;
                 audio
                     .set_output_mode(AudioOutputMode::Manual)
@@ -330,7 +330,7 @@ impl ScriptTest for LiveLifecycle {
         self.capture = None;
         if let Some(mut audio) = cx.resource_mut::<Audio>() {
             if let Some(voice) = self.voice.take() {
-                audio.stop(voice, Fade::NONE).map_err(failure)?;
+                audio.stop(voice, AudioFade::NONE).map_err(failure)?;
             }
             audio
                 .set_output_mode(AudioOutputMode::Manual)

@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
 use acacia_audio_core::{AudioError, clip::AudioClip};
 #[cfg(feature = "dimension-3d")]
@@ -108,7 +108,7 @@ fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
     engine.advance_clock(100);
     engine.render(&mut [0.0; 2], 1, 2, 48_000);
     assert_eq!(engine.active_voices.get(&voice).unwrap().listeners, selection);
-    state.stop(voice, Fade::NONE).unwrap();
+    state.stop(voice, AudioFade::NONE).unwrap();
     engine.apply_command(rx.recv().unwrap()).unwrap();
     assert!(state.voice_listeners(voice).is_err());
     assert!(state.set_voice_listeners(voice, selection).is_err());

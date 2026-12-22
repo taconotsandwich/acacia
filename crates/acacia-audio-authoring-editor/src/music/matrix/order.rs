@@ -1,7 +1,7 @@
 //! Which rule a move follows and why. The order is the runtime's own: the panel
 //! asks `rule_for`, and only words what it answers.
 
-use acacia_audio::Fade;
+use acacia_audio::AudioFade;
 use acacia_audio_event_model::{
     music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule,
     stinger::MusicSync,
@@ -41,7 +41,7 @@ fn moves(rule: &MusicTransitionRule) -> String {
         MusicSync::NextCue { name } => format!("at the next cue '{name}'"),
         MusicSync::ExitCue => "at the exit cue".to_owned(),
     };
-    let fades = if rule.fade_out == Fade::NONE && rule.fade_in == Fade::NONE {
+    let fades = if rule.fade_out == AudioFade::NONE && rule.fade_in == AudioFade::NONE {
         "with no fades".to_owned()
     } else {
         format!(

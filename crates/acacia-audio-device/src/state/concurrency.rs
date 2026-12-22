@@ -159,7 +159,7 @@ impl AudioState {
             concurrency.plan_stop(
                 &mut victims,
                 ConcurrencyPlayback::Voice(retiring),
-                acacia_audio_clock::Fade::NONE,
+                acacia_audio_clock::AudioFade::NONE,
                 None,
             )?;
         }

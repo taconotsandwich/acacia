@@ -1,6 +1,6 @@
 use crate::{AudioMixer, AudioState};
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, RenderLimits};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::graph::BusGraph;
@@ -288,8 +288,8 @@ fn control_mirror_changes_only_after_queue_accepts_command() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let state = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
-    mixer.set_bus_volume(AudioBusId(1), 0.5, Fade::NONE).unwrap();
-    assert!(mixer.set_bus_volume(AudioBusId(1), 0.25, Fade::NONE).is_err());
+    mixer.set_bus_volume(AudioBusId(1), 0.5, AudioFade::NONE).unwrap();
+    assert!(mixer.set_bus_volume(AudioBusId(1), 0.25, AudioFade::NONE).is_err());
     assert!(
         mixer
             .set_send(AudioBusId(1), AudioBusId(2), 0.5, AudioSendTap::PostFader)
@@ -380,14 +380,14 @@ fn bus_fade_commands_reach_the_fader_at_exact_sample_positions() {
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(1),
             volume: 0.0,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     engine
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(1),
             volume: 1.0,
-            fade: Fade::s_curve(0.004),
+            fade: AudioFade::s_curve(0.004),
         })
         .unwrap();
     let mut output = [0.0; 4];

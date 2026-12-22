@@ -12,7 +12,7 @@ fn event_entries_play_in_order_after_the_clips() {
     short_leaf(&mut h, "y", 4_800, C);
     let id = begin(
         &mut h,
-        sequence(SequenceMode::Continuous, &["a"], &["x", "y"], 2, Fade::NONE),
+        sequence(SequenceMode::Continuous, &["a"], &["x", "y"], 2, AudioFade::NONE),
     );
     h.tick();
     let output = play(&mut h, 64, 32_000);
@@ -40,11 +40,14 @@ fn a_clip_crossfades_into_an_event_entry() {
 fn a_stop_reaches_an_event_entry() {
     let mut h = Harness::new(256);
     leaf(&mut h, "x", B);
-    let id = begin(&mut h, sequence(SequenceMode::Continuous, &[], &["x"], 1, Fade::NONE));
+    let id = begin(
+        &mut h,
+        sequence(SequenceMode::Continuous, &[], &["x"], 1, AudioFade::NONE),
+    );
     h.tick();
     level(&h.render(64), B);
     h.tick();
-    h.events.stop(id, Fade::linear(0.01)).unwrap();
+    h.events.stop(id, AudioFade::linear(0.01)).unwrap();
     h.tick();
     play(&mut h, 64, 960);
     assert_eq!(h.events.state(id), EventState::Stopped);
@@ -58,7 +61,7 @@ fn a_pause_reaches_an_event_entry_and_holds_the_next_one() {
     short_leaf(&mut h, "y", 4_800, B);
     let id = begin(
         &mut h,
-        sequence(SequenceMode::Continuous, &[], &["x", "y"], 1, Fade::NONE),
+        sequence(SequenceMode::Continuous, &[], &["x", "y"], 1, AudioFade::NONE),
     );
     h.tick();
     let before = play(&mut h, 64, 960);
@@ -98,7 +101,7 @@ fn random_over_a_continuous_sequence_over_a_blend_renders_in_order() {
     asset(
         &mut h,
         "sequence",
-        sequence(SequenceMode::Continuous, &["a"], &["blend"], 1, Fade::NONE),
+        sequence(SequenceMode::Continuous, &["a"], &["blend"], 1, AudioFade::NONE),
     );
     let mut root = definition(Instrument::Multi {
         clips: Vec::new(),

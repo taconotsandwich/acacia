@@ -188,7 +188,7 @@ fn command_capture_checkpoint_deduplicates_queued_and_discarded_controls() {
             .unwrap();
         run.render(19);
         if discard {
-            run.audio.stop(voice, Fade::NONE).unwrap();
+            run.audio.stop(voice, AudioFade::NONE).unwrap();
             run.render(19);
         }
         let log = checkpoint::finish(run, capture);

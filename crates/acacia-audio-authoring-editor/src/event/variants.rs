@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_audio::{AudioEvent, EventCommand, Fade, Instrument};
+use acacia_audio::{AudioEvent, AudioFade, EventCommand, Instrument};
 
 use acacia_audio_session_editor::document::{Diagnostic, PanelError, PanelHost};
 
@@ -128,7 +128,7 @@ fn command_of_kind(current: &EventCommand, id: &str) -> EventCommand {
         },
         COMMAND_STOP => EventCommand::StopEvent {
             event,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         },
         COMMAND_SET => EventCommand::SetParameter {
             event,

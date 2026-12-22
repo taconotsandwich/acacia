@@ -1,5 +1,5 @@
 use crate::ffi_types::{FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioClip, AudioVoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
@@ -405,7 +405,7 @@ pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(entity: FfiEntity, 
         {
             let state = acacia_audio_device::AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>());
             for vid in &voice_ids {
-                if let Err(error) = state.stop(*vid, Fade::linear(fade_ms as f32 / 1_000.0)) {
+                if let Err(error) = state.stop(*vid, AudioFade::linear(fade_ms as f32 / 1_000.0)) {
                     stop_error = Some(error);
                     break;
                 }

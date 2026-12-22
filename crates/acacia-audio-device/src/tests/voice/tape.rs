@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
 use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -84,7 +84,7 @@ impl Harness {
     }
     fn speed(&mut self, target: f32, frames: u32) {
         self.audio
-            .set_tape_speed(self.voice, target, Fade::linear(frames as f32 / 48_000.0))
+            .set_tape_speed(self.voice, target, AudioFade::linear(frames as f32 / 48_000.0))
             .unwrap();
         self.apply();
     }
@@ -167,16 +167,16 @@ fn scheduled_and_paused_voices_hold_ramps_and_reversal_uses_current_speed() {
 fn invalid_transport_controls_do_not_change_target_or_fill_queue() {
     let mut h = Harness::new(false, None);
     for speed in [-1.0, 1.01, f32::NAN, f32::INFINITY] {
-        assert!(h.audio.set_tape_speed(h.voice, speed, Fade::NONE).is_err());
+        assert!(h.audio.set_tape_speed(h.voice, speed, AudioFade::NONE).is_err());
     }
-    assert!(h.audio.set_tape_speed(h.voice, 0.0, Fade::linear(-1.0)).is_err());
+    assert!(h.audio.set_tape_speed(h.voice, 0.0, AudioFade::linear(-1.0)).is_err());
     assert_eq!(h.audio.tape_speed(h.voice).unwrap(), 1.0);
     assert!(h.rx.is_empty());
     let oscillator = h
         .audio
         .play_oscillator(AudioOscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
-    assert!(h.audio.set_tape_speed(oscillator, 0.0, Fade::NONE).is_err());
+    assert!(h.audio.set_tape_speed(oscillator, 0.0, AudioFade::NONE).is_err());
 }
 
 #[test]

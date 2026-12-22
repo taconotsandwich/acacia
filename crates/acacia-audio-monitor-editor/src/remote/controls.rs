@@ -3,8 +3,8 @@
 //! handle in it is taken from there, so none is ever kept.
 
 use acacia_audio::{
-    AudioBusId, AudioEffect, AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioInspection,
-    AudioLiveEdit, AudioSendTap, AudioVoiceId, Fade, HdrConfig, VcaId,
+    AudioBusId, AudioEffect, AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioFade,
+    AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId, HdrConfig, VcaId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -184,12 +184,12 @@ impl Control {
             What::Bus(bus) => Ok(AudioLiveEdit::BusVolume {
                 bus: *bus,
                 volume: db_to_linear(parsed(value)?),
-                fade: Fade::NONE,
+                fade: AudioFade::NONE,
             }),
             What::Vca(vca) => Ok(AudioLiveEdit::VcaVolume {
                 vca: *vca,
                 volume: db_to_linear(parsed(value)?),
-                fade: Fade::NONE,
+                fade: AudioFade::NONE,
             }),
             What::Send { source, target, tap } => Ok(AudioLiveEdit::BusSend {
                 source: *source,
@@ -230,7 +230,7 @@ impl Control {
             What::Voice(voice) => Ok(AudioLiveEdit::VoiceVolume {
                 voice: *voice,
                 volume: parsed(value)?,
-                fade: Fade::NONE,
+                fade: AudioFade::NONE,
             }),
         }
     }

@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_io::AudioInputMonitorOptions;
 use acacia_audio_io::AudioInputSession;
 #[cfg(test)]
@@ -215,8 +215,8 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
         panic!("recorded clip must own buffered PCM")
     };
     assert_eq!(samples.as_ref(), expected);
-    session.input.stop_monitor(&mut session.audio, Fade::NONE).unwrap();
-    session.audio.stop(backing, Fade::NONE).unwrap();
+    session.input.stop_monitor(&mut session.audio, AudioFade::NONE).unwrap();
+    session.audio.stop(backing, AudioFade::NONE).unwrap();
     session.apply_commands();
     session.input.stop();
     drop((session, clip, position, take));

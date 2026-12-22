@@ -7,7 +7,7 @@ use acacia_audio_capture_api::AudioCommandDisposition;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_core::clip::Waveform;
+use acacia_audio_core::clip::AudioWaveform;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::AudioSourceGraph;
@@ -147,13 +147,13 @@ fn command_capture_replay_rebuilds_graph_replacement_assets_and_crossfade_tails(
         .unwrap();
     run.render(7);
     run.audio
-        .replace_graph(voice, &new, 11, Fade::linear(4.0 / 48000.0))
+        .replace_graph(voice, &new, 11, AudioFade::linear(4.0 / 48000.0))
         .unwrap();
     run.audio
         .set_graph_value(voice, "new", GraphValue::Float(0.4), 14)
         .unwrap();
     run.render(35);
-    run.audio.replace_graph(voice, &old, 43, Fade::NONE).unwrap();
+    run.audio.replace_graph(voice, &old, 43, AudioFade::NONE).unwrap();
     run.audio
         .set_graph_value(voice, "old", GraphValue::Float(0.7), 44)
         .unwrap();
@@ -379,7 +379,7 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
             2,
             SourceGraphNodeKind::Oscillator {
                 options: AudioOscillatorOptions {
-                    waveform: Waveform::Noise,
+                    waveform: AudioWaveform::Noise,
                     noise_seed: 43,
                     ..Default::default()
                 },

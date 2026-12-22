@@ -39,7 +39,7 @@ fn foreign_effects_use_snapshots_bypass_and_deferred_reclamation() {
         assert_eq!(operations.deallocations, 0);
         h.mixer.set_effect_param(handle, 3, &[2][..]).unwrap();
         h.mixer.register_snapshot(&override_gain(0.5)).unwrap();
-        h.mixer.activate_snapshot("override", Fade::NONE).unwrap();
+        h.mixer.activate_snapshot("override", AudioFade::NONE).unwrap();
         h.mixer.update_snapshots().unwrap();
         let operations = measure_memory_operations(|| {
             assert_eq!(stereo(&mut h), baseline);
@@ -49,7 +49,7 @@ fn foreign_effects_use_snapshots_bypass_and_deferred_reclamation() {
         h.engine.drain_reclaims();
         h.mixer.set_effect_bypass(handle, true).unwrap();
         assert_eq!(stereo(&mut h), baseline);
-        h.mixer.deactivate_snapshot("override", Fade::NONE).unwrap();
+        h.mixer.deactivate_snapshot("override", AudioFade::NONE).unwrap();
         h.mixer.update_snapshots().unwrap();
         h.mixer.set_effect_bypass(handle, false).unwrap();
         assert_eq!(stereo(&mut h), baseline.map(|sample| sample * 2.0));

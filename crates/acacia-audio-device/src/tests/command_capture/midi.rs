@@ -247,9 +247,9 @@ fn midi_checkpoint_preserves_scheduled_and_virtualized_voices() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.samples.clear();
     run.render(73);
-    run.audio.stop(first, Fade::NONE).unwrap();
+    run.audio.stop(first, AudioFade::NONE).unwrap();
     run.render(137);
-    run.audio.stop(second, Fade::NONE).unwrap();
+    run.audio.stop(second, AudioFade::NONE).unwrap();
     run.render(317);
     let log = finish(run, capture);
     assert_eq!(log.checkpoint.unwrap().scheduled.iter().flatten().count(), 1);
@@ -409,7 +409,7 @@ fn midi_checkpoint_retains_shared_pcm_once_and_enforces_its_memory_budget() {
         .unwrap();
     run.samples.clear();
     run.render(173);
-    run.audio.stop(id, Fade::NONE).unwrap();
+    run.audio.stop(id, AudioFade::NONE).unwrap();
     run.render(31);
     capture.stop();
     let expected = std::mem::take(&mut run.samples);

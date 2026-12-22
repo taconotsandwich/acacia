@@ -5,7 +5,7 @@ use std::f64::consts::PI;
 
 use serde::{Deserialize, Serialize};
 
-use acacia_audio_core::Waveform;
+use acacia_audio_core::AudioWaveform;
 use acacia_audio_effects::AudioProcessorSnapshotError;
 
 const SMOOTHING_SECONDS: f64 = 0.02;
@@ -137,8 +137,8 @@ impl Wind {
         };
         state.intensity += self.smoothing * (intensity - state.intensity);
 
-        let input = Waveform::Noise.sample(0.0, &mut state.noise);
-        let draw = Waveform::Noise.sample(0.0, &mut state.noise);
+        let input = AudioWaveform::Noise.sample(0.0, &mut state.noise);
+        let draw = AudioWaveform::Noise.sample(0.0, &mut state.noise);
         state.gust += self.gust_coefficient * (draw - state.gust);
         let gust = (state.gust * self.gust_scale).clamp(-1.0, 1.0);
 

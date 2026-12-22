@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::AudioEffectTargetKind;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_voice::{voice::modulation::LfoWaveform, voice::preset::AudioPreset};
@@ -141,7 +141,7 @@ fn effect_order_queue_rejection_preserves_the_accepted_processing_order() {
         let mut h = Harness::gain(bus);
         let first = h.effect;
         let second = add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
-        while h.audio.set_volume(h.voice, 1.0, Fade::NONE).is_ok() {}
+        while h.audio.set_volume(h.voice, 1.0, AudioFade::NONE).is_ok() {}
         assert!(matches!(move_to(&mut h, first, 1), Err(AudioError::CommandQueueFull)));
         assert_eq!(position(&h, first), Some(0));
         assert_eq!(position(&h, second), Some(1));
@@ -216,12 +216,12 @@ fn effect_order_preserves_snapshot_restore_and_replacement_position() {
             fade_out_seconds: 0.0,
         })
         .unwrap();
-    h.mixer.activate_snapshot("quiet", Fade::NONE).unwrap();
+    h.mixer.activate_snapshot("quiet", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     move_to(&mut h, gain, 1).unwrap();
     assert!((h.sample() - 0.1 * db(-12.0)).abs() < 1e-6);
     h.set(0, -3.0);
-    h.mixer.deactivate_snapshot("quiet", Fade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("quiet", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     assert!((h.sample() - 0.1 * db(-3.0)).abs() < 1e-6);
     h.mixer

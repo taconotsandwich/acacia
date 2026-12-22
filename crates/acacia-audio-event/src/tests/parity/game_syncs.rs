@@ -43,7 +43,7 @@ fn footsteps(h: &mut Harness) -> Arc<AudioEvent> {
             })
             .into(),
         default_event: None,
-        crossfade: Fade::linear(CROSSFADE_FRAMES as f32 / 48_000.0),
+        crossfade: AudioFade::linear(CROSSFADE_FRAMES as f32 / 48_000.0),
         child: ChildOptions {
             inherit_bus: true,
             ..Default::default()

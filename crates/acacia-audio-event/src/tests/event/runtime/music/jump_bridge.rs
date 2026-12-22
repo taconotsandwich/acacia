@@ -246,7 +246,7 @@ fn stopping_during_the_bridge_leaves_nothing_behind() {
             .monitor
             .clone();
         render_to(&mut h, stop_at, 480);
-        h.events.stop(id, Fade::NONE).unwrap();
+        h.events.stop(id, AudioFade::NONE).unwrap();
         settle(&mut h);
         assert_eq!(h.events.state(id), EventState::Stopped, "{stop_at}");
         assert_eq!(h.events.instances.len(), 1, "{stop_at}");
@@ -418,7 +418,7 @@ fn the_tail_follows_the_event_after_the_hand_over() {
     h.tick();
     exact(h.render(480)[0], 0.375, "both resume");
 
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     settle(&mut h);
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert_eq!(h.events.instances.len(), 1);
@@ -495,7 +495,7 @@ fn a_tail_outlasting_the_destination_follows_the_event_and_stops_with_it() {
         h.tick();
         exact(h.render(480)[0], 0.125, "the tail follows the volume");
 
-        h.events.stop(id, Fade::NONE).unwrap();
+        h.events.stop(id, AudioFade::NONE).unwrap();
         settle(&mut h);
         assert_eq!(h.events.state(id), EventState::Stopped);
         assert_eq!(h.events.instances.len(), 1);
@@ -567,7 +567,7 @@ fn the_tail_of_an_earlier_hop_follows_the_chain_and_stops_with_it() {
     h.tick();
     exact(h.render(480)[0], 0.375, "the owner's resume reaches the tail");
 
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     settle(&mut h);
     settle(&mut h);
     assert_eq!(h.events.state(id), EventState::Stopped);

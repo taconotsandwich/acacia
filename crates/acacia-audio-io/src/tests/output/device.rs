@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::DspClock;
-use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
@@ -172,7 +172,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
         AudioCommand::SetBusVolume {
             bus: AudioBusId(0),
             volume: 0.5,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         },
         AudioCommand::SetBusAnalyzer {
             bus: AudioBusId(0),

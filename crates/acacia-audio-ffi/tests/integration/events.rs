@@ -82,8 +82,8 @@ fn configured_asset(configure: impl FnOnce(&mut AudioEvent)) -> u64 {
         ],
         automation: vec![],
         timeline: Timeline::default(),
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     };
     configure(&mut definition);
     let handle = Handle::new(AssetId::new());

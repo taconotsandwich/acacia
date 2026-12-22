@@ -18,7 +18,7 @@ fn authored() -> AudioEvent {
     });
     transition.bridge_seconds = Some(0.002);
     transition.quantization = Quantization::NextTick;
-    transition.fade = Fade::NONE;
+    transition.fade = AudioFade::NONE;
     data
 }
 
@@ -123,7 +123,7 @@ fn stopping_during_a_bridge_cancels_the_prepared_destination() {
     h.render(64);
     h.tick();
     assert!(!h.events.cancel_transition(id).unwrap());
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     assert!(h.render(512).iter().all(|value| *value == 0.0));
     h.tick();
@@ -190,7 +190,7 @@ fn both_bridge_edges_overlap_for_the_authored_fade_duration() {
     h.clip("bridge", 2000);
     let mut data = authored();
     data.timeline.transitions[0].bridge_seconds = Some(0.004);
-    data.timeline.transitions[0].fade = Fade::linear(0.002);
+    data.timeline.transitions[0].fade = AudioFade::linear(0.002);
     let id = begin(&mut h, data);
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();

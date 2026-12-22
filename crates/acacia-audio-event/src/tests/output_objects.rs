@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_device::state::output::objects::NamedSpatializer;
@@ -233,7 +233,7 @@ fn timeline(block: usize, voices: &[TestVoice; 4]) -> (Vec<f32>, [AudioVoiceId; 
     engine.objects(2);
     engine.audio.service_audio_objects();
     let mut output = engine.render(512, block);
-    engine.audio.stop(ids[1], Fade::default()).unwrap();
+    engine.audio.stop(ids[1], AudioFade::default()).unwrap();
     output.extend(engine.render(block.max(64), block));
     engine.audio.service_audio_objects();
     let folded = engine.audio.folded_audio_objects().collect();
@@ -273,7 +273,7 @@ fn the_fold_does_not_depend_on_the_block_size() {
     engine.objects(2);
     engine.audio.service_audio_objects();
     let mut output = engine.render(512, 37);
-    engine.audio.stop(ids[1], Fade::default()).unwrap();
+    engine.audio.stop(ids[1], AudioFade::default()).unwrap();
     output.extend(engine.render(64, 37));
     engine.audio.service_audio_objects();
     output.extend(engine.render(4_096, 37));
@@ -368,7 +368,7 @@ fn a_voice_that_named_a_spatializer_returns_to_it_after_a_fold() {
         "folded through the fallback",
     );
 
-    engine.audio.stop(top, Fade::default()).unwrap();
+    engine.audio.stop(top, AudioFade::default()).unwrap();
     engine.render(64, 64);
     engine.audio.service_audio_objects();
     assert_eq!(engine.audio.folded_audio_objects().count(), 0);
@@ -397,7 +397,7 @@ fn a_voice_whose_spatializer_has_gone_returns_to_the_default() {
     let tracked = engine.audio.tracked_voices.get_mut(&low).unwrap();
     tracked.named_spatializer = Some(gone);
 
-    engine.audio.stop(top, Fade::default()).unwrap();
+    engine.audio.stop(top, AudioFade::default()).unwrap();
     engine.render(64, 64);
     engine.audio.service_audio_objects();
     assert_eq!(engine.audio.audio_objects_error(), None);

@@ -1,6 +1,6 @@
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::BeatClock;
-use acacia_audio_clock::Fade;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use serde::{Deserialize, Serialize};
@@ -31,7 +31,7 @@ pub enum AudioLiveEdit {
         definition: Box<acacia_audio_device::source_graph::AudioSourceGraphDefinition>,
         options: acacia_audio_source_graph::SourceGraphOptions,
         at: u64,
-        fade: Fade,
+        fade: AudioFade,
     },
     MasterVolume {
         volume: f32,
@@ -42,7 +42,7 @@ pub enum AudioLiveEdit {
     VoiceVolume {
         voice: AudioVoiceId,
         volume: f32,
-        fade: Fade,
+        fade: AudioFade,
     },
     VoiceRate {
         voice: AudioVoiceId,
@@ -58,7 +58,7 @@ pub enum AudioLiveEdit {
     },
     VoiceStop {
         voice: AudioVoiceId,
-        fade: Fade,
+        fade: AudioFade,
     },
     VoiceSeek {
         voice: AudioVoiceId,
@@ -74,7 +74,7 @@ pub enum AudioLiveEdit {
     BusVolume {
         bus: AudioBusId,
         volume: f32,
-        fade: Fade,
+        fade: AudioFade,
     },
     BusMute {
         bus: AudioBusId,
@@ -97,7 +97,7 @@ pub enum AudioLiveEdit {
     VcaVolume {
         vca: VcaId,
         volume: f32,
-        fade: Fade,
+        fade: AudioFade,
     },
     EffectParameter {
         effect: AudioEffect,
@@ -125,7 +125,7 @@ pub enum AudioLiveEdit {
     },
     EventStop {
         event: AudioEventId,
-        fade: Fade,
+        fade: AudioFade,
     },
     EventVolume {
         event: AudioEventId,

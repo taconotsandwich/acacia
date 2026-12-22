@@ -2,7 +2,7 @@ use acacia_audio_spatial::PreparedSpatialParams;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use std::sync::Arc;
 
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
@@ -60,7 +60,7 @@ pub struct VoiceStart {
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
-    pub fade_in: Fade,
+    pub fade_in: AudioFade,
     pub volume: f32,
     pub playback_rate: f32,
     pub pan: f32,
@@ -72,7 +72,7 @@ pub struct VoiceStart {
 pub struct DuckingRamp {
     pub initial: f32,
     pub target: f32,
-    pub fade: Fade,
+    pub fade: AudioFade,
     pub dsp_sample: u64,
 }
 
@@ -81,7 +81,7 @@ impl Default for DuckingRamp {
         Self {
             initial: 1.0,
             target: 1.0,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
             dsp_sample: 0,
         }
     }
@@ -113,7 +113,7 @@ impl Default for VoiceStart {
             start_frame: 0,
             looping: false,
             loop_region: None,
-            fade_in: Fade::NONE,
+            fade_in: AudioFade::NONE,
             volume: 1.0,
             playback_rate: 1.0,
             pan: 0.0,
@@ -309,14 +309,14 @@ pub enum AudioCommand {
     },
     StopVoice {
         voice_id: AudioVoiceId,
-        fade: Fade,
+        fade: AudioFade,
     },
     /// Stop at an absolute sample or retained musical boundary. Past deadlines
     /// apply immediately; future musical positions follow accepted tempo edits.
     StopVoiceAt {
         voice_id: AudioVoiceId,
         at: acacia_audio_clock::AudioScheduledTime,
-        fade: Fade,
+        fade: AudioFade,
     },
     PauseVoice {
         voice_id: AudioVoiceId,
@@ -327,12 +327,12 @@ pub enum AudioCommand {
     SetVoiceVolume {
         voice_id: AudioVoiceId,
         volume: f32,
-        fade: Fade,
+        fade: AudioFade,
     },
     SetVoiceDucking {
         voice_id: AudioVoiceId,
         gain: f32,
-        fade: Fade,
+        fade: AudioFade,
         dsp_sample: u64,
     },
     SetAutomation {
@@ -365,7 +365,7 @@ pub enum AudioCommand {
     SetVoiceTapeSpeed {
         voice_id: AudioVoiceId,
         speed: f32,
-        ramp: Fade,
+        ramp: AudioFade,
     },
     SetVoicePlaybackRate {
         voice_id: AudioVoiceId,
@@ -413,7 +413,7 @@ pub enum AudioCommand {
     SetBusVolume {
         bus: AudioBusId,
         volume: f32,
-        fade: Fade,
+        fade: AudioFade,
     },
     SetBusSnapshot {
         bus: AudioBusId,
@@ -515,7 +515,7 @@ pub enum AudioCommand {
     SetVcaVolume {
         vca: u32,
         volume: f32,
-        fade: Fade,
+        fade: AudioFade,
     },
     SetBusMute {
         bus_id: AudioBusId,

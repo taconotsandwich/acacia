@@ -479,7 +479,7 @@ fn stopping_mid_crossfade_waits_for_the_retiring_child() {
     h.tick();
     let new = h.events.child(root).unwrap().unwrap();
     h.render(1);
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();
@@ -501,7 +501,7 @@ fn a_restart_selects_from_nothing() {
     let (root, _) = playing(&mut h);
     select(&mut h, root, "stone");
     h.tick();
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();

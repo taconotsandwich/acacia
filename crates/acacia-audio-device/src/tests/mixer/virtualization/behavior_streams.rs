@@ -89,7 +89,7 @@ fn a_stream_freezes_asks_once_and_takes_its_replacement_on_return() {
     assert!(old.consumer_released());
     assert_eq!(new.buffered_frames(), new_held, "still frozen");
 
-    h.audio.stop(high, Fade::NONE).unwrap();
+    h.audio.stop(high, AudioFade::NONE).unwrap();
     let output = left(&h.render(256));
     assert_ramped_from(&output, 0);
     assert_eq!(monitor.position_seconds(), seconds(256));
@@ -116,7 +116,7 @@ fn returning_before_the_replacement_is_primed_waits_in_silence() {
         })
         .unwrap();
     h.render(128);
-    h.audio.stop(high, Fade::NONE).unwrap();
+    h.audio.stop(high, AudioFade::NONE).unwrap();
     assert!(h.render(64).iter().all(|sample| *sample == 0.0));
     assert!(h.mixer.active_voices.get(&STREAM).unwrap().pending_seek.is_some());
 
@@ -241,7 +241,7 @@ mod streamed {
         });
         assert_eq!(monitor.position_seconds(), 0.0);
 
-        h.audio.stop(high, Fade::NONE).unwrap();
+        h.audio.stop(high, AudioFade::NONE).unwrap();
         let output = left(&h.render(256));
         for (frame, sample) in output[..256].iter().enumerate().skip(RAMP) {
             let expected = (frame + 1) as f32 / STREAM_FRAMES as f32 * FRAC_1_SQRT_2;

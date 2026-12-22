@@ -110,7 +110,7 @@ fn a_dynamic_dialogue_line_plays_in_the_current_language_and_so_does_its_fallbac
         assert_eq!(h.events.instance(child).unwrap().asset_reference(), line);
         level(&h.render(64), gain(amplitude));
 
-        h.events.stop(said, Fade::NONE).unwrap();
+        h.events.stop(said, AudioFade::NONE).unwrap();
         h.tick();
         h.render(64);
         h.tick();

@@ -16,7 +16,7 @@ pub struct AdmissionUndo {
     history: DspVec<((u64, u64), Option<u64>)>,
     members_storage: Option<Table<ConcurrencyPlayback, Member>>,
     history_storage: Option<Table<(u64, u64), u64>>,
-    stops_storage: Option<Table<ConcurrencyPlayback, Fade>>,
+    stops_storage: Option<Table<ConcurrencyPlayback, AudioFade>>,
     ducking_storage: Option<DspVec<super::super::ducking::DuckCandidate>>,
 }
 

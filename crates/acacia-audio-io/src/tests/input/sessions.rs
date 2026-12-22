@@ -92,7 +92,7 @@ impl crate::input::MonitorHost for StubMonitorHost {
     fn stop(
         &mut self,
         _voice: acacia_audio_core::AudioVoiceId,
-        _fade: acacia_audio_clock::Fade,
+        _fade: acacia_audio_clock::AudioFade,
     ) -> Result<(), AudioError> {
         Ok(())
     }

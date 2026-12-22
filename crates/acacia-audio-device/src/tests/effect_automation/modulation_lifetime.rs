@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_voice::{voice::modulation::AudioModulation, voice::modulation::LfoWaveform};
 
@@ -148,7 +148,7 @@ fn effect_modulation_lifetime_failed_removal_preserves_binding_and_phase() {
         );
         assert!((h.sample() - 0.1 * db(3.0)).abs() < 1e-6);
         for _ in 0..32 {
-            h.audio.set_volume(h.voice, 1.0, Fade::NONE).unwrap();
+            h.audio.set_volume(h.voice, 1.0, AudioFade::NONE).unwrap();
         }
         assert!(matches!(remove_effect(&mut h), Err(AudioError::CommandQueueFull)));
         assert!(definition(&h, handle).is_ok());

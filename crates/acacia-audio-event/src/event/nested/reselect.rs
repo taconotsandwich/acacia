@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use acacia_core::AssetState;
 
 use super::{AudioEventId, AudioEvents, EventInstance, EventTick};
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioScheduledTime;
-use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 
 /// The child a container wants next.
@@ -17,7 +17,7 @@ pub(in crate::event) struct ChildRequest<'a> {
     pub parameters: &'a BTreeMap<String, f32>,
     /// Fades the previous child out and the new child in. A first child uses its
     /// own `fade_in`.
-    pub fade: Fade,
+    pub fade: AudioFade,
     /// When the new child starts. None replaces now, or follows the parent's
     /// start when there is no child to replace.
     pub at: Option<AudioScheduledTime>,
@@ -97,7 +97,7 @@ impl AudioEvents {
     pub(in crate::event) fn retire_current(
         &mut self,
         instance: &mut EventInstance,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         let Some(child) = instance.nested.children.current else {
             return Ok(());

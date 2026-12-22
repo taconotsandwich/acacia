@@ -10,7 +10,7 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use acacia_audio::{AudioInspection, AudioLiveEdit, Fade};
+use acacia_audio::{AudioFade, AudioInspection, AudioLiveEdit};
 use acacia_audio_mixer::config::db_to_linear;
 
 use acacia_audio_session_editor::document::FieldEdit;
@@ -136,7 +136,7 @@ impl Strip {
                 .map(|bus| AudioLiveEdit::BusVolume {
                     bus: bus.id,
                     volume,
-                    fade: Fade::NONE,
+                    fade: AudioFade::NONE,
                 }),
             Self::Vca(name) => mix
                 .vcas
@@ -145,7 +145,7 @@ impl Strip {
                 .map(|vca| AudioLiveEdit::VcaVolume {
                     vca: vca.id,
                     volume,
-                    fade: Fade::NONE,
+                    fade: AudioFade::NONE,
                 }),
         }
     }
