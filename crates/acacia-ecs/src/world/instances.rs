@@ -3,28 +3,19 @@ use super::*;
 use crate::query::ActivityPolicyKind;
 
 /// Error returned when looking up a dynamically identified component instance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum InstanceLookupError {
+    #[error("entity is dead")]
     EntityDead,
+    #[error("component type not registered")]
     NotRegistered,
+    #[error("component '{name}' is not byte-accessible")]
     NotByteAccessible { name: &'static str },
+    #[error("component not found")]
     NotFound,
+    #[error("instance index out of range")]
     IndexOutOfRange,
 }
-
-impl core::fmt::Display for InstanceLookupError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::EntityDead => f.write_str("entity is dead"),
-            Self::NotRegistered => f.write_str("component type not registered"),
-            Self::NotByteAccessible { name } => write!(f, "component '{name}' is not byte-accessible"),
-            Self::NotFound => f.write_str("component not found"),
-            Self::IndexOutOfRange => f.write_str("instance index out of range"),
-        }
-    }
-}
-
-impl core::error::Error for InstanceLookupError {}
 
 /// A borrowed view of one instance's bytes: the base instance lives under its
 /// archetype column's guard, extras are plain side-table references.

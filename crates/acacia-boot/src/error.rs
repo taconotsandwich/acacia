@@ -2,47 +2,25 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum BootError {
-    Image(acacia_loader::ContentImageError),
-    Manifest(acacia_loader::AssetError),
+    #[error("content image error: {0}")]
+    Image(#[source] acacia_loader::ContentImageError),
+    #[error("runtime manifest error: {0}")]
+    Manifest(#[source] acacia_loader::AssetError),
+    #[error("settings error: {0}")]
     Settings(String),
+    #[error("script wiring error: {0}")]
     Scripts(String),
-    Node(acacia_node::NodeError),
+    #[error("startup node error: {0}")]
+    Node(#[source] acacia_node::NodeError),
+    #[error("startup node payload is missing from the image: {0}")]
     StartupNodeMissing(String),
+    #[error("settings payload is missing from the image: {0}")]
     SettingMissing(String),
 }
 
-impl fmt::Display for BootError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Image(error) => write!(f, "content image error: {error}"),
-            Self::Manifest(error) => write!(f, "runtime manifest error: {error}"),
-            Self::Settings(error) => write!(f, "settings error: {error}"),
-            Self::Scripts(error) => write!(f, "script wiring error: {error}"),
-            Self::Node(error) => write!(f, "startup node error: {error}"),
-            Self::StartupNodeMissing(path) => {
-                write!(f, "startup node payload is missing from the image: {path}")
-            }
-            Self::SettingMissing(path) => {
-                write!(f, "settings payload is missing from the image: {path}")
-            }
-        }
-    }
-}
-
-impl core::error::Error for BootError {
-    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
-        match self {
-            Self::Image(error) => Some(error),
-            Self::Manifest(error) => Some(error),
-            Self::Node(error) => Some(error),
-            Self::Settings(_) | Self::Scripts(_) | Self::StartupNodeMissing(_) | Self::SettingMissing(_) => None,
-        }
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum TickError {
     AttachFailures(Vec<String>),
     Exited(i32),
@@ -63,49 +41,12 @@ impl fmt::Display for TickError {
     }
 }
 
-impl core::error::Error for TickError {}
-
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum RunError {
-    Boot(BootError),
-    Tick(TickError),
-    Shutdown(acacia_app::ShutdownError),
-}
-
-impl fmt::Display for RunError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Boot(error) => error.fmt(f),
-            Self::Tick(error) => error.fmt(f),
-            Self::Shutdown(error) => write!(f, "host shutdown failed: {error}"),
-        }
-    }
-}
-
-impl core::error::Error for RunError {
-    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
-        match self {
-            Self::Boot(error) => Some(error),
-            Self::Tick(error) => Some(error),
-            Self::Shutdown(error) => Some(error),
-        }
-    }
-}
-
-impl From<BootError> for RunError {
-    fn from(error: BootError) -> Self {
-        Self::Boot(error)
-    }
-}
-
-impl From<TickError> for RunError {
-    fn from(error: TickError) -> Self {
-        Self::Tick(error)
-    }
-}
-
-impl From<acacia_app::ShutdownError> for RunError {
-    fn from(error: acacia_app::ShutdownError) -> Self {
-        Self::Shutdown(error)
-    }
+    #[error("{0}")]
+    Boot(#[from] BootError),
+    #[error("{0}")]
+    Tick(#[from] TickError),
+    #[error("host shutdown failed: {0}")]
+    Shutdown(#[from] acacia_app::ShutdownError),
 }

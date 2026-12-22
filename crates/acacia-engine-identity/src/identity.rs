@@ -19,22 +19,13 @@ struct Fields {
     dirty: bool,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum EngineIdentityError {
+    #[error("engine version must be a nonempty, single-line version")]
     InvalidVersion,
+    #[error("engine commit must be a full lowercase Git object ID")]
     InvalidCommit,
 }
-
-impl fmt::Display for EngineIdentityError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidVersion => formatter.write_str("engine version must be a nonempty, single-line version"),
-            Self::InvalidCommit => formatter.write_str("engine commit must be a full lowercase Git object ID"),
-        }
-    }
-}
-
-impl core::error::Error for EngineIdentityError {}
 
 impl EngineBuildIdentity {
     pub fn new(version: String, commit: String, dirty: bool) -> Result<Self, EngineIdentityError> {

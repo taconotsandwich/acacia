@@ -93,6 +93,7 @@ dependencies = [
  "glam",
  "libm",
  "serde",
+ "thiserror",
 ]
 
 [[package]]
@@ -126,6 +127,7 @@ dependencies = [
  "hashbrown",
  "serde",
  "smallvec",
+ "thiserror",
  "tracing",
  "uuid",
  "web-time",
@@ -137,6 +139,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror",
  "toml",
  "tracing",
 ]
@@ -191,6 +194,7 @@ dependencies = [
  "foldhash",
  "hashbrown",
  "serde",
+ "thiserror",
  "xxhash-rust",
 ]
 
@@ -378,6 +382,7 @@ dependencies = [
  "glam",
  "libm",
  "serde",
+ "thiserror",
  "uuid",
  "xxhash-rust",
 ]

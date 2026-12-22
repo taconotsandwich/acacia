@@ -1,6 +1,5 @@
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
-use core::fmt;
 
 use acacia_app::{SettingsScope, decode_settings_table};
 use acacia_binary::Table;
@@ -8,26 +7,17 @@ use acacia_loader::{ContentImage, RuntimeManifest};
 
 use crate::BootError;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ScopedSettingPathError {
+    #[error("invalid scoped settings path '{0}'")]
     InvalidPath(String),
+    #[error("invalid runtime settings scope in '{0}'")]
     InvalidScope(String),
+    #[error("project settings path '{0}' is not .acaciadata")]
     MissingExtension(String),
+    #[error("project settings path '{0}' has an empty key")]
     EmptyKey(String),
 }
-
-impl fmt::Display for ScopedSettingPathError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidPath(path) => write!(f, "invalid scoped settings path '{path}'"),
-            Self::InvalidScope(path) => write!(f, "invalid runtime settings scope in '{path}'"),
-            Self::MissingExtension(path) => write!(f, "project settings path '{path}' is not .acaciadata"),
-            Self::EmptyKey(path) => write!(f, "project settings path '{path}' has an empty key"),
-        }
-    }
-}
-
-impl core::error::Error for ScopedSettingPathError {}
 
 #[derive(Debug)]
 pub struct BootContent<'a> {

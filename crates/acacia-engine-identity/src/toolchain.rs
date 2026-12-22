@@ -1,6 +1,6 @@
 use std::{
     ffi::{OsStr, OsString},
-    fmt, format, fs, io,
+    format, fs, io,
     path::{Path, PathBuf},
     process::Command,
     string::String,
@@ -8,35 +8,14 @@ use std::{
 };
 
 /// Why reading or applying the engine's `rust-toolchain.toml` pin failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ToolchainError {
+    #[error("read {}: {source}", path.display())]
     ReadPin { path: PathBuf, source: io::Error },
+    #[error("read {}: {source}", path.display())]
     ParsePin { path: PathBuf, source: toml::de::Error },
+    #[error("read {}: toolchain file must declare a nonempty toolchain.channel", path.display())]
     MissingChannel { path: PathBuf },
-}
-
-impl fmt::Display for ToolchainError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ReadPin { path, source } => write!(formatter, "read {}: {source}", path.display()),
-            Self::ParsePin { path, source } => write!(formatter, "read {}: {source}", path.display()),
-            Self::MissingChannel { path } => write!(
-                formatter,
-                "read {}: toolchain file must declare a nonempty toolchain.channel",
-                path.display()
-            ),
-        }
-    }
-}
-
-impl std::error::Error for ToolchainError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ReadPin { source, .. } => Some(source),
-            Self::ParsePin { source, .. } => Some(source),
-            Self::MissingChannel { .. } => None,
-        }
-    }
 }
 
 pub fn configure(command: &mut Command, engine_root: &Path) -> Result<(), ToolchainError> {

@@ -14,7 +14,7 @@ pub enum SettingErrorCode {
 }
 
 /// A schema or value failure, with the type and field it concerns when known.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub struct SettingError {
     pub code: SettingErrorCode,
     pub message: String,
@@ -53,5 +53,3 @@ impl fmt::Display for SettingError {
         Ok(())
     }
 }
-
-impl core::error::Error for SettingError {}

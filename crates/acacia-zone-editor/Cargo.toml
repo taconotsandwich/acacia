@@ -65,6 +65,7 @@ runtime = [
     "dep:glam",
     "dep:serde",
     "dep:serde_json",
+    "dep:thiserror",
 ]
 
 [dependencies]

@@ -88,7 +88,7 @@ impl App {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub struct ShutdownError {
     failures: Vec<ShutdownHookError>,
 }
@@ -116,8 +116,6 @@ impl fmt::Display for ShutdownError {
         Ok(())
     }
 }
-
-impl core::error::Error for ShutdownError {}
 
 #[derive(Clone, Debug)]
 pub struct ShutdownHookError {

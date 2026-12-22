@@ -63,7 +63,8 @@ sniff the format; TGA has no signature, so it is not recognised there.
 ## Dependencies
 
 - Workspace: `acacia-core`, `acacia-app`, and `acacia-loader` without
-  default features. External: `serde`, and `image` with `codecs`.
+  default features. External: `serde`, `thiserror`, and `image` with
+  `codecs`.
 - Dependents: the render, UI, terrain, tilemap, material, environment and
   VFX crates, the import crates, `acacia-world-hydrate`,
   `acacia-editor-host`, `acacia-runtime` and the `acacia` facade.

@@ -28,11 +28,15 @@ pub struct Parent(pub Entity);
 #[component(clone = skip)]
 pub struct Children(pub SmallVec<[Entity; 8]>);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SetParentError {
+    #[error("child entity is not alive")]
     ChildNotAlive,
+    #[error("parent entity is not alive")]
     ParentNotAlive,
+    #[error("an entity cannot be its own parent")]
     SelfParent,
+    #[error("parent assignment would create a hierarchy cycle")]
     Cycle,
 }
 
@@ -58,19 +62,6 @@ struct RecursiveClonePlanEntry {
     parent_index: Option<usize>,
     component_type_ids: Vec<ComponentTypeId>,
 }
-
-impl fmt::Display for SetParentError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::ChildNotAlive => "child entity is not alive",
-            Self::ParentNotAlive => "parent entity is not alive",
-            Self::SelfParent => "an entity cannot be its own parent",
-            Self::Cycle => "parent assignment would create a hierarchy cycle",
-        })
-    }
-}
-
-impl core::error::Error for SetParentError {}
 
 impl World {
     /// Validate a parent assignment without mutating the hierarchy.

@@ -577,6 +577,7 @@ dependencies = [
  "glam",
  "libm",
  "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -612,6 +613,7 @@ dependencies = [
  "hashbrown 0.17.1",
  "serde",
  "smallvec",
+ "thiserror 2.0.21",
  "tracing",
  "uuid",
  "web-time",
@@ -623,6 +625,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
  "toml",
  "tracing",
 ]
