@@ -101,4 +101,13 @@ public sealed partial class NetworkingIntegrationTests
         );
         Assert.Equal(0, script.Calls);
     }
+
+    [Fact]
+    public void GeneratedRpcSendRejectsArgumentsAboveThePayloadLimit()
+    {
+        // The number, the length prefix of the bytes and the empty list take five bytes of the 65536.
+        var script = new RpcGameplayFixture();
+        Assert.Throws<InvalidOperationException>(() => script.SendApply(1, new byte[65536 - 5], []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => script.SendApply(1, new byte[65536 - 4], []));
+    }
 }

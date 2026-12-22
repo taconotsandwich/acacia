@@ -527,7 +527,7 @@ public sealed partial class NetSession
         NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_outbound_complete");
     }
 
-    public uint SendRaw(ConnectionId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
+    internal uint SendRaw(ConnectionId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
     {
         ThrowIfDisposed();
         if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
@@ -542,77 +542,6 @@ public sealed partial class NetSession
                 else
                     _backend.SendBytes(targetClient, typeId, channel, payload);
                 return (uint)NetError.None;
-            }
-            catch (NetException ex)
-            {
-                return (uint)ex.Error;
-            }
-        }
-    }
-
-    public uint BroadcastRaw(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
-    {
-        ThrowIfDisposed();
-        if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
-            return (uint)NetError.NotConnected;
-        using (admission)
-        {
-            try
-            {
-                EnsureSendRegistered(typeId, channel);
-                _backend.BroadcastBytes(typeId, channel, payload);
-                if (IsHost)
-                    QueueLocalDelivery(typeId, payload);
-                return (uint)NetError.None;
-            }
-            catch (NetException ex)
-            {
-                return (uint)ex.Error;
-            }
-        }
-    }
-
-    public uint SendRpcRaw(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload)
-    {
-        ThrowIfDisposed();
-        if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
-            return (uint)NetError.NotConnected;
-        using (admission)
-        {
-            try
-            {
-                bool isHost;
-                bool isClient;
-                ConnectionId serverConnection;
-                lock (_stateLock)
-                {
-                    isHost = _isHost;
-                    isClient = _isClient;
-                    serverConnection = _serverConnection;
-                }
-
-                switch (targetKind)
-                {
-                    case 0: // FFI Single; also the generated ServerRpc route.
-                        if (targetConn == 0)
-                        {
-                            if (isHost)
-                            {
-                                QueueLocalDelivery(typeId, payload);
-                                return (uint)NetError.None;
-                            }
-                            if (isClient && serverConnection.IsValid)
-                                targetConn = serverConnection.Raw;
-                        }
-                        return _backend.RpcSend(typeId, targetKind, targetConn, payload);
-                    case 1: // FFI All.
-                        uint status = _backend.RpcSend(typeId, targetKind, targetConn, payload);
-                        if (status == 0 && isHost)
-                            QueueLocalDelivery(typeId, payload);
-                        return status;
-                    default:
-                        return 4; // FFI InvalidArgument.
-                }
             }
             catch (NetException ex)
             {

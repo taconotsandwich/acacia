@@ -13,7 +13,6 @@ internal interface INetBackend : IDisposable
     void RegisterRecv(ulong typeId, ChannelKind channel);
     void SendBytes(ConnectionId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload);
     void BroadcastBytes(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload);
-    uint RpcSend(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload);
     int InboxLen(ulong typeId);
     int InboxNextPayloadLen(ulong typeId);
     int DrainInbox(

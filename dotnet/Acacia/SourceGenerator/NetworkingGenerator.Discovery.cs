@@ -6,10 +6,9 @@
 //     produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
-//     classes: emit a per-method dispatch helper that calls the FFI
-//     raw-bytes pathway (acacia_net_rpc_send for typed routing or
-//     acacia_net_send_bytes for point-to-point + acacia_net_broadcast_bytes
-//     for fan-out).
+//     classes: emit a Send{Method} that hands the encoded arguments to
+//     ScriptRpcSender, and the dispatch that decodes them and calls the
+//     method.
 //
 //   - [ServerOnly] / [ClientOnly] class-level attributes: record so the
 //     sibling Network-static-API + Engine ScriptRuntime can mask callback
@@ -472,13 +471,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("    {");
             sb.AppendLine("        private static int _registered;");
             sb.AppendLine();
-            EmitFfiDeclarations(sb);
-            sb.AppendLine();
             EmitRegistrationTables(sb, messages, scripts);
             sb.AppendLine();
             EmitRegisterAll(sb, messages, scripts);
-            sb.AppendLine();
-            EmitSendHelpers(sb, messages);
             sb.AppendLine();
             EmitRpcRegistration(sb, scripts);
             sb.AppendLine();
@@ -501,12 +496,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("}");
             EmitScriptRpcBindings(sb, scripts);
             return sb.ToString();
-        }
-
-        private static void EmitFfiDeclarations(StringBuilder sb)
-        {
-            sb.AppendLine("        // Generated send helpers route through Acacia.Engine.Networking.Network so");
-            sb.AppendLine("        // the active NetSession backend owns native/web transport choice.");
         }
     }
 }

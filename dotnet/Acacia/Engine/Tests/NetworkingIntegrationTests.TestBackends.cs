@@ -73,8 +73,6 @@ public sealed partial class NetworkingIntegrationTests
 
         public void BroadcastBytes(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
 
-        public uint RpcSend(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload) => 0;
-
         public int DrainEvents(Span<NetLifecycleEvent> destination)
         {
             if (!_eventPending || destination.IsEmpty)
@@ -425,8 +423,6 @@ public sealed partial class NetworkingIntegrationTests
         }
 
         public void BroadcastBytes(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
-
-        public uint RpcSend(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload) => 0;
 
         public int DrainEvents(Span<NetLifecycleEvent> destination)
         {

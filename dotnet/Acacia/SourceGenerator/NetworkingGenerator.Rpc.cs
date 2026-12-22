@@ -174,7 +174,7 @@ namespace Acacia.SourceGenerator
                         : method.RpcTargetExpression == null ? "global::Acacia.Engine.Networking.RpcTarget.All"
                         : "global::" + method.RpcTargetExpression;
                     sb.AppendLine(
-                        "        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, "
+                        "        global::Acacia.Engine.CompilerServices.ScriptRpcSender.Send(this, "
                             + $"0x{method.DispatchId:X16}UL, {target}, {(server ? "default" : "__recipient")}, "
                             + "__writer.ToArray());"
                     );

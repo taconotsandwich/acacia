@@ -3,6 +3,7 @@ using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
+using XxHash3 = Acacia.Shared.XxHash3;
 
 namespace Acacia.Engine.Tests;
 
@@ -100,6 +101,76 @@ public partial class SourceGeneratorTests
         // The module initializer wires registration at assembly load.
         Assert.Contains("[ModuleInitializer]", source);
         Assert.Contains("NetworkRegistration.RegisterAll()", source);
+    }
+
+    /// <summary>
+    /// The compilation is a game assembly that sees only what the engine makes public, so it builds only while
+    /// every engine member the generated code calls is public.
+    /// </summary>
+    [Fact]
+    public void NetworkingGenerator_MessagesAndRpcsCompileOutsideTheEngine()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+            using Acacia.Engine.Networking;
+
+            namespace MyGame
+            {
+                [NetMessage]
+                public struct ChatMessage : INetMessage
+                {
+                    public string Text;
+                }
+
+                public sealed partial class Player : AcaciaScript
+                {
+                    [ServerRpc]
+                    private void Fire(uint sequence) { }
+
+                    [ClientRpc(RpcTarget.Owner)]
+                    private void Hit(float damage) { }
+
+                    public void Act(ConnectionId peer)
+                    {
+                        Network.Send(new ChatMessage { Text = "hi" }, peer);
+                        Network.Broadcast(new ChatMessage { Text = "all" });
+                        SendFire(1);
+                        SendHit(2f);
+                    }
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunNetworkingGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics
+        );
+
+        Assert.Empty(diagnostics);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
+        string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
+        Assert.Contains(
+            "global::Acacia.Engine.CompilerServices.NetTypeRegistry.Register<global::MyGame.ChatMessage>(",
+            source
+        );
+        ulong fire = XxHash3.HashUtf8("MyGame::Player::Fire");
+        ulong hit = XxHash3.HashUtf8("MyGame::Player::Hit");
+        Assert.Contains(
+            $"global::Acacia.Engine.CompilerServices.ScriptRpcSender.Send(this, 0x{fire:X16}UL, null, default, "
+                + "__writer.ToArray());",
+            source
+        );
+        Assert.Contains(
+            $"global::Acacia.Engine.CompilerServices.ScriptRpcSender.Send(this, 0x{hit:X16}UL, "
+                + "global::Acacia.Engine.Networking.RpcTarget.Owner, __recipient, __writer.ToArray());",
+            source
+        );
+        // Messages are sent through Network.Send<T> and Network.Broadcast<T> alone.
+        Assert.DoesNotContain("static uint Send(", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("static uint Broadcast(", source, StringComparison.Ordinal);
     }
 
     [Fact]

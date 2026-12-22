@@ -358,21 +358,6 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
             StartSendPump(peer);
     }
 
-    public uint RpcSend(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload)
-    {
-        switch (targetKind)
-        {
-            case 0:
-                SendBytes(new ConnectionId(targetConn), typeId, ChannelKind.ReliableOrdered, payload);
-                return (uint)NetError.None;
-            case 1:
-                BroadcastBytes(typeId, ChannelKind.ReliableOrdered, payload);
-                return (uint)NetError.None;
-            default:
-                return (uint)NetError.NotConnected;
-        }
-    }
-
     public int DrainEvents(Span<NetLifecycleEvent> destination)
     {
         lock (_lock)

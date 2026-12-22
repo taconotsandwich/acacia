@@ -18,9 +18,12 @@
 //   dotnet/Acacia/Engine/Networking/NetSession.cs        -- the session backing
 //   dotnet/Acacia/Engine/Networking/AcaciaNetPostcard.cs -- the postcard codec
 
+using System.ComponentModel;
 using System.Net.WebSockets;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Networking;
 using Xunit;
 
@@ -62,6 +65,57 @@ public sealed partial class NetworkingIntegrationTests
             Attribute.GetCustomAttribute(typeof(NetMessageAttribute), typeof(AttributeUsageAttribute));
         Assert.NotNull(usage);
         Assert.Equal(AttributeTargets.Struct, usage.ValidOn);
+    }
+
+    /// <summary>Games send typed messages and RPCs: no public networking call takes encoded bytes.</summary>
+    [Fact]
+    public void NetworkingNamespaceOffersNoRawCalls()
+    {
+        Type[] networking = typeof(Network)
+            .Assembly.GetExportedTypes()
+            .Where(type => type.Namespace == "Acacia.Engine.Networking")
+            .ToArray();
+        Assert.Contains(typeof(Network), networking);
+        Assert.Contains(typeof(NetSession), networking);
+
+        string[] generatedCodeTypes = ["NetTypeRegistry", "EncodeDelegate`1", "DecodeDelegate`1", "ScriptRpcSender"];
+        Assert.DoesNotContain(networking, type => generatedCodeTypes.Contains(type.Name));
+        string[] rawCalls = ["SendRaw", "BroadcastRaw", "SendRpcRaw", "SendScriptRpc"];
+        Assert.DoesNotContain(networking.SelectMany(type => type.GetMethods()), method =>
+            rawCalls.Contains(method.Name)
+        );
+        Type[] senders = [typeof(Network), typeof(NetSession)];
+        Assert.DoesNotContain(senders.SelectMany(type => type.GetMethods()), method =>
+            method.GetParameters().Any(parameter => parameter.ParameterType == typeof(ReadOnlySpan<byte>))
+        );
+    }
+
+    [Fact]
+    public void GeneratedCodeEntryPointsAreHiddenAndOfferOnlyWhatGeneratedCodeCalls()
+    {
+        Type[] entryPoints =
+        [
+            typeof(NetTypeRegistry),
+            typeof(EncodeDelegate<>),
+            typeof(DecodeDelegate<>),
+            typeof(ScriptRpcSender),
+        ];
+        Assert.All(entryPoints, type =>
+        {
+            Assert.True(type.IsPublic);
+            Assert.Equal("Acacia.Engine.CompilerServices", type.Namespace);
+            Assert.Equal(
+                EditorBrowsableState.Never,
+                type.GetCustomAttribute<EditorBrowsableAttribute>(inherit: false)?.State
+            );
+        });
+        Assert.Equal(nameof(NetTypeRegistry.Register), Assert.Single(PublicMembers(typeof(NetTypeRegistry))).Name);
+        Assert.Equal(nameof(ScriptRpcSender.Send), Assert.Single(PublicMembers(typeof(ScriptRpcSender))).Name);
+
+        static MemberInfo[] PublicMembers(Type type) =>
+            type.GetMembers(
+                BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly
+            );
     }
 
     /// <summary>

@@ -1497,13 +1497,14 @@
     <Compile Include="Networking/NetSession.Inbox.cs" />
     <Compile Include="Networking/NetSession.Lifecycle.cs" />
     <Compile Include="Networking/NetSession.Outbound.cs" />
-    <Compile Include="Networking/DecodeDelegate.cs" />
-    <Compile Include="Networking/EncodeDelegate.cs" />
+    <Compile Include="CompilerServices/DecodeDelegate.cs" />
+    <Compile Include="CompilerServices/EncodeDelegate.cs" />
+    <Compile Include="CompilerServices/NetTypeRegistry.cs" />
+    <Compile Include="CompilerServices/ScriptRpcSender.cs" />
     <Compile Include="Networking/NetException.cs" />
     <Compile Include="Networking/NetworkLaunch.cs" />
     <Compile Include="Networking/NetPump.cs" />
     <Compile Include="Networking/NetStatus.cs" />
-    <Compile Include="Networking/NetTypeRegistry.cs" />
     <Compile Include="Networking/EcsIrBridgeRole.cs" />
     <Compile Include="Networking/IEcsIrBridge.cs" />
     <Compile Include="Networking/NativeEcsIrBridge.cs" />
