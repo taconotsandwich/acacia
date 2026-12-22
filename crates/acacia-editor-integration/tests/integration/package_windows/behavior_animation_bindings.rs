@@ -20,7 +20,7 @@ use acacia_graph_editor::session::GraphEditing;
 use super::behavior_graphs::{
     connect, enter, errors, field, imported, imported_runtime_bytes, named, property_key, set_text,
 };
-use super::graph_schemas::{GRAPH_EDITOR, create};
+use super::graph_schemas::{ANIMATION_EDITOR, BEHAVIOR_EDITOR, create};
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
 
 mod fixture;
@@ -76,7 +76,7 @@ fn a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runt
     // still reads its choices from the graph.
     let (session, _) = EditorSession::open_project(&project.root, None).unwrap();
     let reopened = acacia_editor_host::editor_services::fixture::services_for_session(session);
-    install_linked_editors(&reopened, &project.root, &[GRAPH_EDITOR]);
+    install_linked_editors(&reopened, &project.root, &[ANIMATION_EDITOR, BEHAVIOR_EDITOR]);
     {
         let mut session = reopened.session().borrow_mut();
         let opened = session.graphs_mut().open_graph_asset(&asset.to_string());

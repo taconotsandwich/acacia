@@ -1,4 +1,4 @@
-//! The Behavior Inspector in the editor. Its window opens on the document the graph package embeds,
+//! The Behavior Inspector in the editor. Its window opens on the document its package embeds,
 //! and what it reads and does runs here against a real Play session: a managed brain in the
 //! compiled child, running a graph authored through this editor, answering the routes the window
 //! uses.
@@ -23,11 +23,11 @@ use acacia_graph_editor::inspector_lines::InspectorRouteError;
 use serde_json::{Value, json};
 
 use super::behavior_graphs::{connect, enter, errors, imported, named, property_key, set_text};
-use super::graph_schemas::{GRAPH_EDITOR, create, project_session, services};
+use super::graph_schemas::{BEHAVIOR_EDITOR, create, project_session, services};
 use acacia_editor_host::editor_services::fixture::{install_linked_editors, update_extension_windows};
 
 const WINDOW: &str = "acacia.behavior.inspector";
-const DOCUMENT: &str = "package://acacia-graph/behavior-inspector.html";
+const DOCUMENT: &str = "package://acacia-behavior/behavior-inspector.html";
 const MENU: &str = "menu:Window/Behavior Inspector";
 const PLAY_INSPECT: &str = "Acacia.Editor.Inspection.Play.Inspect";
 const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
@@ -53,7 +53,7 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("inspector-project");
     let services = services(&project, &["acacia-graph", "acacia-behavior"]);
-    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[BEHAVIOR_EDITOR]);
 
     // The editor app decodes the window from the bytes its package embeds.
     acacia_ui_core::UINodeDocument::from_node_bytes(&services.package_asset(DOCUMENT).unwrap()).unwrap();
@@ -234,7 +234,7 @@ fn a_running_session_answers_for_the_authored_parallel_graph() {
         assert!(built.is_success(), "{}", built.message);
     }
     // The palette holds the leaves of the build it reads.
-    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[BEHAVIOR_EDITOR]);
 
     let authored = {
         let mut session = services.session().borrow_mut();

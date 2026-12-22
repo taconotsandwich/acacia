@@ -30,7 +30,7 @@ use serde_json::Value;
 
 use super::animation_inspection::{play_child, routed, row as animation_row, short};
 use super::behavior_inspection::{console, row as behavior_row};
-use super::graph_schemas::{GRAPH_EDITOR, project_session};
+use super::graph_schemas::{ANIMATION_EDITOR, BEHAVIOR_EDITOR, project_session};
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
 
@@ -215,7 +215,7 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
         let built = session.build_scripts();
         assert!(built.is_success(), "{}", built.message);
     }
-    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[ANIMATION_EDITOR, BEHAVIOR_EDITOR]);
 
     let (character, locomotion, behavior, strike, flinch) = {
         let mut session = services.session().borrow_mut();

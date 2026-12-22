@@ -23,7 +23,7 @@ use acacia_graph::{
 use acacia_graph_editor::graph_authoring::GraphImportState;
 use base64::Engine;
 
-use super::graph_schemas::{GRAPH_EDITOR, create, port, services};
+use super::graph_schemas::{BEHAVIOR_EDITOR, create, port, services};
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
 
 const PACKAGES: [&str; 2] = ["acacia-graph", "acacia-behavior"];
@@ -217,7 +217,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
     let project = temp.path().join("behavior-project");
     let services_a = services(&project, &PACKAGES);
     write_current_manifest(&project, MANIFEST);
-    install_linked_editors(&services_a, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services_a, &project, &[BEHAVIOR_EDITOR]);
 
     let (asset, authored, linked) = {
         let mut session = services_a.session().borrow_mut();
@@ -389,7 +389,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
     // A new editor on the same project finds the graph as it was left.
     let (session, _) = EditorSession::open_project(&project, None).unwrap();
     let services_b = acacia_editor_host::editor_services::fixture::services_for_session(session);
-    install_linked_editors(&services_b, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services_b, &project, &[BEHAVIOR_EDITOR]);
     {
         let mut session = services_b.session().borrow_mut();
         let opened = session.graphs_mut().open_graph_asset(&asset.to_string());
@@ -433,7 +433,7 @@ fn a_graph_keeps_and_names_a_task_the_manifest_does_not_declare() {
     let project = temp.path().join("behavior-project");
     let services = services(&project, &PACKAGES);
     write_current_manifest(&project, MANIFEST);
-    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[BEHAVIOR_EDITOR]);
 
     let strike = {
         let mut session = services.session().borrow_mut();
@@ -471,19 +471,19 @@ fn a_graph_keeps_and_names_a_task_the_manifest_does_not_declare() {
 
     // The manifest the next build wrote no longer lists the task.
     write_current_manifest(&project, r#"{"tasks":[],"leaves":[]}"#);
-    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[BEHAVIOR_EDITOR]);
     let dropped = reason(&services);
     assert!(dropped.contains("game.strike"), "{dropped}");
 
     // No build has written one.
     std::fs::remove_file(manifest_path(&project)).unwrap();
-    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[BEHAVIOR_EDITOR]);
     let absent = reason(&services);
     assert!(absent.contains("are built"), "{absent}");
 
     // One a build left broken says so about the file as well as the node.
     write_manifest(&project, "{ not json");
-    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[BEHAVIOR_EDITOR]);
     reason(&services);
     assert!(
         services
@@ -499,7 +499,7 @@ fn a_graph_keeps_and_names_a_task_the_manifest_does_not_declare() {
 
     // The task's return clears every one of them.
     write_current_manifest(&project, MANIFEST);
-    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[BEHAVIOR_EDITOR]);
     let session = services.session().borrow();
     assert!(
         !session
