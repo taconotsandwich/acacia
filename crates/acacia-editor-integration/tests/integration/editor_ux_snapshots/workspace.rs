@@ -50,7 +50,7 @@ fn populated_workspace_ux_contract_snapshot() {
     // is not the symlinked temp path; the snapshot redaction rewrites whatever
     // path is passed here, so it has to be the resolved one.
     let project_dir = temp.path().canonicalize().unwrap().join("ux-product-game");
-    let mut host = test_host(temp.path());
+    let mut host = test_host();
     create_project(&mut host, &project_dir);
     host.session.set_component_manifest(ux_component_manifest(&project_dir));
 

@@ -14,13 +14,13 @@ fn opened_project_edit_save_play_and_replay_agree_across_threading_modes() {
     let replay_seed = tempfile::tempdir().unwrap();
     copy_dir_all(&threaded_project, replay_seed.path());
     let manifest = component_manifest_for_project(None).unwrap();
-    let session = isolated_session(manifest.clone(), threaded_temp.path().join("recent-projects.toml"));
+    let session = isolated_session(manifest.clone());
     let thread = SessionThread::spawn(move || session).unwrap();
     let driver = SessionDriver {
         handle: thread.handle(),
         thread,
     };
-    let mut direct = isolated_session(manifest, direct_temp.path().join("recent-projects.toml"));
+    let mut direct = isolated_session(manifest);
     let mut log = SessionReplayLog::new();
     let host = EditorHost::new();
 

@@ -10,18 +10,7 @@ use acacia_editor_protocol::startup::{StartupEvent, StartupStep};
 use super::*;
 use crate::config::{EditorSession, ProjectRecord};
 use crate::launch::progress::StepState;
-use crate::test_support::exited_pid;
-
-fn controller(root: &Path) -> LauncherController {
-    LauncherController::new(
-        LauncherStore::at(root.join("user-data")),
-        LauncherConfig {
-            project_root: root.join("projects"),
-            ..Default::default()
-        },
-        None,
-    )
-}
+use crate::test_support::{controller, exited_pid};
 
 /// Moves each folder into `.0`, as the system Trash would, and records it.
 struct RecordingTrash(PathBuf, RefCell<Vec<PathBuf>>);
@@ -49,6 +38,7 @@ fn refresh_preserves_project_identity_when_list_order_changes() {
         path: second.path,
         last_opened_unix: Some(1_000_000_000_000),
     }];
+    controller.store.save_config(&controller.config).unwrap();
     controller.refresh();
     assert_eq!(controller.selection().unwrap().path, first.path);
     assert_eq!(
@@ -157,13 +147,37 @@ fn refresh_prunes_and_persists_sessions_whose_editor_exited() {
         project_path: temp.path().join("stale-project"),
         pid: exited_pid(),
     });
-    let mut controller = crate::presentation::LauncherController::new(store.clone(), config, None);
+    store.save_config(&config).unwrap();
+    let mut controller = LauncherController::new(store.clone(), config, None);
 
     controller.refresh();
 
     let state = fs::read_to_string(store.state_path()).unwrap();
     assert!(state.contains("running-project"), "{state}");
     assert!(!state.contains("stale-project"), "{state}");
+}
+
+#[test]
+fn a_controller_takes_in_what_another_program_changed_and_keeps_it() {
+    let root = tempfile::tempdir().unwrap();
+    let mut first = controller(root.path());
+    let mut second = LauncherController::new(first.store.clone(), first.config.clone(), None);
+    let made_by_first = first.create("made-by-first").unwrap().path;
+    let made_by_second = second.create("made-by-second").unwrap().path;
+    second.change_graphics_backend(GraphicsBackendPreference::Wgpu).unwrap();
+
+    first.refresh();
+
+    assert_eq!(first.graphics_backend(), GraphicsBackendPreference::Wgpu);
+    for controller in [&first, &second] {
+        let listed: Vec<_> = controller.projects().iter().map(|project| &project.path).collect();
+        assert_eq!(listed, [&made_by_first, &made_by_second]);
+        let opened = |path: &Path| {
+            let project = controller.projects().iter().find(|project| project.path == path);
+            project.unwrap().last_opened_unix
+        };
+        assert!(opened(&made_by_first).is_some() && opened(&made_by_second).is_some());
+    }
 }
 
 /// What `probe` finds, once it finds something; the launcher follows an

@@ -4,7 +4,7 @@ use super::*;
 fn hierarchy_semantics_ux_contract_snapshot() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("ux-hierarchy-semantics-game");
-    let mut host = test_host(temp.path());
+    let mut host = test_host();
     create_project(&mut host, &project_dir);
 
     let general_id = dispatch_string(

@@ -4,6 +4,6 @@ internal sealed record LauncherProjectInfo(
     string Path,
     string Name,
     string EngineVersion,
-    DateTimeOffset LastOpened,
+    DateTimeOffset? LastOpened,
     LauncherProjectStatusKind Status
 );

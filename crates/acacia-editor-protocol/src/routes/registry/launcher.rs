@@ -6,7 +6,7 @@ route_group! {
         kind: Query,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherRecentProjects)),
-        description: "List recent projects known to the launcher service.",
+        description: "List the projects the launcher shows, the one opened last first.",
         arguments: [
         ],
         result: "list<LauncherProjectInfo>",
@@ -19,7 +19,7 @@ route_group! {
         kind: Query,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherSettings)),
-        description: "Return launcher defaults such as project directory and theme.",
+        description: "Return the launcher's settings: the folder for new projects and the graphics backend.",
         arguments: [
         ],
         result: "object LauncherSettings",
@@ -27,12 +27,29 @@ route_group! {
         refresh: [],
         notes: [],
     }
+    LAUNCHER_SETTINGS_SET => LauncherLauncherSetSettings {
+        api: "Acacia.Launcher.Settings.Set",
+        kind: Command,
+        scope: Launcher,
+        binding: crate::routes::RouteBinding::Host(
+            crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherSetSettings),
+        ),
+        description: "Change the launcher settings it is given, and leave the others as they are.",
+        arguments: [
+            ("projectRoot", "string", false, "Folder for new projects, made when it is missing."),
+            ("graphicsBackend", "string: native | wgpu", false, "Backend every editor starts on."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [],
+        notes: ["At least one setting is required."],
+    }
     LAUNCHER_PROJECTS_CHECK => LauncherLauncherValidateProjectPath {
         api: "Acacia.Launcher.Projects.Check",
         kind: Query,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherValidateProjectPath)),
-        description: "Validate whether a filesystem path points at an Acacia project.",
+        description: "Check the project in a folder, and say what keeps an editor from opening it.",
         arguments: [
             ("path", "string", true, "Project directory path."),
         ],
@@ -60,26 +77,36 @@ route_group! {
         kind: CommandValue,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherCreateProject)),
-        description: "Create a project and open it in this headless editor host.",
+        description: "Create a project and put it on the launcher's list. Acacia.Launcher.Editor.Start opens it.",
         arguments: [
-            ("path", "string", false, "Full project directory path. Alternative to options."),
-            ("options", "object { name: string, location: string, templateId: string }", false, "Project name and parent directory. Alternative to path."),
+            ("path", "string", false, "Folder of the new project, which names it. Alternative to a name in options."),
+            (
+                "options",
+                "object { name?: string, location?: string, templateId?: string, packages?: list<string>, \
+                 skipGitInit?: bool }",
+                false,
+                "Name and parent folder of the project, and what it starts from."
+            ),
         ],
-        result: "object LauncherProjectResult",
+        result: "object LauncherProjectInfo",
         requirements: [],
-        refresh: [crate::routes::RefreshTarget::Project, crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Assets],
-        notes: ["Either path or options is required."],
+        refresh: [],
+        notes: [
+            "Either path or a name in options is required.",
+            "Without a location, the project goes into the launcher's folder for new projects.",
+            "Without a template or a list of engine packages, the project starts from the default template.",
+        ],
     }
     LAUNCHER_PROJECTS_REGISTER => LauncherLauncherRegisterExistingProject {
         api: "Acacia.Launcher.Projects.Register",
         kind: CommandValue,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherRegisterExistingProject)),
-        description: "Add an existing project to the launcher recents list.",
+        description: "Put an existing project on the launcher's list.",
         arguments: [
             ("path", "string", true, "Project directory path."),
         ],
-        result: "object LauncherProjectInfo | null",
+        result: "object LauncherProjectInfo",
         requirements: [],
         refresh: [],
         notes: [],
@@ -89,7 +116,7 @@ route_group! {
         kind: Command,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherRemoveRecentProject)),
-        description: "Remove a project path from launcher recents.",
+        description: "Take a project off the launcher's list. Its folder stays.",
         arguments: [
             ("path", "string", true, "Project directory path."),
         ],

@@ -4,7 +4,7 @@ use super::*;
 fn ui_document_structure_authoring_routes_ux_contract_snapshot() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("ux-ui-document-structure-game");
-    let mut host = test_host(temp.path());
+    let mut host = test_host();
     create_project(&mut host, &project_dir);
     enable_ui_package(&mut host);
 

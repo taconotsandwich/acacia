@@ -5,10 +5,9 @@ use acacia_editor_protocol::startup::StartupEvent;
 use acacia_editor_protocol::startup::report::StartupReport;
 
 use super::*;
-use crate::config::{EditorSession, LauncherConfig};
+use crate::config::EditorSession;
 use crate::presentation::LauncherController;
-use crate::store::LauncherStore;
-use crate::test_support::exited_pid;
+use crate::test_support::{controller, exited_pid};
 
 fn project(name: &str, path: &str, last_opened_unix: Option<u64>) -> ProjectInfo {
     ProjectInfo {
@@ -151,15 +150,7 @@ fn sorts_name_their_select_keys() {
 #[test]
 fn the_controller_lists_its_projects_with_the_live_sessions() {
     let root = tempfile::tempdir().unwrap();
-    let store = LauncherStore::at(root.path().join("user-data"));
-    let mut controller = LauncherController::new(
-        store,
-        LauncherConfig {
-            project_root: root.path().join("projects"),
-            ..Default::default()
-        },
-        None,
-    );
+    let mut controller = controller(root.path());
     let first = controller.create("first").unwrap();
     let second = controller.create("second").unwrap();
     let path = |project: &ProjectInfo| project.path.clone();
@@ -192,14 +183,7 @@ fn the_controller_lists_its_projects_with_the_live_sessions() {
 #[test]
 fn a_project_is_open_while_the_editor_of_its_session_runs() {
     let root = tempfile::tempdir().unwrap();
-    let mut controller = LauncherController::new(
-        LauncherStore::at(root.path().join("user-data")),
-        LauncherConfig {
-            project_root: root.path().join("projects"),
-            ..Default::default()
-        },
-        None,
-    );
+    let mut controller = controller(root.path());
     let alive = controller.create("alive").unwrap();
     let exited = controller.create("exited").unwrap();
     controller.config.active_sessions = vec![
@@ -225,15 +209,8 @@ fn a_project_is_open_while_the_editor_of_its_session_runs() {
 #[test]
 fn an_editor_holding_the_lock_has_its_project_open_since_it_said_so() {
     let root = tempfile::tempdir().unwrap();
-    let store = LauncherStore::at(root.path().join("user-data"));
-    let mut controller = LauncherController::new(
-        store.clone(),
-        LauncherConfig {
-            project_root: root.path().join("projects"),
-            ..Default::default()
-        },
-        None,
-    );
+    let mut controller = controller(root.path());
+    let store = controller.store.clone();
     let project = controller.create("locked").unwrap();
     let lock = EditorLock::acquire(&project.path, HostMode::Live).unwrap();
     let report = StartupReport::to_dir(store.startup_files(&project.path), std::process::id()).unwrap();

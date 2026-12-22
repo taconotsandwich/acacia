@@ -3,7 +3,7 @@ use crate::{
     error::EditorCliError,
 };
 use acacia_editor::project::ProjectLock;
-use acacia_editor_host::{editor_services::EditorServices, session_thread::SessionThread};
+use acacia_editor_host::{editor_services::EditorServices, launcher::StoreLauncher, session_thread::SessionThread};
 use acacia_editor_protocol::{
     EditorHostRequest,
     editor_lock::{EditorPresence, HostMode},
@@ -45,7 +45,9 @@ pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliEr
                     return Err(error.message.into());
                 }
             }
-            EditorServices::headless(session).map_err(Into::into)
+            // Attached once the project is open: a project this host serves
+            // is not one the user opened.
+            EditorServices::headless(session.with_launcher(StoreLauncher::discover()?)).map_err(Into::into)
         })
         .map_err(EditorCliError::StartSession)?
     };

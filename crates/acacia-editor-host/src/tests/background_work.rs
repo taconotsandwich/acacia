@@ -1,21 +1,19 @@
 use super::*;
+use crate::launcher::tests::launcher_in;
 use crate::render_coordinator::VisibleRenderers;
 use crate::test_support::world_view::TestWorldView;
 use acacia_console::{LogCollector, LogEntry, LogLevel, LogSource};
-use acacia_editor::recent::LauncherService;
 
 #[path = "background_work/build_imports.rs"]
 mod build_imports;
 #[path = "background_work/requested_imports.rs"]
 mod requested_imports;
 
-/// A session whose recents live in `temp`, so a recents file on the machine
-/// running the tests cannot reach it.
+/// A session whose launcher keeps its files in `temp`, away from the
+/// projects of the user who runs the tests.
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     crate::initialize_editor_registry();
-    EditorSession::new().with_launcher(LauncherService::with_recents_path(
-        temp.path().join("recent-projects.toml"),
-    ))
+    EditorSession::new().with_launcher(launcher_in(&temp.path().join("user")))
 }
 
 #[test]
@@ -155,9 +153,7 @@ fn an_asset_imported_again_reaches_the_asset_postprocessors_once() {
         acacia_editor::state::AssetEntry::new(id.to_string(), "changed.test", "TestAsset", "assets/changed.test")
             .with_import_action_sha256("imported"),
     ]);
-    let mut session = EditorSession::from_state(state).with_launcher(LauncherService::with_recents_path(
-        temp.path().join("recent-projects.toml"),
-    ));
+    let mut session = EditorSession::from_state(state).with_launcher(launcher_in(&temp.path().join("user")));
     let start = Instant::now();
 
     let imported = background.tick(&mut session, &render, &thumbnails, start + IMPORT_ACTION_SCAN_INTERVAL);
@@ -187,9 +183,7 @@ fn web_project_session(temp: &tempfile::TempDir) -> EditorSession {
     .unwrap();
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Build", root.display().to_string(), "Loaded");
-    EditorSession::from_state(state).with_launcher(LauncherService::with_recents_path(
-        temp.path().join("recent-projects.toml"),
-    ))
+    EditorSession::from_state(state).with_launcher(launcher_in(&temp.path().join("user")))
 }
 
 #[test]

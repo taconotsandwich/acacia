@@ -39,18 +39,11 @@ fn project_asset_register_refresh_open_workflow() {
 }
 
 #[test]
-fn launcher_job_and_asset_lifecycle_workflow() {
+fn asset_job_and_lifecycle_workflow() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let recents = temp.path().join("recents.toml");
-    let launcher = LauncherService::with_recents_path(&recents);
-
-    let created = launcher.create_project(&project_dir, None).unwrap();
-    assert_eq!(created.action, LauncherProjectAction::Created);
-    assert_eq!(created.recent_projects.len(), 1);
-
-    let (mut session, _) = EditorSession::open_project(&project_dir, None).unwrap();
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/enemy.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "enemy").unwrap();
@@ -72,14 +65,5 @@ fn launcher_job_and_asset_lifecycle_workflow() {
             .iter()
             .any(|asset| asset.path == "assets/custom/enemy.txt"
                 && asset.lifecycle_state == AssetLifecycleState::Imported)
-    );
-
-    let opened = launcher.open_project(&project_dir).unwrap();
-    assert_eq!(opened.action, LauncherProjectAction::Opened);
-    assert_eq!(opened.recent_projects.len(), 1);
-    assert_eq!(opened.recent_projects[0].name, "sample-project");
-    assert_eq!(
-        opened.recent_projects[0].path,
-        project_dir.canonicalize().unwrap().display().to_string()
     );
 }

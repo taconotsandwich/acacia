@@ -236,10 +236,6 @@ impl AcaciaPaths {
         self.logs_dir.join("launcher")
     }
 
-    pub fn editor_recents_file(&self) -> PathBuf {
-        self.state_dir.join("editor").join("recent-projects.toml")
-    }
-
     pub fn project_state_dir(&self, project_root: &Path) -> PathBuf {
         self.state_dir.join("projects").join(project_path_key(project_root))
     }

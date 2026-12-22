@@ -14,6 +14,7 @@ pub mod dock {
 }
 mod history;
 pub mod host;
+pub mod launcher;
 pub mod material_fields;
 pub mod package;
 pub mod panels;
@@ -22,7 +23,6 @@ pub mod presentation;
 pub mod project;
 pub mod project_capabilities;
 pub mod protocol;
-pub mod recent;
 pub mod session;
 pub mod settings_fields;
 pub mod state;

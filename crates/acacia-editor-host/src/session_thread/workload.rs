@@ -1,10 +1,6 @@
-#[cfg(feature = "benchmarks")]
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_editor::host::EditorHost;
-#[cfg(feature = "benchmarks")]
-use acacia_editor::recent::LauncherService;
 use acacia_editor_protocol::{
     EditorHostValue,
     routes::{RouteKind, api, route_spec},
@@ -37,9 +33,8 @@ fn locked_flag(response: &EditorHostResponse) -> Option<bool> {
 }
 
 #[cfg(feature = "benchmarks")]
-fn spawn_session(recents: PathBuf) -> SessionThread {
-    SessionThread::spawn(move || EditorSession::default().with_launcher(LauncherService::with_recents_path(recents)))
-        .expect("spawn the query benchmark session")
+fn spawn_session() -> SessionThread {
+    SessionThread::spawn(EditorSession::default).expect("spawn the query benchmark session")
 }
 
 #[cfg(test)]
@@ -213,9 +208,9 @@ fn timed_burst(handle: &SessionHandle, released: &AtomicBool) -> Vec<Duration> {
 }
 
 #[cfg(feature = "benchmarks")]
-pub fn measure(recents: PathBuf) -> QueryMeasurements {
+pub fn measure() -> QueryMeasurements {
     validate_queries();
-    let thread = spawn_session(recents.clone());
+    let thread = spawn_session();
     let handle = thread.handle();
     let (slow, release) = hold_the_session_thread(&handle, api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD);
     let elapsing = timer();
@@ -247,7 +242,7 @@ pub fn measure(recents: PathBuf) -> QueryMeasurements {
     );
     thread.stop().unwrap();
 
-    let thread = spawn_session(recents);
+    let thread = spawn_session();
     let handle = thread.handle();
     let (slow, release) = hold_the_session_thread(&handle, api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD);
     let (queuing, queued) = mpsc::channel();

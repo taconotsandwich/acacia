@@ -10,6 +10,7 @@ pub mod extension_hooks;
 pub mod frame_diagnostics;
 pub mod game_view_metrics;
 pub mod import_watcher;
+pub mod launcher;
 pub mod lighting_bakes;
 pub mod live_response;
 pub mod live_routes;

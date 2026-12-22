@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Serialization;
 using Acacia.Editor.Assets;
@@ -45,10 +46,7 @@ internal static partial class NativeEditorHostWire
     private static LauncherSettings LauncherSettingsValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new LauncherSettings(
-            RequiredString(fields, "defaultProjectDirectory"),
-            RequiredEnum<LauncherTheme>(fields, "theme")
-        );
+        return new LauncherSettings(RequiredString(fields, "projectRoot"), RequiredString(fields, "graphicsBackend"));
     }
 
     private static LauncherProjectStatus LauncherProjectStatusValue(EditorHostWireValue value)
@@ -69,7 +67,9 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "path"),
             RequiredString(fields, "name"),
             RequiredString(fields, "engineVersion"),
-            DateTimeOffset.Parse(RequiredString(fields, "lastOpened")),
+            OptionalString(fields, "lastOpened") is { } lastOpened
+                ? DateTimeOffset.Parse(lastOpened, CultureInfo.InvariantCulture)
+                : null,
             RequiredEnum<LauncherProjectStatusKind>(fields, "status")
         );
     }

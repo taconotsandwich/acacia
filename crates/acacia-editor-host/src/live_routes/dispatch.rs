@@ -132,11 +132,9 @@ fn dispatch_host(
             request,
         )
         .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
-        HostRoute::Launcher(
-            route @ (LauncherRoute::LauncherLauncherOpenProject | LauncherRoute::LauncherLauncherCreateProject),
-        ) => services
+        HostRoute::Launcher(LauncherRoute::LauncherLauncherOpenProject) => services
             .project_windows()
-            .dispatch_host_route(route, &mut services.session().borrow_mut(), request),
+            .open_route(&mut services.session().borrow_mut(), request),
         _ => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
     }
 }

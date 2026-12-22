@@ -1,9 +1,9 @@
-use acacia_editor::recent::LauncherService;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::EditorHostValue;
 use acacia_editor_protocol::routes::{ROUTE_GROUPS, RouteSpec, api};
 
 use super::*;
+use crate::launcher::tests::launcher_in;
 
 /// Host-bound `Query` routes in the registry this crate links. This crate
 /// links no package editor crate, so the routes those register are not
@@ -12,13 +12,11 @@ use super::*;
 /// fails with a routing message, not just a count.
 const HOST_QUERY_ROUTES: usize = 44;
 /// Host-bound routes that mutate: every `Command` plus every `CommandValue`.
-const HOST_MUTATING_ROUTES: usize = 106;
+const HOST_MUTATING_ROUTES: usize = 107;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     crate::initialize_editor_registry();
-    EditorSession::default().with_launcher(LauncherService::with_recents_path(
-        temp.path().join("recent-projects.toml"),
-    ))
+    EditorSession::default().with_launcher(launcher_in(&temp.path().join("user")))
 }
 
 fn host_bound_specs() -> impl Iterator<Item = &'static RouteSpec> {

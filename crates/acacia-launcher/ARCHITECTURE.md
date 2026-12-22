@@ -1,8 +1,8 @@
 # acacia-launcher
 
-The launcher's model: the project list and its settings, project
-creation, removal and reveal, and starting the installed editor on a
-project and following its start. It has no UI of its own.
+The launcher's model: the project list and its settings, project creation,
+removal and reveal, the Launcher route handlers, and starting the installed
+editor on a project and following its start. It has no UI of its own.
 
 Package: none. Zone: tooling.
 
@@ -20,9 +20,11 @@ Package: none. Zone: tooling.
   elsewhere, with their engine packages, whether the installed editor
   build supports them, and the checks the inspector shows
   (`ProjectCheck`).
-- Creates projects through `acacia_project::scaffold`, by package list
-  or template, and removes them by moving to the trash or by dropping the
-  list entry only.
+- Creates every project (`create_project`, for the wizard, `acacia new` and
+  the `Projects.Create` route) from a template or a package list, and lists
+  it. Removes one by moving it to the trash or by dropping its list entry.
+- Answers the `Acacia.Launcher.Projects` and `Acacia.Launcher.Settings` routes
+  over a `LauncherStore`, for any host, and records the projects editors open.
 - Starts the editor that ships beside the launcher, follows its start
   through the snapshot the editor keeps (`acacia_editor_protocol::startup`)
   and watches it until it exits.
@@ -38,17 +40,21 @@ Package: none. Zone: tooling.
 | `config` | `LauncherConfig`, `ProjectRecord`, `EditorSession`, `graphics_backend_label` |
 | `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash` |
 | `instance` | `LauncherInstancePaths`, `LauncherInstance`, `StartLauncherOutcome`, `focus_running` |
-| `project` | `ProjectInfo`, `ProjectPackageInfo`, project root, scanning, creation, registration, reveal, package and template options; `project::checks` holds `ProjectCheck` |
+| `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project root, scanning, creation, registration, the recent projects (`RecentProject`), reveal, package and template options; `project::checks` holds `ProjectCheck` |
+| `routes` | `dispatch`: the handler of each Launcher route, its arguments, the values it answers (`project_value` for a project) and the error kind of each `LauncherError` |
 | `sessions` | `delete_project`, `unregister_project`, `editor_running` |
 | `launch` | `launch_plan`, `launch_project`, `Launch`, `EditorLaunch`, the editor package manifest check, `resolve_editor_executable`; `launch::progress` holds `OpeningProgress` and `OpeningOutcome`, `launch::watch` follows a start (`follow_start`) and the editor after it (`wait_exit`) |
+| `src/time.rs` | The time as Unix seconds, ISO 8601 and the stamp in a file's name |
 | `presentation` | `LauncherController`, `EditorNews`, `ProjectRemoval`, `ProjectOpen`; `list` (`ProjectList`, `ProjectSort`, the Running and Recent sections), `notices` (`Notice`), `opening` (`OpeningPanel`); `src/presentation/wizard.rs` holds `ProjectWizard` and its package rows |
 
 ## Key types
 
 - `LauncherStore`: where the files live. `load_config` and `save_config`
-  join and split the settings and state files into one `LauncherConfig`.
-  `startup_files` names the `startup` directory in a project's state
-  directory, where its editor reports.
+  join and split the settings and state files into one `LauncherConfig`;
+  `reload` brings an older copy up to date. `startup_files` names the
+  `startup` directory in a project's state directory, where its editor reports.
+- `NewProject`: a project to create: folder, name, what it starts from
+  (`ProjectStart`), whether it may replace a folder and gets a git repository.
 - `LauncherController`: the selected project, the project list, the
   wizard, the starts it follows and the open, remove, reveal and stop
   actions a UI calls. `take_news` hands over each start that ended and
@@ -96,9 +102,8 @@ weighs each step by how long it took in the project's `last.json`.
 4. A project is open when a recorded session's process runs or an editor
    holds the project's lock (`editor_lock` in `acacia-editor-protocol`),
    which also finds editors no session records. An open project is never
-   started again, deleted or unregistered
-   (`ProjectInUse`). Sessions whose process exited are pruned on
-   `load_config` and `refresh`.
+   started again, deleted or unregistered (`ProjectInUse`). Sessions whose
+   process exited are pruned on `load_config` and `refresh`.
 5. A snapshot an earlier start left behind is never read as this one's:
    `start_editor` removes `current.json` before it spawns.
 6. Removing from the list never touches disk; it is offered for every
@@ -106,32 +111,40 @@ weighs each step by how long it took in the project's `last.json`.
    the project root records its path in `excluded_projects` so discovery
    skips it across rescans and restarts until it is imported again. A
    missing folder never goes to the trash (`movable_to_trash`).
-7. Settings and state files reject unknown keys. A file that cannot be
-   read is renamed aside (`SetAside`) and its defaults are used, so one
-   bad file never stops the launcher. Each file is written beside itself
-   and renamed over itself, so another launcher never reads part of one.
+7. Settings and state files reject unknown keys. A file that cannot be read
+   is renamed aside (`SetAside`) and its defaults are used. Each is written
+   beside itself and renamed over, so no reader sees part of one.
+8. Launchers, editors, `acacia new` and route hosts all write these files, so
+   each change reads them again (`reload`) right before it is made and saved.
+9. The list holds a folder once, however a path to it is spelled. A path to a
+   project's `acacia.toml` names its folder, except when creating.
+10. Creating never replaces a folder unless asked (`NewProject::force`, which
+    only `acacia new --force` sets), and never one an editor has open.
+11. `Acacia.Launcher.Editor.Start` is answered by the editor it opens in.
+12. Every recent project is on the list too, so forgetting the recent ones
+    (`prune_recent_projects`, `clear_recent_projects`) takes none off it.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-paths`, `acacia-project`,
-  `acacia-engine-packages`, `acacia-engine-identity` (`ENGINE_VERSION`
-  for the engine version check), `acacia-editor-protocol` (`startup`,
-  `editor_lock`),
-  `acacia-process-supervisor`; `objc2-foundation` for the macOS trash,
-  `trash` elsewhere.
-- Dependents: `acacia-launcher-app` and `acacia-launcher-ui`.
+- `acacia-core`, `acacia-paths`, `acacia-project`, `acacia-engine-packages`,
+  `acacia-engine-identity` (`ENGINE_VERSION`), `acacia-editor-protocol`
+  (`startup`, `editor_lock`, the routes and their wire types),
+  `acacia-process-supervisor`; `objc2-foundation` for the macOS trash, `trash`
+  elsewhere.
+- Dependents: `acacia-launcher-app`, `acacia-launcher-ui`, `acacia-cli`
+  (`acacia new`), `acacia-editor-host` (the project list of its session).
 
 ## Testing
 
-- `src/tests/` per module: `store`, `sessions`, `project` (with
-  `checks`), `launch` (with `progress` and `watch`, against fake editors,
-  snapshots written through `StartupReport` and project locks the tests
-  hold) and `presentation`
-  (`list`, `notices`, `opening`, `wizard`), on temporary roots through
-  `LauncherStore::at`. `src/tests/support.rs` holds the shared helpers
-  and a fake `Trash`.
+- `src/tests/` per module, on temporary roots through `LauncherStore::at`:
+  `store`, `time`, `sessions`, `project` (with `checks`), `routes` (through
+  `dispatch`), `launch` (with `progress` and `watch`, against fake editors,
+  snapshots written through `StartupReport` and project locks the tests hold)
+  and `presentation` (`list`, `notices`, `opening`, `wizard`).
+  `src/tests/support.rs` holds the shared helpers and a fake `Trash`.
 - Step: `breadth.acacia-launcher`.
 
 ## Entry points
 
-- `LauncherStore::discover` and `LauncherController::new`.
+- `LauncherStore::discover`, `LauncherController::new`,
+  `project::create_project` and `routes::dispatch`.

@@ -1,10 +1,7 @@
 use super::EditorSession;
 use crate::package::{FileFact, file_facts};
 use crate::presentation::GameViewSize;
-use crate::{
-    recent::{LauncherService, RecentProjectEntry},
-    state::EditorPanelSnapshot,
-};
+use crate::{file_stamp::read_if_changed, launcher::RecentProjectEntry, state::EditorPanelSnapshot};
 
 /// What the snapshot shows from files the session does not own: another
 /// window can rewrite the recents, and any editor a package's file facts
@@ -68,18 +65,16 @@ impl EditorSession {
 
     /// Read the recents again if their file changed since the session last
     /// read it: another window can rewrite it, and a launcher call here does.
-    pub(super) fn reread_recents(&mut self) {
-        if let Some(recents) = self.launcher.recent_projects_if_changed(&mut self.recents_stamp) {
+    pub(crate) fn reread_recents(&mut self) {
+        let Some(launcher) = self.launcher.get() else {
+            return;
+        };
+        let recents = read_if_changed(&launcher.recents_file(), &mut self.recents_stamp, |_| {
+            launcher.recent_projects()
+        });
+        if let Some(recents) = recents {
             self.recent_projects = recents;
         }
-    }
-
-    /// Make a launcher call that can rewrite the recents, then read them
-    /// again so the next snapshot shows what it wrote.
-    pub(super) fn write_recents<T>(&mut self, write: impl FnOnce(&LauncherService) -> T) -> T {
-        let result = write(&self.launcher);
-        self.reread_recents();
-        result
     }
 
     /// Read the player settings again if their file changed since this last

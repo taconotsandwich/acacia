@@ -1,7 +1,4 @@
-//! The files `AcaciaPaths` names under an explicit root. These stay apart
-//! from the discovery tests: acacia-editor's
-//! `only_the_editor_startup_reaches_the_user_recents_file` refuses any source
-//! that both discovers the user's folders and names the recents file.
+//! The files `AcaciaPaths` names under an explicit root.
 
 use std::path::PathBuf;
 
@@ -34,10 +31,6 @@ fn explicit_root_partitions_settings_state_data_cache_and_logs() {
     assert_eq!(
         paths.native_build_cache_dir(),
         PathBuf::from("/tmp/acacia-user-root/cache/native-builds")
-    );
-    assert_eq!(
-        paths.editor_recents_file(),
-        PathBuf::from("/tmp/acacia-user-root/state/editor/recent-projects.toml")
     );
 }
 

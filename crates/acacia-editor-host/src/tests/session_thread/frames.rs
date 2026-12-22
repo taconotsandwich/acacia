@@ -61,8 +61,8 @@ fn watched(handle: &SessionHandle) -> Arc<Wakes> {
 }
 
 fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::LogCollectorSender) {
-    let recents = temp.path().join("recent-projects.toml");
-    live_session_of(move || isolated_session(recents))
+    let user_files = temp.path().join("user");
+    live_session_of(move || isolated_session(user_files))
 }
 
 /// Make the session `build` returns live, with the services a frontend uses.
@@ -144,7 +144,7 @@ fn asset_preview_still() -> AssetPreviewPicture {
 #[test]
 fn a_window_close_prompt_wakes_the_frontend_and_survives_a_parked_frame() {
     let temp = tempfile::tempdir().unwrap();
-    let session = isolated_session(temp.path().join("recent-projects.toml"));
+    let session = isolated_session(temp.path().join("user"));
     let feed = Arc::new(SessionFeed::default());
     let mut pump = Pump::new(feed.clone(), session.snapshot_handle());
     let wakes = Arc::new(Wakes::default());
@@ -360,7 +360,7 @@ fn a_dock_change_on_the_session_thread_wakes_the_frontend_before_the_reply() {
 #[test]
 fn a_frame_not_yet_taken_keeps_what_happened_once_and_the_newest_state() {
     let temp = tempfile::tempdir().unwrap();
-    let session = isolated_session(temp.path().join("recent-projects.toml"));
+    let session = isolated_session(temp.path().join("user"));
     let feed = Arc::new(SessionFeed::default());
     let mut pump = Pump::new(feed.clone(), session.snapshot_handle());
     let wakes = Arc::new(Wakes::default());
@@ -408,7 +408,7 @@ fn a_frame_not_yet_taken_keeps_what_happened_once_and_the_newest_state() {
 #[test]
 fn a_tick_that_only_made_an_image_wakes_the_frontend_without_raising_the_revision() {
     let temp = tempfile::tempdir().unwrap();
-    let session = isolated_session(temp.path().join("recent-projects.toml"));
+    let session = isolated_session(temp.path().join("user"));
     let feed = Arc::new(SessionFeed::default());
     let mut pump = Pump::new(feed.clone(), session.snapshot_handle());
     let wakes = Arc::new(Wakes::default());
@@ -437,7 +437,7 @@ fn a_tick_that_only_made_an_image_wakes_the_frontend_without_raising_the_revisio
 #[test]
 fn an_image_tick_does_not_resend_an_unchanged_profiler_update() {
     let temp = tempfile::tempdir().unwrap();
-    let session = isolated_session(temp.path().join("recent-projects.toml"));
+    let session = isolated_session(temp.path().join("user"));
     let feed = Arc::new(SessionFeed::default());
     let mut pump = Pump::new(feed.clone(), session.snapshot_handle());
     let wakes = Arc::new(Wakes::default());
@@ -471,7 +471,7 @@ fn an_image_tick_does_not_resend_an_unchanged_profiler_update() {
 #[test]
 fn a_tick_that_only_moved_the_profiler_wakes_without_raising_the_revision() {
     let temp = tempfile::tempdir().unwrap();
-    let session = isolated_session(temp.path().join("recent-projects.toml"));
+    let session = isolated_session(temp.path().join("user"));
     let feed = Arc::new(SessionFeed::default());
     let mut pump = Pump::new(feed.clone(), session.snapshot_handle());
     let wakes = Arc::new(Wakes::default());

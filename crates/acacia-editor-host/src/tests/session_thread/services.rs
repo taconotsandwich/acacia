@@ -19,8 +19,8 @@ fn a_service_request_without_services_disconnects_before_waking_its_caller() {
         }
     }
     let temp = tempfile::tempdir().unwrap();
-    let recents = temp.path().join("recent-projects.toml");
-    let thread = SessionThread::spawn(move || isolated_session(recents)).unwrap();
+    let user_files = temp.path().join("user");
+    let thread = SessionThread::spawn(move || isolated_session(user_files)).unwrap();
     let handle = thread.handle();
     let (release, held) = mpsc::channel();
     let (entered, busy) = mpsc::channel();
@@ -63,11 +63,11 @@ fn service_initialization_failure_is_returned_without_an_orphan_thread() {
 #[test]
 fn live_services_share_session_queries_commands_and_lifecycle() {
     let temp = tempfile::tempdir().unwrap();
-    let recents = temp.path().join("recent-projects.toml");
+    let user_files = temp.path().join("user");
     let thread = SessionThread::spawn_services(move || {
         let (_, logs) = acacia_console::LogCollector::channel();
         EditorServices::new(EditorServiceInputs {
-            session: Rc::new(RefCell::new(isolated_session(recents))),
+            session: Rc::new(RefCell::new(isolated_session(user_files))),
             managed_editor: Rc::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             world_views: Some(crate::world_view::WorldViews {

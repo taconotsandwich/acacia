@@ -4,10 +4,10 @@ use std::thread::ThreadId;
 use std::time::Duration;
 
 use acacia_editor::host::EditorHost;
-use acacia_editor::recent::LauncherService;
 use acacia_editor_protocol::EditorHostValue;
 use acacia_editor_protocol::routes::{RouteKind, api};
 
+use crate::launcher::tests::launcher_in;
 use crate::route_samples::{comparable, host_bound_specs, request_for};
 
 use super::*;
@@ -20,20 +20,20 @@ use super::*;
 /// kind fails with a routing message rather than a silent gap in the round trip
 /// below.
 const HOST_QUERY_ROUTES: usize = 44;
-const HOST_MUTATING_ROUTES: usize = 106;
+const HOST_MUTATING_ROUTES: usize = 107;
 
 /// How long a test waits for the session thread before calling it hung. Every
 /// wait here is on work that takes microseconds; the margin is for a loaded box.
 const HANDOFF_TIMEOUT: Duration = Duration::from_secs(30);
 
-fn isolated_session(recents: PathBuf) -> EditorSession {
+fn isolated_session(user_files: PathBuf) -> EditorSession {
     crate::initialize_editor_registry();
-    EditorSession::default().with_launcher(LauncherService::with_recents_path(recents))
+    EditorSession::default().with_launcher(launcher_in(&user_files))
 }
 
 fn spawn_session(temp: &tempfile::TempDir) -> SessionThread {
-    let recents = temp.path().join("recent-projects.toml");
-    SessionThread::spawn(move || isolated_session(recents)).expect("spawn the session thread")
+    let user_files = temp.path().join("user");
+    SessionThread::spawn(move || isolated_session(user_files)).expect("spawn the session thread")
 }
 
 fn locked_flag(response: &EditorHostResponse) -> Option<bool> {
@@ -78,14 +78,14 @@ fn the_handle_is_send_sync_and_clone() {
 #[test]
 fn the_session_is_built_and_served_on_one_thread_of_its_own() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let recents = temp.path().join("recent-projects.toml");
+    let user_files = temp.path().join("user");
     let (built, construction) = mpsc::channel::<(ThreadId, Option<String>)>();
     let thread = SessionThread::spawn(move || {
         let current = std::thread::current();
         built
             .send((current.id(), current.name().map(str::to_string)))
             .expect("report the construction thread");
-        isolated_session(recents)
+        isolated_session(user_files)
     })
     .expect("spawn the session thread");
     let handle = thread.handle();
@@ -123,7 +123,7 @@ fn every_host_bound_route_answers_the_same_through_the_handle() {
     let in_thread_temp = tempfile::tempdir().expect("tempdir");
     let thread = spawn_session(&threaded_temp);
     let handle = thread.handle();
-    let mut session = isolated_session(in_thread_temp.path().join("recent-projects.toml"));
+    let mut session = isolated_session(in_thread_temp.path().join("user"));
     let host = EditorHost;
     let (threaded_token, in_thread_token) = (temp_token(&threaded_temp), temp_token(&in_thread_temp));
 

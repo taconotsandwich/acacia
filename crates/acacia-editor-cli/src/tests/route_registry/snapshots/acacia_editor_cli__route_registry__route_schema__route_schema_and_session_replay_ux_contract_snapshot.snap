@@ -1375,6 +1375,29 @@ expression: value
       ]
     },
     {
+      "api": "Acacia.Launcher.Settings.Set",
+      "arguments": [
+        {
+          "name": "projectRoot",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "graphicsBackend",
+          "required": false,
+          "type": "string: native | wgpu"
+        }
+      ],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [],
+      "result": "command result",
+      "scope": "launcher",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
       "api": "Acacia.Launcher.Projects.Check",
       "arguments": [
         {
@@ -1425,17 +1448,13 @@ expression: value
         {
           "name": "options",
           "required": false,
-          "type": "object { name: string, location: string, templateId: string }"
+          "type": "object { name?: string, location?: string, templateId?: string, packages?: list<string>, skipGitInit?: bool }"
         }
       ],
       "kind": "command+value",
-      "refresh": [
-        "project",
-        "world",
-        "assets"
-      ],
+      "refresh": [],
       "requirements": [],
-      "result": "object LauncherProjectResult",
+      "result": "object LauncherProjectInfo",
       "scope": "launcher",
       "surfaces": [
         "host"
@@ -1453,7 +1472,7 @@ expression: value
       "kind": "command+value",
       "refresh": [],
       "requirements": [],
-      "result": "object LauncherProjectInfo | null",
+      "result": "object LauncherProjectInfo",
       "scope": "launcher",
       "surfaces": [
         "host"

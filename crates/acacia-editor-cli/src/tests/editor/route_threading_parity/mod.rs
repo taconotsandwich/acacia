@@ -12,12 +12,10 @@
 //! added without a sample fails in both places rather than being skipped.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
 
 use acacia_api_manifest::DescriptorManifest;
 use acacia_editor::host::EditorHost;
 use acacia_editor::protocol::dispatch_session_line;
-use acacia_editor::recent::LauncherService;
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::route_samples::{comparable_line, host_bound_specs, request_for};
 use acacia_editor_host::session_thread::SessionThread;
@@ -33,10 +31,10 @@ const MINIMUM_ROUTES: usize = 150;
 mod project_workflow;
 
 /// The session both transports drive: the one the CLI builds for its verbs,
-/// given a recents file of its own so neither side reads or writes the
-/// launcher history of whoever runs the suite.
-fn isolated_session(manifest: DescriptorManifest, recents: PathBuf) -> EditorSession {
-    let mut session = session_with_manifest(manifest).with_launcher(LauncherService::with_recents_path(recents));
+/// without a launcher, so neither side reads or writes the project list of
+/// whoever runs the suite.
+fn isolated_session(manifest: DescriptorManifest) -> EditorSession {
+    let mut session = session_with_manifest(manifest);
     session
         .install_play_backend(acacia_editor_play::PlayChild::new())
         .expect("install the play backend");
@@ -69,16 +67,14 @@ fn every_host_bound_route_answers_the_same_on_the_session_thread_and_in_thread()
     let in_thread_temp = tempfile::tempdir().expect("tempdir");
     let (threaded_token, in_thread_token) = (temp_token(&threaded_temp), temp_token(&in_thread_temp));
 
-    let threaded_recents = threaded_temp.path().join("recent-projects.toml");
     let threaded_manifest = manifest.clone();
-    let thread = SessionThread::spawn(move || isolated_session(threaded_manifest, threaded_recents))
-        .expect("spawn the session thread");
+    let thread = SessionThread::spawn(move || isolated_session(threaded_manifest)).expect("spawn the session thread");
     let driver = SessionDriver {
         handle: thread.handle(),
         thread,
     };
     let host = EditorHost::new();
-    let mut in_thread = isolated_session(manifest, in_thread_temp.path().join("recent-projects.toml"));
+    let mut in_thread = isolated_session(manifest);
 
     let mut compared: Vec<&'static str> = Vec::new();
     for spec in host_bound_specs() {

@@ -4,7 +4,6 @@ use acacia_api_desc::{
 use acacia_api_manifest::DescriptorManifest;
 use acacia_editor::{
     host::EditorHost,
-    recent::{LauncherProjectAction, LauncherService},
     session::{EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus, EditorSession},
     state::AssetLifecycleState,
 };
@@ -34,12 +33,16 @@ impl EditorFixture {
         }
     }
 
-    fn with_launcher(launcher: LauncherService) -> Self {
-        crate::initialize_editor_registry();
-        Self {
-            host: EditorHost::new(),
-            session: EditorSession::new().with_launcher(launcher),
-        }
+    /// The fixture with a new project at `project_dir` open in it.
+    fn with_project(project_dir: &std::path::Path) -> Self {
+        let mut fixture = Self::new();
+        EditorSession::create_project(project_dir, None).expect("create the project");
+        let opened = fixture.dispatch(
+            EditorHostRequest::new("Acacia.Launcher.Editor.Start")
+                .with_argument("path", project_dir.display().to_string().into()),
+        );
+        assert!(opened.is_success(), "open the project: {opened:?}");
+        fixture
     }
 
     fn dispatch(&mut self, request: EditorHostRequest) -> acacia_editor_protocol::EditorHostResponse {

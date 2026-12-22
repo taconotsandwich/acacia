@@ -2,6 +2,7 @@
 
 use acacia_engine_packages::EditorPackageBuildManifestParseError;
 use acacia_project::manifest::ManifestError;
+use acacia_project::scaffold::ProjectError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LauncherError {
@@ -23,6 +24,9 @@ pub enum LauncherError {
 
     #[error(transparent)]
     InvalidProjectName(#[from] acacia_project::manifest::InvalidProjectName),
+
+    #[error("'{0}' is not a project folder's path")]
+    InvalidProjectPath(String),
 
     #[error("project already exists at {0}")]
     ProjectAlreadyExists(String),
@@ -70,7 +74,7 @@ pub enum LauncherError {
     ConfigSerialize(#[from] toml::ser::Error),
 
     #[error("failed to create project: {0}")]
-    ProjectCreate(String),
+    ProjectCreate(#[source] Box<ProjectError>),
 
     #[error("failed to load project manifest: {0}")]
     Manifest(#[from] ManifestError),
@@ -85,13 +89,21 @@ pub enum LauncherError {
     RevealFailed(#[source] opener::OpenError),
 }
 
+impl From<ProjectError> for LauncherError {
+    fn from(error: ProjectError) -> Self {
+        Self::ProjectCreate(Box::new(error))
+    }
+}
+
 pub mod config;
 pub mod instance;
 pub mod launch;
 pub mod presentation;
 pub mod project;
+pub mod routes;
 pub mod sessions;
 pub mod store;
+mod time;
 
 #[cfg(test)]
 #[path = "tests/support.rs"]

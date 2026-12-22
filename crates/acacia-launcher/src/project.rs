@@ -1,19 +1,23 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::{Component, Path, PathBuf};
 
 use acacia_engine_packages::{
     EditorPackageBuildManifest, EnginePackageDomain, EnginePackageKind, catalog, enabled_platform_build_targets,
     resolve_engine_packages,
 };
-use acacia_project::manifest::ProjectManifest;
-use acacia_project::scaffold::{PackageScaffoldOptions, ScaffoldOptions};
+use acacia_project::manifest::{
+    ProjectDirectoryStatus, ProjectManifest, normalize_project_dir_input, validate_project_directory,
+    validate_project_name,
+};
+use acacia_project::scaffold::{self, PackageScaffoldOptions, ProjectError, ScaffoldOptions};
 
 use crate::LauncherError;
 use crate::config::{LauncherConfig, ProjectRecord};
 use crate::launch::apply_editor_manifest_support;
+use crate::sessions::editor_running;
 use crate::store::LauncherStore;
+use crate::time::now_unix;
 
 pub mod checks;
 
@@ -73,6 +77,7 @@ pub fn set_project_root(
         return Err(LauncherError::EmptyProjectRoot);
     }
     fs::create_dir_all(&root)?;
+    store.reload(config)?;
     config.project_root = root;
     store.save_config(config)
 }
@@ -95,18 +100,9 @@ pub fn scan_projects_with_editor_manifest(
             }
         }
     }
-    for record in &config.known_projects {
-        paths.entry(record.path.clone()).or_insert(record.last_opened_unix);
-    }
-    for record in &config.recent_projects {
-        paths
-            .entry(record.path.clone())
-            .and_modify(|last| {
-                if last.is_none() {
-                    *last = record.last_opened_unix;
-                }
-            })
-            .or_insert(record.last_opened_unix);
+    for record in config.known_projects.iter().chain(&config.recent_projects) {
+        let last_opened = paths.entry(record.path.clone()).or_default();
+        *last_opened = last_opened.or(record.last_opened_unix);
     }
 
     paths
@@ -211,90 +207,226 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
     }
 }
 
-pub fn create_project_with_git(
-    store: &LauncherStore,
-    config: &mut LauncherConfig,
-    name: &str,
-    engine_packages: &[String],
-    skip_git_init: bool,
-) -> Result<ProjectInfo, LauncherError> {
-    let slug = slug_from_project_name(name)?;
-    fs::create_dir_all(&config.project_root)?;
-    let project_dir = config.project_root.join(&slug);
-    if project_dir.exists() {
-        return Err(LauncherError::ProjectAlreadyExists(project_dir.display().to_string()));
-    }
-
-    acacia_project::scaffold::create_project_with_packages(
-        &project_dir,
-        &slug,
-        PackageScaffoldOptions {
-            force: false,
-            engine_packages: engine_packages.to_vec(),
-            skip_git_init,
-        },
-    )
-    .map_err(|err| LauncherError::ProjectCreate(err.to_string()))?;
-
-    clear_excluded_project(config, &project_dir);
-    add_known_project(config, project_dir.clone());
-    mark_recent(config, project_dir.clone());
-    store.save_config(config)?;
-    Ok(project_info(config, project_dir, Some(now_unix())))
+/// A project to create.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewProject {
+    pub name: String,
+    /// The project's own folder, which creating it makes.
+    pub dir: PathBuf,
+    pub start: ProjectStart,
+    /// Replace a folder already at `dir`.
+    pub force: bool,
+    /// Leave the project without a git repository.
+    pub skip_git_init: bool,
 }
 
-pub fn create_project_from_template(
+impl NewProject {
+    /// The project to create in the folder `dir`, which names it.
+    pub fn at(dir: impl Into<PathBuf>, start: ProjectStart) -> Self {
+        let dir = dir.into();
+        let name = dir.file_name().unwrap_or(dir.as_os_str());
+        Self {
+            name: name.to_string_lossy().into_owned(),
+            dir,
+            start,
+            force: false,
+            skip_git_init: false,
+        }
+    }
+}
+
+/// What a new project starts from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProjectStart {
+    /// A copy of the bundled template with this id, as it ships.
+    Template(String),
+    /// These engine packages, on the bundled template that fits them.
+    Packages(Vec<String>),
+}
+
+/// Create `new` and put it on the list as the project opened last. A folder an
+/// editor has open is never replaced.
+pub fn create_project(
     store: &LauncherStore,
     config: &mut LauncherConfig,
-    name: &str,
-    template_id: &str,
-    skip_git_init: bool,
+    new: &NewProject,
 ) -> Result<ProjectInfo, LauncherError> {
-    let slug = slug_from_project_name(name)?;
-    fs::create_dir_all(&config.project_root)?;
-    let project_dir = config.project_root.join(&slug);
-    if project_dir.exists() {
-        return Err(LauncherError::ProjectAlreadyExists(project_dir.display().to_string()));
+    validate_project_name(&new.name)?;
+    store.reload(config)?;
+    let dir = absolute_path(&new.dir)?;
+    if new.force && editor_running(config, &listed_path(config, dir.clone()))? {
+        return Err(LauncherError::ProjectInUse(dir.display().to_string()));
     }
-
-    acacia_project::scaffold::create_project(
-        &project_dir,
-        &slug,
-        ScaffoldOptions {
-            template_id: template_id.to_string(),
-            skip_git_init,
-            ..Default::default()
-        },
-    )
-    .map_err(|err| LauncherError::ProjectCreate(err.to_string()))?;
-
-    clear_excluded_project(config, &project_dir);
-    add_known_project(config, project_dir.clone());
-    mark_recent(config, project_dir.clone());
+    let scaffolded = match &new.start {
+        ProjectStart::Template(id) => scaffold::create_project(
+            &dir,
+            &new.name,
+            ScaffoldOptions {
+                force: new.force,
+                template_id: id.clone(),
+                skip_git_init: new.skip_git_init,
+            },
+        ),
+        ProjectStart::Packages(packages) => scaffold::create_project_with_packages(
+            &dir,
+            &new.name,
+            PackageScaffoldOptions {
+                force: new.force,
+                engine_packages: packages.clone(),
+                skip_git_init: new.skip_git_init,
+            },
+        ),
+    };
+    scaffolded.map_err(|error| match error {
+        ProjectError::DirectoryExists { path } => LauncherError::ProjectAlreadyExists(path.display().to_string()),
+        error => error.into(),
+    })?;
+    // Scaffolding takes long enough for another program to save the files.
+    store.reload(config)?;
+    let path = listed_path(config, dir);
+    clear_excluded_project(config, &path);
+    mark_recent(config, path.clone());
     store.save_config(config)?;
-    Ok(project_info(config, project_dir, Some(now_unix())))
+    let last_opened_unix = last_opened(config, &path);
+    Ok(project_info(config, path, last_opened_unix))
 }
 
 pub fn slug_from_project_name(name: &str) -> Result<String, LauncherError> {
     let name = name.trim();
-    acacia_project::manifest::validate_project_name(name)?;
+    validate_project_name(name)?;
     Ok(name.to_string())
 }
 
+/// Put the project at `path` on the list.
 pub fn register_project(
     store: &LauncherStore,
     config: &mut LauncherConfig,
     path: impl AsRef<Path>,
 ) -> Result<ProjectInfo, LauncherError> {
-    let path = expand_user_path(path.as_ref())?;
+    list_project(store, config, path.as_ref(), |config, path| {
+        upsert_record(&mut config.known_projects, path, None);
+    })
+}
+
+/// Put the project at `path`, which an editor opens, on the list as the
+/// project opened last.
+pub fn record_opened_project(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: impl AsRef<Path>,
+) -> Result<ProjectInfo, LauncherError> {
+    list_project(store, config, path.as_ref(), mark_recent)
+}
+
+fn list_project(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: &Path,
+    record: impl FnOnce(&mut LauncherConfig, PathBuf),
+) -> Result<ProjectInfo, LauncherError> {
+    store.reload(config)?;
+    let path = listed_path(config, project_folder(path)?);
     if !path.exists() {
         return Err(LauncherError::ProjectNotFound(path.display().to_string()));
     }
     ProjectManifest::load(&path)?;
     clear_excluded_project(config, &path);
-    add_known_project(config, path.clone());
+    record(config, path.clone());
     store.save_config(config)?;
-    Ok(project_info(config, path, None))
+    let last_opened_unix = last_opened(config, &path);
+    Ok(project_info(config, path, last_opened_unix))
+}
+
+/// A project opened before, as a menu of them names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecentProject {
+    /// The name its `acacia.toml` gives, or its folder's when that does not
+    /// load.
+    pub name: String,
+    pub path: PathBuf,
+}
+
+/// The projects opened last, the latest first, as the state file holds them
+/// now. This only reads, so a program that watches the file can ask each time
+/// it changes; a file that cannot be read gives none.
+pub fn recent_projects(store: &LauncherStore) -> Vec<RecentProject> {
+    store
+        .recent_records()
+        .into_iter()
+        .map(|record| RecentProject {
+            name: match ProjectManifest::load(&record.path) {
+                Ok(manifest) => manifest.project.name,
+                Err(_) => record
+                    .path
+                    .file_name()
+                    .unwrap_or(record.path.as_os_str())
+                    .to_string_lossy()
+                    .into_owned(),
+            },
+            path: record.path,
+        })
+        .collect()
+}
+
+/// Drop the recent projects that would not open any more. They stay on the
+/// list, which says what is wrong with each.
+pub fn prune_recent_projects(store: &LauncherStore, config: &mut LauncherConfig) -> Result<(), LauncherError> {
+    store.reload(config)?;
+    config
+        .recent_projects
+        .retain(|record| validate_project_directory(&record.path) == ProjectDirectoryStatus::Valid);
+    store.save_config(config)
+}
+
+/// Forget which projects were opened last. The list keeps every project.
+pub fn clear_recent_projects(store: &LauncherStore, config: &mut LauncherConfig) -> Result<(), LauncherError> {
+    store.reload(config)?;
+    config.recent_projects.clear();
+    store.save_config(config)
+}
+
+/// The folder of the project at `path`, which may name its `acacia.toml`.
+pub(crate) fn project_folder(path: &Path) -> Result<PathBuf, LauncherError> {
+    let folder =
+        normalize_project_dir_input(path).map_err(|_| LauncherError::InvalidProjectPath(path.display().to_string()))?;
+    absolute_path(&folder)
+}
+
+fn absolute_path(path: &Path) -> Result<PathBuf, LauncherError> {
+    std::path::absolute(expand_user_path(path)?)
+        .map_err(|_| LauncherError::InvalidProjectPath(path.display().to_string()))
+}
+
+/// How the list spells the project folder at the absolute path `folder`. One
+/// the list knows under another spelling keeps that one, and one inside the
+/// project root is spelled from there as a scan spells it, so a folder reached
+/// through a link is never listed twice.
+pub(crate) fn listed_path(config: &LauncherConfig, folder: PathBuf) -> PathBuf {
+    let recorded = || {
+        let records = config.known_projects.iter().chain(&config.recent_projects);
+        records.map(|record| &record.path).chain(&config.excluded_projects)
+    };
+    if recorded().any(|path| *path == folder) {
+        return folder;
+    }
+    let real = real_path(&folder);
+    if let Some(path) = recorded().find(|path| real_path(path) == real) {
+        return path.clone();
+    }
+    match real.strip_prefix(real_path(&config.project_root)) {
+        Ok(inside) if inside != Path::new("") => config.project_root.join(inside),
+        _ if folder.components().any(|part| part == Component::ParentDir) => real,
+        _ => folder,
+    }
+}
+
+/// `path` with the links in the part of it that exists resolved.
+fn real_path(path: &Path) -> PathBuf {
+    path.canonicalize()
+        .unwrap_or_else(|_| match (path.parent(), path.file_name()) {
+            (Some(parent), Some(name)) => real_path(parent).join(name),
+            _ => path.to_owned(),
+        })
 }
 
 pub fn reveal_project(path: impl AsRef<Path>) -> Result<(), LauncherError> {
@@ -336,18 +468,17 @@ pub fn package_options_for_selection_with_editor_manifest(
 
 /// Launcher-facing named templates from the canonical sample catalog.
 pub fn template_presets() -> Result<Vec<(String, String)>, LauncherError> {
-    acacia_project::scaffold::bundled_template_preset_pairs()
-        .map_err(|err| LauncherError::ProjectCreate(err.to_string()))
+    Ok(scaffold::bundled_template_preset_pairs()?)
 }
 
 /// The explicit default in the canonical sample catalog.
 pub fn default_template_id() -> Result<String, LauncherError> {
-    acacia_project::scaffold::default_template_id().map_err(|err| LauncherError::ProjectCreate(err.to_string()))
+    Ok(scaffold::default_template_id()?)
 }
 
 /// Resolve a named template to the package list in its canonical sample.
 pub fn packages_for_template(id: &str) -> Result<Vec<String>, LauncherError> {
-    acacia_project::scaffold::template_project_packages(id).map_err(|err| LauncherError::ProjectCreate(err.to_string()))
+    Ok(scaffold::template_project_packages(id)?)
 }
 
 fn package_domain_label(domain: EnginePackageDomain) -> &'static str {
@@ -365,13 +496,12 @@ fn clear_excluded_project(config: &mut LauncherConfig, path: &Path) {
     config.excluded_projects.retain(|excluded| excluded != path);
 }
 
-fn add_known_project(config: &mut LauncherConfig, path: PathBuf) {
-    if !config.known_projects.iter().any(|record| record.path == path) {
-        config.known_projects.push(ProjectRecord {
-            path,
-            last_opened_unix: None,
-        });
-    }
+/// When the project listed at `path` was last opened, if it was.
+fn last_opened(config: &LauncherConfig, path: &Path) -> Option<u64> {
+    let records = config.known_projects.iter().chain(&config.recent_projects);
+    records
+        .filter(|record| record.path == path)
+        .find_map(|record| record.last_opened_unix)
 }
 
 pub(crate) fn mark_recent(config: &mut LauncherConfig, path: PathBuf) {
@@ -394,13 +524,6 @@ fn upsert_record(records: &mut Vec<ProjectRecord>, path: PathBuf, last_opened_un
     } else {
         records.push(ProjectRecord { path, last_opened_unix });
     }
-}
-
-fn now_unix() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .unwrap_or(0)
 }
 
 #[cfg(test)]

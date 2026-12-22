@@ -28,7 +28,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `startup`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
+| `startup`, `launcher`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, the session's project list in the launcher's files (`StoreLauncher`), project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
 | `editor_services`, `background_work`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter` |
 | `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`, which names the socket in the project's editor record while it answers; `ControlRoute` |
@@ -46,10 +46,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Key types
 
-- `Acacia.Project.Build`: direct player builds and pipeline requests
-  (`waitForCompletion=true` returns `BuildReport`, else a job id).
-- `Acacia.Project.Clean`: runs `acacia clean` via
-  `clean_project_player` while idle. `PlayerBuild` carries `RuntimeRole`.
+- `Acacia.Project.Build`: player builds (which carry a `RuntimeRole`) and
+  pipeline requests, for a `BuildReport` with `waitForCompletion=true`, else a
+  job id; `Acacia.Project.Clean`: `clean_project_player` while idle.
 - `SessionHandle`: a `Send + Sync + Clone` handle of a query router and one
   channel; each mutating route is one message with a private reply.
 - `RenderCoordinator`: sole owner of the engine-backed render surfaces and
@@ -77,9 +76,8 @@ Package: `acacia-editor`. Zone: tooling.
 3. The session thread owns every mutation and the final drop; with `run_frames`
    it also ticks surfaces and background work between messages and raises
    `revision` when something shown changes.
-4. Control connections run side by side, each answered in order; connection
-   count and line length are bounded, and a client that stops reading never
-   pins shutdown.
+4. Control connections run side by side, each answered in order, bounded in
+   count and line length; a client that stops reading never pins shutdown.
 5. World Views register only when linked and `acacia-rendering` is on.
    `EditorServices::headless` initializes views via `initialize_renderers`
    (project root set before import mount), and offscreen open hands thumbnails
@@ -112,15 +110,17 @@ Package: `acacia-editor`. Zone: tooling.
 14. Extensions read the snapshot's package views (`sync_snapshot`, from
     `sync_authoring_viewport_preview`) and draw in render-buffer pixels;
     `WorldViewProjection::screen_point` places world points in 2D and 3D.
+15. Only an editor program finds the user's project list; a test's session keeps
+    one in a folder of its own, or none.
 
 ## Dependencies
 
-- `acacia-editor`, `acacia-editor-protocol`, `acacia-editor-theme`,
-  `acacia-editor-manifest`, `acacia-editor-rs` (`host`), `acacia-import`,
-  `acacia-project`, `acacia-scripting-build`, `acacia-script-cs`,
-  `acacia-script-manifest`, `acacia-scripting-tools`, `acacia-runtime`,
-  `acacia-ui-api` (`ecs`), `acacia-ui-mount`, `acacia-events`, `acacia-render`,
-  `acacia-window`, `acacia-gpu`, optional `acacia-editor-test-support`.
+- `acacia-editor`, `acacia-gpu`, `acacia-launcher`, `acacia-editor-protocol`,
+  `acacia-editor-theme`, `acacia-editor-manifest`, `acacia-editor-rs` (`host`),
+  `acacia-import`, `acacia-project`, `acacia-scripting-build`,
+  `acacia-script-cs`, `acacia-script-manifest`, `acacia-scripting-tools`,
+  `acacia-runtime`, `acacia-ui-api` (`ecs`), `acacia-ui-mount`, `acacia-events`,
+  `acacia-render`, `acacia-window`, optional `acacia-editor-test-support`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`, package editor crates.
 
 ## Features

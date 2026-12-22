@@ -70,7 +70,7 @@ fn embedded_tool_icons_decode_from_the_editor_binary() {
 fn image_project(temp: &tempfile::TempDir) -> (SessionThread, String, [String; 2]) {
     crate::initialize_editor_registry();
     let root = temp.path().join("thumbnails");
-    let recents = temp.path().join("recent-projects.toml");
+    let user_files = temp.path().join("user");
     EditorSession::create_project(&root, None).unwrap();
     for (name, size, color) in [
         ("first", (200, 100), [240, 40, 20, 255]),
@@ -82,7 +82,7 @@ fn image_project(temp: &tempfile::TempDir) -> (SessionThread, String, [String; 2
     }
     let thread = SessionThread::spawn_services(move || {
         let (session, _) = EditorSession::open_project(&root, None).unwrap();
-        let mut session = session.with_launcher(LauncherService::with_recents_path(recents));
+        let mut session = session.with_launcher(launcher_in(&user_files));
         for name in ["first", "second"] {
             assert!(session.register_asset(&format!("assets/{name}.png")).is_success());
         }

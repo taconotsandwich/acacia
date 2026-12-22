@@ -63,6 +63,7 @@ internal static class Routes
     internal const string EDITOR_SESSION_WORLD_DOCUMENT_ROOTS = "Acacia.Editor.Session.WorldDocument.Roots";
     internal const string LAUNCHER_PROJECTS_LIST = "Acacia.Launcher.Projects.List";
     internal const string LAUNCHER_SETTINGS_GET = "Acacia.Launcher.Settings.Get";
+    internal const string LAUNCHER_SETTINGS_SET = "Acacia.Launcher.Settings.Set";
     internal const string LAUNCHER_PROJECTS_CHECK = "Acacia.Launcher.Projects.Check";
     internal const string LAUNCHER_EDITOR_START = "Acacia.Launcher.Editor.Start";
     internal const string LAUNCHER_PROJECTS_CREATE = "Acacia.Launcher.Projects.Create";

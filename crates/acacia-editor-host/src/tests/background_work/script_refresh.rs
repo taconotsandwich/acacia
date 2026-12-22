@@ -100,8 +100,7 @@ impl Fixture {
         let mut state = acacia_editor::state::EditorState::default();
         state.set_project("Refresh", root.to_str().unwrap(), "Loaded");
         state.new_world("assets/worlds/main.acacia");
-        let mut state = EditorSession::from_state(state)
-            .with_launcher(LauncherService::with_recents_path(root.join("recents.toml")));
+        let mut state = EditorSession::from_state(state).with_launcher(launcher_in(&root.join("user")));
         state.install_play_backend(Backend::default()).unwrap();
         let session = Rc::new(RefCell::new(state));
         let (_, logs) = LogCollector::channel();

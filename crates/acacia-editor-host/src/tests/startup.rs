@@ -86,10 +86,10 @@ fn malformed_project_recovers_without_loading_its_extensions() {
     assert!(prepared.session.project_path().is_empty());
 }
 
-/// The startup project goes into the recents file of the user's folders
-/// the editor is handed, and without them the session keeps no recents.
+/// The startup project goes on the launcher's list in the user's folders the
+/// editor is handed, and without them the session keeps no list.
 #[test]
-fn startup_registers_its_project_only_in_the_recents_it_is_given() {
+fn startup_lists_its_project_only_with_the_launcher_it_is_given() {
     let state = tempfile::tempdir().unwrap();
     let paths = acacia_paths::AcaciaPaths::from_root(state.path());
     let project = tempfile::tempdir().unwrap();
@@ -98,13 +98,13 @@ fn startup_registers_its_project_only_in_the_recents_it_is_given() {
 
     let without = prepare_editor(project.path(), true, None, &|_| {}).unwrap();
     assert!(without.session.recent_projects().is_empty());
-    assert!(!paths.editor_recents_file().exists());
+    assert!(!paths.launcher_state_file().exists());
 
     let with = prepare_editor(project.path(), true, Some(&paths), &|_| {}).unwrap();
     let recents = with.session.recent_projects();
     assert_eq!(recents.len(), 1, "{recents:?}");
     assert_eq!(Path::new(&recents[0].path), root);
-    assert!(paths.editor_recents_file().is_file());
+    assert!(paths.launcher_state_file().is_file());
 }
 
 #[test]
@@ -217,8 +217,8 @@ fn the_scene_view_first_opens_in_the_mode_the_project_renders() {
 }
 
 /// The mode the user picks is kept with the editor's other per-project view
-/// state, outside the project and away from the recents file, and the scene
-/// view comes back in it when the project reopens.
+/// state, outside the project and away from the launcher's project list, and
+/// the scene view comes back in it when the project reopens.
 #[test]
 fn the_chosen_scene_view_mode_is_restored_when_the_project_reopens() {
     use crate::{
@@ -258,8 +258,8 @@ fn the_chosen_scene_view_mode_is_restored_when_the_project_reopens() {
     assert!(saved.starts_with(paths.project_state_dir(&root)));
     assert!(!saved.starts_with(&root), "the choice stays out of the project");
     assert!(
-        !paths.editor_recents_file().exists(),
-        "the choice never goes to the recents file"
+        !paths.launcher_state_file().exists(),
+        "the choice never goes to the launcher's list"
     );
 
     let (_, reopened) = open_render_project(project.path(), &paths);

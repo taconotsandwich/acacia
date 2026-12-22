@@ -2,30 +2,35 @@ use super::package_test_support::{import_store_tree, package_aware_manifest, rej
 use super::*;
 
 #[test]
-fn host_routes_launcher_open_project_and_recents() {
+fn an_opened_project_is_on_the_launchers_list_as_the_latest() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let recents = temp.path().join("recents.toml");
-    let launcher = LauncherService::with_recents_path(&recents);
-    launcher.create_project(&project_dir, None).unwrap();
+    EditorSession::create_project(&project_dir, None).unwrap();
+    let launcher = FileLauncher::new(temp.path().join("recents"));
     let mut host = EditorFixture::with_parts(EditorSession::new(), launcher);
+    let path = project_dir.display().to_string();
 
-    let opened = host.dispatch(
-        EditorHostRequest::new("Acacia.Launcher.Editor.Start")
-            .with_argument("path", project_dir.display().to_string().into()),
+    let start = EditorHostRequest::new("Acacia.Launcher.Editor.Start").with_argument("path", path.clone().into());
+    let opened = host.dispatch(start);
+
+    assert_eq!(opened.error, None);
+    assert_eq!(
+        opened.value,
+        Some(path.clone().into()),
+        "the project as the launcher lists it"
     );
-    let recents_response = host.dispatch(EditorHostRequest::new("Acacia.Launcher.Projects.List"));
-
-    assert!(opened.is_success());
     assert_eq!(host.session.snapshot().project_name, "sample-project");
-    let Some(EditorHostValue::List(recents)) = recents_response.value else {
-        panic!("expected recent project list");
-    };
-    assert_eq!(recents.len(), 1);
+    let recents: Vec<_> = host
+        .session
+        .recent_projects()
+        .into_iter()
+        .map(|project| project.path)
+        .collect();
+    assert_eq!(recents, [path]);
 }
 
 #[test]
-fn launcher_project_routes_preflight_before_disk_or_recents_side_effects() {
+fn a_start_is_refused_before_the_recents_change_while_play_runs() {
     use acacia_editor_protocol::routes::api;
 
     let temp = tempfile::tempdir().unwrap();
@@ -34,28 +39,21 @@ fn launcher_project_routes_preflight_before_disk_or_recents_side_effects() {
     let root = temp.path().canonicalize().unwrap();
     let current_project = root.join("current-project");
     let open_candidate = root.join("open-candidate");
-    let create_candidate = root.join("create-candidate");
-    let recents = root.join("recents.toml");
+    let recents = root.join("recents");
     let (mut session, _) = EditorSession::create_project(&current_project, None).unwrap();
     EditorSession::create_project(&open_candidate, None).unwrap();
     session.install_play_backend(LogPlayBackend::new(Vec::new())).unwrap();
     session.enter_play_mode().unwrap();
-    let mut fixture = EditorFixture::with_parts(session, LauncherService::with_recents_path(&recents));
+    let mut fixture = EditorFixture::with_parts(session, FileLauncher::new(&recents));
 
     let open_response = fixture.dispatch(
         EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
             .with_argument("path", open_candidate.display().to_string().into()),
     );
-    let create_response = fixture.dispatch(
-        EditorHostRequest::new(api::LAUNCHER_PROJECTS_CREATE)
-            .with_argument("path", create_candidate.display().to_string().into()),
-    );
 
     assert_eq!(open_response.error.unwrap().kind, EditorHostErrorKind::State);
-    assert_eq!(create_response.error.unwrap().kind, EditorHostErrorKind::State);
     assert_eq!(fixture.session.project_path(), current_project.to_string_lossy());
     assert!(fixture.session.recent_projects().is_empty());
-    assert!(!create_candidate.exists());
 }
 
 fn reject_project_manifest(
@@ -65,7 +63,7 @@ fn reject_project_manifest(
 }
 
 #[test]
-fn launcher_project_routes_leave_session_disk_and_recents_untouched_on_prepare_failure() {
+fn a_project_that_cannot_be_prepared_leaves_the_session_and_the_recents() {
     use acacia_editor_protocol::routes::api;
 
     let temp = tempfile::tempdir().unwrap();
@@ -74,27 +72,20 @@ fn launcher_project_routes_leave_session_disk_and_recents_untouched_on_prepare_f
     let root = temp.path().canonicalize().unwrap();
     let current_project = root.join("current-project");
     let open_candidate = root.join("open-candidate");
-    let create_candidate = root.join("create-candidate");
-    let recents = root.join("recents.toml");
+    let recents = root.join("recents");
     let (mut session, _) = EditorSession::create_project(&current_project, None).unwrap();
     EditorSession::create_project(&open_candidate, None).unwrap();
     session.set_component_manifest_resolver(reject_project_manifest);
-    let mut fixture = EditorFixture::with_parts(session, LauncherService::with_recents_path(&recents));
+    let mut fixture = EditorFixture::with_parts(session, FileLauncher::new(&recents));
 
     let open_response = fixture.dispatch(
         EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
             .with_argument("path", open_candidate.display().to_string().into()),
     );
-    let create_response = fixture.dispatch(
-        EditorHostRequest::new(api::LAUNCHER_PROJECTS_CREATE)
-            .with_argument("path", create_candidate.display().to_string().into()),
-    );
 
     assert_eq!(open_response.error.unwrap().kind, EditorHostErrorKind::State);
-    assert_eq!(create_response.error.unwrap().kind, EditorHostErrorKind::State);
     assert_eq!(fixture.session.project_path(), current_project.to_string_lossy());
     assert!(fixture.session.recent_projects().is_empty());
-    assert!(!create_candidate.exists());
 }
 
 #[test]
@@ -116,8 +107,7 @@ fn host_reapplies_component_manifest_after_open_project() {
     crate::project::save_project_world_from_state(&mut authoring).unwrap();
 
     // Fresh host with the manifest installed, then open the authored project.
-    let recents = temp.path().join("recents.toml");
-    let mut host = EditorFixture::with_parts(EditorSession::new(), LauncherService::with_recents_path(&recents));
+    let mut host = EditorFixture::new();
     host.session.set_component_manifest(audio_listener_manifest());
 
     let opened = host.dispatch(
@@ -447,9 +437,8 @@ fn host_reports_missing_routes_and_bad_arguments() {
 fn host_lists_builtin_importer_descriptors() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let launcher = LauncherService::new();
-    launcher.create_project(&project_dir, None).unwrap();
-    let mut host = EditorFixture::with_parts(EditorSession::new(), launcher);
+    EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::new();
 
     let opened = host.dispatch(
         EditorHostRequest::new("Acacia.Launcher.Editor.Start")

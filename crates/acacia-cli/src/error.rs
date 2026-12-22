@@ -61,6 +61,9 @@ pub enum CliError {
     Project(Box<acacia_project::scaffold::ProjectError>),
 
     #[error(transparent)]
+    Launcher(Box<acacia_launcher::LauncherError>),
+
+    #[error(transparent)]
     Pkg(#[from] acacia_pkg::error::PkgError),
 
     #[cfg(feature = "build")]
@@ -313,6 +316,12 @@ impl From<acacia_import_cli::ImportCliError> for CliError {
 impl From<acacia_project::scaffold::ProjectError> for CliError {
     fn from(error: acacia_project::scaffold::ProjectError) -> Self {
         Self::Project(Box::new(error))
+    }
+}
+
+impl From<acacia_launcher::LauncherError> for CliError {
+    fn from(error: acacia_launcher::LauncherError) -> Self {
+        Self::Launcher(Box::new(error))
     }
 }
 

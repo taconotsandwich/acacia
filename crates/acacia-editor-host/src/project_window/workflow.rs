@@ -2,7 +2,7 @@ use std::path::Path;
 
 use super::{ProjectWindowCoordinator, ProjectWindowError};
 use acacia_editor::{project_paths::project_path_matches_current, session::EditorSession, state::ConsoleEntry};
-use acacia_project::manifest::ProjectDirectoryStatus;
+use acacia_project::manifest::{ProjectDirectoryStatus, validate_project_directory};
 
 #[derive(Default)]
 pub struct ProjectUpdate {
@@ -38,10 +38,10 @@ impl ProjectWindowCoordinator {
     }
 
     pub fn open_recent(&self, session: &mut EditorSession, path: &Path, current: Option<&Path>) -> ProjectUpdate {
-        if session.validate_recent_project(path) != ProjectDirectoryStatus::Valid {
+        if validate_project_directory(path) != ProjectDirectoryStatus::Valid {
             if let Err(error) = session.prune_recent_projects() {
                 session.push_console_entry(ConsoleEntry::error(
-                    format!("Pruning recents failed: {error}"),
+                    format!("Pruning recents failed: {}", error.message),
                     "project",
                 ));
             }
@@ -70,13 +70,7 @@ impl ProjectWindowCoordinator {
             ..Default::default()
         };
         let entry = match self.open(session, path) {
-            Ok(result) => {
-                let name = result
-                    .project
-                    .map(|entry| entry.name)
-                    .unwrap_or_else(|| path.display().to_string());
-                ConsoleEntry::info(format!("Opened {name} in a new editor window."), "project")
-            }
+            Ok(project) => ConsoleEntry::info(format!("Opened {} in a new editor window.", project.name), "project"),
             Err(ProjectWindowError::EditorLock(error)) => {
                 update.notice = Some(ProjectNotice {
                     title: if recent { "Open Recent Project" } else { "Open Project" },
@@ -88,16 +82,16 @@ impl ProjectWindowCoordinator {
             Err(ProjectWindowError::Project(error)) if !recent => {
                 update.notice = Some(ProjectNotice {
                     title: "Open Project",
-                    message: format!("Not an Acacia project: {}\n\n{error}", path.display()),
+                    message: format!("Not an Acacia project: {}\n\n{}", path.display(), error.message),
                 });
                 update.refresh_recents = false;
                 return update;
             }
             Err(ProjectWindowError::Project(error)) => {
-                ConsoleEntry::error(format!("Could not open recent project: {error}"), "project")
+                ConsoleEntry::error(format!("Could not open recent project: {}", error.message), "project")
             }
-            Err(ProjectWindowError::Spawn { source, .. }) => {
-                ConsoleEntry::error(format!("Failed to open a new editor window: {source}"), "project")
+            Err(ProjectWindowError::Spawn(error)) => {
+                ConsoleEntry::error(format!("Failed to open a new editor window: {error}"), "project")
             }
         };
         session.push_console_entry(entry);
@@ -131,22 +125,19 @@ impl ProjectWindowCoordinator {
                 "project",
             )
         };
-        let entry = match self.create(session, &validated.project_dir, Some(template.to_owned())) {
-            Ok(result) => {
-                let name = result.project.map(|entry| entry.name).unwrap_or(validated.name);
-                ConsoleEntry::info(
-                    format!("Created {name} and opened it in a new editor window."),
-                    "project",
-                )
-            }
+        let entry = match self.create(session, &validated.project_dir, template) {
+            Ok(()) => ConsoleEntry::info(
+                format!("Created {} and opened it in a new editor window.", validated.name),
+                "project",
+            ),
             Err(ProjectWindowError::Project(error)) => {
                 return ProjectUpdate {
-                    inline_error: Some(format!("Could not create the project:\n{error}")),
+                    inline_error: Some(format!("Could not create the project:\n{}", error.message)),
                     ..Default::default()
                 };
             }
             Err(ProjectWindowError::EditorLock(error)) => not_opened(&error),
-            Err(ProjectWindowError::Spawn { source, .. }) => not_opened(&source),
+            Err(ProjectWindowError::Spawn(error)) => not_opened(&error),
         };
         session.push_console_entry(entry);
         // Creation succeeded even when launching its window failed. Retrying

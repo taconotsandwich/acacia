@@ -66,12 +66,15 @@ fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
     fs::create_dir_all(&out).map_err(|error| format!("create {}: {error}", out.display()))?;
 
     let cli = build_cli(&root)?;
+    // The project joins this launcher's list, not the user's.
+    let launcher = tempfile::tempdir().map_err(|error| format!("create a temporary ACACIA_HOME: {error}"))?;
     run_checked(
-        Command::new(&cli).current_dir(&out).arg("new").arg(PROJECT_DIR).args([
-            "--template",
-            "sample-nostd-minimal",
-            "--no-git",
-        ]),
+        Command::new(&cli)
+            .current_dir(&out)
+            .env("ACACIA_HOME", launcher.path())
+            .arg("new")
+            .arg(PROJECT_DIR)
+            .args(["--template", "sample-nostd-minimal", "--no-git"]),
         "scaffold sample-nostd-minimal project",
     )?;
 

@@ -5,7 +5,7 @@ use acacia_engine_packages::{EditorPackageBuildManifest, host_platform_package_i
 use super::LauncherController;
 use crate::LauncherError;
 use crate::project::{
-    ProjectInfo, ProjectPackageInfo, create_project_from_template, create_project_with_git, default_template_id,
+    NewProject, ProjectInfo, ProjectPackageInfo, ProjectStart, create_project, default_template_id,
     package_options_for_selection_with_editor_manifest, packages_for_template, slug_from_project_name,
 };
 
@@ -127,23 +127,17 @@ impl LauncherController {
                 .into_iter()
                 .collect::<BTreeSet<_>>()
                 == wizard.packages;
-        let project = if as_shipped {
-            create_project_from_template(
-                &self.store,
-                &mut self.config,
-                name,
-                &wizard.template_id,
-                wizard.skip_git_init,
-            )
+        let name = slug_from_project_name(name)?;
+        let start = if as_shipped {
+            ProjectStart::Template(wizard.template_id.clone())
         } else {
-            create_project_with_git(
-                &self.store,
-                &mut self.config,
-                name,
-                &wizard.packages.iter().cloned().collect::<Vec<_>>(),
-                wizard.skip_git_init,
-            )
-        }?;
+            ProjectStart::Packages(wizard.packages.iter().cloned().collect())
+        };
+        let new = NewProject {
+            skip_git_init: wizard.skip_git_init,
+            ..NewProject::at(self.config.project_root.join(name), start)
+        };
+        let project = create_project(&self.store, &mut self.config, &new)?;
         self.wizard.open = false;
         self.selected = Some(project.path.clone());
         self.refresh();

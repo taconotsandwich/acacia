@@ -1,6 +1,6 @@
 namespace Acacia.Editor.Launcher;
 
-/// <summary>Editor launcher facade for recent projects and project creation.</summary>
+/// <summary>The launcher's project list and settings.</summary>
 internal static class Launcher
 {
     public static IReadOnlyList<LauncherProjectInfo> RecentProjects =>
@@ -9,7 +9,12 @@ internal static class Launcher
     public static LauncherSettings Settings
     {
         get => EditorApi.Invoke<LauncherSettings>(Routes.LAUNCHER_SETTINGS_GET);
-        set => EditorApi.Invoke(Routes.LAUNCHER_SETTINGS_GET, EditorApi.Arg("value", value));
+        set =>
+            EditorApi.Invoke(
+                Routes.LAUNCHER_SETTINGS_SET,
+                EditorApi.Arg("projectRoot", value.ProjectRoot),
+                EditorApi.Arg("graphicsBackend", value.GraphicsBackend)
+            );
     }
 
     public static LauncherProjectStatus ValidateProjectPath(string path) =>

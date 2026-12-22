@@ -23,6 +23,7 @@ use acacia_cli::run::{RunArguments, cmd_run};
 use acacia_editor_cli::{EditorAction, cmd_editor};
 #[cfg(feature = "import")]
 use acacia_import_cli::{cmd_import, cmd_import_report, cmd_import_source};
+use acacia_launcher::store::LauncherStore;
 #[cfg(any(feature = "build", feature = "import"))]
 use acacia_project::manifest::ImportCacheRetry;
 
@@ -610,7 +611,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             force,
             template,
             no_git,
-        } => cmd_new(&name, force, &template, no_git),
+        } => cmd_new(&LauncherStore::discover()?, &name, force, &template, no_git),
 
         Commands::Internal { action } => match action {
             #[cfg(feature = "editor")]

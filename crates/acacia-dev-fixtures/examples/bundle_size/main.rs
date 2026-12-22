@@ -36,19 +36,33 @@ fn main() -> ExitCode {
 
 fn scaffold_project(engine_root: &Path, project_dir: &Path) -> Result<(), String> {
     let dir = utf8_path(project_dir)?;
-    run_cli(engine_root, &["new", dir, "--template", SCAFFOLD_TEMPLATE, "--no-git"])
+    // The project joins this launcher's list, not the user's.
+    let launcher = tempfile::tempdir().map_err(|error| format!("create a temporary ACACIA_HOME: {error}"))?;
+    run_cli(
+        cli(engine_root).env("ACACIA_HOME", launcher.path()),
+        &["new", dir, "--template", SCAFFOLD_TEMPLATE, "--no-git"],
+    )
 }
 
 fn build_project(engine_root: &Path, project_dir: &Path) -> Result<(), String> {
     let dir = utf8_path(project_dir)?;
-    run_cli(engine_root, &["build", "--project", dir, "--profile", "release"])
+    run_cli(
+        &mut cli(engine_root),
+        &["build", "--project", dir, "--profile", "release"],
+    )
 }
 
-fn run_cli(engine_root: &Path, args: &[&str]) -> Result<(), String> {
-    let status = Command::new("cargo")
+/// The `acacia` command of the engine at `engine_root`, without its arguments.
+fn cli(engine_root: &Path) -> Command {
+    let mut command = Command::new("cargo");
+    command
         .current_dir(engine_root)
-        .args(["run", "--quiet", "-p", "acacia-cli", "--features", "build"])
-        .arg("--")
+        .args(["run", "--quiet", "-p", "acacia-cli", "--features", "build", "--"]);
+    command
+}
+
+fn run_cli(command: &mut Command, args: &[&str]) -> Result<(), String> {
+    let status = command
         .args(args)
         .status()
         .map_err(|error| format!("start acacia {}: {error}", args.join(" ")))?;

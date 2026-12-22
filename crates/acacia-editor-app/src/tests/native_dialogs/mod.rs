@@ -146,13 +146,8 @@ fn the_rebuild_prompt_asks_under_its_reason() {
 fn dialog_world(
     dirty: bool,
     saveable_root: Option<&std::path::Path>,
-) -> (
-    World,
-    acacia_editor_host::session_thread::SessionThread,
-    tempfile::TempDir,
-) {
+) -> (World, acacia_editor_host::session_thread::SessionThread) {
     use acacia_editor::dock::controller::DockState;
-    use acacia_editor::recent::LauncherService;
     use acacia_editor::session::EditorSession;
     use acacia_editor::state::EditorState;
     use acacia_editor_host::editor_services::EditorServiceInputs;
@@ -161,8 +156,6 @@ fn dialog_world(
     use std::rc::Rc;
 
     crate::initialize_editor_registry();
-    let temp = tempfile::tempdir().unwrap();
-    let recents = temp.path().join("recent-projects.toml");
     let root = saveable_root.map(std::path::Path::to_path_buf);
     let thread = SessionThread::spawn_services(move || {
         let mut state = EditorState::default();
@@ -177,7 +170,6 @@ fn dialog_world(
         if dirty {
             session.create_node();
         }
-        let session = session.with_launcher(LauncherService::with_recents_path(recents));
         let (_, logs) = acacia_console::LogCollector::channel();
         EditorServices::new(EditorServiceInputs {
             session: Rc::new(RefCell::new(session)),
@@ -197,12 +189,12 @@ fn dialog_world(
     world.insert_resource(ReturnToLauncher::default());
     world.insert_resource(WindowCloseRequests::default());
     world.insert_resource(WindowCommands::default());
-    (world, thread, temp)
+    (world, thread)
 }
 
 #[test]
 fn cancel_on_the_save_prompt_starts_no_launcher() {
-    let (mut world, thread, _temp) = dialog_world(true, None);
+    let (mut world, thread) = dialog_world(true, None);
     let session = world.resource::<SessionHandle>().clone();
     let mut launches = 0usize;
 
@@ -260,7 +252,7 @@ fn cancel_on_the_save_prompt_starts_no_launcher() {
 #[test]
 fn return_to_launcher_starts_launcher_only_after_save_or_discard_or_clean_quit() {
     // Discard after SaveChanges prompt.
-    let (mut world, thread, _temp) = dialog_world(true, None);
+    let (mut world, thread) = dialog_world(true, None);
     let session = world.resource::<SessionHandle>().clone();
     let mut launches = 0usize;
     world
@@ -283,7 +275,7 @@ fn return_to_launcher_starts_launcher_only_after_save_or_discard_or_clean_quit()
     // Save after SaveChanges prompt.
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("save-project");
-    let (mut world, thread, _recents_temp) = dialog_world(true, Some(&project_dir));
+    let (mut world, thread) = dialog_world(true, Some(&project_dir));
     let session = world.resource::<SessionHandle>().clone();
     let mut launches = 0usize;
     world
@@ -304,7 +296,7 @@ fn return_to_launcher_starts_launcher_only_after_save_or_discard_or_clean_quit()
     thread.stop().unwrap();
 
     // Clean quit starts immediately.
-    let (mut world, thread, _clean_temp) = dialog_world(false, None);
+    let (mut world, thread) = dialog_world(false, None);
     let mut launches = 0usize;
     world
         .resource_mut::<EditorPlatform>()

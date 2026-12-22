@@ -1,20 +1,25 @@
-use std::path::Path;
-
-use acacia_project::scaffold::ScaffoldOptions;
+use acacia_launcher::LauncherError;
+use acacia_launcher::project::{NewProject, ProjectStart, create_project};
+use acacia_launcher::store::LauncherStore;
+use acacia_project::scaffold::ProjectError;
 
 use crate::error::CliError;
 
-pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<(), CliError> {
+/// Create the project in the folder `name` through the launcher, whose list it
+/// joins.
+pub fn cmd_new(store: &LauncherStore, name: &str, force: bool, template: &str, no_git: bool) -> Result<(), CliError> {
     let _span = tracing::info_span!(target: "acacia::cli", "new_project", template).entered();
-    let project_dir = Path::new(name);
-    let project_name = project_dir.file_name().and_then(|n| n.to_str()).unwrap_or(name);
-    let options = ScaffoldOptions {
+    let new = NewProject {
         force,
-        template_id: template.to_string(),
         skip_git_init: no_git,
+        ..NewProject::at(name, ProjectStart::Template(template.to_string()))
     };
-    acacia_project::scaffold::create_project(project_dir, project_name, options)?;
-
+    let mut config = store.load_config()?.config;
+    create_project(store, &mut config, &new).map_err(|error| match error {
+        LauncherError::ProjectCreate(error) => CliError::Project(error),
+        LauncherError::ProjectAlreadyExists(path) => ProjectError::DirectoryExists { path: path.into() }.into(),
+        error => error.into(),
+    })?;
     Ok(())
 }
 

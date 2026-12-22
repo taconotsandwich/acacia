@@ -1,30 +1,13 @@
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::config::LauncherConfig;
-use crate::store::LauncherStore;
-
-fn test_state(project_root: PathBuf) -> LauncherController {
-    let user_root = project_root
-        .parent()
-        .unwrap_or_else(|| Path::new("."))
-        .join("launcher-user-data");
-    LauncherController::new(
-        LauncherStore::at(user_root),
-        LauncherConfig {
-            project_root,
-            ..Default::default()
-        },
-        None,
-    )
-}
+use crate::test_support::controller;
 
 #[test]
 fn preview_project_path_shows_the_slug_create_project_will_actually_use() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("projects");
-    let state = test_state(root.clone());
+    let state = controller(temp.path());
 
     let preview = state.preview_project_path("dogfood-quest");
 
@@ -35,7 +18,7 @@ fn preview_project_path_shows_the_slug_create_project_will_actually_use() {
 #[test]
 fn preview_project_path_explains_invalid_project_names() {
     let temp = tempfile::tempdir().unwrap();
-    let state = test_state(temp.path().join("projects"));
+    let state = controller(temp.path());
 
     for name in ["!!!", "My Game", "my_game", "game--name"] {
         assert!(state.preview_project_path(name).contains("lowercase letters"));
@@ -104,7 +87,7 @@ fn test_package_named(id: &str, domain: &str) -> ProjectPackageInfo {
 #[test]
 fn build_create_package_rows_groups_platform_before_feature() {
     let temp = tempfile::tempdir().unwrap();
-    let mut state = test_state(temp.path().join("projects"));
+    let mut state = controller(temp.path());
     state.wizard.package_options = vec![
         test_package_named("acacia-rendering2d", "Feature"),
         test_package_named("acacia-platform-linux", "Platform"),
@@ -145,7 +128,7 @@ fn build_create_package_rows_groups_platform_before_feature() {
 #[test]
 fn filtered_package_choice_targets_catalog_identity() {
     let temp = tempfile::tempdir().unwrap();
-    let mut state = test_state(temp.path().join("projects"));
+    let mut state = controller(temp.path());
     state.start_create().unwrap();
     state.filter_packages("rendering2d");
     let row = state
@@ -163,7 +146,7 @@ fn filtered_package_choice_targets_catalog_identity() {
 #[test]
 fn build_create_package_rows_filters_case_insensitively_and_drops_empty_groups() {
     let temp = tempfile::tempdir().unwrap();
-    let mut state = test_state(temp.path().join("projects"));
+    let mut state = controller(temp.path());
     state.wizard.package_options = vec![
         test_package_named("acacia-rendering2d", "Feature"),
         test_package_named("acacia-platform-linux", "Platform"),
@@ -195,7 +178,7 @@ fn host_platform() -> &'static str {
 #[test]
 fn start_create_adds_the_host_platform_to_the_default_template() {
     let temp = tempfile::tempdir().unwrap();
-    let mut state = test_state(temp.path().join("projects"));
+    let mut state = controller(temp.path());
     state.start_create().unwrap();
     let template = packages_for_template(&state.wizard.template_id).unwrap();
     assert!(!template.iter().any(|package| package == host_platform()));
@@ -221,7 +204,7 @@ fn start_create_adds_the_host_platform_to_the_default_template() {
 #[test]
 fn the_preselected_platform_reaches_the_created_project() {
     let temp = tempfile::tempdir().unwrap();
-    let mut state = test_state(temp.path().join("projects"));
+    let mut state = controller(temp.path());
     state.start_create().unwrap();
     state.set_git_init(false);
     let project = state.create("platformed").unwrap();
@@ -242,7 +225,7 @@ fn the_preselected_platform_reaches_the_created_project() {
 #[test]
 fn an_applied_template_is_created_as_it_ships() {
     let temp = tempfile::tempdir().unwrap();
-    let mut state = test_state(temp.path().join("projects"));
+    let mut state = controller(temp.path());
     state.start_create().unwrap();
     state.apply_template("sample-nostd-minimal").unwrap();
     assert!(!state.wizard.packages.contains(host_platform()));

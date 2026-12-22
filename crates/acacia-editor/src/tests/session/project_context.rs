@@ -6,6 +6,7 @@ use acacia_editor_protocol::editor_lock::{
 use acacia_node::NodeFile;
 
 use crate::{
+    launcher::tests::FileLauncher,
     play::{PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult, PlayViewport},
     project::ProjectLock,
     state::ConsoleEntry,
@@ -134,8 +135,8 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
     let second_root = root.join("second");
     let (mut session, _) = EditorSession::create_project(&first_root, None).unwrap();
     EditorSession::create_project(&second_root, None).unwrap();
-    session = session.with_launcher(LauncherService::with_recents_path(temp.path().join("recents.toml")));
-    session.register_existing_project(&first_root).unwrap();
+    session = session.with_launcher(FileLauncher::new(temp.path().join("recents")));
+    session.record_opened_project(&first_root).unwrap();
     session.replace_component_editors([("test.replacement.Marker".to_string(), false)], None);
 
     session.set_settings_categories(player_settings_categories());
@@ -339,11 +340,11 @@ fn session_snapshot_publishes_only_through_publish_snapshot() {
 fn the_session_rereads_the_recents_only_once_their_stamp_moves() {
     use std::time::{Duration, SystemTime};
     let temp = tempfile::tempdir().unwrap();
-    let path = temp.path().join("recents.toml");
+    let path = temp.path().join("recents");
     // Recents another window wrote, naming one project. Names of one length
     // keep the file's length, so only its time tells the stamp it changed.
     let write = |name: &str, modified: SystemTime| {
-        std::fs::write(&path, format!("[[projects]]\nname = \"{name}\"\npath = \"/{name}\"\n")).unwrap();
+        std::fs::write(&path, format!("/{name}\n")).unwrap();
         let file = std::fs::File::options().write(true).open(&path).unwrap();
         file.set_modified(modified).unwrap();
     };
@@ -357,7 +358,7 @@ fn the_session_rereads_the_recents_only_once_their_stamp_moves() {
     };
     let read_at = SystemTime::now() - Duration::from_secs(60);
     write("First", read_at);
-    let mut session = EditorSession::default().with_launcher(LauncherService::with_recents_path(&path));
+    let mut session = EditorSession::default().with_launcher(FileLauncher::new(&path));
     assert_eq!(published(&session), ["First"]);
 
     // The same length and time: the stamp vouches for the last read.
@@ -377,24 +378,16 @@ fn the_session_rereads_the_recents_only_once_their_stamp_moves() {
     assert!(published(&session).is_empty(), "the session's own write shows");
 }
 
-/// A session nobody handed a recents file registers its project and keeps
-/// no recent projects.
+/// A session nobody handed a launcher opens a project and keeps no list.
 #[test]
 fn a_default_session_keeps_no_recent_projects() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("project");
-    acacia_project::scaffold::create_project(
-        &project,
-        "project",
-        acacia_project::scaffold::ScaffoldOptions::default(),
-    )
-    .unwrap();
+    EditorSession::create_project(&project, None).unwrap();
     let mut session = EditorSession::default();
 
-    let registered = session.register_existing_project(&project).unwrap();
+    assert_eq!(session.record_opened_project(&project), Ok(None));
 
-    assert_eq!(registered.project.unwrap().name, "project");
-    assert!(registered.recent_projects.is_empty());
     assert!(session.recent_projects().is_empty());
     assert!(session.publish_snapshot().recent_projects.is_empty());
 }
@@ -467,7 +460,6 @@ fn a_replacement_that_fails_leaves_no_lock_behind() {
     let temp = tempfile::tempdir().unwrap();
     let current_root = temp.path().join("current");
     let candidate_root = temp.path().join("candidate");
-    let created_root = temp.path().join("created");
     let folder = temp.path().join("not-a-project");
     std::fs::create_dir(&folder).unwrap();
     EditorSession::create_project(&current_root, None).unwrap();
@@ -482,31 +474,5 @@ fn a_replacement_that_fails_leaves_no_lock_behind() {
     assert!(!editor_dir(&folder).exists(), "a folder with no project gets no lock");
     session.replace_project(&candidate_root).unwrap_err();
     assert!(!is_open(&candidate_root));
-    assert!(
-        session
-            .prepare_created_project_replacement(&created_root, None)
-            .is_err()
-    );
-    assert!(!created_root.exists());
     assert!(is_open(&current_root));
-}
-
-#[test]
-fn a_created_project_is_locked_until_it_is_rolled_back() {
-    let temp = tempfile::tempdir().unwrap();
-    let kept_root = temp.path().join("kept");
-    let dropped_root = temp.path().join("dropped");
-    let mut session = EditorSession::new();
-    session.set_project_lock(ProjectLock::of(EditorPresence::new(HostMode::Live)));
-
-    let created = session
-        .prepare_created_project_replacement(&dropped_root, None)
-        .unwrap();
-    assert!(is_open(&dropped_root));
-    created.rollback_created_project().unwrap();
-    assert!(!dropped_root.exists());
-
-    let created = session.prepare_created_project_replacement(&kept_root, None).unwrap();
-    session.commit_project_replacement(created);
-    assert!(is_open(&kept_root));
 }

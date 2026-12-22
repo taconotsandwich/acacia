@@ -9,10 +9,7 @@ use acacia_editor::{
 };
 
 use super::*;
-
-const RECENTS: &str = "recent-projects.toml";
-
-const ANOTHER_WINDOWS_RECENTS: &str = "[[projects]]\nname = \"Elsewhere\"\npath = \"/elsewhere\"\n";
+use crate::launcher::{StoreLauncher, tests::list_as_recent};
 
 /// The selected timeline's duration on the Timeline panel, standing in for
 /// the timeline package's file fact, which this crate does not link.
@@ -69,16 +66,16 @@ fn published_timeline_duration(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn
 /// selected, and the path of the timeline's source file.
 fn timeline_session(
     temp: &tempfile::TempDir,
+    launcher: StoreLauncher,
 ) -> (SessionThread, std::path::PathBuf, acacia_console::LogCollectorSender) {
     crate::initialize_editor_registry();
     let root = temp.path().join("timelines");
-    let recents = temp.path().join(RECENTS);
     EditorSession::create_project(&root, None).unwrap();
     let source = root.join("assets/timelines/Shot.acaciadata");
     let written = source.clone();
     let (thread, logs) = live_session_of(move || {
         let (session, _) = EditorSession::open_project(&root, None).unwrap();
-        let mut session = session.with_launcher(LauncherService::with_recents_path(recents));
+        let mut session = session.with_launcher(launcher);
         std::fs::create_dir_all(written.parent().unwrap()).unwrap();
         std::fs::write(
             &written,
@@ -122,13 +119,17 @@ fn timeline_duration(snapshot: &EditorPanelSnapshot) -> Option<f32> {
 
 #[test]
 fn an_idle_live_session_shows_recents_another_window_wrote() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
-    let (thread, _logs) = live_session(&temp);
+    let launcher = launcher_in(&temp.path().join("user"));
+    let elsewhere = temp.path().join("Elsewhere");
+    let shared = launcher.clone();
+    let (thread, _logs) = live_session_of(move || EditorSession::default().with_launcher(shared));
     let handle = thread.handle();
     watched(&handle);
     assert!(settles(&handle), "an idle session keeps finding news");
 
-    std::fs::write(temp.path().join(RECENTS), ANOTHER_WINDOWS_RECENTS).unwrap();
+    list_as_recent(&launcher, &[&elsewhere]);
 
     assert!(
         publishes(&handle, |snapshot| snapshot
@@ -145,12 +146,12 @@ fn an_idle_live_session_shows_player_settings_another_editor_wrote() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("player");
-    let recents = temp.path().join(RECENTS);
+    let launcher = launcher_in(&temp.path().join("user"));
     EditorSession::create_project(&root, None).unwrap();
     let settings = root.join("settings/player/player.acaciadata");
     let (thread, _logs) = live_session_of(move || {
         let (session, _) = EditorSession::open_project(&root, None).unwrap();
-        session.with_launcher(LauncherService::with_recents_path(recents))
+        session.with_launcher(launcher)
     });
     let handle = thread.handle();
     watched(&handle);
@@ -169,7 +170,7 @@ fn an_idle_live_session_shows_player_settings_another_editor_wrote() {
 #[test]
 fn an_idle_live_session_shows_a_timeline_edited_on_disk() {
     let temp = tempfile::tempdir().unwrap();
-    let (thread, source, _logs) = timeline_session(&temp);
+    let (thread, source, _logs) = timeline_session(&temp, launcher_in(&temp.path().join("user")));
     let handle = thread.handle();
     watched(&handle);
     assert!(settles(&handle), "an idle session keeps finding news");
@@ -189,8 +190,9 @@ fn an_idle_live_session_shows_a_timeline_edited_on_disk() {
 #[test]
 fn an_idle_live_session_whose_files_stay_put_publishes_nothing() {
     let temp = tempfile::tempdir().unwrap();
-    std::fs::write(temp.path().join(RECENTS), ANOTHER_WINDOWS_RECENTS).unwrap();
-    let (thread, _source, _logs) = timeline_session(&temp);
+    let launcher = launcher_in(&temp.path().join("user"));
+    list_as_recent(&launcher, &[&temp.path().join("Elsewhere")]);
+    let (thread, _source, _logs) = timeline_session(&temp, launcher);
     let handle = thread.handle();
     watched(&handle);
     assert!(settles(&handle), "an idle session keeps finding news");

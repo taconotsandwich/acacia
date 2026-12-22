@@ -31,13 +31,13 @@ done
     )
     .unwrap();
     std::fs::set_permissions(&child, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let recents = temp.path().join("recent-projects.toml");
+    let user_files = temp.path().join("user");
     let project = temp.path().to_path_buf();
     let (thread, _logs) = live_session_of(move || {
         let mut state = acacia_editor::state::EditorState::default();
         state.set_project("startup-failure", project.to_string_lossy(), "ready");
         state.new_world("assets/worlds/main.acacia");
-        EditorSession::from_state(state).with_launcher(LauncherService::with_recents_path(recents))
+        EditorSession::from_state(state).with_launcher(launcher_in(&user_files))
     });
     let handle = thread.handle();
     handle

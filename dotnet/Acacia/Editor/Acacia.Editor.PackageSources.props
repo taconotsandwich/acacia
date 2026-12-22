@@ -85,7 +85,6 @@
     <Compile Include="Inspection/InspectorTarget.cs" />
     <Compile Include="Inspection/FieldPath.cs" />
     <Compile Include="Inspection/InspectorValues.cs" />
-    <Compile Include="Launcher/LauncherTheme.cs" />
     <Compile Include="Launcher/LauncherProjectStatusKind.cs" />
     <Compile Include="Launcher/LauncherSettings.cs" />
     <Compile Include="Launcher/LauncherProjectStatus.cs" />

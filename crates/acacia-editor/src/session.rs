@@ -4,8 +4,8 @@ use acacia_api_manifest::DescriptorManifest;
 use acacia_import::ProjectImportService;
 
 use crate::{
+    launcher::{LauncherHandle, RecentProjectEntry, SessionLauncher},
     project::{self, EditorProjectError, ProjectLock},
-    recent::{LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry},
     state::SnapshotHandle,
 };
 
@@ -212,12 +212,12 @@ pub struct EditorSession {
     timeline_view: crate::presentation::timeline::TimelineView,
     workspace: WorkspaceDomain,
     snapshots: SnapshotHandle,
-    /// What the recents file stamped as when the session last read it, and
+    /// What the launcher's recents file stamped as when the session last read it, and
     /// the recents it held, so a snapshot reads no file and the recents are
     /// read again only once the file changed.
     recents_stamp: Option<crate::file_stamp::FileStamp>,
     recent_projects: Vec<RecentProjectEntry>,
-    launcher: LauncherService,
+    launcher: LauncherHandle,
     /// The editor lock of the open project, which follows the session as it
     /// opens another.
     project_lock: ProjectLock,
@@ -247,7 +247,7 @@ impl Default for EditorSession {
         crate::initialize_editor_registry();
         let workspace = WorkspaceDomain::default();
         let snapshots = SnapshotHandle::new(workspace.state.snapshot());
-        let mut session = Self {
+        Self {
             workspace,
             presentation: crate::presentation::EditorPresentation::default(),
             viewport_snapping: None,
@@ -257,7 +257,7 @@ impl Default for EditorSession {
             snapshots,
             recents_stamp: None,
             recent_projects: Vec::new(),
-            launcher: LauncherService::new(),
+            launcher: LauncherHandle::default(),
             project_lock: ProjectLock::default(),
             extensions: ExtensionDomain::default(),
             jobs: JobDomain::default(),
@@ -276,9 +276,7 @@ impl Default for EditorSession {
             package_refresh_commit_marker_sync_fault: false,
             #[cfg(test)]
             package_refresh_retirement_fault: false,
-        };
-        session.reread_recents();
-        session
+        }
     }
 }
 
@@ -291,8 +289,10 @@ impl EditorSession {
         &mut self.presentation
     }
 
-    pub fn with_launcher(mut self, launcher: LauncherService) -> Self {
-        self.launcher = launcher;
+    /// Keep the projects the session opens on `launcher`'s list, and answer
+    /// the Launcher routes through it.
+    pub fn with_launcher(mut self, launcher: impl SessionLauncher + 'static) -> Self {
+        self.launcher = LauncherHandle::new(launcher);
         self.recents_stamp = None;
         self.reread_recents();
         self
@@ -313,59 +313,8 @@ impl EditorSession {
         self.recent_projects.clone()
     }
 
-    pub fn validate_recent_project(&self, path: impl AsRef<Path>) -> acacia_project::manifest::ProjectDirectoryStatus {
-        self.launcher.validate_project_path(path)
-    }
-
-    pub fn open_project_for_new_window(
-        &mut self,
-        path: impl AsRef<Path>,
-    ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.write_recents(|launcher| launcher.open_project(path))
-    }
-
-    pub fn create_project_for_new_window(
-        &mut self,
-        path: impl AsRef<Path>,
-        template_id: Option<String>,
-    ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.write_recents(|launcher| launcher.create_project(path, template_id))
-    }
-
-    pub fn register_existing_project(
-        &mut self,
-        path: impl AsRef<Path>,
-    ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.write_recents(|launcher| launcher.register_existing_project(path))
-    }
-
-    pub(crate) fn record_opened_project(
-        &mut self,
-        path: impl AsRef<Path>,
-    ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.write_recents(|launcher| launcher.record_opened_project(path))
-    }
-
-    pub(crate) fn record_created_project(
-        &mut self,
-        path: impl AsRef<Path>,
-    ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.write_recents(|launcher| launcher.record_created_project(path))
-    }
-
-    pub fn prune_recent_projects(&mut self) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.write_recents(LauncherService::prune_unavailable_recent_projects)
-    }
-
-    pub fn clear_recent_projects(&mut self) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.write_recents(LauncherService::clear_recent_projects)
-    }
-
-    pub fn remove_recent_project(
-        &mut self,
-        path: impl AsRef<Path>,
-    ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.write_recents(|launcher| launcher.remove_recent_project(path))
+    pub(crate) fn launcher(&self) -> &LauncherHandle {
+        &self.launcher
     }
 
     pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {

@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use acacia_core::GraphicsBackendPreference;
 use serde::{Deserialize, Serialize};
 
+use crate::LauncherError;
 use crate::project::default_project_root;
+use crate::store::LauncherStore;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectRecord {
@@ -25,6 +27,17 @@ pub const fn graphics_backend_label(backend: GraphicsBackendPreference) -> &'sta
         GraphicsBackendPreference::Native => "Vulkan",
         GraphicsBackendPreference::Wgpu => "wgpu",
     }
+}
+
+/// Start every editor on `backend` from here on.
+pub fn set_graphics_backend(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    backend: GraphicsBackendPreference,
+) -> Result<(), LauncherError> {
+    store.reload(config)?;
+    config.graphics_backend = backend;
+    store.save_config(config)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

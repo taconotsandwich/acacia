@@ -59,8 +59,9 @@ impl<D: RequestDispatcher> WorldAuthoringDriver for WorldDriver<D> {
     type Error = String;
 
     fn create_project(&mut self, path: &Path) -> Result<(), Self::Error> {
+        EditorSession::create_project(path, None).map_err(|error| error.to_string())?;
         self.command(
-            "Acacia.Launcher.Projects.Create",
+            "Acacia.Launcher.Editor.Start",
             [("path", path.display().to_string().into())],
         )
     }

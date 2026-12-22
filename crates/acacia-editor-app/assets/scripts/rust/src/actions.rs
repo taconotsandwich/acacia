@@ -11,7 +11,6 @@ pub enum ShellActionError {
     TimelineRestoreMessage(String),
     ActionRefused(String),
     ExtensionService(Box<acacia_editor_host::editor_services::ExtensionServiceError>),
-    LauncherService(acacia_editor::recent::LauncherServiceError),
     ViewportViewMode(acacia_editor_host::viewport_input::ViewportViewModeError),
     GameView(acacia_editor::presentation::game_view::GameViewError),
     PanelAction(Box<dyn std::error::Error + Send + Sync>),
@@ -38,7 +37,6 @@ impl std::fmt::Display for ShellActionError {
             Self::ServicesUnavailable => f.write_str("The editor services are unavailable."),
             Self::ViewportServicesUnavailable => f.write_str("Editor viewport services are unavailable"),
             Self::ExtensionService(source) => write!(f, "{source}"),
-            Self::LauncherService(source) => write!(f, "{source}"),
             Self::ViewportViewMode(source) => write!(f, "{source}"),
             Self::GameView(source) => write!(f, "{source}"),
             Self::PanelAction(source) => write!(f, "{source}"),
@@ -50,7 +48,6 @@ impl std::error::Error for ShellActionError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::ExtensionService(source) => Some(source.as_ref()),
-            Self::LauncherService(source) => Some(source),
             Self::ViewportViewMode(source) => Some(source),
             Self::GameView(source) => Some(source),
             Self::PanelAction(source) => Some(source.as_ref()),
@@ -104,8 +101,7 @@ pub fn execute(
                 .with_session(|session| {
                     session
                         .clear_recent_projects()
-                        .map(|_| ())
-                        .map_err(ShellActionError::LauncherService)
+                        .map_err(|error| ShellActionError::RouteRejected(error.message))
                 })
                 .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
