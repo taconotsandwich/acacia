@@ -34,6 +34,19 @@ pub fn command_response(result: EditorCommandResult, value: Option<EditorHostVal
     }
 }
 
+/// The kind a job fails with when a route's work ended in an error of `kind`.
+pub fn job_error_kind(kind: &EditorHostErrorKind) -> EditorCommandErrorKind {
+    match kind {
+        EditorHostErrorKind::Project => EditorCommandErrorKind::Project,
+        EditorHostErrorKind::State => EditorCommandErrorKind::State,
+        EditorHostErrorKind::Asset => EditorCommandErrorKind::Asset,
+        EditorHostErrorKind::Validation | EditorHostErrorKind::InvalidArguments => EditorCommandErrorKind::Validation,
+        EditorHostErrorKind::ExternalTool => EditorCommandErrorKind::ExternalTool,
+        EditorHostErrorKind::IO => EditorCommandErrorKind::IO,
+        EditorHostErrorKind::HostFailure | EditorHostErrorKind::MissingRoute => EditorCommandErrorKind::Unknown,
+    }
+}
+
 fn command_error_kind(kind: &EditorCommandErrorKind) -> EditorHostErrorKind {
     match kind {
         EditorCommandErrorKind::Project => EditorHostErrorKind::Project,

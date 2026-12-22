@@ -104,7 +104,7 @@ fn a_start_of_an_editor_resolves_to_its_typed_host_binding() {
     let ControlRoute::Host(spec) = resolve_control_route(&request).unwrap() else {
         panic!("a start must resolve as a host route");
     };
-    assert_eq!(spec.route, Route::Launcher(LauncherRoute::LauncherLauncherOpenProject));
+    assert_eq!(spec.route, Route::Launcher(LauncherRoute::LauncherLauncherStartEditor));
 }
 
 #[test]

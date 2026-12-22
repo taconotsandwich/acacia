@@ -443,56 +443,25 @@ public sealed partial class EditorApiSurfaceTests
             $"Native host must execute the staged import worker: {configuredWorkerPath}"
         );
 
-        var projectPath = Path.Combine(Path.GetTempPath(), $"acacia-editor-native-smoke-{Guid.NewGuid():N}");
-        try
+        using var registration = NativeEditorHostTransport.RegisterLibraryPathForTesting(libraryPath);
+        using var transport = new NativeEditorHostTransport();
+        using (EditorApi.InstallNativeHost(transport))
         {
-            CopyDirectory(SampleProject("sample-core"), projectPath);
-            using var registration = NativeEditorHostTransport.RegisterLibraryPathForTesting(libraryPath);
-            using var transport = new NativeEditorHostTransport();
-            using (EditorApi.InstallNativeHost(transport))
-            {
-                Assert.Equal(PlayModeState.Edit, EditorApplication.PlayModeState);
-                EditorApi.Invoke(RouteIds.LAUNCHER_EDITOR_START, EditorApi.Arg("path", projectPath));
+            Assert.Equal(PlayModeState.Edit, EditorApplication.PlayModeState);
+            EditorApi.Invoke(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_NEW);
 
-                var created = WorldNodes.CreateNode(new NodeCreateOptions("Parity Node", NodeDimension.General));
-                Selection.Set(created);
-                WorldNodes.Rename(created, "Parity Renamed");
-                WorldNodes.SetEnabled(created, false);
+            var created = WorldNodes.CreateNode(new NodeCreateOptions("Parity Node", NodeDimension.General));
+            Selection.Set(created);
+            WorldNodes.Rename(created, "Parity Renamed");
+            WorldNodes.SetEnabled(created, false);
 
-                var observed = WorldNodes.GetNode(created);
-                Assert.Equal(created, observed.Node);
-                Assert.Equal("Parity Renamed", observed.Name);
-                Assert.Null(observed.Parent);
-                Assert.False(observed.IsActive);
-                Assert.Equal(created, Selection.Active);
-                Assert.Equal(new[] { created }, Selection.Nodes);
-            }
-        }
-        finally
-        {
-            if (Directory.Exists(projectPath))
-            {
-                Directory.Delete(projectPath, recursive: true);
-            }
-        }
-    }
-
-    private static string SampleProject(
-        string name,
-        [System.Runtime.CompilerServices.CallerFilePath] string source = ""
-    ) => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../samples", name));
-
-    private static void CopyDirectory(string from, string to)
-    {
-        Directory.CreateDirectory(to);
-        foreach (var directory in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories))
-        {
-            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, directory)));
-        }
-
-        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
-        {
-            File.Copy(file, Path.Combine(to, Path.GetRelativePath(from, file)));
+            var observed = WorldNodes.GetNode(created);
+            Assert.Equal(created, observed.Node);
+            Assert.Equal("Parity Renamed", observed.Name);
+            Assert.Null(observed.Parent);
+            Assert.False(observed.IsActive);
+            Assert.Equal(created, Selection.Active);
+            Assert.Equal(new[] { created }, Selection.Nodes);
         }
     }
 

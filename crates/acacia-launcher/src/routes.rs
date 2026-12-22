@@ -4,27 +4,35 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 use acacia_core::GraphicsBackendPreference;
 use acacia_editor_protocol::routes::LauncherRoute;
 use acacia_editor_protocol::{
     EditorHostError, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
+use acacia_project::manifest::ProjectManifest;
 use serde_json::json;
 
 use crate::LauncherError;
 use crate::config::{LauncherConfig, set_graphics_backend};
+use crate::launch::current_program;
+use crate::launch::headless::HeadlessOptions;
+use crate::launch::start::{StartedEditor, StartingEditor};
 use crate::project::checks::ProjectCheck;
 use crate::project::{
     NewProject, ProjectInfo, ProjectStart, create_project, default_template_id, listed_path, project_folder,
     project_info, register_project, scan_projects, set_project_root,
 };
-use crate::sessions::unregister_project;
+use crate::sessions::{ensure_closed, unregister_project};
 use crate::store::LauncherStore;
 use crate::time::iso_8601;
 
 /// Answer `request` for `route`. The caller has matched the two and checked
-/// the shape of the arguments against the route's spec.
+/// the shape of the arguments against the route's spec. A start of an editor is
+/// answered once that is ready; a caller with other work follows the
+/// [`start_editor`] of its own instead.
 pub fn dispatch(store: &LauncherStore, route: LauncherRoute, request: &EditorHostRequest) -> EditorHostResponse {
     let fields = &request.arguments;
     let answer = match route {
@@ -35,10 +43,9 @@ pub fn dispatch(store: &LauncherStore, route: LauncherRoute, request: &EditorHos
         LauncherRoute::LauncherLauncherValidateProjectPath => check(store, fields),
         LauncherRoute::LauncherLauncherSettings => settings(store),
         LauncherRoute::LauncherLauncherSetSettings => set_settings(store, fields),
-        LauncherRoute::LauncherLauncherOpenProject => Err(EditorHostError {
-            kind: EditorHostErrorKind::HostFailure,
-            message: format!("'{}' is answered by the editor it opens the project in.", request.api),
-        }),
+        LauncherRoute::LauncherLauncherStartEditor => current_program()
+            .map_err(EditorHostError::from)
+            .and_then(|program| start_to_ready(store, &program, fields)),
     };
     match answer {
         Ok(value) => EditorHostResponse::success(value),
@@ -121,7 +128,7 @@ fn register(
     store: &LauncherStore,
     fields: &BTreeMap<String, EditorHostValue>,
 ) -> Result<Option<EditorHostValue>, EditorHostError> {
-    let path = required_path(fields)?;
+    let path = required_path(fields, "path")?;
     let project = register_project(store, &mut store.load_config()?.config, path)?;
     Ok(Some(project_value(&project)))
 }
@@ -130,7 +137,7 @@ fn remove(
     store: &LauncherStore,
     fields: &BTreeMap<String, EditorHostValue>,
 ) -> Result<Option<EditorHostValue>, EditorHostError> {
-    let path = required_path(fields)?;
+    let path = required_path(fields, "path")?;
     let mut config = store.load_config()?.config;
     let listed = listed_path(&config, project_folder(&path)?);
     if !scan_projects(&config).iter().any(|project| project.path == listed) {
@@ -145,7 +152,7 @@ fn check(
     store: &LauncherStore,
     fields: &BTreeMap<String, EditorHostValue>,
 ) -> Result<Option<EditorHostValue>, EditorHostError> {
-    let path = required_path(fields)?;
+    let path = required_path(fields, "path")?;
     let config = store.load_config()?.config;
     let project = project_info(&config, listed_path(&config, project_folder(&path)?), None);
     let checks: Vec<_> = project.checks.iter().map(check_value).collect();
@@ -185,6 +192,69 @@ fn set_settings(
     Ok(None)
 }
 
+/// Start the editor `request` asks `Acacia.Launcher.Editor.Start` for, one that
+/// ships with the running program.
+pub fn start_editor(store: &LauncherStore, request: &EditorHostRequest) -> Result<StartingEditor, EditorHostError> {
+    start_editor_beside(store, &current_program()?, &request.arguments)
+}
+
+fn start_editor_beside(
+    store: &LauncherStore,
+    program: &Path,
+    fields: &BTreeMap<String, EditorHostValue>,
+) -> Result<StartingEditor, EditorHostError> {
+    let project = required_path(fields, "project")?;
+    let headless = optional(fields, "headless", "a bool", EditorHostValue::as_bool)?.unwrap_or(false);
+    let idle_timeout = optional(
+        fields,
+        "idleTimeoutSeconds",
+        "a whole number of seconds",
+        EditorHostValue::as_u64,
+    )?;
+    if idle_timeout.is_some() && !headless {
+        return Err(invalid(
+            "'idleTimeoutSeconds' takes a headless editor. A windowed one stays until it is closed.",
+        ));
+    }
+    let mut config = store.load_config()?.config;
+    let project = listed_path(&config, project_folder(&project)?);
+    if !project.is_dir() {
+        return Err(LauncherError::ProjectNotFound(project.display().to_string()).into());
+    }
+    // An editor makes its folder in whatever it is started on.
+    ProjectManifest::load(&project).map_err(LauncherError::from)?;
+    if !headless {
+        return Ok(StartingEditor::windowed(store, &mut config, program, project)?);
+    }
+    ensure_closed(&config, &project)?;
+    let options = HeadlessOptions {
+        socket: None,
+        idle_timeout: idle_timeout.map(Duration::from_secs),
+    };
+    Ok(StartingEditor::headless(program, project, &options)?)
+}
+
+fn start_to_ready(
+    store: &LauncherStore,
+    program: &Path,
+    fields: &BTreeMap<String, EditorHostValue>,
+) -> Result<Option<EditorHostValue>, EditorHostError> {
+    let started = start_editor_beside(store, program, fields)?.follow(&AtomicBool::new(false), &|_, _| {})?;
+    Ok(Some(started_editor_value(&started)))
+}
+
+/// `started` as the result of `Acacia.Launcher.Editor.Start`.
+pub fn started_editor_value(started: &StartedEditor) -> EditorHostValue {
+    let endpoint = started.record.endpoint.as_ref();
+    EditorHostValue::from_json(json!({
+        "project": started.project.display().to_string(),
+        "pid": started.record.pid,
+        "mode": started.record.mode.as_str(),
+        "session": endpoint.map(|endpoint| &endpoint.session),
+        "socket": endpoint.map(|endpoint| endpoint.socket.display().to_string()),
+    }))
+}
+
 /// `project` as the routes answer it.
 pub fn project_value(project: &ProjectInfo) -> EditorHostValue {
     EditorHostValue::from_json(json!({
@@ -217,10 +287,10 @@ fn status_kind(project: &ProjectInfo) -> &'static str {
     }
 }
 
-fn required_path(fields: &BTreeMap<String, EditorHostValue>) -> Result<PathBuf, EditorHostError> {
-    optional(fields, "path", "a string", EditorHostValue::as_str)?
+fn required_path(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Result<PathBuf, EditorHostError> {
+    optional(fields, name, "a string", EditorHostValue::as_str)?
         .map(PathBuf::from)
-        .ok_or_else(|| invalid("'path' is required."))
+        .ok_or_else(|| invalid(format!("'{name}' is required.")))
 }
 
 /// The value of `name` in `fields` as `read` reads it, or `None` when it is
@@ -277,10 +347,13 @@ impl From<LauncherError> for EditorHostError {
             LauncherError::NoProjectSelected
             | LauncherError::ProjectNotListed(_)
             | LauncherError::ProjectRemovalUnavailable
-            | LauncherError::ProjectInUse(_) => EditorHostErrorKind::State,
+            | LauncherError::ProjectInUse { .. }
+            | LauncherError::SocketExists(_)
+            | LauncherError::StartCancelled => EditorHostErrorKind::State,
             LauncherError::ProjectAlreadyExists(_)
             | LauncherError::ProjectNotFound(_)
             | LauncherError::ProjectCreate(_)
+            | LauncherError::ProjectNotOpened(_)
             | LauncherError::Manifest(_)
             | LauncherError::EnginePackages(_)
             | LauncherError::UnsupportedEditorPackages { .. } => EditorHostErrorKind::Project,
@@ -291,10 +364,12 @@ impl From<LauncherError> for EditorHostError {
             | LauncherError::EditorPackageManifestRead { .. } => EditorHostErrorKind::IO,
             LauncherError::EditorNotFound(_)
             | LauncherError::EditorSpawn { .. }
+            | LauncherError::EditorExited { .. }
             | LauncherError::TrashFailed(_)
             | LauncherError::RevealFailed(_) => EditorHostErrorKind::ExternalTool,
             LauncherError::MissingUserHome
             | LauncherError::Paths(_)
+            | LauncherError::StartNotFollowed(_)
             | LauncherError::ConfigDeserialize(_)
             | LauncherError::ConfigSerialize(_)
             | LauncherError::EditorPackageManifestParse { .. } => EditorHostErrorKind::HostFailure,

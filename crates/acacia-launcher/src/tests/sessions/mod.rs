@@ -87,7 +87,13 @@ fn a_project_with_a_running_session_is_neither_unregistered_nor_trashed() {
 
     for error in [unregister, delete] {
         assert!(
-            matches!(&error, LauncherError::ProjectInUse(named) if *named == path.display().to_string()),
+            matches!(&error, LauncherError::ProjectInUse { path: named, .. } if *named == path.display().to_string()),
+            "{error}"
+        );
+        assert!(
+            error
+                .to_string()
+                .contains(&format!("process id {}", std::process::id())),
             "{error}"
         );
     }
@@ -109,11 +115,11 @@ fn a_project_whose_lock_is_held_is_neither_unregistered_nor_trashed() {
 
     assert!(matches!(
         unregister_project(&store, &mut config, &path),
-        Err(LauncherError::ProjectInUse(_))
+        Err(LauncherError::ProjectInUse { .. })
     ));
     assert!(matches!(
         delete_project(&store, &mut config, &path, &trash),
-        Err(LauncherError::ProjectInUse(_))
+        Err(LauncherError::ProjectInUse { .. })
     ));
     drop(editor);
     unregister_project(&store, &mut config, &path).unwrap();

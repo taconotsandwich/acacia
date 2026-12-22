@@ -3,15 +3,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 
 use acacia_editor::host::object;
-use acacia_editor::host::route_args::string_arg;
 use acacia_editor::project::open_project_into_state;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorState;
 use acacia_editor_protocol::editor_lock::{EditorLockError, ensure_closed};
 use acacia_editor_protocol::routes::{LauncherRoute, api};
-use acacia_editor_protocol::{
-    EditorHostError, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind, EditorHostRequest};
 use acacia_project::manifest::normalize_project_dir_input;
 
 pub mod workflow;
@@ -40,15 +37,6 @@ pub enum ProjectWindowError {
     Spawn(#[source] std::io::Error),
 }
 
-/// A project an editor window was started on.
-#[derive(Clone, Debug, PartialEq)]
-pub struct OpenedProject {
-    pub name: String,
-    /// The project as the launcher's list shows it, when the session has a
-    /// launcher.
-    pub listed: Option<EditorHostValue>,
-}
-
 impl ProjectWindowCoordinator {
     fn new(editor_executable: PathBuf) -> Self {
         Self {
@@ -65,11 +53,12 @@ impl ProjectWindowCoordinator {
         Ok(Self::new(std::env::current_exe()?))
     }
 
-    /// Validate and record an existing project before launching its editor.
+    /// Validate and record an existing project before launching its editor, and
+    /// answer the project's name.
     /// The supplied session remains loaded with its current project. A project
     /// that is open already is refused here, where the user sees why: the
     /// editor launched on it would be refused by the project's lock and exit.
-    pub fn open(&self, session: &mut EditorSession, project_root: &Path) -> Result<OpenedProject, ProjectWindowError> {
+    pub fn open(&self, session: &mut EditorSession, project_root: &Path) -> Result<String, ProjectWindowError> {
         if let Ok(project_dir) = normalize_project_dir_input(project_root) {
             ensure_closed(&project_dir)?;
         }
@@ -80,15 +69,12 @@ impl ProjectWindowCoordinator {
                     message: error.to_string(),
                 })
             })?;
-        let listed = session
+        session
             .record_opened_project(&project.project_dir)
             .map_err(ProjectWindowError::Project)?;
         self.spawn_project_window(&project.project_dir)
             .map_err(ProjectWindowError::Spawn)?;
-        Ok(OpenedProject {
-            name: project.name,
-            listed,
-        })
+        Ok(project.name)
     }
 
     /// Have the launcher create the project before launching its editor. The
@@ -108,21 +94,6 @@ impl ProjectWindowCoordinator {
         }
         self.spawn_project_window(project_root)
             .map_err(ProjectWindowError::Spawn)
-    }
-
-    /// Answer `Editor.Start` by opening the project in a sibling window.
-    pub fn open_route(&self, session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
-        let path = match string_arg(request, "path") {
-            Ok(path) => path,
-            Err(response) => return response,
-        };
-        let (kind, message) = match self.open(session, Path::new(&path)) {
-            Ok(project) => return EditorHostResponse::success(project.listed),
-            Err(ProjectWindowError::EditorLock(error)) => (EditorHostErrorKind::State, error.to_string()),
-            Err(ProjectWindowError::Project(error)) => (error.kind, error.message),
-            Err(ProjectWindowError::Spawn(error)) => (EditorHostErrorKind::IO, error.to_string()),
-        };
-        EditorHostResponse::error(kind, format!("Open project failed: {message}"))
     }
 
     /// Launch one editor process without forwarding parent process probes or

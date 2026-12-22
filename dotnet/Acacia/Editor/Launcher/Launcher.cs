@@ -1,3 +1,5 @@
+using Acacia.Editor.Assets;
+
 namespace Acacia.Editor.Launcher;
 
 /// <summary>The launcher's project list and settings.</summary>
@@ -29,6 +31,14 @@ internal static class Launcher
     public static void RemoveRecentProject(string path) =>
         EditorApi.Invoke(RouteIds.LAUNCHER_PROJECTS_REMOVE, EditorApi.Arg("path", path));
 
-    public static void OpenProject(string path) =>
-        EditorApi.Invoke(RouteIds.LAUNCHER_EDITOR_START, EditorApi.Arg("path", path));
+    /// <summary>
+    /// Start an editor on a project no editor has open. Its job ends when the
+    /// editor is ready.
+    /// </summary>
+    public static EditorJobStart StartEditor(string project, bool headless = false) =>
+        EditorApi.Invoke<EditorJobStart>(
+            RouteIds.LAUNCHER_EDITOR_START,
+            EditorApi.Arg("project", project),
+            EditorApi.Arg("headless", headless)
+        );
 }

@@ -285,8 +285,9 @@ enum InternalAction {
     EditorHost {
         #[arg(long)]
         project: PathBuf,
+        /// Where to answer; without it, a socket named after this process.
         #[arg(long)]
-        socket: PathBuf,
+        socket: Option<PathBuf>,
         /// Stop after this many seconds with no client and no work.
         #[arg(long)]
         idle_timeout: Option<u64>,
@@ -623,8 +624,15 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                 project,
                 socket,
                 idle_timeout,
-            } => acacia_editor_cli::serve_headless(&project, &socket, idle_timeout.map(std::time::Duration::from_secs))
-                .map_err(Into::into),
+            } => {
+                let socket = match socket {
+                    Some(socket) => socket,
+                    None => acacia_paths::runtime::ensure_runtime_dir()?
+                        .join(acacia_paths::runtime::process_control_socket_name()),
+                };
+                acacia_editor_cli::serve_headless(&project, &socket, idle_timeout.map(std::time::Duration::from_secs))
+                    .map_err(Into::into)
+            }
             InternalAction::MergeDriver {
                 base,
                 ours,

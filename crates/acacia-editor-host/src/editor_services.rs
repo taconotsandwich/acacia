@@ -25,6 +25,7 @@ mod asset_import;
 mod asset_preview;
 mod build_pipeline;
 mod component_guis;
+mod editor_start;
 mod error;
 mod extensions;
 #[cfg(any(test, feature = "test-support"))]

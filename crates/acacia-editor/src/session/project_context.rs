@@ -193,7 +193,7 @@ impl EditorSession {
         Ok(self.commit_project_replacement(replacement))
     }
 
-    pub(crate) fn prepare_project_replacement(
+    fn prepare_project_replacement(
         &self,
         path: impl AsRef<Path>,
     ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
@@ -219,7 +219,7 @@ impl EditorSession {
         })
     }
 
-    pub(crate) fn commit_project_replacement(&mut self, replacement: PreparedProjectReplacement) -> LoadedProjectInfo {
+    fn commit_project_replacement(&mut self, replacement: PreparedProjectReplacement) -> LoadedProjectInfo {
         self.previews_project_switched();
         self.workspace
             .replace_project(replacement.candidate_state, replacement.import_service);

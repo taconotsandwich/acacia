@@ -26,7 +26,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Path | Responsibility |
 |---|---|
 | `src/interface.rs` | `EditorAction`, `cmd_editor`: option parsing, target resolution, batch and stream output |
-| `src/interface/lifecycle.rs` | Session start and reuse: `start_session`, `socket_of_open_editor`, `session_for_detached_run`, `spawn_session` (renaming the host's stderr log to `host-<pid>.log`), `wait_until_closed`, `ephemeral_socket` |
+| `src/interface/lifecycle.rs` | Session start and reuse: `start_session`, `socket_of_open_editor`, `session_for_detached_run`, `start_host`, `wait_until_closed`, `ephemeral_socket` |
 | `src/host.rs` | Headless host startup and `serve_headless` |
 | `src/editor.rs` | `InternalEditorAction`, `cmd_internal_editor`, `open_in_process`, `SessionDriver`, the component manifest for a project |
 | `src/scripts.rs` | `build_project_scripts`: the script build of a project path, with no editor session, stopped by a caller-owned flag; `ScriptBuild` |
@@ -49,10 +49,10 @@ Package: `acacia-editor`. Zone: tooling.
 A `headless` command with no `--socket` goes to the editor that has the
 project open (`socket_of_open_editor`). When there is none it starts a
 host in this process on an ephemeral socket, or, with `run --detach`,
-re-runs the current executable as `internal editor-host` in a process
-group of its own. `spawn_session` waits until the project's editor record
-names the host it started and the socket it answers on, then the command
-proceeds through `resolve_target` and `EditorClient`.
+has the launcher crate run this CLI as `internal editor-host`
+(`acacia_editor_host::launcher::host_headless`). `start_host` waits until
+that editor is ready, then the command proceeds through `resolve_target`
+and `EditorClient`.
 
 ## Invariants and decisions
 
@@ -78,8 +78,8 @@ proceeds through `resolve_target` and `EditorClient`.
 - `acacia-editor`, `acacia-editor-host`, `acacia-editor-client`,
   `acacia-editor-protocol`, `acacia-editor-manifest`, `acacia-editor-play`,
   `acacia-editor-shaders`, `acacia-bindgen` (`emit_editor_routes`),
-  `acacia-import`, `acacia-process-supervisor`,
-  `acacia-project`, `clap`, `tokio`; each package editor crate is optional.
+  `acacia-import`, `acacia-project`, `clap`, `tokio`; each package editor
+  crate is optional.
 - Dependents: `acacia-cli` and `acacia-dev-inspect`.
 
 ## Features
@@ -99,8 +99,7 @@ proceeds through `resolve_target` and `EditorClient`.
   parity, route-kind count and `route_schema` snapshot tests over the
   linked core and package routes.
 - `src/tests/interface/lifecycle.rs`: which open editors are used, waited
-  for or refused, and renaming the host's staging stderr log to
-  `host-<pid>.log` while the child holds the descriptor open.
+  for or refused.
 - Steps: `breadth.acacia-editor-cli`, `editor.cli-session`,
   `replay.cli-session-log`. `just check bindgen` runs the route table
   drift check.

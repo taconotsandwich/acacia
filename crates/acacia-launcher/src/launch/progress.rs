@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use acacia_editor_protocol::startup::StartupStep;
 use acacia_editor_protocol::startup::snapshot::{StartupItem, StartupSnapshot, StartupVerdict, StepDuration};
+use acacia_editor_protocol::startup::{StartupFiles, StartupStep};
 
 /// How a start the launcher followed ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -197,6 +197,17 @@ impl OpeningProgress {
         let snapshot = self.snapshot.as_ref()?;
         snapshot.steps.last()?.ended_ms
     }
+}
+
+/// How long each step took the last time the project opened, as its editor
+/// kept it. None when it never opened, or that cannot be read.
+pub(crate) fn read_history(files: &StartupFiles) -> Vec<StepDuration> {
+    files
+        .read_last()
+        .ok()
+        .flatten()
+        .map(|snapshot| snapshot.durations())
+        .unwrap_or_default()
 }
 
 /// How the time a start has taken compares with the last start that opened.

@@ -453,7 +453,7 @@ fn only_force_replaces_a_folder_and_never_one_an_editor_has_open() {
     let editor = EditorLock::acquire(&path, HostMode::Live).unwrap();
     assert!(matches!(
         create_project(&store, &mut config, &forced),
-        Err(LauncherError::ProjectInUse(_))
+        Err(LauncherError::ProjectInUse { .. })
     ));
     assert!(kept.exists());
 

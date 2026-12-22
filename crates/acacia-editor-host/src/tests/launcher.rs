@@ -1,5 +1,6 @@
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
+use acacia_editor_protocol::EditorHostErrorKind;
 use acacia_editor_protocol::routes::api;
 use acacia_launcher::config::ProjectRecord;
 use acacia_project::scaffold::{ScaffoldOptions, create_project};
@@ -182,4 +183,34 @@ fn rust_sources(root: &Path) -> Vec<PathBuf> {
         }
     }
     sources
+}
+
+/// The test program ships with no editor, so a start gets as far as looking for
+/// one beside it.
+#[test]
+fn a_start_goes_to_the_launcher_with_its_project() {
+    let temp = tempfile::tempdir().unwrap();
+    let launcher = launcher_in(&temp.path().join("user"));
+    let start = |project: &Path| {
+        let request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
+            .with_argument("project", project.display().to_string().into())
+            .with_argument("headless", true.into());
+        launcher.start_editor(&request).err().unwrap().kind
+    };
+
+    assert_eq!(
+        start(&project(temp.path(), "forest")),
+        EditorHostErrorKind::ExternalTool
+    );
+    assert_eq!(start(&temp.path().join("missing")), EditorHostErrorKind::Project);
+}
+
+#[test]
+fn a_program_that_ships_without_the_cli_hosts_no_headless_editor() {
+    let temp = tempfile::tempdir().unwrap();
+    let forest = project(temp.path(), "forest");
+
+    let error = host_headless(forest, None, None).unwrap_err();
+
+    assert_eq!(error.kind, EditorHostErrorKind::ExternalTool);
 }

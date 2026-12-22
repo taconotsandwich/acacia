@@ -5,6 +5,8 @@ use acacia_paths::install::{Bundle, INSTALL_IDENTITY_FILE, Tool};
 use acacia_project::scaffold::PackageScaffoldOptions;
 
 use super::*;
+#[cfg(unix)]
+use crate::test_support::fake_tool;
 use crate::test_support::{packages, write_editor_manifest};
 
 fn installed(bundle: Bundle) -> Bundle {
@@ -31,7 +33,7 @@ fn bundled_launchers_resolve_the_editor_their_bundle_ships() {
         write_empty(&bundle.tool(Tool::Editor));
 
         assert_eq!(
-            resolve_editor_executable_for(&bundle.tool(Tool::Launcher)).unwrap(),
+            resolve_tool(&bundle.tool(Tool::Launcher), Tool::Editor).unwrap(),
             bundle.tool(Tool::Editor)
         );
     }
@@ -46,7 +48,7 @@ fn resolve_editor_executable_falls_back_to_sibling_binary() {
     write_empty(&launcher);
     write_empty(&editor);
 
-    assert_eq!(resolve_editor_executable_for(&launcher).unwrap(), editor);
+    assert_eq!(resolve_tool(&launcher, Tool::Editor).unwrap(), editor);
 }
 
 #[test]
@@ -55,7 +57,7 @@ fn a_bundle_without_its_editor_names_where_it_looked() {
     let bundle = installed(Bundle::macos(temp.path().join("acacia.app/Contents")));
     write_empty(&bundle.tool(Tool::Launcher));
 
-    let error = resolve_editor_executable_for(&bundle.tool(Tool::Launcher)).unwrap_err();
+    let error = resolve_tool(&bundle.tool(Tool::Launcher), Tool::Editor).unwrap_err();
 
     let expected = bundle.tool(Tool::Editor).display().to_string();
     assert!(
@@ -206,21 +208,12 @@ fn planned(temp: &Path, editor: PathBuf) -> (LauncherStore, LauncherConfig, Edit
 }
 
 #[cfg(unix)]
-fn fake_editor(dir: &Path, script: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-
-    let path = dir.join(Tool::Editor.file_name());
-    fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-    path
-}
-
-#[cfg(unix)]
 #[test]
 fn a_launch_starts_the_editor_on_a_fresh_snapshot_and_adds_to_its_log() {
     let temp = tempfile::tempdir().unwrap();
-    let editor = fake_editor(
+    let editor = fake_tool(
         temp.path(),
+        Tool::Editor,
         "echo \"reports to $ACACIA_EDITOR_STARTUP_DIR\"\necho \"on $ACACIA_GRAPHICS_BACKEND\" >&2",
     );
     let (store, mut config, plan) = planned(temp.path(), editor);
@@ -272,7 +265,11 @@ fn a_project_an_editor_holds_is_not_started_again() {
     for mode in [HostMode::Live, HostMode::Headless] {
         let _editor = EditorLock::acquire(&plan.project_path, mode).unwrap();
         let launch = start_editor(&store, &mut config, plan.clone()).unwrap();
-        assert!(matches!(launch, Launch::AlreadyOpen), "{mode:?}");
+        let Launch::AlreadyOpen(open) = launch else {
+            panic!("the {mode:?} editor has the project open");
+        };
+        let record = open.record.expect("the open editor is on record");
+        assert_eq!((record.mode, record.pid), (mode, std::process::id()));
     }
     assert_eq!(
         files.read_current().unwrap().map(|snapshot| snapshot.pid),

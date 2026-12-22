@@ -318,6 +318,53 @@ fn commands_reach_a_windowed_editor_from_its_project_and_never_stop_it() {
     assert!(!received.iter().any(|api| api == "agentic.stop"), "{received:?}");
 }
 
+/// The job that starts an editor ends once that editor answers. The editor then
+/// outlives the one it was started from.
+#[test]
+fn an_editor_starts_the_headless_editor_of_another_project() {
+    let temp = tempfile::tempdir().unwrap();
+    let [near, far] = ["near", "far"].map(|name| {
+        let project = temp.path().join(name);
+        fs::create_dir(&project).unwrap();
+        project_fixture(&project);
+        project.canonicalize().unwrap()
+    });
+    let arguments = json!({ "project": far, "headless": true }).to_string();
+    let start = [
+        "editor",
+        "headless",
+        "run",
+        "Acacia.Launcher.Editor.Start",
+        "--args",
+        &arguments,
+    ];
+
+    let job = success(&near, &start);
+    let started = &job["result"]["value"];
+    let _session = Session {
+        project: &far,
+        socket: started["socket"].as_str().unwrap_or_else(|| panic!("{job}")).into(),
+    };
+    assert_eq!(open_editor(&near), None);
+
+    let schema = success(&far, &["editor", "headless", "list", CREATE_NODE, "--schema"]);
+    assert_eq!(schema["tools"][0]["name"], CREATE_NODE);
+    let endpoint = json!({ "session": started["session"], "socket": started["socket"] });
+    assert_eq!(
+        open_editor(&far),
+        Some(json!({ "pid": started["pid"], "mode": started["mode"], "endpoint": endpoint }))
+    );
+    assert_eq!(started["mode"], "headless");
+    assert_eq!(started["project"], json!(far));
+
+    let second = run(&near, &start);
+    assert!(!second.status.success());
+    let answer = String::from_utf8(second.stdout).unwrap();
+    let named = format!("already open in the headless editor with process id {}", started["pid"]);
+    assert!(answer.contains(&named), "{answer}");
+    assert_eq!(open_editor(&far).unwrap()["pid"], started["pid"]);
+}
+
 #[test]
 fn killing_a_session_frees_its_project_whatever_its_record_says() {
     let temp = tempfile::tempdir().unwrap();

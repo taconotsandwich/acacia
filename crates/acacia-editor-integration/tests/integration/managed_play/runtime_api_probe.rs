@@ -18,10 +18,8 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor_play::{PlayInput, PlayModeBackend, PlayViewport};
-use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 
@@ -147,14 +145,8 @@ fn runtime_window_input_and_asset_server_apis() {
     .unwrap();
     std::fs::write(project.join("assets/worlds/main.acacia"), scene()).unwrap();
 
-    let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let opened = host.dispatch(
-        &mut session,
-        EditorHostRequest::new("Acacia.Launcher.Editor.Start")
-            .with_argument("path", project.display().to_string().into()),
-    );
-    assert!(opened.is_success(), "open project: {opened:?}");
+    session.replace_project(&project).expect("open the project");
     let built = session.build_scripts();
     if !built.is_success() {
         let _ = std::fs::remove_dir_all(&project);

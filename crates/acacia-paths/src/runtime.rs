@@ -62,6 +62,12 @@ pub fn editor_control_socket_name(project_root: &Path) -> String {
     )
 }
 
+/// File name of the control socket an editor opens when it was told of none,
+/// named after its process. The editor record of its project says where it is.
+pub fn process_control_socket_name() -> String {
+    format!("acacia-editor-{}.sock", std::process::id())
+}
+
 /// Where the editor serving `project_root` opens its control socket unless
 /// told otherwise, and where a driver looks for it.
 pub fn editor_control_socket(project_root: &Path) -> PathBuf {

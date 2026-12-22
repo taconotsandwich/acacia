@@ -24,14 +24,14 @@ const CLI_ONLY_ROUTES: usize = 13;
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 52;
 const HOST_COMMAND: usize = 73;
-const HOST_COMMAND_VALUE: usize = 80;
-const HOST_JOB: usize = 2;
+const HOST_COMMAND_VALUE: usize = 79;
+const HOST_JOB: usize = 3;
 
 /// Every route per kind, live, C#-served and command-line routes included.
 const TOTAL_QUERY: usize = 70;
 const TOTAL_COMMAND: usize = 80;
-const TOTAL_COMMAND_VALUE: usize = 89;
-const TOTAL_JOB: usize = 15;
+const TOTAL_COMMAND_VALUE: usize = 88;
+const TOTAL_JOB: usize = 16;
 
 /// Every route per scope.
 const PROJECT_ROUTES: usize = 21;

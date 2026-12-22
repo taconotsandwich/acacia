@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use acacia_editor_protocol::editor_lock::OpenEditor;
 use acacia_engine_packages::EditorPackageBuildManifestParseError;
 use acacia_project::manifest::ManifestError;
 use acacia_project::scaffold::ProjectError;
@@ -34,10 +35,10 @@ pub enum LauncherError {
     #[error("project does not exist at {0}")]
     ProjectNotFound(String),
 
-    #[error("project at {0} is open in an editor")]
-    ProjectInUse(String),
+    #[error("project at {path} is already open in {editor}")]
+    ProjectInUse { path: String, editor: OpenEditor },
 
-    #[error("editor executable was not found next to the launcher: {0}")]
+    #[error("editor executable was not found next to this program: {0}")]
     EditorNotFound(String),
 
     #[error("could not tell whether an editor has the project at {path} open: {source}")]
@@ -51,6 +52,26 @@ pub enum LauncherError {
 
     #[error("could not start the editor {path}: {source}")]
     EditorSpawn { path: String, source: std::io::Error },
+
+    #[error("socket {0} already exists; select it explicitly or choose a new path")]
+    SocketExists(String),
+
+    #[error("the editor exited with {status} before it was ready: {output}\nThe full log is {log}")]
+    EditorExited {
+        status: String,
+        /// The last lines it wrote to its log.
+        output: String,
+        log: String,
+    },
+
+    #[error("the editor could not open the project: {0}")]
+    ProjectNotOpened(String),
+
+    #[error("the start of the editor was cancelled")]
+    StartCancelled,
+
+    #[error("the editor was started, but its start cannot be followed: {0}")]
+    StartNotFollowed(String),
 
     #[error("failed to read editor package manifest {path}: {source}")]
     EditorPackageManifestRead { path: String, source: std::io::Error },

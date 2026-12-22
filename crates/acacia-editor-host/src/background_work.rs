@@ -8,9 +8,11 @@ use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorRefreshHint, EditorSession,
 };
 use acacia_editor::state::ConsoleEntry;
+use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind, EditorHostRequest};
 
 use crate::builds::{BuildFollowUp, BuildService, BuildUpdate, PlayerBuild, PlayerBuildOrigin, ScriptBuildStart};
 use crate::editor_events::EditorEvents;
+use crate::editor_starts::EditorStarts;
 use crate::import_watcher::{
     ImportWatcher, ImportedAssetActionTracker, ImportedAssetChanges, ScriptRefresh, build_import_watcher,
 };
@@ -30,6 +32,7 @@ struct BackgroundWorkState {
     builds: BuildService,
     lighting: Option<Box<dyn LightingBakeJobs>>,
     navigation: NavigationBakes,
+    editor_starts: EditorStarts,
     import_watcher: Option<ImportWatcher>,
     script_refresh: ScriptRefresh,
     imported_asset_actions: ImportedAssetActionTracker,
@@ -66,6 +69,7 @@ impl BackgroundWorkCoordinator {
                 builds: BuildService::new(),
                 lighting: crate::lighting_bakes::create(),
                 navigation: NavigationBakes::default(),
+                editor_starts: EditorStarts::default(),
                 import_watcher: build_import_watcher(session),
                 script_refresh: ScriptRefresh::new(session),
                 imported_asset_actions: ImportedAssetActionTracker::new(session.assets()),
@@ -114,6 +118,22 @@ impl BackgroundWorkCoordinator {
     ) -> Option<EditorJobId> {
         let mut owner = self.state.borrow_mut();
         Some(owner.as_mut()?.navigation.request(session, bake))
+    }
+
+    /// Start the editor `request` asks `Editor.Start` for, and follow it in a
+    /// job.
+    pub(crate) fn start_editor(
+        &self,
+        session: &mut EditorSession,
+        request: &EditorHostRequest,
+    ) -> Result<EditorJobId, EditorHostError> {
+        let mut owner = self.state.borrow_mut();
+        let state = owner.as_mut().ok_or_else(|| EditorHostError {
+            kind: EditorHostErrorKind::State,
+            message: "This editor is shutting down.".into(),
+        })?;
+        let start = session.start_editor(request)?;
+        Ok(state.editor_starts.follow(session, start))
     }
 
     #[cfg(test)]
@@ -340,7 +360,7 @@ impl BackgroundWorkCoordinator {
         if state.builds.cancel_job(session, job_id) {
             return vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console];
         }
-        if state.navigation.cancel(session, job_id) {
+        if state.navigation.cancel(session, job_id) || state.editor_starts.cancel(job_id) {
             return vec![EditorRefreshHint::Jobs];
         }
         if state
@@ -395,7 +415,7 @@ impl BackgroundWorkCoordinator {
         if let Some(lighting) = state.lighting.as_mut() {
             extend_hints(&mut update.refresh_hints, &lighting.tick(session, render));
         }
-        if state.navigation.tick(session) {
+        if state.navigation.tick(session) | state.editor_starts.tick(session) {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Jobs]);
         }
         update.builds = state.builds.poll(session);

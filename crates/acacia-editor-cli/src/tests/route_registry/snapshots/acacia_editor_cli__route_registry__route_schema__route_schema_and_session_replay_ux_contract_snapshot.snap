@@ -1095,19 +1095,25 @@ expression: value
       "api": "Acacia.Launcher.Editor.Start",
       "arguments": [
         {
-          "name": "path",
+          "name": "project",
           "required": true,
           "type": "string"
+        },
+        {
+          "name": "headless",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "name": "idleTimeoutSeconds",
+          "required": false,
+          "type": "u64"
         }
       ],
-      "kind": "command+value",
-      "refresh": [
-        "project",
-        "world",
-        "assets"
-      ],
+      "kind": "job",
+      "refresh": [],
       "requirements": [],
-      "result": "object LauncherProjectInfo | null",
+      "result": "object { project: string, pid: u64, mode: string (live | headless), session: string | null, socket: string | null }",
       "scope": "launcher"
     },
     {

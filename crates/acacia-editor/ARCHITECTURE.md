@@ -43,7 +43,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
 | `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |
 | `protocol` | Refresh hints, `normalize_snapshot`, the session replay log (`SessionReplayError`) |
-| `launcher` | `SessionLauncher`, `LauncherHandle`, `RecentProjectEntry` |
+| `launcher` | `SessionLauncher`, `LauncherHandle`, `RecentProjectEntry`, `EditorStart`, `StartedEditor` |
 | `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings (`SettingsValueError`, including provider defaults resolved under authored files) and preferences |
 | `asset_tree`, `project_paths`, `authoring_source`, `file_stamp`, `project_capabilities` | Path math, node asset reading (`NodeAssetReadError`), file change stamps, per-project panel and build target availability (`ManifestError`) |
 | `play`, `test_play_backend` | Re-exports `acacia-editor-play`; a play backend that runs no game (`test-support`) |
@@ -57,10 +57,10 @@ Package: `acacia-editor`. Zone: tooling.
 - `EditorHost`: a stateless dispatcher over a session.
 - `SnapshotHandle`: a versioned shared slot holding the latest
   `EditorPanelSnapshot`.
-- `SessionLauncher`: the launcher's project list as a session calls it, given
-  by the host (`EditorSession::with_launcher`). It answers the Launcher routes
-  but `Editor.Start`, which a session without one refuses, and records each
-  project the session opens.
+- `SessionLauncher`: the launcher as a session calls it, given by the host
+  (`EditorSession::with_launcher`). It answers the Launcher routes, which a
+  session without one refuses, starts editors on other projects for a host that
+  follows them (`EditorStart`) and records each project the session opens.
 
 ## Invariants and decisions
 

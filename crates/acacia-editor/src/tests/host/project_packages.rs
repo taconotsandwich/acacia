@@ -2,93 +2,6 @@ use super::package_test_support::{import_store_tree, package_aware_manifest, rej
 use super::*;
 
 #[test]
-fn an_opened_project_is_on_the_launchers_list_as_the_latest() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    EditorSession::create_project(&project_dir, None).unwrap();
-    let launcher = FileLauncher::new(temp.path().join("recents"));
-    let mut host = EditorFixture::with_parts(EditorSession::new(), launcher);
-    let path = project_dir.display().to_string();
-
-    let start = EditorHostRequest::new("Acacia.Launcher.Editor.Start").with_argument("path", path.clone().into());
-    let opened = host.dispatch(start);
-
-    assert_eq!(opened.error, None);
-    assert_eq!(
-        opened.value,
-        Some(path.clone().into()),
-        "the project as the launcher lists it"
-    );
-    assert_eq!(host.session.snapshot().project_name, "sample-project");
-    let recents: Vec<_> = host
-        .session
-        .recent_projects()
-        .into_iter()
-        .map(|project| project.path)
-        .collect();
-    assert_eq!(recents, [path]);
-}
-
-#[test]
-fn a_start_is_refused_before_the_recents_change_while_play_runs() {
-    use acacia_editor_protocol::routes::api;
-
-    let temp = tempfile::tempdir().unwrap();
-    // An open resolves the project to its canonical directory, which on macOS
-    // is not the symlinked temp path the test hands in.
-    let root = temp.path().canonicalize().unwrap();
-    let current_project = root.join("current-project");
-    let open_candidate = root.join("open-candidate");
-    let recents = root.join("recents");
-    let (mut session, _) = EditorSession::create_project(&current_project, None).unwrap();
-    EditorSession::create_project(&open_candidate, None).unwrap();
-    session.install_play_backend(LogPlayBackend::new(Vec::new())).unwrap();
-    session.enter_play_mode().unwrap();
-    let mut fixture = EditorFixture::with_parts(session, FileLauncher::new(&recents));
-
-    let open_response = fixture.dispatch(
-        EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
-            .with_argument("path", open_candidate.display().to_string().into()),
-    );
-
-    assert_eq!(open_response.error.unwrap().kind, EditorHostErrorKind::State);
-    assert_eq!(fixture.session.project_path(), current_project.to_string_lossy());
-    assert!(fixture.session.recent_projects().is_empty());
-}
-
-fn reject_project_manifest(
-    _project_root: &Path,
-) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
-    Err("candidate manifest rejected".into())
-}
-
-#[test]
-fn a_project_that_cannot_be_prepared_leaves_the_session_and_the_recents() {
-    use acacia_editor_protocol::routes::api;
-
-    let temp = tempfile::tempdir().unwrap();
-    // An open resolves the project to its canonical directory, which on macOS
-    // is not the symlinked temp path the test hands in.
-    let root = temp.path().canonicalize().unwrap();
-    let current_project = root.join("current-project");
-    let open_candidate = root.join("open-candidate");
-    let recents = root.join("recents");
-    let (mut session, _) = EditorSession::create_project(&current_project, None).unwrap();
-    EditorSession::create_project(&open_candidate, None).unwrap();
-    session.set_component_manifest_resolver(reject_project_manifest);
-    let mut fixture = EditorFixture::with_parts(session, FileLauncher::new(&recents));
-
-    let open_response = fixture.dispatch(
-        EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
-            .with_argument("path", open_candidate.display().to_string().into()),
-    );
-
-    assert_eq!(open_response.error.unwrap().kind, EditorHostErrorKind::State);
-    assert_eq!(fixture.session.project_path(), current_project.to_string_lossy());
-    assert!(fixture.session.recent_projects().is_empty());
-}
-
-#[test]
 fn host_reapplies_component_manifest_after_open_project() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -110,11 +23,7 @@ fn host_reapplies_component_manifest_after_open_project() {
     let mut host = EditorFixture::new();
     host.session.set_component_manifest(audio_listener_manifest());
 
-    let opened = host.dispatch(
-        EditorHostRequest::new("Acacia.Launcher.Editor.Start")
-            .with_argument("path", project_dir.display().to_string().into()),
-    );
-    assert!(opened.is_success());
+    host.session.replace_project(&project_dir).unwrap();
 
     // Select the loaded root node and confirm the typed component group.
     let root_id = host.session.snapshot().nodes[0].id.clone();
@@ -440,11 +349,7 @@ fn host_lists_builtin_importer_descriptors() {
     EditorSession::create_project(&project_dir, None).unwrap();
     let mut host = EditorFixture::new();
 
-    let opened = host.dispatch(
-        EditorHostRequest::new("Acacia.Launcher.Editor.Start")
-            .with_argument("path", project_dir.display().to_string().into()),
-    );
-    assert!(opened.is_success());
+    host.session.replace_project(&project_dir).unwrap();
 
     let response = host.dispatch(EditorHostRequest::new(
         "Acacia.Editor.Session.AssetImporterRegistry.GetImporters",

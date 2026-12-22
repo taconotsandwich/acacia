@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use acacia_editor_protocol::routes::LauncherRoute;
 use acacia_editor_protocol::{
@@ -23,12 +24,44 @@ pub struct RecentProjectEntry {
     pub path: String,
 }
 
+/// An editor the launcher started, as the job of its start ends.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StartedEditor {
+    pub message: String,
+    pub result: EditorHostValue,
+}
+
+/// An editor the launcher started that is not known to be ready yet. Dropping
+/// it leaves the editor running.
+pub trait EditorStart: Send {
+    /// Block until the editor is ready. `report` is told how far the start is,
+    /// from 0 to 1, and the step it is on; setting `stop` stops the editor.
+    fn follow(self: Box<Self>, stop: &AtomicBool, report: &dyn Fn(f32, &str))
+    -> Result<StartedEditor, EditorHostError>;
+}
+
+impl<F> EditorStart for F
+where
+    F: FnOnce(&AtomicBool, &dyn Fn(f32, &str)) -> Result<StartedEditor, EditorHostError> + Send,
+{
+    fn follow(
+        self: Box<Self>,
+        stop: &AtomicBool,
+        report: &dyn Fn(f32, &str),
+    ) -> Result<StartedEditor, EditorHostError> {
+        self(stop, report)
+    }
+}
+
 /// The launcher as an editor session calls it. A query is answered beside
 /// the session's own thread, so calls can overlap.
 pub trait SessionLauncher: std::fmt::Debug + Send + Sync {
-    /// Answer `request` for any Launcher route but `Editor.Start`, which the
-    /// editor answers itself.
+    /// Answer `request` for `route`. `Editor.Start` is answered once the
+    /// editor is ready; [`Self::start_editor`] answers before that.
     fn dispatch(&self, route: LauncherRoute, request: &EditorHostRequest) -> EditorHostResponse;
+
+    /// Start the editor `request` asks `Editor.Start` for.
+    fn start_editor(&self, request: &EditorHostRequest) -> Result<Box<dyn EditorStart>, EditorHostError>;
 
     /// The file that changes whenever the recent projects do.
     fn recents_file(&self) -> PathBuf;
@@ -63,14 +96,21 @@ impl LauncherHandle {
     pub(crate) fn dispatch(&self, route: LauncherRoute, request: &EditorHostRequest) -> EditorHostResponse {
         match self.get() {
             Some(launcher) => launcher.dispatch(route, request),
-            None => EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!(
-                    "'{}' needs the launcher's project list, and this editor runs without it.",
-                    request.api
-                ),
-            ),
+            None => {
+                let error = missing_launcher(request);
+                EditorHostResponse::error(error.kind, error.message)
+            }
         }
+    }
+}
+
+fn missing_launcher(request: &EditorHostRequest) -> EditorHostError {
+    EditorHostError {
+        kind: EditorHostErrorKind::State,
+        message: format!(
+            "'{}' needs the launcher's project list, and this editor runs without it.",
+            request.api
+        ),
     }
 }
 
@@ -87,11 +127,18 @@ impl PartialEq for LauncherHandle {
 /// The session's calls on its launcher. They answer in the protocol's types,
 /// which the session's own modules do not use.
 impl EditorSession {
-    /// Answer `request` for a Launcher route other than `Editor.Start`.
+    /// Answer `request` for a Launcher route. `Editor.Start` holds the session
+    /// until the editor is ready; [`Self::start_editor`] does not.
     pub fn dispatch_launcher_route(&mut self, route: LauncherRoute, request: &EditorHostRequest) -> EditorHostResponse {
         let response = self.launcher().dispatch(route, request);
         self.reread_recents();
         response
+    }
+
+    /// Have the launcher start the editor `request` asks `Editor.Start` for.
+    pub fn start_editor(&mut self, request: &EditorHostRequest) -> Result<Box<dyn EditorStart>, EditorHostError> {
+        self.write_recents(|launcher| launcher.start_editor(request))?
+            .ok_or_else(|| missing_launcher(request))
     }
 
     /// Put the project at `path` on the launcher's list as the project opened

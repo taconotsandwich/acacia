@@ -167,8 +167,10 @@ public sealed partial class EditorApiSurfaceTests
         var refreshOptions = new AssetRefreshOptions(AssetRefreshMode.ImportStale);
         var refreshResult = new AssetRefreshResult(AssetCount: 4, StaleCount: 2, ImportedCount: 2);
         host.ReturnValues["Acacia.Editor.Session.Application.Summary"] = session;
+        var editorStart = new EditorJobStart("job-8", "The editor is starting.");
         host.ReturnValues["Acacia.Project.Import"] = importJob;
         host.ReturnValues["Acacia.Editor.Session.Assets.Refresh"] = refreshResult;
+        host.ReturnValues["Acacia.Launcher.Editor.Start"] = editorStart;
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
@@ -177,7 +179,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(importJob, EditorAssets.Import("assets/hero.png", importOptions));
             Assert.Equal(refreshResult, EditorAssets.Refresh(refreshOptions));
             EditorUndo.Undo();
-            EditorLauncher.OpenProject("/project");
+            Assert.Equal(editorStart, EditorLauncher.StartEditor("/project", headless: true));
         }
 
         Assert.Contains(host.Calls, call => call.Api == "Acacia.Editor.Session.Application.Summary");
@@ -195,13 +197,13 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(typeof(AssetRefreshResult), refresh.ExpectedResultType);
 
         Assert.Contains(host.Calls, call => call.Api == "Acacia.Editor.Session.Undo.Undo");
-        Assert.Contains(host.Calls, call => call.Api == "Acacia.Launcher.Editor.Start");
         Assert.Contains(host.Calls, call =>
             call.Api == "Acacia.Editor.Session.Application.Summary" && call.ExpectedResultType == typeof(EditorSession)
         );
-        Assert.Contains(host.Calls, call =>
-            call.Api == "Acacia.Launcher.Editor.Start" && call.ExpectedResultType is null
-        );
+
+        var start = Assert.Single(host.Calls, call => call.Api == "Acacia.Launcher.Editor.Start");
+        Assert.Equal("/project", start.Arguments["project"]);
+        Assert.Equal(true, start.Arguments["headless"]);
     }
 
     [Fact]
@@ -234,13 +236,13 @@ public sealed partial class EditorApiSurfaceTests
         host = new RecordingHost();
         host.Errors["Acacia.Launcher.Editor.Start"] = new EditorHostError(
             EditorHostErrorKind.HostFailure,
-            "Open failed."
+            "Start failed."
         );
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
-            var hostFailure = Assert.Throws<InvalidOperationException>(() => EditorLauncher.OpenProject("/project"));
-            Assert.Contains("Open failed.", hostFailure.Message);
+            var hostFailure = Assert.Throws<InvalidOperationException>(() => EditorLauncher.StartEditor("/project"));
+            Assert.Contains("Start failed.", hostFailure.Message);
         }
     }
 

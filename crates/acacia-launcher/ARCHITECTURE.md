@@ -1,8 +1,8 @@
 # acacia-launcher
 
 The launcher's model: the project list and its settings, project creation,
-removal and reveal, the Launcher route handlers, and starting the installed
-editor on a project and following its start. It has no UI of its own.
+removal and reveal, the Launcher route handlers, and starting an editor,
+windowed or headless, on a project. It has no UI of its own.
 
 Package: none. Zone: tooling.
 
@@ -12,10 +12,9 @@ Package: none. Zone: tooling.
   graphics backend), state (known, recent, and excluded projects, active
   editor sessions, single-instance `launcher.lock`), launch logs and
   cache, through `LauncherStore`.
-- Enforces one desktop launcher instance at a time through `instance`:
-  takes `launcher.lock` and binds the Unix control socket `launcher.sock`
-  so another launcher or editor asks the running launcher to focus and
-  exits without opening a second window.
+- Enforces one desktop launcher at a time (`instance`): it takes
+  `launcher.lock` and binds the Unix socket `launcher.sock`, on which another
+  launcher or an editor asks it to focus instead of opening a second window.
 - Lists projects under the project root and those registered from
   elsewhere, with their engine packages, whether the installed editor
   build supports them, and the checks the inspector shows
@@ -23,11 +22,12 @@ Package: none. Zone: tooling.
 - Creates every project (`create_project`, for the wizard, `acacia new` and
   the `Projects.Create` route) from a template or a package list, and lists
   it. Removes one by moving it to the trash or by dropping its list entry.
-- Answers the `Acacia.Launcher.Projects` and `Acacia.Launcher.Settings` routes
-  over a `LauncherStore`, for any host, and records the projects editors open.
-- Starts the editor that ships beside the launcher, follows its start
-  through the snapshot the editor keeps (`acacia_editor_protocol::startup`)
-  and watches it until it exits.
+- Answers the Launcher routes over a `LauncherStore`, for any host, and
+  records the projects editors open.
+- Starts the editor that ships beside the running program and follows it: a
+  windowed one through the snapshot it keeps (`acacia_editor_protocol::startup`)
+  until it exits, a headless one (`acacia internal editor-host`) until the
+  project's editor record says where it answers.
 - Holds the presentation state the launcher UI binds to
   (`LauncherController`, `ProjectWizard`, the project list, notices and
   the opening panel); draws nothing.
@@ -41,9 +41,9 @@ Package: none. Zone: tooling.
 | `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash` |
 | `instance` | `LauncherInstancePaths`, `LauncherInstance`, `StartLauncherOutcome`, `focus_running` |
 | `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project root, scanning, creation, registration, the recent projects (`RecentProject`), reveal, package and template options; `project::checks` holds `ProjectCheck` |
-| `routes` | `dispatch`: the handler of each Launcher route, its arguments, the values it answers (`project_value` for a project) and the error kind of each `LauncherError` |
+| `routes` | `dispatch`: the handler of each Launcher route, its arguments, the values it answers (`project_value`, `started_editor_value`) and the error kind of each `LauncherError`; `start_editor` for a host that follows the start itself |
 | `sessions` | `delete_project`, `unregister_project`, `editor_running` |
-| `launch` | `launch_plan`, `launch_project`, `Launch`, `EditorLaunch`, the editor package manifest check, `resolve_editor_executable`; `launch::progress` holds `OpeningProgress` and `OpeningOutcome`, `launch::watch` follows a start (`follow_start`) and the editor after it (`wait_exit`) |
+| `launch` | `launch_plan`, `launch_project`, `Launch`, `EditorLaunch`, the editor package manifest check, `resolve_editor_executable`, `current_program`; `launch::progress` holds `OpeningProgress` and `OpeningOutcome`, `launch::watch` follows a start (`follow_start`) and the editor after it (`wait_exit`), `launch::headless` spawns the headless host (`HeadlessOptions`), `launch::start` holds `StartingEditor`, either kind until it is ready, and `StartedEditor` |
 | `src/time.rs` | The time as Unix seconds, ISO 8601 and the stamp in a file's name |
 | `presentation` | `LauncherController`, `EditorNews`, `ProjectRemoval`, `ProjectOpen`; `list` (`ProjectList`, `ProjectSort`, the Running and Recent sections), `notices` (`Notice`), `opening` (`OpeningPanel`); `src/presentation/wizard.rs` holds `ProjectWizard` and its package rows |
 
@@ -91,7 +91,7 @@ weighs each step by how long it took in the project's `last.json`.
 
 ## Invariants and decisions
 
-1. The editor is always told its backend, so a value the launcher
+1. A windowed editor is always told its backend, so a value the launcher
    inherited never decides it.
 2. Only an install ships an editor package manifest; without one every
    project counts as supported. An installed manifest is validated through
@@ -99,11 +99,10 @@ weighs each step by how long it took in the project's `last.json`.
 3. A start has no time limit: it is followed while the editor runs. Only
    a start this launcher spawned can be cancelled, which stops the
    editor; one found by its lock is only watched.
-4. A project is open when a recorded session's process runs or an editor
-   holds the project's lock (`editor_lock` in `acacia-editor-protocol`),
-   which also finds editors no session records. An open project is never
-   started again, deleted or unregistered (`ProjectInUse`). Sessions whose
-   process exited are pruned on `load_config` and `refresh`.
+4. A project is open when a recorded session's process runs or an editor holds
+   the project's lock (`acacia_editor_protocol::editor_lock`), recorded or not.
+   It is never started again, deleted or unregistered (`ProjectInUse`). Sessions
+   whose process exited are pruned on `load_config` and `refresh`.
 5. A snapshot an earlier start left behind is never read as this one's:
    `start_editor` removes `current.json` before it spawns.
 6. Removing from the list never touches disk; it is offered for every
@@ -120,7 +119,9 @@ weighs each step by how long it took in the project's `last.json`.
    project's `acacia.toml` names its folder, except when creating.
 10. Creating never replaces a folder unless asked (`NewProject::force`, which
     only `acacia new --force` sets), and never one an editor has open.
-11. `Acacia.Launcher.Editor.Start` is answered by the editor it opens in.
+11. `Acacia.Launcher.Editor.Start` ends when the editor is ready: `dispatch`
+    blocks until then. A headless start records no session or recent project.
+    An editor outlives the program that started it.
 12. Every recent project is on the list too, so forgetting the recent ones
     (`prune_recent_projects`, `clear_recent_projects`) takes none off it.
 
@@ -132,16 +133,15 @@ weighs each step by how long it took in the project's `last.json`.
   `acacia-process-supervisor`; `objc2-foundation` for the macOS trash, `trash`
   elsewhere.
 - Dependents: `acacia-launcher-app`, `acacia-launcher-ui`, `acacia-cli`
-  (`acacia new`), `acacia-editor-host` (the project list of its session).
+  (`acacia new`), `acacia-editor-host` (the Launcher routes of its session).
 
 ## Testing
 
-- `src/tests/` per module, on temporary roots through `LauncherStore::at`:
-  `store`, `time`, `sessions`, `project` (with `checks`), `routes` (through
-  `dispatch`), `launch` (with `progress` and `watch`, against fake editors,
-  snapshots written through `StartupReport` and project locks the tests hold)
-  and `presentation` (`list`, `notices`, `opening`, `wizard`).
-  `src/tests/support.rs` holds the shared helpers and a fake `Trash`.
+- `src/tests/` per module, on temporary roots through `LauncherStore::at`;
+  `routes` goes through `dispatch`, `launch` runs against fake editors,
+  `StartupReport` snapshots and project locks the tests hold.
+  `src/tests/support.rs` holds the shared helpers, a fake `Trash` and an
+  install whose editor and CLI are this test binary.
 - Step: `breadth.acacia-launcher`.
 
 ## Entry points

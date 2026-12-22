@@ -1,5 +1,6 @@
 use std::path::PathBuf;
-use std::process::ExitStatus;
+
+use acacia_editor_protocol::EditorHostError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum EditorCliError {
@@ -49,8 +50,8 @@ pub enum EditorCliError {
     #[error("failed to encode editor output: {0}")]
     EncodeOutput(#[source] serde_json::Error),
 
-    #[error("editor {action} failed: {message}")]
-    EditorActionFailed { action: String, message: String },
+    #[error("open project failed: {0}")]
+    OpenProject(#[from] acacia_editor::session::ProjectReplacementError),
 
     #[error(transparent)]
     Extensions(#[from] acacia_editor_host::editor_services::ExtensionServiceError),
@@ -79,15 +80,8 @@ pub enum EditorCliError {
     #[error(transparent)]
     EditorLock(#[from] acacia_editor_protocol::editor_lock::EditorLockError),
 
-    #[error("Socket {} already exists; select it explicitly or choose a new path", .path.display())]
-    SocketAlreadyExists { path: PathBuf },
-
-    #[error("Headless host exited {status}: {stderr}\nThe full log is {}", .log.display())]
-    HostExitedDuringStartup {
-        status: ExitStatus,
-        stderr: String,
-        log: PathBuf,
-    },
+    #[error("Headless host did not start: {}", .0.message)]
+    StartHost(EditorHostError),
 
     #[error("{0}")]
     InvalidUsage(&'static str),
