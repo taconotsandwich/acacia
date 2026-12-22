@@ -1181,6 +1181,7 @@
     <Compile Include="Compute/GpuReadbackRequest.cs" />
     <Compile Include="Compute/ComputeBuffer.cs" />
     <Compile Include="Compute/ComputeBufferType.cs" />
+    <Compile Include="Compute/ComputeShader.cs" />
     <Compile Include="Compute/ShaderAsset.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D;'))))">

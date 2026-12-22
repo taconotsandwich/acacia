@@ -164,7 +164,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void ComputeShader_RejectsInvalidManagedInputsBeforeNativeCall()
     {
-        var shader = ShaderAsset.WrapBorrowed(123);
+        var shader = ComputeShader.WrapBorrowed(123);
 
         Assert.Throws<ArgumentException>(() => shader.FindKernel(""));
         Assert.Throws<ArgumentException>(() => shader.FindKernel(" "));
