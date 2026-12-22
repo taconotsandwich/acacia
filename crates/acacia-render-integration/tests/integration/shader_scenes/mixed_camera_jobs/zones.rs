@@ -21,15 +21,9 @@ fn spawn_grey_zone(app: &mut App) {
         .resource::<acacia_zone::ZoneOverrideRegistry>()
         .register::<ColorGradingOverride>()
         .unwrap();
-    let profile = ZoneProfile::new()
-        .with(
-            &binding,
-            ColorGradingOverride {
-                saturation: SettingOverride::set(0.0),
-                ..ColorGradingOverride::default()
-            },
-        )
-        .unwrap();
+    let mut grading = ColorGradingOverride::default();
+    grading.saturation = SettingOverride::set(0.0);
+    let profile = ZoneProfile::new().with(&binding, grading).unwrap();
     let zone = app.world.spawn();
     app.world.add_component(
         zone,

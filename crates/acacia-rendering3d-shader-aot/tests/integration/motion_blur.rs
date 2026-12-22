@@ -171,16 +171,11 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
             .unwrap();
         let zone = view.app.world.spawn();
         let profile = |amount, radius| {
-            ZoneProfile::new()
-                .with(
-                    &binding,
-                    MotionBlurOverride {
-                        enabled: SettingOverride::set(true),
-                        amount: SettingOverride::set(amount),
-                        max_blur_radius: SettingOverride::set(radius),
-                    },
-                )
-                .unwrap()
+            let mut motion_blur = MotionBlurOverride::default();
+            motion_blur.enabled = SettingOverride::set(true);
+            motion_blur.amount = SettingOverride::set(amount);
+            motion_blur.max_blur_radius = SettingOverride::set(radius);
+            ZoneProfile::new().with(&binding, motion_blur).unwrap()
         };
         view.app
             .world

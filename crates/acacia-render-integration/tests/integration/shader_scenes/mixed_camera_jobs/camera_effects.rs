@@ -365,15 +365,10 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
             .unwrap();
         let zone = app.world.spawn();
         let profile = |radius| {
-            ZoneProfile::new()
-                .with(
-                    &binding,
-                    DepthOfFieldOverride {
-                        enabled: SettingOverride::set(true),
-                        max_blur_radius: SettingOverride::set(radius),
-                    },
-                )
-                .unwrap()
+            let mut depth_of_field = DepthOfFieldOverride::default();
+            depth_of_field.enabled = SettingOverride::set(true);
+            depth_of_field.max_blur_radius = SettingOverride::set(radius);
+            ZoneProfile::new().with(&binding, depth_of_field).unwrap()
         };
         app.world
             .add_component(zone, Zone3D::default().with_profile(loaded(profile(0.1))));

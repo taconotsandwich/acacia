@@ -68,6 +68,7 @@ pub(crate) fn in_view<T: ZoneOverride>(world: &World, base: T) -> T {
 /// iterations is a cost, so it stays the renderer's.
 #[derive(Debug, Clone, Copy, PartialEq, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.post.Bloom", resolve_mode = Ordered)]
+#[non_exhaustive]
 pub struct BloomOverride {
     /// Whether the view blooms.
     #[zone_field(blend = Step)]
@@ -125,6 +126,7 @@ impl Default for BloomOverride {
 /// factor reaches 0.5; the rest blend toward the zone's values by it.
 #[derive(Debug, Clone, Copy, PartialEq, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.post.ColorGrading", resolve_mode = Ordered)]
+#[non_exhaustive]
 pub struct ColorGradingOverride {
     /// Whether the view is graded.
     #[zone_field(blend = Step)]
@@ -210,6 +212,7 @@ impl Default for ColorGradingOverride {
 /// switch it off.
 #[derive(Debug, Clone, Copy, PartialEq, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.post.Tonemap", resolve_mode = Ordered)]
+#[non_exhaustive]
 pub struct TonemapOverride {
     /// Contrast around 0.5 before the tone curve; 1 leaves it as it is.
     #[zone_field(blend = Lerp)]
