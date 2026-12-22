@@ -15,6 +15,7 @@ use acacia_ecs::World;
 use acacia_loader::Handle;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_zone::ZoneProfile;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_zone::engine::Zones;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::collections::HashMap;
