@@ -52,7 +52,7 @@ pub(super) fn install_scripting(app: &mut App) {
     acacia_runtime::install_pending_script_attach_pass(app);
 }
 
-pub(super) fn setup_scripting(
+pub(super) fn load_scripting(
     app: &mut App,
     scripts_dir: &Path,
     settings: &[acacia_app::settings::SettingsFile],
@@ -64,7 +64,7 @@ pub(super) fn setup_scripting(
     let receiver = init_log_collector();
     app.world.insert_resource(LogReceiverResource(receiver));
 
-    match acacia_runtime::setup_managed_play(app, scripts_dir, settings) {
+    match acacia_runtime::load_managed_play(app, scripts_dir, settings) {
         Ok(true) => Ok(Some(ScriptingState::default())),
         Ok(false) => Ok(None),
         Err(err) => Err(err.to_string()),
@@ -76,7 +76,7 @@ pub(super) fn setup_scripting(
 // a type only the `-p:AcaciaEditor=true` build compiles in. A stale non-editor
 // build otherwise loads fine and fails much later as a raw TypeLoad inside the
 // managed bootstrap, so diagnose the flavor here. An absent assembly is left to
-// `setup_managed_play`, which distinguishes "no managed code to run" from a
+// `load_managed_play`, which distinguishes "no managed code to run" from a
 // genuinely missing engine assembly.
 fn check_editor_managed_engine(scripts_dir: &Path) -> Result<(), String> {
     let engine_dll = scripts_dir.join("Acacia.Engine.dll");

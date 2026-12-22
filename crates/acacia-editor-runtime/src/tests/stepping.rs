@@ -78,10 +78,10 @@ fn active_session_updates_screen_rejects_late_present_and_commands_without_scrip
 }
 
 #[test]
-fn setup_scripting_returns_none_without_managed_assembly() {
+fn load_scripting_returns_none_without_managed_assembly() {
     let scripts_dir = tempfile::tempdir().unwrap();
     let mut app = RuntimePlayBackend::build_app();
-    let state = RuntimePlayBackend::setup_scripting(&mut app, scripts_dir.path(), &[]).unwrap();
+    let state = RuntimePlayBackend::load_scripting(&mut app, scripts_dir.path(), &[]).unwrap();
     assert!(state.is_none());
 }
 

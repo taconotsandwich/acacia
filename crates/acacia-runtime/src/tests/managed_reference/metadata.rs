@@ -57,9 +57,7 @@ fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
     crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
-    assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("run the single entry managed bootstrap")
-    );
+    crate::managed_scripts::test_support::start_managed_play(&mut app, scripts_dir.path());
 
     {
         let script_types = app
@@ -98,7 +96,7 @@ fn managed_shutdown_releases_world_context_and_allows_another_session() {
         app.world.insert_resource(
             acacia_script_fields::field_map::load_named_field_map(scripts_dir.path()).expect("load fixture metadata"),
         );
-        assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("start managed play"));
+        crate::managed_scripts::test_support::start_managed_play(&mut app, scripts_dir.path());
         assert!(crate::managed_play_is_loaded(&app.world));
         assert!(acacia_script_cs::ffi::world_ptr::with_world(|_| ()).is_none());
         assert_eq!(

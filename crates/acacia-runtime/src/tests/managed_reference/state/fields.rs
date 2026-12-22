@@ -113,10 +113,7 @@ fn managed_authored_fields_match_native_storage_and_reject_invalid_boundaries() 
     PendingScriptFields::register(&mut session.app.world);
     session.app.world.add_component(entity, pending);
 
-    assert!(
-        crate::setup_managed_play(&mut session.app, scripts_dir.path(), &[])
-            .expect("setup managed play with Weaver field map")
-    );
+    crate::managed_scripts::test_support::start_managed_play(&mut session.app, scripts_dir.path());
     assert!(
         session.app.world.get_component::<PendingScriptFields>(entity).is_none(),
         "production setup must consume pending authored fields"

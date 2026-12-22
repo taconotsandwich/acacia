@@ -24,6 +24,18 @@ pub(crate) fn enter_managed_play_test() -> ManagedPlayTestGuard {
     ManagedPlayTestGuard { _serial: serial }
 }
 
+/// Start managed play on `app`, whose world is already loaded: load the scripts
+/// built into `scripts_dir`, then attach the ones the world's nodes carry.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn start_managed_play(app: &mut acacia_app::App, scripts_dir: &std::path::Path) {
+    assert!(
+        super::load_managed_play(app, scripts_dir, &[]).expect("load the managed scripts"),
+        "{} holds no managed scripts",
+        scripts_dir.display()
+    );
+    super::attach_managed_play(app).expect("attach the world's managed scripts");
+}
+
 /// A script dispatch mock that accepts every request with an empty `Ok`
 /// response.
 ///

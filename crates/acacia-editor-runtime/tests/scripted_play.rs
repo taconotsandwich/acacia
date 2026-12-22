@@ -20,6 +20,7 @@
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use acacia_editor::session::EditorSession;
 use acacia_editor_play::{PlayLogLevel, PlayModeBackend};
@@ -72,6 +73,41 @@ fn skip_or_fail(message: String) {
     }
 }
 
+/// Collects the message of every log event of the thread it is the default
+/// subscriber of.
+#[derive(Clone, Default)]
+struct LogLines(Arc<Mutex<Vec<String>>>);
+
+impl tracing::Subscriber for LogLines {
+    fn enabled(&self, _metadata: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
+
+    fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        struct Message<'a>(&'a mut Vec<String>);
+        impl tracing::field::Visit for Message<'_> {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                if field.name() == "message" {
+                    self.0.push(format!("{value:?}"));
+                }
+            }
+        }
+        event.record(&mut Message(&mut self.0.lock().unwrap()));
+    }
+
+    fn enter(&self, _span: &tracing::span::Id) {}
+
+    fn exit(&self, _span: &tracing::span::Id) {}
+}
+
 fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
 }
@@ -104,6 +140,7 @@ public sealed class StepData : AcaciaDataAsset
 
 public sealed partial class ProgressCounter : AcaciaScript, IAwake, IUpdate
 {
+    public AssetRef<StepData> Data;
     private float StepX;
     private float Progress;
     public void Awake()
@@ -155,7 +192,7 @@ order = 0
         skip_or_fail(format!("dotnet build unavailable: {built:?}"));
         return;
     }
-    let imported = session.import_asset("assets/step.acaciadata");
+    let (imported, step_data) = session.import_assets(&["assets/step.acaciadata".to_string()], false);
     assert_eq!(
         imported.status,
         acacia_editor::session::EditorCommandStatus::Succeeded,
@@ -163,9 +200,24 @@ order = 0
     );
 
     // Drive the real play backend on the live authoring world.
-    let world = session.to_node_file().unwrap();
+    let mut world = session.to_node_file().unwrap();
+    world.nodes[0].scripts.insert(
+        "ProgressCounter".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::from([(
+            "Data".to_string(),
+            acacia_binary::Value::String(step_data.unwrap()[0].to_string()),
+        )])),
+    );
     let mut backend = RuntimePlayBackend::new(&[]);
-    let enter = backend.enter(&world, &project).unwrap();
+    let lines = LogLines::default();
+    let enter = tracing::subscriber::with_default(lines.clone(), || backend.enter(&world, &project)).unwrap();
+    // The scripts load before the world, so the load knows the script the node
+    // names and the data asset type the script refers to.
+    let lines = lines.0.lock().unwrap().clone();
+    assert!(!lines.is_empty(), "entering Play logs through the subscriber");
+    for unknown in ["no selected script host owns", "no loader registered"] {
+        assert!(!lines.iter().any(|line| line.contains(unknown)), "{lines:#?}");
+    }
     assert!(
         enter.logs.iter().any(|l| l.message.contains("Loaded C# scripts")),
         "scripts should load: {:?}",

@@ -30,7 +30,7 @@ fn reloaded_script_subscribes_again_from_awake() {
         acacia_node::load::components::load_node_file(&mut app.world, &registry, &single_script_node_file(SCRIPT_NAME))
             .expect("load input subscriber node");
     let entity = load.root_entities[0];
-    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
+    crate::managed_scripts::test_support::start_managed_play(&mut app, scripts_dir.path());
     assert_eq!(script_i32(&app.world, entity, &layout, "AwakeCount"), 1);
 
     tap_jump(&mut app.world);
@@ -243,7 +243,7 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
         acacia_node::load::components::load_node_file(&mut app.world, &registry, &single_script_node_file(SCRIPT_NAME))
             .expect("load scheme subscriber");
     let entity = load.root_entities[0];
-    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play"));
+    crate::managed_scripts::test_support::start_managed_play(&mut app, scripts_dir.path());
 
     app.update();
     assert_eq!(script_i32(&app.world, entity, &layout, "UpdateCount"), 1);
@@ -307,7 +307,7 @@ fn action_events_run_after_the_poll_and_before_update() {
         acacia_node::load::components::load_node_file(&mut app.world, &registry, &single_script_node_file(SCRIPT_NAME))
             .expect("load input timing script");
     let entity = load.root_entities[0];
-    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play"));
+    crate::managed_scripts::test_support::start_managed_play(&mut app, scripts_dir.path());
 
     app.update();
     assert_eq!(script_i32(&app.world, entity, &layout, "UpdateCount"), 1);
@@ -368,7 +368,7 @@ fn fixed_step_runs_before_fixed_update_on_every_step() {
         acacia_node::load::components::load_node_file(&mut app.world, &registry, &single_script_node_file(SCRIPT_NAME))
             .expect("load input fixed-step script");
     let entity = load.root_entities[0];
-    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play"));
+    crate::managed_scripts::test_support::start_managed_play(&mut app, scripts_dir.path());
     let read = |app: &acacia_app::App, field: &str| script_i32(&app.world, entity, &layout, field);
 
     clock.advance(&mut app);

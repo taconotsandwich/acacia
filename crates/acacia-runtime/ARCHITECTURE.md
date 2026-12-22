@@ -83,10 +83,10 @@ Video (Linux, Windows; needs the device) or VideoToolbox (macOS; imports onto th
     the web drains queued writes each frame (4 ms) and on `pagehide`.
 12. Managed play's administrative reset, on every exit and reload path, first removes every managed UI
     listener slot (under `acacia-ui`), then runs the package resets, and only then does C#'s play exit free
-    the GC handles it holds: no slot outlives the handle it owns.
-13. A scene never waits on a data asset: the data store, filled by the data pre-cache at boot, is its one
-    owner, and no loader serves it. The script reference collector in `scene_assets` leaves out every
-    reference whose catalog type is a registered data type (managed or native); others stay.
+    the GC handles it holds: no slot outlives the handle it owns. A host starts managed play in boot order:
+    `load_managed_play`, its world, then `attach_managed_play`.
+13. A scene never waits on a data asset: the data store the boot pre-cache fills is its one owner, and no
+    loader serves it. The collector in `scene_assets` leaves out references to registered data types.
 14. `build_app` and `boot_web_app` print published launch values as the last end-of-frame system and, for what is
     left, the last shutdown hook. A test host never does (`build_test_app`, `build_web_test_app`): standard output
     is the native test protocol, and the test reads the world.
