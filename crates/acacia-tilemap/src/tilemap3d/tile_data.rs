@@ -29,18 +29,11 @@ use super::orientation::CellOrientation;
 const CHUNK_CELLS: u16 = (CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE) as u16;
 
 /// A `TileData3D` payload that is not in the canonical form.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{message}")]
 pub struct TileData3DDecodeError {
     message: String,
 }
-
-impl std::fmt::Display for TileData3DDecodeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl std::error::Error for TileData3DDecodeError {}
 
 fn decode_error(message: impl Into<String>) -> TileData3DDecodeError {
     TileData3DDecodeError {

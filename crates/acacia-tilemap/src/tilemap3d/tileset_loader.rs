@@ -5,7 +5,6 @@
 //! preview image is editor-only and stays out of the runtime graph.
 
 use std::collections::HashSet;
-use std::fmt;
 
 use acacia_core::{Asset, AssetId};
 use acacia_loader::error::AssetError;
@@ -18,113 +17,39 @@ use super::tileset::{
 };
 
 /// Error returned when validating or encoding a [`StoredTileset3D`].
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum Tileset3DError {
-    WrongType {
-        actual: String,
-        expected: &'static str,
-    },
+    #[error("tileset type is '{actual}', expected '{expected}'")]
+    WrongType { actual: String, expected: &'static str },
+    #[error("tile id {0} is used by more than one tile")]
     DuplicateTileId(u32),
-    EmptyParts {
-        tile_id: u32,
-    },
-    MissingMesh {
-        tile_id: u32,
-        part_index: usize,
-    },
-    MissingMaterial {
-        tile_id: u32,
-        part_index: usize,
-    },
+    #[error("tile {tile_id} has no parts")]
+    EmptyParts { tile_id: u32 },
+    #[error("tile {tile_id} part {part_index} has no mesh")]
+    MissingMesh { tile_id: u32, part_index: usize },
+    #[error("tile {tile_id} part {part_index} has no material")]
+    MissingMaterial { tile_id: u32, part_index: usize },
+    #[error("tile {tile_id} part {part_index} rotation {rotation:?} is not a usable quaternion")]
     InvalidRotation {
         tile_id: u32,
         part_index: usize,
         rotation: [f32; 4],
     },
-    NonFiniteTransform {
-        tile_id: u32,
-        part_index: usize,
-    },
-    UnexpectedCollisionGeometry {
-        tile_id: u32,
-    },
-    UnexpectedCollisionMesh {
-        tile_id: u32,
-    },
-    UnexpectedCollisionBox {
-        tile_id: u32,
-    },
-    MissingCollisionMesh {
-        tile_id: u32,
-    },
-    InvalidCollisionBox {
-        tile_id: u32,
-        center: Vec3,
-        size: Vec3,
-    },
+    #[error("tile {tile_id} part {part_index} transform is not finite")]
+    NonFiniteTransform { tile_id: u32, part_index: usize },
+    #[error("tile {tile_id} has no collision but sets `box` or `collision_mesh`")]
+    UnexpectedCollisionGeometry { tile_id: u32 },
+    #[error("tile {tile_id} has box collision but sets `collision_mesh`")]
+    UnexpectedCollisionMesh { tile_id: u32 },
+    #[error("tile {tile_id} has mesh collision but sets `box`")]
+    UnexpectedCollisionBox { tile_id: u32 },
+    #[error("tile {tile_id} collision_mesh names no mesh")]
+    MissingCollisionMesh { tile_id: u32 },
+    #[error("tile {tile_id} box center {center} size {size} must be finite with a positive size")]
+    InvalidCollisionBox { tile_id: u32, center: Vec3, size: Vec3 },
     #[cfg(any(feature = "authoring", feature = "tilemap3d-authoring"))]
-    EncodeToml(toml::ser::Error),
-}
-
-impl fmt::Display for Tileset3DError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::WrongType { actual, expected } => {
-                write!(f, "tileset type is '{actual}', expected '{expected}'")
-            }
-            Self::DuplicateTileId(id) => write!(f, "tile id {id} is used by more than one tile"),
-            Self::EmptyParts { tile_id } => write!(f, "tile {tile_id} has no parts"),
-            Self::MissingMesh { tile_id, part_index } => {
-                write!(f, "tile {tile_id} part {part_index} has no mesh")
-            }
-            Self::MissingMaterial { tile_id, part_index } => {
-                write!(f, "tile {tile_id} part {part_index} has no material")
-            }
-            Self::InvalidRotation {
-                tile_id,
-                part_index,
-                rotation,
-            } => {
-                write!(
-                    f,
-                    "tile {tile_id} part {part_index} rotation {rotation:?} is not a usable quaternion"
-                )
-            }
-            Self::NonFiniteTransform { tile_id, part_index } => {
-                write!(f, "tile {tile_id} part {part_index} transform is not finite")
-            }
-            Self::UnexpectedCollisionGeometry { tile_id } => {
-                write!(f, "tile {tile_id} has no collision but sets `box` or `collision_mesh`")
-            }
-            Self::UnexpectedCollisionMesh { tile_id } => {
-                write!(f, "tile {tile_id} has box collision but sets `collision_mesh`")
-            }
-            Self::UnexpectedCollisionBox { tile_id } => {
-                write!(f, "tile {tile_id} has mesh collision but sets `box`")
-            }
-            Self::MissingCollisionMesh { tile_id } => {
-                write!(f, "tile {tile_id} collision_mesh names no mesh")
-            }
-            Self::InvalidCollisionBox { tile_id, center, size } => {
-                write!(
-                    f,
-                    "tile {tile_id} box center {center} size {size} must be finite with a positive size"
-                )
-            }
-            #[cfg(any(feature = "authoring", feature = "tilemap3d-authoring"))]
-            Self::EncodeToml(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for Tileset3DError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            #[cfg(any(feature = "authoring", feature = "tilemap3d-authoring"))]
-            Self::EncodeToml(error) => Some(error),
-            _ => None,
-        }
-    }
+    #[error("{0}")]
+    EncodeToml(#[source] toml::ser::Error),
 }
 
 /// Loads baked `.acaciadata` tileset records into [`Tileset3D`].

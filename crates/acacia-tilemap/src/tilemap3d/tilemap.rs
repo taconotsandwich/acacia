@@ -10,26 +10,15 @@ use super::cells::{TileCell3D, TileData3D, TilemapBoundsError3D};
 use super::tileset::Tileset3D;
 
 /// A cell size or tile anchor a [`Tilemap3D`] cannot take.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 pub enum Tilemap3DSettingError {
     /// Every cell size component must be finite and above zero.
+    #[error("cell size {0} must be finite and above zero")]
     CellSize(Vec3),
     /// Every tile anchor component must be finite.
+    #[error("tile anchor {0} must be finite")]
     TileAnchor(Vec3),
 }
-
-impl std::fmt::Display for Tilemap3DSettingError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CellSize(size) => {
-                write!(f, "cell size {size} must be finite and above zero")
-            }
-            Self::TileAnchor(anchor) => write!(f, "tile anchor {anchor} must be finite"),
-        }
-    }
-}
-
-impl std::error::Error for Tilemap3DSettingError {}
 
 impl Tilemap3DSettingError {
     /// Refuse a cell size that is not finite or not above zero.
