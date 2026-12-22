@@ -7,6 +7,7 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer_control::control::EffectLoadState;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, RenderLimits, channels::AudioSpeakerLayout, clip::AudioClip};

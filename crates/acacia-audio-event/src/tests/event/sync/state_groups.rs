@@ -7,6 +7,7 @@ use acacia_audio_event_model::schema::AudioStateTransition;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use super::snapshot_blend::{largest_step, sampled_db};
 use super::*;

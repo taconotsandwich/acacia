@@ -1,6 +1,7 @@
 //! The profiler against what a real game reports over a real socket, against
 //! figures set by hand, and against the most a game can run.
 
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{

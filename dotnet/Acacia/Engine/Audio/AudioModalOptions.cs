@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Audio;
 
-public readonly record struct AudioModalOptions
+internal readonly record struct AudioModalOptions
 {
     public AudioModalOptions() { }
 

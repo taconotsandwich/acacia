@@ -5,6 +5,7 @@ use acacia_audio_mixer::event::snapshot::ActiveSnapshot;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::event::snapshot::blend;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const FADE_SECONDS: f32 = 1.0;

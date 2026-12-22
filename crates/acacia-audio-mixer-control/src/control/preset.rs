@@ -18,7 +18,7 @@ pub(super) struct PresetApplication {
 }
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn apply_preset(
+    pub(crate) fn apply_preset(
         &mut self,
         bus: BusId,
         preset: &acacia_audio_voice::voice::preset::AudioPreset,

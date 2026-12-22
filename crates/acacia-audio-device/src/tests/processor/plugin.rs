@@ -4,6 +4,7 @@ use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{processor::plugin::AudioPluginId, processor::registry::AudioProcessor};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::AudioPluginFixture;
 use acacia_benchmark_support::audio_processor_fixture::*;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;

@@ -2,6 +2,7 @@ use crate::*;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};

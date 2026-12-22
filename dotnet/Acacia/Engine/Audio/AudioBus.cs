@@ -12,7 +12,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// Install or clear one of eight gain, effect-parameter or send modulators. Pause freezes phase; mute, solo and
     /// absent sends do not. Gain modulation follows clock automation and precedes snapshots, VCA and ducking.
     /// </summary>
-    public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
+    internal unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
     {
         AudioModulator.ValidateSlot(slot);
         FfiAudioModulator value = modulator?.ToNative() ?? default;
@@ -252,7 +252,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         }
     }
 
-    public unsafe AudioEffect AddEffect(AudioEffectKind type)
+    internal unsafe AudioEffect AddEffect(AudioEffectKind type)
     {
         if (!EnumGuards.IsDefined(type))
             throw new ArgumentOutOfRangeException(nameof(type));
@@ -285,7 +285,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         return new AudioEffect(handle);
     }
 
-    public void SetSend(AudioBus target, float level, bool preFader = false)
+    internal void SetSend(AudioBus target, float level, bool preFader = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         AudioGuards.RequireNonNegative(level, nameof(level));
@@ -295,7 +295,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         );
     }
 
-    public void ApplyPreset(AudioPreset preset)
+    internal void ApplyPreset(AudioPreset preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
         using var scope = new AudioPresetScope(preset);
@@ -330,7 +330,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         return level;
     }
 
-    public void RemoveSend(AudioBus target, bool preFader = false)
+    internal void RemoveSend(AudioBus target, bool preFader = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         AudioInterop.Check(
@@ -339,7 +339,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         );
     }
 
-    public unsafe void SetSidechain(AudioBus key, AudioSidechain settings)
+    internal unsafe void SetSidechain(AudioBus key, AudioSidechain settings)
     {
         ArgumentNullException.ThrowIfNull(key);
         FfiAudioSidechain ffi = settings.ToNative();
@@ -349,7 +349,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         );
     }
 
-    public void ClearSidechain() =>
+    internal void ClearSidechain() =>
         AudioInterop.Check(NativeMethods.acacia_audio_bus_clear_sidechain(Id.Value), "Audio sidechain removal failed");
 
     public bool Equals(AudioBus? other) => other is not null && Id == other.Id;

@@ -1,6 +1,7 @@
 use crate::device::mixer;
 use crate::value;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi as abi;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::loaded_asset;

@@ -125,7 +125,7 @@ impl<H: ControlHost> AudioMixer<H> {
         )
     }
 
-    pub fn add_effect(
+    pub(crate) fn add_effect(
         &mut self,
         bus: BusId,
         config: &acacia_audio_effects::effects::AudioEffectConfig,
@@ -135,14 +135,14 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(self.effect_handle(bus, slot).expect("installed effect"))
     }
 
-    /// Insert an effect of the game's own in the first free slot of the bus.
-    /// `build` receives the block size, the output channel count and the
-    /// sample rate of the live output, the arguments a built-in effect is
-    /// built with, so the effect allocates every buffer there and never on
-    /// the render thread. The effect reports `AudioEffectKind::Custom`; its
-    /// parameter table drives `set_effect_param` and snapshot overrides as
-    /// a built-in table does, and removal and bypass work as for any slot.
-    pub fn add_custom_effect(
+    /// Insert a custom effect in the first free slot of the bus. `build`
+    /// receives the block size, the output channel count and the sample rate
+    /// of the live output, the arguments a built-in effect is built with, so
+    /// the effect allocates every buffer there and never on the render
+    /// thread. The effect reports `AudioEffectKind::Custom`; its parameter
+    /// table drives `set_effect_param` and snapshot overrides as a built-in
+    /// table does, and removal and bypass work as for any slot.
+    pub(crate) fn add_custom_effect(
         &mut self,
         bus: BusId,
         build: impl FnOnce(usize, usize, u32) -> Box<dyn AudioEffectProcessor>,
@@ -150,7 +150,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.build_custom_effect(bus, |frames, channels, rate| Ok(build(frames, channels, rate)))
     }
 
-    pub fn add_native_effect(
+    pub(crate) fn add_native_effect(
         &mut self,
         bus: BusId,
         factory: &acacia_audio_dsp::processor::NativeEffectFactory,

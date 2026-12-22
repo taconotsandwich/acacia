@@ -3,7 +3,7 @@ using Acacia.Engine.Input;
 namespace Acacia.Engine.Audio;
 
 /// <summary>Typed construction settings; connections use the native validator's named pins.</summary>
-public sealed class AudioSourceGraphNode
+internal sealed class AudioSourceGraphNode
 {
     internal IReadOnlyDictionary<string, object> Value { get; }
 

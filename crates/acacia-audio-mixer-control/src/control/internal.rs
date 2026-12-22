@@ -1,14 +1,22 @@
-use super::AudioMixer;
+use super::{AudioMixer, Sidechain};
 use crate::inspection::AudioBusInspection;
 use acacia_audio_clock::ports::ControlHost;
-use acacia_audio_clock::{AudioScheduledTime, AudioSendTap, Fade};
+use acacia_audio_clock::{AudioEffect, AudioScheduledTime, AudioSendTap, Fade};
 use acacia_audio_core::{AudioError, AudioEventId, AudioMemory, BusId};
+use acacia_audio_dsp::processor::NativeEffectFactory;
+use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectProcessor};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::mixer::control::RenderResources;
 use acacia_audio_mixer::mixer::graph::BusGraph;
+use acacia_audio_voice::voice::modulation::{AudioModulation, Modulator};
+use acacia_audio_voice::voice::preset::AudioPreset;
 use std::sync::Arc;
 
+/// Mixer calls for engine crates only: the graph reset, inspection and
+/// snapshot events, and the bus structure edits (effects, presets, sends,
+/// sidechains, modulators and snapshot registration) that the mixer
+/// settings and the authoring tools own and scripts never make.
 pub trait AudioMixerInternal: Sized {
     fn reset_graph(
         config: &AudioMixerSettings,
@@ -54,6 +62,50 @@ pub trait AudioMixerInternal: Sized {
 
     /// Drop bus PCM subscriptions whose reader is gone.
     fn reap_pcm(&mut self);
+
+    /// Install, replace or clear the effect in one slot of a bus.
+    fn set_effect(&mut self, bus: BusId, slot: usize, config: Option<&AudioEffectConfig>) -> Result<(), AudioError>;
+
+    /// Install a built-in effect in the first free slot of a bus.
+    fn add_effect(&mut self, bus: BusId, config: &AudioEffectConfig) -> Result<AudioEffect, AudioError>;
+
+    /// Install a custom effect in the first free slot of a bus. `build`
+    /// receives the block size, the output channel count and the sample rate
+    /// of the live output, so the effect allocates every buffer there and
+    /// never on the render thread. The effect reports
+    /// `AudioEffectKind::Custom`.
+    fn add_custom_effect(
+        &mut self,
+        bus: BusId,
+        build: impl FnOnce(usize, usize, u32) -> Box<dyn AudioEffectProcessor>,
+    ) -> Result<AudioEffect, AudioError>;
+
+    /// Install a registered native effect in the first free slot of a bus.
+    fn add_native_effect(&mut self, bus: BusId, factory: &NativeEffectFactory) -> Result<AudioEffect, AudioError>;
+
+    /// Replace the effect chain, sends and modulators of a bus with a preset.
+    fn apply_preset(&mut self, bus: BusId, preset: &AudioPreset) -> Result<(), AudioError>;
+
+    fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: AudioSendTap) -> Result<(), AudioError>;
+
+    fn remove_send(&mut self, source: BusId, target: BusId, tap: AudioSendTap) -> Result<(), AudioError>;
+
+    fn set_sidechain(&mut self, bus: BusId, key: BusId, settings: Sidechain) -> Result<(), AudioError>;
+
+    fn clear_sidechain(&mut self, bus: BusId) -> Result<(), AudioError>;
+
+    /// Install or clear a sample-rate bus modulator. Supports gain, insert
+    /// parameters and sends. Pause (including a paused ancestor) freezes
+    /// phase; mute, solo and a missing send do not. Replacement restarts
+    /// phase.
+    fn set_modulator(
+        &mut self,
+        bus: BusId,
+        slot: usize,
+        modulator: Option<Modulator>,
+    ) -> Result<Option<AudioModulation>, AudioError>;
+
+    fn register_snapshot(&mut self, snapshot: &AudioSnapshot) -> Result<(), AudioError>;
 }
 
 impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
@@ -116,4 +168,61 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
     fn reap_pcm(&mut self) {
         AudioMixer::<H>::reap_pcm(self)
     }
+
+    fn set_effect(&mut self, bus: BusId, slot: usize, config: Option<&AudioEffectConfig>) -> Result<(), AudioError> {
+        AudioMixer::<H>::set_effect(self, bus, slot, config)
+    }
+
+    fn add_effect(&mut self, bus: BusId, config: &AudioEffectConfig) -> Result<AudioEffect, AudioError> {
+        AudioMixer::<H>::add_effect(self, bus, config)
+    }
+
+    fn add_custom_effect(
+        &mut self,
+        bus: BusId,
+        build: impl FnOnce(usize, usize, u32) -> Box<dyn AudioEffectProcessor>,
+    ) -> Result<AudioEffect, AudioError> {
+        AudioMixer::<H>::add_custom_effect(self, bus, build)
+    }
+
+    fn add_native_effect(&mut self, bus: BusId, factory: &NativeEffectFactory) -> Result<AudioEffect, AudioError> {
+        AudioMixer::<H>::add_native_effect(self, bus, factory)
+    }
+
+    fn apply_preset(&mut self, bus: BusId, preset: &AudioPreset) -> Result<(), AudioError> {
+        AudioMixer::<H>::apply_preset(self, bus, preset)
+    }
+
+    fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: AudioSendTap) -> Result<(), AudioError> {
+        AudioMixer::<H>::set_send(self, source, target, level, tap)
+    }
+
+    fn remove_send(&mut self, source: BusId, target: BusId, tap: AudioSendTap) -> Result<(), AudioError> {
+        AudioMixer::<H>::remove_send(self, source, target, tap)
+    }
+
+    fn set_sidechain(&mut self, bus: BusId, key: BusId, settings: Sidechain) -> Result<(), AudioError> {
+        AudioMixer::<H>::set_sidechain(self, bus, key, settings)
+    }
+
+    fn clear_sidechain(&mut self, bus: BusId) -> Result<(), AudioError> {
+        AudioMixer::<H>::clear_sidechain(self, bus)
+    }
+
+    fn set_modulator(
+        &mut self,
+        bus: BusId,
+        slot: usize,
+        modulator: Option<Modulator>,
+    ) -> Result<Option<AudioModulation>, AudioError> {
+        AudioMixer::<H>::set_modulator(self, bus, slot, modulator)
+    }
+
+    fn register_snapshot(&mut self, snapshot: &AudioSnapshot) -> Result<(), AudioError> {
+        AudioMixer::<H>::register_snapshot(self, snapshot)
+    }
 }
+
+#[cfg(test)]
+#[path = "../tests/control/internal.rs"]
+mod tests;

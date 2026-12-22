@@ -9,6 +9,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioMixerSettings, event::snapshot::AudioSnapshot, state::options::AudioPlayOptions,
 };
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::sync::Arc;
 
 #[path = "snapshots/priority.rs"]

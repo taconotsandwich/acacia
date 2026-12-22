@@ -97,14 +97,16 @@ public class AudioSourceGraphTests
     }
 
     [Theory]
-    [InlineData(AudioModalMaterial.Metal)]
-    [InlineData(AudioModalMaterial.Wood)]
-    [InlineData(AudioModalMaterial.Glass)]
-    [InlineData(AudioModalMaterial.Stone)]
-    public void ModalBuilderRoundTripsEachMaterialThroughRust(AudioModalMaterial material)
+    [InlineData((int)AudioModalMaterial.Metal)]
+    [InlineData((int)AudioModalMaterial.Wood)]
+    [InlineData((int)AudioModalMaterial.Glass)]
+    [InlineData((int)AudioModalMaterial.Stone)]
+    public void ModalBuilderRoundTripsEachMaterialThroughRust(int material)
     {
         var graph = Struck(
-            AudioSourceGraphNode.Modal(new AudioModalOptions { Material = material, FundamentalHz = 220f })
+            AudioSourceGraphNode.Modal(
+                new AudioModalOptions { Material = (AudioModalMaterial)material, FundamentalHz = 220f }
+            )
         );
         var layout = graph.Validate(48_000);
         Assert.Equal(AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);

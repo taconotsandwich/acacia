@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Audio;
 
-public readonly record struct AudioWindOptions
+internal readonly record struct AudioWindOptions
 {
     public AudioWindOptions() { }
 

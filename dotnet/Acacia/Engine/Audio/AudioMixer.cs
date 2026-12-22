@@ -519,7 +519,7 @@ public static unsafe partial class AudioMixer
         return new AudioRecording(handle);
     }
 
-    public static void RegisterSnapshot(AudioSnapshotAsset snapshot)
+    internal static void RegisterSnapshot(AudioSnapshotAsset snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         RuntimeReferenceGuards.RequireAssetId(snapshot.Id, nameof(snapshot));

@@ -1,10 +1,11 @@
 # acacia-audio-mixer-control
 
 The control-thread side of the mix: `AudioMixer<H>`, the ECS resource
-games call to change buses, VCAs, sends, effects, modulators, snapshots
-and analysis taps. It checks each request, sends it to the render thread
-as an `AudioCommand`, and keeps a mirror of the mix to answer queries.
-Games reach it through `acacia-audio`.
+games call to set bus and VCA levels, effect parameters, snapshots and
+analysis taps, and engine crates call to change the bus structure. It
+checks each request, sends it to the render thread as an `AudioCommand`,
+and keeps a mirror of the mix to answer queries. Games reach it through
+`acacia-audio`.
 
 Package: `acacia-audio`. Zone: runtime.
 
@@ -35,7 +36,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `control::snapshots`, `control::compensation` | Snapshot registration, activation and `update_snapshots`; `set_latency_compensation` |
 | `control::spectrum`, `control::constant_q`, `control::onset`, `control::loudness`, `control::envelope` | Analysis taps per bus; spectrum, constant-Q and onset need `analysis` |
 | `control::pcm`, `control::capture` | `subscribe_pcm`, `start_recording`, `reap_pcm`; WAV bus capture (`wav`) |
-| `control::internal` | `AudioMixerInternal`: graph reset, bus inspection, snapshot events, memory and render resources for engine crates |
+| `control::internal` | `AudioMixerInternal`: graph reset, bus inspection, snapshot events, memory and render resources, and the bus structure edits, for engine crates |
 | `preset`, `preset::assets` | `PreparedPreset`, `PlayPresetOptions`; `PendingAssets`, `PendingPresetLoad` (`convolution`) |
 | `inspection` | `AudioBusInspection`, `AudioVcaInspection`, `AudioEffectInspection`, `AudioEffectParameterInspection`, `AudioVoiceInspection` |
 | `fixture`, `test_effect`, `control::custom_effect_workload` | `MixerFixture`, a mixer without a device; a typed test effect; the custom effect workload (tests and `test-support`) |
@@ -59,8 +60,8 @@ Package: `acacia-audio`. Zone: runtime.
 ## Flow
 
 The device builds `MixerParts` and inserts the `AudioMixer` resource.
-Game calls go through `AudioMixer`, which validates, sends an
-`AudioCommand` and mirrors the result. Each frame the device's systems
+Game and engine calls go through `AudioMixer`, which validates, sends
+an `AudioCommand` and mirrors the result. Each frame the device's systems
 call `update_impulse_responses` to resolve impulse-response assets and
 `reap_pcm` to drop subscriptions whose readers are gone; the event
 runtime calls `update_snapshots` and drives snapshot events through
@@ -81,6 +82,11 @@ runtime calls `update_snapshots` and drives snapshot events through
 5. Latency compensation aligns every route to one total delay; zero
    turns it off, and a chain over the budget bypasses compensation and
    reports `BudgetExceeded`.
+6. Scripts never change the bus structure. Effect slots, presets, sends,
+   sidechains, modulators and snapshot registration are `pub(crate)` on
+   `AudioMixer` and reach other engine crates only through
+   `AudioMixerInternal`, which the `acacia-audio` script module does not
+   export; the mixer settings and the authoring tools own that structure.
 
 ## Dependencies
 
@@ -116,7 +122,8 @@ runtime calls `update_snapshots` and drives snapshot events through
   and the assets they wait for, snapshot events, PCM reaping, custom
   effects, effect handles, impulse responses, loudness, the envelope,
   constant-Q and onset taps, onset memory, spectrum and bus captures,
-  under `ThreadCountingAllocator`. They build the mixer over
+  and the structure edits through `AudioMixerInternal`, under
+  `ThreadCountingAllocator`. They build the mixer over
   `MixerFixture` and read the `AudioCommand`s it sends from the
   fixture's queue with `try_recv`: the mixer sends on the caller's
   thread, so a command that never comes fails the test instead of

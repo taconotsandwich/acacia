@@ -2,6 +2,7 @@
 //! mix: a render through the same mixer, and the numbers the runtime's tests pin.
 
 use acacia_audio::{ActiveSnapshot, AudioSnapshot, Fade, blend};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use crate::mixer::console::MixSource;
 use crate::mixer::live_rack::{LiveRack, LiveTarget};

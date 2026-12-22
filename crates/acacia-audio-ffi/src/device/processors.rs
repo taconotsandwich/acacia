@@ -8,6 +8,7 @@ use acacia_audio_device::{AudioMixer, AudioState, processor::AudioProcessorRegis
 use acacia_audio_mixer::{
     processor::registry::AudioProcessor, processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind,
 };
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_plugin_api as sdk;
 use acacia_ffi_abi::{self as abi, In, Out};
 use acacia_scripting_core::{

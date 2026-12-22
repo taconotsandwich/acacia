@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Audio;
 
-public readonly record struct AudioSidechain
+internal readonly record struct AudioSidechain
 {
     public float ThresholdDb { get; init; }
     public float Ratio { get; init; }

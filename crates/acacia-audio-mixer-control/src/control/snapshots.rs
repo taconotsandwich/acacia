@@ -3,7 +3,7 @@ use crate::control::effect_control::EffectControlInternal as _;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn register_snapshot(&mut self, snapshot: &AudioSnapshot) -> Result<(), AudioError> {
+    pub(crate) fn register_snapshot(&mut self, snapshot: &AudioSnapshot) -> Result<(), AudioError> {
         self.validate_snapshot(snapshot)?;
         self.snapshots.register(snapshot)
     }

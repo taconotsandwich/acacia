@@ -2,6 +2,7 @@ use super::*;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_mixer_control::test_effect::TypedEffect;
 
 #[test]
