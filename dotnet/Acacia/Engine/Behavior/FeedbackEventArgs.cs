@@ -12,9 +12,9 @@ public sealed class FeedbackEventArgs : EventArgs
 {
     /// <summary>Initializes a new instance of the <see cref="FeedbackEventArgs"/> class.</summary>
     /// <param name="execution">The identity of the activation the outcome was posted for.</param>
-    /// <param name="kind">The sender's outcome kind.</param>
+    /// <param name="kind">What the outcome reports, as the sender and the handler agree.</param>
     /// <param name="value">The sender's outcome value.</param>
-    public FeedbackEventArgs(ulong execution, uint kind, ulong value)
+    public FeedbackEventArgs(ExecutionId execution, FeedbackKind kind, ulong value)
     {
         Execution = execution;
         Kind = kind;
@@ -22,10 +22,10 @@ public sealed class FeedbackEventArgs : EventArgs
     }
 
     /// <summary>Gets the identity of the activation the outcome was posted for.</summary>
-    public ulong Execution { get; }
+    public ExecutionId Execution { get; }
 
-    /// <summary>Gets the sender's outcome kind.</summary>
-    public uint Kind { get; }
+    /// <summary>Gets what the outcome reports, as the sender and the handler agree.</summary>
+    public FeedbackKind Kind { get; }
 
     /// <summary>Gets the sender's outcome value.</summary>
     public ulong Value { get; }

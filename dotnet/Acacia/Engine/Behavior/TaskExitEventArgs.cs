@@ -17,7 +17,13 @@ public sealed class TaskExitEventArgs : EventArgs
     /// </param>
     /// <param name="cause">Why the activation ended.</param>
     /// <param name="graphRevision">The revision of the graph the task belonged to.</param>
-    public TaskExitEventArgs(string task, ulong execution, LayerStatus status, ExitCause cause, ulong graphRevision)
+    public TaskExitEventArgs(
+        string task,
+        ExecutionId execution,
+        LayerStatus status,
+        ExitCause cause,
+        ulong graphRevision
+    )
     {
         BehaviorGuards.RequireName(task, nameof(task));
         BehaviorGuards.RequireLayerStatus(status, nameof(status));
@@ -33,7 +39,7 @@ public sealed class TaskExitEventArgs : EventArgs
     public string Task { get; }
 
     /// <summary>Gets the identity of the task activation that ended.</summary>
-    public ulong Execution { get; }
+    public ExecutionId Execution { get; }
 
     /// <summary>
     /// Gets the status the task reported, or <see cref="LayerStatus.Running"/> when it was ended first.

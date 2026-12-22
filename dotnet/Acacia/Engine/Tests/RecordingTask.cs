@@ -31,6 +31,6 @@ public sealed class RecordingTask : BehaviorTask<RecordingTaskConfig>
     protected override void Exit(BehaviorTaskContext context, ExitCause cause) =>
         TaskFixtureLog.Add(new("exit", context.Execution, _ticks, context.DeltaTime, cause));
 
-    protected override void Feedback(BehaviorTaskContext context, uint kind, ulong value) =>
+    protected override void Feedback(BehaviorTaskContext context, FeedbackKind kind, ulong value) =>
         TaskFixtureLog.Add(new("feedback", context.Execution, _ticks, context.DeltaTime, Value: value));
 }

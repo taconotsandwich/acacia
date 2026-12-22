@@ -18,7 +18,7 @@ internal sealed partial class ManagedBehaviorOracle
     private RegionRuntime _rootRuntime;
     private string? _activeLeafName;
     private bool _activeLeafJustEntered;
-    private ulong _activeLeafExecution;
+    private ExecutionId _activeLeafExecution;
     private ulong _nextExecution = 1;
     private ulong _graphRevision = 1;
     private ExitCause _teardownCause = ExitCause.Preempted;
@@ -61,7 +61,7 @@ internal sealed partial class ManagedBehaviorOracle
     public bool LeafJustEntered => _activeLeafJustEntered;
 
     /// <summary>Gets the activation the leaf currently being invoked runs for.</summary>
-    public ulong LeafExecution => _activeLeafExecution;
+    public ExecutionId LeafExecution => _activeLeafExecution;
 
     /// <summary>Gets whether the execution can still advance.</summary>
     public ExecutionPhase Phase { get; private set; }
@@ -214,10 +214,10 @@ internal sealed partial class ManagedBehaviorOracle
         string to,
         int priority,
         bool forced,
-        ulong execution
+        ExecutionId execution
     ) => OnStateChanged?.Invoke(this, new StateChangedEventArgs(region, from, to, priority, forced, execution));
 
-    private void RaiseTaskExit(string task, ulong execution, LayerStatus status, ExitCause cause)
+    private void RaiseTaskExit(string task, ExecutionId execution, LayerStatus status, ExitCause cause)
     {
         try
         {
@@ -238,7 +238,7 @@ internal sealed partial class ManagedBehaviorOracle
         }
     }
 
-    private BehaviorTaskContext TaskContext(ulong execution, float deltaTime) =>
+    private BehaviorTaskContext TaskContext(ExecutionId execution, float deltaTime) =>
         new(Owner, execution, deltaTime, Blackboard);
 
     private Dictionary<LeafRequirement, Func<BehaviorTask>> BindTaskTypes(
@@ -266,14 +266,14 @@ internal sealed partial class ManagedBehaviorOracle
 
     private void HoldExitFailure(Exception failure) => (_exitFailures ??= new List<Exception>()).Add(failure);
 
-    private ulong NextExecution()
+    private ExecutionId NextExecution()
     {
-        ulong execution = _nextExecution++;
+        var execution = new ExecutionId(_nextExecution++);
         _liveExecutions.Add(execution);
         return execution;
     }
 
-    private void EndExecution(ulong execution) => _liveExecutions.Remove(execution);
+    private void EndExecution(ExecutionId execution) => _liveExecutions.Remove(execution);
 
     private void TearDown(ExitCause cause)
     {

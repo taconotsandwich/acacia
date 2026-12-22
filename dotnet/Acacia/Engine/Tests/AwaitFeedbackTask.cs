@@ -19,5 +19,5 @@ public sealed class AwaitFeedbackTask : BehaviorTask
     protected override void Exit(BehaviorTaskContext context, ExitCause cause) =>
         TaskFixtureLog.Add(new("exit", context.Execution, _answered ? 1 : 0, context.DeltaTime, cause));
 
-    protected override void Feedback(BehaviorTaskContext context, uint kind, ulong value) => _answered = true;
+    protected override void Feedback(BehaviorTaskContext context, FeedbackKind kind, ulong value) => _answered = true;
 }

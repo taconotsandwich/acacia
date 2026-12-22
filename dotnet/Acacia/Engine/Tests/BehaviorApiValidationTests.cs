@@ -28,6 +28,33 @@ public class BehaviorApiValidationTests
     }
 
     [Fact]
+    public void FeedbackKind_IsItsNumber()
+    {
+        var arrived = new FeedbackKind(3);
+
+        Assert.Equal(3u, arrived.Value);
+        Assert.Equal(new FeedbackKind(3), arrived);
+        Assert.True(arrived == new FeedbackKind(3));
+        Assert.True(arrived != new FeedbackKind(4));
+        Assert.False(arrived.Equals((object)3u));
+        Assert.Equal(new FeedbackKind(3).GetHashCode(), arrived.GetHashCode());
+        Assert.Equal("3", arrived.ToString());
+    }
+
+    [Fact]
+    public void ExecutionId_IsTheIdentityTheRuntimeIssued()
+    {
+        var first = new ExecutionId(5);
+
+        Assert.Equal(new ExecutionId(5), first);
+        Assert.True(first == new ExecutionId(5));
+        Assert.True(first != default);
+        Assert.False(first.Equals((object)5ul));
+        Assert.Equal(new ExecutionId(5).GetHashCode(), first.GetHashCode());
+        Assert.Equal("5", first.ToString());
+    }
+
+    [Fact]
     public void Blackboard_ReadsAnEntryByItsKeysNameAndType()
     {
         var blackboard = new Blackboard();

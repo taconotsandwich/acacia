@@ -163,7 +163,7 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// Gets the identity of the activation the leaf currently being invoked runs for. Only meaningful
     /// when queried from within one of this brain's leaves.
     /// </summary>
-    protected ulong LeafExecution => _runner?.LeafExecution ?? 0;
+    protected ExecutionId LeafExecution => _runner?.LeafExecution ?? default;
 
     /// <summary>
     /// Gets the time, in seconds, the evaluation running the current leaf covers, including steps a lower
@@ -220,9 +220,9 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// of a later evaluation. Posting never runs the graph.
     /// </summary>
     /// <param name="execution">The activation, as <see cref="LeafExecution"/> reported it.</param>
-    /// <param name="kind">The sender's outcome kind.</param>
+    /// <param name="kind">What the outcome reports, as the sender and the handler agree.</param>
     /// <param name="value">The sender's outcome value.</param>
-    public FeedbackResult PostFeedback(ulong execution, uint kind, ulong value) =>
+    public FeedbackResult PostFeedback(ExecutionId execution, FeedbackKind kind, ulong value) =>
         _runner?.PostFeedback(execution, kind, value) ?? FeedbackResult.StaleExecution;
 
     /// <summary>Starts a new execution when this brain's own disable stopped the previous one.</summary>

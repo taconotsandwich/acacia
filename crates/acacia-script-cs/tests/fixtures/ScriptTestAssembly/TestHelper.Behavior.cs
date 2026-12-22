@@ -146,7 +146,7 @@ public static partial class TestHelper
             return -1;
         try
         {
-            return (int)brain.PostFeedback(execution, kind, value);
+            return (int)brain.PostFeedback(new ExecutionId(execution), new FeedbackKind(kind), value);
         }
         catch
         {

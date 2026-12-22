@@ -23,7 +23,7 @@ internal sealed partial class BehaviorRunner : IDisposable
     private LeafTable _leafTable;
     private LayerStatus _status = LayerStatus.Running;
     private bool _leafJustEntered;
-    private ulong _leafExecution;
+    private ExecutionId _leafExecution;
     private float _leafDeltaTime;
     private bool _driving;
     private bool _disposed;
@@ -90,9 +90,9 @@ internal sealed partial class BehaviorRunner : IDisposable
 
     /// <summary>
     /// Gets the identity of the activation the leaf currently being invoked runs for: the task's own,
-    /// or the FSM state's for its actions and conditions. Zero when there is none.
+    /// or the FSM state's for its actions and conditions. The default when there is none.
     /// </summary>
-    public ulong LeafExecution => _leafExecution;
+    public ExecutionId LeafExecution => _leafExecution;
 
     /// <summary>
     /// Gets the time the evaluation running the current leaf covers, including steps a lower tick rate
@@ -181,10 +181,10 @@ internal sealed partial class BehaviorRunner : IDisposable
     /// <param name="execution">The activation, as <see cref="LeafExecution"/> reported it.</param>
     /// <param name="kind">The sender's outcome kind.</param>
     /// <param name="value">The sender's outcome value.</param>
-    public FeedbackResult PostFeedback(ulong execution, uint kind, ulong value)
+    public FeedbackResult PostFeedback(ExecutionId execution, FeedbackKind kind, ulong value)
     {
         RequireNotDisposed();
-        StatusCode status = PostFeedbackNative(execution, kind, value, out byte result);
+        StatusCode status = PostFeedbackNative(execution.Value, kind.Value, value, out byte result);
         if (status == StatusCode.InvalidHandle || status == StatusCode.EntityDead)
         {
             return FeedbackResult.StaleExecution;

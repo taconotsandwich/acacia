@@ -8,7 +8,7 @@ namespace Acacia.Engine.Behavior;
 /// </summary>
 internal sealed class BehaviorTaskActivations
 {
-    private readonly List<(ulong Execution, BehaviorTask Task)> _active = new();
+    private readonly List<(ExecutionId Execution, BehaviorTask Task)> _active = new();
 
     internal LayerStatus Tick(Func<BehaviorTask> factory, BehaviorTaskContext context)
     {
@@ -36,7 +36,7 @@ internal sealed class BehaviorTaskActivations
         }
     }
 
-    internal void Feedback(BehaviorTaskContext context, uint kind, ulong value)
+    internal void Feedback(BehaviorTaskContext context, FeedbackKind kind, ulong value)
     {
         int index = IndexOf(context.Execution);
         if (index >= 0)
@@ -46,11 +46,15 @@ internal sealed class BehaviorTaskActivations
     }
 
     /// <summary>Ends what no native exit will report, latest activation first.</summary>
-    internal void ExitAll(ExitCause cause, Func<ulong, BehaviorTaskContext> context, Action<Exception> holdFailure)
+    internal void ExitAll(
+        ExitCause cause,
+        Func<ExecutionId, BehaviorTaskContext> context,
+        Action<Exception> holdFailure
+    )
     {
         while (_active.Count > 0)
         {
-            (ulong execution, BehaviorTask task) = _active[^1];
+            (ExecutionId execution, BehaviorTask task) = _active[^1];
             _active.RemoveAt(_active.Count - 1);
             try
             {
@@ -63,7 +67,7 @@ internal sealed class BehaviorTaskActivations
         }
     }
 
-    private int IndexOf(ulong execution)
+    private int IndexOf(ExecutionId execution)
     {
         for (int index = 0; index < _active.Count; index++)
         {

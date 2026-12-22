@@ -41,7 +41,7 @@ internal sealed partial class ManagedBehaviorOracle
 
     private sealed class TaskRuntime : BtNodeRuntime
     {
-        private ulong _execution;
+        private ExecutionId _execution;
 
         public TaskRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
             : base(runner, node, path) { }
