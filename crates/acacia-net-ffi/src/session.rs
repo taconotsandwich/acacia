@@ -10,6 +10,9 @@ use super::{
     net_status,
 };
 
+/// What `acacia_net_bound_endpoints` returns when the call fails.
+const BOUND_ENDPOINTS_ERROR: i32 = i32::MIN;
+
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_authenticated_abi() -> u32 {
@@ -177,6 +180,40 @@ pub unsafe extern "C" fn acacia_net_connections(buf: *mut u64, buf_capacity: i32
                 slot.write(conn.0);
             }
             status_ok()
+        },
+    )
+}
+
+/// Copy the text form of every endpoint the session listens on, in listener
+/// order and separated by newlines, which no listener path can hold.
+///
+/// Returns the text's UTF-8 byte length, 0 when no server or host runs. If
+/// `out_buf` is null or shorter than that, no bytes are written. Returns
+/// `i32::MIN` with the last error set when the call itself fails.
+///
+/// # Safety
+///
+/// `out_buf` is null or points to `buf_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_net_bound_endpoints(out_buf: *mut u8, buf_len: i32) -> i32 {
+    // `guard` answers a panic with -1, which a caller reads as "no text".
+    acacia_ffi_abi::guard_or(
+        || BOUND_ENDPOINTS_ERROR,
+        || {
+            // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null
+            // to query the length.
+            let out = match unsafe { abi::query_out_slice(out_buf, buf_len) } {
+                Ok(out) => out,
+                Err(err) => {
+                    bad_arg("out_buf", err);
+                    return BOUND_ENDPOINTS_ERROR;
+                }
+            };
+            with_net(|net| Ok(net.bound_endpoints())).map_or(BOUND_ENDPOINTS_ERROR, |endpoints| {
+                let texts: Vec<_> = endpoints.iter().map(ToString::to_string).collect();
+                abi::copy_exact(out, texts.join("\n").as_bytes()).required as i32
+            })
         },
     )
 }

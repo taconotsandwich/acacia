@@ -1500,6 +1500,7 @@
     <Compile Include="Networking/DecodeDelegate.cs" />
     <Compile Include="Networking/EncodeDelegate.cs" />
     <Compile Include="Networking/NetException.cs" />
+    <Compile Include="Networking/NetworkLaunch.cs" />
     <Compile Include="Networking/NetPump.cs" />
     <Compile Include="Networking/NetStatus.cs" />
     <Compile Include="Networking/NetTypeRegistry.cs" />

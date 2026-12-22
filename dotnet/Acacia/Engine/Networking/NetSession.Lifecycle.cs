@@ -71,6 +71,8 @@ public sealed partial class NetSession
             ResetAfterStartFailure();
             throw;
         }
+        if (options.DevelopmentCertificate is { } certificate)
+            NetworkLaunch.PublishPin(certificate);
 #endif
     }
 
@@ -140,6 +142,8 @@ public sealed partial class NetSession
             ResetAfterStartFailure();
             throw;
         }
+        if (options.DevelopmentCertificate is { } certificate)
+            NetworkLaunch.PublishPin(certificate);
 #endif
     }
 

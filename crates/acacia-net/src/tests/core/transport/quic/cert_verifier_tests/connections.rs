@@ -328,6 +328,29 @@ fn exact_pin_still_enforces_server_name() {
 }
 
 #[test]
+fn a_development_certificate_is_valid_for_the_names_it_was_generated_for() {
+    for (generated_for, name, valid) in [
+        ("localhost", "localhost", true),
+        ("localhost", "127.0.0.1", true),
+        ("localhost", "::1", true),
+        ("localhost", "game.example", false),
+        ("game.example", "game.example", true),
+        ("game.example", "localhost", false),
+        ("game.example", "127.0.0.1", false),
+        ("game.example", "::1", false),
+        ("127.0.0.1", "127.0.0.1", true),
+        ("127.0.0.1", "localhost", false),
+    ] {
+        let development = QuicLocalDevelopmentIdentity::generate(generated_for).expect("development identity");
+        let trust = QuicClientTrust::pinned_certificate(name, development.certificate_der().to_vec())
+            .expect("pinned certificate");
+        let server = local_server(&development.server_identity());
+        let client = local_client(&trust);
+        assert_eq!(run_handshake(server, client), valid, "{generated_for} as {name}");
+    }
+}
+
+#[test]
 fn custom_root_completes_real_handshake() {
     let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let trust =

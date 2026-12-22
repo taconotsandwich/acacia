@@ -62,6 +62,12 @@ pub(super) fn call_connections(connections: &mut [u64], count: &mut i32) -> u32 
     unsafe { ffi::acacia_net_connections(connections.as_mut_ptr(), ffi_len(connections.len()), Out::from(count)) }
 }
 
+pub(super) fn call_bound_endpoints(text: &mut [u8]) -> i32 {
+    // SAFETY: `text` is writable for exactly the checked length and outlives this
+    // synchronous call.
+    unsafe { ffi::acacia_net_bound_endpoints(output_ptr(text), ffi_len(text.len())) }
+}
+
 pub(super) fn call_send_bytes(connection: u64, type_id: u64, channel: u8, payload: &[u8]) -> u32 {
     // SAFETY: `payload` is readable for exactly the checked length and outlives the
     // synchronous send call.

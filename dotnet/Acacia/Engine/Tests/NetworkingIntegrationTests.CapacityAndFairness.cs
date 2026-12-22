@@ -18,6 +18,8 @@
 //   dotnet/Acacia/Engine/Networking/NetSession.cs        -- the session backing
 //   dotnet/Acacia/Engine/Networking/AcaciaNetPostcard.cs -- the postcard codec
 
+using System.Net;
+using System.Net.Sockets;
 using Acacia.Engine.Networking;
 using Xunit;
 
@@ -155,9 +157,15 @@ public sealed partial class NetworkingIntegrationTests
     [Fact]
     public void StateMachine_StartFailureLeavesManagedRolesStopped()
     {
+        if (!NativeAvailable)
+            return;
+
+        using var occupied = new TcpListener(IPAddress.Loopback, 0);
+        occupied.Start();
+        ushort port = (ushort)((IPEndPoint)occupied.LocalEndpoint).Port;
         using NetSession session = NetSession.CreateStandalone();
 
-        Assert.Throws<ArgumentException>(() => session.StartHost(WebSocketServer(0)));
+        Assert.Throws<NetException>(() => session.StartHost(WebSocketServer(port)));
 
         Assert.False(session.IsServer);
         Assert.False(session.IsClient);

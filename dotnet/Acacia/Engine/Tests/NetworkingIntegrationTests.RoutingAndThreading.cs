@@ -344,6 +344,16 @@ public sealed partial class NetworkingIntegrationTests
         Assert.Throws<PlatformNotSupportedException>(() => NetSession.CreateStandalone());
         Assert.Throws<PlatformNotSupportedException>(() => NetSession.CreateStandalone(options));
         Assert.Throws<PlatformNotSupportedException>(() => QuicLocalDevelopmentIdentity.Generate());
+        Assert.Throws<PlatformNotSupportedException>(() => NetworkServerOptions.FromLaunch(NewAuthenticator()));
+    }
+
+    [Fact]
+    public void Browser_SessionIsBoundToNothing()
+    {
+        using NetSession session = NetSession.CreateDefault();
+
+        Assert.Empty(session.BoundEndpoints);
+        Assert.Empty(Network.BoundEndpoints);
     }
 #endif
 
