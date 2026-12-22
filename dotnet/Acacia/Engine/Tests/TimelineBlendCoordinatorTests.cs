@@ -227,7 +227,7 @@ public class TimelineBlendCoordinatorTests
         playerB.Play();
         playerA.Tick(1f); // posts (0,0,0) with weight 0.7
         playerB.Tick(1f); // posts (10,10,10) with weight 0.3
-        playerA.LateUpdate(); // flushes; subsequent flushes are no-ops
+        ((ILateUpdate)playerA).LateUpdate(); // flushes; subsequent flushes are no-ops
 
         // Expected: ((0,0,0)*0.7 + (10,10,10)*0.3) / 1.0 = (3,3,3), applied once through the
         // binder of playerA, which posted first; playerB's own binder receives nothing.
@@ -260,7 +260,7 @@ public class TimelineBlendCoordinatorTests
         playerB.Play();
         playerA.Tick(1f);
         playerB.Tick(1f);
-        playerA.LateUpdate();
+        ((ILateUpdate)playerA).LateUpdate();
 
         // Zero-weight player contributes nothing; final value is purely playerA's.
         Assert.Equal(5f, ((RecordingVec3Binder)playerA.Binders[0]!).LastApplied.X, Tol);

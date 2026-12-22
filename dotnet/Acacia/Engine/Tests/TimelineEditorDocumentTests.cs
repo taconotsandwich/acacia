@@ -179,7 +179,7 @@ public sealed class TimelineEditorDocumentTests : IDisposable
         player.SetTimeline(timeline, new TimelineBindingSet().BindEntity(new TimelineBindingId("Lamp"), _lampEntity));
         player.Play();
         player.Tick(1f);
-        player.LateUpdate();
+        ((ILateUpdate)player).LateUpdate();
 
         Assert.Equal(3f, lamp.Intensity);
         Assert.True(lamp.Lit);

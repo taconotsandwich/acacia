@@ -213,7 +213,7 @@ public class TimelineFailureModeTests
         p2.Play();
         p1.Tick(1f);
         p2.Tick(1f);
-        p1.LateUpdate();
+        ((ILateUpdate)p1).LateUpdate();
 
         // Total weight 0 -> nothing applied -> no Apply call -> no divide-by-zero.
         Assert.Empty(((CapturingFloatBinder)p1.Binders[0]!).Applies);

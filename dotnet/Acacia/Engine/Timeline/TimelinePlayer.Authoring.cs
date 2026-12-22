@@ -36,7 +36,7 @@ public partial class TimelinePlayer
 #pragma warning restore CS0649
 
     /// <summary>
-    /// Authored timeline asset that <see cref="Start"/> loads and binds, unless code already
+    /// Authored timeline asset that <see cref="IStart.Start"/> loads and binds, unless code already
     /// assigned a timeline with <see cref="SetTimeline(TimelineAsset, TimelineBindingSet)"/>.
     /// </summary>
     public AssetRef<TimelineAsset> TimelineAssetRef
@@ -45,7 +45,9 @@ public partial class TimelinePlayer
         set => _timelineAsset = value;
     }
 
-    /// <summary>If true, <see cref="Start"/> calls <see cref="Play"/> when no error diagnostic is found.</summary>
+    /// <summary>
+    /// If true, <see cref="IStart.Start"/> calls <see cref="Play"/> when no error diagnostic is found.
+    /// </summary>
     public bool PlayOnStart
     {
         get => _playOnStart;
@@ -67,7 +69,7 @@ public partial class TimelinePlayer
     /// Implements <see cref="IStart"/>. Loads <see cref="TimelineAssetRef"/> with the authored binding
     /// assignments, then honors <see cref="PlayOnStart"/>. Errors are logged and block playback.
     /// </summary>
-    public void Start() => StartWithAssignments(_nodeBindings, _timeControlBindings, _assetBindings, _timelineBindings);
+    void IStart.Start() => StartWithAssignments(_nodeBindings, _timeControlBindings, _assetBindings, _timelineBindings);
 
     internal void StartWithAssignments(
         IReadOnlyDictionary<string, Node?>? nodes,

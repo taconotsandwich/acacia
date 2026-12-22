@@ -250,7 +250,7 @@ public class TimelineDiscreteBlendTests
     {
         foreach (var player in players)
             player.Tick(delta);
-        players[0].LateUpdate();
+        ((ILateUpdate)players[0]).LateUpdate();
     }
 
     private static RecordingBinder<T> Recorder<T>(TimelinePlayer player) => (RecordingBinder<T>)player.Binders[0]!;

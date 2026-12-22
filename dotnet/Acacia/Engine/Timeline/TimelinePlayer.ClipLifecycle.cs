@@ -36,7 +36,7 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
     /// drives, keeping the playback state, so a playing player that is enabled again re-enters the
     /// clips at its head on its next update.
     /// </summary>
-    public void OnDisable()
+    void IOnDisable.OnDisable()
     {
         var failures = new CallbackFailures();
         ExitAllClips(ref failures);
@@ -49,7 +49,7 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
     /// Implements <see cref="IOnDestroy"/>. Exits every entered clip and releases every property it
     /// drives, then releases the assets the binders hold.
     /// </summary>
-    public void OnDestroy()
+    void IOnDestroy.OnDestroy()
     {
         _destroyed = true;
         var failures = new CallbackFailures();

@@ -167,6 +167,6 @@ public sealed class TimelineBlendOwnershipTests : IDisposable
     {
         foreach (var player in players)
             player.Tick(0.5f);
-        players[0].LateUpdate();
+        ((ILateUpdate)players[0]).LateUpdate();
     }
 }

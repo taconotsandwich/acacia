@@ -185,7 +185,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         set => _wrapMode = value;
     }
 
-    /// <summary>Global speed multiplier applied to every <see cref="Update"/>'s delta time.</summary>
+    /// <summary>Global speed multiplier applied to every <see cref="IUpdate.Update"/>'s delta time.</summary>
     public float Speed
     {
         get => _speed;
@@ -240,7 +240,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     // -----------------------------------------------------------------
 
     /// <summary>Implements <see cref="IUpdate"/>. Delegates to <see cref="TickLoggingFailures"/>.</summary>
-    public void Update()
+    void IUpdate.Update()
     {
         if (State == PlaybackState.Playing && Entity.Bits != 0 && !IsAlive)
         {
@@ -277,7 +277,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// blends from every player that updated this frame are applied exactly once. The first
     /// flush in a frame clears the queue; subsequent calls from other players are no-ops.
     /// </summary>
-    public void LateUpdate() => TimelineBlendCoordinator.Flush();
+    void ILateUpdate.LateUpdate() => TimelineBlendCoordinator.Flush();
 
     /// <summary>
     /// Advance playback by <paramref name="deltaTime"/> seconds. Exposed as an internal seam so

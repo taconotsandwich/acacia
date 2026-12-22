@@ -164,7 +164,7 @@ public class TimelineContinuousBlendTests
         playerB.Play();
         playerA.Tick(1f);
         playerB.Tick(1f);
-        playerA.LateUpdate(); // flushes; later flushes in the frame are no-ops
+        ((ILateUpdate)playerA).LateUpdate(); // flushes; later flushes in the frame are no-ops
 
         return ((RecordingBinder<T>)playerA.Binders[0]!, (RecordingBinder<T>)playerB.Binders[0]!);
     }

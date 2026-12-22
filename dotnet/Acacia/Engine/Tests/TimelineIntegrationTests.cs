@@ -101,7 +101,7 @@ public class TimelineIntegrationTests
         for (int i = 0; i < 5; i++)
         {
             player.Tick(1f);
-            player.LateUpdate();
+            ((ILateUpdate)player).LateUpdate();
         }
 
         // Position applies at t = 1, 2, 3, 4. The clip range is [0, 5) so at t=5 the clip is no
@@ -139,13 +139,13 @@ public class TimelineIntegrationTests
 
         player.Play();
         player.Tick(1.5f);
-        player.LateUpdate();
+        ((ILateUpdate)player).LateUpdate();
         float pausedTime = player.CurrentTime;
         var pausedValue = binder.Calls.Last(c => c.Kind == "Apply").Value;
 
         player.Pause();
         player.Tick(1f); // engine advances 1s -- player must not budge
-        player.LateUpdate();
+        ((ILateUpdate)player).LateUpdate();
 
         Assert.Equal(pausedTime, player.CurrentTime, Tol);
         // No new Apply call was made while paused: the last applied value is still the
@@ -175,7 +175,7 @@ public class TimelineIntegrationTests
         player.Play();
         player.Seek(2f); // midpoint of the clip
         player.Tick(0.01f); // smallest nudge forward so the player actually samples
-        player.LateUpdate();
+        ((ILateUpdate)player).LateUpdate();
 
         var sampled = binder.Calls.Last(c => c.Kind == "Apply").Value;
         // Sampled at t ≈ 2.01: linear curve in [0, 4] maps to ~4.02.
