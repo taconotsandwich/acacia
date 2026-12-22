@@ -24,7 +24,7 @@ mod shared_build;
 
 pub use engine_source::{EngineSource, EngineSourceError};
 pub use host_artifact::prepare_host_importer_artifacts;
-pub use runtime_build::{build_runtime_plugins, build_server_play_image};
+pub use runtime_build::{build_plugin_library, build_runtime_plugins, build_server_play_image};
 pub use shared_build::{SharedBuildDir, directory as shared_build_directory};
 
 #[cfg(test)]

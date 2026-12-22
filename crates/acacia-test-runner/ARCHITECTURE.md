@@ -58,9 +58,9 @@ Package: none. Zone: tooling.
    cases, and an empty selection or an unknown requested id fails setup.
 3. Each case gets its own worker, spawned for the image's target. Discovery
    and `TestHost::App` use the game test image; `TestHost::Editor` and
-   `TestHost::Player` each build their image once per run, only when a
-   matching case is selected. Rust cases on Web fail with
-   `FailureKind::Capability`.
+   `TestHost::Player` each build theirs once per run, only for a selected
+   case. The App and Editor builds also build the plugin libraries the
+   image loads. Rust cases on Web fail with `FailureKind::Capability`.
 4. The case uploads baselines, sends `TestSessionRequest::Start` (an Editor
    case on a native worker names the import worker installed beside the
    running tool, as `acacia build` finds it; a missing one fails only those

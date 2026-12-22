@@ -3,6 +3,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::time::Instant;
 
 use acacia_asset::RuntimeRole;
 
@@ -43,51 +44,11 @@ pub fn build_runtime_plugins(
         if plugin.links_script_api {
             continue;
         }
-        if should_cancel() {
-            return Err(NativePluginError::BuildCancelled {
-                plugin: plugin.declared.key.clone(),
-            });
-        }
-        let plugin_cache_dir = acacia_paths::project_cache_dir(&project_dir)
-            .join("native-plugins")
-            .join(&plugin.declared.key);
-        std::fs::create_dir_all(&plugin_cache_dir).map_err(|source| NativePluginError::PrepareBuildDirectory {
-            plugin: plugin.declared.key.clone(),
-            path: plugin_cache_dir.clone(),
-            source,
-        })?;
-        let build_lock_path = plugin_cache_dir.join("build.lock");
-        let _build_lock = acacia_process_supervisor::lock_file(
-            open_build_lock(&plugin.declared.key, &build_lock_path)?,
-            &format!("lock native plugin {}", plugin.declared.key),
-            None,
-            should_cancel,
-        )
-        .map_err(|error| process_failure(&plugin.declared.key, error))?;
-
-        let build_dir =
-            super::shared_build::plugin_directory(&project_dir, None, None, should_cancel).map_err(|source| {
-                NativePluginError::SharedBuild {
-                    plugin: plugin.declared.key.clone(),
-                    source: Box::new(source),
-                }
+        let artifact =
+            build_plugin_library(&project_dir, &plugin, None, should_cancel).map_err(|error| match error {
+                NativePluginError::Process(error) => process_failure(&plugin.declared.key, error),
+                other => other,
             })?;
-        let command = plugin_command(&project_dir, &plugin, &build_dir)?;
-        let output = run_cancellable_cargo_build(&plugin.declared.key, command, should_cancel)?;
-        if !output.status.success() {
-            return Err(NativePluginError::BuildFailed {
-                plugin: plugin.declared.key.clone(),
-                message: build_failure_message(&output),
-            });
-        }
-
-        let artifact = plugin.dylib_path();
-        if !artifact.is_file() {
-            return Err(NativePluginError::MissingArtifact {
-                plugin: plugin.declared.key.clone(),
-                path: artifact,
-            });
-        }
         artifacts.push(artifact);
     }
     if custom_play_features || !scripts.is_empty() {
@@ -160,6 +121,59 @@ fn build_play_image(
         });
     }
     build.publish(None, should_cancel).map_err(failure)
+}
+
+/// Build the library Play and the App and Editor test hosts load for `plugin`,
+/// a crate that doesn't link the script API, and return its path. A stop, by
+/// `should_cancel` or `deadline`, is the process error that names which.
+pub fn build_plugin_library(
+    project_dir: &Path,
+    plugin: &ResolvedNativePlugin,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<PathBuf, NativePluginError> {
+    let project_dir = resolve_project_dir(project_dir)?;
+    let key = &plugin.declared.key;
+    acacia_process_supervisor::check_cancellation(key, deadline, should_cancel)?;
+    let plugin_cache_dir = acacia_paths::project_cache_dir(&project_dir)
+        .join("native-plugins")
+        .join(key);
+    std::fs::create_dir_all(&plugin_cache_dir).map_err(|source| NativePluginError::PrepareBuildDirectory {
+        plugin: key.clone(),
+        path: plugin_cache_dir.clone(),
+        source,
+    })?;
+    let _build_lock = acacia_process_supervisor::lock_file(
+        open_build_lock(key, &plugin_cache_dir.join("build.lock"))?,
+        &format!("lock native plugin {key}"),
+        deadline,
+        should_cancel,
+    )?;
+    let build_dir = super::shared_build::plugin_directory(&project_dir, None, deadline, should_cancel).map_err(
+        |error| match error {
+            super::play_image::PlayImageBuildError::Process(error) => NativePluginError::Process(error),
+            source => NativePluginError::SharedBuild {
+                plugin: key.clone(),
+                source: Box::new(source),
+            },
+        },
+    )?;
+    let mut command = plugin_command(&project_dir, plugin, &build_dir)?;
+    let output = acacia_process_supervisor::run_captured(&mut command, key, deadline, should_cancel)?;
+    if !output.status.success() {
+        return Err(NativePluginError::BuildFailed {
+            plugin: key.clone(),
+            message: build_failure_message(&output),
+        });
+    }
+    let library = plugin.dylib_path();
+    if !library.is_file() {
+        return Err(NativePluginError::MissingArtifact {
+            plugin: key.clone(),
+            path: library,
+        });
+    }
+    Ok(library)
 }
 
 /// Run `command` to completion, draining both pipes on helper threads so a
