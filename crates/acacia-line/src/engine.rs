@@ -1,8 +1,6 @@
 //! Engine-facing state, rebuild hooks, wire conversions, and validated
 //! `check_*` / `apply_*` writes for [`LineRenderer`] and [`TrailRenderer`].
 
-use core::fmt;
-
 use acacia_core::Color;
 use acacia_ecs::WorldTransform3D;
 use glam::Vec3;
@@ -92,32 +90,23 @@ pub fn rebuild_trail_ribbon(trail: &mut TrailRenderer, transform_z_axis: Vec3) -
 }
 
 /// Validation failure for a [`LineRenderer`] or [`TrailRenderer`] write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum LineWriteError {
+    #[error("{0} must be finite and non-negative")]
     NonFiniteOrNegative(&'static str),
+    #[error("{0} must be finite and in 0..=1")]
     ColorChannelOutOfRange(&'static str),
+    #[error("{0} cannot be negative")]
     NegativeCount(&'static str),
+    #[error("index out of bounds")]
     IndexOutOfBounds,
+    #[error("position must be finite")]
     NonFinitePosition,
+    #[error("invalid alignment value")]
     InvalidAlignment,
+    #[error("invalid texture mode value")]
     InvalidTextureMode,
 }
-
-impl fmt::Display for LineWriteError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NonFiniteOrNegative(field) => write!(f, "{field} must be finite and non-negative"),
-            Self::ColorChannelOutOfRange(field) => write!(f, "{field} must be finite and in 0..=1"),
-            Self::NegativeCount(field) => write!(f, "{field} cannot be negative"),
-            Self::IndexOutOfBounds => f.write_str("index out of bounds"),
-            Self::NonFinitePosition => f.write_str("position must be finite"),
-            Self::InvalidAlignment => f.write_str("invalid alignment value"),
-            Self::InvalidTextureMode => f.write_str("invalid texture mode value"),
-        }
-    }
-}
-
-impl std::error::Error for LineWriteError {}
 
 fn check_non_negative(value: f32, field: &'static str) -> Result<f32, LineWriteError> {
     if value.is_finite() && value >= 0.0 {

@@ -88,7 +88,7 @@ The shader is `shaders/line/line.wgsl`, which imports the expansion in
 - `acacia-render` (`RenderOutputPreparers`), `acacia-render3d`
   (cameras), `acacia-material` (`SortKey`), `acacia-gpu`, `acacia-rhi`,
   `acacia-shader`, `acacia-ecs`, `acacia-app`, `acacia-core`; `glam`,
-  `bytemuck`.
+  `bytemuck`, `thiserror`.
 - Dependents: `acacia-runtime` (with `acacia-rendering3d`),
   `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`, the rendering3d,
   environment3d and vfx `-shader-aot` crates, and `acacia`.
