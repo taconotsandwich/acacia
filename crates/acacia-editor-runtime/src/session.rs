@@ -112,24 +112,13 @@ pub(super) struct ScriptingState {
 type ManagedCleanup = fn(&mut acacia_ecs::World) -> Result<(), String>;
 type ManagedReload = fn(&mut App) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String>;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub(super) enum OwnedAppFinishError {
+    #[error("managed play cleanup failed: {0}")]
     ManagedCleanup(String),
+    #[error("application shutdown failed: {0}")]
     Shutdown(ShutdownError),
 }
-
-impl std::fmt::Display for OwnedAppFinishError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ManagedCleanup(error) => {
-                write!(formatter, "managed play cleanup failed: {error}")
-            }
-            Self::Shutdown(error) => write!(formatter, "application shutdown failed: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for OwnedAppFinishError {}
 
 #[cfg(test)]
 std::thread_local! {
