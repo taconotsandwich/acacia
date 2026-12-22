@@ -1,6 +1,7 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Audio;
 
-internal enum AudioRenderState : byte
+/// <summary>Where a voice is in its life on the render thread.</summary>
+public enum AudioRenderState : byte
 {
     Pending,
     Scheduled,

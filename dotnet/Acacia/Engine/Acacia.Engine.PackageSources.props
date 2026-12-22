@@ -776,11 +776,11 @@
     <Compile Include="Audio/AudioBankLoadOptions.cs" />
     <Compile Include="Audio/AudioBanks.cs" />
     <Compile Include="Audio/AudioCodec.cs" />
-    <Compile Include="AudioSampleMemory.cs" />
+    <Compile Include="Audio/AudioSampleMemory.cs" />
     <Compile Include="Audio/AudioSurfaceMaterialAsset.cs" />
-    <Compile Include="AudioMemory.cs" />
-    <Compile Include="AudioMemoryCategory.cs" />
-    <Compile Include="AudioMemoryUsage.cs" />
+    <Compile Include="Audio/AudioMemory.cs" />
+    <Compile Include="Audio/AudioMemoryCategory.cs" />
+    <Compile Include="Audio/AudioMemoryUsage.cs" />
     <Compile Include="Audio/AudioBankLease.cs" />
     <Compile Include="AudioBankAssetInspection.cs" />
     <Compile Include="AudioBankInspection.cs" />
@@ -958,7 +958,7 @@
     <Compile Include="Audio/AudioFileRecording.cs" />
     <Compile Include="Audio/AudioFileRecordingOptions.cs" />
     <Compile Include="Audio/AudioFileRecordingStatus.cs" />
-    <Compile Include="AudioFileRecordingEvent.cs" />
+    <Compile Include="Audio/AudioFileRecordingEvent.cs" />
     <Compile Include="AudioFileRecordingJsonContext.cs" />
     <Compile Include="AudioInterop.cs" />
     <Compile Include="AudioListenerCore.cs" />
@@ -1041,7 +1041,7 @@
     <Compile Include="Audio/AudioSidechainModulator.cs" />
     <Compile Include="Audio/AudioModulation.cs" />
     <Compile Include="Audio/AudioModulatorOwner.cs" />
-    <Compile Include="AudioRenderState.cs" />
+    <Compile Include="Audio/AudioRenderState.cs" />
     <Compile Include="AudioVoiceMarker.cs" />
     <Compile Include="AudioVoiceMonitor.cs" />
     <Compile Include="AudioVoiceStatus.cs" />

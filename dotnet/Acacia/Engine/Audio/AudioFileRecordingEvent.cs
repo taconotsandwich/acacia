@@ -1,15 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Acacia.Engine.Audio;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Audio;
 
 /// <summary>One line of the timing sidecar. Frame timestamps retain the input clock's estimated alignment.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "event")]
 [JsonDerivedType(typeof(AudioFileRecordingEvent.Header), "header")]
 [JsonDerivedType(typeof(AudioFileRecordingEvent.Frames), "frames")]
 [JsonDerivedType(typeof(AudioFileRecordingEvent.Finished), "finished")]
-internal abstract record AudioFileRecordingEvent
+public abstract record AudioFileRecordingEvent
 {
     public sealed record Header(AudioPcmFormat Format, ulong MaxFrames) : AudioFileRecordingEvent;
 

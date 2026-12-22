@@ -1,9 +1,9 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Audio;
 
 /// <summary>Resident sample payloads, counted once per shared allocation. DSP,
 /// metadata and separately bounded stream/recording buffers are excluded.
 /// PeakBytes includes admitted decode reservations and their headroom.</summary>
-internal readonly record struct AudioSampleMemory(
+public readonly record struct AudioSampleMemory(
     ulong LimitBytes,
     ulong PcmBytes,
     ulong EncodedBytes,
