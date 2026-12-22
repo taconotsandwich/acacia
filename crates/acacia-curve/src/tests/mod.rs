@@ -10,7 +10,9 @@ use crate::{Curve, CurveError, CurveInterpolation, CurveKey, Ease, EaseDirection
 
 mod curve;
 mod ease;
+mod extrapolation;
 mod segment;
+mod slope;
 
 #[test]
 fn all_penner_and_spring_endpoints_match() {

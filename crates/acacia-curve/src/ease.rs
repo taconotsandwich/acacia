@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::CurveError;
 use crate::segment::CubicSegment;
 
+mod slope;
+
 /// Where a [`Ease::Steps`] staircase jumps within each step interval.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -803,10 +805,14 @@ fn spring(t: f32) -> f32 {
     if t >= 1.0 {
         return 1.0;
     }
-    let g = |x: f32| 1.0 - cosf(x * PI * 4.5) * expf(-x * 6.0);
-    let g0 = g(0.0);
-    let g1 = g(1.0);
-    (g(t) - g0) / (g1 - g0)
+    let g0 = spring_wave(0.0);
+    let g1 = spring_wave(1.0);
+    (spring_wave(t) - g0) / (g1 - g0)
+}
+
+/// The damped wave the spring ease rescales to run from `0` to `1`.
+fn spring_wave(x: f32) -> f32 {
+    1.0 - cosf(x * PI * 4.5) * expf(-x * 6.0)
 }
 
 fn eval_back(direction: EaseDirection, overshoot: f32, time: f32) -> f32 {

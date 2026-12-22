@@ -17,11 +17,35 @@ public sealed class Curve<T>
     private readonly CurveKey<T>[] _keys;
     private readonly float[] _times;
     private readonly FfiCurveKey[]? _nativeKeys;
+    private readonly CurveExtrapolation _preExtrapolation;
+    private readonly CurveExtrapolation _postExtrapolation;
 
     [NoRustTwin("Exposes the whole key list. Rust key reads a single index.")]
     public IReadOnlyList<CurveKey<T>> Keys { get; }
     public CurveInterpolation Interpolation { get; }
     public float Duration => _keys.Length == 0 ? 0f : _keys[^1].Time;
+
+    /// <summary>How the curve continues before its first key.</summary>
+    public CurveExtrapolation PreExtrapolation
+    {
+        get => _preExtrapolation;
+        init
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(PreExtrapolation));
+            _preExtrapolation = value;
+        }
+    }
+
+    /// <summary>How the curve continues after its last key.</summary>
+    public CurveExtrapolation PostExtrapolation
+    {
+        get => _postExtrapolation;
+        init
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(PostExtrapolation));
+            _postExtrapolation = value;
+        }
+    }
 
     public Curve(IEnumerable<CurveKey<T>> keys, CurveInterpolation interpolation = CurveInterpolation.Linear)
         : this(keys, interpolation, normalized: false) { }
@@ -140,6 +164,16 @@ public sealed class Curve<T>
             throw new ArgumentOutOfRangeException(nameof(time), time, "Sample time must be finite.");
         if (_keys.Length == 0)
             return default;
+        CheckStatus(
+            NativeMethods.acacia_curve_wrap_time(
+                _times[0],
+                _times[^1],
+                (byte)PreExtrapolation,
+                (byte)PostExtrapolation,
+                time,
+                (IntPtr)(&time)
+            )
+        );
         uint index = 0;
         fixed (float* ptr = _times)
         {
@@ -164,6 +198,8 @@ public sealed class Curve<T>
                     (IntPtr)ptr,
                     checked((uint)_nativeKeys.Length),
                     (byte)Interpolation,
+                    (byte)PreExtrapolation,
+                    (byte)PostExtrapolation,
                     (byte)shape,
                     time,
                     (IntPtr)(&result)
@@ -334,6 +370,10 @@ public sealed class Curve<T>
     {
         writer.WriteStartObject();
         writer.WriteString("interpolation", Enum.GetName(curve.Interpolation) ?? nameof(CurveInterpolation.Linear));
+        if (curve.PreExtrapolation != CurveExtrapolation.Clamp)
+            writer.WriteString("pre_extrapolation", Enum.GetName(curve.PreExtrapolation));
+        if (curve.PostExtrapolation != CurveExtrapolation.Clamp)
+            writer.WriteString("post_extrapolation", Enum.GetName(curve.PostExtrapolation));
         writer.WriteStartArray("keys");
         foreach (CurveKey<float> key in curve._keys)
         {
@@ -360,6 +400,8 @@ public sealed class Curve<T>
         CurveInterpolation interpolation = element.TryGetProperty("interpolation", out JsonElement interpEl)
             ? Enum.Parse<CurveInterpolation>(interpEl.GetString()!)
             : CurveInterpolation.Linear;
+        CurveExtrapolation preExtrapolation = ReadExtrapolation(element, "pre_extrapolation");
+        CurveExtrapolation postExtrapolation = ReadExtrapolation(element, "post_extrapolation");
         JsonElement keysEl = element.GetProperty("keys");
         var keys = new CurveKey<float>[keysEl.GetArrayLength()];
         int i = 0;
@@ -390,6 +432,15 @@ public sealed class Curve<T>
                 keys[i++] = new CurveKey<float>(time, value);
             }
         }
-        return Curve<float>.CreateNormalized(keys, interpolation);
+        return new Curve<float>(keys, interpolation, normalized: true)
+        {
+            PreExtrapolation = preExtrapolation,
+            PostExtrapolation = postExtrapolation,
+        };
     }
+
+    private static CurveExtrapolation ReadExtrapolation(JsonElement element, string name) =>
+        element.TryGetProperty(name, out JsonElement value)
+            ? Enum.Parse<CurveExtrapolation>(value.GetString()!)
+            : CurveExtrapolation.Clamp;
 }

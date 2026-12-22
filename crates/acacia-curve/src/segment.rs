@@ -107,6 +107,20 @@ impl<T: SegmentPoint> CubicSegment<T> {
         let s = T::Scalar::ONE - u;
         (p1 - p0) * (three * s * s) + (p2 - p1) * (T::Scalar::SIX * s * u) + (p3 - p2) * (three * u * u)
     }
+
+    /// The derivative of [`Self::derivative`] with respect to `u`.
+    pub fn second_derivative(&self, u: T::Scalar) -> T {
+        let [p0, p1, p2, p3] = self.points;
+        let s = T::Scalar::ONE - u;
+        ((p2 - p1) - (p1 - p0)) * (T::Scalar::SIX * s) + ((p3 - p2) - (p2 - p1)) * (T::Scalar::SIX * u)
+    }
+
+    /// The derivative of [`Self::second_derivative`], the same at every `u`.
+    pub fn third_derivative(&self) -> T {
+        let [p0, p1, p2, p3] = self.points;
+        let three = T::Scalar::THREE;
+        (p3 - p0 + (p1 - p2) * three) * T::Scalar::SIX
+    }
 }
 
 impl CubicSegment<f32> {

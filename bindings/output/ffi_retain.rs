@@ -1812,6 +1812,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_curve_sample();
         fn acacia_curve_step_index();
         fn acacia_curve_validate_keys();
+        fn acacia_curve_wrap_time();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_cylinder_collider_get();
         #[cfg(feature = "acacia-physics3d")]
@@ -5981,6 +5982,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_curve_sample as *const () as usize);
     black_box(acacia_curve_step_index as *const () as usize);
     black_box(acacia_curve_validate_keys as *const () as usize);
+    black_box(acacia_curve_wrap_time as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_cylinder_collider_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]

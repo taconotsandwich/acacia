@@ -11,8 +11,8 @@
 //! [`Ease`] provides linear, the 30-function Penner set, damped-oscillation spring, parameterized
 //! back/elastic, cubic-bezier (including CSS named presets), and stepped curves.
 //! [`Curve<T>`] provides keyed interpolation (`Step`, `Linear`, `CubicSpline`, `CubicHermite`, and
-//! per-key `Ease`), including dynamic [`ValueCurve`] (`Curve<Value>`) and optional custom/compressed
-//! curve storage backends.
+//! per-key `Ease`), extrapolation before and after its keys, dynamic [`ValueCurve`] (`Curve<Value>`)
+//! and optional custom/compressed curve storage backends.
 
 extern crate alloc;
 
@@ -26,8 +26,8 @@ pub mod error;
 mod segment;
 
 pub use curve::{
-    Curve, CurveBacking, CurveInterpolation, CurveKey, CurveKeyIter, CurveValue, MAX_CURVE_KEYS, ValueCurve,
-    find_segment_by, sample_linear_pairs, sample_segment, step_index_by,
+    Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, CurveKey, CurveKeyIter, CurveValue, MAX_CURVE_KEYS,
+    ValueCurve, find_segment_by, sample_linear_pairs, step_index_by,
 };
 pub use ease::{Ease, EaseDirection, EaseWire, StepPosition};
 pub use error::CurveError;

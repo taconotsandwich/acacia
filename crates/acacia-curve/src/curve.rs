@@ -3,6 +3,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::any::Any;
 use core::cmp::Ordering;
+use core::convert::Infallible;
 use core::fmt;
 use core::marker::PhantomData;
 
@@ -13,7 +14,9 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{CurveError, Ease};
 
+pub(crate) mod sampling;
 mod value;
+use sampling::{CurveKeySource, sample_keys};
 pub use value::CurveValue;
 pub(crate) use value::hermite_segment;
 
@@ -47,6 +50,42 @@ impl CurveInterpolation {
 
     pub const fn is_linear(&self) -> bool {
         matches!(self, Self::Linear)
+    }
+}
+
+/// How a [`Curve`] continues before its first key or after its last.
+#[repr(u8)]
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CurveExtrapolation {
+    /// Holds the value the curve has at its end key.
+    #[default]
+    Clamp = 0,
+    /// Repeats the keyed range.
+    Loop = 1,
+    /// Repeats the keyed range, running it backwards every other time.
+    PingPong = 2,
+    /// Repeats the keyed range, each repeat shifted by the change from the first key to the
+    /// last, so the curve keeps climbing.
+    LoopWithOffset = 3,
+    /// Continues in a straight line along the curve's slope at its end key.
+    Linear = 4,
+}
+
+impl CurveExtrapolation {
+    pub(crate) const fn from_u8_internal(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::Clamp),
+            1 => Some(Self::Loop),
+            2 => Some(Self::PingPong),
+            3 => Some(Self::LoopWithOffset),
+            4 => Some(Self::Linear),
+            _ => None,
+        }
+    }
+
+    const fn is_clamp(&self) -> bool {
+        matches!(self, Self::Clamp)
     }
 }
 
@@ -216,11 +255,79 @@ enum CurveStorage<T> {
     Compressed(Arc<dyn CurveBacking<T>>),
 }
 
+impl<T> CurveStorage<T> {
+    fn len(&self) -> usize {
+        match self {
+            Self::Lossless(keys) => keys.len(),
+            Self::Compressed(backing) => backing.len(),
+        }
+    }
+
+    fn time(&self, index: usize) -> f32 {
+        match self {
+            Self::Lossless(keys) => keys[index].time,
+            Self::Compressed(backing) => backing.time(index),
+        }
+    }
+
+    fn search_time(&self, time: f32) -> Result<usize, usize> {
+        match self {
+            Self::Lossless(keys) => keys.binary_search_by(|key| key.time.total_cmp(&time)),
+            Self::Compressed(backing) => backing.search_time(time),
+        }
+    }
+
+    fn count_at_or_before(&self, time: f32) -> usize {
+        match self {
+            Self::Lossless(keys) => keys.partition_point(|key| key.time.total_cmp(&time).is_le()),
+            Self::Compressed(backing) => backing.count_at_or_before(time),
+        }
+    }
+}
+
+impl<T: Clone> CurveKeySource<T> for CurveStorage<T> {
+    type Error = Infallible;
+
+    fn len(&self) -> usize {
+        self.len()
+    }
+
+    fn time(&self, index: usize) -> f32 {
+        self.time(index)
+    }
+
+    fn value(&self, index: usize) -> T {
+        match self {
+            Self::Lossless(keys) => keys[index].value.clone(),
+            Self::Compressed(backing) => backing.value(index),
+        }
+    }
+
+    fn key(&self, index: usize) -> Result<CurveKey<T>, Infallible> {
+        Ok(match self {
+            Self::Lossless(keys) => keys[index].clone(),
+            Self::Compressed(backing) => CurveKey::new(backing.time(index), backing.value(index)),
+        })
+    }
+
+    fn search_time(&self, time: f32) -> Result<usize, usize> {
+        self.search_time(time)
+    }
+
+    fn count_at_or_before(&self, time: f32) -> usize {
+        self.count_at_or_before(time)
+    }
+}
+
 /// Keyed curve over any [`CurveValue`] (or dynamically typed [`Value`] via [`ValueCurve`]).
 #[derive(Clone)]
 pub struct Curve<T> {
     storage: CurveStorage<T>,
     pub interpolation: CurveInterpolation,
+    /// How the curve continues before its first key.
+    pub pre_extrapolation: CurveExtrapolation,
+    /// How the curve continues after its last key.
+    pub post_extrapolation: CurveExtrapolation,
 }
 
 /// Dynamically typed keyed curve evaluating through [`acacia_value::interpolate`].
@@ -228,33 +335,32 @@ pub type ValueCurve = Curve<Value>;
 
 impl<T> Default for Curve<T> {
     fn default() -> Self {
-        Self {
-            storage: CurveStorage::Lossless(Vec::new()),
-            interpolation: CurveInterpolation::Linear,
-        }
+        Self::with_storage(CurveStorage::Lossless(Vec::new()), CurveInterpolation::Linear)
     }
 }
 
 impl<T: fmt::Debug + Clone> fmt::Debug for Curve<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut debug = f.debug_struct("Curve");
+        debug
+            .field("interpolation", &self.interpolation)
+            .field("pre_extrapolation", &self.pre_extrapolation)
+            .field("post_extrapolation", &self.post_extrapolation);
         match &self.storage {
-            CurveStorage::Lossless(keys) => f
-                .debug_struct("Curve")
-                .field("interpolation", &self.interpolation)
-                .field("keys", keys)
-                .finish(),
-            CurveStorage::Compressed(backing) => f
-                .debug_struct("Curve")
-                .field("interpolation", &self.interpolation)
-                .field("compressed_keys", &backing.len())
-                .finish(),
-        }
+            CurveStorage::Lossless(keys) => debug.field("keys", keys),
+            CurveStorage::Compressed(backing) => debug.field("compressed_keys", &backing.len()),
+        };
+        debug.finish()
     }
 }
 
 impl<T: PartialEq + Clone> PartialEq for Curve<T> {
     fn eq(&self, other: &Self) -> bool {
-        if self.interpolation != other.interpolation || self.len() != other.len() {
+        if self.interpolation != other.interpolation
+            || self.pre_extrapolation != other.pre_extrapolation
+            || self.post_extrapolation != other.post_extrapolation
+            || self.len() != other.len()
+        {
             return false;
         }
         match (&self.storage, &other.storage) {
@@ -268,9 +374,16 @@ impl<T> Curve<T> {
     /// Construct a curve, sorting keys by IEEE total order so lookup stays total and panic-free.
     pub fn new(mut keys: Vec<CurveKey<T>>, interpolation: CurveInterpolation) -> Self {
         keys.sort_by(|a, b| a.time.total_cmp(&b.time));
+        Self::with_storage(CurveStorage::Lossless(keys), interpolation)
+    }
+
+    /// A curve over `storage` that holds its end values outside its keys.
+    const fn with_storage(storage: CurveStorage<T>, interpolation: CurveInterpolation) -> Self {
         Self {
-            storage: CurveStorage::Lossless(keys),
+            storage,
             interpolation,
+            pre_extrapolation: CurveExtrapolation::Clamp,
+            post_extrapolation: CurveExtrapolation::Clamp,
         }
     }
 
@@ -298,10 +411,7 @@ impl<T> Curve<T> {
         backing: Arc<dyn CurveBacking<T>>,
         interpolation: CurveInterpolation,
     ) -> Self {
-        Self {
-            storage: CurveStorage::Compressed(backing),
-            interpolation,
-        }
+        Self::with_storage(CurveStorage::Compressed(backing), interpolation)
     }
 
     pub(crate) fn is_compressed_internal(&self) -> bool {
@@ -316,10 +426,7 @@ impl<T> Curve<T> {
     }
 
     pub fn len(&self) -> usize {
-        match &self.storage {
-            CurveStorage::Lossless(keys) => keys.len(),
-            CurveStorage::Compressed(backing) => backing.len(),
-        }
+        self.storage.len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -329,7 +436,7 @@ impl<T> Curve<T> {
     /// Last keyframe's timestamp, or `0.0` when empty.
     pub fn duration(&self) -> f32 {
         let len = self.len();
-        if len == 0 { 0.0 } else { self.key_time(len - 1) }
+        if len == 0 { 0.0 } else { self.storage.time(len - 1) }
     }
 
     /// Borrow lossless key storage, or `None` when backed by compressed storage.
@@ -340,38 +447,22 @@ impl<T> Curve<T> {
         }
     }
 
-    fn key_time(&self, index: usize) -> f32 {
-        match &self.storage {
-            CurveStorage::Lossless(keys) => keys[index].time,
-            CurveStorage::Compressed(backing) => backing.time(index),
-        }
-    }
-
-    fn search_time(&self, time: f32) -> Result<usize, usize> {
-        match &self.storage {
-            CurveStorage::Lossless(keys) => keys.binary_search_by(|key| key.time.total_cmp(&time)),
-            CurveStorage::Compressed(backing) => backing.search_time(time),
-        }
-    }
-
-    fn count_at_or_before(&self, time: f32) -> usize {
-        match &self.storage {
-            CurveStorage::Lossless(keys) => keys.partition_point(|key| key.time.total_cmp(&time).is_le()),
-            CurveStorage::Compressed(backing) => backing.count_at_or_before(time),
-        }
-    }
-
     /// Binary search for the segment containing `time`, returning `(lower_index, alpha)`.
     ///
     /// Clamps outside `[first, last]` using IEEE `total_cmp`.
     pub fn find_segment(&self, time: f32) -> (usize, f32) {
-        find_segment_by(self.len(), |i| self.key_time(i), |t| self.search_time(t), time)
+        find_segment_by(
+            self.len(),
+            |i| self.storage.time(i),
+            |t| self.storage.search_time(t),
+            time,
+        )
     }
 
     /// Index of the key a stepped curve holds at `time`: the last key at or before `time`
     /// under total order, or `0` if before the first key.
     pub fn step_index(&self, time: f32) -> usize {
-        self.count_at_or_before(time).saturating_sub(1)
+        self.storage.count_at_or_before(time).saturating_sub(1)
     }
 }
 
@@ -425,45 +516,14 @@ pub fn step_index_by(times: &[f32], time: f32) -> usize {
     times.partition_point(|t| t.total_cmp(&time).is_le()).saturating_sub(1)
 }
 
-/// Evaluate a single curve segment between `k0` and `k1` at linear fraction `raw_alpha`,
-/// applying any per-key `Ease` on `k0` when interpolating.
-pub fn sample_segment<T: CurveValue>(
-    interpolation: CurveInterpolation,
-    p0: Option<&T>,
-    k0: &CurveKey<T>,
-    k1: &CurveKey<T>,
-    p3: Option<&T>,
-    raw_alpha: f32,
-) -> T {
-    let alpha = match k0.ease {
-        Some(ease) => ease.evaluate(raw_alpha),
-        None => raw_alpha,
-    };
-
-    match interpolation {
-        CurveInterpolation::Step => k0.value.clone(),
-        CurveInterpolation::Linear => T::lerp_value(&k0.value, &k1.value, alpha),
-        CurveInterpolation::CubicSpline => T::catmull_rom(
-            p0.unwrap_or(&k0.value),
-            &k0.value,
-            &k1.value,
-            p3.unwrap_or(&k1.value),
-            alpha,
-        ),
-        CurveInterpolation::CubicHermite => T::cubic_hermite(k0, k1, alpha),
-    }
-}
-
 impl<T: Clone> Curve<T> {
     /// Read key at `index`, decoding if compressed.
     pub fn key(&self, index: usize) -> Option<CurveKey<T>> {
         if index >= self.len() {
             return None;
         }
-        Some(match &self.storage {
-            CurveStorage::Lossless(keys) => keys[index].clone(),
-            CurveStorage::Compressed(backing) => CurveKey::new(backing.time(index), backing.value(index)),
-        })
+        let Ok(key) = self.storage.key(index);
+        Some(key)
     }
 
     /// Iterate over all keys in order.
@@ -472,20 +532,6 @@ impl<T: Clone> Curve<T> {
             curve: self,
             index: 0,
             len: self.len(),
-        }
-    }
-
-    fn key_value(&self, index: usize) -> T {
-        match &self.storage {
-            CurveStorage::Lossless(keys) => keys[index].value.clone(),
-            CurveStorage::Compressed(backing) => backing.value(index),
-        }
-    }
-
-    fn key_ease(&self, index: usize) -> Option<Ease> {
-        match &self.storage {
-            CurveStorage::Lossless(keys) => keys[index].ease,
-            CurveStorage::Compressed(_) => None,
         }
     }
 }
@@ -522,20 +568,14 @@ impl<T: CurveValue> Curve<T> {
     /// carry valid parameters, and have bounded Hermite extrema.
     pub fn try_new(keys: &[CurveKey<T>], interpolation: CurveInterpolation) -> Result<Self, CurveError> {
         validate_strict_keys(keys, interpolation, false)?;
-        Ok(Self {
-            storage: CurveStorage::Lossless(keys.to_vec()),
-            interpolation,
-        })
+        Ok(Self::with_storage(CurveStorage::Lossless(keys.to_vec()), interpolation))
     }
 
     /// Strictly construct a normalized `[0, 1]` lossless curve (`keys.len() >= 2`, endpoints at `0.0`
     /// and `1.0`), as used by tweening curves.
     pub fn try_normalized(keys: &[CurveKey<T>], interpolation: CurveInterpolation) -> Result<Self, CurveError> {
         validate_strict_keys(keys, interpolation, true)?;
-        Ok(Self {
-            storage: CurveStorage::Lossless(keys.to_vec()),
-            interpolation,
-        })
+        Ok(Self::with_storage(CurveStorage::Lossless(keys.to_vec()), interpolation))
     }
 
     /// Validate that this curve is stored losslessly and satisfies normalized `[0, 1]` bounds.
@@ -546,58 +586,20 @@ impl<T: CurveValue> Curve<T> {
         }
     }
 
-    /// Evaluate the curve at `time`, clamping outside the authored key range.
+    /// Evaluate the curve at `time`, continuing it outside its keys by its extrapolation.
     pub fn sample(&self, time: f32) -> T {
-        if self.is_empty() {
-            return T::zero();
-        }
-        if self.len() == 1 {
-            return self.key_value(0);
-        }
-        if self.interpolation == CurveInterpolation::Step {
-            return self.key_value(self.step_index(time));
-        }
-
-        let (idx, raw_alpha) = self.find_segment(time);
-        let alpha = match self.key_ease(idx) {
-            Some(ease) => ease.evaluate(raw_alpha),
-            None => raw_alpha,
-        };
-
-        match self.interpolation {
-            CurveInterpolation::Step => self.key_value(self.step_index(time)),
-            CurveInterpolation::Linear => {
-                let a = self.key_value(idx);
-                let b = self.key_value(idx + 1);
-                T::lerp_value(&a, &b, alpha)
-            }
-            CurveInterpolation::CubicSpline => {
-                let p0 = if idx > 0 {
-                    self.key_value(idx - 1)
-                } else {
-                    self.key_value(idx)
-                };
-                let p1 = self.key_value(idx);
-                let p2 = self.key_value(idx + 1);
-                let p3 = if idx + 2 < self.len() {
-                    self.key_value(idx + 2)
-                } else {
-                    self.key_value(idx + 1)
-                };
-                T::catmull_rom(&p0, &p1, &p2, &p3, alpha)
-            }
-            CurveInterpolation::CubicHermite => match &self.storage {
-                CurveStorage::Lossless(keys) => T::cubic_hermite(&keys[idx], &keys[idx + 1], alpha),
-                CurveStorage::Compressed(backing) => {
-                    let k0 = CurveKey::new(backing.time(idx), backing.value(idx));
-                    let k1 = CurveKey::new(backing.time(idx + 1), backing.value(idx + 1));
-                    T::cubic_hermite(&k0, &k1, alpha)
-                }
-            },
-        }
+        let Ok(value) = sample_keys(
+            &self.storage,
+            self.interpolation,
+            self.pre_extrapolation,
+            self.post_extrapolation,
+            time,
+        );
+        value
     }
 
-    /// Strictly evaluate a finite timestamp, clamping it into `[first, last]` or `[0, 1]`.
+    /// Strictly evaluate a finite timestamp, continuing the curve outside its keys by its
+    /// extrapolation.
     pub fn try_evaluate(&self, time: f32) -> Result<T, CurveError> {
         if !time.is_finite() {
             return Err(CurveError::NonFiniteTime);
@@ -703,15 +705,20 @@ impl<T: Serialize + Clone> Serialize for Curve<T> {
             CurveStorage::Lossless(keys) => keys.clone(),
             CurveStorage::Compressed(_) => self.keyframes().collect(),
         };
-        let fields = if human && self.interpolation == CurveInterpolation::Linear {
-            1
-        } else {
-            2
-        };
+        let interpolation = !human || self.interpolation != CurveInterpolation::Linear;
+        let pre_extrapolation = !human || !self.pre_extrapolation.is_clamp();
+        let post_extrapolation = !human || !self.post_extrapolation.is_clamp();
+        let fields = 1 + usize::from(interpolation) + usize::from(pre_extrapolation) + usize::from(post_extrapolation);
         let mut s = serializer.serialize_struct("Curve", fields)?;
         s.serialize_field("keys", &keys)?;
-        if !human || self.interpolation != CurveInterpolation::Linear {
+        if interpolation {
             s.serialize_field("interpolation", &self.interpolation)?;
+        }
+        if pre_extrapolation {
+            s.serialize_field("pre_extrapolation", &self.pre_extrapolation)?;
+        }
+        if post_extrapolation {
+            s.serialize_field("post_extrapolation", &self.post_extrapolation)?;
         }
         s.end()
     }
@@ -724,6 +731,8 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Curve<T> {
         enum Field {
             Keys,
             Interpolation,
+            PreExtrapolation,
+            PostExtrapolation,
         }
 
         struct CurveVisitor<T>(PhantomData<fn() -> T>);
@@ -738,12 +747,16 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Curve<T> {
             fn visit_seq<V: SeqAccess<'de>>(self, mut seq: V) -> Result<Curve<T>, V::Error> {
                 let keys: Vec<CurveKey<T>> = seq.next_element()?.ok_or_else(|| de::Error::invalid_length(0, &self))?;
                 let interpolation = seq.next_element()?.unwrap_or_default();
-                validate_and_build(keys, interpolation)
+                let pre_extrapolation = seq.next_element()?.unwrap_or_default();
+                let post_extrapolation = seq.next_element()?.unwrap_or_default();
+                validate_and_build(keys, interpolation, [pre_extrapolation, post_extrapolation])
             }
 
             fn visit_map<V: MapAccess<'de>>(self, mut map: V) -> Result<Curve<T>, V::Error> {
                 let mut keys = None;
                 let mut interpolation = None;
+                let mut pre_extrapolation = None;
+                let mut post_extrapolation = None;
                 while let Some(key) = map.next_key()? {
                     match key {
                         Field::Keys => {
@@ -758,17 +771,34 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Curve<T> {
                             }
                             interpolation = Some(map.next_value()?);
                         }
+                        Field::PreExtrapolation => {
+                            if pre_extrapolation.is_some() {
+                                return Err(de::Error::duplicate_field("pre_extrapolation"));
+                            }
+                            pre_extrapolation = Some(map.next_value()?);
+                        }
+                        Field::PostExtrapolation => {
+                            if post_extrapolation.is_some() {
+                                return Err(de::Error::duplicate_field("post_extrapolation"));
+                            }
+                            post_extrapolation = Some(map.next_value()?);
+                        }
                     }
                 }
                 let keys: Vec<CurveKey<T>> = keys.ok_or_else(|| de::Error::missing_field("keys"))?;
                 let interpolation = interpolation.unwrap_or_default();
-                validate_and_build(keys, interpolation)
+                let extrapolation = [
+                    pre_extrapolation.unwrap_or_default(),
+                    post_extrapolation.unwrap_or_default(),
+                ];
+                validate_and_build(keys, interpolation, extrapolation)
             }
         }
 
         fn validate_and_build<T, E: de::Error>(
             keys: Vec<CurveKey<T>>,
             interpolation: CurveInterpolation,
+            [pre_extrapolation, post_extrapolation]: [CurveExtrapolation; 2],
         ) -> Result<Curve<T>, E> {
             for (index, key) in keys.iter().enumerate() {
                 if !key.time.is_finite() {
@@ -784,10 +814,13 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Curve<T> {
                     )));
                 }
             }
-            Ok(Curve::new(keys, interpolation))
+            let mut curve = Curve::new(keys, interpolation);
+            curve.pre_extrapolation = pre_extrapolation;
+            curve.post_extrapolation = post_extrapolation;
+            Ok(curve)
         }
 
-        const FIELDS: &[&str] = &["keys", "interpolation"];
+        const FIELDS: &[&str] = &["keys", "interpolation", "pre_extrapolation", "post_extrapolation"];
         deserializer.deserialize_struct("Curve", FIELDS, CurveVisitor(PhantomData))
     }
 }

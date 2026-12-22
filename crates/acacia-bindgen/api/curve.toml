@@ -29,6 +29,16 @@ variants = ["Step", "Linear", "CubicSpline", "CubicHermite"]
 doc = "Interpolation strategy applied between consecutive keyframes in a Curve<T>."
 
 [[types]]
+name = "CurveExtrapolation"
+namespace = "Acacia.Engine.Curves"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Clamp", "Loop", "PingPong", "LoopWithOffset", "Linear"]
+doc = "How a Curve<T> continues before its first key or after its last."
+
+[[types]]
 name = "FfiEase"
 kind = "struct"
 fields = [
@@ -98,11 +108,26 @@ params = [
     { name = "keys", type = "*const FfiCurveKey" },
     { name = "count", type = "u32" },
     { name = "interpolation", type = "u8" },
+    { name = "pre_extrapolation", type = "u8" },
+    { name = "post_extrapolation", type = "u8" },
     { name = "shape", type = "u8" },
     { name = "time", type = "f32" },
     { name = "output", type = "*mut FfiCurveValue" },
 ]
-doc = "Evaluate a typed Curve at time using the engine's canonical curve evaluator."
+doc = "Evaluate a typed Curve at time using the engine's canonical curve evaluator, continuing it outside its keys by its extrapolation."
+
+[[functions]]
+name = "acacia_curve_wrap_time"
+returns = "StatusCode"
+params = [
+    { name = "first", type = "f32" },
+    { name = "last", type = "f32" },
+    { name = "pre_extrapolation", type = "u8" },
+    { name = "post_extrapolation", type = "u8" },
+    { name = "time", type = "f32" },
+    { name = "out_time", type = "*mut f32" },
+]
+doc = "The time inside first..=last a stepped curve read holds at time under its extrapolation."
 
 [[functions]]
 name = "acacia_curve_step_index"

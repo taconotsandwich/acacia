@@ -22244,25 +22244,47 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Evaluate a typed Curve at time using the engine's canonical curve evaluator.</summary>
+    /// <summary>Evaluate a typed Curve at time using the engine's canonical curve evaluator, continuing it outside its keys by its extrapolation.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_sample")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_curve_sample_native(IntPtr keys, uint count, byte interpolation, byte shape, float time, IntPtr output);
+    private static partial StatusCode acacia_curve_sample_native(IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation, byte shape, float time, IntPtr output);
 
-    internal static StatusCode acacia_curve_sample(IntPtr keys, uint count, byte interpolation, byte shape, float time, IntPtr output)
+    internal static StatusCode acacia_curve_sample(IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation, byte shape, float time, IntPtr output)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_curve_sample_native(keys, count, interpolation, shape, time, output);
+            return acacia_curve_sample_native(keys, count, interpolation, pre_extrapolation, post_extrapolation, shape, time, output);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_curve_sample_native(keys, count, interpolation, shape, time, output);
+            return acacia_curve_sample_native(keys, count, interpolation, pre_extrapolation, post_extrapolation, shape, time, output);
         }
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_sample", __ffiStart);
+        }
+    }
+
+    /// <summary>The time inside first..=last a stepped curve read holds at time under its extrapolation.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_wrap_time")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_curve_wrap_time_native(float first, float last, byte pre_extrapolation, byte post_extrapolation, float time, IntPtr out_time);
+
+    internal static StatusCode acacia_curve_wrap_time(float first, float last, byte pre_extrapolation, byte post_extrapolation, float time, IntPtr out_time)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_curve_wrap_time_native(first, last, pre_extrapolation, post_extrapolation, time, out_time);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_curve_wrap_time_native(first, last, pre_extrapolation, post_extrapolation, time, out_time);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_wrap_time", __ffiStart);
         }
     }
 

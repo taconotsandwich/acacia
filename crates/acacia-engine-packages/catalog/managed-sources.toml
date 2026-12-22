@@ -2897,6 +2897,7 @@ files = [
   "CollectionsFfiAvailability.cs",
   "CollisionFilterTests.cs",
   "ColorTests.cs",
+  "CurveExtrapolationTests.cs",
   "Abilities/AbilityAction.cs",
   "Abilities/AbilityData.cs",
   "Abilities/ApplyDamageAction.cs",
