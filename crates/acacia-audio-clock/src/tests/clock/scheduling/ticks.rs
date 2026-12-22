@@ -71,6 +71,22 @@ fn tick_resolution_coalesces_subsample_ticks_and_handles_large_clocks() {
     assert!(clock.quantize(Quantization::NextTick) >= dsp.current_samples());
 }
 
+// Tick 151,111 at 125 per quarter note and 137 BPM is exactly sample
+// 25,413,120, but its beat, 1208.888, has no exact f64.
+#[test]
+fn a_tick_on_an_exact_sample_is_neither_early_nor_skipped() {
+    let (dsp, mut clock) = test_clock();
+    clock.set_ticks_per_quarter_note(125).unwrap();
+    clock.set_bpm(137.0).unwrap();
+    assert_eq!(clock.sample_for_beat(151_111.0 / 125.0), 25_413_120);
+    dsp.advance(25_413_119);
+    assert_eq!(clock.quantize(Quantization::NextTick), 25_413_120);
+    dsp.advance(1);
+    assert_eq!(clock.quantize(Quantization::NextTick), 25_413_120);
+    dsp.advance(1);
+    assert_eq!(clock.quantize(Quantization::NextTick), 25_413_288);
+}
+
 proptest! {
     #[test]
     fn tick_resolution_keeps_fractional_boundaries_over_long_sequences(

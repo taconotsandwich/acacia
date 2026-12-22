@@ -315,7 +315,7 @@ impl BeatClock {
 
     pub fn sample_for_beat(&self, beat: f64) -> u64 {
         let offset = self.sample_offset_for_beat(beat.max(0.0));
-        self.origin_sample.saturating_add(floor_sample(offset))
+        self.origin_sample.saturating_add(floor_sample(absorb_rounding(offset)))
     }
 
     pub fn beat_for_sample(&self, sample: u64) -> f64 {
@@ -422,6 +422,21 @@ fn beats_to_samples(beats: f64, bpm: f64, sample_rate: u32) -> f64 {
 fn samples_to_beats(samples: f64, bpm: f64, sample_rate: u32) -> f64 {
     samples * bpm / (f64::from(sample_rate) * 60.0)
 }
+
+/// A sample offset converted from a beat, with the conversion's rounding
+/// error taken off. The beat is itself rounded, and scaling it by the sample
+/// rate and one tempo rounds three times more, at most half an ULP each. So a
+/// beat on an exact sample can come out up to two ULPs below it, which
+/// flooring would turn into the sample before.
+fn absorb_rounding(offset: f64) -> f64 {
+    let above = offset.ceil();
+    if above - offset <= offset * 2.0 * f64::EPSILON {
+        above
+    } else {
+        offset
+    }
+}
+
 pub fn floor_sample(sample: f64) -> u64 {
     sample.floor() as u64
 }
