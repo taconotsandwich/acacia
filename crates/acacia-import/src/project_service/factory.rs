@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use acacia_asset::{ImportTarget, RuntimeRole};
 #[cfg(feature = "import-worker-fixtures")]
@@ -7,6 +8,7 @@ use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhas
 
 use super::ImportPreparationControl;
 use super::action_cache::{CacheSettings, resolve_project_cache_settings};
+use crate::pipeline::ImportBatchCancellation;
 use crate::pipeline::failure::project_failure;
 use crate::project_catalog::project_importer_registry;
 use crate::registry::ImporterRegistry;
@@ -29,6 +31,16 @@ pub(super) enum ImporterRegistryFactory {
 }
 
 impl ImporterRegistryFactory {
+    /// The token of a batch that ends when the caller's preparation control is
+    /// canceled.
+    pub(super) fn batch_cancellation(&self) -> ImportBatchCancellation {
+        match self {
+            Self::Project { control, .. } => ImportBatchCancellation::from_flag(Arc::clone(&control.canceled)),
+            #[cfg(feature = "import-worker-fixtures")]
+            Self::Fixture { .. } => ImportBatchCancellation::new(),
+        }
+    }
+
     pub(super) fn cache_settings(
         &self,
         project_root: &Path,
