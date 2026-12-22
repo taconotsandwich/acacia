@@ -12,7 +12,7 @@ use acacia_graph::{GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElemen
 use acacia_graph::{GraphValue, NodeId};
 
 use super::super::catalog::{
-    BehaviorTaskCatalog, BehaviorTaskClaim, BehaviorTaskField, BehaviorTaskFieldKind, BehaviorTaskType, enum_choice_key,
+    BehaviorTaskCatalog, BehaviorTaskClaim, BehaviorTaskFieldKind, TaskCatalogEntry, TaskCatalogField, enum_choice_key,
 };
 use super::super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
 use super::tasks::field_key;
@@ -77,9 +77,9 @@ pub(super) fn check_claims(catalog: &BehaviorTaskCatalog, graph: &GraphDocument,
 
 /// What `field` of `node` claims, value by value; `None` while it claims nothing.
 fn claimed_by(
-    task: &BehaviorTaskType,
+    task: &TaskCatalogEntry,
     node: &GraphNode,
-    field: &BehaviorTaskField,
+    field: &TaskCatalogField,
     claim: &BehaviorTaskClaim,
 ) -> Option<Vec<String>> {
     let own = value_of(node, field)?;
@@ -95,7 +95,7 @@ fn claimed_by(
 }
 
 /// Whether the task keeps its claim while it runs rather than giving it up at once.
-fn holds(task: &BehaviorTaskType, node: &GraphNode, claim: &BehaviorTaskClaim) -> bool {
+fn holds(task: &TaskCatalogEntry, node: &GraphNode, claim: &BehaviorTaskClaim) -> bool {
     let (Some(field), Some(value)) = (&claim.held_while, &claim.held_value) else {
         return true;
     };
@@ -111,7 +111,7 @@ fn holds(task: &BehaviorTaskType, node: &GraphNode, claim: &BehaviorTaskClaim) -
     )
 }
 
-fn value_of(node: &GraphNode, field: &BehaviorTaskField) -> Option<GraphValue> {
+fn value_of(node: &GraphNode, field: &TaskCatalogField) -> Option<GraphValue> {
     let key = key_ref(&field_key(&field.name)).key;
     node.properties.get(&key).cloned().or_else(|| field.default.clone())
 }

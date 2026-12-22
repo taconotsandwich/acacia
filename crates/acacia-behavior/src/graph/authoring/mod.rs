@@ -10,8 +10,8 @@ mod lower;
 mod schema;
 
 pub use catalog::{
-    BEHAVIOR_TASK_MANIFEST_FILE, BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskClaim, BehaviorTaskField,
-    BehaviorTaskFieldKind, BehaviorTaskManifestStatus, BehaviorTaskType, LeafCatalogEntry,
+    BEHAVIOR_TASK_MANIFEST_FILE, BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskClaim, BehaviorTaskFieldKind,
+    BehaviorTaskManifestStatus, LeafCatalogEntry, TaskCatalogEntry, TaskCatalogField,
 };
 pub use compiler::{BEHAVIOR_GRAPH_ASSET_TYPE, BehaviorGraphCompiler, authored_revision};
 pub use keys::{
