@@ -18,6 +18,7 @@ acacia-ui-authoring = { path = "../acacia-ui-authoring" }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["audio", "authoring"] }
 acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg" }
 serde.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app" }

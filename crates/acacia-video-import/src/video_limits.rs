@@ -78,25 +78,13 @@ impl fmt::Display for VideoLimit {
 /// Both numbers travel because either alone leaves the author guessing: the
 /// ceiling without the claim does not say how far over the file is, and the
 /// claim without the ceiling does not say what to aim for.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
+#[error("{limit} is {stated}{unit}, over the import limit of {max}{unit}", unit = .limit.unit())]
 pub struct VideoLimitExceeded {
     pub limit: VideoLimit,
     pub stated: f64,
     pub max: f64,
 }
-
-impl fmt::Display for VideoLimitExceeded {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let unit = self.limit.unit();
-        write!(
-            f,
-            "{} is {}{unit}, over the import limit of {}{unit}",
-            self.limit, self.stated, self.max
-        )
-    }
-}
-
-impl std::error::Error for VideoLimitExceeded {}
 
 /// The ceilings a source has to sit under to be imported.
 ///

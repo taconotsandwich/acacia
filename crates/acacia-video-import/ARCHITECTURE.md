@@ -98,7 +98,7 @@ deadline between each and reporting each as progress:
 - `acacia-video` (`audio`, `authoring`), `acacia-video-ffmpeg`,
   `acacia-asset` and `acacia-import-core` (importer and worker hook
   contracts), `acacia-binary` (settings decoding), `acacia-paths`,
-  `acacia-ui-authoring`, `acacia-core`, `serde`.
+  `acacia-ui-authoring`, `acacia-core`, `serde`, `thiserror`.
 - `quality.engine-copyleft` (`just deps copyleft`) bans `ffmpeg-next`,
   which this crate reaches through `acacia-video-ffmpeg`, from the graphs
   of `acacia`, `acacia-runtime` and `acacia-runtime-cdylib`, so none of
