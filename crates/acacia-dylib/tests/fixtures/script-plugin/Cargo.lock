@@ -126,6 +126,7 @@ dependencies = [
  "hashbrown",
  "serde",
  "smallvec",
+ "thiserror",
  "tracing",
  "uuid",
  "web-time",

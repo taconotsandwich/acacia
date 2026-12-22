@@ -613,6 +613,7 @@ dependencies = [
  "hashbrown 0.17.1",
  "serde",
  "smallvec",
+ "thiserror 2.0.21",
  "tracing",
  "uuid",
  "web-time",

@@ -20,6 +20,7 @@ std = [
     "uuid/js",
     "serde/std",
     "glam/std",
+    "thiserror/std",
     "tracing/std",
 ]
 # Threaded phase execution and parallel queries. Off, the sequential executor
@@ -50,6 +51,7 @@ serde = { version = "=1.0.230", default-features = false, features = ["alloc", "
 smallvec.workspace = true
 glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 rayon = { workspace = true, optional = true }
+thiserror = { version = "=2.0.21", default-features = false }
 tracing = { version = "=0.1.44", default-features = false, features = ["release_max_level_info", "attributes"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

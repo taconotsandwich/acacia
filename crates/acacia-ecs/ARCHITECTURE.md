@@ -117,8 +117,8 @@ each barrier; otherwise systems run in order on the calling thread.
 
 - Workspace: `acacia-binary` and `acacia-core` without default features,
   `acacia-derive`, `acacia-profiler` with `profiler`. External: `glam`,
-  `hashbrown`, `serde`, `smallvec`, `tracing`, `uuid`; `rayon` with
-  `parallel`; `web-time` on `wasm32`.
+  `hashbrown`, `serde`, `smallvec`, `thiserror`, `tracing`, `uuid`;
+  `rayon` with `parallel`; `web-time` on `wasm32`.
 - `acacia-ui-api` depends on it optionally, within the first-party
   closure `dependency_contract` allows.
 - Dependents: about 150 crates, among them `acacia-app`, `acacia-node`,

@@ -8,35 +8,21 @@ use acacia_derive::Component;
 use crate::{ActivityPolicy, ActivityPolicyKind, Resource, World};
 
 /// Error returned by gameplay tag registration, lookup, and assignment.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TagError {
+    #[error("invalid tag '{0}': use nonempty dot-separated letters, digits, '_' or '-'")]
     InvalidName(String),
+    #[error("duplicate tag '{0}'")]
     DuplicateTag(String),
+    #[error("unknown tag '{0}'")]
     UnknownTag(String),
+    #[error("too many tags")]
     TooManyTags,
+    #[error("entity is not alive")]
     EntityDead,
+    #[error("tag registry is not installed")]
     RegistryNotInstalled,
 }
-
-impl core::fmt::Display for TagError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::InvalidName(name) => {
-                write!(
-                    f,
-                    "invalid tag '{name}': use nonempty dot-separated letters, digits, '_' or '-'"
-                )
-            }
-            Self::DuplicateTag(name) => write!(f, "duplicate tag '{name}'"),
-            Self::UnknownTag(name) => write!(f, "unknown tag '{name}'"),
-            Self::TooManyTags => f.write_str("too many tags"),
-            Self::EntityDead => f.write_str("entity is not alive"),
-            Self::RegistryNotInstalled => f.write_str("tag registry is not installed"),
-        }
-    }
-}
-
-impl core::error::Error for TagError {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TagId(u32);

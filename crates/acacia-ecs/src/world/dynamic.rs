@@ -4,38 +4,25 @@ use crate::component::Component;
 use crate::query::ActivityPolicyKind;
 
 /// Error returned by dynamic component insertion and removal on [`World`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum DynamicComponentError {
+    #[error("entity is dead")]
     EntityDead,
+    #[error("component type not registered")]
     NotRegistered,
+    #[error("component value type does not match registration")]
     TypeMismatch,
+    #[error("component is not byte accessible")]
     NotByteAccessible,
+    #[error("data size mismatch: expected {expected} bytes, got {actual}")]
     SizeMismatch { expected: usize, actual: usize },
+    #[error("component batch is empty")]
     EmptyBatch,
+    #[error("component type appears more than once")]
     DuplicateComponent,
+    #[error("cannot remove: required by dependent component '{dependent}'")]
     RemovalPrevented { dependent: &'static str },
 }
-
-impl core::fmt::Display for DynamicComponentError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::EntityDead => f.write_str("entity is dead"),
-            Self::NotRegistered => f.write_str("component type not registered"),
-            Self::TypeMismatch => f.write_str("component value type does not match registration"),
-            Self::NotByteAccessible => f.write_str("component is not byte accessible"),
-            Self::SizeMismatch { expected, actual } => {
-                write!(f, "data size mismatch: expected {expected} bytes, got {actual}")
-            }
-            Self::EmptyBatch => f.write_str("component batch is empty"),
-            Self::DuplicateComponent => f.write_str("component type appears more than once"),
-            Self::RemovalPrevented { dependent } => {
-                write!(f, "cannot remove: required by dependent component '{dependent}'")
-            }
-        }
-    }
-}
-
-impl core::error::Error for DynamicComponentError {}
 
 pub(super) fn entity_location_in(
     entities: &[EntityMeta],
