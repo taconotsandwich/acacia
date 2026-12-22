@@ -1379,6 +1379,7 @@ dependencies = [
  "acacia-input-core",
  "acacia-node",
  "raw-window-handle",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

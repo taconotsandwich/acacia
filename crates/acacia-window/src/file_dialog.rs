@@ -33,20 +33,11 @@ pub struct WindowFileDialogRequest {
 }
 
 /// Failure showing a native file dialog over a window.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum WindowFileDialogError {
+    #[error("{0}")]
     Unavailable(String),
 }
-
-impl std::fmt::Display for WindowFileDialogError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Unavailable(reason) => f.write_str(reason),
-        }
-    }
-}
-
-impl std::error::Error for WindowFileDialogError {}
 
 /// What one file dialog answered.
 #[derive(Clone, Debug, PartialEq, Eq)]
