@@ -6,7 +6,6 @@ use acacia_core::Entity;
 use acacia_ui_api::{UICodecError, UIDocumentInstanceId, UIEvent};
 use std::{
     cell::{Cell, RefCell},
-    fmt,
     rc::Rc,
 };
 
@@ -34,109 +33,40 @@ pub(crate) fn wire_to_entity(bits: u64) -> Entity {
 }
 
 /// Why reading GUI UI events from the host failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum EventReadError {
-    EditorContext(EditorContextError),
-    DecodeResponse(serde_json::Error),
-    Codec(UICodecError),
-}
-
-impl fmt::Display for EventReadError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EditorContext(error) => fmt::Display::fmt(error, f),
-            Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
-            Self::Codec(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl std::error::Error for EventReadError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorContext(error) => Some(error),
-            Self::DecodeResponse(error) => Some(error),
-            Self::Codec(error) => Some(error),
-        }
-    }
-}
-
-impl From<EditorContextError> for EventReadError {
-    fn from(error: EditorContextError) -> Self {
-        Self::EditorContext(error)
-    }
-}
-
-impl From<serde_json::Error> for EventReadError {
-    fn from(error: serde_json::Error) -> Self {
-        Self::DecodeResponse(error)
-    }
-}
-
-impl From<UICodecError> for EventReadError {
-    fn from(error: UICodecError) -> Self {
-        Self::Codec(error)
-    }
+    #[error("{0}")]
+    EditorContext(#[from] EditorContextError),
+    #[error("{0}")]
+    DecodeResponse(#[from] serde_json::Error),
+    #[error("{0}")]
+    Codec(#[from] UICodecError),
 }
 
 /// Why an editor [`Document`] or [`Element`] operation failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EditorDomError {
-    EditorGui(EditorGuiError),
+    #[error("{0}")]
+    EditorGui(#[from] EditorGuiError),
+    #[error("The editor UI document has been remounted")]
     Remounted,
-    EditorContext(EditorContextError),
-    DecodeResponse(Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    EditorContext(#[from] EditorContextError),
+    #[error("{0}")]
+    DecodeResponse(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("An element id must not be empty")]
     EmptyElementId,
+    #[error("A custom state name must not be empty")]
     EmptyStateName,
+    #[error("Failed to resolve the UI custom state")]
     UnresolvedState,
+    #[error("A UI numeric value must be finite")]
     NonFiniteNumber,
-}
-
-impl fmt::Display for EditorDomError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EditorGui(error) => fmt::Display::fmt(error, f),
-            Self::Remounted => f.write_str("The editor UI document has been remounted"),
-            Self::EditorContext(error) => fmt::Display::fmt(error, f),
-            Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
-            Self::EmptyElementId => f.write_str("An element id must not be empty"),
-            Self::EmptyStateName => f.write_str("A custom state name must not be empty"),
-            Self::UnresolvedState => f.write_str("Failed to resolve the UI custom state"),
-            Self::NonFiniteNumber => f.write_str("A UI numeric value must be finite"),
-        }
-    }
-}
-
-impl std::error::Error for EditorDomError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorGui(error) => Some(error),
-            Self::EditorContext(error) => Some(error),
-            Self::DecodeResponse(error) => Some(error.as_ref()),
-            Self::Remounted
-            | Self::EmptyElementId
-            | Self::EmptyStateName
-            | Self::UnresolvedState
-            | Self::NonFiniteNumber => None,
-        }
-    }
 }
 
 impl EditorDomError {
     pub(crate) fn from_decode_response(error: serde_json::Error) -> Self {
         Self::DecodeResponse(Box::new(error))
-    }
-}
-
-impl From<EditorGuiError> for EditorDomError {
-    fn from(error: EditorGuiError) -> Self {
-        Self::EditorGui(error)
-    }
-}
-
-impl From<EditorContextError> for EditorDomError {
-    fn from(error: EditorContextError) -> Self {
-        Self::EditorContext(error)
     }
 }
 

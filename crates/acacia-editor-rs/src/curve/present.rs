@@ -1,37 +1,15 @@
 use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
 use crate::{Document, EditorDomError, EditorGui, EditorGuiError, Element};
 use acacia_ui_api::{UIEvent, UIPointerButton};
-use std::{fmt, rc::Rc};
+use std::rc::Rc;
 
 /// Why presenting a [`CurveEditor`] to its UI document failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum CurvePresentError {
-    Dom(EditorDomError),
+    #[error("{0}")]
+    Dom(#[from] EditorDomError),
+    #[error("The curve document has no element '{id}'")]
     MissingElement { id: String },
-}
-
-impl fmt::Display for CurvePresentError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Dom(error) => fmt::Display::fmt(error, f),
-            Self::MissingElement { id } => write!(f, "The curve document has no element '{id}'"),
-        }
-    }
-}
-
-impl std::error::Error for CurvePresentError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Dom(error) => Some(error),
-            Self::MissingElement { .. } => None,
-        }
-    }
-}
-
-impl From<EditorDomError> for CurvePresentError {
-    fn from(error: EditorDomError) -> Self {
-        Self::Dom(error)
-    }
 }
 
 /// One pooled handle as last written: where it stands, and whether selected.

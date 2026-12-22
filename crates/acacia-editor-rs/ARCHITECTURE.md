@@ -82,18 +82,17 @@ Package: none. Zone: runtime.
    the declaration's `supportsMultiEdit`. An Inspector section lists its
    nodes primary first (`show` refuses one that does not), and
    `FieldHandle::set_value` writes all of them in one route call.
-10. Engine-side APIs return typed `<Subject>Error` enums (handwritten
-    `Display` and `Error` without `thiserror`), while author-implemented
-    extension traits and action callbacks return
-    `Result<_, Box<dyn std::error::Error + Send + Sync>>` so extensions
-    can propagate any error type with `?`.
+10. Engine-side APIs return typed `<Subject>Error` enums derived with
+    `thiserror`, while author-implemented extension traits and action
+    callbacks return `Result<_, Box<dyn std::error::Error + Send + Sync>>`
+    so extensions can propagate any error type with `?`.
 
 ## Dependencies
 
 - `acacia-asset` (`RuntimeRole` of a build profile), `acacia-editor-protocol`, `acacia-ffi-abi`, `acacia-script-manifest`,
   `acacia-scripting-tools`, `acacia-ui-api`, `acacia-value`,
   `acacia-binary`, `acacia-core`, `acacia-input-core`, `glam`,
-  `schemars`; optional `acacia-script-rs`, `acacia-script-host`, `acacia-tree`, `acacia-dylib`
+  `schemars`, `thiserror`; optional `acacia-script-rs`, `acacia-script-host`, `acacia-tree`, `acacia-dylib`
   and `acacia-graph`.
 - Dependents: `acacia` (feature `editor`), `acacia-editor-host` (feature `host`), `acacia-editor-app`,
   `acacia-editor-ui`, the package editor crates and

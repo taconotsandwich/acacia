@@ -1,4 +1,4 @@
-use std::{cell::Cell, fmt, ptr::NonNull, rc::Rc};
+use std::{cell::Cell, ptr::NonNull, rc::Rc};
 
 use acacia_editor_protocol::callback::{MAX_MESSAGE_BYTES, valid_exchange_buffers};
 use serde_json::{Value, json};
@@ -7,53 +7,24 @@ use crate::{
     EditorDeclarationsError, EditorPluginSession, EditorSessionError, native::HostDispatch, plugins::PluginScope,
 };
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 enum PluginDispatchError {
-    DecodeRequest(serde_json::Error),
+    #[error("{0}")]
+    DecodeRequest(#[source] serde_json::Error),
+    #[error("Missing Rust editor operation")]
     MissingOperation,
-    Declarations(EditorDeclarationsError),
-    DecodeDeclarations(serde_json::Error),
+    #[error("{0}")]
+    Declarations(#[from] EditorDeclarationsError),
+    #[error("{0}")]
+    DecodeDeclarations(#[source] serde_json::Error),
+    #[error("Missing Rust editor host")]
     MissingHost,
+    #[error("The Rust editor session is already initialized")]
     AlreadyInitialized,
+    #[error("No Rust editor session is loaded")]
     SessionNotLoaded,
-    EditorSession(EditorSessionError),
-}
-
-impl fmt::Display for PluginDispatchError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::DecodeRequest(error) | Self::DecodeDeclarations(error) => fmt::Display::fmt(error, f),
-            Self::MissingOperation => f.write_str("Missing Rust editor operation"),
-            Self::Declarations(error) => fmt::Display::fmt(error, f),
-            Self::MissingHost => f.write_str("Missing Rust editor host"),
-            Self::AlreadyInitialized => f.write_str("The Rust editor session is already initialized"),
-            Self::SessionNotLoaded => f.write_str("No Rust editor session is loaded"),
-            Self::EditorSession(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl std::error::Error for PluginDispatchError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::DecodeRequest(error) | Self::DecodeDeclarations(error) => Some(error),
-            Self::Declarations(error) => Some(error),
-            Self::EditorSession(error) => Some(error),
-            Self::MissingOperation | Self::MissingHost | Self::AlreadyInitialized | Self::SessionNotLoaded => None,
-        }
-    }
-}
-
-impl From<EditorDeclarationsError> for PluginDispatchError {
-    fn from(error: EditorDeclarationsError) -> Self {
-        Self::Declarations(error)
-    }
-}
-
-impl From<EditorSessionError> for PluginDispatchError {
-    fn from(error: EditorSessionError) -> Self {
-        Self::EditorSession(error)
-    }
+    #[error("{0}")]
+    EditorSession(#[from] EditorSessionError),
 }
 
 thread_local! {

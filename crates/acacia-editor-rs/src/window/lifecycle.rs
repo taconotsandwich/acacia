@@ -180,38 +180,10 @@ impl Windows {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 enum CloseRequestError {
-    Window(EditorWindowError),
-    Session(EditorSessionError),
-}
-
-impl fmt::Display for CloseRequestError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Window(error) => fmt::Display::fmt(error, f),
-            Self::Session(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl std::error::Error for CloseRequestError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Window(error) => Some(error),
-            Self::Session(error) => Some(error),
-        }
-    }
-}
-
-impl From<EditorWindowError> for CloseRequestError {
-    fn from(error: EditorWindowError) -> Self {
-        Self::Window(error)
-    }
-}
-
-impl From<EditorSessionError> for CloseRequestError {
-    fn from(error: EditorSessionError) -> Self {
-        Self::Session(error)
-    }
+    #[error("{0}")]
+    Window(#[from] EditorWindowError),
+    #[error("{0}")]
+    Session(#[from] EditorSessionError),
 }

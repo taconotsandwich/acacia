@@ -1,5 +1,3 @@
-use std::fmt;
-
 #[cfg(feature = "plugin")]
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -15,39 +13,17 @@ pub use acacia_editor_protocol::build::{
 use acacia_editor_protocol::routes::api;
 
 /// Why a [`BuildPipeline`] call failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum BuildPipelineError {
-    EditorContext(EditorContextError),
-    DecodeResponse(Box<dyn std::error::Error + Send + Sync>),
-}
-
-impl fmt::Display for BuildPipelineError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EditorContext(error) => fmt::Display::fmt(error, f),
-            Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl std::error::Error for BuildPipelineError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorContext(error) => Some(error),
-            Self::DecodeResponse(error) => Some(error.as_ref()),
-        }
-    }
+    #[error("{0}")]
+    EditorContext(#[from] EditorContextError),
+    #[error("{0}")]
+    DecodeResponse(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl BuildPipelineError {
     fn from_decode_response(error: serde_json::Error) -> Self {
         Self::DecodeResponse(Box::new(error))
-    }
-}
-
-impl From<EditorContextError> for BuildPipelineError {
-    fn from(error: EditorContextError) -> Self {
-        Self::EditorContext(error)
     }
 }
 
@@ -84,37 +60,18 @@ impl BuildPipeline {
 
 /// Why running a Rust [`BuildProcessor`] callback failed.
 #[cfg(feature = "plugin")]
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum BuildProcessorError {
-    DecodeRequest(serde_json::Error),
+    #[error("{0}")]
+    DecodeRequest(#[source] serde_json::Error),
+    #[error("Unknown build target '{target}'")]
     UnknownTarget { target: String },
+    #[error("Unknown build profile '{profile}'")]
     UnknownProfile { profile: String },
+    #[error("Unknown build result '{result}'")]
     UnknownResult { result: String },
-    Processor(Box<dyn std::error::Error + Send + Sync>),
-}
-
-#[cfg(feature = "plugin")]
-impl std::fmt::Display for BuildProcessorError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::DecodeRequest(error) => std::fmt::Display::fmt(error, f),
-            Self::UnknownTarget { target } => write!(f, "Unknown build target '{target}'"),
-            Self::UnknownProfile { profile } => write!(f, "Unknown build profile '{profile}'"),
-            Self::UnknownResult { result } => write!(f, "Unknown build result '{result}'"),
-            Self::Processor(error) => std::fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-#[cfg(feature = "plugin")]
-impl std::error::Error for BuildProcessorError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::DecodeRequest(error) => Some(error),
-            Self::Processor(error) => Some(error.as_ref()),
-            Self::UnknownTarget { .. } | Self::UnknownProfile { .. } | Self::UnknownResult { .. } => None,
-        }
-    }
+    #[error("{0}")]
+    Processor(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 /// A player build as the native editor sends it.

@@ -10,7 +10,7 @@ use acacia_graph::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{fmt, path::PathBuf};
+use std::path::PathBuf;
 
 use crate::{EditorSessionError, plugins::PluginScope, session::catch_panic};
 
@@ -50,33 +50,16 @@ pub struct GraphNodePreviewProviderFactory {
 #[doc(hidden)]
 pub static EDITOR_GRAPH_NODE_PREVIEW_PROVIDERS: [GraphNodePreviewProviderFactory] = [..];
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 enum SchemaReadError {
+    #[error("it describes the domain '{0}'")]
     DomainMismatch(String),
-    Invalid(GraphRegistryError),
-    Encode(serde_json::Error),
+    #[error("{0}")]
+    Invalid(#[source] GraphRegistryError),
+    #[error("{0}")]
+    Encode(#[source] serde_json::Error),
+    #[error("{0}")]
     CallbackPanicked(String),
-}
-
-impl fmt::Display for SchemaReadError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::DomainMismatch(domain) => write!(f, "it describes the domain '{domain}'"),
-            Self::Invalid(error) => fmt::Display::fmt(error, f),
-            Self::Encode(error) => fmt::Display::fmt(error, f),
-            Self::CallbackPanicked(panic) => f.write_str(panic),
-        }
-    }
-}
-
-impl std::error::Error for SchemaReadError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Invalid(error) => Some(error),
-            Self::Encode(error) => Some(error),
-            Self::DomainMismatch(_) | Self::CallbackPanicked(_) => None,
-        }
-    }
 }
 
 /// The schema of every admitted domain, and why any other could not be read.

@@ -1,4 +1,4 @@
-use std::{cell::Cell, fmt, rc::Rc};
+use std::{cell::Cell, rc::Rc};
 
 use acacia_script_host::editor::EditorDeclarationKind;
 use serde_json::Value;
@@ -274,16 +274,9 @@ fn reported(result: Result<Value, EditorSessionError>) -> Vec<String> {
 }
 
 /// Panic payload text caught at an extension callback boundary.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
 pub(crate) struct CallbackPanic(pub(crate) String);
-
-impl fmt::Display for CallbackPanic {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for CallbackPanic {}
 
 impl From<CallbackPanic> for EditorSessionError {
     fn from(panic: CallbackPanic) -> Self {
@@ -291,40 +284,18 @@ impl From<CallbackPanic> for EditorSessionError {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum CallbackInvokeError {
+    #[error("The Rust editor session has unloaded")]
     SessionUnloaded,
+    #[error("No executable Rust {kind} handler for '{target}'")]
     MissingHandler { kind: String, target: String },
+    #[error("More than one Rust {kind} handler for '{target}'")]
     DuplicateHandler { kind: String, target: String },
-    Panicked(CallbackPanic),
+    #[error("{0}")]
+    Panicked(#[source] CallbackPanic),
+    #[error("{0}")]
     Returned(String),
-}
-
-impl fmt::Display for CallbackInvokeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::SessionUnloaded => f.write_str("The Rust editor session has unloaded"),
-            Self::MissingHandler { kind, target } => {
-                write!(f, "No executable Rust {kind} handler for '{target}'")
-            }
-            Self::DuplicateHandler { kind, target } => {
-                write!(f, "More than one Rust {kind} handler for '{target}'")
-            }
-            Self::Panicked(panic) => fmt::Display::fmt(panic, f),
-            Self::Returned(message) => f.write_str(message),
-        }
-    }
-}
-
-impl std::error::Error for CallbackInvokeError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Panicked(panic) => Some(panic),
-            Self::SessionUnloaded | Self::MissingHandler { .. } | Self::DuplicateHandler { .. } | Self::Returned(_) => {
-                None
-            }
-        }
-    }
 }
 
 pub(crate) fn invoke_raw_callback(

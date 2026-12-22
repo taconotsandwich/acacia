@@ -8,7 +8,6 @@ use acacia_ui_api::UIEvent;
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, Ref, RefCell, RefMut},
-    fmt,
     rc::Rc,
     time::Duration,
 };
@@ -21,64 +20,32 @@ pub(crate) use registry::Windows;
 pub use acacia_script_manifest::editor::{EditorWindowDeclaration, EditorWindowInstances};
 
 /// Why a window handle, property, registry, or open operation failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EditorWindowError {
-    EditorContext(EditorContextError),
+    #[error("{0}")]
+    EditorContext(#[from] EditorContextError),
+    #[error("The Rust window session is unavailable")]
     SessionUnavailable,
+    #[error("The Rust window session is retiring")]
     SessionRetiring,
+    #[error("The Rust editor window has retired")]
     Retired,
+    #[error("Window update intervals must be positive")]
     NonPositiveUpdateInterval,
+    #[error("The window properties are already being edited")]
     PropertiesAlreadyEditing,
+    #[error("The window properties are already borrowed")]
     PropertiesAlreadyBorrowed,
+    #[error("Too many repaint requests")]
     TooManyRepaintRequests,
-    InvalidDeclaration(Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    InvalidDeclaration(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("Editor window '{id}' is already registered or open")]
     DuplicateWindowId { id: String },
+    #[error("An editor window type must have exactly one registration")]
     AmbiguousRegistration,
-    Open(Box<dyn std::error::Error + Send + Sync>),
-}
-
-impl fmt::Display for EditorWindowError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EditorContext(error) => fmt::Display::fmt(error, f),
-            Self::SessionUnavailable => f.write_str("The Rust window session is unavailable"),
-            Self::SessionRetiring => f.write_str("The Rust window session is retiring"),
-            Self::Retired => f.write_str("The Rust editor window has retired"),
-            Self::NonPositiveUpdateInterval => f.write_str("Window update intervals must be positive"),
-            Self::PropertiesAlreadyEditing => f.write_str("The window properties are already being edited"),
-            Self::PropertiesAlreadyBorrowed => f.write_str("The window properties are already borrowed"),
-            Self::TooManyRepaintRequests => f.write_str("Too many repaint requests"),
-            Self::InvalidDeclaration(error) => fmt::Display::fmt(error, f),
-            Self::DuplicateWindowId { id } => write!(f, "Editor window '{id}' is already registered or open"),
-            Self::AmbiguousRegistration => f.write_str("An editor window type must have exactly one registration"),
-            Self::Open(error) => fmt::Display::fmt(error, f),
-        }
-    }
-}
-
-impl std::error::Error for EditorWindowError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorContext(error) => Some(error),
-            Self::InvalidDeclaration(error) => Some(error.as_ref()),
-            Self::Open(error) => Some(error.as_ref()),
-            Self::SessionUnavailable
-            | Self::SessionRetiring
-            | Self::Retired
-            | Self::NonPositiveUpdateInterval
-            | Self::PropertiesAlreadyEditing
-            | Self::PropertiesAlreadyBorrowed
-            | Self::TooManyRepaintRequests
-            | Self::DuplicateWindowId { .. }
-            | Self::AmbiguousRegistration => None,
-        }
-    }
-}
-
-impl From<EditorContextError> for EditorWindowError {
-    fn from(error: EditorContextError) -> Self {
-        Self::EditorContext(error)
-    }
+    #[error("{0}")]
+    Open(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl EditorWindowError {

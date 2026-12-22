@@ -1,5 +1,3 @@
-use std::fmt;
-
 use acacia_editor_protocol::viewport::ToolShape;
 #[cfg(feature = "plugin")]
 use acacia_editor_protocol::viewport::ToolView;
@@ -10,26 +8,17 @@ pub use acacia_editor_protocol::viewport::{
 };
 
 /// Why a [`ToolDrawContext`] geometry or projection call was rejected.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ToolDrawError {
+    #[error("Tool drawing coordinates and colors must be finite")]
     NonFiniteValue,
+    #[error("A tool {field} must not be zero")]
     ZeroVector { field: &'static str },
+    #[error("Tool meshes must name a mesh asset")]
     NilMeshAsset,
+    #[error("Tool screen shapes need a finite, non-negative pixel size")]
     InvalidScreenSize,
 }
-
-impl fmt::Display for ToolDrawError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NonFiniteValue => f.write_str("Tool drawing coordinates and colors must be finite"),
-            Self::ZeroVector { field } => write!(f, "A tool {field} must not be zero"),
-            Self::NilMeshAsset => f.write_str("Tool meshes must name a mesh asset"),
-            Self::InvalidScreenSize => f.write_str("Tool screen shapes need a finite, non-negative pixel size"),
-        }
-    }
-}
-
-impl std::error::Error for ToolDrawError {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ToolKeyEvent {

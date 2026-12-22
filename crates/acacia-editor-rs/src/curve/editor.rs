@@ -1,49 +1,35 @@
 use super::{CurveAxis, CurveDomain, CurvePoint, CurveSurface, CurveView};
 use acacia_ui_api::UIDocumentInstanceId;
-use std::fmt::{self, Write as _};
+use std::fmt::Write as _;
 
 /// Why constructing or editing a [`CurveEditor`] failed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CurveEditorError {
+    #[error("The curve's {axis} range must be finite and rising")]
     InvalidAxisRange { axis: &'static str },
+    #[error("The curve's {axis} snap step must be positive")]
     InvalidAxisSnap { axis: &'static str },
+    #[error("A curve needs at least one interpolation")]
     EmptyInterpolations,
+    #[error("A curve needs at least one point")]
     ZeroMinPoints,
+    #[error("A curve surface must have a positive size")]
     InvalidSurfaceSize,
+    #[error("This curve needs at least {min} points")]
     TooFewPoints { min: usize },
+    #[error("The document offers {capacity} curve points but the curve holds {actual}")]
     TooManyPoints { capacity: usize, actual: usize },
+    #[error("A curve point lies outside the curve's ranges")]
     PointOutOfRange,
+    #[error("Curve points must rise in x")]
     PointsNotRising,
+    #[error("This curve does not offer that interpolation")]
     UnsupportedInterpolation,
+    #[error("The curve has no point {index}")]
     PointIndexOutOfRange { index: usize },
+    #[error("A curve zoom factor must be positive")]
     InvalidZoomFactor,
 }
-
-impl fmt::Display for CurveEditorError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidAxisRange { axis } => write!(f, "The curve's {axis} range must be finite and rising"),
-            Self::InvalidAxisSnap { axis } => write!(f, "The curve's {axis} snap step must be positive"),
-            Self::EmptyInterpolations => f.write_str("A curve needs at least one interpolation"),
-            Self::ZeroMinPoints => f.write_str("A curve needs at least one point"),
-            Self::InvalidSurfaceSize => f.write_str("A curve surface must have a positive size"),
-            Self::TooFewPoints { min } => write!(f, "This curve needs at least {min} points"),
-            Self::TooManyPoints { capacity, actual } => {
-                write!(
-                    f,
-                    "The document offers {capacity} curve points but the curve holds {actual}"
-                )
-            }
-            Self::PointOutOfRange => f.write_str("A curve point lies outside the curve's ranges"),
-            Self::PointsNotRising => f.write_str("Curve points must rise in x"),
-            Self::UnsupportedInterpolation => f.write_str("This curve does not offer that interpolation"),
-            Self::PointIndexOutOfRange { index } => write!(f, "The curve has no point {index}"),
-            Self::InvalidZoomFactor => f.write_str("A curve zoom factor must be positive"),
-        }
-    }
-}
-
-impl std::error::Error for CurveEditorError {}
 
 /// How far apart, in pixels, the drawn line samples the domain.
 const LINE_STEP: f32 = 2.0;

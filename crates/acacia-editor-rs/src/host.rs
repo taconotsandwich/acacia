@@ -1,4 +1,3 @@
-use std::fmt;
 use std::path::Path;
 use std::{cell::Cell, marker::PhantomData, rc::Rc};
 
@@ -8,61 +7,30 @@ use serde_json::{Value, json};
 use crate::native::{ABI_VERSION, EditorExchangeError, HostDispatch, PluginDispatch, exchange};
 
 /// Why loading or calling a compiled Rust editor plugin image failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EditorImageError {
-    LoadLibrary(DylibError),
-    MissingSymbol { symbol: &'static str, source: DylibError },
+    #[error("{0}")]
+    LoadLibrary(#[source] DylibError),
+    #[error("Rust editor image symbol '{symbol}' is unavailable: {source}")]
+    MissingSymbol {
+        symbol: &'static str,
+        #[source]
+        source: DylibError,
+    },
+    #[error("Rust editor image ABI: unsupported version {actual}; expected {expected}")]
     UnsupportedAbi { actual: u32, expected: u32 },
+    #[error("This Rust editor image already owns a session")]
     SessionAlreadyOwned,
+    #[error("This Rust editor image has no initialized session")]
     SessionNotInitialized,
-    EncodeRequest(serde_json::Error),
-    EditorExchange(EditorExchangeError),
-    DecodeResponse(serde_json::Error),
+    #[error("{0}")]
+    EncodeRequest(#[source] serde_json::Error),
+    #[error("{0}")]
+    EditorExchange(#[from] EditorExchangeError),
+    #[error("{0}")]
+    DecodeResponse(#[source] serde_json::Error),
+    #[error("{0}")]
     ImageReported(String),
-}
-
-impl fmt::Display for EditorImageError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::LoadLibrary(error) => fmt::Display::fmt(error, f),
-            Self::MissingSymbol { symbol, source } => {
-                write!(f, "Rust editor image symbol '{symbol}' is unavailable: {source}")
-            }
-            Self::UnsupportedAbi { actual, expected } => {
-                write!(
-                    f,
-                    "Rust editor image ABI: unsupported version {actual}; expected {expected}"
-                )
-            }
-            Self::SessionAlreadyOwned => f.write_str("This Rust editor image already owns a session"),
-            Self::SessionNotInitialized => f.write_str("This Rust editor image has no initialized session"),
-            Self::EncodeRequest(error) => fmt::Display::fmt(error, f),
-            Self::EditorExchange(error) => fmt::Display::fmt(error, f),
-            Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
-            Self::ImageReported(message) => f.write_str(message),
-        }
-    }
-}
-
-impl std::error::Error for EditorImageError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::LoadLibrary(error) => Some(error),
-            Self::MissingSymbol { source, .. } => Some(source),
-            Self::EncodeRequest(error) | Self::DecodeResponse(error) => Some(error),
-            Self::EditorExchange(error) => Some(error),
-            Self::UnsupportedAbi { .. }
-            | Self::SessionAlreadyOwned
-            | Self::SessionNotInitialized
-            | Self::ImageReported(_) => None,
-        }
-    }
-}
-
-impl From<EditorExchangeError> for EditorImageError {
-    fn from(error: EditorExchangeError) -> Self {
-        Self::EditorExchange(error)
-    }
 }
 
 #[derive(Clone, Copy)]
