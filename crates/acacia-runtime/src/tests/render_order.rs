@@ -29,21 +29,9 @@ const MIXED_FULL: [&str; 6] = [
     "acacia-particles3d",
 ];
 
-/// A player of [`BASE`] and `packages`, composed as the runtime composes one
-/// up to its render pipeline, without a device.
+/// A player of [`BASE`] and `packages`, composed up to its render pipeline.
 fn composed(packages: &[&str]) -> App {
-    let config = runtime_config_with_packages(&[&BASE[..], packages].concat());
-    let mut app = App::new();
-    app.add_plugins(acacia_app::MinimalPlugins);
-    plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
-    if config.is_2d_only() {
-        plugins::render::add_post_plugins(&mut app, &config);
-        plugins::packages::apply_runtime_config(&mut app, &config);
-        plugins::tail::add_2d_tail_plugins(&mut app, &config);
-    } else {
-        plugins::render::add_platform_plugins_after_gpu(&mut app, &config);
-    }
-    app
+    composed_without_device(&[&BASE[..], packages].concat())
 }
 
 /// The features of `pipeline` in the order they draw in.
