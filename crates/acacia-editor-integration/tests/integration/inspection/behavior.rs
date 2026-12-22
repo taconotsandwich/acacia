@@ -5,12 +5,13 @@ use acacia_behavior::authoring::{
     BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema,
     BehaviorTaskCatalog, authored_revision, behavior_graph_domain,
 };
+use acacia_behavior::engine::behavior_graph_from_runtime_bytes;
 use acacia_behavior::inspection::{
     BEHAVIOR_COMMAND_PAYLOAD, BEHAVIOR_INSPECTION_DOMAIN, BEHAVIOR_RECORD_PAYLOAD, BehaviorCommand, BehaviorRecord,
 };
 use acacia_behavior::{
-    BehaviorGraph, BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, LayerStatus,
-    LeafKind, LeafResult, VmYield,
+    BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, LayerStatus, LeafKind,
+    LeafResult, VmYield,
 };
 use acacia_binary::value::Value;
 use acacia_binary::{BinaryError, binary_value, typed_payload};
@@ -179,7 +180,7 @@ struct Running {
 
 impl Running {
     fn new(document: &GraphDocument) -> Self {
-        let graph = BehaviorGraph::from_runtime_bytes(&runtime_bytes(document)).expect("the graph loads");
+        let graph = behavior_graph_from_runtime_bytes(&runtime_bytes(document)).expect("the graph loads");
         let mut world = World::new();
         world.register_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
         let entity = world.spawn();

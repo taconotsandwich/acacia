@@ -17,7 +17,7 @@ fn deferred_read_your_writes_position() {
             let live = world
                 .get_component::<Transform3D>(acacia_core::Entity::from(entity))
                 .unwrap();
-            assert_eq!(live.position, Vec3::ZERO, "live world must not be mutated");
+            assert_eq!(live.local_position(), Vec3::ZERO, "live world must not be mutated");
         });
 
         end_script_overlay();
@@ -149,7 +149,7 @@ fn deferred_write_becomes_live_after_flush() {
         scope.with_mut(|world| {
             let before = world.get_component::<Transform3D>(e).unwrap();
             assert_eq!(
-                before.position,
+                before.local_position(),
                 Vec3::ZERO,
                 "live world must not be mutated before flush"
             );
@@ -166,13 +166,13 @@ fn deferred_write_becomes_live_after_flush() {
 
     let after = world.get_component::<Transform3D>(e).unwrap();
     assert_eq!(
-        after.position,
+        after.local_position(),
         Vec3::new(5.0, 6.0, 7.0),
         "next phase must observe the flushed write"
     );
     // Other fields are preserved by the SetPosition flush.
     assert_eq!(
-        after.scale,
+        after.local_scale(),
         Vec3::new(2.0, 3.0, 4.0),
         "scale must be unchanged by a position-only write"
     );
@@ -237,7 +237,7 @@ fn deferred_two_scripts_order_independent() {
         world
             .get_component::<Transform3D>(acacia_core::Entity::from(entity))
             .unwrap()
-            .position
+            .local_position()
             .x
     }
 
@@ -308,7 +308,7 @@ fn non_deferred_writes_are_immediate() {
             let live = world
                 .get_component::<Transform3D>(acacia_core::Entity::from(entity))
                 .unwrap();
-            assert_eq!(live.position, Vec3::new(3.0, 4.0, 5.0));
+            assert_eq!(live.local_position(), Vec3::new(3.0, 4.0, 5.0));
         });
         // No command was buffered in the immediate path.
         assert!(take_commands().is_empty(), "immediate path must not defer");

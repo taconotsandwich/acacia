@@ -94,18 +94,16 @@ impl LineScene {
         acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(FRAME_SECONDS);
         for &trail in &self.trails {
-            self.app
-                .world
-                .get_component_mut::<WorldTransform3D>(trail)
-                .unwrap()
-                .position += TRAIL_STEP;
+            let wt = self.app.world.get_component_mut::<WorldTransform3D>(trail).unwrap();
+            *wt = acacia_ecs::engine::world_transform_3d(wt.position() + TRAIL_STEP, wt.rotation(), wt.scale());
         }
         if camera_moves {
-            self.app
+            let wt = self
+                .app
                 .world
                 .get_component_mut::<WorldTransform3D>(self.camera)
-                .unwrap()
-                .position += CAMERA_STEP;
+                .unwrap();
+            *wt = acacia_ecs::engine::world_transform_3d(wt.position() + CAMERA_STEP, wt.rotation(), wt.scale());
         }
     }
 

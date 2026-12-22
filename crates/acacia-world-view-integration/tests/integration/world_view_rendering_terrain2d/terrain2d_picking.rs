@@ -1,6 +1,5 @@
 use acacia_core::Aabb2D;
 use acacia_core::AssetId;
-use acacia_ecs::WorldTransform2D;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_atlas_2d;
 use acacia_render2d::Sprite;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -10,7 +9,6 @@ use acacia_rendering_editor::viewport::test_support::terrain2d_picking::spawn_te
 use acacia_terrain::terrain2d::ShapeAngleRange;
 use acacia_terrain::terrain2d::ShapeFill;
 use acacia_terrain::terrain2d::ShapePoint;
-use acacia_terrain::terrain2d::ShapeProfile;
 use acacia_terrain::terrain2d::Terrain2D;
 use glam::Vec2;
 
@@ -19,13 +17,14 @@ fn clicking_inside_a_terrain2d_fill_selects_its_node() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new_without_gpu(256, 256);
     let mut terrain = Terrain2D::default();
-    terrain.profile = loaded(ShapeProfile {
-        fill: ShapeFill {
+    terrain.set_profile(loaded(acacia_terrain::engine::terrain2d::new_shape_profile(
+        ShapeFill {
             texture: Some(AssetId::new()),
             ..ShapeFill::default()
         },
-        ..ShapeProfile::default()
-    });
+        Vec::new(),
+        Vec::new(),
+    )));
     // A right triangle, whose bounds hold points its fill does not.
     terrain
         .set_points(&[
@@ -60,16 +59,17 @@ fn clicking_an_open_terrain2d_edge_selects_it() {
         100.0,
     );
     let mut terrain = Terrain2D::default();
-    terrain.profile = loaded(ShapeProfile {
-        angle_ranges: vec![ShapeAngleRange {
+    terrain.set_profile(loaded(acacia_terrain::engine::terrain2d::new_shape_profile(
+        ShapeFill::default(),
+        vec![ShapeAngleRange {
             start: -45.0,
             end: 45.0,
             order: 0,
             sprites: vec![loaded(edge)],
         }],
-        ..ShapeProfile::default()
-    });
-    terrain.is_open_ended = true;
+        Vec::new(),
+    )));
+    terrain.set_is_open_ended(true);
     terrain
         .set_points(&[
             ShapePoint::linear(Vec2::new(-1.0, 0.0)),

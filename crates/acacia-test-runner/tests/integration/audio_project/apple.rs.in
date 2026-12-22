@@ -2,7 +2,7 @@ use super::{apple_capture::AppleCapture, evidence::failure};
 use acacia_audio::{
     AudioBackend, AudioClipData, AudioDevices, AudioInput, AudioInputPermission, AudioMixer,
     AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, BusId, Fade,
-    PlaybackState, AudioVoiceId, VoiceMonitor,
+    AudioRenderState, AudioVoiceId, VoiceMonitor,
 };
 use acacia::script::ScriptCtx;
 use acacia_test::native::{EventProbe, Expect, ScriptTest, TestContext, TestStep};
@@ -66,23 +66,22 @@ impl AppleOutputLifecycle {
         let format = audio
             .output_format()
             .ok_or_else(|| failure("output format is missing"))?;
-        Expect::is_true(audio.clock_handle().current_samples() >= self.checkpoint.0)?;
+        Expect::is_true(AudioState::of(&audio).clock_handle().current_samples() >= self.checkpoint.0)?;
         Expect::is_true(self.monitor.as_ref().unwrap().played_seconds() >= self.checkpoint.1)?;
         Expect::equal(
-            PlaybackState::Playing,
+            AudioRenderState::Playing,
             self.monitor.as_ref().unwrap().read().state,
         )?;
         acacia_test::engine::observe_value(test, "output", json!({"backend": format.backend.id(), "device": format.device_id,
             "device_name": format.device_name, "sample_rate": format.sample_rate, "channels": format.channels,
-            "buffering": format.buffering, "latency_frames": audio.clock_handle().output_latency_frames(),
-            "dsp_sample": audio.clock_handle().current_samples()}))?;
-        acacia_test::engine::observe_value(test, "diagnostics", audio.diagnostics())
+            "buffering": format.buffering, "latency_frames": AudioState::of(&audio).clock_handle().output_latency_frames(),
+            "dsp_sample": AudioState::of(&audio).clock_handle().current_samples()}))?;
+        acacia_test::engine::observe_value(test, "diagnostics", AudioState::of(&audio).diagnostics())
     }
 
     fn checkpoint(&mut self, cx: &ScriptCtx<'_>) {
         self.checkpoint = (
-            cx.resource::<Audio>()
-                .unwrap()
+            AudioState::of(&cx.resource::<Audio>().unwrap())
                 .clock_handle()
                 .current_samples(),
             self.monitor.as_ref().unwrap().played_seconds(),
@@ -149,7 +148,9 @@ impl ScriptTest for AppleOutputLifecycle {
         audio.set_master_volume(0.0).map_err(failure)?;
         self.monitor = audio.voice_monitor(self.voice.unwrap());
         Expect::is_true(self.monitor.is_some())?;
-        audio.set_output_fallback_backend(None).map_err(failure)?;
+        AudioState::of_mut(&mut audio)
+            .set_output_fallback_backend(None)
+            .map_err(failure)?;
         audio
             .switch_output_device(None, Some(AudioBackend::Phase))
             .map_err(failure)?;
@@ -245,9 +246,9 @@ impl ScriptTest for AppleOutputLifecycle {
                     if let Some(capture) = &self.capture {
                         Expect::is_true(capture.session.is_suspended())?;
                     }
-                    let before = audio.clock_handle().current_samples();
+                    let before = AudioState::of(&audio).clock_handle().current_samples();
                     Expect::equal(vec![0.0; 274], audio.render(137).map_err(failure)?)?;
-                    Expect::equal(before + 137, audio.clock_handle().current_samples())?;
+                    Expect::equal(before + 137, AudioState::of(&audio).clock_handle().current_samples())?;
                     acacia_test::engine::observe_value(test, "switch", json!({"manual_frames": 137, "clock_preserved": before >= self.checkpoint.0}))?;
                     if let Some(capture) = &self.capture {
                         Expect::equal(input_position.unwrap(), capture.session.position())?;
@@ -303,7 +304,7 @@ impl ScriptTest for AppleOutputLifecycle {
                 if self.processing.as_mut().unwrap().resume(cx, test)? {
                     self.processing = None;
                     Expect::equal(
-                        PlaybackState::Playing,
+                        AudioRenderState::Playing,
                         self.monitor.as_ref().unwrap().read().state,
                     )?;
                     self.close(cx)?;
@@ -316,7 +317,7 @@ impl ScriptTest for AppleOutputLifecycle {
                 {
                     audio.render(256).map_err(failure)?;
                     if self.monitor.as_ref().unwrap().read().state.is_terminal() {
-                        audio.reconcile_voices();
+                        AudioState::of_mut(&mut audio).reconcile_voices();
                         Expect::is_true(audio.voice_monitor(self.voice.unwrap()).is_none())?;
                         Expect::is_true(audio.output_format().is_none())?;
                         audio

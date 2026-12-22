@@ -25,8 +25,12 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity
         .set_priority(20);
     let mut camera = app.world.get_component::<Camera3D>(primary).unwrap().clone();
     camera.set_priority(0);
-    let mut transform = *app.world.get_component::<WorldTransform3D>(primary).unwrap();
-    transform.position.x += SECONDARY_CENTRE.x;
+    let transform = *app.world.get_component::<WorldTransform3D>(primary).unwrap();
+    let transform = acacia_ecs::engine::world_transform_3d(
+        transform.position() + Vec3::X * SECONDARY_CENTRE.x,
+        transform.rotation(),
+        transform.scale(),
+    );
     let mut render_textures = RenderTextureRegistry::new();
     let render_texture = render_textures
         .create_with_gpu(
@@ -124,11 +128,9 @@ fn terrain_outputs_match_independent_views_in_both_orders_and_after_secondary_mo
         secondary_image, reversed_secondary,
         "secondary is independent of output order"
     );
-
-    app.world
-        .get_component_mut::<WorldTransform3D>(secondary)
-        .unwrap()
-        .position += Vec3::new(180.0, 20.0, 0.0);
+    let wt = app.world.get_component_mut::<WorldTransform3D>(secondary).unwrap();
+    *wt =
+        acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::new(180.0, 20.0, 0.0), wt.rotation(), wt.scale());
     let still_primary = render(&mut app, &target, &gpu);
     let moved_secondary = texture_pixels(&app, &gpu, texture);
     assert_visible_terrain(&moved_secondary);

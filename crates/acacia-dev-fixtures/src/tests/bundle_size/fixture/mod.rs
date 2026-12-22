@@ -102,7 +102,7 @@ fn fixture_source_declares_the_measured_script_behavior() {
     assert!(PLUGIN_SOURCE.contains("#[script(access(write(Camera2D)))]"));
     assert!(PLUGIN_SOURCE.contains("impl Update for BundleProbe"));
     assert!(PLUGIN_SOURCE.contains("get_mut::<Camera2D>()"));
-    assert!(PLUGIN_SOURCE.contains("background_color = [0.82, 0.06, 0.18, 1.0]"));
+    assert!(PLUGIN_SOURCE.contains("set_background_color([0.82, 0.06, 0.18, 1.0])"));
     for forbidden in [
         "std::env",
         "std::fs",

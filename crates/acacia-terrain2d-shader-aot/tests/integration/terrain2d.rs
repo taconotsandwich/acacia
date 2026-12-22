@@ -11,7 +11,7 @@ use acacia_light2d::{AcaciaLightRenderFeature2D, LightActive2D, LightPlugin2D};
 use acacia_loader::AssetServer;
 use acacia_render::{
     AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderTargetSettings, ScreenSize,
-    engine::RhiRenderGraph, feature::AcaciaRenderFeature,
+    engine::RhiRenderGraph,
 };
 use acacia_render2d::{
     AcaciaSpritesFeature, Camera2D, PixelsPerUnit, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin,
@@ -23,8 +23,7 @@ use acacia_rhi::{
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_terrain::terrain2d::{
-    SHAPE_SHADER_VARIANTS, ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D,
-    TerrainRenderPlugin2D,
+    SHAPE_SHADER_VARIANTS, ShapeAngleRange, ShapeFill, ShapePoint, Terrain2D, TerrainPlugin2D, TerrainRenderPlugin2D,
 };
 use glam::Vec2;
 
@@ -106,21 +105,21 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
         .unwrap();
     acacia_render2d::engine::set_sprite_normal_map(&mut edge, Some(loaded(normal_image.as_ref().clone())));
     let mut terrain = Terrain2D::default();
-    terrain.fill_pixels_per_unit = 1.0;
-    terrain.profile = loaded(ShapeProfile {
-        fill: ShapeFill {
+    terrain.set_fill_pixels_per_unit(1.0).unwrap();
+    terrain.set_profile(loaded(acacia_terrain::engine::terrain2d::new_shape_profile(
+        ShapeFill {
             texture: Some(fill),
             normal_map: Some(normal),
             offset: 0.0,
         },
-        angle_ranges: vec![ShapeAngleRange {
+        vec![ShapeAngleRange {
             start: -45.0,
             end: 45.0,
             order: 0,
             sprites: vec![loaded(edge)],
         }],
-        corners: Vec::new(),
-    });
+        Vec::new(),
+    )));
     terrain
         .set_points(&[
             ShapePoint::linear(Vec2::new(-16.0, -16.0)),

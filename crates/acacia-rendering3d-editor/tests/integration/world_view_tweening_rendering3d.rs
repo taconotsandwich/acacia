@@ -6,7 +6,7 @@ use acacia_editor_host::world_view::WorldView;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeMarker, TransformData3D};
 use acacia_render::CameraClearMode;
 use acacia_render3d::Camera3D;
-use acacia_tween::{TweenBinding, TweenClip, TweenTarget};
+use acacia_tween::{TweenClip, TweenTarget};
 use acacia_tweening_editor::tween_preview::{TweenPreviewBinding, TweenPreviewTarget, frame};
 use acacia_value::ValueShape;
 use glam::Vec4;
@@ -61,7 +61,7 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color(red.to_array()),
     );
-    TweenBinding::<Vec4>::register_native::<Camera3D>(
+    acacia_tween::engine::binding_register_native::<Vec4, Camera3D>(
         world,
         "clear_color",
         acacia_render3d::engine::camera_3d_clear_color_offset() as u32,

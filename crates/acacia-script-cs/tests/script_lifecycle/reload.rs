@@ -158,7 +158,7 @@ fn position_trace_snapshot() {
         let actual_x = world
             .get_component::<Transform3D>(entity)
             .expect("PlayerMover entity must keep its transform")
-            .position
+            .local_position()
             .x;
         let rounded = (actual_x * 1000.0).round() / 1000.0;
         x_positions.push(rounded);
@@ -413,7 +413,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     let actual_x = world
         .get_component::<Transform3D>(entity_mover)
         .expect("PlayerMover entity must keep its transform")
-        .position
+        .local_position()
         .x;
     assert!(
         (actual_x - 15.0).abs() < 0.5,

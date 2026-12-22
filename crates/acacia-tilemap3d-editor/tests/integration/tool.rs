@@ -47,9 +47,9 @@ fn compose_3d(chain: &[TransformData3D]) -> TransformData3D {
         global = global.combined_with_local(&local);
     }
     TransformData3D {
-        position: global.position.to_array(),
-        rotation: global.rotation.to_array(),
-        scale: global.scale.to_array(),
+        position: global.position().to_array(),
+        rotation: global.rotation().to_array(),
+        scale: global.scale().to_array(),
     }
 }
 const RESET_BRUSH: &str = r#"

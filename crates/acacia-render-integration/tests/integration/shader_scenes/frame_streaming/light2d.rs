@@ -119,7 +119,8 @@ fn a_moving_light_lights_and_shadows_where_each_frame_puts_it() {
     // light is on is lit, and the wall shadows the other.
     for frame in 0..FRAMES {
         let (x, lit, shadowed) = if frame % 2 == 0 { (-8.0, 24, 40) } else { (8.0, 40, 24) };
-        app.world.get_component_mut::<WorldTransform2D>(light).unwrap().position = Vec2::new(x, 0.0);
+        let wt = app.world.get_component_mut::<WorldTransform2D>(light).unwrap();
+        *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), wt.rotation(), wt.scale());
         let pixels = render(&mut app, &target, &gpu);
         let (on, off) = (pixel(&pixels, lit), pixel(&pixels, shadowed));
         assert!(

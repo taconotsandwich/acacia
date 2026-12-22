@@ -306,7 +306,7 @@ fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
         world
             .get_component::<acacia_ecs::Transform3D>(entity)
             .unwrap()
-            .position
+            .local_position()
             .x,
         0.0
     );
@@ -314,7 +314,7 @@ fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
         world
             .get_component::<acacia_ecs::WorldTransform3D>(entity)
             .unwrap()
-            .position
+            .position()
             .x,
         0.0
     );

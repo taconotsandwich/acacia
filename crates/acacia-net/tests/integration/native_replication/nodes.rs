@@ -15,7 +15,11 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
             let mut target = Fixture::new(mixed);
             let entity = source.spawn(120, mixed);
             initialize_node(&mut source.world, entity, NodeDimension::D2).unwrap();
-            source.world.get_component_mut::<Transform2D>(entity).unwrap().position = glam::Vec2::new(12.0, -8.0);
+            source
+                .world
+                .get_component_mut::<Transform2D>(entity)
+                .unwrap()
+                .set_local_position(glam::Vec2::new(12.0, -8.0));
             source.world.propagate_transforms_2d();
             let bridge = bridge();
             emit(&mut EcsIrServerReplication::new(), &mut source, &bridge);
@@ -45,7 +49,11 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
             if let Some(reserved) = reserved {
                 assert_eq!(replica, reserved);
                 assert_eq!(
-                    target.world.get_component::<Transform2D>(replica).unwrap().position,
+                    target
+                        .world
+                        .get_component::<Transform2D>(replica)
+                        .unwrap()
+                        .local_position(),
                     glam::Vec2::new(12.0, -8.0)
                 );
             }

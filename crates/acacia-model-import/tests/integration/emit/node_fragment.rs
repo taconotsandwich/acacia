@@ -154,7 +154,7 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
             name: "hero".into(),
             order: 0,
             parent: None,
-            dimension: Some(NodeDimension::D3.as_serialized_key().into()),
+            dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(NodeDimension::D3).into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),

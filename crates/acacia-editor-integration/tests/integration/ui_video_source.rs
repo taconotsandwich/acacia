@@ -11,7 +11,7 @@
 
 use acacia_ui_api::UIAuthoringEntryKind;
 use acacia_ui_compiler::compile_ui_document;
-use acacia_ui_core::{UIBindingKind, UINodeDocument, UINodeKind};
+use acacia_ui_core::{UIBindingKind, UINodeDocument, node_document::UINodeKind};
 use uuid::Uuid;
 
 use acacia_ui_editor::ui_document::html_spans::{InsertPosition, delete_element, insert_element, set_text};
@@ -279,7 +279,8 @@ fn the_bound_values_and_the_package_element_survive_the_trip() {
         panic!("one element in the document comes from a package");
     };
     assert_eq!(element.package, 0);
-    let [clip] = local_elements(&document, "clip").as_slice() else {
+    let clips = local_elements(&document, "clip");
+    let [clip] = clips.as_slice() else {
         panic!("the projected <video> kept its identity");
     };
     assert_eq!(element.element, *clip);

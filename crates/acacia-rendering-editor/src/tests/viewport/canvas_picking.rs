@@ -18,12 +18,12 @@ pub fn camera2d_position(r: &ViewportRenderer, entity: Entity) -> Vec2 {
     r.app
         .world
         .get_component::<WorldTransform2D>(entity)
-        .map(|transform| transform.position)
+        .map(|transform| transform.position())
         .or_else(|| {
             r.app
                 .world
                 .get_component::<acacia_ecs::Transform2D>(entity)
-                .map(|transform| transform.position)
+                .map(|transform| transform.local_position())
         })
         .unwrap_or(Vec2::ZERO)
 }

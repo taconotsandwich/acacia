@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioEvent, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveEdit, AudioMixer,
-    AudioMixerSettings, AudioPlugin, engine::AudioState,
+    AudioEvent, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings,
+    AudioPlugin, engine::AudioState,
 };
 use acacia_audio_mixer::config::db_to_linear;
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
@@ -85,7 +85,7 @@ impl Audio {
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(load_mixer(MIXER).unwrap());
         app.add_plugin(AudioPlugin::without_output());
-        let state = app.world.remove_resource::<AudioState>().unwrap();
+        let state = AudioState::from_audio(app.world.remove_resource::<acacia_audio::Audio>().unwrap());
         let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
         let events = app.world.remove_resource::<AudioEvents>().unwrap();
         Self {
@@ -115,7 +115,7 @@ impl Audio {
         self.app.world.insert_resource(mixer);
         self.app.world.insert_resource(events);
         game.drain(&mut self.app.world, self.frame_count);
-        self.state = self.app.world.remove_resource::<AudioState>().unwrap();
+        self.state = AudioState::from_audio(self.app.world.remove_resource::<acacia_audio::Audio>().unwrap());
         self.mixer = self.app.world.remove_resource::<AudioMixer>().unwrap();
         self.events = self.app.world.remove_resource::<AudioEvents>().unwrap();
     }

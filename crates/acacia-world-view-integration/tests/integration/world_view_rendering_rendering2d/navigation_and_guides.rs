@@ -33,8 +33,8 @@ fn editor_2d_pan_and_zoom_drive_the_editor_camera() {
         .world
         .get_component::<WorldTransform2D>(editor)
         .expect("editor camera transform should exist");
-    assert!(transform.position.x < 0.0);
-    assert!(transform.position.y > 0.0);
+    assert!(transform.position().x < 0.0);
+    assert!(transform.position().y > 0.0);
 
     let before = r.editor_camera_2d_world_height().expect("seeded height");
     r.zoom_view(120.0);

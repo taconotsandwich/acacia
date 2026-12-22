@@ -115,8 +115,8 @@ fn editor_camera2d_preserves_world_height_across_resize() {
         .get_component::<WorldTransform2D>(editor)
         .expect("editor camera transform should exist after resize");
 
-    assert_eq!(first_transform.position, Vec2::new(2.0, 3.0));
-    assert_eq!(resized_transform.position, first_transform.position);
+    assert_eq!(first_transform.position(), Vec2::new(2.0, 3.0));
+    assert_eq!(resized_transform.position(), first_transform.position());
     assert!(r.editor_2d_view_active());
     assert!((first.zoom() - 2.0).abs() < 1.0e-4);
     assert!((resized.zoom() - 4.0).abs() < 1.0e-4);

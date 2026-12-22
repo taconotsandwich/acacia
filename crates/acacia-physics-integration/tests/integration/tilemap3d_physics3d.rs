@@ -72,7 +72,7 @@ fn height(app: &App, entity: Entity) -> f32 {
     app.world
         .get_component::<WorldTransform3D>(entity)
         .expect("the ball has a transform")
-        .position
+        .position()
         .y
 }
 

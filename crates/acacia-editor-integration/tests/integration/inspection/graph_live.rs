@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use acacia_animation3d::engine::{graph_revision, skeleton_new};
 use acacia_animation3d::graph::authoring::{
     AnimationGraphDescriptorKeys as AnimKeys, animation_graph_domain, compile_authored_animation_graph,
 };
@@ -19,9 +20,9 @@ use acacia_behavior::authoring::{
     BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as BehaviorKeys,
     BehaviorGraphSchema, BehaviorTaskCatalog, authored_revision, behavior_graph_domain,
 };
+use acacia_behavior::engine::behavior_graph_from_runtime_bytes;
 use acacia_behavior::{
-    BehaviorGraph, BehaviorInstance, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, LayerStatus, LeafKind, LeafResult,
-    VmYield,
+    BehaviorInstance, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, LayerStatus, LeafKind, LeafResult, VmYield,
 };
 use acacia_binary::value::Value;
 use acacia_binary::{Table, binary_value};
@@ -85,7 +86,7 @@ impl InspectionProvider for BrainDriver {
             let entity = world
                 .lookup_by_id(entity_id)
                 .ok_or_else(|| InspectionProviderError::MissingState(format!("missing entity {entity_id}")))?;
-            let graph = BehaviorGraph::from_runtime_bytes(&self.runtime_bytes)
+            let graph = behavior_graph_from_runtime_bytes(&self.runtime_bytes)
                 .map_err(|error| InspectionProviderError::MissingState(error.to_string()))?;
             let mut brains = BehaviorRuntimeSet::default();
             let instance = brains.insert(BehaviorInstance::new(
@@ -580,12 +581,12 @@ fn play_session_drives_animation3d_graph_live_state_and_detects_stale_edits() {
         open_project_with_packages(&["acacia-rendering2d", "acacia-graph", "acacia-animation3d"]);
     let (document, idle_id, channel_id, edge_idle_id) = animation_channel_graph();
     let compiled = compile_authored_animation_graph(&document).unwrap();
-    let expected_revision = compiled.graph.revision().unwrap();
+    let expected_revision = graph_revision(&compiled.graph).unwrap();
     let graph_asset_id = write_and_open_graph(&mut session, &root, "assets/graphs/walker.acaciadata", &document);
     let skeleton_id = publish_skeleton(
         &root,
         "assets/walker.skeleton",
-        acacia_animation3d::asset_codec::encode(&Skeleton::new(
+        acacia_animation3d::asset_codec::encode(&skeleton_new(
             vec!["root".into()],
             vec![-1],
             vec![BoneTransform::IDENTITY],

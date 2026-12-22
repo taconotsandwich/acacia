@@ -176,7 +176,7 @@ kinds!(
 fn game_lane<L: Lane>(mut rows: Query<(&WorldTransform3D, &mut L), Active>) {
     for (transform, lane) in rows.iter_mut() {
         let value = lane.value();
-        *value = *value * 0.99 + transform.position.y * 0.01;
+        *value = *value * 0.99 + transform.position().y * 0.01;
     }
 }
 

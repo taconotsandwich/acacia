@@ -5,7 +5,7 @@
 use std::f32::consts::PI;
 
 #[cfg(feature = "acacia-animation3d")]
-use acacia_animation3d::{AnimationPlugin3D, MorphTarget, MorphTargetData, MorphTargetRef, MorphWeights};
+use acacia_animation3d::{AnimationPlugin3D, MorphTarget, MorphTargetRef, MorphWeights};
 use acacia_app::{App, FrameExecution};
 #[cfg(feature = "acacia-cloth")]
 use acacia_cloth::{ClothData, ClothParticle, ClothPlugin};
@@ -43,10 +43,8 @@ fn wave(step: u32) -> f32 {
 /// deformations publish their vertices through.
 fn deform_app(gpu: &GpuDevice) -> App {
     let (mut app, camera) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
-    app.world
-        .get_component_mut::<WorldTransform3D>(camera)
-        .unwrap()
-        .rotation = Quat::from_rotation_y(PI);
+    let wt = app.world.get_component_mut::<WorldTransform3D>(camera).unwrap();
+    *wt = acacia_ecs::engine::world_transform_3d(wt.position(), Quat::from_rotation_y(PI), wt.scale());
     app.add_resource(Clock::default());
     app.add_resource(MeshVertexOverrideStore::new());
     app
@@ -99,9 +97,9 @@ pub(crate) fn static_morph_scene(gpu: &GpuDevice, side: u32, count: usize) -> Ap
     app.add_plugin(AnimationPlugin3D);
     let vertex_count = (side * side) as usize;
     let mesh = loaded(sphere_mesh(side - 1, side - 1));
-    let morphs = loaded(MorphTargetData {
-        vertex_count: vertex_count as u32,
-        targets: (0..TARGETS)
+    let morphs = loaded(acacia_animation3d::engine::morph_target_data_new(
+        vertex_count as u32,
+        (0..TARGETS)
             .map(|target| MorphTarget {
                 name: target_name(target),
                 default_weight: 0.0,
@@ -109,7 +107,7 @@ pub(crate) fn static_morph_scene(gpu: &GpuDevice, side: u32, count: usize) -> Ap
                 normal_deltas: deltas(vertex_count, target + TARGETS, 0.1),
             })
             .collect(),
-    });
+    ));
     let material = add_material(&mut app, white());
     for index in 0..count {
         let entity = spawn_mesh(&mut app, mesh.clone(), material, placement(index, count));

@@ -183,7 +183,7 @@ impl Update for BundleProbe {\n\
         let camera = context\n\
             .get_mut::<Camera2D>()\n\
             .expect(\"BundleProbe requires Camera2D on its node\");\n\
-        camera.background_color = [0.82, 0.06, 0.18, 1.0];\n\
+        camera.set_background_color([0.82, 0.06, 0.18, 1.0]);\n\
     }\n\
 }\n";
 

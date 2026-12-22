@@ -17,10 +17,12 @@ use acacia_render::{AcaciaRenderer, FrameTargetDescriptor, FrameTargetKind};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantSet;
+use acacia_terrain::engine::terrain3d::{
+    TerrainDataFields, TerrainTileDataFields, new_terrain_data, new_terrain_tile_data,
+};
 use acacia_terrain::tile_loader::derived::rebuild_derived_tile_data;
 use acacia_terrain::{
-    HoleMask, MAX_BASE_RESOLUTION, StreamingConfig, Terrain3D, TerrainData, TerrainDebugSettings,
-    TerrainRenderPlugin3D, TerrainTile, TerrainTileData, TileState,
+    HoleMask, MAX_BASE_RESOLUTION, Terrain3D, TerrainDebugSettings, TerrainRenderPlugin3D, TerrainTile, TileState,
 };
 use glam::{Quat, UVec2, Vec2, Vec3};
 
@@ -60,7 +62,7 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
     for &(centre, height_range) in patches {
         let format = HeightmapFormat::R16Unorm;
         // Every height halfway up the range.
-        let mut tile = TerrainTileData {
+        let mut tile = new_terrain_tile_data(TerrainTileDataFields {
             coord: UVec2::ZERO,
             heightmap: [0x00, 0x80].repeat((RESOLUTION * RESOLUTION) as usize),
             heightmap_mips: Vec::new(),
@@ -68,9 +70,9 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
             hole_mask: HoleMask::new(RESOLUTION),
             detail_density: Vec::new(),
             normal_map: Vec::new(),
-        };
+        });
         rebuild_derived_tile_data(&mut tile, format, height_range, TILE_SIZE).unwrap();
-        let data = TerrainData {
+        let data = new_terrain_data(TerrainDataFields {
             grid_size: UVec2::ONE,
             tile_world_size: TILE_SIZE,
             height_range,
@@ -84,20 +86,18 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
             collision_groups_membership: u32::MAX,
             collision_groups_filter: u32::MAX,
             tile_path_prefix: String::new(),
-        };
+        });
         let terrain = app.world.spawn();
         app.world.add_component(
             terrain,
-            Terrain3D {
-                terrain_data: loaded(data),
-                grid_size: UVec2::ONE,
-                tile_world_size: TILE_SIZE,
-                world_origin_xz: centre - Vec2::splat(TILE_SIZE / 2.0),
-                clipmap_levels: 1,
-                clipmap_base_resolution,
-                collision_resolution: 0,
-                streaming_config: StreamingConfig::default(),
-            },
+            Terrain3D::default()
+                .with_terrain_data(loaded(data))
+                .with_grid_size(UVec2::ONE)
+                .with_tile_world_size(TILE_SIZE)
+                .with_world_origin_xz(centre - Vec2::splat(TILE_SIZE / 2.0))
+                .with_clipmap_levels(1)
+                .with_clipmap_base_resolution(clipmap_base_resolution)
+                .with_collision_resolution(0),
         );
         let tile_entity = app.world.spawn();
         app.world.add_component(

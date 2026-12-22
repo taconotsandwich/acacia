@@ -5,8 +5,8 @@
 //! editor linked in like any other.
 
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as AnimationKeys;
-use acacia_behavior::BehaviorGraph;
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
+use acacia_behavior::engine::{behavior_graph_from_runtime_bytes, behavior_graph_required_leaves};
 use acacia_core::AssetId;
 use acacia_core::DiagnosticSeverity;
 use acacia_editor::host::EditorHost;
@@ -97,9 +97,8 @@ fn a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runt
 
     // What the import committed carries the picked name and the reference in the
     // task's config, on the leaf the runtime calls.
-    let graph = BehaviorGraph::from_runtime_bytes(&imported_runtime_bytes(&project.root, asset)).unwrap();
-    let leaf = graph
-        .required_leaves()
+    let graph = behavior_graph_from_runtime_bytes(&imported_runtime_bytes(&project.root, asset)).unwrap();
+    let leaf = behavior_graph_required_leaves(&graph)
         .iter()
         .find(|leaf| leaf.name() == "game.set-float")
         .expect("the task's leaf");

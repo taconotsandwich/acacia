@@ -60,7 +60,7 @@ impl ScriptTest for OfflineSignal {
         let mut audio = cx
             .resource_mut::<Audio>()
             .ok_or_else(|| failure("missing AudioState"))?;
-        let clock = audio.clock_handle();
+        let clock = AudioState::of(&audio).clock_handle();
         let start = clock.current_samples();
         let monitor = audio
             .voice_monitor(self.voice.unwrap())
@@ -86,7 +86,7 @@ impl ScriptTest for OfflineSignal {
         Expect::equal(start + frames, clock.current_samples())?;
         let drift = monitor.played_seconds() * 48000.0 - frames as f64;
         Expect::near(0.0, drift, 0.000001)?;
-        let diagnostics = audio.diagnostics();
+        let diagnostics = AudioState::of(&audio).diagnostics();
         acacia_test::engine::observe_value(test, "diagnostics", diagnostics)?;
         Expect::equal(0, diagnostics.commands_dropped)?;
         Expect::equal(0, diagnostics.output_underrun_frames)?;
@@ -97,7 +97,7 @@ impl ScriptTest for OfflineSignal {
             "dsp_start": start, "dsp_end": clock.current_samples(), "drift_frames": drift,
             "left": 0.125, "right": -0.25, "clock_pause_verified": true}),
         )?;
-        super::time_pitch::check(&mut audio, test, self.voice.unwrap())?;
+        super::time_pitch::check(AudioState::of_mut(&mut audio), test, self.voice.unwrap())?;
         Ok(TestStep::Complete)
     }
 

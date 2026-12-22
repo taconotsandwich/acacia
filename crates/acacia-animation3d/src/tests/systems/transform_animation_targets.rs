@@ -295,15 +295,15 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     apply.run(&mut world);
 
     assert_eq!(
-        world.get_component::<Transform3D>(target_a).unwrap().position,
+        world.get_component::<Transform3D>(target_a).unwrap().local_position(),
         Vec3::new(15.0, 0.0, 0.0)
     );
     assert_eq!(
-        world.get_component::<Transform3D>(target_a).unwrap().scale,
+        world.get_component::<Transform3D>(target_a).unwrap().local_scale(),
         Vec3::splat(3.0)
     );
     assert_eq!(
-        world.get_component::<Transform3D>(target_b).unwrap().position,
+        world.get_component::<Transform3D>(target_b).unwrap().local_position(),
         Vec3::new(20.0, 0.0, 0.0)
     );
     assert_eq!(
@@ -330,11 +330,11 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     let target_b_skin = world.get_component::<SkinningData>(target_b).unwrap().matrices[0];
     assert_mat4_approx_eq(target_b_model * target_b_skin, Mat4::from_translation(Vec3::Y));
     assert_eq!(
-        world.get_component::<Transform3D>(target_unready).unwrap().position,
+        world.get_component::<Transform3D>(target_unready).unwrap().local_position(),
         Vec3::new(5.0, 0.0, 0.0)
     );
     assert_eq!(
-        world.get_component::<Transform3D>(target_disabled).unwrap().position,
+        world.get_component::<Transform3D>(target_disabled).unwrap().local_position(),
         Vec3::new(6.0, 0.0, 0.0)
     );
     assert!(

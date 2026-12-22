@@ -141,8 +141,8 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     for (cx, cy) in &solid_cells {
         let cell_center = Vec2::new((*cx as f32 + 0.5) * tile_world, (*cy as f32 + 0.5) * tile_world);
         let covered = boxes.iter().any(|(lt, he)| {
-            let dx = (cell_center.x - lt.position.x).abs();
-            let dy = (cell_center.y - lt.position.y).abs();
+            let dx = (cell_center.x - lt.local_position().x).abs();
+            let dy = (cell_center.y - lt.local_position().y).abs();
             dx <= he.x + 1e-4 && dy <= he.y + 1e-4
         });
         assert!(covered, "solid cell ({cx}, {cy}) not covered by any box");
@@ -158,8 +158,8 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
             }
             let cell_center = Vec2::new((cx as f32 + 0.5) * tile_world, (cy as f32 + 0.5) * tile_world);
             let touched = boxes.iter().any(|(lt, he)| {
-                let dx = (cell_center.x - lt.position.x).abs();
-                let dy = (cell_center.y - lt.position.y).abs();
+                let dx = (cell_center.x - lt.local_position().x).abs();
+                let dy = (cell_center.y - lt.local_position().y).abs();
                 // Use strict inequality so a box bordering an empty cell
                 // (touching at the edge) does NOT count as "inside".
                 dx + 1e-4 < he.x && dy + 1e-4 < he.y
@@ -288,7 +288,7 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     let final_pos = app
         .world
         .get_component::<WorldTransform2D>(ball)
-        .map(|gt| gt.position)
+        .map(|gt| gt.position())
         .expect("ball still has transform");
 
     // Must have fallen — otherwise the body isn't being simulated at all.

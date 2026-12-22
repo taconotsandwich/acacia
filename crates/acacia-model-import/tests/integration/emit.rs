@@ -428,9 +428,10 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
     let influence = &acacia_animation3d::engine::skin_influences(&skin)[0];
     // Top four weights by magnitude: 0.30, 0.25, 0.20, 0.10 (from joints
     // 1, 2, 4, 3), renormalized against their 0.85 sum.
-    assert_eq!(influence.joints(), [1, 2, 4, 3]);
-    let sum: f32 = influence.weights().iter().sum();
+    assert_eq!(acacia_core::engine::skin_influence_joints(influence), [1, 2, 4, 3]);
+    let weights = acacia_core::engine::skin_influence_weights(influence);
+    let sum: f32 = weights.iter().sum();
     assert!((sum - 1.0).abs() < 1e-5, "weights must renormalize to 1: {sum}");
-    assert!((influence.weights()[0] - 0.30 / 0.85).abs() < 1e-5);
-    assert!((influence.weights()[3] - 0.10 / 0.85).abs() < 1e-5);
+    assert!((weights[0] - 0.30 / 0.85).abs() < 1e-5);
+    assert!((weights[3] - 0.10 / 0.85).abs() < 1e-5);
 }

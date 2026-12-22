@@ -1,6 +1,4 @@
 use acacia_core::AssetId;
-use acacia_ecs::WorldTransform2D;
-use acacia_ecs::WorldTransform3D;
 use acacia_editor_test_support::world_view::at;
 use acacia_light3d::DirectionalLight3D;
 use acacia_light3d::PointLight3D;
@@ -24,7 +22,7 @@ fn editor_camera_default_frames_origin_from_unit_diagonal() {
     assert!((eye - Vec3::new(1.0, 1.0, 1.0)).length() < 1.0e-5);
     assert!((camera.target() - Vec3::ZERO).length() < 1.0e-6);
 
-    let forward = camera.world_transform().rotation * Vec3::Z;
+    let forward = camera.world_transform().rotation() * Vec3::Z;
     assert!((forward.normalize() + Vec3::ONE.normalize()).length() < 1.0e-5);
 }
 

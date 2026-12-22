@@ -5,11 +5,8 @@ use acacia_animation3d::components::SkeletonRef;
 use acacia_animation3d::components::SkinRef;
 use acacia_animation3d::graph::descriptor::encode_clip_graph_descriptor;
 use acacia_animation3d::morph::MorphTarget;
-use acacia_animation3d::morph::MorphTargetData;
 use acacia_animation3d::morph::MorphTargetRef;
 use acacia_animation3d::skeleton::BoneTransform;
-use acacia_animation3d::skeleton::Skeleton;
-use acacia_animation3d::skinning::Skin;
 use acacia_asset::ImportTarget;
 use acacia_core::{AssetId, SkinInfluence};
 use acacia_node::NodeFile;
@@ -39,27 +36,23 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     let morph_id = AssetId::new();
     let clip_id = AssetId::new();
     let graph_id = AssetId::new();
-    let skeleton = Skeleton::new(
+    let skeleton = acacia_animation3d::engine::skeleton_new(
         vec!["root".to_string()],
         vec![-1],
         vec![BoneTransform::IDENTITY],
         vec![Mat4::IDENTITY],
     );
-    let clip = AnimationClip::new(skeleton_id, 1.0, 30.0);
-    let skin = Skin {
-        skeleton_id,
-        influences: vec![SkinInfluence::default()],
-        bind_correction: Vec::new(),
-    };
-    let morph = MorphTargetData {
-        vertex_count: 1,
-        targets: vec![MorphTarget {
+    let clip = acacia_animation3d::engine::clip_new(skeleton_id, 1.0, 30.0);
+    let skin = acacia_animation3d::engine::skin_new(skeleton_id, vec![SkinInfluence::default()], Vec::new());
+    let morph = acacia_animation3d::engine::morph_target_data_new(
+        1,
+        vec![MorphTarget {
             name: "Smile".to_string(),
             default_weight: 0.0,
             position_deltas: vec![[0.0, 0.0, 0.0]],
             normal_deltas: vec![[0.0, 0.0, 0.0]],
         }],
-    };
+    );
     for (id, bytes, type_name) in [
         (
             skeleton_id,
@@ -164,27 +157,25 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     let controller = entity_for(&renderer, CONTROLLER_SOURCE_ID);
     let mesh = entity_for(&renderer, MESH_SOURCE_ID);
     assert_eq!(
-        renderer
-            .app
-            .world
-            .get_component::<SkeletonRef>(controller)
-            .unwrap()
-            .skeleton
-            .get()
-            .unwrap()
-            .bone_count,
+        acacia_animation3d::engine::skeleton_bone_count(
+            &renderer
+                .app
+                .world
+                .get_component::<SkeletonRef>(controller)
+                .unwrap()
+                .skeleton
+                .get()
+                .unwrap()
+        ),
         1
     );
     assert!(
-        renderer
-            .app
-            .world
-            .get_component::<Animator3D>(controller)
-            .unwrap()
-            .graph_instance
-            .graph
-            .get()
-            .is_some()
+        acacia_animation3d::engine::animator_graph_instance(
+            &renderer.app.world.get_component::<Animator3D>(controller).unwrap()
+        )
+        .graph
+        .get()
+        .is_some()
     );
     assert!(
         renderer
@@ -207,13 +198,13 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
             .is_some()
     );
 
-    let replacement = Skeleton::new(
+    let replacement = acacia_animation3d::engine::skeleton_new(
         vec!["root".to_string(), "child".to_string()],
         vec![-1, 0],
         vec![BoneTransform::IDENTITY; 2],
         vec![Mat4::IDENTITY; 2],
     );
-    let replacement_clip = AnimationClip::new(skeleton_id, 2.0, 30.0);
+    let replacement_clip = acacia_animation3d::engine::clip_new(skeleton_id, 2.0, 30.0);
     write_manifest_output(
         project.path(),
         &format!("assets/{skeleton_id}.source"),
@@ -254,7 +245,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
             .unwrap()
             .get()
             .unwrap()
-            .duration,
+            .duration(),
         2.0
     );
 }

@@ -88,7 +88,7 @@ impl Game {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(AudioPlugin::without_output());
-        let state = app.world.remove_resource::<AudioState>().unwrap();
+        let state = AudioState::from_audio(app.world.remove_resource::<Audio>().unwrap());
         let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
         let server = RemoteInspectionServer::bind_from_world(
             RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token()),
@@ -191,7 +191,7 @@ impl Game {
         self.app.world.insert_resource(state.into_audio());
         self.app.world.insert_resource(mixer);
         self.server.drain(&mut self.app.world, self.frame_count);
-        self.state = self.app.world.remove_resource::<AudioState>().unwrap();
+        self.state = AudioState::from_audio(self.app.world.remove_resource::<Audio>().unwrap());
         self.mixer = self.app.world.remove_resource::<AudioMixer>().unwrap();
         if let Some((_, played)) = &self.capturing {
             self.played = played.lock().unwrap().clone();

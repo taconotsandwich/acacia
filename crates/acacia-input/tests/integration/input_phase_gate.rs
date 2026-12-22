@@ -446,7 +446,7 @@ fn duplicate_priority_is_lifo() {
         .primary()
         .context_stack
         .iter()
-        .map(|c| c.descriptor.name.as_str())
+        .map(|c| acacia_input::engine::input_context_descriptor(c).name.as_str())
         .collect();
 
     let second_idx = names.iter().position(|n| *n == "Second").unwrap();

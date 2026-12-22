@@ -276,6 +276,6 @@ fn managed_product_scale_empty_and_field_transform_callbacks() {
     assert!(mover_entities.iter().all(|entity| {
         world
             .get_component::<Transform3D>(*entity)
-            .is_some_and(|transform| (transform.position.x - expected_x).abs() < 1e-5)
+            .is_some_and(|transform| (transform.local_position().x - expected_x).abs() < 1e-5)
     }));
 }

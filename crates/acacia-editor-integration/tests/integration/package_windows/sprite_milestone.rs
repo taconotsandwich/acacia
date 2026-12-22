@@ -19,7 +19,8 @@ use std::path::Path;
 use acacia_animation3d_editor::session::{AnimationEditing, SpriteFrames, SpritePreviewing};
 use acacia_animation3d_editor::{AnimationInspection, EntrySelection};
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
-use acacia_behavior::{BehaviorGraph, BehaviorVm, ExitCause, LayerStatus, LeafKind, LeafResult, VmYield};
+use acacia_behavior::engine::{behavior_graph_from_runtime_bytes, behavior_graph_required_leaves};
+use acacia_behavior::{BehaviorVm, ExitCause, LayerStatus, LeafKind, LeafResult, VmYield};
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackPhase, PlaybackResult, PlaybackRow};
 use acacia_editor::session::{AssetCreation, EditorSession};
@@ -325,7 +326,7 @@ fn tick(vm: &mut BehaviorVm, pressed: &[&str]) -> (Vec<(String, Vec<u8>)>, Vec<E
         yielded = match yielded {
             VmYield::Complete(_) => return (tasks, exits),
             VmYield::Leaf(request) => {
-                let leaf = &vm.graph().required_leaves()[request.index as usize];
+                let leaf = &behavior_graph_required_leaves(vm.graph())[request.index as usize];
                 let name = leaf.name().to_string();
                 let result = match request.kind {
                     LeafKind::Condition => LeafResult::Condition(pressed.contains(&name.as_str())),
@@ -424,7 +425,7 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
     services_b.shutdown_with_host();
 
     // What the import compiled plays the clip, and the authored transition interrupts it.
-    let graph = BehaviorGraph::from_runtime_bytes(&imported_runtime_bytes(&project, graph_asset)).unwrap();
+    let graph = behavior_graph_from_runtime_bytes(&imported_runtime_bytes(&project, graph_asset)).unwrap();
     let mut vm = BehaviorVm::new(graph);
     tick(&mut vm, &[]);
     assert_eq!(

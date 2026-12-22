@@ -18,7 +18,6 @@ use acacia_light3d::DirectionalLight3D;
 use acacia_material::{CameraUniformBuffer, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::RenderPassEvent;
-use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
@@ -339,11 +338,12 @@ impl Scene {
         let lake = self.app.world.get_component_mut::<WaterSurface>(self.water).unwrap();
         lake.set_kind(WaterKind::Lake);
         lake.set_footprint(Vec2::new(60.0, 30.0));
-        self.app
+        let wt = self
+            .app
             .world
             .get_component_mut::<WorldTransform3D>(self.water)
-            .unwrap()
-            .position = Vec3::new(0.0, 0.0, 22.0);
+            .unwrap();
+        *wt = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 22.0), wt.rotation(), wt.scale());
         let pixels = self.render();
         let red = pixels.iter().filter(|pixel| pixel[0] > pixel[2]).count();
         assert_eq!(red, 0, "{case}: the box shows through the lake");

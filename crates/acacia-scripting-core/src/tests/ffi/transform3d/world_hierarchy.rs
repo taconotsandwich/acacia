@@ -61,7 +61,7 @@ fn grandparent_chain_multi_level_writes_compose() {
     world.propagate_transforms_3d();
     // Sanity: start-of-phase child world = 0 + 2 + 3 = 5.
     assert_vec3_eq(
-        world.get_component::<WorldTransform3D>(child).unwrap().position,
+        world.get_component::<WorldTransform3D>(child).unwrap().position(),
         Vec3::new(5.0, 0.0, 0.0),
         "start-of-phase child world",
     );
@@ -197,9 +197,9 @@ fn flush_equivalence_golden_matches_propagation() {
     for (i, &(entity, _)) in same_frame.iter().enumerate() {
         let g = *world.get_component::<WorldTransform3D>(entity).unwrap();
         let (rp, rr, rs) = reads[i];
-        assert_vec3_eq(rp, g.position, "flush-equivalence position");
-        assert_quat_eq(rr, g.rotation, "flush-equivalence rotation");
-        assert_vec3_eq(rs, g.scale, "flush-equivalence scale");
+        assert_vec3_eq(rp, g.position(), "flush-equivalence position");
+        assert_quat_eq(rr, g.rotation(), "flush-equivalence rotation");
+        assert_vec3_eq(rs, g.scale(), "flush-equivalence scale");
     }
 }
 
@@ -273,7 +273,7 @@ fn pending_reparent_to_root_drops_parent_contribution() {
     world.propagate_transforms_3d();
     // Sanity: child world = 105 under the parent.
     assert_vec3_eq(
-        world.get_component::<WorldTransform3D>(child).unwrap().position,
+        world.get_component::<WorldTransform3D>(child).unwrap().position(),
         Vec3::new(105.0, 0.0, 0.0),
         "start-of-phase child world under parent",
     );

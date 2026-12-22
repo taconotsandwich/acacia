@@ -5,6 +5,7 @@ use std::path::Path;
 
 use acacia_animation2d::{PlaybackDirection, SpriteAnimationClip, StoredSpriteAnimationClip};
 use acacia_animation3d::clip::{AnimationClip, LoopMode};
+use acacia_animation3d::engine::{clip_loop_mode_mut, clip_new, graph_revision, skeleton_new};
 use acacia_animation3d::graph::descriptor::{
     AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDescriptor,
     AnimationParameterId, AnimationStateDescriptor, compile_descriptor, encode_animation_graph_descriptor,
@@ -41,8 +42,8 @@ pub(super) struct Project {
 }
 
 fn clip_bytes(skeleton: AssetId, duration: f32, mode: LoopMode) -> Vec<u8> {
-    let mut clip = AnimationClip::new(skeleton, duration, 30.0);
-    clip.loop_mode = mode;
+    let mut clip = clip_new(skeleton, duration, 30.0);
+    *clip_loop_mode_mut(&mut clip) = mode;
     acacia_animation3d::asset_codec::encode(&clip).unwrap()
 }
 
@@ -202,7 +203,7 @@ pub(super) fn project() -> Project {
                 skeleton,
                 Some("skeleton"),
                 Skeleton::TYPE_NAME,
-                acacia_animation3d::asset_codec::encode(&Skeleton::new(
+                acacia_animation3d::asset_codec::encode(&skeleton_new(
                     vec!["root".into()],
                     vec![-1],
                     vec![BoneTransform::IDENTITY],
@@ -285,7 +286,7 @@ pub(super) fn project() -> Project {
         dir,
         world,
         graph,
-        revision: compile_descriptor(&authored).unwrap().revision().unwrap(),
+        revision: graph_revision(&compile_descriptor(&authored).unwrap()).unwrap(),
         idle,
         jump,
         sprite_clip,

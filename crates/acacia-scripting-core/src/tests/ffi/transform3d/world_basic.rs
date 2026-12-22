@@ -137,7 +137,7 @@ fn world_read_back_agrees_across_frame_boundary() {
     // Propagation recomputes WorldTransform3D from the now-live local write.
     world.propagate_transforms_3d();
 
-    let next_frame = world.get_component::<WorldTransform3D>(entity).unwrap().position;
+    let next_frame = world.get_component::<WorldTransform3D>(entity).unwrap().position();
     assert_vec3_eq(
         next_frame,
         same_frame,
@@ -164,9 +164,9 @@ fn parented_world_position_own_read_your_writes() {
     world.add_component(
         parent,
         acacia_ecs::Transform3D::identity()
-            .with_local_position(parent_local.position)
-            .with_local_rotation(parent_local.rotation)
-            .with_local_scale(parent_local.scale)
+            .with_local_position(parent_local.local_position())
+            .with_local_rotation(parent_local.local_rotation())
+            .with_local_scale(parent_local.local_scale())
             .to_world(),
     );
 
@@ -188,8 +188,8 @@ fn parented_world_position_own_read_your_writes() {
         // Emulate C#'s WorldPosition setter for a parented node: compute local
         // from desired world and the parent's world, then write local.
         let desired_world = Vec3::new(3.0, 4.0, 5.0);
-        let unrotated = parent_global.rotation.inverse() * (desired_world - parent_global.position);
-        let local = unrotated / parent_global.scale;
+        let unrotated = parent_global.rotation().inverse() * (desired_world - parent_global.position());
+        let local = unrotated / parent_global.scale();
         set_position(child_ffi, local.x, local.y, local.z);
 
         let got = get_global_position(child_ffi);

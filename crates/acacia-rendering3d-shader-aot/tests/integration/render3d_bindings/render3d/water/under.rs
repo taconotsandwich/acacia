@@ -117,7 +117,9 @@ impl Scene {
             .world
             .get_component_mut::<WorldTransform3D>(self.camera)
             .unwrap();
-        std::mem::replace(&mut transform.rotation, rotation)
+        let previous = transform.rotation();
+        *transform = acacia_ecs::engine::world_transform_3d(transform.position(), rotation, transform.scale());
+        previous
     }
 
     /// Move the camera to `position`, and return where it was.
@@ -127,6 +129,8 @@ impl Scene {
             .world
             .get_component_mut::<WorldTransform3D>(self.camera)
             .unwrap();
-        std::mem::replace(&mut transform.position, position)
+        let previous = transform.position();
+        *transform = acacia_ecs::engine::world_transform_3d(position, transform.rotation(), transform.scale());
+        previous
     }
 }

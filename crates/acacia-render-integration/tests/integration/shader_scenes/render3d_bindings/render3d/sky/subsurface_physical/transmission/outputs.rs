@@ -143,7 +143,7 @@ fn pixels(
                     .entities()
                     .find(|&e| app.world.get_component::<DirectionalLight3D>(e).is_some())
                     .unwrap();
-                let direction = app.world.get_component::<WorldTransform3D>(e).unwrap().rotation * Vec3::Z;
+                let direction = app.world.get_component::<WorldTransform3D>(e).unwrap().rotation() * Vec3::Z;
                 let light_index = {
                     let lights = app.world.resource::<acacia_material::LightBuffer3D>();
                     let buffers = app.world.resource::<acacia_gpu::BufferStore>();

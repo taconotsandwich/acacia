@@ -17,8 +17,9 @@ fn execute(type_name: &str, request: &ImportExecuteRequest) -> Result<ImportResu
 #[test]
 fn lighting_sources_publish_validated_typed_payloads() {
     let cube = ReflectionProbeData::new(1, 1, vec![0; 24]).unwrap();
-    let probes = ProbeVolumeData::from_samples([2; 3], &[ProbeVolumeSample::default(); 8]).unwrap();
-    let lightmap = LightmapData::from_samples([1; 2], &[ProbeVolumeSample::default()]).unwrap();
+    let probes =
+        acacia_light3d::engine::probe_volume_data_from_samples([2; 3], &[ProbeVolumeSample::default(); 8]).unwrap();
+    let lightmap = acacia_light3d::engine::lightmap_data_from_samples([1; 2], &[ProbeVolumeSample::default()]).unwrap();
     for (source, expected, type_name) in [
         (
             cube.to_source().unwrap(),

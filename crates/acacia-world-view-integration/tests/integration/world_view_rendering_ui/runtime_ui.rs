@@ -43,7 +43,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
         .world
         .get_component::<Transform2D>(entity)
         .expect("runtime transform");
-    assert_eq!(transform.position, Vec2::new(12.0, 34.0));
+    assert_eq!(transform.local_position(), Vec2::new(12.0, 34.0));
 
     let store = renderer
         .app

@@ -106,7 +106,7 @@ fn local_transform_speed_hack_rejected() {
 
     // Try to teleport 100m in 1ms.
     if let Some(t) = world.get_component_mut::<Transform3D>(e) {
-        t.position = Vec3::new(100.0, 0.0, 0.0);
+        t.set_local_position(Vec3::new(100.0, 0.0, 0.0));
     }
     // dt = 1ms (the malicious "shortcut" frame).
     acacia_net::authority::AuthorityPlugin::new(); // touch plugin to ensure import
@@ -114,7 +114,7 @@ fn local_transform_speed_hack_rejected() {
     acacia_net::authority::run_validation_once(&mut world, dt);
 
     // The speed-hack validator rejects -> baseline restored.
-    let final_pos = world.get_component::<Transform3D>(e).expect("present").position;
+    let final_pos = world.get_component::<Transform3D>(e).expect("present").local_position();
     assert_eq!(
         final_pos,
         Vec3::ZERO,
@@ -151,14 +151,14 @@ fn local_transform_2d_speed_hack_rejected() {
 
     // Try to teleport 100m in 1ms.
     if let Some(t) = world.get_component_mut::<Transform2D>(e) {
-        t.position = Vec2::new(100.0, 0.0);
+        t.set_local_position(Vec2::new(100.0, 0.0));
     }
     // dt = 1ms (the malicious "shortcut" frame).
     let dt = 0.001_f32;
     run_validation_once(&mut world, dt);
 
     // The speed-hack validator rejects -> baseline restored.
-    let final_pos = world.get_component::<Transform2D>(e).expect("present").position;
+    let final_pos = world.get_component::<Transform2D>(e).expect("present").local_position();
     assert_eq!(
         final_pos,
         Vec2::ZERO,

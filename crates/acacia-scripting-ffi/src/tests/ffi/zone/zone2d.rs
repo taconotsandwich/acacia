@@ -284,7 +284,7 @@ fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
         let entity = create_zone();
 
         let next = FfiZone2D {
-            profile: *next_id.as_bytes(),
+            profile: *acacia_core::engine::asset_id_as_bytes(&next_id),
             ..defaults()
         };
         assert_eq!(set(entity, next, &[]), StatusCode::Ok);

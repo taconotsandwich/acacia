@@ -37,7 +37,7 @@ use acacia_rhi::{
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
-use acacia_tilemap::{TileCell2D, TileDef2D, Tilemap2D, TilemapProjection, TilemapRenderPlugin2D, Tileset2D};
+use acacia_tilemap::{TileCell2D, TileDef2D, Tilemap2D, TilemapProjection, TilemapRenderPlugin2D};
 use acacia_vfx::{EmitterShapeDesc, ParticleEffect, ParticleValue, RenderMode, SimulationSpace, SortMode};
 use glam::{IVec2, Quat, UVec2, Vec2, Vec3};
 
@@ -378,9 +378,9 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
         // The sphere and emitter half-space are convex; their four corners
         // enclose every point of the planar receiver in this camera's view.
         for corner in corners {
-            let delta = FACE + corner - transform.position;
+            let delta = FACE + corner - transform.position();
             assert!(delta.length() < light.range());
-            assert!(delta.dot(transform.rotation * Vec3::Z) > 0.0);
+            assert!(delta.dot(transform.rotation() * Vec3::Z) > 0.0);
         }
         let entity = app.world.spawn();
         app.world.add_component(entity, light);
@@ -773,7 +773,7 @@ fn particle_scene_with_warmup(gpu: &GpuDevice, scale: ParticleScale, trail: bool
     let emitters: Vec<Entity> = (0..scale.emitters)
         .map(|index| {
             let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::new(id));
-            emitter.seed = u64::from(index);
+            emitter.set_seed(u64::from(index));
             let cell = Vec2::new((index % side) as f32, (index / side) as f32) + 0.5;
             let entity = app.world.spawn();
             app.world.add_component(entity, emitter);

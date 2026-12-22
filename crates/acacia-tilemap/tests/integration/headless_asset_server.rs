@@ -157,9 +157,12 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
             .expect("atlas dependency must have a typed handle");
         assert_eq!(atlas.state(), AssetState::Loaded);
         let atlas = atlas.get().unwrap();
-        assert_eq!(atlas.source_texture, texture_id);
-        assert_eq!(atlas.width, 16);
-        assert_eq!(atlas.sprites_by_name.get("solid"), Some(&0));
+        assert_eq!(acacia_render2d::engine::atlas_source_texture(&atlas), texture_id);
+        assert_eq!(atlas.width(), 16);
+        assert_eq!(
+            acacia_render2d::engine::atlas_sprites_by_name(&atlas).get("solid"),
+            Some(&0)
+        );
         assert_eq!(
             server
                 .get_untyped_handle(texture_id)

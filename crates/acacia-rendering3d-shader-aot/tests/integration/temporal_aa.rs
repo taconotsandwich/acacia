@@ -188,12 +188,12 @@ impl TemporalView {
 
     /// Move the camera so the image moves `pixels` right.
     fn pan(&mut self, pixels: f32) {
-        self.app
+        let wt = self
+            .app
             .world
             .get_component_mut::<WorldTransform3D>(self.camera3d)
-            .unwrap()
-            .position()
-            .x -= pixels;
+            .unwrap();
+        *wt = acacia_ecs::engine::world_transform_3d(wt.position() - Vec3::X * pixels, wt.rotation(), wt.scale());
     }
 
     fn camera(&mut self) -> &mut Camera3D {
@@ -500,7 +500,7 @@ fn srgb_to_linear(byte: u8) -> f32 {
 
 #[test]
 fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
-    use acacia_render::{AcaciaRenderFeature, RenderPassEvent, engine::RhiRenderGraph};
+    use acacia_render::{AcaciaRenderFeature, RenderPassEvent};
     use std::sync::{Arc, Mutex};
     /// Reads the size of the temporal resolve, just after it draws.
     struct ResolveSize(Arc<Mutex<Vec<(u32, u32)>>>);

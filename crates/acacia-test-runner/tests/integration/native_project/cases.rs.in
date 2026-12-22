@@ -50,10 +50,10 @@ impl ScriptTest for WorldCase {
         Expect::equal("victim", cx.get_on::<Name>(target).unwrap().0.as_str())?;
         cx.get_on_mut::<Name>(target).unwrap().0 = "prepared".to_owned();
         self.target = Some(target);
-        let input = cx
+        let mut input = cx
             .resource_mut::<Input>()
             .ok_or_else(|| TestFailure::assertion("production input resource unavailable"))?;
-        InputState::of_mut(input).set_text_input_claimed(true);
+        InputState::of_mut(&mut input).set_text_input_claimed(true);
         test.observe("setup", true)
     }
 
@@ -84,7 +84,7 @@ impl ScriptTest for WorldCase {
                 let input = cx.resource::<Input>().ok_or_else(|| {
                     TestFailure::assertion("production input resource unavailable")
                 })?;
-                let input = InputState::of(input);
+                let input = InputState::of(&input);
                 let space = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
                 Expect::is_true(input.raw_state.keyboard.is_down(space))?;
                 Expect::is_true(input.raw_state.keyboard.is_up(space))?;
@@ -118,10 +118,10 @@ impl ScriptTest for WorldCase {
     ) -> Result<(), TestFailure> {
         Expect::equal(TestPhase::Teardown, test.phase())?;
         test.input.release_all();
-        let input = cx
+        let mut input = cx
             .resource_mut::<Input>()
             .ok_or_else(|| TestFailure::assertion("production input resource unavailable"))?;
-        InputState::of_mut(input).set_text_input_claimed(false);
+        InputState::of_mut(&mut input).set_text_input_claimed(false);
         test.observe("teardown", true)
     }
 }

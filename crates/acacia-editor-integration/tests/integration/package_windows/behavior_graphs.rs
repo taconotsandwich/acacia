@@ -10,7 +10,8 @@ use acacia_behavior::authoring::{
     BEHAVIOR_GRAPH_DOMAIN_KEY, BEHAVIOR_TASK_MANIFEST_FILE, BEHAVIOR_TASK_MANIFEST_SCHEMA,
     BehaviorGraphDescriptorKeys as Keys,
 };
-use acacia_behavior::{BehaviorGraph, BehaviorVm, LayerStatus, LeafKind, LeafResult, VmYield};
+use acacia_behavior::engine::{behavior_graph_from_runtime_bytes, behavior_graph_required_leaves};
+use acacia_behavior::{BehaviorVm, LayerStatus, LeafKind, LeafResult, VmYield};
 use acacia_binary::{binary_value, value::Value};
 use acacia_core::AssetId;
 use acacia_core::DiagnosticSeverity;
@@ -192,7 +193,7 @@ fn tick(vm: &mut BehaviorVm, pressed: &[&str]) -> Vec<(String, Option<Vec<u8>>)>
         yielded = match yielded {
             VmYield::Complete(_) => return tasks,
             VmYield::Leaf(request) => {
-                let leaf = &vm.graph().required_leaves()[request.index as usize];
+                let leaf = &behavior_graph_required_leaves(vm.graph())[request.index as usize];
                 let (name, config) = (leaf.name().to_string(), leaf.config().map(<[u8]>::to_vec));
                 let result = match request.kind {
                     LeafKind::Condition => LeafResult::Condition(pressed.contains(&name.as_str())),
@@ -401,7 +402,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
 
     // What the real import compiled runs: both machines, then the authored
     // transition into the state whose tree holds the typed task and its config.
-    let graph = BehaviorGraph::from_runtime_bytes(&imported_runtime_bytes(&project, asset)).unwrap();
+    let graph = behavior_graph_from_runtime_bytes(&imported_runtime_bytes(&project, asset)).unwrap();
     let mut vm = BehaviorVm::new(graph);
     tick(&mut vm, &[]);
     assert_eq!(
@@ -419,9 +420,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
     assert!(config.windows(3).any(|window| window == b"hit"));
     assert!(config.windows(16).any(|window| window == linked.value().as_bytes()));
     // The method task keeps its place behind it, without a config.
-    let method = vm
-        .graph()
-        .required_leaves()
+    let method = behavior_graph_required_leaves(vm.graph())
         .iter()
         .find(|leaf| leaf.name() == "Patrol")
         .expect("the preset's leaf");

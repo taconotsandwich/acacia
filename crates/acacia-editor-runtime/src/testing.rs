@@ -122,10 +122,11 @@ impl RuntimePlayBackend {
                             Err(mut cleanup) => {
                                 cleanup.message =
                                     format!("{}; test startup cleanup failed: {}", failure.message, cleanup.message);
-                                cleanup.actual = Some(Box::new(serde_json::json!({
-                                    "startup": failure,
-                                    "cleanup": cleanup.actual.take(),
-                                })));
+                                let actual = acacia_test::engine::failure_actual(&cleanup).cloned();
+                                acacia_test::engine::set_failure_actual(
+                                    &mut cleanup,
+                                    Some(serde_json::json!({ "startup": failure, "cleanup": actual })),
+                                );
                                 cleanup
                             }
                         };
@@ -303,8 +304,7 @@ fn resolve_packages(root: &Path) -> Result<acacia_engine_packages::ResolvedEngin
 }
 
 fn preflight(root: &Path, options: &TestOptions, linked_packages: &[&str]) -> Result<(), TestFailure> {
-    options
-        .validate()
+    acacia_test::engine::validate_test_options(options)
         .map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
     if !matches!(options.host, TestHost::App | TestHost::Editor) || options.presentation == TestPresentation::Windowed {
         return Err(TestFailure::new(

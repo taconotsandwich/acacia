@@ -98,10 +98,10 @@ fn a_language_the_game_sets_plays_the_line_the_panel_names_for_it() {
             let audio = AudioState::of_mut(stage.engine.app.world.resource_mut::<Audio>());
             audio.set_language(language).unwrap();
         }
-        let audio_audio = stage.engine.app.world.resource::<Audio>();
-        let audio = AudioState::of(&audio_audio);
-        assert_eq!(audio.language().as_deref(), language);
-        drop(audio);
+        assert_eq!(
+            stage.engine.app.world.resource::<Audio>().language().as_deref(),
+            language
+        );
         let output = heard(stage, &line);
         for (at, value) in output.iter().enumerate() {
             let expected = level(sample);

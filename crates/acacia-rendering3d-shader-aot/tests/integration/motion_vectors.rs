@@ -17,7 +17,7 @@ use acacia_light3d::DirectionalLight3D;
 use acacia_material::{LitMaterial, Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::motion::MOTION;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, FrameTarget, engine::RhiRenderGraph};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, FrameTarget};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferDataLayout, ColorTargetState, Origin3d,
@@ -548,16 +548,10 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
                 .has_bucket(acacia_material::OpaqueBucket::Unlit),
             "opaque unlit draws must enter OpaqueBatches"
         );
-        app.world
-            .get_component_mut::<WorldTransform3D>(moving)
-            .unwrap()
-            .position()
-            .x += 4.0;
-        app.world
-            .get_component_mut::<WorldTransform3D>(other_moving)
-            .unwrap()
-            .position()
-            .x -= 4.0;
+        let wt = app.world.get_component_mut::<WorldTransform3D>(moving).unwrap();
+        *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
+        let wt = app.world.get_component_mut::<WorldTransform3D>(other_moving).unwrap();
+        *wt = acacia_ecs::engine::world_transform_3d(wt.position() - Vec3::X * 4.0, wt.rotation(), wt.scale());
         let (_, motion) = render_probed(&mut app, &target, &gpu);
         let table = app.world.resource::<acacia_render3d::InstanceTable>();
         let record = *table.record(table.slot_of(other_moving).unwrap());

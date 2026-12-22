@@ -61,8 +61,8 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
         app.update();
     }
 
-    let y_3d = app.world.get_component::<WorldTransform3D>(e3d).unwrap().position.y;
-    let y_2d = app.world.get_component::<WorldTransform2D>(e2d).unwrap().position.y;
+    let y_3d = app.world.get_component::<WorldTransform3D>(e3d).unwrap().position().y;
+    let y_2d = app.world.get_component::<WorldTransform2D>(e2d).unwrap().position().y;
 
     assert!(y_3d < 10.0, "3D body should have fallen, y was {}", y_3d);
     assert!(y_2d < 10.0, "2D body should have fallen, y was {}", y_2d);

@@ -272,11 +272,11 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
         app.world
             .get_component_mut::<CpuParticleSystem3D>(entity)
             .unwrap()
-            .sorting_order = order3;
+            .set_sorting_order(order3);
         app.world
             .get_component_mut::<CpuParticleSystem2D>(entity)
             .unwrap()
-            .sorting_order = order2;
+            .set_sorting_order(order2);
         app.run_frame(FrameExecution::UpdateAndRender);
         assert!(target.render_result().is_ok(), "{:?}", target.render_result());
         let textures = app.world.resource::<acacia_gpu::TextureStore>();

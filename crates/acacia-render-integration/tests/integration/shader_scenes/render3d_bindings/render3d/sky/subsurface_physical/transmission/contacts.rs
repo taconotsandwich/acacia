@@ -1,13 +1,13 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_core::MaterialPipelineKind;
-use acacia_ecs::{World, WorldTransform3D};
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialStore, PbrMaterial, ShadingModel,
 };
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, engine::RhiRenderGraph};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer};
 use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use acacia_rhi::TextureFormat;
 use glam::{Mat4, Quat, Vec3};
@@ -134,20 +134,21 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 .world
                 .get_component_mut::<WorldTransform3D>(meshes[0])
                 .unwrap();
-            transform.position = Vec3::new(-0.45, 0.0, 3.001);
-            transform.scale = Vec3::new(0.6, 1.0, 0.002);
+            let mut position = Vec3::new(-0.45, 0.0, 3.001);
+            let mut rotation = transform.rotation();
+            let mut scale = Vec3::new(0.6, 1.0, 0.002);
             if matches!(row, Row::Sloped) {
-                transform.rotation = Quat::from_rotation_y(25.0_f32.to_radians());
+                rotation = Quat::from_rotation_y(25.0_f32.to_radians());
             }
             if row.fine() {
-                transform.position = Vec3::new(-0.0005, 0.0, 3.001);
-                transform.scale = Vec3::new(0.0008, 0.020, 0.002);
+                position = Vec3::new(-0.0005, 0.0, 3.001);
+                scale = Vec3::new(0.0008, 0.020, 0.002);
             }
             if row.hair() {
-                transform.rotation = Quat::from_rotation_z(std::f32::consts::PI);
+                rotation = Quat::from_rotation_z(std::f32::consts::PI);
             }
-            let receiver_inverse = Mat4::from_scale_rotation_translation(
-                transform.scale, transform.rotation, transform.position).inverse();
+            *transform = acacia_ecs::engine::world_transform_3d(position, rotation, scale);
+            let receiver_inverse = Mat4::from_scale_rotation_translation(scale, rotation, position).inverse();
             let ids: Vec<_> = app
                 .world
                 .resource::<MaterialStore>()
@@ -205,10 +206,15 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 .collect();
             assert_eq!(lights.len(), 1);
             let incident = row.incident();
-            app.world
+            let wt = app
+                .world
                 .get_component_mut::<WorldTransform3D>(lights[0])
-                .unwrap()
-                .rotation = Quat::from_rotation_arc(Vec3::Z, -incident);
+                .unwrap();
+            *wt = acacia_ecs::engine::world_transform_3d(
+                wt.position(),
+                Quat::from_rotation_arc(Vec3::Z, -incident),
+                wt.scale(),
+            );
             let cameras: Vec<_> = app.world.entities()
                 .filter(|&e| app.world.get_component::<Camera3D>(e).is_some()).collect();
             assert_eq!(cameras.len(), 1);

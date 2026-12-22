@@ -46,8 +46,8 @@ fn transform_round_trip() {
         .with_local_scale(Vec3::new(1.0, 1.0, 1.0));
     let ffi: FfiTransform3D = t.into();
     let back: acacia_ecs::transform3d::Transform3D = ffi.into();
-    assert_eq!(t.position, back.position);
-    assert_eq!(t.scale, back.scale);
+    assert_eq!(t.local_position(), back.local_position());
+    assert_eq!(t.local_scale(), back.local_scale());
 }
 
 #[test]
