@@ -98,3 +98,58 @@ fn color_grading_gpu_param_layout_is_uniform_aligned() {
     assert!((spec.rows[0][3] - 0.18 * (1.0 - 1.5)).abs() < 1e-6);
     assert_eq!(spec.saturation, 0.8);
 }
+
+#[test]
+fn color_grading_setters_keep_what_they_are_given() {
+    let mut feature = AcaciaColorGradingFeature::new();
+    feature.set_mode(ColorGradingMode::Off);
+    feature.set_post_exposure(-2.0);
+    feature.set_contrast(1.5);
+    feature.set_saturation(0.5);
+    feature.set_temperature(0.25);
+    feature.set_tint(-0.75);
+    assert_eq!(feature.mode(), ColorGradingMode::Off);
+    assert_eq!(
+        (
+            feature.post_exposure(),
+            feature.contrast(),
+            feature.saturation(),
+            feature.temperature(),
+            feature.tint()
+        ),
+        (-2.0, 1.5, 0.5, 0.25, -0.75)
+    );
+
+    let view = feature.view_config(&acacia_ecs::World::new());
+    assert_eq!(view.mode, ColorGradingMode::Off);
+    assert_eq!(
+        (
+            view.post_exposure,
+            view.contrast,
+            view.saturation,
+            view.temperature,
+            view.tint
+        ),
+        (-2.0, 1.5, 0.5, 0.25, -0.75)
+    );
+}
+
+#[test]
+fn color_grading_setters_ignore_a_value_that_is_not_finite() {
+    let mut feature = AcaciaColorGradingFeature::new();
+    feature.set_post_exposure(f32::NAN);
+    feature.set_contrast(f32::INFINITY);
+    feature.set_saturation(f32::NEG_INFINITY);
+    feature.set_temperature(f32::NAN);
+    feature.set_tint(f32::INFINITY);
+    assert_eq!(
+        (
+            feature.post_exposure(),
+            feature.contrast(),
+            feature.saturation(),
+            feature.temperature(),
+            feature.tint()
+        ),
+        (0.0, 1.0, 1.0, 0.0, 0.0)
+    );
+}

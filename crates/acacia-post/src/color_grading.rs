@@ -17,6 +17,7 @@ use acacia_render::filters::{
 use acacia_render::{RenderTargetSettings, ResourceSizing};
 use acacia_shader::ShaderVariantCache;
 
+use crate::setting_input::finite_setting;
 use crate::zone::{ColorGradingOverride, in_view};
 
 /// Color grading operating mode.
@@ -30,13 +31,13 @@ pub enum ColorGradingMode {
 /// Runtime settings for [`AcaciaColorGradingFeature`]. The zones that reach a
 /// camera blend their [`ColorGradingOverride`] into them for its view.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ColorGradingConfig {
-    pub mode: ColorGradingMode,
-    pub post_exposure: f32,
-    pub contrast: f32,
-    pub saturation: f32,
-    pub temperature: f32,
-    pub tint: f32,
+pub(crate) struct ColorGradingConfig {
+    pub(crate) mode: ColorGradingMode,
+    pub(crate) post_exposure: f32,
+    pub(crate) contrast: f32,
+    pub(crate) saturation: f32,
+    pub(crate) temperature: f32,
+    pub(crate) tint: f32,
 }
 
 impl Default for ColorGradingConfig {
@@ -81,11 +82,12 @@ pub struct AcaciaColorGradingFeature {
 }
 
 impl AcaciaColorGradingFeature {
+    /// The feature with the settings a new `AcaciaColorGradingFeatureAsset` saves.
     pub fn new() -> Self {
         Self::with_config(ColorGradingConfig::default())
     }
 
-    pub fn with_config(config: ColorGradingConfig) -> Self {
+    pub(crate) fn with_config(config: ColorGradingConfig) -> Self {
         Self {
             config,
             filter_gpu: FilterGpuCell::new(),
@@ -93,8 +95,74 @@ impl AcaciaColorGradingFeature {
         }
     }
 
-    pub fn config(&self) -> ColorGradingConfig {
+    #[cfg(test)]
+    pub(crate) fn config(&self) -> ColorGradingConfig {
         self.config
+    }
+
+    /// Whether the feature grades the image.
+    pub fn mode(&self) -> ColorGradingMode {
+        self.config.mode
+    }
+
+    /// Set whether the feature grades the image.
+    pub fn set_mode(&mut self, mode: ColorGradingMode) {
+        self.config.mode = mode;
+    }
+
+    /// Stops of exposure added before grading.
+    pub fn post_exposure(&self) -> f32 {
+        self.config.post_exposure
+    }
+
+    /// Set the stops of exposure added before grading; a value that is not
+    /// finite changes nothing.
+    pub fn set_post_exposure(&mut self, post_exposure: f32) {
+        self.config.post_exposure = finite_setting(post_exposure, self.config.post_exposure, f32::MIN, f32::MAX);
+    }
+
+    /// How far colours spread from mid grey; `1` leaves them.
+    pub fn contrast(&self) -> f32 {
+        self.config.contrast
+    }
+
+    /// Set how far colours spread from mid grey; a value that is not finite
+    /// changes nothing.
+    pub fn set_contrast(&mut self, contrast: f32) {
+        self.config.contrast = finite_setting(contrast, self.config.contrast, f32::MIN, f32::MAX);
+    }
+
+    /// How colourful the image is; `1` leaves it.
+    pub fn saturation(&self) -> f32 {
+        self.config.saturation
+    }
+
+    /// Set how colourful the image is; a value that is not finite changes
+    /// nothing.
+    pub fn set_saturation(&mut self, saturation: f32) {
+        self.config.saturation = finite_setting(saturation, self.config.saturation, f32::MIN, f32::MAX);
+    }
+
+    /// How warm the white balance is; `0` leaves it.
+    pub fn temperature(&self) -> f32 {
+        self.config.temperature
+    }
+
+    /// Set how warm the white balance is; a value that is not finite changes
+    /// nothing.
+    pub fn set_temperature(&mut self, temperature: f32) {
+        self.config.temperature = finite_setting(temperature, self.config.temperature, f32::MIN, f32::MAX);
+    }
+
+    /// The green to magenta shift of the white balance; `0` leaves it.
+    pub fn tint(&self) -> f32 {
+        self.config.tint
+    }
+
+    /// Set the green to magenta shift of the white balance; a value that is
+    /// not finite changes nothing.
+    pub fn set_tint(&mut self, tint: f32) {
+        self.config.tint = finite_setting(tint, self.config.tint, f32::MIN, f32::MAX);
     }
 
     /// The settings of the view being built: this feature's, layered with any

@@ -11,6 +11,7 @@ use acacia_render::{RenderTargetSettings, ResourceSizing};
 use acacia_rhi::BufferUsages;
 
 use crate::fullscreen::FullscreenPipelineRes;
+use crate::setting_input::finite_setting;
 use crate::uniforms::TonemapParamsGpu;
 use crate::zone::{TonemapOverride, in_view};
 
@@ -19,8 +20,8 @@ use crate::zone::{TonemapOverride, in_view};
 /// the tone map reads the latest scene colour as it is. The zones that reach
 /// a camera blend their [`TonemapOverride`] into them for its view.
 #[derive(Debug, Clone)]
-pub struct TonemapConfig {
-    pub contrast: f32,
+pub(crate) struct TonemapConfig {
+    pub(crate) contrast: f32,
 }
 
 impl Default for TonemapConfig {
@@ -44,15 +45,27 @@ pub struct AcaciaTonemapFeature {
 }
 
 impl AcaciaTonemapFeature {
+    /// The feature with the settings a new `AcaciaTonemapFeatureAsset` saves.
     pub fn new() -> Self {
         Self::with_config(TonemapConfig::default())
     }
 
-    pub fn with_config(config: TonemapConfig) -> Self {
+    pub(crate) fn with_config(config: TonemapConfig) -> Self {
         Self {
             config,
             params: StreamedBuffer::new("tonemap_params", BufferUsages::UNIFORM),
         }
+    }
+
+    /// How far the tone-mapped colours spread from mid grey; `1` leaves them.
+    pub fn contrast(&self) -> f32 {
+        self.config.contrast
+    }
+
+    /// Set how far the tone-mapped colours spread from mid grey. A negative
+    /// value sets `0`; a value that is not finite changes nothing.
+    pub fn set_contrast(&mut self, contrast: f32) {
+        self.config.contrast = finite_setting(contrast, self.config.contrast, 0.0, f32::MAX);
     }
 
     /// The settings of the view being built: this feature's, layered with any

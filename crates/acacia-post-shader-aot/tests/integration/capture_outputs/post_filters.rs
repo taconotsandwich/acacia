@@ -13,7 +13,7 @@ use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, SamplerCache, TexturePool,
     TextureStore,
 };
-use acacia_post::{AcaciaBloomFeature, AcaciaColorGradingFeature, BloomConfig, ColorGradingConfig, ColorGradingMode};
+use acacia_post::{AcaciaBloomFeature, AcaciaColorGradingFeature, ColorGradingMode};
 use acacia_render::engine::NativeRenderFeature;
 use acacia_render::shader_registry::VARIANT_SETS as RENDER_SHADERS;
 use acacia_render::{RenderCorePlugin, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE, engine::RhiRenderGraph};
@@ -342,15 +342,15 @@ fn run_hdr_readback(
     read_hdr_f32(gpu, tex, out_size.0, out_size.1)
 }
 
-fn reference_color_grade(color: [f32; 4], cfg: ColorGradingConfig) -> [f32; 4] {
-    let exposure = 2.0_f32.powf(cfg.post_exposure.clamp(-10.0, 10.0));
+fn reference_color_grade(color: [f32; 4], grading: &AcaciaColorGradingFeature) -> [f32; 4] {
+    let exposure = 2.0_f32.powf(grading.post_exposure().clamp(-10.0, 10.0));
     let balance = [
-        (1.0 + cfg.temperature.clamp(-1.0, 1.0) * 0.12).max(0.0),
-        (1.0 + cfg.tint.clamp(-1.0, 1.0) * 0.08).max(0.0),
-        (1.0 - cfg.temperature.clamp(-1.0, 1.0) * 0.12).max(0.0),
+        (1.0 + grading.temperature().clamp(-1.0, 1.0) * 0.12).max(0.0),
+        (1.0 + grading.tint().clamp(-1.0, 1.0) * 0.08).max(0.0),
+        (1.0 - grading.temperature().clamp(-1.0, 1.0) * 0.12).max(0.0),
     ];
-    let contrast = cfg.contrast.clamp(0.0, 4.0);
-    let saturation = cfg.saturation.clamp(0.0, 4.0);
+    let contrast = grading.contrast().clamp(0.0, 4.0);
+    let saturation = grading.saturation().clamp(0.0, 4.0);
     let mut graded = [0.0_f32; 3];
     for c in 0..3 {
         let val = color[c].max(0.0) * exposure * balance[c];
@@ -370,14 +370,6 @@ fn color_grading_matches_hdr_reference() {
     };
     let (app, copy_layout, copy_pipeline) = hdr_app(&gpu);
     let mut textures = TextureStore::new();
-    let cfg = ColorGradingConfig {
-        mode: ColorGradingMode::Simple,
-        post_exposure: 1.0,
-        contrast: 1.5,
-        saturation: 0.625,
-        temperature: 0.5,
-        tint: -0.25,
-    };
     let samples = [
         [2.5, 1.0, 0.25, 0.75],
         [0.125, 1.5, 4.0, 1.0],
@@ -395,7 +387,13 @@ fn color_grading_matches_hdr_reference() {
     let hdr_in = create_hdr_texture(&gpu, &mut textures, w, h, "grade_hdr_in", Some(&seed));
     let mut graph = RhiRenderGraph::new(w, h);
     graph.import_texture(SCENE_COLOR_GRAPH_TEXTURE, hdr_in);
-    let feature = AcaciaColorGradingFeature::with_config(cfg);
+    let mut feature = AcaciaColorGradingFeature::new();
+    feature.set_mode(ColorGradingMode::Simple);
+    feature.set_post_exposure(1.0);
+    feature.set_contrast(1.5);
+    feature.set_saturation(0.625);
+    feature.set_temperature(0.5);
+    feature.set_tint(-0.25);
     feature
         .warm(&app.world, Default::default())
         .expect("warm color grading");
@@ -411,7 +409,7 @@ fn color_grading_matches_hdr_reference() {
         (w, h),
     );
     for (i, (got, src)) in out.iter().zip(seed.iter()).enumerate() {
-        let expected = reference_color_grade(*src, cfg);
+        let expected = reference_color_grade(*src, &feature);
         for ch in 0..4 {
             let diff = (got[ch] - expected[ch]).abs();
             assert!(
@@ -442,10 +440,14 @@ fn bloom_separable_blur_spreads_energy_and_combines_within_tolerance() {
     }
     let hdr_in = create_hdr_texture(&gpu, &mut textures, w, h, "bloom_hdr_in", Some(&seed));
 
-    let mut run_bloom = |cfg: BloomConfig, read_slot: &'static str, out_size: (u32, u32)| {
+    let mut run_bloom = |max_iterations: u32, read_slot: &'static str, out_size: (u32, u32)| {
         let mut graph = RhiRenderGraph::new(w, h);
         graph.import_texture(SCENE_COLOR_GRAPH_TEXTURE, hdr_in);
-        let feature = AcaciaBloomFeature::with_config(cfg);
+        let mut feature = AcaciaBloomFeature::new();
+        feature.set_threshold(1.0);
+        feature.set_intensity(0.75);
+        feature.set_scatter(0.75);
+        feature.set_max_iterations(max_iterations);
         feature.warm(&app.world, Default::default()).expect("warm bloom");
         acacia_render::engine::run_feature_passes(&feature, &mut graph, &app.world);
         let extra: &[&'static str] = if read_slot == "bloom_result" {
@@ -464,14 +466,7 @@ fn bloom_separable_blur_spreads_energy_and_combines_within_tolerance() {
         )
     };
 
-    let cfg_mid = BloomConfig {
-        enabled: true,
-        threshold: 1.0,
-        intensity: 0.75,
-        scatter: 0.75,
-        max_iterations: 4,
-    };
-    let half_mid = run_bloom(cfg_mid, "bloom_result", (w / 2, h / 2));
+    let half_mid = run_bloom(4, "bloom_result", (w / 2, h / 2));
     let px = |buf: &[[f32; 4]], x: u32, y: u32| buf[(y * (w / 2) + x) as usize];
     let peak = px(&half_mid, 15, 15);
     let mid = px(&half_mid, 18, 15);
@@ -498,11 +493,7 @@ fn bloom_separable_blur_spreads_energy_and_combines_within_tolerance() {
         "bloom energy shifted too far: sum={blurred_r_sum}, expected~={expected_r_sum}"
     );
 
-    let cfg_wide = BloomConfig {
-        max_iterations: 8,
-        ..cfg_mid
-    };
-    let half_wide = run_bloom(cfg_wide, "bloom_result", (w / 2, h / 2));
+    let half_wide = run_bloom(8, "bloom_result", (w / 2, h / 2));
     let wide_peak = px(&half_wide, 15, 15)[0];
     let wide_halo = px(&half_wide, 20, 15)[0];
     let mid_halo = px(&half_mid, 20, 15)[0];
@@ -512,7 +503,7 @@ fn bloom_separable_blur_spreads_energy_and_combines_within_tolerance() {
         peak[0]
     );
 
-    let combined = run_bloom(cfg_mid, "bloomed_hdr", (w, h));
+    let combined = run_bloom(4, "bloomed_hdr", (w, h));
     let combined_center = combined[(32 * w + 32) as usize];
     let combined_corner = combined[0];
     assert!(combined_center[0] > bright[0] + 0.5, "center={combined_center:?}");

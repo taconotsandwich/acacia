@@ -261,11 +261,13 @@ pub use acacia_physics2d::script as physics2d;
 #[cfg(feature = "acacia-physics3d")]
 pub use acacia_physics3d::script as physics3d;
 
-/// `Acacia.Engine.Post`: post-processing overrides and modes.
+/// `Acacia.Engine.Post`: the shared post-processing features, their
+/// overrides and modes.
 #[cfg(feature = "acacia-post")]
 pub mod post {
     pub use acacia_post::script::{
-        AntiAliasingMode, BloomOverride, ColorGradingMode, ColorGradingOverride, TonemapOverride,
+        AcaciaAntiAliasingFeature, AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaCompositeFeature,
+        AcaciaTonemapFeature, AntiAliasingMode, BloomOverride, ColorGradingMode, ColorGradingOverride, TonemapOverride,
     };
     #[cfg(feature = "acacia-rendering3d")]
     pub use acacia_post::script::{DepthOfFieldOverride, MotionBlurOverride};

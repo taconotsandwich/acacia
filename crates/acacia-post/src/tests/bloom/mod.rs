@@ -20,7 +20,7 @@ fn bloom_id_name_and_config_are_stable() {
     assert_eq!(feature.name(), "Bloom");
     assert!(!feature.description().is_empty());
     assert!(feature.config().enabled);
-    assert_eq!(feature.config().max_iterations, 4);
+    assert_eq!(feature.config().max_iterations, 6);
 }
 
 #[test]
@@ -104,4 +104,68 @@ fn bloom_gpu_param_layouts_are_uniform_aligned() {
     assert_eq!(BloomPrefilterParamsGpu::SHADER_SIZE.get(), 16);
     assert_eq!(std::mem::size_of::<SeparableBlurUniform>() % 16, 0);
     assert_eq!(BloomCombineParamsGpu::SHADER_SIZE.get(), 16);
+}
+
+#[test]
+fn bloom_setters_keep_the_values_its_schema_allows() {
+    let mut feature = AcaciaBloomFeature::new();
+    feature.set_threshold(2.5);
+    feature.set_intensity(1.25);
+    feature.set_scatter(0.25);
+    feature.set_max_iterations(3);
+    assert_eq!(
+        (
+            feature.threshold(),
+            feature.intensity(),
+            feature.scatter(),
+            feature.max_iterations()
+        ),
+        (2.5, 1.25, 0.25, 3)
+    );
+
+    feature.set_threshold(-1.0);
+    feature.set_intensity(-2.0);
+    feature.set_scatter(4.0);
+    feature.set_max_iterations(0);
+    assert_eq!(
+        (
+            feature.threshold(),
+            feature.intensity(),
+            feature.scatter(),
+            feature.max_iterations()
+        ),
+        (0.0, 0.0, 1.0, 1)
+    );
+
+    feature.set_scatter(-0.5);
+    assert_eq!(feature.scatter(), 0.0);
+}
+
+#[test]
+fn bloom_setters_ignore_a_value_that_is_not_finite() {
+    let mut feature = AcaciaBloomFeature::new();
+    feature.set_threshold(2.5);
+    feature.set_intensity(1.25);
+    feature.set_scatter(0.25);
+    feature.set_threshold(f32::NAN);
+    feature.set_intensity(f32::INFINITY);
+    feature.set_scatter(f32::NEG_INFINITY);
+    assert_eq!(
+        (feature.threshold(), feature.intensity(), feature.scatter()),
+        (2.5, 1.25, 0.25)
+    );
+}
+
+#[test]
+fn bloom_setters_reach_the_view() {
+    let mut feature = AcaciaBloomFeature::new();
+    feature.set_threshold(2.0);
+    feature.set_intensity(0.5);
+    feature.set_scatter(0.25);
+    feature.set_max_iterations(2);
+    let view = feature.view_config(&World::new());
+    assert_eq!(
+        (view.threshold, view.intensity, view.scatter, view.max_iterations),
+        (2.0, 0.5, 0.25, 2)
+    );
 }

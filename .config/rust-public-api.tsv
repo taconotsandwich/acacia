@@ -7120,11 +7120,48 @@ acacia-post	Acacia.Engine	field	MotionBlurOverride	amount		script
 acacia-post	Acacia.Engine	field	MotionBlurOverride	enabled		script
 acacia-post	Acacia.Engine	field	MotionBlurOverride	max_blur_radius		script
 acacia-post	Acacia.Engine	field	TonemapOverride	contrast		script
+acacia-post	Acacia.Engine	method	AcaciaAntiAliasingFeature	mode	self	script
+acacia-post	Acacia.Engine	method	AcaciaAntiAliasingFeature	new	assoc	script
+acacia-post	Acacia.Engine	method	AcaciaAntiAliasingFeature	quality	self	script
+acacia-post	Acacia.Engine	method	AcaciaAntiAliasingFeature	set_mode	self	script
+acacia-post	Acacia.Engine	method	AcaciaAntiAliasingFeature	set_quality	self	script
+acacia-post	Acacia.Engine	method	AcaciaAntiAliasingFeature	set_sharpness	self	script
+acacia-post	Acacia.Engine	method	AcaciaAntiAliasingFeature	sharpness	self	script
+acacia-post	Acacia.Engine	method	AcaciaBloomFeature	intensity	self	script
+acacia-post	Acacia.Engine	method	AcaciaBloomFeature	max_iterations	self	script
+acacia-post	Acacia.Engine	method	AcaciaBloomFeature	new	assoc	script
+acacia-post	Acacia.Engine	method	AcaciaBloomFeature	scatter	self	script
+acacia-post	Acacia.Engine	method	AcaciaBloomFeature	set_intensity	self	script
+acacia-post	Acacia.Engine	method	AcaciaBloomFeature	set_max_iterations	self	script
+acacia-post	Acacia.Engine	method	AcaciaBloomFeature	set_scatter	self	script
+acacia-post	Acacia.Engine	method	AcaciaBloomFeature	set_threshold	self	script
+acacia-post	Acacia.Engine	method	AcaciaBloomFeature	threshold	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	contrast	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	mode	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	new	assoc	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	post_exposure	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	saturation	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	set_contrast	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	set_mode	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	set_post_exposure	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	set_saturation	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	set_temperature	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	set_tint	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	temperature	self	script
+acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	tint	self	script
+acacia-post	Acacia.Engine	method	AcaciaTonemapFeature	contrast	self	script
+acacia-post	Acacia.Engine	method	AcaciaTonemapFeature	new	assoc	script
+acacia-post	Acacia.Engine	method	AcaciaTonemapFeature	set_contrast	self	script
 acacia-post	Acacia.Engine	method	BloomOverride	inherit	assoc	script
 acacia-post	Acacia.Engine	method	ColorGradingOverride	inherit	assoc	script
 acacia-post	Acacia.Engine	method	DepthOfFieldOverride	inherit	assoc	script
 acacia-post	Acacia.Engine	method	MotionBlurOverride	inherit	assoc	script
 acacia-post	Acacia.Engine	method	TonemapOverride	inherit	assoc	script
+acacia-post	Acacia.Engine	struct	AcaciaAntiAliasingFeature			script
+acacia-post	Acacia.Engine	struct	AcaciaBloomFeature			script
+acacia-post	Acacia.Engine	struct	AcaciaColorGradingFeature			script
+acacia-post	Acacia.Engine	struct	AcaciaCompositeFeature			script
+acacia-post	Acacia.Engine	struct	AcaciaTonemapFeature			script
 acacia-post	Acacia.Engine	struct	BloomOverride		pub_fields=enabled,threshold,intensity,scatter	script
 acacia-post	Acacia.Engine	struct	ColorGradingOverride		pub_fields=enabled,post_exposure,contrast,saturation,temperature,tint	script
 acacia-post	Acacia.Engine	struct	DepthOfFieldOverride		pub_fields=enabled,max_blur_radius	script
