@@ -6,15 +6,14 @@ use acacia_ecs::World;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
-use glam::Vec3;
 
 use crate::bake::{
     BakeError3D, BakeHandle, BakeProgressCallback, NavMeshBakeSettings3D, NavMeshBuilder3D, TiledBakeOutput,
 };
 use crate::nav_mesh::{NavMesh3D, NavMeshStats3D};
 use crate::obstacle::ObstacleVolume;
-use crate::query::{NavMeshQuery3D, NavMeshRaycastResult3D};
-use crate::resources::{NavigationWorld3D, PathHandle3D};
+use crate::query::NavMeshQuery3D;
+use crate::resources::NavigationWorld3D;
 use crate::tiled::TileCoord;
 use crate::tiled::format::{NavMeshTile, TilePortal};
 use crate::tiled::mesh::TiledNavMesh;
@@ -54,24 +53,6 @@ pub fn is_carved(world: &NavigationWorld3D, agent_type_id: NavAgentTypeId) -> bo
 
 pub fn tiled_nav_mesh(world: &NavigationWorld3D, agent_type_id: NavAgentTypeId) -> Option<&Arc<TiledNavMesh>> {
     world.tiled_nav_mesh(agent_type_id)
-}
-
-pub fn find_path_async(
-    world: &NavigationWorld3D,
-    start: Vec3,
-    goal: Vec3,
-    agent_type_id: NavAgentTypeId,
-) -> PathHandle3D {
-    world.find_path_async(start, goal, agent_type_id)
-}
-
-pub fn raycast(
-    world: &NavigationWorld3D,
-    start: Vec3,
-    end: Vec3,
-    agent_type_id: NavAgentTypeId,
-) -> Option<NavMeshRaycastResult3D> {
-    world.raycast(start, end, agent_type_id)
 }
 
 pub fn agent_types(world: &NavigationWorld3D) -> &[AgentType] {

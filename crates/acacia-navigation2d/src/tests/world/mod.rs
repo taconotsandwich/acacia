@@ -1,5 +1,4 @@
 use super::*;
-use acacia_navigation::area::NavAreaId;
 
 /// Squares at `[0, 1]²` and `[1, 2] x [0, 1]`, the second with area 3.
 fn two_squares(agent_type_id: u32) -> NavMesh2D {
@@ -50,8 +49,20 @@ fn queries_answer_through_the_agent_type_nav_mesh() {
     );
     assert_eq!(
         world.raycast(START, GOAL, NavAgentTypeId(2)),
-        Some(query.raycast(START, GOAL))
+        None,
+        "a ray that reaches its end on the navmesh leaves it nowhere"
     );
+    let outside = Vec2::new(0.5, 3.0);
+    let ray = query.raycast(START, outside);
+    let hit = world
+        .raycast(START, outside, NavAgentTypeId(2))
+        .expect("the ray leaves the navmesh");
+    assert_eq!(
+        (hit.position, hit.normal, hit.distance),
+        (ray.position, ray.normal, ray.distance)
+    );
+    assert_eq!(hit.polygon_index, u32::MAX);
+    assert_eq!(hit.area, NavAreaId::default());
     assert!(world.is_reachable(START, GOAL, NavAgentTypeId(2)));
 }
 

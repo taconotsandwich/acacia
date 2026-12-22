@@ -223,7 +223,10 @@ fn sample_raycast_and_reachability_read_the_2d_nav_mesh() {
         let mut hit = blank_hit();
         let left = acacia_nav2d_raycast(ffi_vec2(1.0, 1.0), ffi_vec2(9.0, 1.0), 0, Out::from(&mut hit));
         assert_eq!(left, FFI_FALSE, "the ray reaches its end across both squares");
-        assert_near(hit.position, 9.0, 1.0);
+        assert!(
+            hit.position.x.is_nan(),
+            "a ray that stays on the mesh leaves the hit untouched"
+        );
 
         assert_eq!(
             acacia_nav2d_is_reachable(ffi_vec2(1.0, 1.0), ffi_vec2(9.0, 1.0), 0),

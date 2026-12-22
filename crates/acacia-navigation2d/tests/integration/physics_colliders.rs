@@ -143,15 +143,12 @@ fn edge_colliders_are_open_barriers_grown_by_the_agent_radius() {
     assert!(!contains(&app, Vec2::new(2.0, 5.1)));
     assert!(!contains(&app, Vec2::new(3.1, 6.0)));
     assert!(contains(&app, Vec2::new(2.0, 6.0)));
-    let result = engine::raycast(
-        &app.world.resource::<NavigationWorld2D>(),
-        Vec2::new(2.0, 4.0),
-        Vec2::new(2.0, 6.0),
-        NavAgentTypeId(0),
-    )
-    .unwrap();
-    assert!(!result.hit);
-    assert!(result.position.y < 5.0);
+    let hit = app
+        .world
+        .resource::<NavigationWorld2D>()
+        .raycast(Vec2::new(2.0, 4.0), Vec2::new(2.0, 6.0), NavAgentTypeId(0))
+        .expect("the ray leaves the navmesh at the collider");
+    assert!(hit.position.y < 5.0);
 }
 
 #[test]

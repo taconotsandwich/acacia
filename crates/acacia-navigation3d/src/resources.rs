@@ -15,11 +15,11 @@ use crate::bake::{BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, add_area
 use crate::nav_mesh::NavMesh3D;
 use crate::obstacle::ObstacleVolume;
 use crate::pathfind;
-use crate::query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult3D};
+use crate::query::{NavMeshHit3D, NavMeshQuery3D};
 use crate::tiled::{mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_ecs::World;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
-use acacia_navigation::area::MAX_AREAS;
+use acacia_navigation::area::{MAX_AREAS, NavAreaId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 use acacia_navigation::settings::NavigationSettings;
@@ -310,7 +310,7 @@ impl NavigationWorld3D {
     /// onto a background thread and returns a [`PathHandle3D`] backed by a
     /// `flume::bounded(1)` channel. Returns an immediately-resolved empty
     /// handle when no navmesh is loaded for the requested agent type.
-    pub(crate) fn find_path_async(&self, start: Vec3, goal: Vec3, agent_type_id: NavAgentTypeId) -> PathHandle3D {
+    pub fn find_path_async(&self, start: Vec3, goal: Vec3, agent_type_id: NavAgentTypeId) -> PathHandle3D {
         let query = match self.query(agent_type_id) {
             Some(q) => q,
             None => return PathHandle3D::ready(NavPath3D::empty()),
@@ -331,14 +331,19 @@ impl NavigationWorld3D {
             .and_then(|q| q.sample_position(pos, max_distance))
     }
 
-    /// Trace a segment over the navmesh for the given agent type.
-    pub(crate) fn raycast(
-        &self,
-        start: Vec3,
-        end: Vec3,
-        agent_type_id: NavAgentTypeId,
-    ) -> Option<NavMeshRaycastResult3D> {
-        self.query(agent_type_id).map(|query| query.raycast(start, end))
+    /// Trace a segment from `start` to `end` over the navmesh for the given
+    /// agent type. Returns where the segment leaves the navmesh, or `None`
+    /// when it stays on the navmesh up to `end` or no navmesh is loaded. The
+    /// hit names no polygon: its `polygon_index` is `u32::MAX`.
+    pub fn raycast(&self, start: Vec3, end: Vec3, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit3D> {
+        let result = self.query(agent_type_id)?.raycast(start, end);
+        (!result.hit).then(|| NavMeshHit3D {
+            position: result.position,
+            normal: result.normal,
+            distance: result.distance,
+            polygon_index: u32::MAX,
+            area: NavAreaId::default(),
+        })
     }
 
     /// Whether `goal` is reachable from `start` for the given agent type.
@@ -446,15 +451,10 @@ enum PathHandleState {
 
 impl PathHandle3D {
     /// Construct a handle whose result is already available.
-    pub fn ready(path: NavPath3D) -> Self {
+    pub(crate) fn ready(path: NavPath3D) -> Self {
         Self {
             state: PathHandleState::Ready(Some(path)),
         }
-    }
-
-    /// Construct an immediately-resolved handle holding an empty path.
-    pub fn ready_empty() -> Self {
-        Self::ready(NavPath3D::empty())
     }
 
     /// Construct a handle backed by a worker channel.
@@ -492,16 +492,6 @@ impl PathHandle3D {
                     Some(NavPath3D::empty())
                 }
             },
-        }
-    }
-
-    /// Block until the result is available, then consume it. Intended for
-    /// test / fallback use; production callers should poll via
-    /// [`Self::try_take`].
-    pub fn wait(mut self) -> NavPath3D {
-        match std::mem::replace(&mut self.state, PathHandleState::Ready(None)) {
-            PathHandleState::Ready(slot) => slot.unwrap_or_else(NavPath3D::empty),
-            PathHandleState::Pending(rx) => rx.recv().unwrap_or_else(|_| NavPath3D::empty()),
         }
     }
 }

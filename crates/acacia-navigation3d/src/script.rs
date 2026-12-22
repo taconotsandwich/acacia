@@ -17,6 +17,7 @@ pub use crate::NavPath3D;
 pub use crate::NavigationWorld3D;
 pub use crate::ObstacleShape3D;
 pub use crate::OffMeshLink;
+pub use crate::PathHandle3D;
 pub use crate::TileCoord;
 pub use crate::TiledNavMesh;
 pub use crate::TiledNavMeshQuery;

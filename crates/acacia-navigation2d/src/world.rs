@@ -6,6 +6,7 @@ use std::thread::JoinHandle;
 
 use acacia_ecs::{Resource, World};
 use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 use glam::Vec2;
@@ -13,7 +14,7 @@ use glam::Vec2;
 use crate::NavPath2D;
 use crate::bake::BakeError2D;
 use crate::nav_mesh::NavMesh2D;
-use crate::query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
+use crate::query::{NavMeshHit2D, NavMeshQuery2D};
 use crate::settings::NavigationSettings2D;
 use crate::systems::ObservedObstacle2D;
 
@@ -243,8 +244,9 @@ impl NavigationWorld2D {
             .map_or_else(NavPath2D::empty, |query| query.find_path(start, goal))
     }
 
-    /// [`Self::find_path`] on a worker thread.
-    pub(crate) fn find_path_async(&self, start: Vec2, goal: Vec2, agent_type_id: NavAgentTypeId) -> PathHandle2D {
+    /// [`Self::find_path`] on a worker thread. The handle resolves at once
+    /// to an empty path when no navmesh is loaded for `agent_type_id`.
+    pub fn find_path_async(&self, start: Vec2, goal: Vec2, agent_type_id: NavAgentTypeId) -> PathHandle2D {
         let Some(query) = self.query(agent_type_id).cloned() else {
             return PathHandle2D::ready_empty();
         };
@@ -258,15 +260,19 @@ impl NavigationWorld2D {
         self.query(agent_type_id)?.sample_position(pos, max_distance)
     }
 
-    /// [`NavMeshQuery2D::raycast`] for `agent_type_id`; `None` when no
-    /// navmesh is loaded for it.
-    pub(crate) fn raycast(
-        &self,
-        start: Vec2,
-        end: Vec2,
-        agent_type_id: NavAgentTypeId,
-    ) -> Option<NavMeshRaycastResult2D> {
-        Some(self.query(agent_type_id)?.raycast(start, end))
+    /// Trace a segment from `start` to `end` over the navmesh of
+    /// `agent_type_id`. Returns where the segment leaves the navmesh, or
+    /// `None` when it stays on the navmesh up to `end` or no navmesh is
+    /// loaded. The hit names no polygon: its `polygon_index` is `u32::MAX`.
+    pub fn raycast(&self, start: Vec2, end: Vec2, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit2D> {
+        let result = self.query(agent_type_id)?.raycast(start, end);
+        (!result.hit).then(|| NavMeshHit2D {
+            position: result.position,
+            normal: result.normal,
+            distance: result.distance,
+            polygon_index: u32::MAX,
+            area: NavAreaId::default(),
+        })
     }
 
     /// [`NavMeshQuery2D::is_reachable`] for `agent_type_id`; `false` when no
@@ -297,14 +303,14 @@ enum PathState {
 
 impl PathHandle2D {
     /// A handle holding `path` already.
-    pub fn ready(path: NavPath2D) -> Self {
+    pub(crate) fn ready(path: NavPath2D) -> Self {
         Self {
             state: PathState::Ready(Some(path)),
         }
     }
 
     /// A handle holding an empty path already.
-    pub fn ready_empty() -> Self {
+    pub(crate) fn ready_empty() -> Self {
         Self::ready(NavPath2D::empty())
     }
 
@@ -328,8 +334,10 @@ impl PathHandle2D {
         }
     }
 
-    /// Block until the path is found, then take it.
-    pub fn wait(self) -> NavPath2D {
+    /// Block until the path is found, then take it. Tests wait; the engine
+    /// and scripts poll through [`Self::try_take`].
+    #[cfg(test)]
+    pub(crate) fn wait(self) -> NavPath2D {
         match self.state {
             PathState::Ready(path) => path.unwrap_or_else(NavPath2D::empty),
             PathState::Pending(worker) => worker.join().unwrap_or_else(|_| NavPath2D::empty()),

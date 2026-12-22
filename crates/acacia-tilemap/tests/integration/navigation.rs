@@ -120,14 +120,8 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         assert!(path.is_complete());
         assert!(path.waypoints().len() > 2);
         assert!(
-            !acacia_navigation2d::engine::raycast(
-                &nav,
-                Vec2::new(28.0, 41.0),
-                Vec2::new(38.0, 41.0),
-                NavAgentTypeId(0)
-            )
-            .unwrap()
-            .hit
+            nav.raycast(Vec2::new(28.0, 41.0), Vec2::new(38.0, 41.0), NavAgentTypeId(0))
+                .is_some()
         );
     }
     app.world.set_component_enabled::<Tilemap2D>(entity, false);

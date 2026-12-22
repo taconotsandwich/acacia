@@ -9,3 +9,4 @@ pub use crate::NavMeshSurface2D;
 pub use crate::NavPath2D;
 pub use crate::NavigationWorld2D;
 pub use crate::ObstacleShape2D;
+pub use crate::PathHandle2D;

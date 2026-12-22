@@ -5676,11 +5676,15 @@ acacia-navigation2d	Acacia.Engine	method	NavPath2D	is_empty	self	script
 acacia-navigation2d	Acacia.Engine	method	NavPath2D	total_length	self	script
 acacia-navigation2d	Acacia.Engine	method	NavPath2D	waypoints	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	find_path	self	script
+acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	find_path_async	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	is_reachable	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	loaded_agent_types	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	nav_mesh_generation	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	new	assoc	script
+acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	raycast	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	sample_position	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	PathHandle2D	is_complete	self	script
+acacia-navigation2d	Acacia.Engine	method	PathHandle2D	try_take	self|fallible	script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshAgent2D			script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshBakeSettings2D		pub_fields=max_verts_per_poly	script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshBuilder2D			script
@@ -5688,6 +5692,7 @@ acacia-navigation2d	Acacia.Engine	struct	NavMeshHit2D		pub_fields=position,norma
 acacia-navigation2d	Acacia.Engine	struct	NavMeshObstacle2D			script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshSurface2D			script
 acacia-navigation2d	Acacia.Engine	struct	NavigationWorld2D			script
+acacia-navigation2d	Acacia.Engine	struct	PathHandle2D			script
 acacia-navigation2d	Acacia.Engine	type_alias	NavPath2D		alias_of=acacia-navigation::NavPath|alias_kind=struct	script
 acacia-navigation2d	Acacia.Engine	variant	ObstacleShape2D	Box	data	script
 acacia-navigation2d	Acacia.Engine	variant	ObstacleShape2D	Circle	data	script
@@ -5808,10 +5813,12 @@ acacia-navigation3d	Acacia.Engine	method	NavPath3D	is_empty	self	script
 acacia-navigation3d	Acacia.Engine	method	NavPath3D	total_length	self	script
 acacia-navigation3d	Acacia.Engine	method	NavPath3D	waypoints	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	find_path	self	script
+acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	find_path_async	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	is_reachable	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	loaded_agent_types	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	nav_mesh_generation	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	new	assoc	script
+acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	raycast	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	register_tiled_nav_mesh	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	sample_position	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	unregister_tiled_nav_mesh	self|fallible	script
@@ -5827,6 +5834,8 @@ acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_end	self	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_start	self	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_tag	self	script
 acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_width	self	script
+acacia-navigation3d	Acacia.Engine	method	PathHandle3D	is_complete	self	script
+acacia-navigation3d	Acacia.Engine	method	PathHandle3D	try_take	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	TileCoord	from_world	assoc	script
 acacia-navigation3d	Acacia.Engine	method	TileCoord	new	assoc	script
 acacia-navigation3d	Acacia.Engine	method	TileCoord	world_origin	self	script
@@ -5863,6 +5872,7 @@ acacia-navigation3d	Acacia.Engine	struct	NavMeshSurface3D			script
 acacia-navigation3d	Acacia.Engine	struct	NavMeshTile			script
 acacia-navigation3d	Acacia.Engine	struct	NavigationWorld3D			script
 acacia-navigation3d	Acacia.Engine	struct	OffMeshLink			script
+acacia-navigation3d	Acacia.Engine	struct	PathHandle3D			script
 acacia-navigation3d	Acacia.Engine	struct	TileCoord		pub_fields=x,z	script
 acacia-navigation3d	Acacia.Engine	struct	TiledNavMesh			script
 acacia-navigation3d	Acacia.Engine	struct	TiledNavMeshQuery			script

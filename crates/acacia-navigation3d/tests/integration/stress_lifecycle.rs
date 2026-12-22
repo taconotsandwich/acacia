@@ -170,12 +170,7 @@ fn drop_bake_handle_mid_bake_does_not_panic() {
 fn drop_path_handle_mid_query_does_not_panic() {
     let mut world = NavigationWorld3D::new();
     acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), flat_grid_nav_mesh(10, 10));
-    let handle = acacia_navigation3d::engine::find_path_async(
-        &world,
-        Vec3::new(0.5, 0.0, 0.5),
-        Vec3::new(8.5, 0.0, 8.5),
-        NavAgentTypeId(0),
-    );
+    let handle = world.find_path_async(Vec3::new(0.5, 0.0, 0.5), Vec3::new(8.5, 0.0, 8.5), NavAgentTypeId(0));
     drop(handle);
     thread::sleep(Duration::from_millis(100));
 }
@@ -189,12 +184,7 @@ fn multiple_async_path_queries_in_parallel_all_resolve() {
 
     let mut handles = Vec::with_capacity(8);
     for _ in 0..8 {
-        handles.push(acacia_navigation3d::engine::find_path_async(
-            &world,
-            Vec3::new(0.5, 0.0, 0.5),
-            Vec3::new(8.5, 0.0, 8.5),
-            NavAgentTypeId(0),
-        ));
+        handles.push(world.find_path_async(Vec3::new(0.5, 0.0, 0.5), Vec3::new(8.5, 0.0, 8.5), NavAgentTypeId(0)));
     }
 
     let deadline = Instant::now() + Duration::from_secs(10);

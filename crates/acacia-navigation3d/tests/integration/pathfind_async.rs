@@ -92,7 +92,7 @@ fn find_path_async_resolves_to_same_result_as_sync() {
     let sync_path = world.find_path(start, goal, NavAgentTypeId(0));
     assert!(!sync_path.waypoints().is_empty(), "sync path is empty");
 
-    let mut handle = acacia_navigation3d::engine::find_path_async(&world, start, goal, NavAgentTypeId(0));
+    let mut handle = world.find_path_async(start, goal, NavAgentTypeId(0));
     // Poll for up to 5 seconds.
     let deadline = Instant::now() + Duration::from_secs(5);
     let async_path = loop {
