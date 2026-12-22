@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationParameterDescriptor(
+internal sealed record AnimationParameterDescriptor(
     AnimationParameterId Id,
     string Name,
     AnimationParameterKind Kind,

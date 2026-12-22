@@ -3,7 +3,7 @@ using Acacia.Engine.Input;
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationMirrorNodeDescriptor(
+internal sealed record AnimationMirrorNodeDescriptor(
     AnimationNodeId Id,
     AnimationNodeId Input,
     AssetRef<MirrorMappingAsset> MirrorMap

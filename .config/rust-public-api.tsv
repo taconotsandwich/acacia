@@ -39,9 +39,19 @@ acacia-animation3d	Acacia.Engine	field	AnimationTagEvent	entity		script
 acacia-animation3d	Acacia.Engine	field	AnimationTagEvent	event_type		script
 acacia-animation3d	Acacia.Engine	field	AnimationTagEvent	tag_name		script
 acacia-animation3d	Acacia.Engine	field	MontageSection	name		script
+acacia-animation3d	Acacia.Engine	method	AnimationBool	name	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationClip	duration	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationClip	sample_rate	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationClip	track_count	self	script
+acacia-animation3d	Acacia.Engine	method	AnimationFloat	name	self	script
+acacia-animation3d	Acacia.Engine	method	AnimationGraph	bool	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	AnimationGraph	float	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	AnimationGraph	int	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	AnimationGraph	trigger	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	AnimationGraph	vector3	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	AnimationInt	name	self	script
+acacia-animation3d	Acacia.Engine	method	AnimationTrigger	name	self	script
+acacia-animation3d	Acacia.Engine	method	AnimationVector3	name	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	clock	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	is_montage_active	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	is_tag_active	self	script
@@ -66,13 +76,18 @@ acacia-animation3d	Acacia.Engine	method	Animator3D	stop_playback	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	update_mode	self	script
 acacia-animation3d	Acacia.Engine	method	BoneMask	new	assoc	script
 acacia-animation3d	Acacia.Engine	method	BoneMask	weights	self	script
+acacia-animation3d	Acacia.Engine	struct	AnimationBool			script
 acacia-animation3d	Acacia.Engine	struct	AnimationClip			script
+acacia-animation3d	Acacia.Engine	struct	AnimationFloat			script
 acacia-animation3d	Acacia.Engine	struct	AnimationGraph			script
+acacia-animation3d	Acacia.Engine	struct	AnimationInt			script
 acacia-animation3d	Acacia.Engine	struct	AnimationNodeId			script
 acacia-animation3d	Acacia.Engine	struct	AnimationParameterId			script
 acacia-animation3d	Acacia.Engine	struct	AnimationSlotId			script
 acacia-animation3d	Acacia.Engine	struct	AnimationTag			script
 acacia-animation3d	Acacia.Engine	struct	AnimationTagEvent			script
+acacia-animation3d	Acacia.Engine	struct	AnimationTrigger			script
+acacia-animation3d	Acacia.Engine	struct	AnimationVector3			script
 acacia-animation3d	Acacia.Engine	struct	Animator3D			script
 acacia-animation3d	Acacia.Engine	struct	BoneMask			script
 acacia-animation3d	Acacia.Engine	struct	MirrorMapping			script

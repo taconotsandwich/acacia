@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed class AnimationBlendSpace1DBuilder
+internal sealed class AnimationBlendSpace1DBuilder
 {
     private readonly AnimationGraph _graph;
     private readonly AnimationFloat _parameter;

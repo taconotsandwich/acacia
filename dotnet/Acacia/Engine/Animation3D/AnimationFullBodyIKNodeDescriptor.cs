@@ -3,7 +3,7 @@ using Acacia.Engine.Input;
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationFullBodyIKNodeDescriptor(
+internal sealed record AnimationFullBodyIKNodeDescriptor(
     AnimationNodeId Id,
     AnimationNodeId Input,
     IReadOnlyList<AnimationFullBodyIKEffector> Effectors,

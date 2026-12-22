@@ -4,7 +4,9 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::clip_source::AnimationClipSource;
-use crate::graph::parameter::ParameterLayout;
+use crate::graph::parameter::{
+    AnimationBool, AnimationFloat, AnimationInt, AnimationTrigger, AnimationVector3, ParameterLayout,
+};
 use crate::pose::BoneMask;
 use crate::sync::SyncGroupConfig;
 
@@ -162,6 +164,43 @@ pub struct AnimationGraph {
 impl acacia_core::Resource for AnimationGraph {}
 impl acacia_core::Asset for AnimationGraph {
     const TYPE_NAME: &'static str = "acacia.animation3d.animationgraph";
+}
+
+/// Scripts name a graph's parameters here and never build a graph: each
+/// lookup finds the parameter only when the graph declares it with that kind.
+impl AnimationGraph {
+    /// The float parameter named `name`, if the graph declares one.
+    pub fn float(&self, name: &str) -> Option<AnimationFloat> {
+        self.parameter_layout
+            .float_index(name)
+            .map(|_| AnimationFloat::named(name))
+    }
+
+    /// The bool parameter named `name`, if the graph declares one.
+    pub fn bool(&self, name: &str) -> Option<AnimationBool> {
+        self.parameter_layout
+            .bool_index(name)
+            .map(|_| AnimationBool::named(name))
+    }
+
+    /// The int parameter named `name`, if the graph declares one.
+    pub fn int(&self, name: &str) -> Option<AnimationInt> {
+        self.parameter_layout.int_index(name).map(|_| AnimationInt::named(name))
+    }
+
+    /// The trigger parameter named `name`, if the graph declares one.
+    pub fn trigger(&self, name: &str) -> Option<AnimationTrigger> {
+        self.parameter_layout
+            .trigger_index(name)
+            .map(|_| AnimationTrigger::named(name))
+    }
+
+    /// The three-component vector parameter named `name`, if the graph declares one.
+    pub fn vector3(&self, name: &str) -> Option<AnimationVector3> {
+        self.parameter_layout
+            .vec3_index(name)
+            .map(|_| AnimationVector3::named(name))
+    }
 }
 
 // ---------------------------------------------------------------------------

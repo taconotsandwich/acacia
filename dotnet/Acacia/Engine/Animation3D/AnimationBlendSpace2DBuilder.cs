@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed class AnimationBlendSpace2DBuilder
+internal sealed class AnimationBlendSpace2DBuilder
 {
     private readonly AnimationGraph _graph;
     private readonly AnimationFloat _x;

@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationClipNodeDescriptor(
+internal sealed record AnimationClipNodeDescriptor(
     AnimationNodeId Id,
     AnimationClipSource Clip,
     AnimationParameterId? SpeedParameter

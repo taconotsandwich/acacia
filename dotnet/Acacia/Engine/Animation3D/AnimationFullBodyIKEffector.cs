@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationFullBodyIKEffector(
+internal sealed record AnimationFullBodyIKEffector(
     BoneIndex Bone,
     AnimationParameterId TargetPosition,
     AnimationParameterId TargetRotation,

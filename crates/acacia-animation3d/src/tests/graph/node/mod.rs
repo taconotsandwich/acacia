@@ -32,3 +32,34 @@ fn test_compiled_graph_default() {
     assert_eq!(graph.max_concurrent_poses, 4);
     assert_eq!(graph.state_size, 0);
 }
+
+#[test]
+fn a_graph_names_a_parameter_only_with_the_kind_it_declares() {
+    let mut parameter_layout = ParameterLayout::default();
+    parameter_layout.float_names.insert("speed".into(), 0);
+    parameter_layout.bool_names.insert("armed".into(), 0);
+    parameter_layout.int_names.insert("combo".into(), 0);
+    parameter_layout.trigger_names.insert("jump".into(), 0);
+    parameter_layout.vec3_names.insert("aim".into(), 0);
+    let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
+        nodes: Vec::new(),
+        parameter_layout,
+        clip_references: Vec::new(),
+        max_concurrent_poses: 1,
+        state_size: 0,
+        state_metadata: Vec::new(),
+    };
+
+    assert_eq!(graph.float("speed").as_ref().map(AnimationFloat::name), Some("speed"));
+    assert_eq!(graph.bool("armed").as_ref().map(AnimationBool::name), Some("armed"));
+    assert_eq!(graph.int("combo").as_ref().map(AnimationInt::name), Some("combo"));
+    assert_eq!(graph.trigger("jump").as_ref().map(AnimationTrigger::name), Some("jump"));
+    assert_eq!(graph.vector3("aim").as_ref().map(AnimationVector3::name), Some("aim"));
+
+    assert_eq!(graph.float("armed"), None);
+    assert_eq!(graph.bool("speed"), None);
+    assert_eq!(graph.int("jump"), None);
+    assert_eq!(graph.trigger("combo"), None);
+    assert_eq!(graph.vector3("missing"), None);
+}

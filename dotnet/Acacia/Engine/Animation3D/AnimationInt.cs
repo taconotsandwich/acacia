@@ -2,4 +2,19 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public readonly record struct AnimationInt(AnimationParameterId Id, string Name);
+/// <summary>
+/// A int parameter of an animation graph, as <see cref="AnimationGraphAsset.Int"/> names it.
+/// </summary>
+public readonly record struct AnimationInt
+{
+    internal AnimationInt(AnimationParameterId id, string name)
+    {
+        Id = id;
+        Name = name;
+    }
+
+    /// <summary>The parameter's name in the graph.</summary>
+    public string Name { get; }
+
+    internal AnimationParameterId Id { get; }
+}

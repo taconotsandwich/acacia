@@ -65,7 +65,7 @@ public class AnimationGraphApiTests
         Assert.Equal(upperBodyMask, montageNode.Mask);
         Assert.Equal(montageNode.Id, descriptor.Output);
 
-        var runtimeBytes = new AnimationGraphAsset { Descriptor = descriptor }.ToRuntimeBytes();
+        var runtimeBytes = AnimationGraphBinary.Write(descriptor);
         Assert.Equal((byte)'A', runtimeBytes[0]);
         Assert.Equal((byte)'C', runtimeBytes[1]);
         Assert.Equal((byte)'A', runtimeBytes[2]);
@@ -170,6 +170,25 @@ public class AnimationGraphApiTests
     }
 
     [Fact]
+    public void AnimationGraphAsset_NamesTypedParameterHandles()
+    {
+        var graph = new AnimationGraphAsset(AssetId.FromStableName("graph:hero"));
+
+        Assert.Equal("speed", graph.Float("speed").Name);
+        Assert.Equal("grounded", graph.Bool("grounded").Name);
+        Assert.Equal("combo", graph.Int("combo").Name);
+        Assert.Equal("jump", graph.Trigger("jump").Name);
+        Assert.Equal("aim", graph.Vector3("aim").Name);
+        Assert.Equal(graph.Float("speed"), graph.Float("speed"));
+        Assert.NotEqual(graph.Float("speed"), graph.Float("walk"));
+        Assert.Throws<ArgumentException>(() => graph.Float(" "));
+        Assert.Throws<ArgumentException>(() => graph.Bool(""));
+        Assert.Throws<ArgumentException>(() => graph.Int(" "));
+        Assert.Throws<ArgumentException>(() => graph.Trigger(""));
+        Assert.Throws<ArgumentNullException>(() => graph.Vector3(null!));
+    }
+
+    [Fact]
     public void Animator2D_RejectsInvalidInputsBeforeNativeCalls()
     {
         var animator = new Animator2D(TestEntity);
@@ -271,9 +290,7 @@ public class AnimationGraphApiTests
             malformedMaskNode.Id
         );
 
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AnimationGraphAsset { Descriptor = malformedGraph }.ToRuntimeBytes()
-        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraphBinary.Write(malformedGraph));
 
         var emptyChannel = new AnimationPlaybackChannelNodeDescriptor(
             new AnimationNodeId(101),
@@ -288,9 +305,7 @@ public class AnimationGraphApiTests
             emptyChannel.Id
         );
 
-        Assert.Throws<InvalidOperationException>(() =>
-            new AnimationGraphAsset { Descriptor = emptyChannelGraph }.ToRuntimeBytes()
-        );
+        Assert.Throws<InvalidOperationException>(() => AnimationGraphBinary.Write(emptyChannelGraph));
     }
 
     [Fact]

@@ -93,7 +93,7 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
     /// <summary>Load a graph through the same bytes and native loader an imported graph uses.</summary>
     internal AssetRef<AnimationGraphAsset> Graph(AnimationGraph graph)
     {
-        byte[] bytes = new AnimationGraphAsset { Descriptor = graph.Build() }.ToRuntimeBytes();
+        byte[] bytes = AnimationGraphBinary.Write(graph.Build());
         byte* id = stackalloc byte[16];
         fixed (byte* bytesPtr = bytes)
         {

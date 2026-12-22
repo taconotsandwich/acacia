@@ -4,7 +4,10 @@ using Acacia.Engine.Animation3D;
 
 namespace Acacia.Engine.Tests;
 
-/// <summary>A graph on a native pose animator with something to read back of every kind.</summary>
+/// <summary>
+/// A graph on a native pose animator with something to read back of every kind, its parameters named
+/// through the graph asset as a script names them.
+/// </summary>
 internal sealed class PoseRig
 {
     internal const string SlotName = "Upper";
@@ -14,10 +17,10 @@ internal sealed class PoseRig
     internal PoseRig(AnimationNativeWorld world, Entity entity)
     {
         AnimationGraph graph = AnimationGraph.Create("task-rig");
-        Speed = graph.Float("speed", 1f);
-        Armed = graph.Bool("armed");
-        Combo = graph.Int("combo");
-        Aim = graph.Vector3("aim");
+        graph.Float("speed", 1f);
+        graph.Bool("armed");
+        graph.Int("combo");
+        graph.Vector3("aim");
         graph.Trigger("go");
         AnimationSlot slot = graph.Slot(SlotName);
         AnimationPlaybackChannelBuilder channel = graph.PlaybackChannel();
@@ -25,7 +28,13 @@ internal sealed class PoseRig
         Shot = channel.AddState("Shot", graph.Clip(Clip = world.PoseClip(ClipSeconds, "firing")), StateTag);
         Land = channel.AddState("Land", graph.Clip(world.PoseClip(ClipSeconds, "landing")));
         graph.Output(graph.MontageSlot(slot, channel.Build()));
-        Animator = world.AttachPoseAnimator(entity, world.Graph(graph));
+        AssetRef<AnimationGraphAsset> loaded = world.Graph(graph);
+        Animator = world.AttachPoseAnimator(entity, loaded);
+        var asset = new AnimationGraphAsset(loaded.Id);
+        Speed = asset.Float("speed");
+        Armed = asset.Bool("armed");
+        Combo = asset.Int("combo");
+        Aim = asset.Vector3("aim");
     }
 
     internal AssetRef<AnimationClipAsset> Clip { get; }

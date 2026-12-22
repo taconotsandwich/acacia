@@ -353,28 +353,28 @@ public sealed partial class Animator3D
     /// </summary>
     public void Set(PlaybackOwner owner, AnimationFloat parameter, float value)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         SetOwnedByName(owner, parameter.Name, value);
     }
 
     /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
     public void Set(PlaybackOwner owner, AnimationBool parameter, bool value)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         SetOwnedByName(owner, parameter.Name, value);
     }
 
     /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
     public void Set(PlaybackOwner owner, AnimationInt parameter, int value)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         SetOwnedByName(owner, parameter.Name, value);
     }
 
     /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
     public void Set(PlaybackOwner owner, AnimationVector3 parameter, Vector3 value)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         SetOwnedByName(owner, parameter.Name, value);
     }
 

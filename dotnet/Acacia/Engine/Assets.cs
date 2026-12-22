@@ -99,7 +99,9 @@ public static partial class Assets
         );
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-        RegisterCatalogType<AnimationGraphAsset>("acacia.animation3d.animationgraph");
+        RegisterAssetServerAsset<AnimationGraphAsset>("acacia.animation3d.animationgraph", static (id, _) =>
+            new AnimationGraphAsset(id)
+        );
         RegisterCatalogType<SkeletonAsset>("acacia.animation3d.skeleton");
         RegisterCatalogType<BoneMaskAsset>("acacia.animation3d.bonemask");
         RegisterCatalogType<MirrorMappingAsset>("acacia.animation3d.mirrormapping");

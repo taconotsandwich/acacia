@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed class AnimationGraph
+internal sealed class AnimationGraph
 {
     private readonly List<AnimationParameterDescriptor> _parameters = new();
     private readonly Dictionary<string, AnimationParameterId> _parameterNames = new(StringComparer.Ordinal);

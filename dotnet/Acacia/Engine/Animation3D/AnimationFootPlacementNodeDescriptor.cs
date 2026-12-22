@@ -3,7 +3,7 @@ using Acacia.Engine.Input;
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationFootPlacementNodeDescriptor(
+internal sealed record AnimationFootPlacementNodeDescriptor(
     AnimationNodeId Id,
     AnimationNodeId Input,
     BoneIndex LeftFoot,

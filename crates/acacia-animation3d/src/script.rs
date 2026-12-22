@@ -41,6 +41,16 @@ pub use crate::graph::node::ChainIKSolver;
 #[cfg(feature = "runtime")]
 pub use crate::graph::node::MirrorMapping;
 #[cfg(feature = "runtime")]
+pub use crate::graph::parameter::AnimationBool;
+#[cfg(feature = "runtime")]
+pub use crate::graph::parameter::AnimationFloat;
+#[cfg(feature = "runtime")]
+pub use crate::graph::parameter::AnimationInt;
+#[cfg(feature = "runtime")]
+pub use crate::graph::parameter::AnimationTrigger;
+#[cfg(feature = "runtime")]
+pub use crate::graph::parameter::AnimationVector3;
+#[cfg(feature = "runtime")]
 pub use crate::montage::Montage;
 #[cfg(feature = "runtime")]
 pub use crate::montage::MontageSection;
