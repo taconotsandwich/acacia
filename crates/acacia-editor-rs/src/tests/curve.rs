@@ -594,7 +594,6 @@ mod binding {
                         1,
                     )))
                 }
-                PresentationOperation::Apply { .. } => json!(true),
                 other => answer(Host::Takes, &other),
             }),
             _ => Err("unexpected host call".into()),

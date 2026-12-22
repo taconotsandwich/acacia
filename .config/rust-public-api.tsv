@@ -4154,6 +4154,7 @@ acacia-editor-rs	Acacia.Editor	variant	EditorDomError	EmptyElementId	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorDomError	EmptyStateName	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorDomError	NonFiniteNumber	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorDomError	Remounted	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorDomError	UICommand	data	script
 acacia-editor-rs	Acacia.Editor	variant	EditorDomError	UnresolvedState	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorEventError	SessionUnloaded	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorEventError	SubscriptionLimitReached	unit	script

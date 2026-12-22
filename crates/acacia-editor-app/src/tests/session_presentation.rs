@@ -4,12 +4,16 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_editor_host::presentation::{self, EditorDomForwarder, EditorDomOp, apply_editor_dom_ops};
+use acacia_editor_host::presentation::{
+    self, EditorDomForwarder, EditorDomOp, PresentationEndpoint, apply_editor_dom_ops,
+};
 use acacia_events::{EngineEventQueue, entity_to_u64};
-use acacia_ui_api::{UIEventId, UIEventPhase};
+use acacia_scripting_core::StatusCode;
+use acacia_ui_api::{UIBindingId, UIEventId, UIEventPhase, UIValue};
+use acacia_ui_ffi::UIDomFallback;
 use acacia_ui_mount::{UIActionQueueExt, UIDocumentStore};
 
-use crate::presentation::{forward_placements, forward_presentation};
+use crate::presentation::{EditorPresentation, ProxyFallback, forward_placements, forward_presentation};
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -93,9 +97,9 @@ const PANEL: &str = concat!(
     r#"</body></html>"#,
 );
 
-/// The shell's UI world, with one canvas mounting [`PANEL`] that it presents
-/// to the session `handle` reaches.
-fn shell(handle: &SessionHandle) -> (World, Entity) {
+/// A UI world with one canvas mounting [`PANEL`], and the forwarder that
+/// presents it.
+fn panel_world() -> (World, Entity, EditorDomForwarder) {
     let mut world = World::new();
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(EngineEventQueue::new());
@@ -109,6 +113,13 @@ fn shell(handle: &SessionHandle) -> (World, Entity) {
     world.resource_mut::<UIDocumentStore>().insert(canvas, instance);
     let mut forwarder = EditorDomForwarder::default();
     forwarder.present(canvas);
+    (world, canvas, forwarder)
+}
+
+/// The shell's UI world: [`panel_world`], presenting to the session `handle`
+/// reaches.
+fn shell(handle: &SessionHandle) -> (World, Entity) {
+    let (mut world, canvas, forwarder) = panel_world();
     world.insert_resource(forwarder);
     world.insert_resource(handle.clone());
     (world, canvas)
@@ -139,7 +150,7 @@ fn write(handle: &SessionHandle, canvas: Entity, element: Entity, text: &'static
             })
         })
     });
-    assert_eq!(written, Some(Some(true)), "the session records the write");
+    assert_eq!(written, Some(Some(Ok(()))), "the session records the write");
 }
 
 /// Report a click on `element`, as the shell's input does.
@@ -204,7 +215,7 @@ fn what_editor_code_writes_on_the_session_thread_reaches_the_shell_world_with_th
     });
     assert_eq!(
         written,
-        Some(Some((true, true))),
+        Some(Some((true, Ok(())))),
         "editor code on the session thread presents into the canvas the shell presents to it"
     );
     assert_eq!(
@@ -425,4 +436,26 @@ fn editor_code_reads_where_an_element_is_on_the_frame_after_it_moved() {
         ([0.0, -30.0, 40.0, 400.0], [0.0, 30.0])
     );
     thread.stop().unwrap();
+}
+
+#[test]
+fn a_write_from_editor_code_answers_why_the_window_cannot_take_it() {
+    let (world, canvas, mut forwarder) = panel_world();
+    let presentation = EditorPresentation::default();
+    presentation
+        .0
+        .receive(forwarder.forward(&world).expect("the canvas is sent"));
+    let fallback = ProxyFallback(presentation.0.clone());
+    let note = element(&world, canvas, "note");
+
+    assert_eq!(
+        fallback.set_binding(canvas, UIBindingId::from_name("missing"), UIValue::Boolean(true)),
+        Err(StatusCode::InvalidArgument)
+    );
+    assert_eq!(
+        fallback.set_hidden(canvas, Entity::new(999, 99), true),
+        Err(StatusCode::EntityDead)
+    );
+    assert_eq!(fallback.set_hidden(canvas, note, true), Ok(true));
+    assert_eq!(presentation.take().len(), 1, "a refused write is not replayed");
 }

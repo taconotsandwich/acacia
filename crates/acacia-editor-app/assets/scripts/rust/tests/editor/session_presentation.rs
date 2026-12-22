@@ -40,11 +40,12 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
         .unwrap();
     handle
         .with_services(move |_| {
-            assert!(presentation::bound().unwrap().record_op(EditorDomOp::SetTextContent {
+            let recorded = presentation::bound().unwrap().record_op(EditorDomOp::SetTextContent {
                 canvas: acacia_events::entity_to_u64(canvas),
                 element: acacia_events::entity_to_u64(status),
                 text: "ordinary session delivery".to_owned(),
-            }));
+            });
+            assert_eq!(recorded, Ok(()));
         })
         .unwrap();
     // Run one session tick, then park until the test ends. The barrier runs

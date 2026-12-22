@@ -1,6 +1,7 @@
 //! The typed presentation surface of one mounted instance.
 
 pub mod binding;
+pub mod check;
 pub mod collection;
 mod collection_focus;
 pub use collection_focus::try_presentation_collection_focus;

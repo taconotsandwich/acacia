@@ -14,6 +14,8 @@ use acacia_editor_rs::native::EditorDomOp;
 use acacia_ui_api::{DomRect, UICommandError, UIDocumentInstanceId, UIEvent};
 use acacia_ui_mount::presentation::UIElementPlacement;
 
+use super::apply::wire_to_entity;
+use super::check::{check_names, check_values};
 use super::forward::{EditorDomForward, ForwardedUIEvent, PresentedCanvas, PresentedDocument};
 
 /// Maximum buffered forwarded UI events before dropping oldest entries.
@@ -52,6 +54,19 @@ impl ProxyState {
                 .copied();
         }
         self.document(canvas)?.placements.get(&element).copied()
+    }
+
+    fn check(&self, op: &EditorDomOp) -> Result<(), UICommandError> {
+        check_values(op)?;
+        let canvas = wire_to_entity(op.canvas());
+        let document = self.document(canvas);
+        if let Some(element) = op.element()
+            && (document.is_some() || canvas == Entity::PLACEHOLDER)
+            && self.placement(canvas, wire_to_entity(element)).is_none()
+        {
+            return Err(UICommandError::UnknownElement);
+        }
+        document.map_or(Ok(()), |document| check_names(&document.declarations, op))
     }
 }
 
@@ -112,10 +127,15 @@ impl EditorDomProxy {
         self.0.borrow().document(canvas)?.elements.get(id).copied()
     }
 
-    /// Record one typed DOM write operation for replay on the main thread.
-    pub fn record(&self, op: EditorDomOp) -> bool {
-        self.0.borrow_mut().recorded.push(op);
-        true
+    /// Record one typed DOM write operation for replay on the main thread, or
+    /// answer why it is certain to be refused there. A write to a canvas whose
+    /// document this thread has yet to be told of is recorded, for the main
+    /// thread to judge.
+    pub fn record(&self, op: EditorDomOp) -> Result<(), UICommandError> {
+        let mut proxy = self.0.borrow_mut();
+        proxy.check(&op)?;
+        proxy.recorded.push(op);
+        Ok(())
     }
 
     /// Drain all recorded DOM operations oldest first.

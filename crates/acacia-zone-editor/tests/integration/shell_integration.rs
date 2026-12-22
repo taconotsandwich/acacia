@@ -162,6 +162,7 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
     use std::rc::Rc;
 
     use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
+    use acacia_editor_rs::ui::UICommandError;
     use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json};
 
     fn execute(
@@ -192,9 +193,9 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
                     return Err(format!("Refused '{}'", elements[index]));
                 }
                 texts.insert(elements[index].clone(), text);
-                Ok(json!(true))
+                Ok(json!(Ok::<(), UICommandError>(())))
             }
-            PresentationOperation::Apply { .. } => Ok(json!(true)),
+            PresentationOperation::Apply { .. } => Ok(json!(Ok::<(), UICommandError>(()))),
             PresentationOperation::GetElement { .. } => Ok(json!(false)),
             PresentationOperation::Root | PresentationOperation::ResolveState { .. } => Ok(json!(null)),
         }

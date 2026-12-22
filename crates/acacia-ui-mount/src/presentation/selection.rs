@@ -61,9 +61,7 @@ pub fn set_presentation_selected_index(
         UISelectionMode::Single,
         UICommandError::PropertyNotWritable,
     )?;
-    if index.is_some_and(|index| index < 0) {
-        return Err(UICommandError::WrongValueKind);
-    }
+    super::check::selected_index(index)?;
     let selection = MountedSelection {
         index,
         keys: Vec::new(),
@@ -136,13 +134,7 @@ pub fn set_presentation_selected_keys(
         UISelectionMode::Multiple,
         UICommandError::PropertyNotWritable,
     )?;
-    if keys
-        .iter()
-        .enumerate()
-        .any(|(position, key)| keys[position + 1..].contains(key))
-    {
-        return Err(UICommandError::WrongValueKind);
-    }
+    super::check::selected_keys(keys)?;
     let selection = MountedSelection {
         index: None,
         keys: keys.to_vec(),

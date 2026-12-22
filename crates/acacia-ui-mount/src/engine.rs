@@ -7,10 +7,9 @@ use acacia_ecs::{World, WorldAccess};
 use acacia_ui_api::{DomRect, UICommandError};
 use glam::Vec2;
 
-use crate::UIDocumentStore;
 use crate::dom::api::{Document, Element, PushDomOp};
 use crate::dom::ops::{get_bounding_client_rect, show_modal, show_popover};
-use crate::presentation::{presentation_number, set_presentation_number};
+use crate::presentation::{check, presentation_number, set_presentation_number};
 
 /// Construct a direct [`Document`] over exclusive `&mut World` access.
 pub fn document_from_world(world: &mut World, canvas: Entity) -> Document<'_> {
@@ -61,13 +60,9 @@ pub fn element_number(element: &Element<'_, '_>) -> Result<f64, UICommandError> 
 
 /// Write numeric control value (slider, split view, progress, number input).
 pub fn set_element_number(element: &Element<'_, '_>, value: f64) -> Result<bool, UICommandError> {
-    let canvas = element.doc.canvas();
-    let entity = element.entity;
-    element.doc.mutate_or_defer(Ok(true), move |world| {
-        UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-            set_presentation_number(world, state, entity, value)
-        })
-        .unwrap_or(Err(UICommandError::UnknownElement))
+    element.check_queued(|_, _| check::number(value))?;
+    element.write("set_element_number", move |world, state, entity| {
+        set_presentation_number(world, state, entity, value)
     })
 }
 
@@ -75,18 +70,18 @@ pub fn set_element_number(element: &Element<'_, '_>, value: f64) -> Result<bool,
 pub fn show_popover_at(element: &Element<'_, '_>, anchor: Option<Entity>) -> Result<bool, UICommandError> {
     let canvas = element.doc.canvas();
     let entity = element.entity;
-    element
-        .doc
-        .mutate_or_defer(Ok(true), move |world| show_popover(world, canvas, entity, anchor))
+    element.doc.write("show_popover_at", Some(entity), true, move |world| {
+        show_popover(world, canvas, entity, anchor)
+    })
 }
 
 /// Open a modal dialog element anchored to `anchor`.
 pub fn show_modal_at(element: &Element<'_, '_>, anchor: Option<Entity>) -> Result<bool, UICommandError> {
     let canvas = element.doc.canvas();
     let entity = element.entity;
-    element
-        .doc
-        .mutate_or_defer(Ok(true), move |world| show_modal(world, canvas, entity, anchor))
+    element.doc.write("show_modal_at", Some(entity), true, move |world| {
+        show_modal(world, canvas, entity, anchor)
+    })
 }
 
 /// Ask the app's [`acacia_app::FrameDemand`] for a frame after `delay`.

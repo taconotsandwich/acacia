@@ -13,7 +13,7 @@ use acacia_ui_mount::action_events::UIActionQueueExt;
 use acacia_ui_mount::presentation::{
     UIElementPlacement, UIPlacementMark, presentation_placement_mark, presentation_placements,
 };
-use acacia_ui_mount::{MountedUIInstance, UIDocumentStore};
+use acacia_ui_mount::{MountedUIInstance, UIDeclarations, UIDocumentStore};
 
 /// One wire-encoded UI event forwarded across threads for a presented canvas.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,6 +47,8 @@ pub(super) struct PresentedDocument {
     pub(super) elements: Arc<HashMap<String, Entity>>,
     /// Every live node of the document, with where it is.
     pub(super) placements: Arc<HashMap<Entity, UIElementPlacement>>,
+    /// The names scripts may write to, and what each takes.
+    pub(super) declarations: Arc<UIDeclarations>,
 }
 
 impl PresentedDocument {
@@ -63,6 +65,7 @@ impl PresentedDocument {
             root: state.root(),
             elements,
             placements: Arc::new(presentation_placements(world, state)),
+            declarations: state.declarations.clone(),
         }
     }
 }

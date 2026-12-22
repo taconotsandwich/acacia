@@ -153,17 +153,18 @@ html, body {
   stroke-linejoin: round;
   pointer-events: none;
 }
-/* The curve control places each handle's 10px box centred on its point. */
+/* The curve control places each handle's box, as wide as the bound `--handle`,
+   centred on its point. */
 .curve-handle {
   position: absolute;
   left: calc(var(--x, 0) * 1px);
   top: calc(var(--y, 0) * 1px);
-  width: 10px;
-  height: 10px;
+  width: calc(var(--handle, 0) * 1px);
+  height: calc(var(--handle, 0) * 1px);
   margin: 0;
   padding: 0;
   border-width: 0;
-  border-radius: 5px;
+  border-radius: 50%;
   background-color: var(--accent);
 }
 .curve-handle.selected {
@@ -171,11 +172,11 @@ html, body {
 }
 /* The smaller insert dot sits in the middle of that box. */
 .curve-handle.curve-insert {
-  width: 8px;
-  height: 8px;
+  width: calc(var(--handle, 0) * 1px - 2px);
+  height: calc(var(--handle, 0) * 1px - 2px);
   margin-left: 1px;
   margin-top: 1px;
-  border-radius: 4px;
+  border-radius: 50%;
   background-color: var(--text-3);
 }
 /* A key element stays shown, or its shortcut would not answer, but takes no
@@ -185,11 +186,12 @@ html, body {
   width: 0;
   height: 0;
 }
-/* The size the panel's curve control lays its points out on. */
+/* The size the panel's curve control lays its points out on, driven by the
+   panel's `--plot-w` and `--plot-h` bindings. */
 #sync-curve-surface {
   position: relative;
-  width: 400px;
-  height: 200px;
+  width: calc(var(--plot-w, 0) * 1px);
+  height: calc(var(--plot-h, 0) * 1px);
   flex-shrink: 0;
   overflow: hidden;
   border-radius: var(--r-md);
@@ -199,8 +201,8 @@ html, body {
   position: absolute;
   left: 0;
   top: 0;
-  width: 400px;
-  height: 200px;
+  width: calc(var(--plot-w, 0) * 1px);
+  height: calc(var(--plot-h, 0) * 1px);
   pointer-events: none;
 }
 #sync-curve-line {
@@ -257,7 +259,7 @@ html, body {
           </div>
           <label id="sync-automation-note" class="audio-note"></label>
           <label id="sync-curve-readout" class="audio-note mono" acacia-bind-text="sync-curve-readout"></label>
-          <div id="sync-curve-surface" tabindex="0">
+          <div id="sync-curve-surface" tabindex="0" style="--handle: 0; --plot-w: 0; --plot-h: 0" acacia-bind-style="--handle: sync-curve-handle; --plot-w: sync-curve-plot-w; --plot-h: sync-curve-plot-h">
             <svg><path id="sync-curve-line" stroke-width="2" acacia-bind-d="sync-curve-line"></path></svg>
           <button id="sync-curve-insert-0" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-0-x; --y: sync-curve-insert-0-y" acacia-focusable="false"></button>
           <button id="sync-curve-insert-1" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-1-x; --y: sync-curve-insert-1-y" acacia-focusable="false"></button>

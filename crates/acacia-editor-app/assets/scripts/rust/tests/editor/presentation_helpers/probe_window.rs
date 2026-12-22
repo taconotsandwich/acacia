@@ -1,6 +1,9 @@
 use acacia_editor_rs::{
-    Document, EditorGui, EditorWindow, Element, editor_window,
-    ui::{UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord},
+    Document, EditorDomError, EditorGui, EditorWindow, Element, editor_window,
+    ui::{
+        UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord,
+        UICommandError,
+    },
 };
 
 const ROWS: &str = "rows";
@@ -100,7 +103,12 @@ impl EditorWindow for PresentationProbe {
                 return Ok(());
             }
             let doc = gui.document()?.ok_or("The editor UI canvas is not mounted")?;
-            doc.set_binding("note-width", "not-a-number")?;
+            let status = element(&doc, "probe-status")?;
+            if let Err(EditorDomError::UICommand(UICommandError::WrongValueKind)) =
+                doc.set_binding("note-width", "not-a-number")
+            {
+                status.set_text_content("refused")?;
+            }
             doc.replace_collection(ROWS, &[row(1_i64, "kept")])?;
             doc.apply_collection_diff(
                 ROWS,

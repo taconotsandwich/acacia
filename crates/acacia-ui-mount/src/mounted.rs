@@ -12,7 +12,7 @@ pub mod collection;
 pub mod compiled;
 mod damage;
 mod default_summary;
-use compiled::{MountSeed, UIBinding, UIBindingSlot, UICollectionField, UICollectionView, UIItemTemplate, UITextSlot};
+use compiled::{MountSeed, UIBinding, UICollectionView, UIDeclarations, UIItemTemplate, UITextSlot};
 pub mod generated;
 pub mod interaction;
 mod keyed;
@@ -121,11 +121,11 @@ pub struct MountedUIInstance {
     /// Validated UI document decoded from [`Self::document`].
     pub ui_document: Arc<UINodeDocument>,
     pub text_slots: Vec<UITextSlot>,
-    pub binding_slots: Vec<UIBindingSlot>,
+    /// What scripts may write. Shared, and never written.
+    pub declarations: Arc<UIDeclarations>,
     pub bound_elements: Vec<UIBinding>,
     pub item_templates: Arc<[UIItemTemplate]>,
     pub collection_views: Arc<[UICollectionView]>,
-    pub collection_fields: Vec<UICollectionField>,
     pub tables: Vec<compiled::UITable>,
     /// Monotonic epoch incremented on each full layout scaffold rebuild.
     scaffold_epoch: u64,
@@ -327,14 +327,13 @@ impl MountedUIInstance {
             authored_children: seed.authored_children,
             scaffold_epoch: 0,
             style_dirty_stack: Vec::with_capacity(node_count),
-            bindings: vec![None; seed.binding_slots.len()],
+            bindings: vec![None; seed.declarations.binding_slots.len()],
             collections: collection::UICollections::of(&seed.collection_views),
             text_slots: seed.text_slots,
-            binding_slots: seed.binding_slots,
+            declarations: Arc::new(seed.declarations),
             bound_elements: seed.bindings,
             item_templates: seed.item_templates.into(),
             collection_views: seed.collection_views.into(),
-            collection_fields: seed.collection_fields,
             tables: seed.tables,
             document,
             ui_document,

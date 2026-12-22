@@ -94,8 +94,6 @@ pub fn set_presentation_value_as_number(
     if !offers {
         return Err(UICommandError::PropertyNotWritable);
     }
-    if number.is_some_and(|number| !number.is_finite()) {
-        return Err(UICommandError::WrongValueKind);
-    }
+    number.map_or(Ok(()), super::check::number)?;
     Ok(set_value_as_number_at(world, state, node, number))
 }

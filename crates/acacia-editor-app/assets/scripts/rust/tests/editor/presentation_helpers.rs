@@ -160,6 +160,13 @@ fn presentation_helpers(backend: Backend) {
 
     editor.click("probe-refused");
     assert_eq!(
+        editor
+            .read(|world, document| presentation_text(world, document, status))
+            .as_deref(),
+        Ok("refused"),
+        "a binding value of the wrong kind is refused at the call"
+    );
+    assert_eq!(
         editor.rect("probe-note").width.get(),
         180.0,
         "a binding value of the wrong kind leaves the property alone"

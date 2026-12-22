@@ -74,7 +74,7 @@ impl UIDrawItem {
         }
     }
 
-    fn drawable(&self) -> bool {
+    pub(super) fn drawable(&self) -> bool {
         let finite = self
             .bounds
             .iter()
@@ -119,9 +119,10 @@ pub fn replace_presentation_draw_list(
 ) -> Result<bool, UICommandError> {
     let node = super::element_of(world, state, element)?;
     let is_canvas = world.get::<UIElement>(node).is_some_and(|el| el.tag == DRAW_ELEMENT);
-    if !is_canvas || !items.iter().all(UIDrawItem::drawable) {
+    if !is_canvas {
         return Err(UICommandError::WrongValueKind);
     }
+    super::check::draw_items(&items)?;
     let changed = {
         let Some(layout) = world.get_component_mut::<UILayoutState>(node) else {
             return Err(crate::UIHandleRefusal::Stale.into());

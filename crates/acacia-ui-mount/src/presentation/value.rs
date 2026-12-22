@@ -71,9 +71,7 @@ pub fn set_presentation_number(
     value: f64,
 ) -> Result<bool, UICommandError> {
     let node = numeric_of(world, state, element, UICommandError::PropertyNotWritable)?;
-    if !value.is_finite() {
-        return Err(UICommandError::WrongValueKind);
-    }
+    super::check::number(value)?;
     let value = value.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
     let changed = set_control_value(world, state, node, value).is_some();
     crate::systems::controls::field_edit::sync_committed_baseline(world, state, node);

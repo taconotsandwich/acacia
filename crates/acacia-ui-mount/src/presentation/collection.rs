@@ -2,8 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UICollectionFieldId, UICollectionId, UICommandError};
-use acacia_ui_core::node_document::UIItemSource;
+use acacia_ui_api::{UICollectionId, UICommandError};
 
 use crate::MountedUIInstance;
 use crate::components::{UICanvasCollections, UIElement};
@@ -33,6 +32,7 @@ pub fn apply_presentation_collection_diff(
     collection: UICollectionId,
     changes: &[UICollectionChange],
 ) -> Result<bool, UICommandError> {
+    state.declarations.check_collection_changes(collection, changes)?;
     let mut records = records_of(state, collection)?.to_vec();
     for change in changes {
         apply_change(&mut records, change)?;
@@ -58,9 +58,6 @@ fn apply_change(records: &mut Vec<UICollectionRecord>, change: &UICollectionChan
         }
         UICollectionChange::Update { key, fields } => {
             let at = require(records, key)?;
-            if duplicate_fields(fields) {
-                return Err(UICommandError::DuplicateKey);
-            }
             for (field, value) in fields {
                 match records[at].fields.iter_mut().find(|(known, _)| known == field) {
                     Some(slot) => slot.1 = value.clone(),
@@ -114,11 +111,7 @@ pub fn validate(
     collection: UICollectionId,
     records: &[UICollectionRecord],
 ) -> Result<(), UICommandError> {
-    if !state.declares_collection(collection) {
-        return Err(UICommandError::UnknownCollection);
-    }
-    let required = required_fields(state, collection);
-    let mut other_select_keys = Vec::new();
+    state.declarations.check_collection_records(collection, records)?;
     let views = UIWorldViews::new(world);
     let dom = views.tree(state);
     for (view_index, view) in state.collection_views.iter().enumerate() {
@@ -139,64 +132,13 @@ pub fn validate(
             if state.projected_item(option).map(|(owner_view, _)| owner_view) == Some(view_index) {
                 continue;
             }
-            other_select_keys.push(crate::systems::controls::select::key(dom, option));
-        }
-    }
-    for (position, record) in records.iter().enumerate() {
-        let mut parent = record.parent.as_ref();
-        let mut depth = 0;
-        while let Some(key) = parent {
-            if key == &record.key || depth >= records.len() {
-                return Err(UICommandError::ParentCycle);
+            let key = crate::systems::controls::select::key(dom, option);
+            if records.iter().any(|record| record.key == key) {
+                return Err(UICommandError::DuplicateKey);
             }
-            let ancestor = require(records, key)?;
-            parent = records[ancestor].parent.as_ref();
-            depth += 1;
-        }
-        if other_select_keys.contains(&record.key)
-            || position_of(&records[position + 1..], &record.key).is_some()
-            || duplicate_fields(&record.fields)
-        {
-            return Err(UICommandError::DuplicateKey);
-        }
-        for (field, value) in &record.fields {
-            let declared = state.collection_field(*field).ok_or(UICommandError::UnknownField)?;
-            if value.kind() != Some(declared.kind) {
-                return Err(UICommandError::WrongValueKind);
-            }
-            if let Some(refusal) = value.unwritable() {
-                return Err(refusal);
-            }
-        }
-        if required.iter().any(|field| record.field(*field).is_none()) {
-            return Err(UICommandError::WrongValueKind);
         }
     }
     Ok(())
-}
-
-fn duplicate_fields(fields: &[(UICollectionFieldId, super::UIBindingValue)]) -> bool {
-    fields
-        .iter()
-        .enumerate()
-        .any(|(index, (field, _))| fields[index + 1..].iter().any(|(other, _)| other == field))
-}
-
-fn required_fields(state: &MountedUIInstance, collection: UICollectionId) -> Vec<UICollectionFieldId> {
-    let mut fields = Vec::new();
-    for view in state.collection_views_of(collection) {
-        let Some(template) = state.item_template(view.template) else {
-            continue;
-        };
-        for binding in &template.bindings {
-            if let UIItemSource::Field(field) = binding.source
-                && !fields.contains(&field)
-            {
-                fields.push(field);
-            }
-        }
-    }
-    fields
 }
 
 fn commit(

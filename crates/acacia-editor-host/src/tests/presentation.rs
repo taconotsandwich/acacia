@@ -140,68 +140,101 @@ fn recorded_dom_ops_replay_onto_mounted_world() {
     let mute = proxy.get_element_by_id(canvas, "mute").unwrap();
     let c_bits = entity_to_u64(canvas);
 
-    assert!(proxy.record(EditorDomOp::SetTextContent {
-        canvas: c_bits,
-        element: entity_to_u64(note),
-        text: "updated".into(),
-    }));
-    assert!(proxy.record(EditorDomOp::SetClass {
-        canvas: c_bits,
-        element: entity_to_u64(title),
-        token: "accent".into(),
-        enabled: true,
-    }));
-    assert!(proxy.record(EditorDomOp::SetState {
-        canvas: c_bits,
-        element: entity_to_u64(title),
-        name: "armed".into(),
-        enabled: true,
-    }));
-    assert!(proxy.record(EditorDomOp::SetNumber {
-        canvas: c_bits,
-        element: entity_to_u64(gain),
-        value: 0.75,
-    }));
-    assert!(proxy.record(EditorDomOp::SetChecked {
-        canvas: c_bits,
-        element: entity_to_u64(mute),
-        value: true,
-    }));
-    assert!(proxy.record(EditorDomOp::SetEnabled {
-        canvas: c_bits,
-        element: entity_to_u64(mute),
-        value: false,
-    }));
-    assert!(proxy.record(EditorDomOp::SetHidden {
-        canvas: c_bits,
-        element: entity_to_u64(gain),
-        value: true,
-    }));
-    assert!(proxy.record(EditorDomOp::SetBinding {
-        canvas: c_bits,
-        binding: UIBindingId::from_name("caption"),
-        value: UIValue::Text("bound".into()),
-    }));
-    assert!(proxy.record(EditorDomOp::ApplyBindings {
-        canvas: c_bits,
-        writes: vec![UIBindingWrite::new("caption", "bound twice")],
-    }));
-    assert!(proxy.record(EditorDomOp::ReplaceCollection {
-        canvas: c_bits,
-        collection: UICollectionId::from_name("rows"),
-        records: vec![UICollectionRecord::new(
-            1_i64,
-            vec![UICollectionField::new("label", "first")],
-        )],
-    }));
-    assert!(proxy.record(EditorDomOp::ApplyCollectionDiff {
-        canvas: c_bits,
-        collection: UICollectionId::from_name("rows"),
-        changes: vec![UICollectionChange::Insert {
-            record: UICollectionRecord::new(2_i64, vec![UICollectionField::new("label", "second")]),
-            after: Some(UICollectionKey::Integer(1)),
-        }],
-    }));
+    assert_eq!(
+        proxy.record(EditorDomOp::SetTextContent {
+            canvas: c_bits,
+            element: entity_to_u64(note),
+            text: "updated".into(),
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        proxy.record(EditorDomOp::SetClass {
+            canvas: c_bits,
+            element: entity_to_u64(title),
+            token: "accent".into(),
+            enabled: true,
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        proxy.record(EditorDomOp::SetState {
+            canvas: c_bits,
+            element: entity_to_u64(title),
+            name: "armed".into(),
+            enabled: true,
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        proxy.record(EditorDomOp::SetNumber {
+            canvas: c_bits,
+            element: entity_to_u64(gain),
+            value: 0.75,
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        proxy.record(EditorDomOp::SetChecked {
+            canvas: c_bits,
+            element: entity_to_u64(mute),
+            value: true,
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        proxy.record(EditorDomOp::SetEnabled {
+            canvas: c_bits,
+            element: entity_to_u64(mute),
+            value: false,
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        proxy.record(EditorDomOp::SetHidden {
+            canvas: c_bits,
+            element: entity_to_u64(gain),
+            value: true,
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        proxy.record(EditorDomOp::SetBinding {
+            canvas: c_bits,
+            binding: UIBindingId::from_name("caption"),
+            value: UIValue::Text("bound".into()),
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        proxy.record(EditorDomOp::ApplyBindings {
+            canvas: c_bits,
+            writes: vec![UIBindingWrite::new("caption", "bound twice")],
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        proxy.record(EditorDomOp::ReplaceCollection {
+            canvas: c_bits,
+            collection: UICollectionId::from_name("rows"),
+            records: vec![UICollectionRecord::new(
+                1_i64,
+                vec![UICollectionField::new("label", "first")],
+            )],
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        proxy.record(EditorDomOp::ApplyCollectionDiff {
+            canvas: c_bits,
+            collection: UICollectionId::from_name("rows"),
+            changes: vec![UICollectionChange::Insert {
+                record: UICollectionRecord::new(2_i64, vec![UICollectionField::new("label", "second")]),
+                after: Some(UICollectionKey::Integer(1)),
+            }],
+        }),
+        Ok(())
+    );
 
     let ops = proxy.take_recorded();
     assert_eq!(ops.len(), 11);
@@ -377,4 +410,155 @@ fn positions_leave_the_events_to_the_forward_that_carries_them() {
     assert!(forwarder.forward_canvases(&world).is_none());
     let delivery = forwarder.forward(&world).expect("the event is still to send");
     assert_eq!(delivery.events().len(), 1);
+}
+
+/// A proxy that has been sent `canvas` of `world`.
+fn presented(world: &World, canvas: Entity) -> EditorDomProxy {
+    let mut forwarder = EditorDomForwarder::default();
+    let proxy = EditorDomProxy::default();
+    forwarder.present(canvas);
+    proxy.receive(forwarder.forward(world).expect("the canvas is sent"));
+    proxy
+}
+
+/// The messages `run` logs as errors.
+fn errors_logged(run: impl FnOnce()) -> Vec<String> {
+    use tracing_subscriber::layer::SubscriberExt;
+    let (sender, logs) = acacia_console::LogCollector::channel();
+    let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
+    tracing::subscriber::with_default(subscriber, run);
+    logs.drain(100)
+        .into_iter()
+        .filter(|entry| entry.level == acacia_console::LogLevel::Error)
+        .map(|entry| entry.message.to_string())
+        .collect()
+}
+
+#[test]
+fn a_write_the_window_cannot_take_is_refused_on_the_session_thread() {
+    let (world, canvas) = mount_world();
+    let proxy = presented(&world, canvas);
+    let c_bits = entity_to_u64(canvas);
+    let note = entity_to_u64(proxy.get_element_by_id(canvas, "note").unwrap());
+    let text = |canvas, element| EditorDomOp::SetTextContent {
+        canvas,
+        element,
+        text: "updated".into(),
+    };
+    let binding = |name, value| EditorDomOp::SetBinding {
+        canvas: c_bits,
+        binding: UIBindingId::from_name(name),
+        value,
+    };
+    let rows = |name, records| EditorDomOp::ReplaceCollection {
+        canvas: c_bits,
+        collection: UICollectionId::from_name(name),
+        records,
+    };
+    let row = |field| UICollectionRecord::new(1_i64, vec![UICollectionField::new(field, "text")]);
+    let gone = entity_to_u64(Entity::new(999, 99));
+
+    let refused = [
+        (text(c_bits, gone), UICommandError::UnknownElement),
+        (text(0, gone), UICommandError::UnknownElement),
+        (
+            EditorDomOp::Focus {
+                canvas: c_bits,
+                element: gone,
+            },
+            UICommandError::UnknownElement,
+        ),
+        (
+            EditorDomOp::SetNumber {
+                canvas: c_bits,
+                element: note,
+                value: f64::NAN,
+            },
+            UICommandError::WrongValueKind,
+        ),
+        (
+            EditorDomOp::SetScrollOffset {
+                canvas: c_bits,
+                element: note,
+                offset: [0.0, f32::INFINITY],
+            },
+            UICommandError::WrongValueKind,
+        ),
+        (
+            binding("missing", UIValue::Text("text".into())),
+            UICommandError::UnknownBinding,
+        ),
+        (
+            binding("caption", UIValue::Boolean(true)),
+            UICommandError::WrongValueKind,
+        ),
+        (rows("missing", Vec::new()), UICommandError::UnknownCollection),
+        (rows("rows", vec![row("other")]), UICommandError::UnknownField),
+        (
+            rows("rows", vec![row("label"), row("label")]),
+            UICommandError::DuplicateKey,
+        ),
+        (
+            EditorDomOp::ApplyCollectionDiff {
+                canvas: c_bits,
+                collection: UICollectionId::from_name("missing"),
+                changes: vec![UICollectionChange::Clear],
+            },
+            UICommandError::UnknownCollection,
+        ),
+    ];
+    for (op, error) in refused {
+        assert_eq!(proxy.record(op.clone()), Err(error), "{op:?}");
+    }
+    assert!(proxy.take_recorded().is_empty(), "a refused write is not replayed");
+
+    assert_eq!(proxy.record(text(c_bits, note)), Ok(()));
+    assert_eq!(proxy.record(text(0, note)), Ok(()));
+    assert_eq!(proxy.record(text(entity_to_u64(Entity::new(998, 1)), gone)), Ok(()));
+    assert_eq!(
+        proxy.take_recorded().len(),
+        3,
+        "a canvas this thread has not been told of is the main thread's to judge"
+    );
+}
+
+#[test]
+fn a_write_refused_at_replay_is_logged_and_leaves_the_others_to_land() {
+    let (mut world, canvas) = mount_world();
+    let proxy = presented(&world, canvas);
+    let c_bits = entity_to_u64(canvas);
+    let note = proxy.get_element_by_id(canvas, "note").unwrap();
+    let ops = [
+        EditorDomOp::SetChecked {
+            canvas: c_bits,
+            element: entity_to_u64(note),
+            value: true,
+        },
+        EditorDomOp::ApplyCollectionDiff {
+            canvas: c_bits,
+            collection: UICollectionId::from_name("rows"),
+            changes: vec![UICollectionChange::Remove(UICollectionKey::Integer(7))],
+        },
+        EditorDomOp::SetTextContent {
+            canvas: c_bits,
+            element: entity_to_u64(note),
+            text: "updated".into(),
+        },
+    ];
+    for op in ops {
+        assert_eq!(proxy.record(op), Ok(()));
+    }
+    let messages = errors_logged(|| apply_editor_dom_ops(&mut world, &proxy.take_recorded()));
+    assert_eq!(messages.len(), 2, "{messages:?}");
+    assert!(
+        messages[0].starts_with(r#"UI write setChecked on <label id="note"> in "#),
+        "{messages:?}"
+    );
+    assert!(
+        messages[1].starts_with("UI write applyCollectionDiff in "),
+        "{messages:?}"
+    );
+    let store = world.resource::<UIDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    assert_eq!(presentation_text(&world, state, note).unwrap(), "updated");
 }

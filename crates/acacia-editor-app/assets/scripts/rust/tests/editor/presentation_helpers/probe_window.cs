@@ -58,7 +58,15 @@ public sealed class PresentationProbeWindow : EditorWindow
         {
             if (action.EventType != "click") return;
             var ui = gui.Document;
-            ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Text("not-a-number"));
+            var status = ui.GetElementById("probe-status")!;
+            try
+            {
+                ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Text("not-a-number"));
+            }
+            catch (System.ArgumentException)
+            {
+                status.TextContent = "refused";
+            }
             ui.ReplaceCollection(Rows, [Row(Key(1), "kept")]);
             ui.ApplyCollectionDiff(Rows, [
                 UICollectionChange.Update(Key(1), [Label("lost")]),

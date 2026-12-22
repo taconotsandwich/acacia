@@ -16,6 +16,7 @@ use crate::dom::DeferredDomOp;
 use crate::engine::{document_deferred, document_from_world};
 use crate::{MountedUIInstance, UIDocumentStore, UIPackageDescriptor, UIPackageRegistry};
 
+mod deferred;
 mod visibility;
 
 const MARKUP: &str = r#"<!DOCTYPE html>

@@ -18,9 +18,7 @@ pub fn try_presentation_set_scroll_offset(
     offset: [f32; 2],
 ) -> Result<bool, UICommandError> {
     let node = element_of(world, state, element)?;
-    if !offset.iter().all(|value| value.is_finite()) {
-        return Err(UICommandError::WrongValueKind);
-    }
+    super::check::scroll_offset(offset)?;
     let intent = crate::systems::scroll::snap::SnapIntent::ReSnap;
     let Some(advance) = crate::systems::scroll::navigate_scroll(world, state, node, offset, intent) else {
         return Ok(false);

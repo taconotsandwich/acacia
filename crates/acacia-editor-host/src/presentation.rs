@@ -1,9 +1,10 @@
 use std::{any::Any, cell::RefCell, rc::Rc};
 
 use acacia_core::Entity;
-use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_api::{UICommandError, UIDocumentInstanceId};
 
 mod apply;
+mod check;
 mod forward;
 mod proxy;
 
@@ -45,7 +46,9 @@ pub trait PresentationEndpoint {
     fn root(&self, canvas: Entity) -> Option<Entity>;
     fn get_element(&self, canvas: Entity, element: Entity) -> bool;
     fn get_element_by_id(&self, canvas: Entity, id: &str) -> Option<Entity>;
-    fn record_op(&self, op: EditorDomOp) -> bool;
+    /// Queue `op` for the main thread, or answer why it is certain to be
+    /// refused there.
+    fn record_op(&self, op: EditorDomOp) -> Result<(), UICommandError>;
     fn take_events(&self, canvas: Entity) -> Vec<PresentationUIEvent>;
 }
 

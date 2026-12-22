@@ -160,7 +160,7 @@ fn restore_bindings(
     }
     for (index, value) in snapshot.bindings.iter().enumerate() {
         if let Some(value) = value {
-            crate::set_presentation_binding(world, state, state.binding_slots[index].id, value.clone())
+            crate::set_presentation_binding(world, state, state.declarations.binding_slots[index].id, value.clone())
                 .map_err(|error| invalid(format!("invalid snapshot binding: {error:?}")))?;
         }
     }
