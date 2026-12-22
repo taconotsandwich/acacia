@@ -66,8 +66,8 @@ Package: `acacia-editor`. Zone: tooling.
    reaches the session's route table; every other route runs against the
    session and then publishes, so a query after a command sees its
    effect.
-2. Every host surface validates the api, argument shape and host binding
-   through `validate_request_spec` before running a route.
+2. Before any host surface runs a route, `validate_request_spec` checks
+   its api, its argument shape and that `EditorHost::serves` it.
 3. Readers take the snapshot by `Arc`, never a deep clone, and every
    publish raises the version, even one equal to the last.
 4. A fresh `EditorTransactionId` is generated per undoable command;

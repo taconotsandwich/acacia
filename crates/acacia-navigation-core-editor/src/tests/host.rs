@@ -7,7 +7,7 @@ use acacia_editor::host::package_routes::LiveRouteServices;
 use acacia_editor::session::EditorJobId;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostValue,
-    routes::{HostRoute, RouteBinding, route_spec},
+    routes::{Route, route_spec},
 };
 
 /// Host services that record the bakes they are asked for and hand out job
@@ -66,9 +66,7 @@ fn bake_request() -> EditorHostRequest {
 }
 
 fn route() -> acacia_editor_protocol::routes::PackageRoute {
-    let RouteBinding::Host(HostRoute::Package(route)) =
-        route_spec(api::EDITOR_SESSION_NAVIGATION_BAKE).unwrap().binding
-    else {
+    let Route::Package(route) = route_spec(api::EDITOR_SESSION_NAVIGATION_BAKE).unwrap().route else {
         panic!("navigation bake must be a package route");
     };
     route

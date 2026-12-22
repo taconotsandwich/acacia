@@ -1,4 +1,4 @@
-//! Pins the route classification as data: the per-kind, per-scope, per-surface
+//! Pins the route classification as data: the per-kind, per-scope, per-handler
 //! and per-group counts of every route spec in `ROUTE_GROUPS`, package routes
 //! included, are fixed literals. Work that answers query routes from a
 //! snapshot or turns mutating routes into messages is measured against these
@@ -7,19 +7,20 @@
 
 use std::collections::BTreeSet;
 
+use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::routes::{
-    ROUTE_GROUPS, RouteBinding, RouteKind, RouteScope, RouteSpec, route_count, route_ids, route_specs,
+    ROUTE_GROUPS, Route, RouteKind, RouteScope, RouteSpec, route_count, route_ids, route_specs,
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
 const TOTAL_ROUTES: usize = 246;
-/// Routes the editor host serves on the session (`Host` bindings).
+/// Routes the editor host serves on the session.
 const HOST_BOUND_ROUTES: usize = 209;
-/// Routes the editor services serve (`Live` bindings).
+/// Routes the editor services serve.
 const LIVE_BOUND_ROUTES: usize = 16;
-/// Routes C# editor code serves (`Managed` bindings).
+/// Routes C# editor code serves.
 const MANAGED_ROUTES: usize = 19;
-/// Routes only the `acacia` command line serves (`Cli` bindings).
+/// Routes only the `acacia` command line serves.
 const CLI_ONLY_ROUTES: usize = 2;
 
 /// Host-bound routes per kind.
@@ -80,7 +81,7 @@ fn count_kind(kind: RouteKind, mut keep: impl FnMut(&RouteSpec) -> bool) -> usiz
 }
 
 fn is_host_bound(spec: &RouteSpec) -> bool {
-    spec.binding.host().is_some()
+    EditorHost::serves(spec)
 }
 
 #[test]
@@ -139,14 +140,18 @@ fn route_scope_counts_match_the_pinned_totals() {
 }
 
 #[test]
-fn route_surface_counts_match_the_pinned_totals() {
+fn route_handler_counts_match_the_pinned_totals() {
     crate::initialize_editor_registry();
     let host_bound = route_specs().filter(|spec| is_host_bound(spec)).count();
-    let live_bound = route_specs().filter(|spec| spec.binding.live().is_some()).count();
-    let managed = route_specs()
-        .filter(|spec| matches!(spec.binding, RouteBinding::Managed(_)))
+    let live_bound = route_specs()
+        .filter(|spec| matches!(spec.route, Route::Live(_)))
         .count();
-    let cli_only = route_specs().filter(|spec| spec.binding == RouteBinding::Cli).count();
+    let managed = route_specs()
+        .filter(|spec| matches!(spec.route, Route::ManagedEditor(_)))
+        .count();
+    let cli_only = route_specs()
+        .filter(|spec| matches!(spec.route, Route::Project(_)))
+        .count();
 
     assert_eq!(host_bound, HOST_BOUND_ROUTES, "host-bound route count moved");
     assert_eq!(live_bound, LIVE_BOUND_ROUTES, "live-bound route count moved");

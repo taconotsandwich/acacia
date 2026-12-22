@@ -1,11 +1,10 @@
 acacia_editor_protocol::route_group! {
-    pub enum Tilemap3DRoute;
+    pub enum Tilemap3DRoute in "acacia-tilemap3d";
     pub static ROUTES;
     EDITOR_SESSION_TILE_DATA3D_QUERY => TileDataQuery {
         api: "Acacia.Editor.Session.TileData3D.Query",
         kind: Query,
         scope: Session,
-        binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "TileDataQuery" })),
         description: "Encoded JSON operation result.",
         arguments: [("request", "string", true, "Encoded bytes and typed operation.")],
         result: "string",
@@ -17,7 +16,6 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Tilemap3D.ResolveTileDataPath",
         kind: CommandValue,
         scope: Session,
-        binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "ResolveTileDataPath" })),
         description: "Choose an unused tile data source path beside the saved active world.",
         arguments: [("stem", "string", true, "Normalized tile data filename stem.")],
         result: "string: project-relative tile data source path",
@@ -29,7 +27,6 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Tileset3D.FromSelectedModel",
         kind: CommandValue,
         scope: Session,
-        binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "Tileset3DFromSelectedModel" })),
         description: "Build Tileset3D source from the selected imported model, one tile per mesh node.",
         arguments: [("collision", "string", true, "box, mesh or none; collision uses the transformed tile parts.")],
         result: "object: { path, source }",
@@ -41,7 +38,6 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Tilemap3DBrush.GetState",
         kind: CommandValue,
         scope: Session,
-        binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "BrushGetState" })),
         description: "object: shared brush state.",
         arguments: [],
         result: "object: shared brush state",
@@ -53,7 +49,6 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Tilemap3DBrush.SetState",
         kind: CommandValue,
         scope: Session,
-        binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "BrushSetState" })),
         description: "object: updated shared brush state.",
         arguments: [("state", "object", true, "Typed tile, orientation, mode and floor state.")],
         result: "object: updated shared brush state",
@@ -65,7 +60,6 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Tilemap3DBrush.Changed",
         kind: Command,
         scope: Session,
-        binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "BrushChanged" })),
         description: "Queue a brush-state notification from the engine paint tool.",
         arguments: [],
         result: "command result",
@@ -77,7 +71,6 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Tileset3D.GetTiles",
         kind: Query,
         scope: Session,
-        binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "AssetsTileset3DGetTiles" })),
         description: "JSON tiles with validated mesh parts.",
         arguments: [("id", "string", true, "Imported tileset asset id.")],
         result: "string",

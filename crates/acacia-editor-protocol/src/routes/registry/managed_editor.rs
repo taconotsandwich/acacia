@@ -1,16 +1,15 @@
 //! Routes C# editor code serves: the windows, commands, tools, overlays and
 //! asset extensions the loaded C# assemblies registered.
 
-use crate::routes::{RefreshTarget, RouteBinding, RouteRequirement};
+use crate::routes::{RefreshTarget, RouteRequirement};
 
 crate::route_group! {
-    pub enum ManagedEditorRoute;
+    pub enum ManagedEditorRoute in ManagedEditor;
     pub static ROUTES;
     EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES => CreateMenuGetNodeEntries {
         api: "Acacia.Editor.Window.CreateMenu.GetNodeEntries",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::CreateMenuGetNodeEntries),
         description: "List the node creation entries C# editor code registered.",
         arguments: [],
         result: "list<object { id: string, menuPath: string, displayName: string, dimension: string (general | 2d | \
@@ -24,7 +23,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.Tools.GetRegisteredTools",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::ToolsGetRegisteredTools),
         description: "List the viewport tools C# editor code declares.",
         arguments: [],
         result: "list<object { id: string, displayName: string, dimensions: list<string>, icon: string, order: i32, \
@@ -37,7 +35,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.AssetActionRegistry.Execute",
         kind: Command,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::AssetActionRegistryExecute),
         description: "Run a registered asset action on one asset.",
         arguments: [
             (
@@ -56,7 +53,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.AssetActionRegistry.GetRegisteredActions",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::AssetActionRegistryGetRegisteredActions),
         description: "List the asset actions C# editor code registered.",
         arguments: [],
         result: "list<object { id: string, menuPath: string, displayName: string, extensions: list<string>, iconId: \
@@ -70,7 +66,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.AssetPreviewProviderRegistry.GetRegisteredProviders",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::AssetPreviewProviderRegistryGetRegisteredProviders),
         description: "List the asset preview providers C# editor code registered.",
         arguments: [],
         result: "list<object { id: string, displayName: string, extensions: list<string>, dataTypes: list<string>, \
@@ -83,7 +78,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.Windows.Repaint",
         kind: Command,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::WindowsRepaint),
         description: "Ask one open C# editor window to draw again.",
         arguments: [
             ("window", "string", true, "Id of the open window, as WindowRegistry.GetOpenWindows lists it."),
@@ -97,7 +91,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.Windows.Close",
         kind: Command,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::WindowsClose),
         description: "Close one open C# editor window.",
         arguments: [
             ("window", "string", true, "Id of the open window, as WindowRegistry.GetOpenWindows lists it."),
@@ -111,7 +104,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.WindowRegistry.GetRegisteredWindows",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::WindowRegistryGetRegisteredWindows),
         description: "List the editor windows C# editor code registered.",
         arguments: [],
         result: "list<object { id: string, title: string, category: string, defaultDockArea: string, instances: \
@@ -124,7 +116,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.Windows.Open",
         kind: CommandValue,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::WindowsOpen),
         description: "Open the window of a C# type, or answer the one already open.",
         arguments: [
             ("windowType", "string", true, "Full name of the C# window type, namespace included."),
@@ -141,7 +132,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.Windows.OpenNew",
         kind: CommandValue,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::WindowsOpenNew),
         description: "Open another window of a C# type.",
         arguments: [
             ("windowType", "string", true, "Full name of the C# window type, namespace included."),
@@ -158,7 +148,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.Windows.TryFind",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::WindowsTryFind),
         description: "Find the first opened window of a C# type.",
         arguments: [
             ("windowType", "string", true, "Full name of the C# window type, namespace included."),
@@ -172,7 +161,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.WindowRegistry.Close",
         kind: Command,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::WindowRegistryClose),
         description: "Close the C# editor window with an id, if it is open.",
         arguments: [
             ("id", "string", true, "Window id, as WindowRegistry.GetOpenWindows lists it."),
@@ -186,7 +174,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.WindowRegistry.GetOpenWindows",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::WindowRegistryGetOpenWindows),
         description: "List the ids of the open C# editor windows.",
         arguments: [],
         result: "list<string>",
@@ -198,7 +185,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.Commands.Execute",
         kind: Command,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::CommandsExecute),
         description: "Run a command C# editor code registered.",
         arguments: [
             ("commandId", "string", false, "Id of the command to run without arguments. Give this or context."),
@@ -220,7 +206,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.Commands.GetRegisteredCommands",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::CommandsGetRegisteredCommands),
         description: "List the commands C# editor code registered.",
         arguments: [],
         result: "list<object { id: string, displayName: string, category: string, description: string }>",
@@ -232,7 +217,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.Commands.Search",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::CommandsSearch),
         description: "List the registered commands whose id, name, category or description holds a text.",
         arguments: [
             ("query", "string", true, "Text to look for, in any letter case. Empty lists every command."),
@@ -246,7 +230,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.Commands.GetRegisteredMenuItems",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::CommandsGetRegisteredMenuItems),
         description: "List the menu items C# editor code registered.",
         arguments: [],
         result: "list<object { path: string, commandId: string, order: i32 }>",
@@ -258,7 +241,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.Commands.GetRegisteredShortcuts",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::CommandsGetRegisteredShortcuts),
         description: "List the shortcuts C# editor code registered.",
         arguments: [],
         result: "list<object { commandId: string, shortcut: string, context?: string }>",
@@ -270,7 +252,6 @@ crate::route_group! {
         api: "Acacia.Editor.Window.OverlayRegistry.GetRegisteredOverlays",
         kind: Query,
         scope: Window,
-        binding: RouteBinding::Managed(ManagedEditorRoute::OverlayRegistryGetRegisteredOverlays),
         description: "List the viewport overlays C# editor code registered.",
         arguments: [],
         result: "list<object { id: string, title: string, defaultDisplay: bool }>",

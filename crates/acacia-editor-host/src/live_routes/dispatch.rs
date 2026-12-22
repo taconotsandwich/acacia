@@ -8,7 +8,7 @@ use acacia_editor::{
 };
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
-    routes::{AssetsRoute, AuthoringRoute, HostRoute, LauncherRoute, viewport_active_tool_value},
+    routes::{AssetsRoute, AuthoringRoute, LauncherRoute, Route, viewport_active_tool_value},
 };
 
 pub struct LiveOutcome {
@@ -105,40 +105,38 @@ fn dispatch_host(
         Ok(route) => route,
         Err(response) => return response,
     };
-    let recovering = matches!(route, HostRoute::Authoring(_) | HostRoute::Package(_))
+    let recovering = matches!(route, Route::Authoring(_) | Route::Package(_))
         && services.session().borrow().package_refresh_recovery_pending();
     if recovering {
         return host.dispatch_spec(&mut services.session().borrow_mut(), spec, request);
     }
     match route {
-        HostRoute::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive) => {
+        Route::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive) => {
             match request.arguments.get("tool").and_then(EditorHostValue::as_str) {
                 Some(tool) => acacia_editor::host::command_response(services.activate_tool(tool), None),
                 None => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
             }
         }
-        HostRoute::Authoring(AuthoringRoute::ViewportsViewportActiveTool)
-            if request.arguments.contains_key("value") =>
-        {
+        Route::Authoring(AuthoringRoute::ViewportsViewportActiveTool) if request.arguments.contains_key("value") => {
             match viewport_active_tool_value(&request.arguments) {
                 Ok(Some(tool)) => acacia_editor::host::command_response(services.activate_tool(tool), None),
                 Ok(None) => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
                 Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()),
             }
         }
-        HostRoute::Assets(AssetsRoute::AssetsEditorAssetsImport) => services.import_assets_route(host, spec, request),
-        HostRoute::Package(route) => package_routes::dispatch_live(services, route, request)
+        Route::Assets(AssetsRoute::AssetsEditorAssetsImport) => services.import_assets_route(host, spec, request),
+        Route::Package(route) => package_routes::dispatch_live(services, route, request)
             .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
-        HostRoute::Diagnostics(route) => super::profiler::dispatch_live(services, route, request)
+        Route::Diagnostics(route) => super::profiler::dispatch_live(services, route, request)
             .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
-        HostRoute::Application(route) => dispatch_play_application_route(
+        Route::Application(route) => dispatch_play_application_route(
             services.play_presentation(),
             play_surface(services, metrics),
             route,
             request,
         )
         .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
-        HostRoute::Launcher(
+        Route::Launcher(
             route @ (LauncherRoute::LauncherLauncherOpenProject | LauncherRoute::LauncherLauncherCreateProject),
         ) => services
             .project_windows()

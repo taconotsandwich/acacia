@@ -14,7 +14,7 @@ pub(in crate::host) mod session;
 #[path = "queries/world.rs"]
 pub(in crate::host) mod world;
 
-use acacia_editor_protocol::routes::{ApplicationRoute, HostRoute, JobsRoute};
+use acacia_editor_protocol::routes::{ApplicationRoute, JobsRoute, Route};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
 use crate::state::EditorPanelSnapshot;
@@ -34,27 +34,31 @@ impl EditorHost {
     pub fn answer_query(
         &self,
         snapshot: &EditorPanelSnapshot,
-        route: HostRoute,
+        route: Route,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
         if snapshot.package_refresh_recovery_pending && !allowed_during_package_recovery(&route) {
             return package_recovery_response(&snapshot.package_refresh_recovery_message);
         }
         let answered = match route {
-            HostRoute::Headless(route) => session::answer_headless(snapshot, route),
-            HostRoute::Application(route) => session::answer_application(snapshot, route),
-            HostRoute::Build(route) => session::answer_build(snapshot, route),
-            HostRoute::Diagnostics(route) => session::answer_diagnostics(snapshot, route, request),
-            HostRoute::Jobs(route) => session::answer_jobs(snapshot, route),
-            HostRoute::Launcher(route) => session::answer_launcher(snapshot, route, request),
-            HostRoute::Undo(route) => session::answer_undo(snapshot, route),
-            HostRoute::Assets(route) => assets::answer(snapshot, route, request),
-            HostRoute::Authoring(_) => None,
-            HostRoute::Package(route) => super::package_routes::query(snapshot, route, request),
-            HostRoute::Inspection(route) => super::routes::inspection::answer_queries(snapshot, route, request),
-            HostRoute::Packages(_) => None,
-            HostRoute::World(route) => world::answer(snapshot, route, request),
-            HostRoute::WorldDocument(route) => world::answer_document(snapshot, route, request),
+            Route::Headless(route) => session::answer_headless(snapshot, route),
+            Route::Application(route) => session::answer_application(snapshot, route),
+            Route::Build(route) => session::answer_build(snapshot, route),
+            Route::Diagnostics(route) => session::answer_diagnostics(snapshot, route, request),
+            Route::Jobs(route) => session::answer_jobs(snapshot, route),
+            Route::Launcher(route) => session::answer_launcher(snapshot, route, request),
+            Route::Undo(route) => session::answer_undo(snapshot, route),
+            Route::Assets(route) => assets::answer(snapshot, route, request),
+            Route::Authoring(_)
+            | Route::Packages(_)
+            | Route::Live(_)
+            | Route::ManagedEditor(_)
+            | Route::Project(_)
+            | Route::Agentic(_) => None,
+            Route::Package(route) => super::package_routes::query(snapshot, route, request),
+            Route::Inspection(route) => super::routes::inspection::answer_queries(snapshot, route, request),
+            Route::World(route) => world::answer(snapshot, route, request),
+            Route::WorldDocument(route) => world::answer_document(snapshot, route, request),
         };
         answered.unwrap_or_else(|| Self::missing_route(&request.api))
     }
@@ -63,14 +67,14 @@ impl EditorHost {
 /// The routes that stay answerable while an interrupted package refresh still
 /// needs recovery. Shared by the snapshot path and the session path so both
 /// refuse exactly the same set.
-pub(in crate::host) fn allowed_during_package_recovery(route: &HostRoute) -> bool {
+pub(in crate::host) fn allowed_during_package_recovery(route: &Route) -> bool {
     matches!(
         route,
-        HostRoute::Packages(_)
-            | HostRoute::Diagnostics(_)
-            | HostRoute::Inspection(_)
-            | HostRoute::Jobs(JobsRoute::SessionJobsList)
-            | HostRoute::Application(
+        Route::Packages(_)
+            | Route::Diagnostics(_)
+            | Route::Inspection(_)
+            | Route::Jobs(JobsRoute::SessionJobsList)
+            | Route::Application(
                 ApplicationRoute::EditorApplicationSession
                     | ApplicationRoute::EditorApplicationPlayModeState
                     | ApplicationRoute::EditorApplicationPlayStateSnapshot

@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-editor-integration/tests/integration/ui_ux_snapshots.rs
-assertion_line: 16
 expression: value
 ---
 {
@@ -47,10 +46,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.UIDocuments.SetStyleProperty",
@@ -93,10 +89,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     }
   ],
   "invalidRequests": [

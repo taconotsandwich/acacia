@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-editor-integration/tests/integration/ui_ux_snapshots.rs
-assertion_line: 16
 expression: value
 ---
 {
@@ -71,10 +70,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object HeadlessSnapshot",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.CreateNode",
@@ -97,10 +93,7 @@ expression: value
         "active-world"
       ],
       "result": "string NodeId | null",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.SetTransform3D",
@@ -131,10 +124,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.Inspect",
@@ -162,10 +152,7 @@ expression: value
         "active-world"
       ],
       "result": "object InspectorContext",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.AttachComponent",
@@ -195,10 +182,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.SetValue",
@@ -248,10 +232,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.CreateMaterial",
@@ -282,10 +263,7 @@ expression: value
         "acacia-rendering"
       ],
       "result": "string AssetId",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.CreateUIDocument",
@@ -310,10 +288,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "string path",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Console.Execute",
@@ -333,10 +308,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object ConsoleCommandResult",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.RenderFrame",
@@ -371,10 +343,7 @@ expression: value
         "active-world"
       ],
       "result": "object: { path, width, height, nonBlank, meanLuma }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     }
   ]
 }

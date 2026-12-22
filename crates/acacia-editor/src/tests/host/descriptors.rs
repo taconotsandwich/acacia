@@ -25,7 +25,6 @@ fn host_describes_one_registry_spec_for_agent_discovery() {
             "requirements",
             "result",
             "scope",
-            "surfaces",
         ])
     );
     let args = list_field(&value, "arguments");
@@ -187,7 +186,7 @@ fn generated_descriptors_are_in_exact_registry_parity() {
         let EditorHostValue::Object(fields) = &descriptor else {
             panic!("descriptor must be an object");
         };
-        assert_eq!(fields.len(), 10);
+        assert_eq!(fields.len(), 9);
         assert_eq!(string_field(&descriptor, "api"), spec.api);
         assert_eq!(string_field(&descriptor, "kind"), spec.kind.as_str());
         assert_eq!(string_field(&descriptor, "scope"), spec.scope.as_str());

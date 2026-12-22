@@ -106,7 +106,7 @@ fn every_host_bound_route_answers_the_same_on_the_session_thread_and_in_thread()
     let host_bound_in_registry = ROUTE_GROUPS
         .iter()
         .flat_map(|group| group.iter())
-        .filter(|spec| spec.binding.host().is_some())
+        .filter(|spec| EditorHost::serves(spec))
         .count();
     assert_eq!(
         compared.len(),

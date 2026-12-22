@@ -3,7 +3,13 @@ pub mod api {
     pub const PROJECT_DOCTOR: &str = "Acacia.Project.Doctor";
 }
 
-use crate::routes::{RouteArgument, RouteBinding, RouteKind, RouteScope, RouteSpec};
+use crate::routes::{Route, RouteArgument, RouteKind, RouteScope, RouteSpec};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProjectRoute {
+    Check,
+    Doctor,
+}
 
 /// The Project routes only the `acacia` command line serves.
 pub static ROUTES: &[RouteSpec] = &[
@@ -52,7 +58,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { checked: u64, errors: list<string>, duration_ms: f64 }",
         refresh: &[],
         notes: &["The job fails when the report holds an error."],
-        binding: RouteBinding::Cli,
+        route: Route::Project(ProjectRoute::Check),
     },
     RouteSpec {
         constant: "PROJECT_DOCTOR",
@@ -69,6 +75,6 @@ pub static ROUTES: &[RouteSpec] = &[
         ),
         refresh: &[],
         notes: &["The job fails when a required tool is missing."],
-        binding: RouteBinding::Cli,
+        route: Route::Project(ProjectRoute::Doctor),
     },
 ];

@@ -1,11 +1,10 @@
 acacia_editor_protocol::route_group! {
-    pub enum NavigationRoute;
+    pub enum NavigationRoute in "acacia-navigation-core";
     pub static ROUTES;
     EDITOR_SESSION_NAVIGATION_BAKE => Bake {
         api: "Acacia.Editor.Session.Navigation.Bake",
         kind: Job,
         scope: Session,
-        binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-navigation-core", operation: "Bake" })),
         description: "Bake a navmesh from triangle geometry and return the resulting mesh's polygon/vertex counts and bounds. A CPU bake that needs no active play session; requires a runtime backend with navigation support.",
         arguments: [
             ("vertices", "list<f64>", true, "Flat vertex positions as x, y, z triples (length divisible by 3)."),

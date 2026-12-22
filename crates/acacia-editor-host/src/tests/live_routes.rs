@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{
     EditorHostErrorKind,
-    routes::{HostRoute, LauncherRoute, PlayAction, TimelineScrubAction, api},
+    routes::{LauncherRoute, PlayAction, TimelineScrubAction, api},
 };
 
 #[test]
@@ -112,7 +112,7 @@ fn visible_project_window_routes_are_intercepted_by_typed_host_bindings() {
             ControlRoute::Host(spec) => spec,
             _ => panic!("{api_name} must resolve as a host route"),
         };
-        assert_eq!(spec.binding, RouteBinding::Host(HostRoute::Launcher(expected)));
+        assert_eq!(spec.route, Route::Launcher(expected));
     }
 }
 

@@ -1,11 +1,10 @@
 route_group! {
-    pub enum InspectionRoute;
+    pub enum InspectionRoute in Inspection;
     pub static ROUTES;
     EDITOR_SESSION_INSPECTOR_INSPECT => InspectionInspectorInspect {
         api: "Acacia.Editor.Session.Inspector.Inspect",
         kind: Query,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorInspect)),
         description: "Return inspector context for one or more world nodes.",
         arguments: [
             ("node", "string NodeId", false, "Single target node."),
@@ -20,7 +19,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.GetComponentSchemas",
         kind: Query,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorGetComponentSchemas)),
         description: "List schemas for components attached to one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -34,7 +32,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.GetAttachableComponents",
         kind: Query,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorGetAttachableComponents)),
         description: "List authoring components that may be attached to one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -48,7 +45,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.AttachComponent",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorAttachComponent)),
         description: "Attach a component to one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -63,7 +59,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.RemoveComponent",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorRemoveComponent)),
         description: "Remove a component from one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -78,7 +73,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.GetAttachableScripts",
         kind: Query,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorGetAttachableScripts)),
         description: "List compiled C# script types that may be attached to one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -92,7 +86,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.AttachScript",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorAttachScript)),
         description: "Attach a compiled C# script (AcaciaScript subclass) to one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -107,7 +100,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.DetachScript",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorDetachScript)),
         description: "Detach a C# script from one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -122,7 +114,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.SetSectionEnabled",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorSetSectionEnabled)),
         description: "Enable or disable a component, transform, or script section on one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -138,7 +129,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.GetValue",
         kind: Query,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorGetValue)),
         description: "Read a typed inspector property value.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -154,7 +144,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.SetValue",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorSetValue)),
         description: "Write a typed inspector property value on one or more world nodes.",
         arguments: [
             ("node", "string NodeId", false, "Single target node."),
@@ -172,7 +161,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.ArrayEdit",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorArrayEdit)),
         description: "Insert, remove, or reorder an element of an array field on a node's component. The path addresses the array (e.g. `waypoints` or `groups[0].items`); inserts append a default-valued element typed from the array's element type.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -192,7 +180,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.ResetComponent",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorResetComponent)),
         description: "Reset one component to descriptor defaults.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -207,7 +194,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.RevertProperty",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorRevertProperty)),
         description: "Revert one overridden node instance property to the node-asset baseline.",
         arguments: [
             ("node", "string NodeId", true, "Node id (instance root or descendant)."),
@@ -223,7 +209,6 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.RevertAll",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorRevertAll)),
         description: "Revert all overrides on the node instance owning the node.",
         arguments: [
             ("node", "string NodeId", true, "Node id (instance root or descendant)."),
@@ -237,7 +222,6 @@ route_group! {
         api: "Acacia.Editor.Session.SettingsPage.Value",
         kind: CommandValue,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::SettingsSettingsPageValue)),
         description: "Read one project-settings field as its Inspector row shows it, or set it as editing that row does and read it back.",
         arguments: [
             ("field", "string", true, "Qualified settings field key, <category>/<field>."),
@@ -252,7 +236,6 @@ route_group! {
         api: "Acacia.Editor.Session.SettingsPage.GetRevision",
         kind: CommandValue,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::SettingsSettingsPageGetRevision)),
         description: "The revision of a settings category's file: the SHA-256 of its bytes, empty while the file does not exist.",
         arguments: [
             ("category", "string", true, "Settings category key."),
@@ -266,7 +249,6 @@ route_group! {
         api: "Acacia.Editor.Session.SettingsPage.EditFields",
         kind: Command,
         scope: Session,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::SettingsSettingsPageEditFields)),
         description: "Apply edits to the fields of a settings category as one undo step: set values and add, remove or move list elements, addressed by paths such as buses[2].volume_db.",
         arguments: [
             ("category", "string", true, "Settings category key."),

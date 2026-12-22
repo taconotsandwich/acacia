@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use acacia_editor_protocol::{
     editor_registry,
-    routes::{RouteBinding, api, route_count, route_spec, route_specs, undoable::UndoableRoutes},
+    routes::{Route, api, route_count, route_spec, route_specs, undoable::UndoableRoutes},
 };
 
 #[test]
@@ -20,18 +20,13 @@ fn registry_has_one_spec_per_route() {
     );
 
     assert!(matches!(
-        route_spec(api::PROJECT_SCRIPTS_BUILD).unwrap().binding,
-        RouteBinding::Live(_)
+        route_spec(api::PROJECT_SCRIPTS_BUILD).unwrap().route,
+        Route::Live(_)
     ));
+    assert!(matches!(route_spec(api::PROJECT_BUILD).unwrap().route, Route::Live(_)));
     assert!(matches!(
-        route_spec(api::PROJECT_BUILD).unwrap().binding,
-        RouteBinding::Live(_)
-    ));
-    assert!(matches!(
-        route_spec(api::EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS)
-            .unwrap()
-            .binding,
-        RouteBinding::Live(_)
+        route_spec(api::EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS).unwrap().route,
+        Route::Live(_)
     ));
 }
 

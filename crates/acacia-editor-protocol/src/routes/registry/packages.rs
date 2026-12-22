@@ -1,11 +1,10 @@
 route_group! {
-    pub enum PackagesRoute;
+    pub enum PackagesRoute in Packages;
     pub static ROUTES;
     PROJECT_ENGINE_PACKAGES_LIST => PackagesEnginePackagesGetPackages {
         api: "Acacia.Project.EnginePackages.List",
         kind: CommandValue,
         scope: Project,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Packages(PackagesRoute::PackagesEnginePackagesGetPackages)),
         description: "Recover interrupted package refreshes, then return the engine package catalog and the open project's requested/resolved package state.",
         arguments: [
         ],
@@ -18,7 +17,6 @@ route_group! {
         api: "Acacia.Project.EnginePackages.SetEnabled",
         kind: CommandValue,
         scope: Project,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Packages(PackagesRoute::PackagesEnginePackagesSetEnabled)),
         description: "Replace the open project's requested optional engine packages.",
         arguments: [
             ("enabled", "list<string>", true, "Requested optional package IDs. Do not include the required `engine` package."),

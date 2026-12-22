@@ -1,11 +1,10 @@
 route_group! {
-    pub enum LauncherRoute;
+    pub enum LauncherRoute in Launcher;
     pub static ROUTES;
     LAUNCHER_PROJECTS_LIST => LauncherLauncherRecentProjects {
         api: "Acacia.Launcher.Projects.List",
         kind: Query,
         scope: Launcher,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherRecentProjects)),
         description: "List recent projects known to the launcher service.",
         arguments: [
         ],
@@ -18,7 +17,6 @@ route_group! {
         api: "Acacia.Launcher.Settings.Get",
         kind: Query,
         scope: Launcher,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherSettings)),
         description: "Return launcher defaults such as project directory and theme.",
         arguments: [
         ],
@@ -31,7 +29,6 @@ route_group! {
         api: "Acacia.Launcher.Projects.Check",
         kind: Query,
         scope: Launcher,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherValidateProjectPath)),
         description: "Validate whether a filesystem path points at an Acacia project.",
         arguments: [
             ("path", "string", true, "Project directory path."),
@@ -45,7 +42,6 @@ route_group! {
         api: "Acacia.Launcher.Editor.Start",
         kind: CommandValue,
         scope: Launcher,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherOpenProject)),
         description: "Open a project in this headless editor host.",
         arguments: [
             ("path", "string", true, "Project directory path."),
@@ -59,7 +55,6 @@ route_group! {
         api: "Acacia.Launcher.Projects.Create",
         kind: CommandValue,
         scope: Launcher,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherCreateProject)),
         description: "Create a project and open it in this headless editor host.",
         arguments: [
             ("path", "string", false, "Full project directory path. Alternative to options."),
@@ -74,7 +69,6 @@ route_group! {
         api: "Acacia.Launcher.Projects.Register",
         kind: CommandValue,
         scope: Launcher,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherRegisterExistingProject)),
         description: "Add an existing project to the launcher recents list.",
         arguments: [
             ("path", "string", true, "Project directory path."),
@@ -88,7 +82,6 @@ route_group! {
         api: "Acacia.Launcher.Projects.Remove",
         kind: Command,
         scope: Launcher,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherRemoveRecentProject)),
         description: "Remove a project path from launcher recents.",
         arguments: [
             ("path", "string", true, "Project directory path."),

@@ -1,4 +1,4 @@
-use acacia_editor_protocol::routes::{RouteBinding, RouteScope, route_specs};
+use acacia_editor_protocol::routes::{Route, RouteScope, route_specs};
 
 use super::*;
 
@@ -36,7 +36,7 @@ fn the_table_serves_each_command_line_route_and_only_project_routes() {
             route.api
         );
     }
-    for spec in route_specs().filter(|spec| spec.binding == RouteBinding::Cli) {
+    for spec in route_specs().filter(|spec| matches!(spec.route, Route::Project(_))) {
         assert!(
             ROUTES.iter().any(|route| route.api == spec.api),
             "nothing serves {}",

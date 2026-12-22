@@ -1,14 +1,25 @@
+/// Declares a group of routes: the enum that names them, their `api`
+/// constants and their specs. The group is `in` the [`Route`] variant that
+/// holds its enum or, for the routes of an engine package, in that package.
 #[macro_export]
 macro_rules! route_group {
+    (@route $package:literal, $route:ident, $variant:ident) => {
+        $crate::routes::Route::Package($crate::routes::PackageRoute {
+            package: $package,
+            operation: stringify!($variant),
+        })
+    };
+    (@route $group:ident, $route:ident, $variant:ident) => {
+        $crate::routes::Route::$group($route::$variant)
+    };
     (
-        pub enum $route:ident;
+        pub enum $route:ident in $group:tt;
         pub static $routes:ident;
         $(
             $constant:ident => $variant:ident {
                 api: $api:literal,
                 kind: $kind:ident,
                 scope: $scope:ident,
-                binding: $binding:expr,
                 description: $description:literal,
                 arguments: [
                     $(($argument:literal, $ty:literal, $required:literal, $argument_description:literal)),* $(,)?
@@ -60,7 +71,7 @@ macro_rules! route_group {
                     result: $result,
                     refresh: &[$($refresh),*],
                     notes: &[$($note),*],
-                    binding: $binding,
+                    route: $crate::route_group!(@route $group, $route, $variant),
                 },
             )*
         ];
@@ -114,6 +125,7 @@ pub use jobs::JobsRoute;
 pub use launcher::LauncherRoute;
 pub use managed_editor::ManagedEditorRoute;
 pub use packages::PackagesRoute;
+pub use project::ProjectRoute;
 pub use undo::UndoRoute;
 pub use world::WorldRoute;
 pub use world_document::WorldDocumentRoute;
@@ -126,8 +138,10 @@ pub(super) const fn builtin_route_ids() -> &'static [super::RouteId] {
     builtin::ROUTE_IDS
 }
 
+/// Which route a spec declares, for the code that serves it to match. It says
+/// nothing about who serves the route: each host does that for itself.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum HostRoute {
+pub enum Route {
     Headless(HeadlessRoute),
     Application(ApplicationRoute),
     Authoring(AuthoringRoute),
@@ -141,6 +155,10 @@ pub enum HostRoute {
     Inspection(InspectionRoute),
     Diagnostics(DiagnosticsRoute),
     Jobs(JobsRoute),
+    Live(super::LiveRoute),
+    ManagedEditor(ManagedEditorRoute),
+    Project(ProjectRoute),
+    Agentic(AgenticRoute),
     Package(super::PackageRoute),
 }
 

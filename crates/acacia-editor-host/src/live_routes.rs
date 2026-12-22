@@ -1,6 +1,7 @@
+use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_protocol::routes::{
-    LiveArguments, RouteArgumentError, RouteBinding, RouteScope, RouteSpec, route_spec, validate_argument_types,
+    LiveArguments, Route, RouteArgumentError, RouteScope, RouteSpec, route_spec, validate_argument_types,
     validate_live_arguments,
 };
 
@@ -18,11 +19,10 @@ enum RouteHandler {
 
 /// What in an editor runs the route, or `None` when no editor runs it.
 fn route_handler(spec: &RouteSpec) -> Option<RouteHandler> {
-    match spec.binding {
-        RouteBinding::Host(_) => Some(RouteHandler::Host),
-        RouteBinding::Live(_) => Some(RouteHandler::Live),
-        RouteBinding::Managed(_) => Some(RouteHandler::Managed),
-        RouteBinding::Agentic(_) | RouteBinding::Cli => None,
+    match spec.route {
+        Route::Live(_) => Some(RouteHandler::Live),
+        Route::ManagedEditor(_) => Some(RouteHandler::Managed),
+        _ => EditorHost::serves(spec).then_some(RouteHandler::Host),
     }
 }
 

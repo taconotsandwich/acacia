@@ -18,7 +18,7 @@ pub mod api {
 }
 
 use crate::routes::{
-    LiveRoute, RefreshTarget, RouteArgument, RouteBinding, RouteKind, RouteRequirement, RouteScope, RouteSpec,
+    LiveRoute, RefreshTarget, Route, RouteArgument, RouteKind, RouteRequirement, RouteScope, RouteSpec,
 };
 
 pub static ROUTES: &[RouteSpec] = &[
@@ -37,7 +37,7 @@ pub static ROUTES: &[RouteSpec] = &[
              message says how it ended. An agentic run waits for that job before it finishes. A failure to start \
              carries dotnet diagnostics in the error message. Requires the dotnet toolchain.",
         ],
-        binding: RouteBinding::Live(LiveRoute::BuildScripts),
+        route: Route::Live(LiveRoute::BuildScripts),
     },
     RouteSpec {
         constant: "EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS",
@@ -54,7 +54,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object: { mode, message }",
         refresh: &[RefreshTarget::Scripts],
         notes: &["Errors when no managed play session is active, reload is locked, or reload/reattach fails."],
-        binding: RouteBinding::Live(LiveRoute::ReloadScripts),
+        route: Route::Live(LiveRoute::ReloadScripts),
     },
     RouteSpec {
         constant: "PROJECT_BUILD",
@@ -83,7 +83,7 @@ pub static ROUTES: &[RouteSpec] = &[
              started job before it finishes. A failure to start carries the reason in the error message. Requires the \
              cargo and dotnet toolchains.",
         ],
-        binding: RouteBinding::Live(LiveRoute::BuildPlayer),
+        route: Route::Live(LiveRoute::BuildPlayer),
     },
     RouteSpec {
         constant: "EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS",
@@ -96,7 +96,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "u64 EditorJobId",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::BakeReflectionProbes),
+        route: Route::Live(LiveRoute::BakeReflectionProbes),
     },
     RouteSpec {
         constant: "PROJECT_LIGHTING_BAKE",
@@ -114,7 +114,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "u64 EditorJobId",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::BakeSceneLighting),
+        route: Route::Live(LiveRoute::BakeSceneLighting),
     },
     RouteSpec {
         constant: "EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB",
@@ -132,7 +132,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "command result",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::CancelJob),
+        route: Route::Live(LiveRoute::CancelJob),
     },
     RouteSpec {
         constant: "PROJECT_CLEAN",
@@ -150,7 +150,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "command result",
         refresh: &[RefreshTarget::Project, RefreshTarget::Console],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::BuildPipelineClean),
+        route: Route::Live(LiveRoute::BuildPipelineClean),
     },
     RouteSpec {
         constant: "EDITOR_SESSION_VIEWPORT_RENDER_FRAME",
@@ -167,7 +167,7 @@ pub static ROUTES: &[RouteSpec] = &[
             "A headless session draws it offscreen, opening a GPU device at its first capture, and fails when the machine has none.",
             "width and height must be supplied together.",
         ],
-        binding: RouteBinding::Live(LiveRoute::ViewportRenderFrame),
+        route: Route::Live(LiveRoute::ViewportRenderFrame),
     },
     RouteSpec {
         constant: "EDITOR_SESSION_GAME_VIEW_RENDER_FRAME",
@@ -184,7 +184,7 @@ pub static ROUTES: &[RouteSpec] = &[
             "A headless session draws it offscreen, opening a GPU device at its first capture, and fails when the machine has none.",
             "width and height must be supplied together.",
         ],
-        binding: RouteBinding::Live(LiveRoute::GameViewRenderFrame),
+        route: Route::Live(LiveRoute::GameViewRenderFrame),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_GAME_VIEW_PLAY",
@@ -202,7 +202,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object visible play state",
         refresh: &[RefreshTarget::GameView, RefreshTarget::PlayState],
         notes: &["This route controls the same runtime instance shown by the shell."],
-        binding: RouteBinding::Live(LiveRoute::GameViewPlay),
+        route: Route::Live(LiveRoute::GameViewPlay),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_GAME_VIEW_SEND_TEXT",
@@ -220,7 +220,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { queuedText: string, playing: bool }",
         refresh: &[RefreshTarget::GameView],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::GameViewSendText),
+        route: Route::Live(LiveRoute::GameViewSendText),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_GAME_VIEW_SEND_INPUT",
@@ -238,7 +238,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { queuedKeys: list<string>, playing: bool }",
         refresh: &[RefreshTarget::GameView],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::GameViewSendInput),
+        route: Route::Live(LiveRoute::GameViewSendInput),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_GAME_VIEW_INPUT_STATE",
@@ -251,7 +251,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object runtime input state",
         refresh: &[],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::GameViewInputState),
+        route: Route::Live(LiveRoute::GameViewInputState),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_DOCK_SELECT_PANEL",
@@ -269,7 +269,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { panel: string }",
         refresh: &[RefreshTarget::Dock],
         notes: &[],
-        binding: RouteBinding::Live(LiveRoute::DockSelectPanel),
+        route: Route::Live(LiveRoute::DockSelectPanel),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_ASSETS_SELECT",
@@ -287,7 +287,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object { selected: string }",
         refresh: &[RefreshTarget::Assets, RefreshTarget::Inspector, RefreshTarget::Timeline],
         notes: &["Equivalent to selecting the asset in the visible asset browser."],
-        binding: RouteBinding::Live(LiveRoute::SelectAsset),
+        route: Route::Live(LiveRoute::SelectAsset),
     },
     RouteSpec {
         constant: "EDITOR_WINDOW_TIMELINE_SCRUB",
@@ -313,7 +313,7 @@ pub static ROUTES: &[RouteSpec] = &[
         result: "object timeline scrub state",
         refresh: &[RefreshTarget::Timeline, RefreshTarget::Viewport],
         notes: &["End rejects a time argument and update requires an active scrub."],
-        binding: RouteBinding::Live(LiveRoute::TimelineScrub),
+        route: Route::Live(LiveRoute::TimelineScrub),
     },
 ];
 

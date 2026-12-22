@@ -67,10 +67,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object HeadlessSnapshot",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.Summary",
@@ -79,10 +76,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object { projectPath, projectName, engineVersion, isDirty, playModeState }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.PlayModeState",
@@ -91,10 +85,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string: Edit | Playing | Paused",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.EnterPlayMode",
@@ -109,10 +100,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.PausePlayMode",
@@ -127,10 +115,7 @@ expression: value
         "active-play-session"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.StepFrame",
@@ -151,10 +136,7 @@ expression: value
         "active-play-session"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.ExitPlayMode",
@@ -168,10 +150,7 @@ expression: value
         "runtime-backend"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.PlayStateSnapshot",
@@ -183,10 +162,7 @@ expression: value
         "active-play-session"
       ],
       "result": "object: serialized NodeFile { node_file, node: [..] }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.SendCommand",
@@ -214,10 +190,7 @@ expression: value
         "active-play-session"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.SendInput",
@@ -235,10 +208,7 @@ expression: value
         "active-play-session"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.SendPointer",
@@ -266,10 +236,7 @@ expression: value
         "active-play-session"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.RenderFrame",
@@ -297,10 +264,7 @@ expression: value
         "active-world"
       ],
       "result": "object: { path, width, height, nonBlank, meanLuma }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.SaveCurrentWorld",
@@ -313,10 +277,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Application.SaveAll",
@@ -329,10 +290,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Window.Application.RepaintAll",
@@ -343,10 +301,7 @@ expression: value
       ],
       "requirements": [],
       "result": "no-op command result",
-      "scope": "window",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Session.Play.Session",
@@ -355,10 +310,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object: { session: string|null }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Play.Inspect",
@@ -383,10 +335,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object: { status: \"ok\", session, domain, frame, records: [{ entity, graph, revision, execution, sourceNode, payload }] }, or { status: \"unavailable\", reason, detail }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Play.Command",
@@ -411,10 +360,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object: { status: \"ok\", session, domain, frame, records: [{ entity, graph, revision, execution, sourceNode, payload }] }, or { status: \"unavailable\", reason, detail }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Navigation.Bake",
@@ -477,10 +423,7 @@ expression: value
         }
       ],
       "result": "object { jobId: u64 | null, message: string, result?: { polygonCount, vertexCount, boundsMin, boundsMax } }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.ShaderGraph.Compile",
@@ -502,10 +445,7 @@ expression: value
         "acacia-rendering"
       ],
       "result": "string: the generated WGSL fragment shader",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.ShapeOutline.Compute",
@@ -532,10 +472,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "list<vec2>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.ShapeOutline.Evaluate",
@@ -567,10 +504,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "vec2",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.ShapeOutline.FindNearest",
@@ -602,10 +536,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "object: { found, segment, t, distance }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.ShapeOutline.Split",
@@ -632,10 +563,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "list<object>: updated start, inserted point, updated end",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.ShapeOutline.IsClockwise",
@@ -652,10 +580,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "bool",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Terrain2DShapeTool.GetState",
@@ -666,10 +591,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "object: { active, selectedPoints }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Terrain2DShapeTool.SetSelectedPoint",
@@ -696,10 +618,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Terrain2DShapeTool.SelectionChanged",
@@ -710,10 +629,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Window.Tools.SetActive",
@@ -731,10 +647,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "window",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Viewport.SnapSettings",
@@ -756,10 +669,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object SnapSettings",
-      "scope": "window",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Viewport.ActiveTool",
@@ -782,10 +692,7 @@ expression: value
       ],
       "requirements": [],
       "result": "string: active tool id, or command result when setting",
-      "scope": "window",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Session.TileData3D.Query",
@@ -802,10 +709,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "string",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Tilemap3D.ResolveTileDataPath",
@@ -822,10 +726,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "string: project-relative tile data source path",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Tileset3D.FromSelectedModel",
@@ -842,10 +743,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "object: { path, source }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Tilemap3DBrush.GetState",
@@ -856,10 +754,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "object: shared brush state",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Tilemap3DBrush.SetState",
@@ -876,10 +771,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "object: updated shared brush state",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Tilemap3DBrush.Changed",
@@ -890,10 +782,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Scripting.ScriptReloadState",
@@ -902,10 +791,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object: { state, policy, locked }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Scripting.SetScriptChangePolicy",
@@ -922,10 +808,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object: { policy, state }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Scripting.LockScriptReload",
@@ -936,10 +819,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object: { locked }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Scripting.UnlockScriptReload",
@@ -950,10 +830,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object: { locked }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Project.Scripts.Create",
@@ -972,10 +849,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "project",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "project"
     },
     {
       "api": "Acacia.Project.EnginePackages.List",
@@ -986,10 +860,7 @@ expression: value
         "open-project"
       ],
       "result": "object { requested: list<string>, enabled: list<string>, packages: list<EnginePackage> }",
-      "scope": "project",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "project"
     },
     {
       "api": "Acacia.Project.EnginePackages.SetEnabled",
@@ -1009,10 +880,7 @@ expression: value
         "open-project"
       ],
       "result": "object { requested: list<string>, enabled: list<string> }",
-      "scope": "project",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "project"
     },
     {
       "api": "Acacia.Editor.Session.WorldDocument.Current",
@@ -1021,10 +889,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object WorldDocument { id, path, name } | null",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldDocument.New",
@@ -1043,10 +908,7 @@ expression: value
         "open-project"
       ],
       "result": "object WorldDocument { id, path, name }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldDocument.Open",
@@ -1065,10 +927,7 @@ expression: value
         "open-project"
       ],
       "result": "object WorldDocument { id, path, name }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldDocument.Save",
@@ -1088,10 +947,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldDocument.SaveAs",
@@ -1116,10 +972,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldDocument.Close",
@@ -1139,10 +992,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldDocument.Path",
@@ -1160,10 +1010,7 @@ expression: value
         "active-world"
       ],
       "result": "string",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldDocument.Name",
@@ -1181,10 +1028,7 @@ expression: value
         "active-world"
       ],
       "result": "string",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldDocument.IsDirty",
@@ -1202,10 +1046,7 @@ expression: value
         "active-world"
       ],
       "result": "bool",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldDocument.Roots",
@@ -1223,10 +1064,7 @@ expression: value
         "active-world"
       ],
       "result": "list<string>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Launcher.Projects.List",
@@ -1235,10 +1073,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<LauncherProjectInfo>",
-      "scope": "launcher",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "launcher"
     },
     {
       "api": "Acacia.Launcher.Settings.Get",
@@ -1247,10 +1082,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object LauncherSettings",
-      "scope": "launcher",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "launcher"
     },
     {
       "api": "Acacia.Launcher.Projects.Check",
@@ -1265,10 +1097,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object LauncherProjectStatus",
-      "scope": "launcher",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "launcher"
     },
     {
       "api": "Acacia.Launcher.Editor.Start",
@@ -1287,10 +1116,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object LauncherProjectInfo | null",
-      "scope": "launcher",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "launcher"
     },
     {
       "api": "Acacia.Launcher.Projects.Create",
@@ -1314,10 +1140,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object LauncherProjectResult",
-      "scope": "launcher",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "launcher"
     },
     {
       "api": "Acacia.Launcher.Projects.Register",
@@ -1332,10 +1155,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object LauncherProjectInfo | null",
-      "scope": "launcher",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "launcher"
     },
     {
       "api": "Acacia.Launcher.Projects.Remove",
@@ -1350,10 +1170,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "command result",
-      "scope": "launcher",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "launcher"
     },
     {
       "api": "Acacia.Project.Import",
@@ -1377,10 +1194,7 @@ expression: value
         "open-project"
       ],
       "result": "object { jobId: u64 | null, message: string, result?: { assetIds: list<string> } }",
-      "scope": "project",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "project"
     },
     {
       "api": "Acacia.Editor.Session.Assets.CreatePrimitiveMesh",
@@ -1405,10 +1219,7 @@ expression: value
         "acacia-rendering3d"
       ],
       "result": "string AssetId",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.CreateMaterial",
@@ -1433,10 +1244,7 @@ expression: value
         "acacia-rendering"
       ],
       "result": "string AssetId",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.CreateDataAsset",
@@ -1461,10 +1269,7 @@ expression: value
         "data-manifest"
       ],
       "result": "string AssetId",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.CreateUIDocument",
@@ -1484,10 +1289,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "string path",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.CreateAnimationClip",
@@ -1517,10 +1319,7 @@ expression: value
         "acacia-animation3d"
       ],
       "result": "string path",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.CreateTimeline",
@@ -1545,10 +1344,7 @@ expression: value
         "acacia-timeline"
       ],
       "result": "string path",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.AssetImporterRegistry.GetImporters",
@@ -1559,10 +1355,7 @@ expression: value
         "open-project"
       ],
       "result": "list<AssetImporterDescriptor>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.Refresh",
@@ -1581,10 +1374,7 @@ expression: value
         "open-project"
       ],
       "result": "object { assetCount: i64, staleCount: i64, importedCount: i64 }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.GetFolders",
@@ -1601,10 +1391,7 @@ expression: value
         "open-project"
       ],
       "result": "list<AssetFolderInfo>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.GetAssets",
@@ -1621,10 +1408,7 @@ expression: value
         "open-project"
       ],
       "result": "list<AssetInfo>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.GetAsset",
@@ -1641,10 +1425,7 @@ expression: value
         "open-project"
       ],
       "result": "object AssetInfo",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.GetAssetAtPath",
@@ -1661,10 +1442,7 @@ expression: value
         "open-project"
       ],
       "result": "object AssetInfo | null",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.GetPath",
@@ -1681,10 +1459,7 @@ expression: value
         "open-project"
       ],
       "result": "string",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.Search",
@@ -1701,10 +1476,7 @@ expression: value
         "open-project"
       ],
       "result": "object { totalCount: u64, assets: list<AssetInfo> }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.GetPreview",
@@ -1721,10 +1493,7 @@ expression: value
         "open-project"
       ],
       "result": "object AssetPreview",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.GetDependencies",
@@ -1741,10 +1510,7 @@ expression: value
         "open-project"
       ],
       "result": "object AssetDependencyInfo",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.Rename",
@@ -1768,10 +1534,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.Move",
@@ -1795,10 +1558,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.Delete",
@@ -1817,10 +1577,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.CreateFolder",
@@ -1844,10 +1601,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.DeleteFolder",
@@ -1866,10 +1620,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.GetLabels",
@@ -1886,10 +1637,7 @@ expression: value
         "open-project"
       ],
       "result": "list<string>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.SetLabels",
@@ -1913,10 +1661,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.SetField",
@@ -1945,10 +1690,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.ReadBytes",
@@ -1965,10 +1707,7 @@ expression: value
         "open-project"
       ],
       "result": "string base64 bytes",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.WriteBytes",
@@ -1997,10 +1736,7 @@ expression: value
         "open-project"
       ],
       "result": "string AssetId",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.GetSourceRevision",
@@ -2017,10 +1753,7 @@ expression: value
         "open-project"
       ],
       "result": "string sha256",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.EditFields",
@@ -2054,10 +1787,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.NodeAssets.SetNodeField",
@@ -2091,10 +1821,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.CssAssets.SetStylesheetField",
@@ -2123,10 +1850,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.UIDocuments.SetElementField",
@@ -2161,10 +1885,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.UIDocuments.SetStylesheetField",
@@ -2199,10 +1920,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.UIDocuments.SetStyleProperty",
@@ -2237,10 +1955,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.UIDocuments.InsertElementTemplate",
@@ -2270,10 +1985,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "string inserted acacia-id",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.UIDocuments.PrepareAuthoringIds",
@@ -2293,10 +2005,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.LiveDebugger.Inspect",
@@ -2339,10 +2048,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "object: { status: \"ok\", session, frame, canvases } | { status: \"unavailable\", reason, detail }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.StartAssetEditing",
@@ -2351,10 +2057,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "no-op command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.StopAssetEditing",
@@ -2363,10 +2066,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "no-op command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Tileset3D.GetTiles",
@@ -2383,10 +2083,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "string",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Undo.Execute",
@@ -2403,10 +2100,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Undo.Record",
@@ -2423,10 +2117,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Undo.Clear",
@@ -2437,10 +2128,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Undo.CanUndo",
@@ -2449,10 +2137,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "bool",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Undo.CanRedo",
@@ -2461,10 +2146,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "bool",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Undo.NextUndoLabel",
@@ -2473,10 +2155,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string | null",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Undo.NextRedoLabel",
@@ -2485,10 +2164,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string | null",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Undo.Undo",
@@ -2501,10 +2177,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Undo.Redo",
@@ -2517,10 +2190,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Undo.BeginOperationScope",
@@ -2535,10 +2205,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "u64 scope id",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Undo.EndOperationScope",
@@ -2555,10 +2222,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Selection.Nodes",
@@ -2567,10 +2231,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<string NodeId>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Selection.Active",
@@ -2579,10 +2240,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string NodeId | null",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Selection.Set",
@@ -2605,10 +2263,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Selection.Clear",
@@ -2620,10 +2275,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.GetRootNodes",
@@ -2632,10 +2284,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<WorldNodeInfo>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.GetChildren",
@@ -2652,10 +2301,7 @@ expression: value
         "active-world"
       ],
       "result": "list<WorldNodeInfo>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.GetNode",
@@ -2672,10 +2318,7 @@ expression: value
         "active-world"
       ],
       "result": "object WorldNodeInfo",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.Rename",
@@ -2700,10 +2343,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.CreateNode",
@@ -2723,10 +2363,7 @@ expression: value
         "active-world"
       ],
       "result": "string NodeId | null",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.Duplicate",
@@ -2746,10 +2383,7 @@ expression: value
         "active-world"
       ],
       "result": "string NodeId | null",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.Delete",
@@ -2769,10 +2403,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.Reparent",
@@ -2797,10 +2428,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.Reorder",
@@ -2825,10 +2453,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.SetEnabled",
@@ -2853,10 +2478,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.GetTransform2D",
@@ -2878,10 +2500,7 @@ expression: value
         "active-world"
       ],
       "result": "object NodePose2D { position: vec2, rotation: f32, scale: vec2 }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.SetTransform2D",
@@ -2906,10 +2525,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.GetTransform3D",
@@ -2931,10 +2547,7 @@ expression: value
         "active-world"
       ],
       "result": "object NodePose3D { position: vec3, rotation: quat, scale: vec3 }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.SetTransform3D",
@@ -2959,10 +2572,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldNodes.FindByName",
@@ -2977,10 +2587,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string NodeId | null",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.NodeAssets.Instantiate",
@@ -3006,10 +2613,7 @@ expression: value
         "active-world"
       ],
       "result": "string NodeId",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.NodeAssets.CreateNodeAsset",
@@ -3035,10 +2639,7 @@ expression: value
         "active-world"
       ],
       "result": "command result; value is the new node asset's project-relative path",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldInspector.SetComponentField",
@@ -3073,10 +2674,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.WorldInspector.SetScriptField",
@@ -3111,10 +2709,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.Inspect",
@@ -3136,10 +2731,7 @@ expression: value
         "active-world"
       ],
       "result": "object InspectorContext",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.GetComponentSchemas",
@@ -3156,10 +2748,7 @@ expression: value
         "active-world"
       ],
       "result": "list<ComponentSchema>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.GetAttachableComponents",
@@ -3176,10 +2765,7 @@ expression: value
         "active-world"
       ],
       "result": "list<ComponentSchema>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.AttachComponent",
@@ -3205,10 +2791,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.RemoveComponent",
@@ -3234,10 +2817,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.GetAttachableScripts",
@@ -3255,10 +2835,7 @@ expression: value
         "compiled-scripts"
       ],
       "result": "list<string>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.AttachScript",
@@ -3284,10 +2861,7 @@ expression: value
         "compiled-scripts"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.DetachScript",
@@ -3312,10 +2886,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.SetSectionEnabled",
@@ -3345,10 +2916,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.GetValue",
@@ -3376,10 +2944,7 @@ expression: value
         "component-manifest"
       ],
       "result": "object PropertyValue",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.SetValue",
@@ -3420,10 +2985,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.ArrayEdit",
@@ -3474,10 +3036,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.ResetComponent",
@@ -3503,10 +3062,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.RevertProperty",
@@ -3537,10 +3093,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Inspector.RevertAll",
@@ -3560,10 +3113,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.SettingsPage.Value",
@@ -3588,10 +3138,7 @@ expression: value
         "open-project"
       ],
       "result": "string",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.SettingsPage.GetRevision",
@@ -3608,10 +3155,7 @@ expression: value
         "open-project"
       ],
       "result": "string sha256",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.SettingsPage.EditFields",
@@ -3646,10 +3190,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Console.GetEntries",
@@ -3669,10 +3210,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<ConsoleLogEntry>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Console.Clear",
@@ -3683,10 +3221,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Console.SetErrorPauseEnabled",
@@ -3703,10 +3238,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Console.SetCollapseEnabled",
@@ -3723,10 +3255,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Console.SetClearOnPlay",
@@ -3743,10 +3272,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Console.Execute",
@@ -3763,10 +3289,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object ConsoleCommandResult",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Console.GetCommands",
@@ -3775,10 +3298,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<ConsoleCommand>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Profiler.Target",
@@ -3793,10 +3313,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "\"EditorViewport\" | \"PlayMode\" | \"Remote\"",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Profiler.Config",
@@ -3811,10 +3328,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object { enabled: bool, detailLevel: \"Minimal\" | \"Standard\" | \"Detailed\", gpuProfiling: bool, ringBufferCapacity: u64 }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Profiler.GetSnapshot",
@@ -3829,10 +3343,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object { target: \"EditorViewport\" | \"PlayMode\" | \"Remote\", summaries: list<object { frameNumber: u64, totalUs: f64 }>, selectedFrame: object { frameNumber: u64, totalUs: f64, droppedSpans: u64, phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, fixedUpdateIterations: u64 }, systems: list<object { name: string, phase: string, startUs: f64, durationUs: f64, threadIndex: u64, exclusive: bool }>, spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, counters: list<object { name: string, value: i64 }>, gauges: list<object { name: string, value: f64 }>, gpuPasses: list<object { name: string, durationUs: f64 }> } | null }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Profiler.GetFrame",
@@ -3847,10 +3358,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object { frameNumber: u64, totalUs: f64, droppedSpans: u64, phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, fixedUpdateIterations: u64 }, systems: list<object { name: string, phase: string, startUs: f64, durationUs: f64, threadIndex: u64, exclusive: bool }>, spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, counters: list<object { name: string, value: i64 }>, gauges: list<object { name: string, value: f64 }>, gpuPasses: list<object { name: string, durationUs: f64 }> }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Profiler.GetFrames",
@@ -3865,10 +3373,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<object { frameNumber: u64, totalUs: f64, droppedSpans: u64, phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, fixedUpdateIterations: u64 }, systems: list<object { name: string, phase: string, startUs: f64, durationUs: f64, threadIndex: u64, exclusive: bool }>, spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, counters: list<object { name: string, value: i64 }>, gauges: list<object { name: string, value: f64 }>, gpuPasses: list<object { name: string, durationUs: f64 }> }>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Profiler.Clear",
@@ -3877,10 +3382,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Profiler.Pause",
@@ -3889,10 +3391,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Profiler.Resume",
@@ -3901,10 +3400,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Profiler.ExportChromeTrace",
@@ -3919,10 +3415,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Animation.Inspect",
@@ -3938,10 +3431,7 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\", source, previewing, frame, animators, sprites, history } | { status: \"none\" } | { status: \"refused\", reason, detail }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Animation.RevealEntry",
@@ -3970,10 +3460,7 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Animation.OpenPreview",
@@ -3990,10 +3477,7 @@ expression: value
         "acacia-animation3d"
       ],
       "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Animation.StepPreview",
@@ -4015,10 +3499,7 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Animation.PlayPreviewState",
@@ -4045,10 +3526,7 @@ expression: value
         "acacia-animation3d"
       ],
       "result": "object: { status: \"ok\", handle } | { status: \"refused\", reason, detail }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Animation.InterruptPreview",
@@ -4064,10 +3542,7 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Animation.ClosePreview",
@@ -4083,10 +3558,7 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\" }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.CreateFromTemplate",
@@ -4113,10 +3585,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { assetId, sessionId, snapshot }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.Open",
@@ -4137,10 +3606,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object with sessionId",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.OpenNew",
@@ -4161,10 +3627,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object with sessionId",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.ListSessions",
@@ -4175,10 +3638,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { activeSessionId, sessions }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.SetActiveSession",
@@ -4198,10 +3658,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object with sessionId",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.EmbedInWindow",
@@ -4226,10 +3683,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object with sessionId",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.Reload",
@@ -4250,10 +3704,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.Close",
@@ -4273,10 +3724,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.Snapshot",
@@ -4293,10 +3741,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object, or null when no Graph is open",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.Select",
@@ -4331,10 +3776,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { pan, zoom, selection, primary }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.CreateNode",
@@ -4365,10 +3807,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.MoveNode",
@@ -4399,10 +3838,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.DeleteSelection",
@@ -4423,10 +3859,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object, or null when selection is empty",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.ConnectPorts",
@@ -4457,10 +3890,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.DisconnectEdge",
@@ -4486,10 +3916,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.SetNodeProperty",
@@ -4525,10 +3952,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.SetViewport",
@@ -4557,10 +3981,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { pan, zoom, selection, primary }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.FindDocument",
@@ -4577,10 +3998,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { assetId, document }, or null when no Graph asset holds the document",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.RevealNode",
@@ -4604,10 +4022,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "command result with a Graph snapshot value",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.FrameSelection",
@@ -4626,10 +4041,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { pan, zoom, selection, primary }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.LiveState",
@@ -4646,10 +4058,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { active, frame, targets, target, pinnedTarget, stale, nodes, edges, diagnostic }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.SetDebugTarget",
@@ -4673,10 +4082,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.AddVariable",
@@ -4713,10 +4119,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.RenameVariable",
@@ -4748,10 +4151,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.SetVariableDefault",
@@ -4788,10 +4188,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.RemoveVariable",
@@ -4818,10 +4215,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.ContextActions",
@@ -4843,10 +4237,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "list<object>: GraphContextAction entries",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.ExecuteContextAction",
@@ -4878,10 +4269,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { edit, openAsset, revealNode, message }",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.SearchEntries",
@@ -4903,10 +4291,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "list<object>: NodeKindDescriptor entries",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Graph.NodePreviews",
@@ -4928,10 +4313,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "list<object>: GraphNodePreviewAnswer entries",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Jobs.RunNext",
@@ -4942,10 +4324,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Jobs.Run",
@@ -4962,10 +4341,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Jobs.List",
@@ -4974,10 +4350,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<EditorJobSnapshot>",
-      "scope": "session",
-      "surfaces": [
-        "host"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Project.Scripts.Build",
@@ -4990,10 +4363,7 @@ expression: value
         "open-project"
       ],
       "result": "object { jobId: u64 | null, message: string }",
-      "scope": "project",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "project"
     },
     {
       "api": "Acacia.Editor.Session.Scripting.ReloadScripts",
@@ -5008,10 +4378,7 @@ expression: value
         "compiled-scripts"
       ],
       "result": "object: { mode, message }",
-      "scope": "session",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Project.Build",
@@ -5068,10 +4435,7 @@ expression: value
         "open-project"
       ],
       "result": "object { jobId: u64 | null, message: string } | BuildReport",
-      "scope": "project",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "project"
     },
     {
       "api": "Acacia.Editor.Session.Lighting.BakeReflections",
@@ -5086,10 +4450,7 @@ expression: value
         "open-project"
       ],
       "result": "u64 EditorJobId",
-      "scope": "session",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Project.Lighting.Bake",
@@ -5109,10 +4470,7 @@ expression: value
         "open-project"
       ],
       "result": "u64 EditorJobId",
-      "scope": "project",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "project"
     },
     {
       "api": "Acacia.Editor.Session.Diagnostics.CancelJob",
@@ -5132,10 +4490,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "session",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Project.Clean",
@@ -5155,10 +4510,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "scope": "project",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "project"
     },
     {
       "api": "Acacia.Editor.Session.Viewport.RenderFrame",
@@ -5180,10 +4532,7 @@ expression: value
         "viewport"
       ],
       "result": "object { pngBase64, width, height, nonBlank, meanLuma }",
-      "scope": "session",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.GameView.RenderFrame",
@@ -5205,10 +4554,7 @@ expression: value
         "game-view"
       ],
       "result": "object { pngBase64, width, height, nonBlank, meanLuma }",
-      "scope": "session",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "session"
     },
     {
       "api": "Acacia.Editor.Window.GameView.Play",
@@ -5229,10 +4575,7 @@ expression: value
         "game-view"
       ],
       "result": "object visible play state",
-      "scope": "window",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.GameView.SendText",
@@ -5252,10 +4595,7 @@ expression: value
         "active-play-session"
       ],
       "result": "object { queuedText: string, playing: bool }",
-      "scope": "window",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.GameView.SendInput",
@@ -5275,10 +4615,7 @@ expression: value
         "active-play-session"
       ],
       "result": "object { queuedKeys: list<string>, playing: bool }",
-      "scope": "window",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.GameView.InputState",
@@ -5290,10 +4627,7 @@ expression: value
         "game-view"
       ],
       "result": "object runtime input state",
-      "scope": "window",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Dock.SelectPanel",
@@ -5312,10 +4646,7 @@ expression: value
         "visible-editor"
       ],
       "result": "object { panel: string }",
-      "scope": "window",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Assets.Select",
@@ -5337,10 +4668,7 @@ expression: value
         "open-project"
       ],
       "result": "object { selected: string }",
-      "scope": "window",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Timeline.Scrub",
@@ -5366,10 +4694,7 @@ expression: value
         "selected-timeline"
       ],
       "result": "object timeline scrub state",
-      "scope": "window",
-      "surfaces": [
-        "live"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.CreateMenu.GetNodeEntries",
@@ -5380,10 +4705,7 @@ expression: value
         "visible-editor"
       ],
       "result": "list<object { id: string, menuPath: string, displayName: string, dimension: string (general | 2d | 3d), components: list<object { stableId: string, displayName: string }>, iconId: string, order: i32, placement: string (none | transform2d | transform3d), commandId?: string }>",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Tools.GetRegisteredTools",
@@ -5394,10 +4716,7 @@ expression: value
         "visible-editor"
       ],
       "result": "list<object { id: string, displayName: string, dimensions: list<string>, icon: string, order: i32, componentTarget?: string, engine?: bool }>",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.AssetActionRegistry.Execute",
@@ -5414,10 +4733,7 @@ expression: value
         "visible-editor"
       ],
       "result": "command result",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.AssetActionRegistry.GetRegisteredActions",
@@ -5428,10 +4744,7 @@ expression: value
         "visible-editor"
       ],
       "result": "list<object { id: string, menuPath: string, displayName: string, extensions: list<string>, iconId: string, order: i32, commandId?: string }>",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.AssetPreviewProviderRegistry.GetRegisteredProviders",
@@ -5442,10 +4755,7 @@ expression: value
         "visible-editor"
       ],
       "result": "list<object { id: string, displayName: string, extensions: list<string>, dataTypes: list<string>, order: i32 }>",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Windows.Repaint",
@@ -5462,10 +4772,7 @@ expression: value
         "visible-editor"
       ],
       "result": "command result",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Windows.Close",
@@ -5484,10 +4791,7 @@ expression: value
         "visible-editor"
       ],
       "result": "command result",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.WindowRegistry.GetRegisteredWindows",
@@ -5498,10 +4802,7 @@ expression: value
         "visible-editor"
       ],
       "result": "list<object { id: string, title: string, category: string, defaultDockArea: string, instances: string, opens: list<object { dataType: string, extension: string, order: i32 }> }>",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Windows.Open",
@@ -5520,10 +4821,7 @@ expression: value
         "visible-editor"
       ],
       "result": "string | null",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Windows.OpenNew",
@@ -5542,10 +4840,7 @@ expression: value
         "visible-editor"
       ],
       "result": "string | null",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Windows.TryFind",
@@ -5562,10 +4857,7 @@ expression: value
         "visible-editor"
       ],
       "result": "string | null",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.WindowRegistry.Close",
@@ -5584,10 +4876,7 @@ expression: value
         "visible-editor"
       ],
       "result": "command result",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.WindowRegistry.GetOpenWindows",
@@ -5598,10 +4887,7 @@ expression: value
         "visible-editor"
       ],
       "result": "list<string>",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Commands.Execute",
@@ -5623,10 +4909,7 @@ expression: value
         "visible-editor"
       ],
       "result": "command result",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Commands.GetRegisteredCommands",
@@ -5637,10 +4920,7 @@ expression: value
         "visible-editor"
       ],
       "result": "list<object { id: string, displayName: string, category: string, description: string }>",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Commands.Search",
@@ -5657,10 +4937,7 @@ expression: value
         "visible-editor"
       ],
       "result": "list<object { id: string, displayName: string, category: string, description: string }>",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Commands.GetRegisteredMenuItems",
@@ -5671,10 +4948,7 @@ expression: value
         "visible-editor"
       ],
       "result": "list<object { path: string, commandId: string, order: i32 }>",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.Commands.GetRegisteredShortcuts",
@@ -5685,10 +4959,7 @@ expression: value
         "visible-editor"
       ],
       "result": "list<object { commandId: string, shortcut: string, context?: string }>",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Editor.Window.OverlayRegistry.GetRegisteredOverlays",
@@ -5699,10 +4970,7 @@ expression: value
         "visible-editor"
       ],
       "result": "list<object { id: string, title: string, defaultDisplay: bool }>",
-      "scope": "window",
-      "surfaces": [
-        "managed"
-      ]
+      "scope": "window"
     },
     {
       "api": "Acacia.Project.Check",
@@ -5737,10 +5005,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object { checked: u64, errors: list<string>, duration_ms: f64 }",
-      "scope": "project",
-      "surfaces": [
-        "cli"
-      ]
+      "scope": "project"
     },
     {
       "api": "Acacia.Project.Doctor",
@@ -5749,10 +5014,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object { ready: bool, duration_ms: f64, host: object { os: string, architecture: string }, checks: list<object { name: string, required: bool, available: bool, detail: string, duration_ms: f64 }> }",
-      "scope": "project",
-      "surfaces": [
-        "cli"
-      ]
+      "scope": "project"
     }
   ]
 }
