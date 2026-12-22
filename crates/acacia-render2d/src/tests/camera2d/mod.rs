@@ -45,8 +45,8 @@ fn viewport_rect_matches_spec_formula() {
         &ScreenSize::new(800, 600),
         &PixelsPerUnit(100.0),
     );
-    assert!(vec2_approx_eq(r.min, Vec2::new(8.0, 18.5)));
-    assert!(vec2_approx_eq(r.max, Vec2::new(12.0, 21.5)));
+    assert!(vec2_approx_eq(r.min(), Vec2::new(8.0, 18.5)));
+    assert!(vec2_approx_eq(r.max(), Vec2::new(12.0, 21.5)));
 }
 
 #[test]
@@ -58,16 +58,16 @@ fn viewport_rect_zoom_zero_is_finite() {
         ..Default::default()
     };
     let r = viewport_rect(&cam, Vec2::ZERO, &ScreenSize::new(800, 600), &PixelsPerUnit(100.0));
-    assert!(r.min.x.is_finite() && r.min.y.is_finite());
-    assert!(r.max.x.is_finite() && r.max.y.is_finite());
+    assert!(r.min().x.is_finite() && r.min().y.is_finite());
+    assert!(r.max().x.is_finite() && r.max().y.is_finite());
 }
 
 #[test]
 fn viewport_rect_ppu_zero_is_finite() {
     let cam = Camera2D::default();
     let r = viewport_rect(&cam, Vec2::ZERO, &ScreenSize::new(800, 600), &PixelsPerUnit(0.0));
-    assert!(r.min.x.is_finite() && r.min.y.is_finite());
-    assert!(r.max.x.is_finite() && r.max.y.is_finite());
+    assert!(r.min().x.is_finite() && r.min().y.is_finite());
+    assert!(r.max().x.is_finite() && r.max().y.is_finite());
 }
 
 #[test]

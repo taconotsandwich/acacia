@@ -16,7 +16,7 @@ fn loaded_tileset() -> Handle<Tileset2D> {
         Tileset2D {
             atlas,
             tile_size: UVec2::new(16, 16),
-            tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+            tiles: vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))],
         },
     );
     tileset
@@ -140,7 +140,7 @@ fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
         Tileset2D {
             atlas: Handle::<TextureAtlas>::new(atlas_id),
             tile_size: UVec2::new(16, 16),
-            tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+            tiles: vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))],
         },
     );
 

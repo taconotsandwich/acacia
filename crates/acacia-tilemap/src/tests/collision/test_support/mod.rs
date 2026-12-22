@@ -1,4 +1,4 @@
-use acacia_core::{Aabb2D, AssetId, BodyType, Entity, RectInt};
+use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt};
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
@@ -57,7 +57,7 @@ pub(super) fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef2D>) -> (Handle<
 
 pub(super) fn def_full() -> TileDef2D {
     TileDef2D {
-        sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision2D::Full),
         navigation: None,
@@ -68,7 +68,7 @@ pub(super) fn def_full() -> TileDef2D {
 
 pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef2D {
     TileDef2D {
-        sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision2D::Shape(points)),
         navigation: None,
@@ -78,7 +78,7 @@ pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef2D {
 }
 
 pub(super) fn def_no_collision() -> TileDef2D {
-    TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))
+    TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))
 }
 
 pub(super) fn make_static_body() -> Rigidbody2D {

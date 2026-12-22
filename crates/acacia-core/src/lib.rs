@@ -12,7 +12,6 @@ extern crate std;
 
 #[doc(hidden)]
 pub mod __private;
-mod aabb2d;
 mod aabb3d;
 pub mod asset_id;
 mod asset_resolution;
@@ -41,7 +40,6 @@ mod setting;
 mod skin;
 pub mod slot_map;
 
-pub use aabb2d::Aabb2D;
 pub use aabb3d::Aabb3D;
 pub use acacia_reflect::component;
 pub use acacia_reflect::{

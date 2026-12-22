@@ -10,7 +10,7 @@ Package: `acacia-core`. Zone: runtime.
 
 - Owns value types that cross crate boundaries: identities (`AssetId`,
   `AssetRef`, `Entity`, `EntityId`, `ClockId`), bounds and poses
-  (`Aabb2D`, `Aabb3D`, `Rect`, `RectInt`, `BoundsInt`, `Frustum`,
+  (`Rect`, `Aabb3D`, `RectInt`, `BoundsInt`, `Frustum`,
   `NodePose2D`, `NodePose3D`), `Color` and `Color32`, and the enums several
   domains share, so they agree on one definition: `BodyType` serves the
   physics crates, `acacia-navigation2d` and `acacia-bindgen`;
@@ -33,7 +33,7 @@ Package: `acacia-core`. Zone: runtime.
 | `asset_id` | `AssetId`, typed `AssetRef<T>`, the `Resource` and `Asset` traits, `AssetTypeId` |
 | `asset_resolution` | `resolve_asset_reference`: the assigned asset if available, else the project default, else built-in |
 | `asset_state` | `AssetState`, a runtime handle's residency and loading state |
-| `aabb2d`, `aabb3d`, `rect`, `rect_int`, `bounds_int`, `frustum`, `ray` | Float and integer bounds; `Frustum`, `Plane` and `Ray` |
+| `rect`, `aabb3d`, `rect_int`, `bounds_int`, `frustum`, `ray` | Float and integer bounds; `Frustum`, `Plane` and `Ray`. `Rect` is the one 2D float bound: origin and size, empty when a side is negative |
 | `node_pose`, `skin` | `NodePose2D` and `NodePose3D`; `SkinInfluence` (four joints and weights) |
 | `color` | `Color` (sRGB floats with clamped linear conversion), `Color32` (bytes), signed `f32`/`f64` sRGB transfer functions and Oklab conversions (`libm`) |
 | `clock` | `ClockId`, a validated clock name of at most `MAX_CLOCK_NAME_LEN` bytes |

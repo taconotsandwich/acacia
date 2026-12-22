@@ -1,4 +1,4 @@
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_core::RectInt;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -30,7 +30,7 @@ fn setup_world() -> World {
 
 fn tile_def(collision: TileCollision2D) -> TileDef2D {
     TileDef2D {
-        sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(collision),
         navigation: None,
@@ -141,7 +141,7 @@ fn one_boundary_edit_preserves_unaffected_chunk_ids_and_geometry() {
     let size = UVec2::new(128, 1);
     let tileset = loaded_tileset(vec![
         tile_def(TileCollision2D::Full),
-        TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0))),
+        TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0))),
     ]);
     let entity = spawn_tilemap(&mut world, tileset, size, vec![TileCell2D::new(0); 128]);
     generate_tilemap_2d_colliders_system(&mut world);
@@ -175,7 +175,7 @@ fn edit_on_first_cell_of_next_chunk_regenerates_that_chunk_only() {
     let size = UVec2::new(128, 1);
     let tileset = loaded_tileset(vec![
         tile_def(TileCollision2D::Full),
-        TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0))),
+        TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0))),
     ]);
     let entity = spawn_tilemap(&mut world, tileset, size, vec![TileCell2D::new(0); 128]);
     generate_tilemap_2d_colliders_system(&mut world);

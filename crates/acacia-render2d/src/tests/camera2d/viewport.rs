@@ -15,8 +15,8 @@ fn offset_viewport_projects_camera_to_its_center_and_limits_visible_world() {
         Vec2::new(400.0, 240.0)
     );
     let rect = viewport_rect(&camera, position, &screen, &ppu);
-    assert!(vec2_approx_eq(rect.min, Vec2::new(11.0, 6.2)));
-    assert!(vec2_approx_eq(rect.max, Vec2::new(13.0, 7.8)));
+    assert!(vec2_approx_eq(rect.min(), Vec2::new(11.0, 6.2)));
+    assert!(vec2_approx_eq(rect.max(), Vec2::new(13.0, 7.8)));
     assert!(vec2_approx_eq(
         screen_to_world(&camera, position, Vec2::new(200.0, 80.0), &screen, &ppu),
         Vec2::new(11.0, 7.8)
@@ -65,7 +65,7 @@ fn fitting_keeps_world_extent_constant_across_retina_and_fractional_dpi() {
         camera.zoom = camera.fit_zoom(world_size, &screen, &ppu).unwrap();
         assert!(approx_eq(camera.zoom, expected_zoom));
         let rect = viewport_rect(&camera, Vec2::ZERO, &screen, &ppu);
-        assert!(vec2_approx_eq(rect.max - rect.min, world_size));
+        assert!(vec2_approx_eq(rect.max() - rect.min(), world_size));
     }
 }
 
@@ -76,7 +76,7 @@ fn fitting_contains_wider_content_and_recalculates_after_resize() {
     let world_size = Vec2::new(10.0, 4.0);
     for screen in [ScreenSize::new(1000, 500), ScreenSize::new(500, 1000)] {
         camera.zoom = camera.fit_zoom(world_size, &screen, &ppu).unwrap();
-        let size = viewport_rect(&camera, Vec2::ZERO, &screen, &ppu).max * 2.0;
+        let size = viewport_rect(&camera, Vec2::ZERO, &screen, &ppu).max() * 2.0;
         assert!(size.x >= world_size.x && size.y >= world_size.y);
         assert!(approx_eq(size.x, world_size.x) || approx_eq(size.y, world_size.y));
     }
@@ -117,6 +117,6 @@ fn fitting_tall_content_uses_the_viewport_height() {
 
     assert_eq!(camera.zoom, 1.0);
     let bounds = viewport_rect(&camera, Vec2::ZERO, &screen, &ppu);
-    assert_eq!(bounds.min, Vec2::new(-8.0, -6.0));
-    assert_eq!(bounds.max, Vec2::new(8.0, 6.0));
+    assert_eq!(bounds.min(), Vec2::new(-8.0, -6.0));
+    assert_eq!(bounds.max(), Vec2::new(8.0, 6.0));
 }

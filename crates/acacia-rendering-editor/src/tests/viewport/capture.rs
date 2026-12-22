@@ -92,7 +92,7 @@ pub fn counter_sprite(renderer: &mut ViewportRenderer) -> acacia_render2d::Sprit
         &sprite,
         acacia_render2d::Sprite::from_atlas(
             counter_atlas(renderer),
-            acacia_core::Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
+            acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
             Vec2::splat(0.5),
             100.0,
         ),

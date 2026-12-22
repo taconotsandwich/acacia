@@ -165,7 +165,6 @@
     <Compile Include="ManagedComponentKinds.g.cs" />
     <Compile Include="ManagedSha256.cs" />
     <Compile Include="MarshalHelper.cs" />
-    <Compile Include="Mathematics/Aabb2D.cs" />
     <Compile Include="Mathematics/Aabb3D.cs" />
     <Compile Include="Mathematics/AcaciaMath.cs" />
     <Compile Include="Mathematics/BoundsInt.cs" />

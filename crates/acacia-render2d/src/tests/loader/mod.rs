@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_loader::server::AssetServer;
 
 fn load_stored<T: serde::Serialize>(stored: &T) -> Vec<u8> {
@@ -12,7 +12,7 @@ fn sprite_loader_resolves_handle_and_records_dependency() {
     let atlas_id = AssetId::new();
     let stored = crate::sprite_asset::StoredSprite {
         atlas: atlas_id,
-        rect: Aabb2D::new(Vec2::ZERO, Vec2::new(16.0, 16.0)),
+        rect: Rect::from_min_max(Vec2::ZERO, Vec2::new(16.0, 16.0)),
         trim_rect: None,
         pivot: [0.5, 0.5],
         pixels_per_unit: 100.0,
@@ -43,7 +43,7 @@ fn sprite_loader_resolves_normal_map_dependency() {
     let normal_id = AssetId::new();
     let stored = crate::sprite_asset::StoredSprite {
         atlas: atlas_id,
-        rect: Aabb2D::new(Vec2::ZERO, Vec2::new(16.0, 16.0)),
+        rect: Rect::from_min_max(Vec2::ZERO, Vec2::new(16.0, 16.0)),
         trim_rect: None,
         pivot: [0.5, 0.5],
         pixels_per_unit: 100.0,

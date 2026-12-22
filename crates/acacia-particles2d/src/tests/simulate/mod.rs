@@ -1,11 +1,9 @@
 use super::*;
-use crate::culling::circle_overlaps_rect;
 use crate::{
     CpuParticleSystem2D, GpuParticleSystem2D, ParticleCollisionEvent2D, ParticleDeathEvent2D,
     ParticleSystemFinishedEvent2D,
 };
 use acacia_binary::binary_value::encode as encode_binary_value;
-use acacia_core::Aabb2D;
 use acacia_core::AssetId;
 use acacia_core::AssetRef;
 use acacia_core::AssetState;
@@ -212,18 +210,6 @@ fn no_camera_view_2d_is_full_lod_and_visible() {
         emitter_lod_inputs_2d(None, Vec2::new(1000.0, 0.0), 0.0, u32::MAX),
         (None, true)
     );
-}
-
-#[test]
-fn circle_overlaps_rect_includes_the_zero_radius_point_case() {
-    let rect = Aabb2D::new(Vec2::new(-4.0, -3.0), Vec2::new(4.0, 3.0));
-    // A not-yet-spawned emitter (radius 0) sitting inside the rect is visible;
-    // the strict `Aabb2D::intersects` overlap test would call it off-screen.
-    assert!(circle_overlaps_rect(&rect, Vec2::ZERO, 0.0));
-    assert!(!circle_overlaps_rect(&rect, Vec2::new(10.0, 0.0), 0.0));
-    // Particles reaching into the viewport keep the emitter alive.
-    assert!(circle_overlaps_rect(&rect, Vec2::new(10.0, 0.0), 6.0));
-    assert!(!circle_overlaps_rect(&rect, Vec2::new(10.0, 0.0), 5.9));
 }
 
 #[test]

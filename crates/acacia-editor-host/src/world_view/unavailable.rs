@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use acacia_asset::ImportTarget;
 use acacia_console::CommandResult;
-use acacia_core::{Aabb2D, AssetId, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{AssetId, GizmoPivotMode, GizmoTool, NodePose3D, Rect, TransformSpace};
 use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -421,11 +421,11 @@ impl WorldView for UnavailableWorldView {
         crate::world_view::extensions::WorldViewPointerOutcome::Ignored
     }
 
-    fn nodes_in_rect(&self, _rect: Aabb2D) -> Vec<String> {
+    fn nodes_in_rect(&self, _rect: Rect) -> Vec<String> {
         Vec::new()
     }
 
-    fn set_marquee(&mut self, _rect: Option<Aabb2D>) {}
+    fn set_marquee(&mut self, _rect: Option<Rect>) {}
 }
 
 fn opaque_black(width: u32, height: u32) -> Vec<u8> {

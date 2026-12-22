@@ -6,7 +6,7 @@
 //! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_core::RectInt;
 use std::path::Path;
 
@@ -98,7 +98,7 @@ fn loaded_tileset_handle(tile_size: UVec2, defs: Vec<TileDef2D>) -> Handle<Tiles
 
 fn solid_def() -> TileDef2D {
     TileDef2D {
-        sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision2D::Full),
         navigation: None,
@@ -108,7 +108,7 @@ fn solid_def() -> TileDef2D {
 }
 
 fn open_def() -> TileDef2D {
-    TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))
+    TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))
 }
 
 fn rect(x: i32, y: i32, width: i32, height: i32) -> RectInt {

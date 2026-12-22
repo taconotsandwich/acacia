@@ -1,4 +1,4 @@
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{RenderLayers, WorldTransform2D};
 use acacia_loader::Handle;
@@ -44,7 +44,7 @@ fn world_with_tilemap() -> (World, Entity) {
         Tileset2D {
             atlas,
             tile_size: UVec2::splat(16),
-            tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+            tiles: vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))],
         },
     );
     let tilemap = Tilemap2D::with_tiles(

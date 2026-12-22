@@ -3,7 +3,7 @@
 //! `Camera2D` is a camera of its own; it does not require or mirror a
 //! `Camera3D` component.
 
-use acacia_core::{Aabb2D, Entity};
+use acacia_core::{Entity, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
 use acacia_gpu::{RenderTexture, RenderTextureRegistry};
@@ -317,9 +317,9 @@ pub(crate) fn ortho_half_extents(cam2d: &Camera2D, screen: &ScreenSize, ppu: &Pi
 /// `[p.x - w/(2z), p.x + w/(2z)] x [p.y - h/(2z), p.y + h/(2z)]`
 /// where `p` is the camera world position, `z` is the effective zoom, and
 /// `w/h` are the screen dimensions in world units (i.e., divided by `ppu`).
-pub fn viewport_rect(cam2d: &Camera2D, cam_position: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Aabb2D {
+pub fn viewport_rect(cam2d: &Camera2D, cam_position: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Rect {
     let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
-    Aabb2D::from_center_size(cam_position, Vec2::new(2.0 * half_w, 2.0 * half_h))
+    Rect::from_center_size(cam_position, Vec2::new(2.0 * half_w, 2.0 * half_h))
 }
 
 /// Convert a screen-space point (pixels, origin top-left, +Y down) into a
@@ -371,7 +371,7 @@ pub fn viewport_rect_from_transform(
     transform: &WorldTransform2D,
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
-) -> Aabb2D {
+) -> Rect {
     viewport_rect(cam2d, transform.position(), screen, ppu)
 }
 

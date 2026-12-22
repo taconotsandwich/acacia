@@ -125,25 +125,25 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0]
             .sprite_rect
-            .min,
+            .min(),
         Vec2::new(1.0, 1.0)
     );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0]
             .sprite_rect
-            .max,
+            .max(),
         Vec2::new(9.0, 9.0)
     );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[1]
             .sprite_rect
-            .min,
+            .min(),
         Vec2::new(11.0, 1.0)
     );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[2]
             .sprite_rect
-            .min,
+            .min(),
         Vec2::new(1.0, 11.0)
     );
     assert_eq!(

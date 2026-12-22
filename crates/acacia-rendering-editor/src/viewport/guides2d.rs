@@ -1,4 +1,4 @@
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_ecs::WorldTransform2D;
 use glam::Vec2;
 
@@ -6,12 +6,12 @@ use super::ViewportRenderer;
 use super::drawing::OverlayMarks;
 
 impl ViewportRenderer {
-    pub(super) fn draw_world_rect_2d(&self, marks: &mut OverlayMarks, view_rect: Aabb2D, rect: Aabb2D, color: [u8; 4]) {
+    pub(super) fn draw_world_rect_2d(&self, marks: &mut OverlayMarks, view_rect: Rect, rect: Rect, color: [u8; 4]) {
         let corners = [
-            Vec2::new(rect.min.x, rect.min.y),
-            Vec2::new(rect.max.x, rect.min.y),
-            Vec2::new(rect.max.x, rect.max.y),
-            Vec2::new(rect.min.x, rect.max.y),
+            Vec2::new(rect.min().x, rect.min().y),
+            Vec2::new(rect.max().x, rect.min().y),
+            Vec2::new(rect.max().x, rect.max().y),
+            Vec2::new(rect.min().x, rect.max().y),
         ];
         self.draw_polyline_2d(marks, view_rect, &corners, color);
     }
@@ -19,7 +19,7 @@ impl ViewportRenderer {
     pub(super) fn draw_canvas2d_rect(
         &self,
         marks: &mut OverlayMarks,
-        view_rect: Aabb2D,
+        view_rect: Rect,
         transform: &WorldTransform2D,
         world_size: [f32; 2],
         color: [u8; 4],
@@ -46,13 +46,13 @@ impl ViewportRenderer {
     pub(super) fn draw_polyline_2d(
         &self,
         marks: &mut OverlayMarks,
-        view_rect: Aabb2D,
+        view_rect: Rect,
         points: &[Vec2; 4],
         color: [u8; 4],
     ) {
         let projected = points.map(|point| {
-            let x = ((point.x - view_rect.min.x) / view_rect.width() * self.width.max(1) as f32).round() as i32;
-            let y = ((view_rect.max.y - point.y) / view_rect.height() * self.height.max(1) as f32).round() as i32;
+            let x = ((point.x - view_rect.min().x) / view_rect.width * self.width.max(1) as f32).round() as i32;
+            let y = ((view_rect.max().y - point.y) / view_rect.height * self.height.max(1) as f32).round() as i32;
             (x, y)
         });
         marks.polyline(&projected, color);

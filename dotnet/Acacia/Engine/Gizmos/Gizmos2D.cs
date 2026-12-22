@@ -113,7 +113,7 @@ public static class Gizmos2D
     public static void RectFilled(Vector2 center, Vector2 size, float angleRadians, Color color) =>
         Writer.WriteRect2D(center, size, angleRadians, filled: true, color);
 
-    public static void Aabb(Aabb2D bounds, Color color) => Writer.WriteAabb2D(bounds, color);
+    public static void Aabb(Rect bounds, Color color) => Writer.WriteAabb2D(bounds, color);
 
     public static void Capsule(Vector2 center, float radius, float halfHeight, float angleRadians, Color color) =>
         Writer.WriteCapsule2D(center, radius, halfHeight, angleRadians, color);

@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use acacia_core::{Aabb2D, AssetId, ComponentTypeId, Entity};
+use acacia_core::{AssetId, ComponentTypeId, Entity, Rect};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_loader::Handle;
 use glam::Vec2;
@@ -100,7 +100,7 @@ fn loaded_sprite() -> Handle<Sprite> {
         &sprite,
         Sprite::from_atlas(
             atlas,
-            Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
             Vec2::splat(0.5),
             100.0,
         ),

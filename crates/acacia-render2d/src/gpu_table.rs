@@ -227,10 +227,10 @@ pub(crate) fn build_gpu_sprite_record(
     let aw = atlas.width.max(1) as f32;
     let ah = atlas.height.max(1) as f32;
     let region_uv = pack_region_uv(
-        sprite.rect.min.x / aw,
-        sprite.rect.min.y / ah,
-        sprite.rect.max.x / aw,
-        sprite.rect.max.y / ah,
+        sprite.rect.min().x / aw,
+        sprite.rect.min().y / ah,
+        sprite.rect.max().x / aw,
+        sprite.rect.max().y / ah,
     );
     let pivot_packed = pack_u16x2(quantize_unorm16(pivot.x), quantize_unorm16(pivot.y));
     let color_packed = pack_u8x4(quantize_color([

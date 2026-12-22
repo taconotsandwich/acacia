@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::App;
-use acacia_core::{Aabb2D, Asset};
+use acacia_core::{Asset, Rect};
 use acacia_loader::Handle;
 use acacia_render2d::Sprite;
 use glam::Vec2;
@@ -60,7 +60,7 @@ fn editing_a_point_rebuilds_the_mesh_once() {
     rebuild_terrain_2d_mesh_system(&mut app.world);
     let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
     assert_eq!(cache.revision, revision + 1);
-    assert_eq!(cache.mesh.bounds.max, Vec2::splat(6.0));
+    assert_eq!(cache.mesh.bounds.max(), Vec2::splat(6.0));
     drop(cache);
     rebuild_terrain_2d_mesh_system(&mut app.world);
     assert_eq!(
@@ -91,7 +91,7 @@ fn mesh_waits_for_the_profile_sprites() {
         &sprite,
         Sprite::from_atlas(
             Handle::new(AssetId::new()),
-            Aabb2D::new(Vec2::ZERO, Vec2::splat(100.0)),
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(100.0)),
             Vec2::splat(0.5),
             100.0,
         )
@@ -119,7 +119,7 @@ fn replacing_the_component_rebuilds_changed_points() {
     rebuild_terrain_2d_mesh_system(&mut app.world);
     let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
     assert_eq!(cache.revision, 2);
-    assert_eq!(cache.mesh.bounds.max, Vec2::splat(8.0));
+    assert_eq!(cache.mesh.bounds.max(), Vec2::splat(8.0));
 }
 
 #[test]
@@ -134,7 +134,7 @@ fn reloading_a_profile_rebuilds_the_mesh_once() {
     rebuild_terrain_2d_mesh_system(&mut app.world);
     let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
     assert_eq!(cache.revision, 2);
-    assert_eq!(cache.mesh.bounds.min, Vec2::splat(0.5));
+    assert_eq!(cache.mesh.bounds.min(), Vec2::splat(0.5));
     drop(cache);
     rebuild_terrain_2d_mesh_system(&mut app.world);
     assert_eq!(app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision, 2);
@@ -146,7 +146,7 @@ fn replacing_equivalent_component_restores_cached_local_bounds() {
     let (mut app, entity) = setup(original.clone());
     rebuild_terrain_2d_mesh_system(&mut app.world);
     let bounds = app.world.get_component::<Terrain2D>(entity).unwrap().local_bounds();
-    assert_eq!(bounds.max, Vec2::splat(4.0));
+    assert_eq!(bounds.max(), Vec2::splat(4.0));
     app.world.add_component(entity, original);
     rebuild_terrain_2d_mesh_system(&mut app.world);
     assert_eq!(

@@ -1,6 +1,6 @@
 use std::cell::Cell;
 
-use acacia_core::{Aabb2D, GizmoTool, NodePose2D, NodePose3D, TransformSpace};
+use acacia_core::{GizmoTool, NodePose2D, NodePose3D, Rect, TransformSpace};
 use acacia_gizmos::{
     GizmoAxis, GizmoCameraView, GizmoSnapSpec, TransformGizmoPart, gizmo_basis, gizmo_screen_scale,
     hit_test_transform_gizmo, hit_test_transform_gizmo_2d, project_mouse_onto_axis, project_mouse_onto_plane,
@@ -25,7 +25,7 @@ pub(super) enum GizmoCamera {
     /// The 2D editor camera: the world rect the view shows, Y up, looking
     /// down -Z.
     Flat {
-        rect: Aabb2D,
+        rect: Rect,
         width: u32,
         height: u32,
         scale_factor: f32,
@@ -42,8 +42,8 @@ impl GizmoCamera {
                 height,
                 scale_factor,
             } => GizmoCameraView::orthographic_2d(
-                (rect.min + rect.max) * 0.5,
-                rect.height(),
+                (rect.min() + rect.max()) * 0.5,
+                rect.height,
                 Vec2::new(width.max(1) as f32, height.max(1) as f32),
             )
             .with_scale_factor(scale_factor),
@@ -143,7 +143,7 @@ impl GizmoCamera {
                 height,
                 scale_factor,
                 ..
-            } => super::gizmo2d::EDITOR_GIZMO_2D_LENGTH_PX * scale_factor * rect.height() / height.max(1) as f32,
+            } => super::gizmo2d::EDITOR_GIZMO_2D_LENGTH_PX * scale_factor * rect.height / height.max(1) as f32,
         }
     }
 
@@ -384,10 +384,10 @@ fn angle_in_plane(v: Vec3, axis: Vec3) -> f32 {
 
 /// The world point under viewport pixel `(x, y)` at depth `z` in a 2D view
 /// of `rect`.
-fn flat_point(rect: Aabb2D, width: u32, height: u32, x: f64, y: f64, z: f32) -> Vec3 {
+fn flat_point(rect: Rect, width: u32, height: u32, x: f64, y: f64, z: f32) -> Vec3 {
     Vec3::new(
-        rect.min.x + x as f32 / width.max(1) as f32 * rect.width(),
-        rect.max.y - y as f32 / height.max(1) as f32 * rect.height(),
+        rect.min().x + x as f32 / width.max(1) as f32 * rect.width,
+        rect.max().y - y as f32 / height.max(1) as f32 * rect.height,
         z,
     )
 }

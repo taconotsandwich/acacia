@@ -25,6 +25,6 @@ fn slice_tileset_into_emissions_places_second_row_using_margin_plus_pitch() {
 
     let emissions = slice_tileset_into_emissions(&tileset, &TiledTilesetAssetScope::standalone());
     assert_eq!(emissions.len(), 4);
-    assert_eq!(emissions[2].rect.min.y, 22.0);
-    assert_eq!(emissions[2].rect.max.y, 38.0);
+    assert_eq!(emissions[2].rect.min().y, 22.0);
+    assert_eq!(emissions[2].rect.max().y, 38.0);
 }

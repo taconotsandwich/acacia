@@ -1,6 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_editor_theme::TEXT;
 use acacia_editor_theme::viewport::{
     AXIS_X, AXIS_Y, GRID_2D_MAJOR_ALPHA, GRID_2D_SPACING_PX, GRID_AXIS_ALPHA, GRID_MINOR_ALPHA, rgba_u8, with_alpha,
@@ -19,10 +19,10 @@ $test_visibility fn draw_editor_2d_grid(
     frame: &mut [u8],
     width: u32,
     height: u32,
-    rect: Aabb2D,
+    rect: Rect,
     scale_factor: f32,
 ) {
-    if width == 0 || height == 0 || rect.width() <= f32::EPSILON || rect.height() <= f32::EPSILON {
+    if width == 0 || height == 0 || rect.width <= f32::EPSILON || rect.height <= f32::EPSILON {
         return;
     }
     let expected_len = width as usize * height as usize * 4;
@@ -30,16 +30,16 @@ $test_visibility fn draw_editor_2d_grid(
         return;
     }
 
-    let world_per_pixel = rect.height() / height as f32;
+    let world_per_pixel = rect.height / height as f32;
     let step = nice_grid_step(world_per_pixel * GRID_2D_SPACING_PX * scale_factor);
     if step <= f32::EPSILON {
         return;
     }
 
-    let start_x = (rect.min.x / step).floor() as i32;
-    let end_x = (rect.max.x / step).ceil() as i32;
-    let start_y = (rect.min.y / step).floor() as i32;
-    let end_y = (rect.max.y / step).ceil() as i32;
+    let start_x = (rect.min().x / step).floor() as i32;
+    let end_x = (rect.max().x / step).ceil() as i32;
+    let start_y = (rect.min().y / step).floor() as i32;
+    let end_y = (rect.max().y / step).ceil() as i32;
     if end_x - start_x > EDITOR_2D_GRID_MAX_LINES || end_y - start_y > EDITOR_2D_GRID_MAX_LINES {
         return;
     }
@@ -50,7 +50,7 @@ $test_visibility fn draw_editor_2d_grid(
     let axis_y = rgba_u8(with_alpha(AXIS_Y, GRID_AXIS_ALPHA));
     for line in start_x..=end_x {
         let world_x = line as f32 * step;
-        let x = ((world_x - rect.min.x) / rect.width() * width as f32).round() as i32;
+        let x = ((world_x - rect.min().x) / rect.width * width as f32).round() as i32;
         let color = if line == 0 {
             axis_y
         } else if line.rem_euclid(10) == 0 {
@@ -63,7 +63,7 @@ $test_visibility fn draw_editor_2d_grid(
 
     for line in start_y..=end_y {
         let world_y = line as f32 * step;
-        let y = ((rect.max.y - world_y) / rect.height() * height as f32).round() as i32;
+        let y = ((rect.max().y - world_y) / rect.height * height as f32).round() as i32;
         let color = if line == 0 {
             axis_x
         } else if line.rem_euclid(10) == 0 {

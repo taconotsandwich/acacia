@@ -7,7 +7,7 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
-use acacia_core::{Aabb2D, Color};
+use acacia_core::{Color, Rect};
 use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewExtension, WorldViewGuidePainter};
 use acacia_editor_theme::Rgba8;
 use acacia_editor_theme::viewport::{
@@ -125,7 +125,7 @@ fn every_world_view_contributor_draws_from_the_viewport_palette() {
         &mut grid,
         200,
         200,
-        Aabb2D::new(Vec2::splat(-100.0), Vec2::splat(100.0)),
+        Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
         1.0,
     );
     let grid_pixel = |x: usize, y: usize| {
@@ -211,7 +211,7 @@ fn every_world_view_contributor_draws_from_the_viewport_palette() {
     }
 
     // The box selection marquee: its fill and its ring.
-    renderer.set_marquee(Some(Aabb2D::new(Vec2::new(10.0, 20.0), Vec2::new(50.0, 60.0))));
+    renderer.set_marquee(Some(Rect::from_min_max(Vec2::new(10.0, 20.0), Vec2::new(50.0, 60.0))));
     assert_eq!(
         painted(|marks| renderer.draw_marquee(marks)),
         HashSet::from([

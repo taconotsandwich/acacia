@@ -1,4 +1,4 @@
-use acacia_core::{Aabb2D, Asset, Color};
+use acacia_core::{Asset, Color, Rect};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component, RenderLayers};
 use acacia_gpu::GpuTextureId;
@@ -61,7 +61,12 @@ fn make_sprite(atlas_id: AssetId, tex: Option<GpuTextureId>, alpha: SpriteAlphaE
     );
     loaded(
         AssetId::new(),
-        Sprite::from_atlas(atlas, Aabb2D::new(Vec2::ZERO, Vec2::splat(32.0)), Vec2::splat(0.5), 1.0),
+        Sprite::from_atlas(
+            atlas,
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(32.0)),
+            Vec2::splat(0.5),
+            1.0,
+        ),
     )
 }
 
@@ -327,7 +332,12 @@ fn normal_bindings_generation_change_marks_normal_mapped_slot_dirty() {
             ..Default::default()
         },
     );
-    let mut inner = Sprite::from_atlas(atlas, Aabb2D::new(Vec2::ZERO, Vec2::splat(32.0)), Vec2::splat(0.5), 1.0);
+    let mut inner = Sprite::from_atlas(
+        atlas,
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(32.0)),
+        Vec2::splat(0.5),
+        1.0,
+    );
     // AssetId::NIL zeros uuid bits and index=1 sits in bit 33, isolating the generation XOR from bitwise-AND loss.
     inner.normal_map = Some(Handle::new(AssetId::NIL));
     let sprite = loaded(AssetId::new(), inner);

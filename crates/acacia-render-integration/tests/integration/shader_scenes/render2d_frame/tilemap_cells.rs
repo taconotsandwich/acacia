@@ -11,7 +11,7 @@
 //! decode and encode round trip moves it.
 
 use acacia_app::{App, FrameExecution, Time};
-use acacia_core::{Aabb2D, AssetId, RectInt};
+use acacia_core::{AssetId, Rect, RectInt};
 use acacia_ecs::Entity;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
@@ -310,7 +310,7 @@ impl Scene {
 
 fn block_tile(block: u32) -> TileDef2D {
     let min = Vec2::new((block % 8 * BLOCK) as f32, (block / 8 * BLOCK) as f32);
-    TileDef2D::from_rect(Aabb2D::new(min, min + QUAD))
+    TileDef2D::from_rect(Rect::from_min_max(min, min + QUAD))
 }
 
 /// A 64x64 sRGB atlas of 8x8 solid blocks, block `k` at column `k % 8`, row

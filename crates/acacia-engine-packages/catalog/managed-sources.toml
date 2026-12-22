@@ -182,7 +182,6 @@ files = [
   "ManagedComponentKinds.g.cs",
   "ManagedSha256.cs",
   "MarshalHelper.cs",
-  "Mathematics/Aabb2D.cs",
   "Mathematics/Aabb3D.cs",
   "Mathematics/AcaciaMath.cs",
   "Mathematics/BoundsInt.cs",
@@ -2897,7 +2896,6 @@ excluded_directories = ["bin", "obj"]
 [[projects.groups]]
 requirements = []
 files = [
-  "Aabb2DTests.cs",
   "Aabb3DTests.cs",
   "AcaciaHttpCollection.cs",
   "AggregateRootWriteBatchHarness.cs",
@@ -2984,6 +2982,7 @@ files = [
   "PlayModeEnterOmissionTests.cs",
   "PluginErrorTests.cs",
   "RectIntTests.cs",
+  "RectTests.cs",
   "IReloadPerk.cs",
   "ReloadGaitAfter.cs",
   "ReloadGaitBefore.cs",

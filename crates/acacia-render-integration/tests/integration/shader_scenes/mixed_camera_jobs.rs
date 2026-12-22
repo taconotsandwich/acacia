@@ -1,4 +1,4 @@
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use std::f32::consts::{FRAC_PI_3, PI};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
@@ -171,7 +171,7 @@ fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) -> Entity {
     let atlas = white_atlas(app, gpu);
     let sprite = loaded(Sprite::from_atlas(
         atlas,
-        Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));

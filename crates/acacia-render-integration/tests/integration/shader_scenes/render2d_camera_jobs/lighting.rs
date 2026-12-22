@@ -3,7 +3,7 @@
 //! window.
 
 use acacia_app::App;
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, LightPlugin2D, PointLight2D};
@@ -54,7 +54,7 @@ fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTe
     let atlas = atlas(&mut app, gpu, [GREY, GREY, GREY, 255]);
     let sprite = loaded(Sprite::from_atlas(
         atlas,
-        Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -233,7 +233,7 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
         let atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
         let sprite = loaded(Sprite::from_atlas(
             atlas,
-            Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
             Vec2::splat(0.5),
             1.0,
         ));
@@ -375,7 +375,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             let image = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
             let sprite = loaded(Sprite::from_atlas(
                 image,
-                Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+                Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
                 Vec2::splat(0.5),
                 1.0,
             ));

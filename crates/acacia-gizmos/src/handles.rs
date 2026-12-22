@@ -1,4 +1,4 @@
-use acacia_core::{Aabb2D, Aabb3D, Color};
+use acacia_core::{Aabb3D, Color, Rect};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::gizmos2d::Gizmos2D;
@@ -398,14 +398,14 @@ impl Handles2D {
         id: u64,
         gizmos: &mut Gizmos2D,
         input: &mut HandleInput<'_>,
-        bounds: Aabb2D,
+        bounds: Rect,
         color: Color,
-    ) -> HandleChange<Aabb2D> {
+    ) -> HandleChange<Rect> {
         let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
         gizmos.aabb(bounds, color);
         let c = bounds.center();
-        let mut min = bounds.min;
-        let mut max = bounds.max;
+        let mut min = bounds.min();
+        let mut max = bounds.max();
         let mut changed = false;
         let mut started = false;
         let mut finished = false;
@@ -438,7 +438,7 @@ impl Handles2D {
             }
         }
         HandleChange {
-            value: Aabb2D::new(min, max),
+            value: Rect::from_min_max(min, max),
             changed,
             started,
             finished,

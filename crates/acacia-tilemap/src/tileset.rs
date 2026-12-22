@@ -12,7 +12,7 @@
 //! vector types, while the stored form holds raw `AssetId` and `[f32; 2]`
 //! arrays so the binary representation remains stable and portable.
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use std::collections::HashMap;
 
 use acacia_core::{Asset, AssetId, Resource};
@@ -57,7 +57,7 @@ pub enum TileNavigationShape2D {
 #[derive(Debug, Clone)]
 pub struct TileDef2D {
     /// UV rect within the atlas, in pixel coordinates.
-    pub sprite_rect: Aabb2D,
+    pub sprite_rect: Rect,
     /// Anchor point in pixels from the sprite rect's top-left corner
     /// (image space: +X right, +Y down). The renderer places this pixel on
     /// the cell's centre point, letting a tile's drawn quad be larger than
@@ -81,7 +81,7 @@ impl TileDef2D {
     /// Minimal tile definition: just a UV rect, no collision, no properties,
     /// no animation. Intended for tests and code that builds tilesets
     /// directly.
-    pub fn from_rect(sprite_rect: Aabb2D) -> Self {
+    pub fn from_rect(sprite_rect: Rect) -> Self {
         Self {
             sprite_rect,
             anchor: None,
@@ -181,7 +181,7 @@ pub struct TileAnimationFrame {
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct StoredTileDef2D {
-    pub sprite_rect: Aabb2D,
+    pub sprite_rect: Rect,
     /// Anchor pixel from the sprite rect's top-left (+Y down); see
     /// [`TileDef2D::anchor`]. `None` means centred.
     pub anchor: Option<[f32; 2]>,

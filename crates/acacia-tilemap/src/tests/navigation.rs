@@ -1,4 +1,4 @@
-use acacia_core::{Aabb2D, AssetId, Entity, RectInt};
+use acacia_core::{AssetId, Entity, Rect, RectInt};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_navigation2d::NavMeshSource;
@@ -20,7 +20,7 @@ fn world() -> World {
 }
 
 fn full(area: u8) -> TileDef2D {
-    let mut def = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut def = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
     def.navigation = Some(TileNavigation2D {
         area,
         shape: TileNavigationShape2D::Full,

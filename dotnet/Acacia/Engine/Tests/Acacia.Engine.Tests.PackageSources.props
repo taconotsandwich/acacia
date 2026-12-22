@@ -4,7 +4,6 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Aabb2DTests.cs" />
     <Compile Include="Aabb3DTests.cs" />
     <Compile Include="AcaciaHttpCollection.cs" />
     <Compile Include="AggregateRootWriteBatchHarness.cs" />
@@ -91,6 +90,7 @@
     <Compile Include="PlayModeEnterOmissionTests.cs" />
     <Compile Include="PluginErrorTests.cs" />
     <Compile Include="RectIntTests.cs" />
+    <Compile Include="RectTests.cs" />
     <Compile Include="IReloadPerk.cs" />
     <Compile Include="ReloadGaitAfter.cs" />
     <Compile Include="ReloadGaitBefore.cs" />

@@ -1,4 +1,4 @@
-use acacia_core::{Aabb2D, Aabb3D, Color, GizmoTool, NodePose2D, NodePose3D, TransformSpace};
+use acacia_core::{Aabb3D, Color, GizmoTool, NodePose2D, NodePose3D, Rect, TransformSpace};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::{
@@ -590,7 +590,7 @@ fn handles_2d_bounds_handle_clamps_min_x_below_max_x() {
     let cam = GizmoCameraView::orthographic_2d(Vec2::new(2.0, 0.0), 10.0, Vec2::new(800.0, 600.0));
     let mut g = Gizmos2D::new();
     let mut state = HandleState::default();
-    let bounds = Aabb2D::new(Vec2::new(1.0, -1.0), Vec2::new(3.0, 1.0));
+    let bounds = Rect::from_min_max(Vec2::new(1.0, -1.0), Vec2::new(3.0, 1.0));
     let edge_px = cam.world_to_screen(Vec3::new(1.0, 0.0, 0.0)).expect("edge visible");
 
     state.begin_frame(edge_px, true);
@@ -611,7 +611,7 @@ fn handles_2d_bounds_handle_clamps_min_x_below_max_x() {
     let res2 = Handles2D::bounds_handle(20, &mut g, &mut input, bounds, Color::WHITE);
     assert!(res2.changed);
     assert!(!res2.value.is_empty());
-    assert!((res2.value.min.x - 2.99).abs() < 1e-4);
+    assert!((res2.value.x - 2.99).abs() < 1e-4);
     state.end_frame();
 }
 

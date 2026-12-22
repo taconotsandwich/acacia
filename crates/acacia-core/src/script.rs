@@ -1,6 +1,5 @@
 //! Script-facing API re-exports.
 
-pub use crate::Aabb2D;
 pub use crate::Aabb3D;
 pub use crate::Asset;
 pub use crate::AssetId;

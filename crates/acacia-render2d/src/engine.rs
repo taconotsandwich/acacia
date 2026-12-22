@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use acacia_core::{Aabb2D, AssetId, FilterMode, TextureColorSpace, TextureWrapMode};
+use acacia_core::{AssetId, FilterMode, Rect, TextureColorSpace, TextureWrapMode};
 #[cfg(feature = "render")]
 use acacia_core::{Color, Entity};
 #[cfg(feature = "render")]
@@ -25,8 +25,8 @@ use crate::sprite_asset::{AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, SpriteM
 #[derive(Debug, Clone)]
 pub struct SpriteData {
     pub atlas: Handle<TextureAtlas>,
-    pub rect: Aabb2D,
-    pub trim_rect: Option<Aabb2D>,
+    pub rect: Rect,
+    pub trim_rect: Option<Rect>,
     pub pivot: Vec2,
     pub pixels_per_unit: f32,
     pub border: Option<Vec4>,

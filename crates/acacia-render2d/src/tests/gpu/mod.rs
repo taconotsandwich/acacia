@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
-use acacia_core::{Aabb2D, Asset, AssetId, ShaderBackend};
+use acacia_core::{Asset, AssetId, Rect, ShaderBackend};
 use acacia_ecs::RenderLayers;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
@@ -97,7 +97,12 @@ fn make_sprite(atlas_id: AssetId, tex: GpuTextureId) -> Handle<Sprite> {
     );
     loaded(
         AssetId::new(),
-        Sprite::from_atlas(atlas, Aabb2D::new(Vec2::ZERO, Vec2::splat(4.0)), Vec2::splat(0.5), 1.0),
+        Sprite::from_atlas(
+            atlas,
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)),
+            Vec2::splat(0.5),
+            1.0,
+        ),
     )
 }
 

@@ -82,7 +82,7 @@ fn atlas_with_alpha(
 fn sprite_of(atlas: Handle<TextureAtlas>, side: f32) -> Handle<Sprite> {
     loaded(Sprite::from_atlas(
         atlas,
-        Aabb2D::new(Vec2::ZERO, Vec2::splat(side)),
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(side)),
         Vec2::splat(0.5),
         1.0,
     ))
@@ -244,7 +244,10 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
         tile_atlas,
         UVec2::splat(SIZE),
-        vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
+        vec![TileDef2D::from_rect(Rect::from_min_max(
+            Vec2::ZERO,
+            Vec2::splat(SIZE as f32),
+        ))],
     ));
     let mut tilemap = Tilemap2D::empty(
         tileset,

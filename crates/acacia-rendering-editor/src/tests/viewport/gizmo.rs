@@ -32,13 +32,13 @@ fn selection_keeps_every_node_and_binds_the_gizmo_to_the_last() {
 
 #[test]
 fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
-    use acacia_core::{Aabb2D, GizmoTool, TransformSpace};
+    use acacia_core::{GizmoTool, Rect, TransformSpace};
     use acacia_editor_host::world_view::WorldView;
     use acacia_gizmos::{GizmoAxis, GizmoSnapSpec, TransformGizmoPart};
     use glam::Vec2;
 
     let flat = crate::viewport::gizmo_drag::GizmoCamera::Flat {
-        rect: Aabb2D::new(Vec2::splat(-20.0), Vec2::splat(20.0)),
+        rect: Rect::from_min_max(Vec2::splat(-20.0), Vec2::splat(20.0)),
         width: 100,
         height: 100,
         scale_factor: 1.0,

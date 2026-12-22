@@ -1,4 +1,4 @@
-use acacia_core::{Aabb2D, AssetId, Color};
+use acacia_core::{AssetId, Color, Rect};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::Vec2;
@@ -45,7 +45,7 @@ pub struct Terrain2D {
     #[node_component(skip)]
     revision: u64,
     #[node_component(skip)]
-    pub(super) bounds: Aabb2D,
+    pub(super) bounds: Rect,
 }
 
 impl Default for Terrain2D {
@@ -66,7 +66,7 @@ impl Default for Terrain2D {
             collider_offset: 0.0,
             points: Vec::new(),
             revision: 0,
-            bounds: Aabb2D::ZERO,
+            bounds: Rect::ZERO,
         }
     }
 }
@@ -344,7 +344,7 @@ impl Terrain2D {
         outline::compute(&self.points, self.is_open_ended, self.spline_detail, results);
     }
 
-    pub fn local_bounds(&self) -> Aabb2D {
+    pub fn local_bounds(&self) -> Rect {
         self.bounds
     }
 

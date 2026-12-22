@@ -1,6 +1,6 @@
 use super::*;
-use acacia_core::Aabb2D;
 use acacia_core::AssetId;
+use acacia_core::Rect;
 use std::collections::HashMap;
 
 use crate::tileset::StoredTileDef2D;
@@ -17,7 +17,7 @@ fn loader_resolves_atlas_handle_and_records_dependency() {
         atlas: atlas_id,
         tile_size: [16, 16],
         tiles: vec![StoredTileDef2D {
-            sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+            sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             anchor: None,
             collision: None,
             navigation: None,
@@ -43,7 +43,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
         tile_size: [8, 8],
         tiles: vec![
             StoredTileDef2D {
-                sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(8.0)),
+                sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
                 anchor: None,
                 collision: Some(StoredTileCollision2D::Full),
                 navigation: None,
@@ -51,7 +51,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                 animation: Vec::new(),
             },
             StoredTileDef2D {
-                sprite_rect: Aabb2D::new(Vec2::new(8.0, 0.0), Vec2::new(16.0, 8.0)),
+                sprite_rect: Rect::from_min_max(Vec2::new(8.0, 0.0), Vec2::new(16.0, 8.0)),
                 anchor: None,
                 collision: Some(StoredTileCollision2D::Shape {
                     points: vec![[0.0, 0.0], [8.0, 0.0], [4.0, 8.0]],
@@ -82,7 +82,7 @@ fn loader_carries_per_tile_properties_into_runtime() {
         atlas: AssetId::new(),
         tile_size: [16, 16],
         tiles: vec![StoredTileDef2D {
-            sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+            sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             anchor: None,
             collision: None,
             navigation: None,
@@ -117,7 +117,7 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
     ]
     .into_iter()
     .map(|navigation| StoredTileDef2D {
-        sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: None,
         navigation,
@@ -188,7 +188,7 @@ fn loader_rejects_non_positive_or_non_finite_animation_frame_durations() {
             atlas: AssetId::new(),
             tile_size: [16, 16],
             tiles: vec![StoredTileDef2D {
-                sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+                sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
                 anchor: None,
                 collision: None,
                 navigation: None,

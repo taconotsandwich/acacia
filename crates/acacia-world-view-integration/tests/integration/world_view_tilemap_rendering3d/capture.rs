@@ -26,7 +26,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
         acacia_tilemap::engine::tilemap2d::new_tileset_2d(
             atlas,
             glam::UVec2::splat(16),
-            vec![TileDef2D::from_rect(acacia_core::Aabb2D::new(
+            vec![TileDef2D::from_rect(acacia_core::Rect::from_min_max(
                 Vec2::ZERO,
                 Vec2::splat(16.0),
             ))],

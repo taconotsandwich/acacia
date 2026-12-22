@@ -4,7 +4,7 @@
 
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -264,7 +264,7 @@ fn fixture_assets() -> Vec<ImportedAsset> {
     // the camera's default 100 pixels per unit.
     let sprite = StoredSprite {
         atlas: id(ATLAS_ID),
-        rect: Aabb2D::new(glam::Vec2::ZERO, glam::Vec2::splat(2.0)),
+        rect: Rect::from_min_max(glam::Vec2::ZERO, glam::Vec2::splat(2.0)),
         trim_rect: None,
         pivot: [0.5, 0.5],
         pixels_per_unit: 10.0,

@@ -165,7 +165,7 @@ fn sprite_instance_normalizes_an_offset_region_by_each_atlas_dimension() {
     };
     let sprite = Sprite::from_atlas(
         Handle::new(AssetId::NIL),
-        Aabb2D::new(Vec2::new(16.0, 32.0), Vec2::new(48.0, 96.0)),
+        Rect::from_min_max(Vec2::new(16.0, 32.0), Vec2::new(48.0, 96.0)),
         Vec2::splat(0.5),
         100.0,
     );
@@ -186,6 +186,6 @@ fn sprite_instance_normalizes_an_offset_region_by_each_atlas_dimension() {
 fn quad_bounds_enclose_transformed_corners_around_an_offset_pivot() {
     let bounds = quad_bounds(([2.0, -4.0, 10.0], [3.0, 6.0, -5.0]), Vec2::new(0.25, 0.5));
 
-    assert_eq!(bounds.min, Vec2::new(7.5, -8.75));
-    assert_eq!(bounds.max, Vec2::new(13.5, 0.25));
+    assert_eq!(bounds.min(), Vec2::new(7.5, -8.75));
+    assert_eq!(bounds.max(), Vec2::new(13.5, 0.25));
 }

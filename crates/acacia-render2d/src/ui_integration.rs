@@ -48,14 +48,14 @@ fn sprite_ui_image_uv(sprite: &Sprite, atlas: &TextureAtlas) -> ResolvedUIImage 
     let atlas_width = atlas.width.max(1) as f32;
     let atlas_height = atlas.height.max(1) as f32;
     ResolvedUIImage {
-        uv_min: [sprite.rect.min.x / atlas_width, sprite.rect.min.y / atlas_height],
-        uv_max: [sprite.rect.max.x / atlas_width, sprite.rect.max.y / atlas_height],
+        uv_min: [sprite.rect.min().x / atlas_width, sprite.rect.min().y / atlas_height],
+        uv_max: [sprite.rect.max().x / atlas_width, sprite.rect.max().y / atlas_height],
         // Natural (unpacked) source size in pixels, from the sprite's atlas rect.
         // Nine-slice batches use this to turn pixel `border-image-slice` insets
         // into source UV fractions.
         size_px: [
-            (sprite.rect.max.x - sprite.rect.min.x).max(0.0),
-            (sprite.rect.max.y - sprite.rect.min.y).max(0.0),
+            (sprite.rect.max().x - sprite.rect.min().x).max(0.0),
+            (sprite.rect.max().y - sprite.rect.min().y).max(0.0),
         ],
     }
 }

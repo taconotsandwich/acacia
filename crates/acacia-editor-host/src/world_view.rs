@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{Aabb2D, AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, Rect, TransformSpace};
 use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -209,10 +209,10 @@ pub trait WorldView {
     /// The loaded nodes the rectangle `rect`, in buffer pixels, meets: by
     /// their projected framing bounds or their icons. Inactive nodes are
     /// left out.
-    fn nodes_in_rect(&self, rect: Aabb2D) -> Vec<String>;
+    fn nodes_in_rect(&self, rect: Rect) -> Vec<String>;
     /// Draw the box selection marquee over `rect`, in buffer pixels, or
     /// none.
-    fn set_marquee(&mut self, rect: Option<Aabb2D>);
+    fn set_marquee(&mut self, rect: Option<Rect>);
 }
 
 /// One of the six directions along the world axes a view can look down.

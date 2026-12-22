@@ -311,7 +311,7 @@ internal sealed partial class GizmoCommandWriter
         _hasPrimitives = true;
     }
 
-    internal void WriteAabb2D(Aabb2D bounds, Color color)
+    internal void WriteAabb2D(Rect bounds, Color color)
     {
         RequireFinite(bounds.Min, nameof(bounds));
         RequireFinite(bounds.Max, nameof(bounds));

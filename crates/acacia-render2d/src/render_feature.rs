@@ -16,7 +16,7 @@ pub(crate) mod world_lighting;
 
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::{Aabb2D, Aabb3D, AssetId, Entity, Frustum};
+use acacia_core::{Aabb3D, AssetId, Entity, Frustum, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, RenderLayers};
@@ -131,8 +131,8 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
         );
         let bounds = quad_bounds(affine, effective_pivot(renderer, &sprite));
         let aabb = Aabb3D::new(
-            Vec3::new(bounds.min.x, bounds.min.y, 0.0),
-            Vec3::new(bounds.max.x, bounds.max.y, 0.0),
+            Vec3::new(bounds.min().x, bounds.min().y, 0.0),
+            Vec3::new(bounds.max().x, bounds.max().y, 0.0),
         );
         if frustum.intersects_aabb(&aabb) {
             visible.push(entity);
@@ -223,7 +223,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                 transform.scale(),
                 sprite_size_world(&sprite),
             );
-            if !quad_bounds(affine, effective_pivot(renderer, &sprite)).intersects_open(&viewport) {
+            if !quad_bounds(affine, effective_pivot(renderer, &sprite)).intersects_open(viewport) {
                 return;
             }
         }
@@ -313,10 +313,10 @@ fn build_instance(
     let (affine_row0, affine_row1) = compose_affine(position, rotation, scale, sprite_size_world(sprite));
     let aw = atlas.width.max(1) as f32;
     let ah = atlas.height.max(1) as f32;
-    let u0 = sprite.rect.min.x / aw;
-    let v0 = sprite.rect.min.y / ah;
-    let u1 = sprite.rect.max.x / aw;
-    let v1 = sprite.rect.max.y / ah;
+    let u0 = sprite.rect.min().x / aw;
+    let v0 = sprite.rect.min().y / ah;
+    let u1 = sprite.rect.max().x / aw;
+    let v1 = sprite.rect.max().y / ah;
 
     SpriteInstance {
         affine2_row0: affine_row0,
@@ -345,12 +345,12 @@ pub(crate) fn effective_pivot(renderer: &SpriteRenderer, sprite: &Sprite) -> Vec
 /// unit.
 pub(crate) fn sprite_size_world(sprite: &Sprite) -> Vec2 {
     let ppu = sprite.pixels_per_unit.max(f32::EPSILON);
-    Vec2::new(sprite.rect.width() / ppu, sprite.rect.height() / ppu)
+    Vec2::new(sprite.rect.width / ppu, sprite.rect.height / ppu)
 }
 
 /// The world-space box around the quad the shader draws: each corner of
 /// `[0, 1]²` placed at `affine * (corner - pivot)`.
-pub(crate) fn quad_bounds((row0, row1): ([f32; 3], [f32; 3]), pivot: Vec2) -> Aabb2D {
+pub(crate) fn quad_bounds((row0, row1): ([f32; 3], [f32; 3]), pivot: Vec2) -> Rect {
     let corners = [Vec2::ZERO, Vec2::X, Vec2::Y, Vec2::ONE].map(|corner| {
         let local = corner - pivot;
         Vec2::new(
@@ -358,7 +358,7 @@ pub(crate) fn quad_bounds((row0, row1): ([f32; 3], [f32; 3]), pivot: Vec2) -> Aa
             row1[0] * local.x + row1[1] * local.y + row1[2],
         )
     });
-    Aabb2D::new(
+    Rect::from_min_max(
         corners.into_iter().fold(Vec2::INFINITY, Vec2::min),
         corners.into_iter().fold(Vec2::NEG_INFINITY, Vec2::max),
     )
