@@ -817,6 +817,7 @@ dependencies = [
  "rtrb",
  "serde",
  "tempfile",
+ "thiserror 2.0.21",
  "uuid",
  "wasm-bindgen",
  "wasm-bindgen-futures",

@@ -2,20 +2,11 @@ use std::fmt;
 use std::time::{Duration, Instant};
 
 /// Failure when Android input capture recovery exhausts its retry budget.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputRecoveryError {
+    #[error("Android input recovery exhausted: {last_error}")]
     Exhausted { last_error: String },
 }
-
-impl fmt::Display for InputRecoveryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Exhausted { last_error } => write!(f, "Android input recovery exhausted: {last_error}"),
-        }
-    }
-}
-
-impl std::error::Error for InputRecoveryError {}
 
 /// A capture must deliver PCM for a second before it earns another retry
 /// budget. Slow failures and briefly successful reopens cannot retry forever.

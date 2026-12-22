@@ -1,34 +1,20 @@
-use std::fmt;
 use std::panic::{RefUnwindSafe, UnwindSafe};
 use std::sync::mpsc::sync_channel;
 use std::thread::JoinHandle;
 
 /// Failure when spawning a [`ThreadOwner`] or initializing its thread-bound state.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ThreadOwnerError {
-    SpawnThread { name: String, source: std::io::Error },
+    #[error("{source}")]
+    SpawnThread {
+        name: String,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("{name} owner stopped during initialization")]
     StoppedDuringInit { name: String },
-    Initialize(Box<dyn std::error::Error + Send + Sync>),
-}
-
-impl fmt::Display for ThreadOwnerError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::SpawnThread { source, .. } => write!(f, "{source}"),
-            Self::StoppedDuringInit { name } => write!(f, "{name} owner stopped during initialization"),
-            Self::Initialize(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for ThreadOwnerError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::SpawnThread { source, .. } => Some(source),
-            Self::StoppedDuringInit { .. } => None,
-            Self::Initialize(error) => Some(error.as_ref()),
-        }
-    }
+    #[error("{0}")]
+    Initialize(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 /// Owns a value that must stay on the thread that made it, such as a

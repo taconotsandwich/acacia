@@ -1,5 +1,4 @@
 use acacia_audio_mixer::backend::AudioBackendInternal;
-use std::fmt;
 use std::str::FromStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,46 +12,28 @@ use super::{AudioDeviceInfo, AudioDeviceKind, DeviceCache};
 use acacia_audio_core::AudioError;
 
 /// Failure when locating a native CPAL audio device.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum DeviceLookupError {
+    #[error("{} device {device:?}: {source}", device_label(*.kind))]
     InvalidDeviceId {
         kind: AudioDeviceKind,
         device: String,
+        #[source]
         source: cpal::Error,
     },
+    #[error("no default audio {} device found", device_label(*.0))]
     NoDefaultDevice(AudioDeviceKind),
-    NotFound {
-        kind: AudioDeviceKind,
-        device: String,
-    },
+    #[error("{} device {device:?} is not present", device_label(*.kind))]
+    NotFound { kind: AudioDeviceKind, device: String },
 }
 
-impl fmt::Display for DeviceLookupError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let label = |kind| match kind {
-            AudioDeviceKind::Input => "input",
-            AudioDeviceKind::Output => "output",
-        };
-        match self {
-            Self::InvalidDeviceId { kind, device, source } => {
-                write!(f, "{} device {device:?}: {source}", label(*kind))
-            }
-            Self::NoDefaultDevice(kind) => write!(f, "no default audio {} device found", label(*kind)),
-            Self::NotFound { kind, device } => {
-                write!(f, "{} device {device:?} is not present", label(*kind))
-            }
-        }
+fn device_label(kind: AudioDeviceKind) -> &'static str {
+    match kind {
+        AudioDeviceKind::Input => "input",
+        AudioDeviceKind::Output => "output",
     }
 }
 
-impl std::error::Error for DeviceLookupError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidDeviceId { source, .. } => Some(source),
-            Self::NoDefaultDevice(_) | Self::NotFound { .. } => None,
-        }
-    }
-}
 /// The default configuration of one direction of a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Direction {
