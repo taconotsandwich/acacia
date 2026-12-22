@@ -4,90 +4,37 @@ use acacia_editor_host::world_view::extensions::WorldViewAssetStatus;
 use uuid::Uuid;
 
 /// Per-node or UI restore failure encountered while applying a live PlayMode snapshot.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum RuntimeSnapshotError {
-    NodeNotLoaded {
-        id: Uuid,
-        name: String,
-    },
-    NodeOutsideWorld {
-        id: Uuid,
-        name: String,
-    },
-    MissingTransform3D {
-        id: Uuid,
-        name: String,
-    },
-    MissingTransform2D {
-        id: Uuid,
-        name: String,
-    },
-    NonNormalizableRotation3D {
-        id: Uuid,
-        name: String,
-    },
-    NonFiniteRotation2D {
-        id: Uuid,
-        name: String,
-    },
+    #[error("runtime node {id} ({name}) is not loaded in the render world")]
+    NodeNotLoaded { id: Uuid, name: String },
+    #[error("runtime node {id} ({name}) resolved outside the loaded render world")]
+    NodeOutsideWorld { id: Uuid, name: String },
+    #[error("runtime node {id} ({name}) has a 3D transform, but the render entity has no Transform3D")]
+    MissingTransform3D { id: Uuid, name: String },
+    #[error("runtime node {id} ({name}) has a 2D transform, but the render entity has no Transform2D")]
+    MissingTransform2D { id: Uuid, name: String },
+    #[error("runtime node {id} ({name}) has a non-normalizable 3D rotation")]
+    NonNormalizableRotation3D { id: Uuid, name: String },
+    #[error("runtime node {id} ({name}) transform rotation must be finite")]
+    NonFiniteRotation2D { id: Uuid, name: String },
+    #[error("runtime node {id} ({name}) transform {field}[{index}] must be finite")]
     NonFiniteTransformField {
         id: Uuid,
         name: String,
         field: &'static str,
         index: usize,
     },
-    UIRestore(Box<acacia_editor_host::world_view::WorldViewError>),
-}
-
-impl fmt::Display for RuntimeSnapshotError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NodeNotLoaded { id, name } => {
-                write!(f, "runtime node {id} ({name}) is not loaded in the render world")
-            }
-            Self::NodeOutsideWorld { id, name } => {
-                write!(f, "runtime node {id} ({name}) resolved outside the loaded render world")
-            }
-            Self::MissingTransform3D { id, name } => write!(
-                f,
-                "runtime node {id} ({name}) has a 3D transform, but the render entity has no Transform3D"
-            ),
-            Self::MissingTransform2D { id, name } => write!(
-                f,
-                "runtime node {id} ({name}) has a 2D transform, but the render entity has no Transform2D"
-            ),
-            Self::NonNormalizableRotation3D { id, name } => {
-                write!(f, "runtime node {id} ({name}) has a non-normalizable 3D rotation")
-            }
-            Self::NonFiniteRotation2D { id, name } => {
-                write!(f, "runtime node {id} ({name}) transform rotation must be finite")
-            }
-            Self::NonFiniteTransformField { id, name, field, index } => {
-                write!(
-                    f,
-                    "runtime node {id} ({name}) transform {field}[{index}] must be finite"
-                )
-            }
-            Self::UIRestore(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for RuntimeSnapshotError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::UIRestore(source) => Some(source.as_ref()),
-            _ => None,
-        }
-    }
+    #[error("{0}")]
+    UIRestore(#[source] Box<acacia_editor_host::world_view::WorldViewError>),
 }
 
 /// Failure operating the editor World View renderer.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ViewportError {
-    ApplyAuthoredPipeline(Box<acacia_render::config::RenderConfigError>),
+    ApplyAuthoredPipeline(#[source] Box<acacia_render::config::RenderConfigError>),
     MissingFrameTarget,
-    RenderFailed(acacia_render::frame_target::FrameTargetError),
+    RenderFailed(#[source] acacia_render::frame_target::FrameTargetError),
     FrameUnavailable,
     DeviceLost,
     DeviceLostDuringCapture,
@@ -100,14 +47,14 @@ pub enum ViewportError {
     UnresolvedCaptureAssets(Box<WorldViewAssetStatus>),
     NoPresentedFrame,
     NoGpuDevice,
-    PresentedFrameReadback(Box<acacia_gpu::GpuError>),
-    OpenImportStore(Box<acacia_asset::AssetRegistryError>),
-    SyncProjectImports(Box<acacia_asset::AssetRegistryError>),
-    ReadImportOutput(Box<acacia_asset::AssetRegistryError>),
+    PresentedFrameReadback(#[source] Box<acacia_gpu::GpuError>),
+    OpenImportStore(#[source] Box<acacia_asset::AssetRegistryError>),
+    SyncProjectImports(#[source] Box<acacia_asset::AssetRegistryError>),
+    ReadImportOutput(#[source] Box<acacia_asset::AssetRegistryError>),
     MissingComponentRegistry,
     MissingProjectRoot,
-    Canonicalize(Box<acacia_editor_host::world_view::WorldViewError>),
-    WorldLoad(Box<acacia_node::NodeError>),
+    Canonicalize(#[source] Box<acacia_editor_host::world_view::WorldViewError>),
+    WorldLoad(#[source] Box<acacia_node::NodeError>),
     CyclicHierarchy,
     InvalidNodeName {
         id: Uuid,
@@ -119,6 +66,7 @@ pub enum ViewportError {
     MissingRootNode,
     ComponentPayload {
         component: String,
+        #[source]
         source: Box<acacia_node::file::ComponentPayloadError>,
     },
     UnknownComponent {
@@ -129,9 +77,10 @@ pub enum ViewportError {
     },
     ComponentFields {
         component: String,
+        #[source]
         source: Box<acacia_node::file::ComponentPayloadError>,
     },
-    PrepareWorld(Box<acacia_asset::AssetRegistryError>),
+    PrepareWorld(#[source] Box<acacia_asset::AssetRegistryError>),
     RuntimeSnapshot(Vec<RuntimeSnapshotError>),
 }
 
@@ -208,24 +157,6 @@ impl fmt::Display for ViewportError {
                 }
                 Ok(())
             }
-        }
-    }
-}
-
-impl std::error::Error for ViewportError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ApplyAuthoredPipeline(source) => Some(source.as_ref()),
-            Self::RenderFailed(source) => Some(source),
-            Self::PresentedFrameReadback(source) => Some(source.as_ref()),
-            Self::OpenImportStore(source)
-            | Self::SyncProjectImports(source)
-            | Self::ReadImportOutput(source)
-            | Self::PrepareWorld(source) => Some(source.as_ref()),
-            Self::Canonicalize(source) => Some(source.as_ref()),
-            Self::WorldLoad(source) => Some(source.as_ref()),
-            Self::ComponentPayload { source, .. } | Self::ComponentFields { source, .. } => Some(source.as_ref()),
-            _ => None,
         }
     }
 }
