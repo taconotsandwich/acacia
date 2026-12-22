@@ -197,34 +197,16 @@ fn initial_style() -> &'static ComputedStyle {
 }
 
 /// Error returned when encoding or decoding a UI inspection query or canvas payload.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum UIInspectionCodecError {
-    EncodeQuery(acacia_binary::BinaryError),
-    DecodeQuery(acacia_binary::BinaryError),
-    EncodeCanvas(acacia_binary::BinaryError),
-    DecodeCanvas(acacia_binary::BinaryError),
-}
-
-impl std::fmt::Display for UIInspectionCodecError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::EncodeQuery(error) => write!(f, "encode UI inspection query: {error}"),
-            Self::DecodeQuery(error) => write!(f, "decode UI inspection query: {error}"),
-            Self::EncodeCanvas(error) => write!(f, "encode UI inspection canvas: {error}"),
-            Self::DecodeCanvas(error) => write!(f, "decode UI inspection canvas: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for UIInspectionCodecError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EncodeQuery(error)
-            | Self::DecodeQuery(error)
-            | Self::EncodeCanvas(error)
-            | Self::DecodeCanvas(error) => Some(error),
-        }
-    }
+    #[error("encode UI inspection query: {0}")]
+    EncodeQuery(#[source] acacia_binary::BinaryError),
+    #[error("decode UI inspection query: {0}")]
+    DecodeQuery(#[source] acacia_binary::BinaryError),
+    #[error("encode UI inspection canvas: {0}")]
+    EncodeCanvas(#[source] acacia_binary::BinaryError),
+    #[error("decode UI inspection canvas: {0}")]
+    DecodeCanvas(#[source] acacia_binary::BinaryError),
 }
 
 /// Encodes a [`UIInspectionQuery`] into the canonical typed payload wire format.

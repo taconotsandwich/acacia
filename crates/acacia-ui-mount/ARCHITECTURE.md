@@ -128,7 +128,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-text`, `acacia-ui-controls`, `acacia-ui-paint`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`, `acacia-gpu`, `acacia-render`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`, `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`, `time`, `tracing`, `uuid`, `unicode-bidi`.
+- `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-text`, `acacia-ui-controls`, `acacia-ui-paint`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`, `acacia-gpu`, `acacia-render`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`, `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`, `thiserror`, `time`, `tracing`, `uuid`, `unicode-bidi`.
 - `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps out `acacia-editor`, `acacia-editor-host` and `acacia-editor-app`.
 - Dependents: `acacia-ui`, `acacia-ui-draw`, `acacia-ui-input`, `acacia-ui-ffi`, `acacia-ui-editor`, `acacia-editor-host`, `acacia-script-host`, `acacia-runtime`, `acacia-tween`, `acacia-vfx`, `acacia-video`.
 
