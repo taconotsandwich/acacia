@@ -1,7 +1,7 @@
 use super::*;
 use crate::column::{ByteColumn, ByteSource, ComponentSource, OwnedSource, TypedColumn};
 use crate::component::Component;
-use crate::query::ActivityPolicyKind;
+use crate::query::ActivityPolicy;
 
 /// Error returned by dynamic component insertion and removal on [`World`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -417,11 +417,7 @@ impl World {
     /// while its rows are visited. A dynamically registered component id
     /// panics inside `typed_slice` rather than silently reinterpreting its
     /// bytes.
-    pub fn for_each_component<T: Component>(
-        &self,
-        policy: impl Into<ActivityPolicyKind>,
-        mut f: impl FnMut(Entity, &T),
-    ) {
+    pub fn for_each_component<T: Component>(&self, policy: impl Into<ActivityPolicy>, mut f: impl FnMut(Entity, &T)) {
         let policy = policy.into();
         for &id in self.archetypes.active_ids() {
             let table = self.archetypes.get(id);
@@ -438,7 +434,7 @@ impl World {
     /// under `Active`) mutably and mark each visited row changed.
     pub fn for_each_component_mut<T: Component>(
         &mut self,
-        policy: impl Into<ActivityPolicyKind>,
+        policy: impl Into<ActivityPolicy>,
         mut f: impl FnMut(Entity, &mut T),
     ) {
         let policy = policy.into();
@@ -470,7 +466,7 @@ impl World {
     pub fn for_each_component_bytes(
         &self,
         type_id: ComponentTypeId,
-        policy: impl Into<ActivityPolicyKind>,
+        policy: impl Into<ActivityPolicy>,
         mut f: impl FnMut(Entity, &[u8]),
     ) {
         let policy = policy.into();
@@ -496,7 +492,7 @@ impl World {
     pub fn for_each_component_bytes_mut(
         &mut self,
         type_id: ComponentTypeId,
-        policy: impl Into<ActivityPolicyKind>,
+        policy: impl Into<ActivityPolicy>,
         mut f: impl FnMut(Entity, &mut [u8]),
     ) {
         let policy = policy.into();

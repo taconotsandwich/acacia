@@ -81,9 +81,8 @@ pub use event::{Event, EventQueue, Events};
 pub use hierarchy::{Children, Parent};
 pub use multi_instance::MultiInstanceMap;
 pub use query::{
-    Access, Active, Activity, ActivityPolicy, ActivityPolicyKind, Added, Changed, Deactivated, IncludeInactive,
-    LogicalAccessKey, Mut, MutRef, QueryIter, QueryIterMut, QueryOne, QueryState, ReadOnlyWorldQuery, With, Without,
-    WorldQuery,
+    Access, Active, Activity, ActivityPolicy, Added, Changed, Deactivated, IncludeInactive, LogicalAccessKey, Mut,
+    MutRef, QueryIter, QueryIterMut, QueryOne, QueryPolicy, QueryState, ReadOnlyWorldQuery, With, Without, WorldQuery,
 };
 pub use resource::{Resource, Resources};
 pub use schedule::{

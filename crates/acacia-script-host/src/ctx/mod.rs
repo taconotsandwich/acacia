@@ -22,7 +22,7 @@
 //!   delivered through a callback of its own, so the lifecycle stays the eight
 //!   the C# model has.
 //! - **Hierarchy** ([`hierarchy`]): [`parent`](ScriptCtx::parent),
-//!   [`children`](ScriptCtx::children), [`find_node`](ScriptCtx::find_node),
+//!   [`children`](ScriptCtx::children), [`find_by_name`](ScriptCtx::find_by_name),
 //!   [`is_alive`](ScriptCtx::is_alive).
 //! - **Structural commands** ([`commands`]): [`instantiate`](ScriptCtx::instantiate),
 //!   [`set_parent`](ScriptCtx::set_parent), [`destroy`](ScriptCtx::destroy),

@@ -1,5 +1,5 @@
 use acacia_ecs::tags::Name;
-use acacia_ecs::{ActivityPolicyKind, Parent};
+use acacia_ecs::{ActivityPolicy, Parent};
 use acacia_ffi_abi::{ArgError, IdIn, Out, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -35,7 +35,7 @@ pub unsafe extern "C" fn acacia_node_find_by_name(name_ptr: *const u8, name_len:
         let Ok(activity) = policy(activity) else {
             return FfiEntity(0);
         };
-        let active_only = activity == ActivityPolicyKind::Active;
+        let active_only = activity == ActivityPolicy::Active;
 
         with_world(|world| {
             for entity in world.entities() {

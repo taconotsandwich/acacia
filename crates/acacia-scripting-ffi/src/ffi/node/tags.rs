@@ -1,6 +1,6 @@
 use std::mem::MaybeUninit;
 
-use acacia_ecs::{ActivityPolicyKind, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags, World};
+use acacia_ecs::{ActivityPolicy, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags, World};
 use acacia_ffi_abi::{copy_exact, out_slice, query_out_slice, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -47,10 +47,10 @@ fn parse_query(world: &World, names: &str, mode: u8, matching: u8) -> Result<Tag
     TagQuery::from_names(&registry, names, mode, matching).map_err(|error| invalid(error.to_string()))
 }
 
-pub(super) fn policy(value: u8) -> Result<ActivityPolicyKind, StatusCode> {
+pub(super) fn policy(value: u8) -> Result<ActivityPolicy, StatusCode> {
     match value {
-        0 => Ok(ActivityPolicyKind::Active),
-        1 => Ok(ActivityPolicyKind::IncludeInactive),
+        0 => Ok(ActivityPolicy::Active),
+        1 => Ok(ActivityPolicy::IncludeInactive),
         _ => Err(invalid("invalid activity policy")),
     }
 }
@@ -226,13 +226,13 @@ pub unsafe extern "C" fn acacia_node_tags_match(
 fn scan(
     world: &World,
     queries: &[TagQuery],
-    activity: ActivityPolicyKind,
+    activity: ActivityPolicy,
     stride: usize,
     out: &mut [MaybeUninit<FfiEntity>],
     counts: &mut [i32],
 ) {
     let registry = world.resource::<TagRegistry>();
-    let active_only = activity == ActivityPolicyKind::Active;
+    let active_only = activity == ActivityPolicy::Active;
     for entity in world.entities() {
         if active_only && !world.is_active_in_hierarchy(entity) {
             continue;

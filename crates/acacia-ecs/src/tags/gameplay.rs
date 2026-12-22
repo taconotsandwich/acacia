@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use acacia_core::Entity;
 use acacia_derive::Component;
 
-use crate::{ActivityPolicy, ActivityPolicyKind, Resource, World};
+use crate::{ActivityPolicy, QueryPolicy, Resource, World};
 
 /// Error returned by gameplay tag registration, lookup, and assignment.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -271,12 +271,12 @@ impl World {
         Ok(())
     }
 
-    pub fn entities_with_tags<'a, P: ActivityPolicy>(
+    pub fn entities_with_tags<'a, P: QueryPolicy>(
         &'a self,
         _policy: P,
         query: &'a TagQuery,
     ) -> impl Iterator<Item = Entity> + 'a {
-        let active_only = P::KIND == ActivityPolicyKind::Active;
+        let active_only = P::KIND == ActivityPolicy::Active;
         self.entities().filter(move |&entity| {
             if active_only && !self.is_active_in_hierarchy(entity) {
                 return false;

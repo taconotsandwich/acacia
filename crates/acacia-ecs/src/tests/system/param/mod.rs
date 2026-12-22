@@ -8,7 +8,7 @@ use crate::archetype::ArchetypeTable;
 use crate::component::Health;
 use crate::query::filter::{Changed, QueryFilter};
 use crate::query::iter::TableGuard;
-use crate::query::policy::{Active, ActivityPolicy};
+use crate::query::policy::{Active, QueryPolicy};
 use crate::world_access::WorldAccess;
 
 static PARALLEL_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
@@ -25,7 +25,7 @@ struct Historical<const N: usize>;
 
 struct ActiveScanCountingFilter;
 
-impl<P: ActivityPolicy> QueryFilter<P> for ActiveScanCountingFilter {
+impl<P: QueryPolicy> QueryFilter<P> for ActiveScanCountingFilter {
     type Fetch<'w> = ();
 
     fn update_access(_access: &mut Access) {}
@@ -40,7 +40,7 @@ impl<P: ActivityPolicy> QueryFilter<P> for ActiveScanCountingFilter {
 
 struct CachedSourceCountingFilter;
 
-impl<P: ActivityPolicy> QueryFilter<P> for CachedSourceCountingFilter {
+impl<P: QueryPolicy> QueryFilter<P> for CachedSourceCountingFilter {
     type Fetch<'w> = ();
 
     fn update_access(_access: &mut Access) {}
@@ -90,7 +90,7 @@ macro_rules! for_historical_types {
 
 struct ParallelCountingChangedHealth;
 
-impl<P: ActivityPolicy> QueryFilter<P> for ParallelCountingChangedHealth {
+impl<P: QueryPolicy> QueryFilter<P> for ParallelCountingChangedHealth {
     type Fetch<'w> = <Changed<Health> as QueryFilter<P>>::Fetch<'w>;
 
     fn update_access(access: &mut Access) {

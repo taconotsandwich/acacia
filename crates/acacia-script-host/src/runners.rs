@@ -69,7 +69,7 @@
 
 use alloc::vec::Vec;
 
-use acacia_ecs::{Active, ActivityPolicyKind, ComponentTypeId, Entity, IncludeInactive, World};
+use acacia_ecs::{Active, ActivityPolicy, ComponentTypeId, Entity, IncludeInactive, World};
 use acacia_scripting_core::script_commands;
 
 use crate::invoke::{FrameTiming, invoke_callback};
@@ -393,8 +393,8 @@ pub(crate) fn active_instances(world: &World, cid: ComponentTypeId) -> Vec<Entit
 }
 
 #[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
-fn instances(world: &World, cid: ComponentTypeId, policy: ActivityPolicyKind) -> Vec<Entity> {
-    let active_only = policy == ActivityPolicyKind::Active;
+fn instances(world: &World, cid: ComponentTypeId, policy: ActivityPolicy) -> Vec<Entity> {
+    let active_only = policy == ActivityPolicy::Active;
     let mut entities = Vec::new();
     for table in world.archetypes().tables() {
         if table.has_component(cid) {

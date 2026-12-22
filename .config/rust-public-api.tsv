@@ -2442,6 +2442,7 @@ acacia-ecs	Acacia.Engine	attribute		entities	derive_helper	script
 acacia-ecs	Acacia.Engine	const	Component	CLONE		script
 acacia-ecs	Acacia.Engine	const	Component	ENABLEABLE		script
 acacia-ecs	Acacia.Engine	data_enum	TagError			script
+acacia-ecs	Acacia.Engine	enum	ActivityPolicy			script
 acacia-ecs	Acacia.Engine	enum	TagMatch			script
 acacia-ecs	Acacia.Engine	enum	TagQueryMode			script
 acacia-ecs	Acacia.Engine	field	CollisionFilter	mask		script
@@ -2516,10 +2517,11 @@ acacia-ecs	Acacia.Engine	struct	Transform2D			script
 acacia-ecs	Acacia.Engine	struct	Transform3D			script
 acacia-ecs	Acacia.Engine	struct	WorldTransform2D			script
 acacia-ecs	Acacia.Engine	struct	WorldTransform3D			script
-acacia-ecs	Acacia.Engine	trait	ActivityPolicy			script
 acacia-ecs	Acacia.Engine	trait	Component			script
 acacia-ecs	Acacia.Engine	trait	EnableableComponent			script
 acacia-ecs	Acacia.Engine	trait	MapEntities			script
+acacia-ecs	Acacia.Engine	variant	ActivityPolicy	Active	unit	script
+acacia-ecs	Acacia.Engine	variant	ActivityPolicy	IncludeInactive	unit	script
 acacia-ecs	Acacia.Engine	variant	TagError	DuplicateTag	data	script
 acacia-ecs	Acacia.Engine	variant	TagError	EntityDead	unit	script
 acacia-ecs	Acacia.Engine	variant	TagError	InvalidName	data	script
@@ -7552,7 +7554,7 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy_delayed	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	elapsed	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	entity	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	events	self	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	find_node	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	find_by_name	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	fixed_delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_mut	self|fallible	script

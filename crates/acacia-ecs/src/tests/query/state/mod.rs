@@ -10,7 +10,7 @@ use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeRead, ChangeReader};
 use crate::component::{Health, Position, Tag, Velocity};
 use crate::query::access::Access;
 use crate::query::filter::{Added, Changed, QueryFilter, With, Without};
-use crate::query::policy::{Active, ActivityPolicy};
+use crate::query::policy::{Active, QueryPolicy};
 use crate::world::World;
 
 static ARCHETYPE_CHECKS: AtomicUsize = AtomicUsize::new(0);
@@ -19,7 +19,7 @@ static ADDED_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
 
 struct CountingArchetypes;
 
-impl<P: ActivityPolicy> QueryFilter<P> for CountingArchetypes {
+impl<P: QueryPolicy> QueryFilter<P> for CountingArchetypes {
     type Fetch<'w> = ();
 
     fn matches_archetype(_table: &ArchetypeTable) -> bool {
@@ -32,7 +32,7 @@ impl<P: ActivityPolicy> QueryFilter<P> for CountingArchetypes {
 
 struct CountingChangedHealth;
 
-impl<P: ActivityPolicy> QueryFilter<P> for CountingChangedHealth {
+impl<P: QueryPolicy> QueryFilter<P> for CountingChangedHealth {
     type Fetch<'w> = <Changed<Health> as QueryFilter<P>>::Fetch<'w>;
 
     fn update_access(access: &mut Access) {
@@ -63,7 +63,7 @@ impl<P: ActivityPolicy> QueryFilter<P> for CountingChangedHealth {
 
 struct CountingAddedHealth;
 
-impl<P: ActivityPolicy> QueryFilter<P> for CountingAddedHealth {
+impl<P: QueryPolicy> QueryFilter<P> for CountingAddedHealth {
     type Fetch<'w> = <Added<Health> as QueryFilter<P>>::Fetch<'w>;
 
     fn update_access(access: &mut Access) {

@@ -3,7 +3,7 @@ use core::ops::{Deref, DerefMut};
 
 use super::access::Access;
 use super::fetch::{RequiredComponents, RowMark, WorldQuery, WriteFetch, WriteGuard};
-use super::policy::ActivityPolicyKind;
+use super::policy::ActivityPolicy;
 use crate::archetype::ArchetypeTable;
 use crate::change_detection::ChangeCursor;
 use crate::component::Component;
@@ -56,7 +56,7 @@ impl<T: Component> WorldQuery for Mut<T> {
         <&mut T as WorldQuery>::required_components(out);
     }
 
-    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicyKind) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicy) -> Self::Guard<'_> {
         <&mut T as WorldQuery>::init_guard(table, write_cursor, policy)
     }
 

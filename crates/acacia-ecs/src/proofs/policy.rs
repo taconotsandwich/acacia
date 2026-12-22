@@ -1,5 +1,5 @@
 use super::*;
-use crate::engine::ActivityPolicySeal;
+use crate::engine::QueryPolicySeal;
 
 #[kani::proof]
 #[kani::unwind(5)]

@@ -9,7 +9,7 @@ use crate::query::access::Access;
 use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use crate::query::filter::QueryFilter;
 use crate::query::iter::{QueryIter, QueryIterMut, TableGuard, acquire_matched, chunk_visible, row_visible};
-use crate::query::policy::{Active, ActivityPolicy, IncludeInactive, RowGate};
+use crate::query::policy::{Active, IncludeInactive, QueryPolicy, RowGate};
 use crate::query::state::QueryState;
 use crate::world::World;
 use crate::world_access::WorldAccess;
@@ -19,7 +19,7 @@ use crate::world_access::WorldAccess;
 // ---------------------------------------------------------------------------
 
 /// Rows matching `Q` and `F` under the activity policy `P`.
-pub struct Query<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P> = ()> {
+pub struct Query<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P> = ()> {
     tables: Vec<TableGuard<'w, Q, P, F>>,
     read: ChangeRead,
 }
@@ -30,7 +30,7 @@ pub type ActiveQuery<'w, Q, F = ()> = Query<'w, Q, Active, F>;
 /// A query over every live entity, yielding `(Activity, item)`.
 pub type AllQuery<'w, Q, F = ()> = Query<'w, Q, IncludeInactive, F>;
 
-impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F> {
+impl<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> Query<'w, Q, P, F> {
     pub(crate) fn acquire(
         archetypes: &'w Archetypes,
         cached: Option<&[ArchetypeId]>,
@@ -164,7 +164,7 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F>
     }
 }
 
-impl<'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F> {
+impl<'w, Q: ReadOnlyWorldQuery, P: QueryPolicy, F: QueryFilter<P>> Query<'w, Q, P, F> {
     pub fn iter(&self) -> QueryIter<'_, 'w, Q, P, F> {
         QueryIter::new(&self.tables, self.read)
     }
@@ -195,7 +195,7 @@ impl<'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, 
 
 /// State for a Query system param: caches matched archetypes and, only for
 /// change filters, an independent observation cursor.
-pub struct QueryParamState<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
+pub struct QueryParamState<Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> {
     pub query_state: QueryState<Q, P, F>,
     pub change_cursor: Option<ChangeCursor>,
     pub writes_components: bool,
@@ -205,12 +205,12 @@ pub struct QueryParamState<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> 
 #[allow(dead_code)]
 const _: () = {
     fn assert_send_sync<T: Send + Sync>() {}
-    fn _assertions<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>() {
+    fn _assertions<Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>>() {
         assert_send_sync::<QueryParamState<Q, P, F>>();
     }
 };
 
-impl<Q: WorldQuery + 'static, P: ActivityPolicy, F: QueryFilter<P> + 'static> SystemParam for Query<'_, Q, P, F> {
+impl<Q: WorldQuery + 'static, P: QueryPolicy, F: QueryFilter<P> + 'static> SystemParam for Query<'_, Q, P, F> {
     type State = QueryParamState<Q, P, F>;
     type Item<'w> = Query<'w, Q, P, F>;
 

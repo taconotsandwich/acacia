@@ -3,7 +3,7 @@
 //! cover every declared-arm operation the declared surface enables - component
 //! read/write (own and cross-entity), resource read, the deferred structural
 //! commands (`set_parent` / `destroy` / `destroy_delayed` / `set_enabled`), the
-//! `find_node` / `resolve_node` lookups, and the full Start / enabled / mask
+//! `find_by_name` / `resolve_node` lookups, and the full Start / enabled / mask
 //! lifecycle.
 
 #[cfg(not(feature = "std"))]
@@ -11,7 +11,7 @@ use crate::test_prelude::*;
 use std::sync::Mutex;
 
 use acacia_app::Time;
-use acacia_ecs::{ActivityPolicyKind, Entity, Name, Parent, World};
+use acacia_ecs::{ActivityPolicy, Entity, Name, Parent, World};
 
 use super::eq_record;
 use super::{
@@ -253,15 +253,15 @@ fn delayed_destroy_of_a_subtree_is_equivalent() {
     assert_eq!(dw.entities().count(), ew.entities().count(), "same number of survivors",);
 }
 
-// ---- 6. find_node (gated read(Name)) ----------------------------------------
+// ---- 6. find_by_name (gated read(Name)) ----------------------------------------
 
 /// Finds a beacon by name each frame and bumps its `Position` - exercising the
-/// declared `find_node` table scan against the exclusive `entities` scan.
+/// declared `find_by_name` table scan against the exclusive `entities` scan.
 #[derive(Default, Clone)]
 struct Seeker;
 impl Update for Seeker {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        if let Some(beacon) = cx.find_node("beacon", ActivityPolicyKind::Active)
+        if let Some(beacon) = cx.find_by_name("beacon", ActivityPolicy::Active)
             && let Some(p) = cx.get_on_mut::<Position>(beacon)
         {
             p.x += 1.0;

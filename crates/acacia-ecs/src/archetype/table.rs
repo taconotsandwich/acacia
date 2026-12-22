@@ -12,7 +12,7 @@ use crate::column::{
     ComponentSource, OwnedColumn, SplitBorrow, TypedColumn,
 };
 use crate::disable::Disabled;
-use crate::query::ActivityPolicyKind;
+use crate::query::ActivityPolicy;
 
 /// A table that stores all entities sharing the exact same set of component
 /// types. Storage is SoA (Structure of Arrays): each component type occupies
@@ -124,8 +124,8 @@ impl ArchetypeTable {
     /// The rows visited under `policy`: [`Active`](crate::Active) yields
     /// nothing from a table of entities that are disabled themselves and
     /// skips rows inactive through an ancestor.
-    fn visited_rows(&self, policy: ActivityPolicyKind) -> impl Iterator<Item = (usize, Entity)> + '_ {
-        let active_only = policy == ActivityPolicyKind::Active;
+    fn visited_rows(&self, policy: ActivityPolicy) -> impl Iterator<Item = (usize, Entity)> + '_ {
+        let active_only = policy == ActivityPolicy::Active;
         let len = if active_only && self.is_self_disabled() {
             0
         } else {
@@ -147,10 +147,10 @@ impl ArchetypeTable {
     pub(crate) fn component_rows(
         &self,
         component: ComponentTypeId,
-        policy: impl Into<ActivityPolicyKind>,
+        policy: impl Into<ActivityPolicy>,
     ) -> impl Iterator<Item = (usize, Entity)> + '_ {
         let policy = policy.into();
-        let active_only = policy == ActivityPolicyKind::Active;
+        let active_only = policy == ActivityPolicy::Active;
         let track = self.changes.get(&component).map(|trackers| trackers.activity());
         track.into_iter().flat_map(move |track| {
             self.visited_rows(policy)

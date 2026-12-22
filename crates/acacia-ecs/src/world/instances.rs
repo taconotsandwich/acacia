@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::query::ActivityPolicyKind;
+use crate::query::ActivityPolicy;
 
 /// Error returned when looking up a dynamically identified component instance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -138,7 +138,7 @@ impl World {
     /// entities visited under `policy`; under `Active` disabled instances are
     /// skipped too. Base columns are visited under their archetype's column
     /// guard; extra instances come from the multi-instance side table.
-    pub fn for_each_instance<T: 'static>(&self, policy: impl Into<ActivityPolicyKind>, mut f: impl FnMut(Entity, &T)) {
+    pub fn for_each_instance<T: 'static>(&self, policy: impl Into<ActivityPolicy>, mut f: impl FnMut(Entity, &T)) {
         let policy = policy.into();
         let base_id = ComponentTypeId::of::<T>();
         for &archetype_id in self.archetypes.active_ids() {
@@ -154,7 +154,7 @@ impl World {
             }
         }
         for (entity, values, disabled) in self.multi_instance_map.iter_typed_extras_for_type::<T>(base_id) {
-            let active = policy == ActivityPolicyKind::Active;
+            let active = policy == ActivityPolicy::Active;
             if active && !self.is_active_in_hierarchy(entity) {
                 continue;
             }

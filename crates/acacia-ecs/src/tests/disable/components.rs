@@ -6,7 +6,7 @@ use super::*;
 use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead, ChangeReader};
 use crate::component::{Health, Position};
 use crate::query::filter::{Added, Changed, Deactivated, QueryFilter, With, Without};
-use crate::query::policy::{Activity, ActivityPolicyKind, IncludeInactive};
+use crate::query::policy::{Activity, ActivityPolicy, IncludeInactive};
 use crate::system::param::Query;
 
 fn position(x: f32) -> Position {
@@ -257,13 +257,13 @@ fn raw_iteration_skips_disabled_instances_under_active() {
     assert!(world.set_instance_enabled_by_id(entity, position_id, 0, false));
     assert!(world.set_instance_enabled_by_id(entity, position_id, 2, false));
 
-    let instances = |policy: ActivityPolicyKind| {
+    let instances = |policy: ActivityPolicy| {
         let mut xs = Vec::new();
         world.for_each_instance::<Position>(policy, |_, position| xs.push(position.x));
         xs
     };
-    assert_eq!(instances(ActivityPolicyKind::Active), vec![2.0]);
-    assert_eq!(instances(ActivityPolicyKind::IncludeInactive), vec![1.0, 2.0, 3.0]);
+    assert_eq!(instances(ActivityPolicy::Active), vec![2.0]);
+    assert_eq!(instances(ActivityPolicy::IncludeInactive), vec![1.0, 2.0, 3.0]);
 
     let mut base = Vec::new();
     world.for_each_component::<Position>(Active, |_, position| base.push(position.x));
