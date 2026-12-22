@@ -23704,6 +23704,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
+    /// <summary>Copy out the address the launch value http.listen holds; a required length of 0 means the key is not set.</summary>
+    [LibraryImport("acacia_ffi", EntryPoint = "acacia_http_server_launch_address")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial uint acacia_http_server_launch_address_native(IntPtr output_ptr, ulong output_capacity, IntPtr out_required);
+
+    internal static uint acacia_http_server_launch_address(IntPtr output_ptr, ulong output_capacity, IntPtr out_required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_http_server_launch_address_native(output_ptr, output_capacity, out_required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_http_server_launch_address_native(output_ptr, output_capacity, out_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_http_server_launch_address", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
     [LibraryImport(HttpServerLibName, EntryPoint = "acacia_http_server_stats")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial uint acacia_http_server_stats_native(IntPtr out_stats);

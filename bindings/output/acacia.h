@@ -4093,6 +4093,7 @@ uint32_t acacia_http_server_report_fatal_error(const uint8_t* message_ptr, int32
 uint32_t acacia_http_server_set_ready(uint8_t ready);
 uint32_t acacia_http_server_status(acacia_ffi_http_server_status* out_status);
 uint32_t acacia_http_server_bound_address(uint8_t* output_ptr, uint64_t output_capacity, uint64_t* out_required);
+uint32_t acacia_http_server_launch_address(uint8_t* output_ptr, uint64_t output_capacity, uint64_t* out_required);
 uint32_t acacia_http_server_stats(acacia_ffi_http_stats* out_stats);
 uint32_t acacia_http_server_request_probe(acacia_ffi_http_request_probe* out_probe);
 uint32_t acacia_http_server_request_copy(uint64_t generation, uint64_t request_id, uint8_t* output_ptr, uint64_t output_capacity, uint64_t* out_written);

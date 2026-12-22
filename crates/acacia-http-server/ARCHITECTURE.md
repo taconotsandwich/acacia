@@ -11,6 +11,8 @@ Package: `acacia-http-server`. Zone: runtime.
 - Owns routing, request and response limits, admission and backpressure,
   the hyper transport, graceful shutdown, the built-in health and metrics
   endpoints, and the binary request frame scripts read.
+- Reads the launch value `http.listen` into `HttpServerOptions` and
+  publishes the address a server bound as `http.bound`.
 - Runs no handler: a request waits in a queue until the engine side
   claims it and calls `complete`, or until its deadline.
 - Holds no C ABI; `acacia-http-server-ffi` exposes it to C#.
@@ -19,11 +21,11 @@ Package: `acacia-http-server`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `config` | `HttpLimits`, `HttpServerOptions` and their validation |
+| `config` | `HttpLimits`, `HttpServerOptions` and their validation; `from_launch` and the one parser of `http.listen` |
 | `error` | `HttpServerError` |
 | `route` | `RouteId`, `ExecutionKind`, `RouteParam`; the route table, templates, specificity order, percent-decoding, reserved paths |
-| `server` | `HttpHeaders`, `ServerHttpRequest`, `HttpResponse`, status and stats types, `HttpPlugin` |
-| `engine` | C ABI wire-frame bridge helpers (`request_probe`, `copy_next_request`, `drain_aborted_requests`, `completion_wire_limits`) and `HttpHeaders` conversions |
+| `server` | `HttpHeaders`, `ServerHttpRequest`, `HttpResponse`, status and stats types, `HttpPlugin`, the `publish_bound_address` system |
+| `engine` | C ABI wire-frame bridge helpers (`request_probe`, `copy_next_request`, `drain_aborted_requests`, `completion_wire_limits`), `launch_address`, and `HttpHeaders` conversions |
 | `src/server/lifecycle.rs` | `HttpServer`: routes, start, stop, readiness, fatal error, the request cycle; `install_start_admission` |
 | `src/server/bridge.rs` | `RunShared`: per-run queue, responders, abort queue, admission counters, ingress byte budget |
 | `src/server/transport.rs` | The tokio runtime and hyper service: limits, routing, enqueue, deadline, graceful shutdown |
@@ -63,7 +65,9 @@ Package: `acacia-http-server`. Zone: runtime.
    ends without a response, by timeout or disconnect, the request is
    cancelled; a claimed one is reported once through
    `engine::drain_aborted_requests`.
-5. `begin_stop` or `stop` stops accepting, waits up to `shutdown_grace`,
+5. In `EarlyUpdate`, `publish_bound_address` publishes `http.bound` when
+   the running server's generation is not the one it published last.
+6. `begin_stop` or `stop` stops accepting, waits up to `shutdown_grace`,
    then answers every open request with 503.
 
 ## Invariants and decisions
@@ -88,6 +92,11 @@ Package: `acacia-http-server`. Zone: runtime.
    not fit a `u32`, so the wire frames cannot overflow.
 7. `HttpPlugin` refuses a second `HttpServer` in one World and adds the
    `http-server` shutdown hook, which stops a running server.
+8. No launch key starts a server. `from_launch` only fills options, and an
+   error names the key and never the value, which can be a secret.
+9. `http.bound` is published by a system because `start` has no World and
+   both Rust and C# call it. The update phases run on a server that draws
+   nothing. A World without `LaunchValues` publishes nothing.
 
 ## Dependencies
 
@@ -107,7 +116,8 @@ Package: `acacia-http-server`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` covers routes, the bridge and responses.
+- `src/tests/` covers routes, the bridge, responses, options read from
+  launch values, and `http.bound` across a restart.
 - `tests/integration/http_server.rs` drives real sockets: limits,
   timeouts and aborts, restarts with stale completions, graceful stop,
   connection ceilings. `tests/integration/common/mod.rs` is shared with
@@ -118,5 +128,6 @@ Package: `acacia-http-server`. Zone: runtime.
 ## Entry points
 
 - `HttpPlugin`, and `HttpServer` taken from the World.
+- `HttpServerOptions::from_launch`, twin of C# `FromLaunch`.
 - `install_start_admission`, called by `acacia-http-server-ffi`.
 - `script`: opt-in script surface re-exporting `HttpServer`, `HttpServerOptions`, `HttpLimits`, `HttpServerError`, `HttpHeaders`, `HttpServerState`, `HttpServerStatus`, `HttpStartInfo`, `HttpStats`, `RouteId`, `RouteParam`, `ServerHttpRequest`, `HttpResponse`, `ExecutionKind`, and `http`'s `Method` and `StatusCode`.

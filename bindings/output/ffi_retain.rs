@@ -1958,6 +1958,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
         fn acacia_http_server_complete();
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+        fn acacia_http_server_launch_address();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
         fn acacia_http_server_register_pump_callback();
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
         fn acacia_http_server_register_route();
@@ -6124,6 +6126,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_http_server_clear_routes as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
     black_box(acacia_http_server_complete as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
+    black_box(acacia_http_server_launch_address as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
     black_box(acacia_http_server_register_pump_callback as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]

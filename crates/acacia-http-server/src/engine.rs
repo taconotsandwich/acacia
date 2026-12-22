@@ -2,6 +2,9 @@
 //!
 //! Not part of the game-facing script surface.
 
+use std::net::SocketAddr;
+
+use acacia_app::LaunchValues;
 use http::HeaderMap;
 
 use crate::{HttpHeaders, HttpServer, HttpServerError, RequestAborted, RequestProbe};
@@ -16,6 +19,13 @@ pub fn headers_as_map(headers: &HttpHeaders) -> &HeaderMap {
 
 pub fn headers_into_map(headers: HttpHeaders) -> HeaderMap {
     headers.inner
+}
+
+/// The address the launch value `http.listen` holds, as
+/// [`HttpServerOptions::from_launch`](crate::HttpServerOptions::from_launch)
+/// reads it, or `None` when the key is not set.
+pub fn launch_address(values: &LaunchValues) -> Result<Option<SocketAddr>, HttpServerError> {
+    crate::config::launch_address(values)
 }
 
 pub fn request_probe(server: &HttpServer) -> Result<Option<RequestProbe>, HttpServerError> {

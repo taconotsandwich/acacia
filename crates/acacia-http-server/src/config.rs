@@ -1,7 +1,12 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
+use acacia_app::LaunchValues;
+
 use crate::HttpServerError;
+
+/// The launch key holding the address a server listens on.
+const LISTEN_KEY: &str = "http.listen";
 
 #[derive(Clone, Debug)]
 pub struct HttpLimits {
@@ -100,6 +105,21 @@ impl HttpServerOptions {
         }
     }
 
+    /// The default options, with `bind_addr` read from the launch value
+    /// `http.listen` when it is set.
+    ///
+    /// The value is one `<ip>:<port>` address, such as `127.0.0.1:0` or
+    /// `[::1]:8080`; port 0 takes a free port. Any other text is
+    /// [`HttpServerError::InvalidConfig`], which names the key and not the
+    /// value, because a launch value can be a secret.
+    pub fn from_launch(values: &LaunchValues) -> Result<Self, HttpServerError> {
+        let default = Self::default();
+        Ok(Self {
+            bind_addr: launch_address(values)?.unwrap_or(default.bind_addr),
+            ..default
+        })
+    }
+
     pub(crate) fn validate(&self) -> Result<(), HttpServerError> {
         self.limits.validate()?;
         if self.shutdown_grace.is_zero() {
@@ -111,6 +131,20 @@ impl HttpServerOptions {
     }
 }
 
+/// The address `http.listen` holds, or `None` when the key is not set.
+pub(crate) fn launch_address(values: &LaunchValues) -> Result<Option<SocketAddr>, HttpServerError> {
+    values
+        .get(LISTEN_KEY)
+        .map(|value| {
+            value.parse().map_err(|_| {
+                HttpServerError::InvalidConfig(format!(
+                    "launch key `{LISTEN_KEY}` needs one `<ip>:<port>` address, such as `127.0.0.1:0` or `[::1]:8080`"
+                ))
+            })
+        })
+        .transpose()
+}
+
 impl Default for HttpServerOptions {
     fn default() -> Self {
         Self {
@@ -120,3 +154,7 @@ impl Default for HttpServerOptions {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/config/mod.rs"]
+mod tests;

@@ -4332,6 +4332,7 @@ acacia-http-server	Acacia.Engine	method	HttpServer	stats	self	script
 acacia-http-server	Acacia.Engine	method	HttpServer	status	self	script
 acacia-http-server	Acacia.Engine	method	HttpServer	stop	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	try_next_request	self|fallible	script
+acacia-http-server	Acacia.Engine	method	HttpServerOptions	from_launch	assoc|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServerOptions	localhost	assoc	script
 acacia-http-server	Acacia.Engine	method	ServerHttpRequest	path	self	script
 acacia-http-server	Acacia.Engine	method	ServerHttpRequest	remaining_time	self	script

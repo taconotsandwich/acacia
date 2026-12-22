@@ -473,9 +473,8 @@ internal sealed partial class NativeHttpServerBackend
             }
             started = true;
 
-            string boundAddress = ReadBoundAddress();
-            IPEndPoint endpoint;
-            endpoint = IPEndPoint.Parse(boundAddress);
+            IPEndPoint endpoint = ReadBoundAddress()
+                ?? throw new InvalidDataException("Native HTTP server returned an empty bound address.");
             return new HttpBackendBinding(endpoint.Address.ToString(), checked((ushort)endpoint.Port), info.Generation);
         }
         catch (Exception exception)
@@ -486,8 +485,6 @@ internal sealed partial class NativeHttpServerBackend
                 if (stopStatus != Ok)
                     HttpNativeStatus.ConsumeLastError();
             }
-            if (exception is FormatException)
-                throw new InvalidDataException("Native HTTP server returned an invalid bound address.", exception);
             throw;
         }
     }
@@ -505,32 +502,49 @@ internal sealed partial class NativeHttpServerBackend
             ?? throw new SocketException((int)SocketError.HostNotFound);
     }
 
-    private static unsafe string ReadBoundAddress()
+    private static unsafe IPEndPoint? ReadBoundAddress() =>
+        ReadAddress(&NativeMethods.acacia_http_server_bound_address, static status =>
+            HttpNativeStatus.ThrowIfError(status, "acacia_http_server_bound_address")
+        );
+
+    /// <summary>The address the launch value <c>http.listen</c> holds, or null when the key is not set.</summary>
+    internal static unsafe IPEndPoint? ReadLaunchAddress() =>
+        ReadAddress(&NativeMethods.acacia_http_server_launch_address, static status =>
+            HttpNativeStatus.ThrowIfEngineError(status, "acacia_http_server_launch_address")
+        );
+
+    /// <summary>
+    /// Read the address an export copies out as text, or null when its length is 0. <paramref name="read"/> takes the
+    /// buffer, its size and where to write the text's length.
+    /// </summary>
+    private static unsafe IPEndPoint? ReadAddress(
+        delegate* <IntPtr, ulong, IntPtr, uint> read,
+        Action<uint> throwIfError
+    )
     {
         ulong required = 0;
-        HttpNativeStatus.ThrowIfError(
-            NativeMethods.acacia_http_server_bound_address(IntPtr.Zero, 0, (IntPtr)(&required)),
-            "acacia_http_server_bound_address"
-        );
-        if (required is 0 or > 128)
-            throw new InvalidDataException("Native HTTP server returned an invalid bound-address length.");
+        throwIfError(read(IntPtr.Zero, 0, (IntPtr)(&required)));
+        if (required == 0)
+            return null;
+        if (required > 128)
+            throw new InvalidDataException("Native HTTP server returned an invalid address length.");
 
         byte[] bytes = new byte[checked((int)required)];
         fixed (byte* output = bytes)
         {
             ulong confirmed = 0;
-            HttpNativeStatus.ThrowIfError(
-                NativeMethods.acacia_http_server_bound_address(
-                    (IntPtr)output,
-                    (ulong)bytes.Length,
-                    (IntPtr)(&confirmed)
-                ),
-                "acacia_http_server_bound_address"
-            );
+            throwIfError(read((IntPtr)output, (ulong)bytes.Length, (IntPtr)(&confirmed)));
             if (confirmed != required)
-                throw new InvalidDataException("Native HTTP bound address changed during retrieval.");
+                throw new InvalidDataException("Native HTTP address changed during retrieval.");
         }
-        return RuntimeReferenceGuards.StrictUtf8.GetString(bytes);
+        try
+        {
+            return IPEndPoint.Parse(RuntimeReferenceGuards.StrictUtf8.GetString(bytes));
+        }
+        catch (FormatException exception)
+        {
+            throw new InvalidDataException("Native HTTP server returned an invalid address.", exception);
+        }
     }
 
     private void ThrowIfNotStarted()

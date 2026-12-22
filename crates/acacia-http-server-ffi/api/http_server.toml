@@ -176,6 +176,18 @@ params = [
     { name = "out_required", type = "*mut u64" },
 ]
 
+# Reads the World, so it comes from the library that holds it.
+[[functions]]
+name = "acacia_http_server_launch_address"
+library = "acacia_ffi"
+returns = "u32"
+params = [
+    { name = "output_ptr", type = "*mut u8" },
+    { name = "output_capacity", type = "u64" },
+    { name = "out_required", type = "*mut u64" },
+]
+doc = "Copy out the address the launch value http.listen holds; a required length of 0 means the key is not set."
+
 [[functions]]
 name = "acacia_http_server_stats"
 returns = "u32"

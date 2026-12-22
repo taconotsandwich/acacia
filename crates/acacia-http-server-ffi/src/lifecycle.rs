@@ -8,7 +8,7 @@ use http::Method;
 use crate::HttpPumpCallback;
 use acacia_http_server::{ExecutionKind, HttpLimits, HttpServer, HttpServerError, HttpServerOptions, HttpServerState};
 
-use super::support::{bad_arg, invalid, ok, text_len, with_server};
+use super::support::{bad_arg, invalid, launch_address, ok, text_len, with_server, world_unavailable, write_address};
 use super::{FfiHttpServerConfig, FfiHttpServerStatus, FfiHttpStartInfo, FfiHttpStats, http_status};
 
 /// Register or clear the per-frame managed HTTP world-request pump.
@@ -38,8 +38,7 @@ pub extern "C" fn acacia_http_server_register_pump_callback(callback: Option<Htt
             {
                 ok()
             } else {
-                set_last_error("world pointer is unavailable or already borrowed");
-                http_status::WorldUnavailable
+                world_unavailable()
             }
         },
     )
@@ -292,30 +291,46 @@ pub unsafe extern "C" fn acacia_http_server_bound_address(
             if out_required.is_null() {
                 return bad_arg("out_required", ArgError::Null { len: None });
             }
-            let address = match with_server(|server| {
-                server
-                    .status()
-                    .bound_addr
-                    .map(|address| address.to_string())
-                    .ok_or(HttpServerError::NotRunning)
-            }) {
-                Ok(address) => address,
-                Err(code) => return code,
-            };
-            out_required.write(address.len() as u64);
-            // SAFETY: C# passes `output_ptr` as `output_capacity` writable bytes.
-            let output = match unsafe { abi::out_slice(output_ptr, output_capacity) } {
-                Ok(output) => output,
-                Err(err) => return bad_arg("output_ptr", err),
-            };
-            if output.is_empty() {
-                return ok();
+            match with_server(|server| server.status().bound_addr.ok_or(HttpServerError::NotRunning)) {
+                // SAFETY: C# passes `output_ptr` as `output_capacity` writable bytes.
+                Ok(address) => unsafe { write_address(Some(address), output_ptr, output_capacity, out_required) },
+                Err(code) => code,
             }
-            if !abi::copy_exact(output, address.as_bytes()).is_complete() {
-                set_last_error("bound address output buffer is too small");
-                return http_status::BufferTooSmall;
+        },
+    )
+}
+
+/// Copy out the address the launch value `http.listen` holds, as
+/// `<ip>:<port>` text in Rust's canonical form.
+///
+/// `out_required` receives the text's byte count, or 0 when the key is not
+/// set or the World has no `LaunchValues`. An empty output asks for that count
+/// alone. Returns `InvalidArgument` for a value that is not one address; the
+/// last error names the key and not the value, because a launch value can be
+/// a secret. Reads the World only, so it needs no `HttpServer`.
+///
+/// # Safety
+///
+/// When `output_capacity` is above zero, `output_ptr` must point to that many
+/// writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_http_server_launch_address(
+    output_ptr: *mut u8,
+    output_capacity: u64,
+    out_required: Out<'_, u64>,
+) -> u32 {
+    acacia_ffi_abi::guard_or(
+        || crate::http_status::Runtime,
+        || {
+            if out_required.is_null() {
+                return bad_arg("out_required", ArgError::Null { len: None });
             }
-            ok()
+            match launch_address() {
+                // SAFETY: C# passes `output_ptr` as `output_capacity` writable bytes.
+                Ok(address) => unsafe { write_address(address, output_ptr, output_capacity, out_required) },
+                Err(code) => code,
+            }
         },
     )
 }

@@ -1,9 +1,12 @@
-use acacia_ffi_abi::ArgError;
+use std::net::SocketAddr;
+
+use acacia_app::LaunchValues;
+use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_scripting_core::StatusCode as EngineStatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world;
 
-use acacia_http_server::{HttpServer, HttpServerError};
+use acacia_http_server::{HttpServer, HttpServerError, engine};
 
 use super::http_status;
 
@@ -15,11 +18,57 @@ pub(super) fn with_server<R>(operation: impl FnOnce(&HttpServer) -> Result<R, Ht
             set_last_error("HttpServer resource is not installed on the World");
             Err(http_status::HttpMissing)
         }
-        None => {
-            set_last_error("world pointer is unavailable or already borrowed");
-            Err(http_status::WorldUnavailable)
-        }
+        None => Err(world_unavailable()),
     }
+}
+
+/// The address the World's `http.listen` launch value holds, or `None` when
+/// the key is not set or the World has no `LaunchValues`.
+pub(super) fn launch_address() -> Result<Option<SocketAddr>, u32> {
+    match read_world(|world| {
+        world
+            .get_resource::<LaunchValues>()
+            .map(|values| engine::launch_address(&values))
+    }) {
+        Some(Some(address)) => address.map_err(map_error),
+        Some(None) => Ok(None),
+        None => Err(world_unavailable()),
+    }
+}
+
+pub(super) fn world_unavailable() -> u32 {
+    set_last_error("world pointer is unavailable or already borrowed");
+    http_status::WorldUnavailable
+}
+
+/// Copies `address` out as text once `out_required` holds its byte count. No
+/// address is a count of 0. An empty output asks for the count alone.
+///
+/// # Safety
+///
+/// When `output_capacity` is above zero, `output_ptr` must point to that many
+/// writable bytes.
+pub(super) unsafe fn write_address(
+    address: Option<SocketAddr>,
+    output_ptr: *mut u8,
+    output_capacity: u64,
+    out_required: Out<'_, u64>,
+) -> u32 {
+    let text = address.map_or_else(String::new, |address| address.to_string());
+    out_required.write(text.len() as u64);
+    // SAFETY: the caller passes `output_ptr` as `output_capacity` writable bytes.
+    let output = match unsafe { abi::out_slice(output_ptr, output_capacity) } {
+        Ok(output) => output,
+        Err(err) => return bad_arg("output_ptr", err),
+    };
+    if output.is_empty() {
+        return ok();
+    }
+    if !abi::copy_exact(output, text.as_bytes()).is_complete() {
+        set_last_error("address output buffer is too small");
+        return http_status::BufferTooSmall;
+    }
+    ok()
 }
 
 pub(super) fn map_error(error: HttpServerError) -> u32 {
