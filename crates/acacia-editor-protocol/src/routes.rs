@@ -31,6 +31,30 @@ pub enum RouteKind {
     Job,
 }
 
+/// What a route acts on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RouteScope {
+    /// A project folder, open in an editor or not.
+    Project,
+    /// The launcher's own state and the editors it starts.
+    Launcher,
+    /// The state of one open project, in a headed or a headless editor.
+    Session,
+    /// The windows of a headed editor.
+    Window,
+}
+
+impl RouteScope {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Project => "project",
+            Self::Launcher => "launcher",
+            Self::Session => "session",
+            Self::Window => "window",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RouteSurface {
     Host,
@@ -232,6 +256,7 @@ pub struct RouteSpec {
     pub constant: &'static str,
     pub api: &'static str,
     pub kind: RouteKind,
+    pub scope: RouteScope,
     pub requirements: &'static [RouteRequirement],
     pub description: &'static str,
     pub arguments: &'static [RouteArgument],
@@ -253,6 +278,7 @@ impl RouteSpec {
         object([
             ("api", self.api.into()),
             ("kind", self.kind.as_str().into()),
+            ("scope", self.scope.as_str().into()),
             ("surfaces", labels(self.binding.surfaces(), RouteSurface::as_str)),
             (
                 "requirements",

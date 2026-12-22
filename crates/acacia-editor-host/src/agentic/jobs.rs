@@ -40,6 +40,7 @@ const MAX_RESULT_BYTES: usize = MAX_MESSAGE_BYTES - 1024 * 1024 - MAX_BATCH * 25
 
 mod atomic;
 mod builtin;
+pub(crate) use atomic::atomic_refusal;
 use atomic::{revision_conflict, run_atomic};
 pub(super) use builtin::{artifact_descriptor, cancel_call, cancel_descriptor, read_only_refusal, status_descriptor};
 
@@ -178,22 +179,22 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     // An atomic run answers once for all its steps.
     let batch = args.batch.is_some() && !atomic;
     let calls = args.calls()?;
-    let tools = descriptors(services)?;
+    let tools = tools(services)?;
     let calls = calls
         .into_iter()
         .map(|call| {
-            let (tool, provider) = tools
+            let tool = tools
                 .iter()
-                .find(|(tool, _)| tool.name == call.operation)
+                .find(|tool| tool.descriptor.name == call.operation)
                 .ok_or_else(|| {
                     AgenticError::new("missing_tool", format!("No operation '{}' is loaded", call.operation))
                 })?;
-            if read_only && tool.kind != AgenticToolKind::Query {
+            if read_only && tool.descriptor.kind != AgenticToolKind::Query {
                 return Err(read_only_refusal(&call.operation));
             }
             Ok(Call {
                 call,
-                provider: *provider,
+                provider: tool.provider,
             })
         })
         .collect::<Result<VecDeque<_>, AgenticError>>()?;
@@ -207,17 +208,12 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
             .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
     }
     if atomic
-        && let Some(call) = calls.iter().find(|call| {
-            call.provider.is_none() && !routes::route_spec(&call.call.operation).is_some_and(|spec| spec.rolls_back())
-        })
+        && let Some(refusal) = calls
+            .iter()
+            .filter(|call| call.provider.is_none())
+            .find_map(|call| atomic_refusal(&call.call.operation))
     {
-        return Err(AgenticError::new(
-            "not_atomic",
-            format!(
-                "{} cannot be undone, so an atomic batch cannot run it",
-                call.call.operation
-            ),
-        ));
+        return Err(AgenticError::new("not_atomic", refusal));
     }
     let mut jobs = services.agentic_jobs.borrow_mut();
     if jobs.runs.values().filter(|run| !run.terminal()).count() >= MAX_PENDING

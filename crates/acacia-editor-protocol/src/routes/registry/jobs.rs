@@ -4,6 +4,7 @@ route_group! {
     SESSION_JOBS_RUN_NEXT => SessionJobsRunNext {
         api: "Acacia.Editor.Session.Jobs.RunNext",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Jobs(JobsRoute::SessionJobsRunNext)),
         description: "Run the next queued editor session job.",
         arguments: [
@@ -16,6 +17,7 @@ route_group! {
     SESSION_JOBS_RUN => SessionJobsRun {
         api: "Acacia.Editor.Session.Jobs.Run",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Jobs(JobsRoute::SessionJobsRun)),
         description: "Run a specific editor session job.",
         arguments: [
@@ -29,6 +31,7 @@ route_group! {
     SESSION_JOBS_LIST => SessionJobsList {
         api: "Acacia.Editor.Session.Jobs.List",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Jobs(JobsRoute::SessionJobsList)),
         description: "List queued/completed editor session jobs.",
         arguments: [

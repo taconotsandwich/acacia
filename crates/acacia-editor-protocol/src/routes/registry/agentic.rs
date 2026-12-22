@@ -4,6 +4,7 @@ route_group! {
     AGENTIC_LIST => List {
         api: "list",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Agentic(AgenticRoute::List),
         description: "List loaded editor operations and optional schemas.",
         arguments: [
@@ -24,6 +25,7 @@ route_group! {
     AGENTIC_RUN => Run {
         api: "run",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Agentic(AgenticRoute::Run),
         description: "Submit one editor operation or an ordered batch for execution.",
         arguments: [
@@ -43,6 +45,7 @@ route_group! {
     AGENTIC_OBSERVE => Observe {
         api: "observe",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Agentic(AgenticRoute::Observe),
         description: "Observe an agentic job and stream editor events from a cursor.",
         arguments: [
@@ -60,6 +63,7 @@ route_group! {
     AGENTIC_SESSION => Session {
         api: "agentic.session",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Agentic(AgenticRoute::Session),
         description: "Return the editor host session registration identity.",
         arguments: [],
@@ -71,6 +75,7 @@ route_group! {
     AGENTIC_STOP => Stop {
         api: "agentic.stop",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Agentic(AgenticRoute::Stop),
         description: "Cancel running agentic jobs and stop a headless editor host.",
         arguments: [],

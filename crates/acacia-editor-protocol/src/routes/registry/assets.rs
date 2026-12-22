@@ -4,6 +4,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_IMPORT => AssetsEditorAssetsImport {
         api: "Acacia.Editor.Assets.EditorAssets.Import",
         kind: Job,
+        scope: Project,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsImport)),
         description: "Import project assets in one batch and refresh editor asset state.",
         arguments: [
@@ -18,6 +19,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_CREATE_PRIMITIVE_MESH => AssetsEditorAssetsCreatePrimitiveMesh {
         api: "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsCreatePrimitiveMesh)),
         description: "Generate a primitive mesh asset (no modeling tool needed) and import it as a loadable Mesh.",
         arguments: [
@@ -32,6 +34,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_CREATE_MATERIAL => AssetsEditorAssetsCreateMaterial {
         api: "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsCreateMaterial)),
         description: "Create an unlit material asset and import it as a loadable Material.",
         arguments: [
@@ -46,6 +49,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_CREATE_DATA_ASSET => AssetsEditorAssetsCreateDataAsset {
         api: "Acacia.Editor.Assets.EditorAssets.CreateDataAsset",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsCreateDataAsset)),
         description: "Create a data asset for a harvested AcaciaData type and import it. The file is a flat TOML document with the type header and one zero-valued line per schema field. Returns the new asset id.",
         arguments: [
@@ -60,6 +64,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_CREATE_ANIMATION_CLIP => AssetsEditorAssetsCreateAnimationClip {
         api: "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsCreateAnimationClip)),
         description: "Create an empty animation-clip asset for the Timeline window at assets/animations/<name>.acaciadata and register it. The clip starts with no skeleton and no tracks. Returns the project-relative path.",
         arguments: [
@@ -75,6 +80,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_CREATE_TIMELINE => AssetsEditorAssetsCreateTimeline {
         api: "Acacia.Editor.Assets.EditorAssets.CreateTimeline",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsCreateTimeline)),
         description: "Create an empty timeline asset for the timeline editor at assets/timelines/<name>.acaciadata.",
         arguments: [
@@ -89,6 +95,7 @@ route_group! {
     ASSETS_ASSET_IMPORTER_REGISTRY_GET_IMPORTERS => AssetsAssetImporterRegistryGetImporters {
         api: "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsAssetImporterRegistryGetImporters)),
         description: "List the active native importer catalog with stable ids, algorithm versions, packages, normalized extensions, and import stages.",
         arguments: [
@@ -101,6 +108,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_REFRESH => AssetsEditorAssetsRefresh {
         api: "Acacia.Editor.Assets.EditorAssets.Refresh",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsRefresh)),
         description: "Refresh asset registry state from disk with explicit scan/import behavior.",
         arguments: [
@@ -114,6 +122,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_GET_FOLDERS => AssetsEditorAssetsGetFolders {
         api: "Acacia.Editor.Assets.EditorAssets.GetFolders",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsGetFolders)),
         description: "List immediate child folders below an asset folder.",
         arguments: [
@@ -127,6 +136,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_GET_ASSETS => AssetsEditorAssetsGetAssets {
         api: "Acacia.Editor.Assets.EditorAssets.GetAssets",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsGetAssets)),
         description: "List assets directly inside one asset folder.",
         arguments: [
@@ -140,6 +150,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_GET_ASSET => AssetsEditorAssetsGetAsset {
         api: "Acacia.Editor.Assets.EditorAssets.GetAsset",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsGetAsset)),
         description: "Get one asset by id.",
         arguments: [
@@ -153,6 +164,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_GET_ASSET_AT_PATH => AssetsEditorAssetsGetAssetAtPath {
         api: "Acacia.Editor.Assets.EditorAssets.GetAssetAtPath",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsGetAssetAtPath)),
         description: "Get one asset by project-relative path.",
         arguments: [
@@ -166,6 +178,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_GET_PATH => AssetsEditorAssetsGetPath {
         api: "Acacia.Editor.Assets.EditorAssets.GetPath",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsGetPath)),
         description: "Resolve an asset id to its project-relative path.",
         arguments: [
@@ -179,6 +192,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_SEARCH => AssetsEditorAssetsSearch {
         api: "Acacia.Editor.Assets.EditorAssets.Search",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsSearch)),
         description: "Search imported asset registry entries.",
         arguments: [
@@ -192,6 +206,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_GET_PREVIEW => AssetsEditorAssetsGetPreview {
         api: "Acacia.Editor.Assets.EditorAssets.GetPreview",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsGetPreview)),
         description: "Return preview metadata for one asset.",
         arguments: [
@@ -205,6 +220,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_GET_DEPENDENCIES => AssetsEditorAssetsGetDependencies {
         api: "Acacia.Editor.Assets.EditorAssets.GetDependencies",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsGetDependencies)),
         description: "Return direct dependencies and reverse dependents for one asset.",
         arguments: [
@@ -218,6 +234,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_RENAME => AssetsEditorAssetsRename {
         api: "Acacia.Editor.Assets.EditorAssets.Rename",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsRename)),
         description: "Rename one registered asset file.",
         arguments: [
@@ -232,6 +249,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_MOVE => AssetsEditorAssetsMove {
         api: "Acacia.Editor.Assets.EditorAssets.Move",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsMove)),
         description: "Move one registered asset to another asset folder.",
         arguments: [
@@ -246,6 +264,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_DELETE => AssetsEditorAssetsDelete {
         api: "Acacia.Editor.Assets.EditorAssets.Delete",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsDelete)),
         description: "Delete one registered asset.",
         arguments: [
@@ -259,6 +278,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_CREATE_FOLDER => AssetsEditorAssetsCreateFolder {
         api: "Acacia.Editor.Assets.EditorAssets.CreateFolder",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsCreateFolder)),
         description: "Create an asset folder.",
         arguments: [
@@ -273,6 +293,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_DELETE_FOLDER => AssetsEditorAssetsDeleteFolder {
         api: "Acacia.Editor.Assets.EditorAssets.DeleteFolder",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsDeleteFolder)),
         description: "Delete an empty asset folder.",
         arguments: [
@@ -286,6 +307,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_GET_LABELS => AssetsEditorAssetsGetLabels {
         api: "Acacia.Editor.Assets.EditorAssets.GetLabels",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsGetLabels)),
         description: "Get labels assigned to one asset.",
         arguments: [
@@ -299,6 +321,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_SET_LABELS => AssetsEditorAssetsSetLabels {
         api: "Acacia.Editor.Assets.EditorAssets.SetLabels",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsSetLabels)),
         description: "Replace labels assigned to one asset.",
         arguments: [
@@ -313,6 +336,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_SET_FIELD => AssetsEditorAssetsSetField {
         api: "Acacia.Editor.Assets.EditorAssets.SetField",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsSetField)),
         description: "Edit one importer setting, timeline field, typed data field, or material field of an asset.",
         arguments: [
@@ -328,6 +352,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_READ_BYTES => AssetsEditorAssetsReadBytes {
         api: "Acacia.Editor.Assets.EditorAssets.ReadBytes",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsReadBytes)),
         description: "Read the whole source file an asset was imported from.",
         arguments: [
@@ -341,6 +366,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_WRITE_BYTES => AssetsEditorAssetsWriteBytes {
         api: "Acacia.Editor.Assets.EditorAssets.WriteBytes",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsWriteBytes)),
         description: "Write the whole of a project file under assets/, creating it when missing, and import it as one undo step. Returns the asset id.",
         arguments: [
@@ -356,6 +382,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION => AssetsEditorAssetsGetSourceRevision {
         api: "Acacia.Editor.Assets.EditorAssets.GetSourceRevision",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsGetSourceRevision)),
         description: "The revision of the source file an asset was imported from: the SHA-256 of its bytes.",
         arguments: [
@@ -369,6 +396,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_EDIT_FIELDS => AssetsEditorAssetsEditFields {
         api: "Acacia.Editor.Assets.EditorAssets.EditFields",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsEditFields)),
         description: "Apply edits to the fields of a typed data asset as one undo step: set values and add, remove or move array elements, addressed by paths such as waves[2].delay.",
         arguments: [
@@ -385,6 +413,7 @@ route_group! {
     ASSETS_NODE_ASSETS_SET_NODE_FIELD => AssetsNodeAssetsSetNodeField {
         api: "Acacia.Editor.Assets.NodeAssets.SetNodeField",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsNodeAssetsSetNodeField)),
         description: "Edit one local node field inside a Node asset source file.",
         arguments: [
@@ -401,6 +430,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_START_ASSET_EDITING => AssetsEditorAssetsStartAssetEditing {
         api: "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsStartAssetEditing)),
         description: "Record an asset-editing batch boundary.",
         arguments: [
@@ -413,6 +443,7 @@ route_group! {
     ASSETS_EDITOR_ASSETS_STOP_ASSET_EDITING => AssetsEditorAssetsStopAssetEditing {
         api: "Acacia.Editor.Assets.EditorAssets.StopAssetEditing",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsStopAssetEditing)),
         description: "Record an asset-editing batch boundary.",
         arguments: [

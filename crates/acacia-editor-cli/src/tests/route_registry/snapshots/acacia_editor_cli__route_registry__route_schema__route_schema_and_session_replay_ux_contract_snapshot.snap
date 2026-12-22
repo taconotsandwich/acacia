@@ -67,6 +67,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object HeadlessSnapshot",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -78,6 +79,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object { projectPath, projectName, engineVersion, isDirty, playModeState }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -89,6 +91,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string: Edit | Playing | Paused",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -106,6 +109,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -123,6 +127,7 @@ expression: value
         "active-play-session"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -146,6 +151,7 @@ expression: value
         "active-play-session"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -162,6 +168,7 @@ expression: value
         "runtime-backend"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -176,6 +183,7 @@ expression: value
         "active-play-session"
       ],
       "result": "object: serialized NodeFile { node_file, node: [..] }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -206,6 +214,7 @@ expression: value
         "active-play-session"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -226,6 +235,7 @@ expression: value
         "active-play-session"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -256,6 +266,7 @@ expression: value
         "active-play-session"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -286,6 +297,7 @@ expression: value
         "active-world"
       ],
       "result": "object: { path, width, height, nonBlank, meanLuma }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -301,6 +313,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -316,6 +329,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -329,6 +343,7 @@ expression: value
       ],
       "requirements": [],
       "result": "no-op command result",
+      "scope": "window",
       "surfaces": [
         "host"
       ]
@@ -340,6 +355,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object: { session: string|null }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -367,6 +383,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object: { status: \"ok\", session, domain, frame, records: [{ entity, graph, revision, execution, sourceNode, payload }] }, or { status: \"unavailable\", reason, detail }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -394,6 +411,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object: { status: \"ok\", session, domain, frame, records: [{ entity, graph, revision, execution, sourceNode, payload }] }, or { status: \"unavailable\", reason, detail }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -459,6 +477,7 @@ expression: value
         }
       ],
       "result": "object { jobId: u64 | null, message: string, result?: { polygonCount, vertexCount, boundsMin, boundsMax } }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -483,6 +502,7 @@ expression: value
         "acacia-rendering"
       ],
       "result": "string: the generated WGSL fragment shader",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -512,6 +532,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "list<vec2>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -546,6 +567,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "vec2",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -580,6 +602,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "object: { found, segment, t, distance }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -609,6 +632,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "list<object>: updated start, inserted point, updated end",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -628,6 +652,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "bool",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -641,6 +666,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "object: { active, selectedPoints }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -670,6 +696,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -683,6 +710,7 @@ expression: value
         "acacia-terrain2d"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -703,6 +731,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "window",
       "surfaces": [
         "host"
       ]
@@ -727,6 +756,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object SnapSettings",
+      "scope": "window",
       "surfaces": [
         "host"
       ]
@@ -752,6 +782,7 @@ expression: value
       ],
       "requirements": [],
       "result": "string: active tool id, or command result when setting",
+      "scope": "window",
       "surfaces": [
         "host"
       ]
@@ -771,6 +802,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "string",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -790,6 +822,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "string: project-relative tile data source path",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -809,6 +842,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "object: { path, source }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -822,6 +856,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "object: shared brush state",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -841,6 +876,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "object: updated shared brush state",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -854,6 +890,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -869,6 +906,7 @@ expression: value
         "open-project"
       ],
       "result": "object { jobId: u64 | null, message: string }",
+      "scope": "project",
       "surfaces": [
         "host",
         "live"
@@ -881,6 +919,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object: { state, policy, locked }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -900,6 +939,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object: { policy, state }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -917,6 +957,7 @@ expression: value
         "compiled-scripts"
       ],
       "result": "object: { mode, message }",
+      "scope": "session",
       "surfaces": [
         "host",
         "live"
@@ -931,6 +972,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object: { locked }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -944,6 +986,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object: { locked }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1003,6 +1046,7 @@ expression: value
         "open-project"
       ],
       "result": "object { jobId: u64 | null, message: string } | BuildReport",
+      "scope": "project",
       "surfaces": [
         "host",
         "live"
@@ -1025,6 +1069,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "project",
       "surfaces": [
         "host"
       ]
@@ -1038,6 +1083,7 @@ expression: value
         "open-project"
       ],
       "result": "object { requested: list<string>, enabled: list<string>, packages: list<EnginePackage> }",
+      "scope": "project",
       "surfaces": [
         "host"
       ]
@@ -1060,6 +1106,7 @@ expression: value
         "open-project"
       ],
       "result": "object { requested: list<string>, enabled: list<string> }",
+      "scope": "project",
       "surfaces": [
         "host"
       ]
@@ -1071,6 +1118,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object WorldDocument { id, path, name } | null",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1092,6 +1140,7 @@ expression: value
         "open-project"
       ],
       "result": "object WorldDocument { id, path, name }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1113,6 +1162,7 @@ expression: value
         "open-project"
       ],
       "result": "object WorldDocument { id, path, name }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1135,6 +1185,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1162,6 +1213,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1184,6 +1236,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1204,6 +1257,7 @@ expression: value
         "active-world"
       ],
       "result": "string",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1224,6 +1278,7 @@ expression: value
         "active-world"
       ],
       "result": "string",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1244,6 +1299,7 @@ expression: value
         "active-world"
       ],
       "result": "bool",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1264,6 +1320,7 @@ expression: value
         "active-world"
       ],
       "result": "list<string>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1275,6 +1332,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<LauncherProjectInfo>",
+      "scope": "launcher",
       "surfaces": [
         "host"
       ]
@@ -1286,6 +1344,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object LauncherSettings",
+      "scope": "launcher",
       "surfaces": [
         "host"
       ]
@@ -1303,6 +1362,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object LauncherProjectStatus",
+      "scope": "launcher",
       "surfaces": [
         "host"
       ]
@@ -1324,6 +1384,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object LauncherProjectInfo | null",
+      "scope": "launcher",
       "surfaces": [
         "host"
       ]
@@ -1350,6 +1411,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object LauncherProjectResult",
+      "scope": "launcher",
       "surfaces": [
         "host"
       ]
@@ -1367,6 +1429,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object LauncherProjectInfo | null",
+      "scope": "launcher",
       "surfaces": [
         "host"
       ]
@@ -1384,6 +1447,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "command result",
+      "scope": "launcher",
       "surfaces": [
         "host"
       ]
@@ -1410,6 +1474,7 @@ expression: value
         "open-project"
       ],
       "result": "object { jobId: u64 | null, message: string, result?: { assetIds: list<string> } }",
+      "scope": "project",
       "surfaces": [
         "host"
       ]
@@ -1437,6 +1502,7 @@ expression: value
         "acacia-rendering3d"
       ],
       "result": "string AssetId",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1464,6 +1530,7 @@ expression: value
         "acacia-rendering"
       ],
       "result": "string AssetId",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1491,6 +1558,7 @@ expression: value
         "data-manifest"
       ],
       "result": "string AssetId",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1513,6 +1581,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "string path",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1545,6 +1614,7 @@ expression: value
         "acacia-animation3d"
       ],
       "result": "string path",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1572,6 +1642,7 @@ expression: value
         "acacia-timeline"
       ],
       "result": "string path",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1585,6 +1656,7 @@ expression: value
         "open-project"
       ],
       "result": "list<AssetImporterDescriptor>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1606,6 +1678,7 @@ expression: value
         "open-project"
       ],
       "result": "object { assetCount: i64, staleCount: i64, importedCount: i64 }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1625,6 +1698,7 @@ expression: value
         "open-project"
       ],
       "result": "list<AssetFolderInfo>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1644,6 +1718,7 @@ expression: value
         "open-project"
       ],
       "result": "list<AssetInfo>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1663,6 +1738,7 @@ expression: value
         "open-project"
       ],
       "result": "object AssetInfo",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1682,6 +1758,7 @@ expression: value
         "open-project"
       ],
       "result": "object AssetInfo | null",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1701,6 +1778,7 @@ expression: value
         "open-project"
       ],
       "result": "string",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1720,6 +1798,7 @@ expression: value
         "open-project"
       ],
       "result": "object { totalCount: u64, assets: list<AssetInfo> }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1739,6 +1818,7 @@ expression: value
         "open-project"
       ],
       "result": "object AssetPreview",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1758,6 +1838,7 @@ expression: value
         "open-project"
       ],
       "result": "object AssetDependencyInfo",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1784,6 +1865,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1810,6 +1892,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1831,6 +1914,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1857,6 +1941,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1878,6 +1963,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1897,6 +1983,7 @@ expression: value
         "open-project"
       ],
       "result": "list<string>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1923,6 +2010,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1954,6 +2042,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -1973,6 +2062,7 @@ expression: value
         "open-project"
       ],
       "result": "string base64 bytes",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2004,6 +2094,7 @@ expression: value
         "open-project"
       ],
       "result": "string AssetId",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2023,6 +2114,7 @@ expression: value
         "open-project"
       ],
       "result": "string sha256",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2059,6 +2151,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2095,6 +2188,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2126,6 +2220,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2163,6 +2258,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2200,6 +2296,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2237,6 +2334,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2269,6 +2367,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "string inserted acacia-id",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2291,6 +2390,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2336,6 +2436,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "object: { status: \"ok\", session, frame, canvases } | { status: \"unavailable\", reason, detail }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2347,6 +2448,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "no-op command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2358,6 +2460,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "no-op command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2377,6 +2480,7 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "string",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2396,6 +2500,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2415,6 +2520,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2428,6 +2534,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2439,6 +2546,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "bool",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2450,6 +2558,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "bool",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2461,6 +2570,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string | null",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2472,6 +2582,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string | null",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2487,6 +2598,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2502,6 +2614,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2519,6 +2632,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "u64 scope id",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2538,6 +2652,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2549,6 +2664,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<string NodeId>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2560,6 +2676,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string NodeId | null",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2585,6 +2702,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2599,6 +2717,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2610,6 +2729,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<WorldNodeInfo>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2629,6 +2749,7 @@ expression: value
         "active-world"
       ],
       "result": "list<WorldNodeInfo>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2648,6 +2769,7 @@ expression: value
         "active-world"
       ],
       "result": "object WorldNodeInfo",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2675,6 +2797,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2697,6 +2820,7 @@ expression: value
         "active-world"
       ],
       "result": "string NodeId | null",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2719,6 +2843,7 @@ expression: value
         "active-world"
       ],
       "result": "string NodeId | null",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2741,6 +2866,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2768,6 +2894,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2795,6 +2922,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2822,6 +2950,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2846,6 +2975,7 @@ expression: value
         "active-world"
       ],
       "result": "object NodePose2D { position: vec2, rotation: f32, scale: vec2 }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2873,6 +3003,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2897,6 +3028,7 @@ expression: value
         "active-world"
       ],
       "result": "object NodePose3D { position: vec3, rotation: quat, scale: vec3 }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2924,6 +3056,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2941,6 +3074,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string NodeId | null",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2969,6 +3103,7 @@ expression: value
         "active-world"
       ],
       "result": "string NodeId",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -2997,6 +3132,7 @@ expression: value
         "active-world"
       ],
       "result": "command result; value is the new node asset's project-relative path",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3034,6 +3170,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3071,6 +3208,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3095,6 +3233,7 @@ expression: value
         "active-world"
       ],
       "result": "object InspectorContext",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3114,6 +3253,7 @@ expression: value
         "active-world"
       ],
       "result": "list<ComponentSchema>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3133,6 +3273,7 @@ expression: value
         "active-world"
       ],
       "result": "list<ComponentSchema>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3161,6 +3302,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3189,6 +3331,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3209,6 +3352,7 @@ expression: value
         "compiled-scripts"
       ],
       "result": "list<string>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3237,6 +3381,7 @@ expression: value
         "compiled-scripts"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3264,6 +3409,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3296,6 +3442,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3326,6 +3473,7 @@ expression: value
         "component-manifest"
       ],
       "result": "object PropertyValue",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3369,6 +3517,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3422,6 +3571,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3450,6 +3600,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3483,6 +3634,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3505,6 +3657,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3532,6 +3685,7 @@ expression: value
         "open-project"
       ],
       "result": "string",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3551,6 +3705,7 @@ expression: value
         "open-project"
       ],
       "result": "string sha256",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3588,6 +3743,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3610,6 +3766,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<ConsoleLogEntry>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3623,6 +3780,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3642,6 +3800,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3661,6 +3820,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3680,6 +3840,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3699,6 +3860,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object ConsoleCommandResult",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3710,6 +3872,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<ConsoleCommand>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3727,6 +3890,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "\"EditorViewport\" | \"PlayMode\" | \"Remote\"",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3744,6 +3908,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object { enabled: bool, detailLevel: \"Minimal\" | \"Standard\" | \"Detailed\", gpuProfiling: bool, ringBufferCapacity: u64 }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3761,6 +3926,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object { target: \"EditorViewport\" | \"PlayMode\" | \"Remote\", summaries: list<object { frameNumber: u64, totalUs: f64 }>, selectedFrame: object { frameNumber: u64, totalUs: f64, droppedSpans: u64, phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, fixedUpdateIterations: u64 }, systems: list<object { name: string, phase: string, startUs: f64, durationUs: f64, threadIndex: u64, exclusive: bool }>, spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, counters: list<object { name: string, value: i64 }>, gauges: list<object { name: string, value: f64 }>, gpuPasses: list<object { name: string, durationUs: f64 }> } | null }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3778,6 +3944,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object { frameNumber: u64, totalUs: f64, droppedSpans: u64, phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, fixedUpdateIterations: u64 }, systems: list<object { name: string, phase: string, startUs: f64, durationUs: f64, threadIndex: u64, exclusive: bool }>, spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, counters: list<object { name: string, value: i64 }>, gauges: list<object { name: string, value: f64 }>, gpuPasses: list<object { name: string, durationUs: f64 }> }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3795,6 +3962,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<object { frameNumber: u64, totalUs: f64, droppedSpans: u64, phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, fixedUpdateIterations: u64 }, systems: list<object { name: string, phase: string, startUs: f64, durationUs: f64, threadIndex: u64, exclusive: bool }>, spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, counters: list<object { name: string, value: i64 }>, gauges: list<object { name: string, value: f64 }>, gpuPasses: list<object { name: string, durationUs: f64 }> }>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3806,6 +3974,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3817,6 +3986,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3828,6 +3998,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3845,6 +4016,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "string",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3863,6 +4035,7 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\", source, previewing, frame, animators, sprites, history } | { status: \"none\" } | { status: \"refused\", reason, detail }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3894,6 +4067,7 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3913,6 +4087,7 @@ expression: value
         "acacia-animation3d"
       ],
       "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3937,6 +4112,7 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3966,6 +4142,7 @@ expression: value
         "acacia-animation3d"
       ],
       "result": "object: { status: \"ok\", handle } | { status: \"refused\", reason, detail }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -3984,6 +4161,7 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4002,6 +4180,7 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\" }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4031,6 +4210,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { assetId, sessionId, snapshot }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4054,6 +4234,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object with sessionId",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4077,6 +4258,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object with sessionId",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4090,6 +4272,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { activeSessionId, sessions }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4112,6 +4295,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object with sessionId",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4139,6 +4323,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object with sessionId",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4162,6 +4347,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4184,6 +4370,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4203,6 +4390,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph snapshot object, or null when no Graph is open",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4240,6 +4428,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { pan, zoom, selection, primary }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4273,6 +4462,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4306,6 +4496,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4329,6 +4520,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object, or null when selection is empty",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4362,6 +4554,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4390,6 +4583,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4428,6 +4622,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4459,6 +4654,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { pan, zoom, selection, primary }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4478,6 +4674,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { assetId, document }, or null when no Graph asset holds the document",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4504,6 +4701,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "command result with a Graph snapshot value",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4525,6 +4723,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { pan, zoom, selection, primary }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4544,6 +4743,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { active, frame, targets, target, pinnedTarget, stale, nodes, edges, diagnostic }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4570,6 +4770,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4609,6 +4810,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4643,6 +4845,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4682,6 +4885,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4711,6 +4915,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "Graph edit outcome object",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4735,6 +4940,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "list<object>: GraphContextAction entries",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4769,6 +4975,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "object: { edit, openAsset, revealNode, message }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4793,6 +5000,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "list<object>: NodeKindDescriptor entries",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4817,6 +5025,7 @@ expression: value
         "acacia-graph"
       ],
       "result": "list<object>: GraphNodePreviewAnswer entries",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4830,6 +5039,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4849,6 +5059,7 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4860,6 +5071,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<EditorJobSnapshot>",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -4877,6 +5089,7 @@ expression: value
         "open-project"
       ],
       "result": "u64 EditorJobId",
+      "scope": "session",
       "surfaces": [
         "live"
       ]
@@ -4900,6 +5113,7 @@ expression: value
         "open-project"
       ],
       "result": "u64 EditorJobId",
+      "scope": "project",
       "surfaces": [
         "live"
       ]
@@ -4923,6 +5137,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "live"
       ]
@@ -4946,6 +5161,7 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "scope": "project",
       "surfaces": [
         "live"
       ]
@@ -4970,6 +5186,7 @@ expression: value
         "viewport"
       ],
       "result": "object { pngBase64, width, height, nonBlank, meanLuma }",
+      "scope": "session",
       "surfaces": [
         "live"
       ]
@@ -4994,6 +5211,7 @@ expression: value
         "game-view"
       ],
       "result": "object { pngBase64, width, height, nonBlank, meanLuma }",
+      "scope": "session",
       "surfaces": [
         "live"
       ]
@@ -5017,6 +5235,7 @@ expression: value
         "game-view"
       ],
       "result": "object visible play state",
+      "scope": "window",
       "surfaces": [
         "live"
       ]
@@ -5039,6 +5258,7 @@ expression: value
         "active-play-session"
       ],
       "result": "object { queuedText: string, playing: bool }",
+      "scope": "window",
       "surfaces": [
         "live"
       ]
@@ -5061,6 +5281,7 @@ expression: value
         "active-play-session"
       ],
       "result": "object { queuedKeys: list<string>, playing: bool }",
+      "scope": "window",
       "surfaces": [
         "live"
       ]
@@ -5075,6 +5296,7 @@ expression: value
         "game-view"
       ],
       "result": "object runtime input state",
+      "scope": "window",
       "surfaces": [
         "live"
       ]
@@ -5096,6 +5318,7 @@ expression: value
         "visible-editor"
       ],
       "result": "object { panel: string }",
+      "scope": "window",
       "surfaces": [
         "live"
       ]
@@ -5120,6 +5343,7 @@ expression: value
         "open-project"
       ],
       "result": "object { selected: string }",
+      "scope": "window",
       "surfaces": [
         "live"
       ]
@@ -5148,6 +5372,7 @@ expression: value
         "selected-timeline"
       ],
       "result": "object timeline scrub state",
+      "scope": "window",
       "surfaces": [
         "live"
       ]

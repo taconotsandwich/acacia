@@ -71,6 +71,7 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object HeadlessSnapshot",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -96,6 +97,7 @@ expression: value
         "active-world"
       ],
       "result": "string NodeId | null",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -129,6 +131,7 @@ expression: value
         "active-world"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -159,6 +162,7 @@ expression: value
         "active-world"
       ],
       "result": "object InspectorContext",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -191,6 +195,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -243,6 +248,7 @@ expression: value
         "component-manifest"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -276,6 +282,7 @@ expression: value
         "acacia-rendering"
       ],
       "result": "string AssetId",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -303,6 +310,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "string path",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -325,6 +333,7 @@ expression: value
       ],
       "requirements": [],
       "result": "object ConsoleCommandResult",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -362,6 +371,7 @@ expression: value
         "active-world"
       ],
       "result": "object: { path, width, height, nonBlank, meanLuma }",
+      "scope": "session",
       "surfaces": [
         "host"
       ]

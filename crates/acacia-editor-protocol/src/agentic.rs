@@ -85,7 +85,8 @@ pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
                 "type": "boolean",
                 "description": concat!(
                     "Run every step in one tick as one undo step, and take them all back if one fails. ",
-                    "Jobs, tools that await and operations that cannot be undone are refused."
+                    "An atomic batch may call only session-scoped routes that are queries or that one undo ",
+                    "takes back; jobs and tools that await are refused."
                 )
             },
             "expectRevision": {

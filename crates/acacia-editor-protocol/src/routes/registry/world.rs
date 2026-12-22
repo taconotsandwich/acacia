@@ -4,6 +4,7 @@ route_group! {
     WORLD_SELECTION_NODES => WorldSelectionNodes {
         api: "Acacia.Editor.World.Selection.Nodes",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldSelectionNodes)),
         description: "Return selected world nodes.",
         arguments: [
@@ -16,6 +17,7 @@ route_group! {
     WORLD_SELECTION_ACTIVE => WorldSelectionActive {
         api: "Acacia.Editor.World.Selection.Active",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldSelectionActive)),
         description: "Return the active selected world node.",
         arguments: [
@@ -28,6 +30,7 @@ route_group! {
     WORLD_SELECTION_SET => WorldSelectionSet {
         api: "Acacia.Editor.World.Selection.Set",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldSelectionSet)),
         description: "Set world-node selection.",
         arguments: [
@@ -42,6 +45,7 @@ route_group! {
     WORLD_SELECTION_CLEAR => WorldSelectionClear {
         api: "Acacia.Editor.World.Selection.Clear",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldSelectionClear)),
         description: "Clear world-node selection.",
         arguments: [
@@ -54,6 +58,7 @@ route_group! {
     WORLD_WORLD_NODES_GET_ROOT_NODES => WorldWorldNodesGetRootNodes {
         api: "Acacia.Editor.World.WorldNodes.GetRootNodes",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesGetRootNodes)),
         description: "List root world nodes.",
         arguments: [
@@ -66,6 +71,7 @@ route_group! {
     WORLD_WORLD_NODES_GET_CHILDREN => WorldWorldNodesGetChildren {
         api: "Acacia.Editor.World.WorldNodes.GetChildren",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesGetChildren)),
         description: "List direct children for a world node.",
         arguments: [
@@ -79,6 +85,7 @@ route_group! {
     WORLD_WORLD_NODES_GET_NODE => WorldWorldNodesGetNode {
         api: "Acacia.Editor.World.WorldNodes.GetNode",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesGetNode)),
         description: "Get one world node by id.",
         arguments: [
@@ -92,6 +99,7 @@ route_group! {
     WORLD_WORLD_NODES_RENAME => WorldWorldNodesRename {
         api: "Acacia.Editor.World.WorldNodes.Rename",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesRename)),
         description: "Rename a world node.",
         arguments: [
@@ -106,6 +114,7 @@ route_group! {
     WORLD_WORLD_NODES_CREATE_NODE => WorldWorldNodesCreateNode {
         api: "Acacia.Editor.World.WorldNodes.CreateNode",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesCreateNode)),
         description: "Create a world node.",
         arguments: [
@@ -119,6 +128,7 @@ route_group! {
     WORLD_WORLD_NODES_DUPLICATE => WorldWorldNodesDuplicate {
         api: "Acacia.Editor.World.WorldNodes.Duplicate",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesDuplicate)),
         description: "Duplicate a world node.",
         arguments: [
@@ -132,6 +142,7 @@ route_group! {
     WORLD_WORLD_NODES_DELETE => WorldWorldNodesDelete {
         api: "Acacia.Editor.World.WorldNodes.Delete",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesDelete)),
         description: "Delete a world node.",
         arguments: [
@@ -145,6 +156,7 @@ route_group! {
     WORLD_WORLD_NODES_REPARENT => WorldWorldNodesReparent {
         api: "Acacia.Editor.World.WorldNodes.Reparent",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesReparent)),
         description: "Move a world node under a new parent or to root.",
         arguments: [
@@ -159,6 +171,7 @@ route_group! {
     WORLD_WORLD_NODES_REORDER => WorldWorldNodesReorder {
         api: "Acacia.Editor.World.WorldNodes.Reorder",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesReorder)),
         description: "Set a world node sibling index.",
         arguments: [
@@ -173,6 +186,7 @@ route_group! {
     WORLD_WORLD_NODES_SET_ENABLED => WorldWorldNodesSetEnabled {
         api: "Acacia.Editor.World.WorldNodes.SetEnabled",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesSetEnabled)),
         description: "Set world node enabled state.",
         arguments: [
@@ -187,6 +201,7 @@ route_group! {
     WORLD_WORLD_NODES_GET_TRANSFORM2_D => WorldWorldNodesGetTransform2D {
         api: "Acacia.Editor.World.WorldNodes.GetTransform2D",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesGetTransform2D)),
         description: "Get a 2D world node transform.",
         arguments: [
@@ -201,6 +216,7 @@ route_group! {
     WORLD_WORLD_NODES_SET_TRANSFORM2_D => WorldWorldNodesSetTransform2D {
         api: "Acacia.Editor.World.WorldNodes.SetTransform2D",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesSetTransform2D)),
         description: "Set a 2D world node transform.",
         arguments: [
@@ -215,6 +231,7 @@ route_group! {
     WORLD_WORLD_NODES_GET_TRANSFORM3_D => WorldWorldNodesGetTransform3D {
         api: "Acacia.Editor.World.WorldNodes.GetTransform3D",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesGetTransform3D)),
         description: "Get a 3D world node transform.",
         arguments: [
@@ -229,6 +246,7 @@ route_group! {
     WORLD_WORLD_NODES_SET_TRANSFORM3_D => WorldWorldNodesSetTransform3D {
         api: "Acacia.Editor.World.WorldNodes.SetTransform3D",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesSetTransform3D)),
         description: "Set a 3D world node transform.",
         arguments: [
@@ -243,6 +261,7 @@ route_group! {
     WORLD_WORLD_NODES_FIND_BY_NAME => WorldWorldNodesFindByName {
         api: "Acacia.Editor.World.WorldNodes.FindByName",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesFindByName)),
         description: "Find the first world node with a name.",
         arguments: [
@@ -256,6 +275,7 @@ route_group! {
     WORLD_NODE_ASSETS_INSTANTIATE => WorldNodeAssetsInstantiate {
         api: "Acacia.Editor.World.NodeAssets.Instantiate",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldNodeAssetsInstantiate)),
         description: "Instantiate a node asset as a new world node.",
         arguments: [
@@ -270,6 +290,7 @@ route_group! {
     WORLD_NODE_ASSETS_CREATE_NODE_ASSET => WorldNodeAssetsCreateNodeAsset {
         api: "Acacia.Editor.World.NodeAssets.CreateNodeAsset",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldNodeAssetsCreateNodeAsset)),
         description: "Save the subtree rooted at a node as a reusable node asset under assets/node-assets/.",
         arguments: [
@@ -284,6 +305,7 @@ route_group! {
     WORLD_WORLD_INSPECTOR_SET_COMPONENT_FIELD => WorldWorldInspectorSetComponentField {
         api: "Acacia.Editor.World.WorldInspector.SetComponentField",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldInspectorSetComponentField)),
         description: "Set a raw component field string on a world node.",
         arguments: [
@@ -300,6 +322,7 @@ route_group! {
     WORLD_WORLD_INSPECTOR_SET_SCRIPT_FIELD => WorldWorldInspectorSetScriptField {
         api: "Acacia.Editor.World.WorldInspector.SetScriptField",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldInspectorSetScriptField)),
         description: "Set a raw script field string on a world node.",
         arguments: [

@@ -94,6 +94,7 @@ fn route_schema_inventory(descriptors: &[Value]) -> Vec<Value> {
             json!({
                 "api": descriptor["api"],
                 "kind": descriptor["kind"],
+                "scope": descriptor["scope"],
                 "surfaces": descriptor["surfaces"],
                 "requirements": descriptor["requirements"],
                 "arguments": descriptor["arguments"]

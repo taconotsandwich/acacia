@@ -140,6 +140,34 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
 }
 
 #[test]
+fn list_gives_the_scope_of_every_route_and_session_tool() {
+    let services = fixture();
+    for schema in [false, true] {
+        let listed = |operation: &str| {
+            let response = invoke(&services, "list", json!({"operation":operation,"schema":schema}));
+            assert!(response.is_success(), "{operation}: {response:?}");
+            let listed = serde_json::to_value(response.value).unwrap();
+            assert_eq!(listed["tools"][0]["name"], operation);
+            assert_eq!(listed["tools"][0]["inputSchema"].is_object(), schema);
+            listed["tools"][0]["scope"].clone()
+        };
+        for (operation, scope) in [
+            (routes::api::WORLD_WORLD_NODES_CREATE_NODE, "session"),
+            (routes::api::BUILD_BUILD_PLAYER, "project"),
+            (routes::api::LAUNCHER_LAUNCHER_RECENT_PROJECTS, "launcher"),
+            (routes::api::EDITOR_APPLICATION_REPAINT_ALL, "window"),
+            ("jobs.cancel", "session"),
+            ("jobs.artifact", "project"),
+            ("session.status", "session"),
+        ] {
+            assert_eq!(listed(operation), scope, "{operation}");
+        }
+        assert_eq!(listed("fixture.agentic.create"), Value::Null);
+    }
+    services.shutdown_with_host();
+}
+
+#[test]
 fn headless_discovery_omits_window_routes_and_rejects_them() {
     let services = fixture();
     assert!(!invoke(&services, "list", json!({"operation":routes::api::DOCK_SELECT_PANEL})).is_success());

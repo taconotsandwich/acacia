@@ -2,6 +2,18 @@
 
 use super::*;
 
+/// Why an atomic batch refuses to call `operation`, directly or from a tool, if
+/// it does.
+pub(crate) fn atomic_refusal(operation: &str) -> Option<String> {
+    let admitted = routes::route_spec(operation).is_some_and(|spec| spec.rolls_back());
+    (!admitted).then(|| {
+        format!(
+            "{operation} is refused: an atomic batch may call only session-scoped routes that are queries or that \
+             one undo takes back"
+        )
+    })
+}
+
 /// What stops a run that named the revision its edit is based on, once.
 pub(super) fn revision_conflict(services: &EditorServices, run: &mut Run) -> Option<AgenticError> {
     let expected = run.expect_revision.take()?;

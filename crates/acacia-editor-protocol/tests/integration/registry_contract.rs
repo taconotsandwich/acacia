@@ -3,10 +3,46 @@ use std::collections::BTreeMap;
 use acacia_editor_protocol::{
     EditorHostValue,
     routes::{
-        LiveArguments, RouteArgumentError, RouteKind, TimelineScrubAction, api, job_finished_value, job_start_value,
-        route_spec, validate_live_arguments,
+        LiveArguments, RouteArgumentError, RouteKind, RouteScope, TimelineScrubAction, agentic_route_specs, api,
+        job_finished_value, job_start_value, route_spec, route_specs, validate_live_arguments,
     },
 };
+
+/// The label a descriptor and `list` give each scope. An exhaustive match, so a
+/// new scope has to name its label here.
+fn scope_label(scope: RouteScope) -> &'static str {
+    match scope {
+        RouteScope::Project => "project",
+        RouteScope::Launcher => "launcher",
+        RouteScope::Session => "session",
+        RouteScope::Window => "window",
+    }
+}
+
+#[test]
+fn every_route_describes_its_one_scope() {
+    crate::initialize_editor_registry();
+    for spec in route_specs().chain(agentic_route_specs()) {
+        let EditorHostValue::Object(descriptor) = spec.descriptor() else {
+            panic!("{}: a route descriptor must be an object", spec.api);
+        };
+        assert_eq!(
+            descriptor.get("scope"),
+            Some(&scope_label(spec.scope).into()),
+            "{}",
+            spec.api
+        );
+    }
+    for (api, scope) in [
+        (api::BUILD_BUILD_PLAYER, RouteScope::Project),
+        (api::LAUNCHER_LAUNCHER_RECENT_PROJECTS, RouteScope::Launcher),
+        (api::WORLD_WORLD_NODES_CREATE_NODE, RouteScope::Session),
+        (api::VIEWPORT_RENDER_FRAME, RouteScope::Session),
+        (api::DOCK_SELECT_PANEL, RouteScope::Window),
+    ] {
+        assert_eq!(route_spec(api).unwrap().scope, scope, "{api}");
+    }
+}
 
 #[test]
 fn live_render_dimensions_are_an_all_or_none_pair() {
@@ -161,7 +197,7 @@ fn job_routes_answer_with_one_shape_on_every_surface() {
 }
 
 #[test]
-fn atomic_batches_admit_queries_and_undoable_routes_only() {
+fn atomic_batches_admit_session_queries_and_undoable_routes_only() {
     crate::initialize_editor_registry();
     for api in [
         api::WORLD_WORLD_NODES_CREATE_NODE,
@@ -179,7 +215,12 @@ fn atomic_batches_admit_queries_and_undoable_routes_only() {
         api::ASSETS_EDITOR_ASSETS_DELETE,
         api::BUILD_BUILD_PLAYER,
         api::ASSETS_EDITOR_ASSETS_IMPORT,
+        api::LAUNCHER_LAUNCHER_RECENT_PROJECTS,
+        api::GAME_VIEW_INPUT_STATE,
     ] {
         assert!(!route_spec(api).unwrap().rolls_back(), "{api}");
+    }
+    for spec in route_specs().filter(|spec| spec.rolls_back()) {
+        assert_eq!(spec.scope, RouteScope::Session, "{}", spec.api);
     }
 }

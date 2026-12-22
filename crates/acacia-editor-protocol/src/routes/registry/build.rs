@@ -4,6 +4,7 @@ route_group! {
     BUILD_BUILD_SCRIPTS => BuildBuildScripts {
         api: "Acacia.Editor.Build.BuildScripts",
         kind: Job,
+        scope: Project,
         binding: crate::routes::RouteBinding::Override { host: crate::routes::HostRoute::Build(BuildRoute::BuildBuildScripts), live: crate::routes::LiveRoute::BuildScripts },
         description: "Start the project's C# script build on the active editor surface.",
         arguments: [
@@ -16,6 +17,7 @@ route_group! {
     SCRIPTING_SCRIPT_RELOAD_STATE => ScriptingScriptReloadState {
         api: "Acacia.Editor.Scripting.ScriptReloadState",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::ScriptingScriptReloadState)),
         description: "Return the editor script reload lifecycle state, active play-mode script-change policy, and reload lock status.",
         arguments: [
@@ -28,6 +30,7 @@ route_group! {
     SCRIPTING_SET_SCRIPT_CHANGE_POLICY => ScriptingSetScriptChangePolicy {
         api: "Acacia.Editor.Scripting.SetScriptChangePolicy",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::ScriptingSetScriptChangePolicy)),
         description: "Set how Build Scripts completion behaves while play mode has managed scripts loaded.",
         arguments: [
@@ -41,6 +44,7 @@ route_group! {
     SCRIPTING_RELOAD_SCRIPTS => ScriptingReloadScripts {
         api: "Acacia.Editor.Scripting.ReloadScripts",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Override { host: crate::routes::HostRoute::Build(BuildRoute::ScriptingReloadScripts), live: crate::routes::LiveRoute::ReloadScripts },
         description: "Reload managed scripts inside the active play session using the current built assembly.",
         arguments: [
@@ -53,6 +57,7 @@ route_group! {
     SCRIPTING_LOCK_SCRIPT_RELOAD => ScriptingLockScriptReload {
         api: "Acacia.Editor.Scripting.LockScriptReload",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::ScriptingLockScriptReload)),
         description: "Lock script reload during an unsafe editor interaction. Build Scripts completion leaves reload pending while locked.",
         arguments: [
@@ -65,6 +70,7 @@ route_group! {
     SCRIPTING_UNLOCK_SCRIPT_RELOAD => ScriptingUnlockScriptReload {
         api: "Acacia.Editor.Scripting.UnlockScriptReload",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::ScriptingUnlockScriptReload)),
         description: "Release one script reload lock acquired by LockScriptReload.",
         arguments: [
@@ -77,6 +83,7 @@ route_group! {
     BUILD_BUILD_PLAYER => BuildBuildPlayer {
         api: "Acacia.Editor.Build.BuildPlayer",
         kind: Job,
+        scope: Project,
         binding: crate::routes::RouteBinding::Override {
             host: crate::routes::HostRoute::Build(BuildRoute::BuildBuildPlayer),
             live: crate::routes::LiveRoute::BuildPlayer,
@@ -122,6 +129,7 @@ route_group! {
     BUILD_CREATE_SCRIPT => BuildCreateScript {
         api: "Acacia.Editor.Build.CreateScript",
         kind: Command,
+        scope: Project,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::BuildCreateScript)),
         description: "Create a new C# script asset (AcaciaScript subclass) from the project template.",
         arguments: [

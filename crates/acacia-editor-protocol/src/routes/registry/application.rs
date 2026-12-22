@@ -4,6 +4,7 @@ route_group! {
     EDITOR_APPLICATION_SESSION => EditorApplicationSession {
         api: "Acacia.Editor.EditorApplication.Session",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSession)),
         description: "Return the current editor session/project summary.",
         arguments: [
@@ -16,6 +17,7 @@ route_group! {
     EDITOR_APPLICATION_PLAY_MODE_STATE => EditorApplicationPlayModeState {
         api: "Acacia.Editor.EditorApplication.PlayModeState",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayModeState)),
         description: "Return the current play mode state.",
         arguments: [
@@ -28,6 +30,7 @@ route_group! {
     EDITOR_APPLICATION_ENTER_PLAY_MODE => EditorApplicationEnterPlayMode {
         api: "Acacia.Editor.EditorApplication.EnterPlayMode",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationEnterPlayMode)),
         description: "Enter play mode for the editor session.",
         arguments: [
@@ -40,6 +43,7 @@ route_group! {
     EDITOR_APPLICATION_PAUSE_PLAY_MODE => EditorApplicationPausePlayMode {
         api: "Acacia.Editor.EditorApplication.PausePlayMode",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPausePlayMode)),
         description: "Pause play mode.",
         arguments: [
@@ -52,6 +56,7 @@ route_group! {
     EDITOR_APPLICATION_STEP_FRAME => EditorApplicationStepFrame {
         api: "Acacia.Editor.EditorApplication.StepFrame",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationStepFrame)),
         description: "Advance play mode by one or more deterministic frames.",
         arguments: [
@@ -65,6 +70,7 @@ route_group! {
     EDITOR_APPLICATION_EXIT_PLAY_MODE => EditorApplicationExitPlayMode {
         api: "Acacia.Editor.EditorApplication.ExitPlayMode",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationExitPlayMode)),
         description: "Exit play mode and return to edit state.",
         arguments: [
@@ -77,6 +83,7 @@ route_group! {
     EDITOR_APPLICATION_PLAY_STATE_SNAPSHOT => EditorApplicationPlayStateSnapshot {
         api: "Acacia.Editor.EditorApplication.PlayStateSnapshot",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayStateSnapshot)),
         description: "Serialize the live play-mode world back to a node-file tree so an agent can read component values the simulation produced. Requires a runtime backend and an active play session.",
         arguments: [
@@ -89,6 +96,7 @@ route_group! {
     EDITOR_APPLICATION_SEND_COMMAND => EditorApplicationSendCommand {
         api: "Acacia.Editor.EditorApplication.SendCommand",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSendCommand)),
         description: "Inject a string command into a live play session by writing a running script's public string field. The headless 'input' channel for command-driven games (e.g. feeding a chess move): the script reads the value on the next StepFrame. Requires a runtime backend and an active scripted play session.",
         arguments: [
@@ -104,6 +112,7 @@ route_group! {
     EDITOR_APPLICATION_SEND_INPUT => EditorApplicationSendInput {
         api: "Acacia.Editor.EditorApplication.SendInput",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSendInput)),
         description: "Drive the live play session's keyboard for the next frame — the headless 'input' channel for real-time, input-driven games. The backend feeds raw device state so a running script reads it through the normal Keyboard API (Keyboard.Current.IsPressed) on the next StepFrame; the agent is the player. State persists until the next call: hold a key by repeating it each step, release it by omitting it. Requires a runtime backend and an active scripted play session.",
         arguments: [
@@ -117,6 +126,7 @@ route_group! {
     EDITOR_APPLICATION_SEND_POINTER => EditorApplicationSendPointer {
         api: "Acacia.Editor.EditorApplication.SendPointer",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSendPointer)),
         description: "Drive the live play session's mouse for the next frame — the pointer counterpart to SendInput. Sets the cursor position and the held buttons so a running script reads them through the mouse control paths (Mouse/Position, Mouse/LeftButton) on the next StepFrame. State persists until the next call. Requires a runtime backend and an active scripted play session.",
         arguments: [
@@ -132,6 +142,7 @@ route_group! {
     EDITOR_APPLICATION_RENDER_FRAME => EditorApplicationRenderFrame {
         api: "Acacia.Editor.EditorApplication.RenderFrame",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationRenderFrame)),
         description: "Render the current world document to an image file offscreen (a headless screenshot) so an agent can see what it is building without a window. In Play, a session that draws its own frames answers with the frame the Game View shows, at the Game View's size. Requires a runtime backend with a GPU adapter; the active camera drives the view and clear color.",
         arguments: [
@@ -147,6 +158,7 @@ route_group! {
     EDITOR_APPLICATION_SAVE_CURRENT_WORLD => EditorApplicationSaveCurrentWorld {
         api: "Acacia.Editor.EditorApplication.SaveCurrentWorld",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSaveCurrentWorld)),
         description: "Save the current world document.",
         arguments: [
@@ -159,6 +171,7 @@ route_group! {
     EDITOR_APPLICATION_SAVE_ALL => EditorApplicationSaveAll {
         api: "Acacia.Editor.EditorApplication.SaveAll",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSaveAll)),
         description: "Save the current world document.",
         arguments: [
@@ -171,6 +184,7 @@ route_group! {
     EDITOR_APPLICATION_REPAINT_ALL => EditorApplicationRepaintAll {
         api: "Acacia.Editor.EditorApplication.RepaintAll",
         kind: Command,
+        scope: Window,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationRepaintAll)),
         description: "Record a repaint request.",
         arguments: [
@@ -183,6 +197,7 @@ route_group! {
     EDITOR_APPLICATION_PLAY_INSPECTION_SESSION => EditorApplicationPlayInspectionSession {
         api: "Acacia.Editor.Inspection.Play.Session",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayInspectionSession)),
         description: "Name the running Play session, which every inspection request carries.",
         arguments: [],
@@ -194,6 +209,7 @@ route_group! {
     EDITOR_APPLICATION_PLAY_INSPECT => EditorApplicationPlayInspect {
         api: "Acacia.Editor.Inspection.Play.Inspect",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayInspect)),
         description: "Ask a domain of the running Play session what it sees.",
         arguments: [
@@ -209,6 +225,7 @@ route_group! {
     EDITOR_APPLICATION_PLAY_INSPECTION_COMMAND => EditorApplicationPlayInspectionCommand {
         api: "Acacia.Editor.Inspection.Play.Command",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayInspectionCommand)),
         description: "Hand a domain of the running Play session a command, and read back what it changed.",
         arguments: [

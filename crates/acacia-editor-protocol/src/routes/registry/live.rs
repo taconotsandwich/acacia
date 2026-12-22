@@ -14,13 +14,16 @@ pub mod api {
     pub const LIVE_TIMELINE_SCRUB: &str = "Acacia.Editor.Live.TimelineScrub";
 }
 
-use crate::routes::{LiveRoute, RefreshTarget, RouteArgument, RouteBinding, RouteKind, RouteRequirement, RouteSpec};
+use crate::routes::{
+    LiveRoute, RefreshTarget, RouteArgument, RouteBinding, RouteKind, RouteRequirement, RouteScope, RouteSpec,
+};
 
 pub static ROUTES: &[RouteSpec] = &[
     RouteSpec {
         constant: "AUTHORING_LIGHTING_BAKE_REFLECTIONS",
         api: api::AUTHORING_LIGHTING_BAKE_REFLECTIONS,
         kind: RouteKind::CommandValue,
+        scope: RouteScope::Session,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
         description: "Bake enabled reflection probes using the canonical capture pipeline and report an asynchronous job.",
         arguments: &[],
@@ -33,6 +36,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "AUTHORING_LIGHTING_BAKE_SCENE",
         api: api::AUTHORING_LIGHTING_BAKE_SCENE,
         kind: RouteKind::CommandValue,
+        scope: RouteScope::Project,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
         description: "Bake the saved world's probe volumes and lightmaps off the editor thread.",
         arguments: &[RouteArgument {
@@ -50,6 +54,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "DIAGNOSTICS_JOBS_CANCEL",
         api: api::DIAGNOSTICS_JOBS_CANCEL,
         kind: RouteKind::Command,
+        scope: RouteScope::Session,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
         description: "Request cancellation from the job's existing background owner.",
         arguments: &[RouteArgument {
@@ -67,6 +72,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "BUILD_BUILD_PIPELINE_CLEAN",
         api: api::BUILD_BUILD_PIPELINE_CLEAN,
         kind: RouteKind::Command,
+        scope: RouteScope::Project,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
         description: "Remove the products and caches of a build profile.",
         arguments: &[RouteArgument {
@@ -84,6 +90,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "VIEWPORT_RENDER_FRAME",
         api: api::VIEWPORT_RENDER_FRAME,
         kind: RouteKind::Query,
+        scope: RouteScope::Session,
         requirements: &[RouteRequirement::Viewport],
         description: "Capture the authoring viewport as a PNG image.",
         arguments: RENDER_ARGUMENTS,
@@ -100,6 +107,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "GAME_VIEW_RENDER_FRAME",
         api: api::GAME_VIEW_RENDER_FRAME,
         kind: RouteKind::Query,
+        scope: RouteScope::Session,
         requirements: &[RouteRequirement::GameView],
         description: "Capture the Game View through its runtime camera stack.",
         arguments: RENDER_ARGUMENTS,
@@ -116,6 +124,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "GAME_VIEW_PLAY",
         api: api::GAME_VIEW_PLAY,
         kind: RouteKind::CommandValue,
+        scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
         description: "Drive or inspect the visible Game View play lifecycle.",
         arguments: &[RouteArgument {
@@ -133,6 +142,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "GAME_VIEW_SEND_TEXT",
         api: api::GAME_VIEW_SEND_TEXT,
         kind: RouteKind::CommandValue,
+        scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::ActivePlaySession],
         description: "Insert text into the visible Game View runtime input stream.",
         arguments: &[RouteArgument {
@@ -150,6 +160,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "GAME_VIEW_SEND_INPUT",
         api: api::GAME_VIEW_SEND_INPUT,
         kind: RouteKind::CommandValue,
+        scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::ActivePlaySession],
         description: "Set held keys in the visible Game View runtime input stream.",
         arguments: &[RouteArgument {
@@ -167,6 +178,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "GAME_VIEW_INPUT_STATE",
         api: api::GAME_VIEW_INPUT_STATE,
         kind: RouteKind::Query,
+        scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
         description: "Inspect the visible Game View runtime input state.",
         arguments: &[],
@@ -179,6 +191,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "DOCK_SELECT_PANEL",
         api: api::DOCK_SELECT_PANEL,
         kind: RouteKind::CommandValue,
+        scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor],
         description: "Select a dock panel in the running editor window.",
         arguments: &[RouteArgument {
@@ -196,6 +209,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "LIVE_SELECT_ASSET",
         api: api::LIVE_SELECT_ASSET,
         kind: RouteKind::CommandValue,
+        scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
         description: "Select a project asset and repaint selection-driven surfaces.",
         arguments: &[RouteArgument {
@@ -213,6 +227,7 @@ pub static ROUTES: &[RouteSpec] = &[
         constant: "LIVE_TIMELINE_SCRUB",
         api: api::LIVE_TIMELINE_SCRUB,
         kind: RouteKind::CommandValue,
+        scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::SelectedTimeline],
         description: "Drive the selected timeline's begin/update/end scrub lifecycle.",
         arguments: &[

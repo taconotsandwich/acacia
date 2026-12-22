@@ -4,6 +4,7 @@ acacia_editor_protocol::route_group! {
     ASSETS_EDITOR_ASSETS_CREATE_UI_DOCUMENT => CreateDocument {
         api: "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
         kind: CommandValue,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-ui", operation: "CreateDocument" })),
         description: "Create a UI document asset at assets/ui/<name>.html from a default template, and register it. Returns the project-relative path.",
         arguments: [
@@ -17,6 +18,7 @@ acacia_editor_protocol::route_group! {
     ASSETS_CSS_ASSETS_SET_STYLESHEET_FIELD => SetCssStylesheetField {
         api: "Acacia.Editor.Assets.CssAssets.SetStylesheetField",
         kind: Command,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-ui", operation: "SetCssStylesheetField" })),
         description: "Edit one selector or declaration value in a standalone CSS asset.",
         arguments: [
@@ -32,6 +34,7 @@ acacia_editor_protocol::route_group! {
     UI_UI_DOCUMENTS_SET_ELEMENT_FIELD => SetElementField {
         api: "Acacia.Editor.UI.UIDocuments.SetElementField",
         kind: Command,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-ui", operation: "SetElementField" })),
         description: "Edit one field of a UIDocument element identified by its required acacia-id.",
         arguments: [
@@ -48,6 +51,7 @@ acacia_editor_protocol::route_group! {
     UI_UI_DOCUMENTS_SET_STYLESHEET_FIELD => SetStylesheetField {
         api: "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
         kind: Command,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-ui", operation: "SetStylesheetField" })),
         description: "Edit one selector or declaration value in a project-local CSS file linked from a UIDocument.",
         arguments: [
@@ -64,6 +68,7 @@ acacia_editor_protocol::route_group! {
     UI_UI_DOCUMENTS_SET_STYLE_PROPERTY => SetStyleProperty {
         api: "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
         kind: Command,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-ui", operation: "SetStyleProperty" })),
         description: "Set one CSS property for a UIDocument element identified by its required acacia-id.",
         arguments: [
@@ -80,6 +85,7 @@ acacia_editor_protocol::route_group! {
     UI_UI_DOCUMENTS_INSERT_ELEMENT_TEMPLATE => InsertElementTemplate {
         api: "Acacia.Editor.UI.UIDocuments.InsertElementTemplate",
         kind: CommandValue,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-ui", operation: "InsertElementTemplate" })),
         description: "Insert one authored HTML/CSS UI element template into a UIDocument. The inserted element receives an explicit acacia-id and the matching CSS class/style block.",
         arguments: [
@@ -95,6 +101,7 @@ acacia_editor_protocol::route_group! {
     UI_UI_DOCUMENTS_PREPARE_AUTHORING_IDS => PrepareAuthoringIds {
         api: "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds",
         kind: Command,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-ui", operation: "PrepareAuthoringIds" })),
         description: "Explicitly rewrite an imported UIDocument source to add stable acacia-id attributes for strict hierarchy authoring.",
         arguments: [
@@ -108,6 +115,7 @@ acacia_editor_protocol::route_group! {
     UI_LIVE_DEBUGGER_INSPECT => LiveDebuggerInspect {
         api: "Acacia.Editor.UI.LiveDebugger.Inspect",
         kind: CommandValue,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
             acacia_editor_protocol::routes::HostRoute::Package(
                 acacia_editor_protocol::routes::PackageRoute {

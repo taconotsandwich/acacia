@@ -4,6 +4,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_ANIMATION_INSPECT => Inspect {
         api: "Acacia.Editor.Authoring.Animation.Inspect",
         kind: CommandValue,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "Inspect" })),
         description: "Read what is animating: the running Play session, or else the open graph or sprite clip preview.",
         arguments: [],
@@ -15,6 +16,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_ANIMATION_REVEAL_ENTRY => RevealEntry {
         api: "Acacia.Editor.Authoring.Animation.RevealEntry",
         kind: CommandValue,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "RevealEntry" })),
         description: "Show where a runtime entry was authored: its graph node or its asset.",
         arguments: [
@@ -29,6 +31,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_ANIMATION_OPEN_PREVIEW => OpenPreview {
         api: "Acacia.Editor.Authoring.Animation.OpenPreview",
         kind: CommandValue,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "OpenPreview" })),
         description: "Preview an animation graph from its import, replacing the open preview.",
         arguments: [
@@ -42,6 +45,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_ANIMATION_STEP_PREVIEW => StepPreview {
         api: "Acacia.Editor.Authoring.Animation.StepPreview",
         kind: CommandValue,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "StepPreview" })),
         description: "Run the open animation preview one frame.",
         arguments: [
@@ -55,6 +59,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_ANIMATION_PLAY_PREVIEW_STATE => PlayPreviewState {
         api: "Acacia.Editor.Authoring.Animation.PlayPreviewState",
         kind: CommandValue,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "PlayPreviewState" })),
         description: "Play a state of a playback channel in the open animation preview.",
         arguments: [
@@ -70,6 +75,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_ANIMATION_INTERRUPT_PREVIEW => InterruptPreview {
         api: "Acacia.Editor.Authoring.Animation.InterruptPreview",
         kind: CommandValue,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "InterruptPreview" })),
         description: "End what the open animation preview plays. Its result reads Cancelled, and the preview stays open to read it.",
         arguments: [],
@@ -81,6 +87,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_ANIMATION_CLOSE_PREVIEW => ClosePreview {
         api: "Acacia.Editor.Authoring.Animation.ClosePreview",
         kind: CommandValue,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "ClosePreview" })),
         description: "End the open animation preview.",
         arguments: [],

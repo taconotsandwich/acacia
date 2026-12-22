@@ -7,6 +7,7 @@ macro_rules! route_group {
             $constant:ident => $variant:ident {
                 api: $api:literal,
                 kind: $kind:ident,
+                scope: $scope:ident,
                 binding: $binding:expr,
                 description: $description:literal,
                 arguments: [
@@ -43,6 +44,7 @@ macro_rules! route_group {
                     constant: stringify!($constant),
                     api: api::$constant,
                     kind: $crate::routes::RouteKind::$kind,
+                    scope: $crate::routes::RouteScope::$scope,
                     requirements: &[$($requirement),*],
                     description: $description,
                     arguments: &[

@@ -4,6 +4,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_SHAPE_OUTLINE_COMPUTE => ShapeOutlineCompute {
         api: "Acacia.Editor.Authoring.ShapeOutline.Compute",
         kind: Query,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-terrain2d", operation: "ShapeOutlineCompute" })),
         description: "Flatten a shape into a normalized outline.",
         arguments: [
@@ -19,6 +20,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_SHAPE_OUTLINE_EVALUATE => ShapeOutlineEvaluate {
         api: "Acacia.Editor.Authoring.ShapeOutline.Evaluate",
         kind: Query,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-terrain2d", operation: "ShapeOutlineEvaluate" })),
         description: "Evaluate a shape segment.",
         arguments: [
@@ -35,6 +37,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_SHAPE_OUTLINE_FIND_NEAREST => ShapeOutlineFindNearest {
         api: "Acacia.Editor.Authoring.ShapeOutline.FindNearest",
         kind: Query,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-terrain2d", operation: "ShapeOutlineFindNearest" })),
         description: "Find the nearest point on a shape.",
         arguments: [
@@ -51,6 +54,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_SHAPE_OUTLINE_SPLIT => ShapeOutlineSplit {
         api: "Acacia.Editor.Authoring.ShapeOutline.Split",
         kind: Query,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-terrain2d", operation: "ShapeOutlineSplit" })),
         description: "Split a segment without changing its curve.",
         arguments: [
@@ -66,6 +70,7 @@ acacia_editor_protocol::route_group! {
     AUTHORING_SHAPE_OUTLINE_IS_CLOCKWISE => ShapeOutlineIsClockwise {
         api: "Acacia.Editor.Authoring.ShapeOutline.IsClockwise",
         kind: Query,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-terrain2d", operation: "ShapeOutlineIsClockwise" })),
         description: "Test the winding of a closed outline.",
         arguments: [
@@ -79,6 +84,7 @@ acacia_editor_protocol::route_group! {
     TERRAIN2D_SHAPE_TOOL_GET_STATE => ShapeToolGetState {
         api: "Acacia.Editor.Authoring.Terrain2DShapeTool.GetState",
         kind: CommandValue,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-terrain2d", operation: "ShapeToolGetState" })),
         description: "Read the active Terrain2D shape tool and selected point indices.",
         arguments: [
@@ -92,6 +98,7 @@ acacia_editor_protocol::route_group! {
     TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT => ShapeToolSetSelectedPoint {
         api: "Acacia.Editor.Authoring.Terrain2DShapeTool.SetSelectedPoint",
         kind: Command,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-terrain2d", operation: "ShapeToolSetSelectedPoint" })),
         description: "Edit one selected terrain point through the active tool and its undo scope.",
         arguments: [
@@ -106,6 +113,7 @@ acacia_editor_protocol::route_group! {
     TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED => ShapeToolSelectionChanged {
         api: "Acacia.Editor.Authoring.Terrain2DShapeTool.SelectionChanged",
         kind: Command,
+        scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-terrain2d", operation: "ShapeToolSelectionChanged" })),
         description: "Queue a point-selection notification from the engine tool.",
         arguments: [

@@ -1,6 +1,9 @@
 use std::collections::BTreeSet;
 
-use acacia_editor_protocol::routes::{RouteBinding, api, route_count, route_spec, route_specs};
+use acacia_editor_protocol::{
+    editor_registry,
+    routes::{RouteBinding, api, route_count, route_spec, route_specs, undoable::UndoableRoutes},
+};
 
 #[test]
 fn registry_has_one_spec_per_route() {
@@ -28,4 +31,15 @@ fn registry_has_one_spec_per_route() {
         route_spec(api::SCRIPTING_RELOAD_SCRIPTS).unwrap().binding,
         RouteBinding::Override { .. }
     ));
+}
+
+#[test]
+fn every_undoable_package_route_rolls_back() {
+    crate::initialize_editor_registry();
+    let packages = editor_registry().entries::<UndoableRoutes>();
+    assert!(!packages.is_empty(), "no package contributes an undoable route");
+    for api in packages.iter().flat_map(|routes| routes.0) {
+        let spec = route_spec(api).unwrap_or_else(|| panic!("{api} names no route"));
+        assert!(spec.rolls_back(), "{api}");
+    }
 }

@@ -47,6 +47,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
@@ -92,6 +93,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]

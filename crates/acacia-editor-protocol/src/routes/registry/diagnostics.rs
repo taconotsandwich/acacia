@@ -4,6 +4,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_CONSOLE_GET_ENTRIES => DiagnosticsEditorConsoleGetEntries {
         api: "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleGetEntries)),
         description: "Read editor console entries.",
         arguments: [
@@ -18,6 +19,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_CONSOLE_CLEAR => DiagnosticsEditorConsoleClear {
         api: "Acacia.Editor.Diagnostics.EditorConsole.Clear",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleClear)),
         description: "Clear editor console entries.",
         arguments: [
@@ -30,6 +32,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_CONSOLE_SET_ERROR_PAUSE_ENABLED => DiagnosticsEditorConsoleSetErrorPauseEnabled {
         api: "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleSetErrorPauseEnabled)),
         description: "Set whether PlayMode pauses when the runtime logs an error.",
         arguments: [
@@ -43,6 +46,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_CONSOLE_SET_COLLAPSE_ENABLED => DiagnosticsEditorConsoleSetCollapseEnabled {
         api: "Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleSetCollapseEnabled)),
         description: "Set whether console duplicate collapse is enabled.",
         arguments: [
@@ -56,6 +60,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_CONSOLE_SET_CLEAR_ON_PLAY => DiagnosticsEditorConsoleSetClearOnPlay {
         api: "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleSetClearOnPlay)),
         description: "Set whether the console clears when entering play mode.",
         arguments: [
@@ -69,6 +74,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_CONSOLE_EXECUTE => DiagnosticsEditorConsoleExecute {
         api: "Acacia.Editor.Diagnostics.EditorConsole.Execute",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleExecute)),
         description: "Execute an editor console command line.",
         arguments: [
@@ -82,6 +88,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_CONSOLE_GET_COMMANDS => DiagnosticsEditorConsoleGetCommands {
         api: "Acacia.Editor.Diagnostics.EditorConsole.GetCommands",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorConsoleGetCommands)),
         description: "List available editor console commands.",
         arguments: [
@@ -94,6 +101,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_PROFILER_TARGET => DiagnosticsEditorProfilerTarget {
         api: "Acacia.Editor.Diagnostics.EditorProfiler.Target",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(
             crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerTarget),
         ),
@@ -114,6 +122,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_PROFILER_CONFIG => DiagnosticsEditorProfilerConfig {
         api: "Acacia.Editor.Diagnostics.EditorProfiler.Config",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(
             crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerConfig),
         ),
@@ -138,6 +147,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_PROFILER_GET_SNAPSHOT => DiagnosticsEditorProfilerGetSnapshot {
         api: "Acacia.Editor.Diagnostics.EditorProfiler.GetSnapshot",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(
             crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerGetSnapshot),
         ),
@@ -164,6 +174,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_PROFILER_GET_FRAME => DiagnosticsEditorProfilerGetFrame {
         api: "Acacia.Editor.Diagnostics.EditorProfiler.GetFrame",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(
             crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerGetFrame),
         ),
@@ -188,6 +199,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_PROFILER_GET_FRAMES => DiagnosticsEditorProfilerGetFrames {
         api: "Acacia.Editor.Diagnostics.EditorProfiler.GetFrames",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(
             crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerGetFrames),
         ),
@@ -212,6 +224,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_PROFILER_CLEAR => DiagnosticsEditorProfilerClear {
         api: "Acacia.Editor.Diagnostics.EditorProfiler.Clear",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(
             crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerClear),
         ),
@@ -225,6 +238,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_PROFILER_PAUSE => DiagnosticsEditorProfilerPause {
         api: "Acacia.Editor.Diagnostics.EditorProfiler.Pause",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(
             crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerPause),
         ),
@@ -238,6 +252,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_PROFILER_RESUME => DiagnosticsEditorProfilerResume {
         api: "Acacia.Editor.Diagnostics.EditorProfiler.Resume",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(
             crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerResume),
         ),
@@ -251,6 +266,7 @@ route_group! {
     DIAGNOSTICS_EDITOR_PROFILER_EXPORT_CHROME_TRACE => DiagnosticsEditorProfilerExportChromeTrace {
         api: "Acacia.Editor.Diagnostics.EditorProfiler.ExportChromeTrace",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(
             crate::routes::HostRoute::Diagnostics(DiagnosticsRoute::DiagnosticsEditorProfilerExportChromeTrace),
         ),

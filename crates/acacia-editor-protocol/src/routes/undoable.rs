@@ -1,9 +1,9 @@
-use super::{RouteKind, RouteSpec, api};
+use super::{RouteKind, RouteScope, RouteSpec, api};
 
-/// The mutating routes one undo takes back whole. Only these, and queries, may
-/// run inside an atomic batch, whose rollback is that undo. A route belongs here
-/// only when everything it changes is journaled: selection, which undo leaves
-/// alone, and anything reaching past the project, do not.
+/// The mutating routes one undo takes back whole. Only these, and the session's
+/// queries, may run inside an atomic batch, whose rollback is that undo. A
+/// route belongs here only when everything it changes is journaled: selection,
+/// which undo leaves alone, and anything reaching past the project, do not.
 const UNDOABLE: &[&str] = &[
     api::WORLD_WORLD_NODES_RENAME,
     api::WORLD_WORLD_NODES_CREATE_NODE,
@@ -41,13 +41,19 @@ pub struct UndoableRoutes(pub &'static [&'static str]);
 
 impl RouteSpec {
     /// Whether an undo takes back all this route does, which a query trivially
-    /// meets by doing nothing.
+    /// meets by doing nothing. The undo history belongs to the session, so a
+    /// route of any other scope never does.
     pub fn rolls_back(&self) -> bool {
-        self.kind == RouteKind::Query
-            || UNDOABLE.contains(&self.api)
-            || crate::editor_registry()
-                .entries::<UndoableRoutes>()
-                .iter()
-                .any(|routes| routes.0.contains(&self.api))
+        self.scope == RouteScope::Session
+            && (self.kind == RouteKind::Query
+                || UNDOABLE.contains(&self.api)
+                || crate::editor_registry()
+                    .entries::<UndoableRoutes>()
+                    .iter()
+                    .any(|routes| routes.0.contains(&self.api)))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/undoable.rs"]
+mod tests;
