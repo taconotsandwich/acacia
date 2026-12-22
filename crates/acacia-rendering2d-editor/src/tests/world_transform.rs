@@ -50,16 +50,16 @@ fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents()
         );
         if !general {
             parent = parent.with_transform_2d(TransformData2D {
-                position: parent_transform.position.to_array(),
-                rotation: parent_transform.rotation,
-                scale: parent_transform.scale.to_array(),
+                position: parent_transform.local_position().to_array(),
+                rotation: parent_transform.local_rotation(),
+                scale: parent_transform.local_scale().to_array(),
             });
         }
         let mut child =
             Node::new_with_dimension("child", "Child", NodeDimension::D2).with_transform_2d(TransformData2D {
-                position: child_transform.position.to_array(),
-                rotation: child_transform.rotation,
-                scale: child_transform.scale.to_array(),
+                position: child_transform.local_position().to_array(),
+                rotation: child_transform.local_rotation(),
+                scale: child_transform.local_scale().to_array(),
             });
         child.parent_id = Some("parent".into());
         let mut state = EditorState::default();
@@ -79,13 +79,13 @@ fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents()
         };
         for (actual, expected) in f64_vec(&value, "position")
             .into_iter()
-            .zip(expected.position.to_array())
+            .zip(expected.position().to_array())
         {
             assert!((actual - f64::from(expected)).abs() < 0.0001);
         }
-        for (actual, expected) in f64_vec(&value, "scale").into_iter().zip(expected.scale.to_array()) {
+        for (actual, expected) in f64_vec(&value, "scale").into_iter().zip(expected.scale().to_array()) {
             assert!((actual - f64::from(expected)).abs() < 0.0001);
         }
-        assert!((f64_field(&value, "rotation") - f64::from(expected.rotation)).abs() < 0.0001);
+        assert!((f64_field(&value, "rotation") - f64::from(expected.rotation())).abs() < 0.0001);
     }
 }

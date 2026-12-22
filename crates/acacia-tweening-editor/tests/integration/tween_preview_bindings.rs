@@ -43,20 +43,30 @@ fn transform_bindings_resolve_frame_preview_and_restore_original_values() {
         let mut preview = TweenPreview::begin(&mut app.world, &clip, &bindings).unwrap();
         preview.seek(0.5).unwrap();
         assert_eq!(
-            preview.world().get_component::<Transform3D>(node).unwrap().position,
+            preview
+                .world()
+                .get_component::<Transform3D>(node)
+                .unwrap()
+                .local_position(),
             Vec3::new(3., 4., 5.)
         );
     }
-    assert_eq!(app.world.get_component::<Transform3D>(node).unwrap().position, initial);
+    assert_eq!(
+        app.world.get_component::<Transform3D>(node).unwrap().local_position(),
+        initial
+    );
 
     let rendered = std::sync::Arc::new(std::sync::Mutex::new(Vec3::ZERO));
     let observed = rendered.clone();
     app.add_exclusive_system(Phase::Render, move |world: &mut World| {
-        *observed.lock().unwrap() = world.get_component::<WorldTransform3D>(node).unwrap().position;
+        *observed.lock().unwrap() = world.get_component::<WorldTransform3D>(node).unwrap().position();
     });
     let frame = TweenFramePreview::new(&mut app.world, clip, bindings, 0.5).unwrap();
     frame.render(&mut app).unwrap();
     assert_eq!(*rendered.lock().unwrap(), Vec3::new(3., 4., 5.));
-    assert_eq!(app.world.get_component::<Transform3D>(node).unwrap().position, initial);
+    assert_eq!(
+        app.world.get_component::<Transform3D>(node).unwrap().local_position(),
+        initial
+    );
     assert!(resolve_bindings(&app.world, &descriptions, |_| None).is_err());
 }

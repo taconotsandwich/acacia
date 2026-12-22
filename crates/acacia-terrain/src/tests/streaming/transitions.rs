@@ -443,7 +443,7 @@ fn state_machine_obeys_spec_transitions_under_random_camera_walks() {
                 && let Some(handle) = &tile.tile_data
                 && tick % 3 == 0
             {
-                acacia_loader::engine::handle_set_loaded(&handle, stub_tile_data(tile.coord));
+                acacia_loader::engine::handle_set_loaded(handle, stub_tile_data(tile.coord));
             }
         }
 

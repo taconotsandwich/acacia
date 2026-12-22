@@ -2,7 +2,7 @@
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, Transform2D, WorldTransform2D};
+use acacia_ecs::{FixedTimestep, Transform2D};
 use acacia_navigation2d::{Avoidance2D, NavMesh2D, NavMeshAgent2D, NavigationPlugin2D, NavigationWorld2D};
 use glam::Vec2;
 

@@ -104,31 +104,28 @@ impl Scene {
     }
 
     fn move_by(&mut self, entity: Entity, offset: Vec3) {
-        self.app
-            .world
-            .get_component_mut::<WorldTransform3D>(entity)
-            .unwrap()
-            .position += offset;
+        let wt = self.app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+        *wt = acacia_ecs::engine::world_transform_3d(wt.position() + offset, wt.rotation(), wt.scale());
     }
 
     fn set_rest_height(&mut self, height: f32) {
-        self.app
+        let wt = self
+            .app
             .world
             .get_component_mut::<WorldTransform3D>(self.water)
-            .unwrap()
-            .position
-            .y = height;
+            .unwrap();
+        *wt = acacia_ecs::engine::world_transform_3d(wt.position().with_y(height), wt.rotation(), wt.scale());
     }
 
     pub(super) fn set_optics(&mut self, absorption: Vec3, scattering: Vec3) {
         let water = self.app.world.get_component_mut::<WaterSurface>(self.water).unwrap();
-        water.absorption = absorption;
-        water.scattering = scattering;
+        water.set_absorption(absorption);
+        water.set_scattering(scattering);
     }
 
     pub(super) fn set_optics_default(&mut self) {
         let default = WaterSurface::default();
-        self.set_optics(default.absorption, default.scattering);
+        self.set_optics(default.absorption(), default.scattering());
     }
 }
 

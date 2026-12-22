@@ -46,8 +46,11 @@ fn thin_pixels(
     let mut receivers = 0;
     app.world
         .query_each_mut::<(&MeshRenderer, &mut WorldTransform3D), Active, ()>(|(_, transform)| {
-            transform.scale.z = 0.02;
-            transform.position.z = FACE.z - 0.01;
+            *transform = acacia_ecs::engine::world_transform_3d(
+                transform.position().with_z(FACE.z - 0.01),
+                transform.rotation(),
+                transform.scale().with_z(0.02),
+            );
             receivers += 1;
         });
     assert_eq!(receivers, 1);

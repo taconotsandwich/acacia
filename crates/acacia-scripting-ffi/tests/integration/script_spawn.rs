@@ -230,11 +230,11 @@ fn two_dimensional_world_placement_survives_parenting() {
     );
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     let local = world.get_component::<Transform2D>(root).unwrap();
-    assert_eq!(local.position, glam::Vec2::splat(10.0));
-    assert_eq!(local.scale, glam::Vec2::splat(0.5));
+    assert_eq!(local.local_position(), glam::Vec2::splat(10.0));
+    assert_eq!(local.local_scale(), glam::Vec2::splat(0.5));
     let global = world.get_component::<WorldTransform2D>(root).unwrap();
-    assert_eq!(global.position, glam::Vec2::new(120.0, 70.0));
-    assert_eq!(global.scale, glam::Vec2::ONE);
+    assert_eq!(global.position(), glam::Vec2::new(120.0, 70.0));
+    assert_eq!(global.scale(), glam::Vec2::ONE);
 }
 
 /// Under a parent flipped on y, the root's local carries the flip on its
@@ -285,16 +285,16 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
         assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
         let local = *world.get_component::<Transform2D>(root).unwrap();
         assert!(
-            local.position.abs_diff_eq(Vec2::new(10.0, -10.0), 1e-4)
-                && (local.rotation + 0.3).abs() < 1e-5
-                && local.scale.abs_diff_eq(Vec2::new(0.5, -0.5), 1e-5),
+            local.local_position().abs_diff_eq(Vec2::new(10.0, -10.0), 1e-4)
+                && (local.local_rotation() + 0.3).abs() < 1e-5
+                && local.local_scale().abs_diff_eq(Vec2::new(0.5, -0.5), 1e-5),
             "{local:?}"
         );
         let global = *world.get_component::<WorldTransform2D>(root).unwrap();
         assert!(
-            global.position.abs_diff_eq(Vec2::new(120.0, 70.0), 1e-4)
-                && (global.rotation - 0.3).abs() < 1e-5
-                && global.scale.abs_diff_eq(Vec2::ONE, 1e-5),
+            global.position().abs_diff_eq(Vec2::new(120.0, 70.0), 1e-4)
+                && (global.rotation() - 0.3).abs() < 1e-5
+                && global.scale().abs_diff_eq(Vec2::ONE, 1e-5),
             "{global:?}"
         );
     }
@@ -339,9 +339,9 @@ fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
         assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
         assert_eq!(world.get_component::<acacia_ecs::Parent>(root).unwrap().0, parent);
         let local = world.get_component::<Transform2D>(root).unwrap();
-        assert_eq!(local.position, glam::Vec2::new(120.0, 70.0));
+        assert_eq!(local.local_position(), glam::Vec2::new(120.0, 70.0));
         let global = world.get_component::<WorldTransform2D>(root).unwrap();
-        assert_eq!(global.position, glam::Vec2::new(120.0, 70.0));
+        assert_eq!(global.position(), glam::Vec2::new(120.0, 70.0));
     }
 }
 
@@ -437,10 +437,10 @@ fn three_dimensional_world_placement_survives_parenting() {
     );
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     let local = world.get_component::<Transform3D>(root).unwrap();
-    assert_eq!(local.position, glam::Vec3::splat(5.0));
+    assert_eq!(local.local_position(), glam::Vec3::splat(5.0));
     let global = world.get_component::<WorldTransform3D>(root).unwrap();
-    assert_eq!(global.position, glam::Vec3::splat(20.0));
-    assert_eq!(global.scale, glam::Vec3::ONE);
+    assert_eq!(global.position(), glam::Vec3::splat(20.0));
+    assert_eq!(global.scale(), glam::Vec3::ONE);
 }
 
 #[test]

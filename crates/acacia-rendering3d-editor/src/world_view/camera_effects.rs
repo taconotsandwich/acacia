@@ -2,7 +2,7 @@
 //! runtime would draw from.
 
 use acacia_core::Entity;
-use acacia_ecs::World;
+use acacia_ecs::{Active, World};
 use acacia_post::CameraEffectAvailability;
 use acacia_render::CameraRenderOverrides;
 use acacia_render::engine::camera_render_overrides_bit_eq;
@@ -40,9 +40,8 @@ pub(super) fn sync(
         (None, CameraLens::default(), CameraRenderOverrides::default()),
         |(entity, camera)| {
             let overrides = world
-                .is_component_enabled::<CameraRenderOverrides>(entity)
-                .then(|| world.get_component::<CameraRenderOverrides>(entity).map(|c| c.clone()))
-                .flatten()
+                .query_one::<&CameraRenderOverrides, Active, ()>(entity)
+                .map(|overrides| overrides.get().clone())
                 .unwrap_or_default();
             (Some(entity), camera.lens(), overrides)
         },

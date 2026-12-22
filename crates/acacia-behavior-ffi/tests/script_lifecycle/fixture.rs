@@ -1,9 +1,8 @@
 use super::*;
-use acacia_app::Time;
-use acacia_app::engine::TimeState;
 use acacia_script_cs::ffi::world_ptr::enter_world;
 use acacia_script_cs::hosting::managed_fn::ManagedFn;
 use acacia_script_cs::systems::script_fixed_update;
+use acacia_script_time::time::TimeSnapshot;
 
 const BRAIN: &str = "ScriptTestAssembly.BehaviorLifecycleBrain";
 const HELPER: &str = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
@@ -23,6 +22,8 @@ pub unsafe fn resolve<F: ManagedFn>(runtime: &CoreClrRuntime, assembly_dll: &Pat
 
 pub struct Brain {
     pub world: World,
+    /// The clock `world` holds: each update writes it there before it runs.
+    pub clock: TimeSnapshot,
     pub entity: acacia_core::Entity,
     pub type_id: ScriptTypeId,
     pub gc_handle: u64,
@@ -56,7 +57,8 @@ impl Brain {
         world.insert_resource(ScriptTypeMap::new());
         world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(assembly_dll)));
         world.register_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
-        world.insert_resource(Time::new());
+        let clock = TimeSnapshot::default();
+        world.insert_resource(clock.to_time());
 
         let entity = world.spawn();
         let type_id = managed_script_type_id(BRAIN);
@@ -96,6 +98,7 @@ impl Brain {
         unsafe {
             Self {
                 world,
+                clock,
                 entity,
                 type_id,
                 gc_handle,
@@ -115,9 +118,8 @@ impl Brain {
     }
 
     pub fn update(&mut self) -> Vec<String> {
-        let time = self.world.resource_mut::<Time>();
-        let next = time.frame_count() + 1;
-        TimeState::of_mut(time).set_frame_count(next);
+        self.clock.frame_count += 1;
+        self.world.insert_resource(self.clock.to_time());
         self.same_frame_update()
     }
 
@@ -127,9 +129,8 @@ impl Brain {
     }
 
     pub fn fixed_update(&mut self) -> Vec<String> {
-        let time = self.world.resource_mut::<Time>();
-        let next = time.fixed_tick_count() + 1;
-        TimeState::of_mut(time).set_fixed_tick_count(next);
+        self.clock.fixed_tick_count += 1;
+        self.world.insert_resource(self.clock.to_time());
         script_fixed_update(&mut self.world, DELTA);
         self.events()
     }

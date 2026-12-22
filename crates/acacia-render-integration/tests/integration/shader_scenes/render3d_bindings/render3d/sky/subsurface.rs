@@ -4,7 +4,7 @@ use super::surface::SurfaceScene;
 use acacia_app::App;
 use acacia_core::MaterialPipelineKind;
 use acacia_gpu::GpuDevice;
-use acacia_image::{ImageFormat, Texture};
+use acacia_image::ImageFormat;
 use acacia_light3d::AtmosphereLight;
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_render::{AcaciaRenderer, RenderingPath};

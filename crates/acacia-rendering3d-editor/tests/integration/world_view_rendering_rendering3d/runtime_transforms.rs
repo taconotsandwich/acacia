@@ -31,7 +31,7 @@ fn gizmo_follows_the_node_immediately_after_a_reload_world_transform_edit() {
 
     // Simulate the inspector committing a transform edit: clear previous frame's
     // immediate draw, reload the world, and draw again with no engine tick.
-    acacia_gizmos::engine::tick_and_clear_gizmos_3d(&mut renderer.app.world.resource_mut::<Gizmos3D>(), 0.0);
+    acacia_gizmos::engine::tick_and_clear_gizmos_3d(renderer.app.world.resource_mut::<Gizmos3D>(), 0.0);
     renderer.reload_world(&after_edit).unwrap();
     renderer.update_gizmo();
 

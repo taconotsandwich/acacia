@@ -152,7 +152,9 @@ pub(crate) fn reference_vertices(
 fn blend(matrices: &[Mat4], influence: &SkinInfluence, [position, normal, tangent]: [Vec3; 3]) -> [Vec3; 3] {
     let mut blended = [Vec3::ZERO; 3];
     let mut total = 0.0;
-    for (joint, weight) in influence.joints().into_iter().zip(influence.weights()) {
+    let joints = acacia_core::engine::skin_influence_joints(influence);
+    let weights = acacia_core::engine::skin_influence_weights(influence);
+    for (joint, weight) in joints.into_iter().zip(weights) {
         let Some(matrix) = matrices.get(usize::from(joint)).filter(|_| weight > 0.0) else {
             continue;
         };

@@ -69,13 +69,13 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     let local = *world.get_component::<Transform2D>(node).unwrap();
     let after = *world.get_component::<WorldTransform2D>(node).unwrap();
     for (what, pose) in [
-        ("local", (local.position, local.rotation, local.scale)),
-        ("world", (after.position, after.rotation, after.scale)),
+        ("local", (local.local_position(), local.local_rotation(), local.local_scale())),
+        ("world", (after.position(), after.rotation(), after.scale())),
     ] {
         assert!(
-            pose.0.abs_diff_eq(before.position, 1e-4)
-                && (pose.1 - before.rotation).abs() < 1e-5
-                && pose.2.abs_diff_eq(before.scale, 1e-5),
+            pose.0.abs_diff_eq(before.position(), 1e-4)
+                && (pose.1 - before.rotation()).abs() < 1e-5
+                && pose.2.abs_diff_eq(before.scale(), 1e-5),
             "{what} pose {pose:?} must equal the world pose before {before:?}"
         );
     }

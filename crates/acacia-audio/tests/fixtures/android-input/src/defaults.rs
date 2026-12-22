@@ -39,7 +39,7 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     if format.device_id != output.id {
         return Err(format!("output identity changed: {format:?}"));
     }
-    drop(state);
+    drop(state_audio);
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
     let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
     let mut capture = app

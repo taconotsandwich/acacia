@@ -12,7 +12,7 @@ use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor,
     FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderOutputDescriptor, RenderResources, RenderTargetSettings,
-    ResourceSizing, drive_render_pipeline, engine::RhiRenderGraph,
+    ResourceSizing, drive_render_pipeline,
 };
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState};
 use acacia_rhi::{

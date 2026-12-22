@@ -8,7 +8,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::{AssetServer, Handle};
 use acacia_render::{
     AcaciaRenderer, CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderTargetSettings,
-    ScreenSize, SortLayers, TextRenderer, engine::RhiRenderGraph, feature::AcaciaRenderFeature,
+    ScreenSize, SortLayers, TextRenderer, engine::RhiRenderGraph,
 };
 use acacia_render2d::{AcaciaSpritesFeature, Camera2D, PixelsPerUnit, Sprite, SpriteRenderer};
 use acacia_rhi::TextureFormat;
@@ -280,8 +280,8 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     // Frame 2: Move UICanvas to ("Overlay", 5), above both Yellow Sprite and TextRenderer.
     {
         let canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
-        canvas.sort_layer = fg;
-        canvas.sort_order = 5;
+        canvas.set_sort_layer(fg);
+        canvas.set_sort_order(5);
     }
     let frame2 = render_and_read(&mut app);
     assert!(close(pixel(&frame2, 12, 12), [0, 0, 255, 255]));
@@ -299,8 +299,8 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     // Frame 3: Return UICanvas to ("Gameplay", 0) and push TextRenderer behind yellow sprite ("Gameplay", 5).
     {
         let canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
-        canvas.sort_layer = mid;
-        canvas.sort_order = 0;
+        canvas.set_sort_layer(mid);
+        canvas.set_sort_order(0);
         let text = app.world.get_component_mut::<TextRenderer>(text_entity).unwrap();
         text.set_sort_layer(mid);
         text.set_sort_order(5);

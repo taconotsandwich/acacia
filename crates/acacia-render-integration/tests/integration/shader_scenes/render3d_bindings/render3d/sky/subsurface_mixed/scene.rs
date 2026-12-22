@@ -2,9 +2,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_core::{AssetId, MaterialPipelineKind};
-use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
-use acacia_image::{ImageFormat, Texture};
+use acacia_image::ImageFormat;
 use acacia_light3d::AtmosphereLight;
 use acacia_material::{
     AcaciaSubsurfaceFeature, Clearcoat, DiffusionProfile, Eye, Hair, MaterialStore, PbrMaterial, ShadingModel, Sheen,

@@ -38,7 +38,7 @@ fn a_baked_renderer_without_the_constructor_registry_fails_the_player_seam() {
 #[test]
 fn platform_plugins_install_video_ui_runtime() {
     let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
+    app.add_plugins(acacia_app::MinimalPlugins);
     let config = runtime_config_with_packages(&[
         "acacia-core",
         "acacia-input",
@@ -181,7 +181,7 @@ fn a_mixed_composition_draws_ui_in_the_jobs_of_both_camera_kinds() {
         "acacia-ui",
     ]);
     let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
+    app.add_plugins(acacia_app::MinimalPlugins);
     plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
     plugins::render::add_platform_plugins_after_gpu(&mut app, &config);
 

@@ -5,8 +5,8 @@
 //! editor linked in like any other.
 
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as AnimationKeys;
-use acacia_behavior::BehaviorGraph;
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
+use acacia_behavior::engine::{behavior_graph_from_runtime_bytes, behavior_graph_required_leaves};
 use acacia_core::AssetId;
 use acacia_core::DiagnosticSeverity;
 use acacia_editor::host::EditorHost;
@@ -20,7 +20,7 @@ use acacia_graph_editor::session::GraphEditing;
 use super::behavior_graphs::{
     connect, enter, errors, field, imported, imported_runtime_bytes, named, property_key, set_text,
 };
-use super::graph_schemas::{GRAPH_EDITOR, create};
+use super::graph_schemas::{ANIMATION_EDITOR, BEHAVIOR_EDITOR, create};
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
 
 mod fixture;
@@ -76,7 +76,7 @@ fn a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runt
     // still reads its choices from the graph.
     let (session, _) = EditorSession::open_project(&project.root, None).unwrap();
     let reopened = acacia_editor_host::editor_services::fixture::services_for_session(session);
-    install_linked_editors(&reopened, &project.root, &[GRAPH_EDITOR]);
+    install_linked_editors(&reopened, &project.root, &[ANIMATION_EDITOR, BEHAVIOR_EDITOR]);
     {
         let mut session = reopened.session().borrow_mut();
         let opened = session.graphs_mut().open_graph_asset(&asset.to_string());
@@ -97,9 +97,8 @@ fn a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runt
 
     // What the import committed carries the picked name and the reference in the
     // task's config, on the leaf the runtime calls.
-    let graph = BehaviorGraph::from_runtime_bytes(&imported_runtime_bytes(&project.root, asset)).unwrap();
-    let leaf = graph
-        .required_leaves()
+    let graph = behavior_graph_from_runtime_bytes(&imported_runtime_bytes(&project.root, asset)).unwrap();
+    let leaf = behavior_graph_required_leaves(&graph)
         .iter()
         .find(|leaf| leaf.name() == "game.set-float")
         .expect("the task's leaf");

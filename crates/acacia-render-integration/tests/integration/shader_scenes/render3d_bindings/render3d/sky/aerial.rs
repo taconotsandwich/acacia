@@ -87,8 +87,11 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                                 });
                             for entity in meshes {
                                 let transform = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
-                                transform.position.z = distance;
-                                transform.scale = Vec3::splat(distance * 0.5);
+                                *transform = acacia_ecs::engine::world_transform_3d(
+                                    transform.position().with_z(distance),
+                                    transform.rotation(),
+                                    Vec3::splat(distance * 0.5),
+                                );
                             }
                             app.world.resource_mut::<AcaciaRenderer>().shape_for(Some(path));
                         })

@@ -140,7 +140,7 @@ fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
     fixture.world.set_parent(fixture.entity, parent);
     fixture.world.propagate_transforms_2d();
     let pose = *fixture.world.get_component::<WorldTransform2D>(fixture.entity).unwrap();
-    assert!(pose.scale.x > 0.0 && pose.scale.y < 0.0, "{pose:?}");
+    assert!(pose.scale().x > 0.0 && pose.scale().y < 0.0, "{pose:?}");
     let peer = ConnectionId(7);
     let bridge = bridge_with(&[peer]);
     let mut server = EcsIrServerReplication::new();
@@ -165,9 +165,9 @@ fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
     assert_eq!(
         node.local_pose,
         Some(SpawnPlacement::D2(acacia_core::NodePose2D::new(
-            pose.position,
-            pose.rotation,
-            pose.scale,
+            pose.position(),
+            pose.rotation(),
+            pose.scale(),
         )))
     );
 }

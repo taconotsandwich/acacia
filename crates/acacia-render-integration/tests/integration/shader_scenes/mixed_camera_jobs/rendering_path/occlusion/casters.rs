@@ -60,7 +60,7 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
         .with_local_scale(Vec3::splat(4.0))
         .to_world();
     if matches!(kind, Caster::Static) {
-        let model = glam::Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, position);
+        let model = glam::Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), position);
         app.world.resource_mut::<StaticInstanceBatches>().insert(
             StaticInstanceOwner { entity, key: 0 },
             vec![
@@ -232,7 +232,7 @@ fn directional_shadows_include_casters_behind_the_camera() {
         app.world
             .query_each::<(acacia_core::Entity, &WorldTransform3D, &MeshRenderer), acacia_ecs::Active, ()>(
                 |(entity, transform, _)| {
-                    if transform.position.z > FACE.z + 10.0 {
+                    if transform.position().z > FACE.z + 10.0 {
                         caster = Some(entity);
                     }
                 },

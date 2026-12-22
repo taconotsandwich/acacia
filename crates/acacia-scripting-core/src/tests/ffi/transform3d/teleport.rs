@@ -54,7 +54,7 @@ mod teleport_tests {
                 world
                     .get_component::<WorldTransform3D>(entity)
                     .unwrap()
-                    .position
+                    .position()
                     .x,
                 11.0
             );
@@ -235,7 +235,7 @@ mod teleport_tests {
         enter_world(&mut world, |_| {
             enter_deferred();
             begin_script_overlay();
-            assert_eq!(get_position(entity).x, original.position.x);
+            assert_eq!(get_position(entity).x, original.local_position().x);
             assert!(crate::script_commands::overlay_get(native).is_none());
             end_script_overlay();
             exit_deferred();

@@ -9,7 +9,6 @@ use acacia_post::{
     AcaciaSsrFeature, AcaciaTonemapFeature, AcaciaVolumetricFeature,
 };
 use acacia_render::engine::RhiRenderGraph;
-use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{
     CurrentViewHistory, FrameTargetKind, RenderTargetSettings, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
 };
@@ -103,7 +102,7 @@ fn draw(
         });
     });
     for feature in features {
-        acacia_render::engine::run_feature_passes(&feature, &mut graph, world);
+        acacia_render::engine::run_feature_passes(feature.as_ref(), &mut graph, world);
     }
     graph.import_texture("target", target);
     graph.add_pass("present", |pass| {

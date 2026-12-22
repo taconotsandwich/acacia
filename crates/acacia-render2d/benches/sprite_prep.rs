@@ -94,10 +94,11 @@ impl Fixture {
         let span = self.arena_half * 0.5;
         let travel = PAN * self.frame as f32;
         let position = Vec2::new((travel.x % span) - span * 0.5, (travel.y % span) - span * 0.5);
-        self.world
+        let wt = self
+            .world
             .get_component_mut::<WorldTransform2D>(self.camera)
-            .expect("fixture retains its camera")
-            .position = position;
+            .expect("fixture retains its camera");
+        *wt = acacia_ecs::engine::world_transform_2d(position, wt.rotation(), wt.scale());
     }
 
     fn move_subset(&mut self) {
@@ -107,7 +108,7 @@ impl Fixture {
                 .world
                 .get_component_mut::<WorldTransform2D>(entity)
                 .expect("fixture retains moving sprite");
-            tx.position += delta;
+            *tx = acacia_ecs::engine::world_transform_2d(tx.position() + delta, tx.rotation(), tx.scale());
         }
     }
 

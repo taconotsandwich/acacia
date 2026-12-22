@@ -3,7 +3,7 @@
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform2D, WorldTransform3D};
+use acacia_ecs::{FixedTimestep, Transform3D};
 use acacia_navigation::debug::NavDebugConfig;
 use acacia_navigation2d::{Avoidance2D, NavMeshAgent2D, NavigationPlugin2D};
 use acacia_navigation3d::Avoidance3D;

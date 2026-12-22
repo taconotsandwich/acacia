@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_audio::engine::AudioState;
 use acacia_audio::*;
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
@@ -20,11 +21,12 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
     );
     match dimension {
         GeometryDimension::TwoD => {
-            app.world.get_component_mut::<Transform2D>(entity).unwrap().position = position.truncate();
             app.world
-                .get_component_mut::<WorldTransform2D>(entity)
+                .get_component_mut::<Transform2D>(entity)
                 .unwrap()
-                .position = position.truncate();
+                .set_local_position(position.truncate());
+            let wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
+            *wt = acacia_ecs::engine::world_transform_2d(position.truncate(), wt.rotation(), wt.scale());
             app.world
                 .add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
             app.world.add_component(entity, Collider2D::circle(0.2));
@@ -41,11 +43,12 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
             );
         }
         GeometryDimension::ThreeD => {
-            app.world.get_component_mut::<Transform3D>(entity).unwrap().position = position;
             app.world
-                .get_component_mut::<WorldTransform3D>(entity)
+                .get_component_mut::<Transform3D>(entity)
                 .unwrap()
-                .position = position;
+                .set_local_position(position);
+            let wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+            *wt = acacia_ecs::engine::world_transform_3d(position, wt.rotation(), wt.scale());
             app.world
                 .add_component(entity, Rigidbody3D::default().with_body_type(BodyType::Static));
             app.world.add_component(entity, Collider3D::sphere(0.2));
@@ -219,7 +222,7 @@ fn geometry_queries_follow_attached_sources_and_respect_trigger_settings() {
                     .world
                     .get_component_mut::<Transform2D>(scene.source)
                     .unwrap()
-                    .position = Vec2::new(0.0, 4.0);
+                    .set_local_position(Vec2::new(0.0, 4.0));
             }
             GeometryDimension::ThreeD => {
                 scene
@@ -227,7 +230,7 @@ fn geometry_queries_follow_attached_sources_and_respect_trigger_settings() {
                     .world
                     .get_component_mut::<Transform3D>(scene.source)
                     .unwrap()
-                    .position = Vec3::new(0.0, 4.0, 0.0);
+                    .set_local_position(Vec3::new(0.0, 4.0, 0.0));
             }
         }
         // NodePlugin publishes local transforms in PreRender; the following

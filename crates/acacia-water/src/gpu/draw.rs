@@ -18,7 +18,7 @@ use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer as FramePipeline, PipelineSlot, RenderResources, RenderTargetSettings,
-    ResourceSizing, engine::RhiRenderGraph,
+    ResourceSizing,
 };
 use acacia_rhi::{
     ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,

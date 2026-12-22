@@ -30,7 +30,7 @@ use acacia_graph_editor::inspector_lines::InspectorRouteError;
 use serde_json::{Value, json};
 
 use super::super::behavior_graphs::{errors, field, imported, set_text};
-use super::super::graph_schemas::{GRAPH_EDITOR, project_session};
+use super::super::graph_schemas::{ANIMATION_EDITOR, BEHAVIOR_EDITOR, project_session};
 use super::{Machine, add_clip_key_edit, author_clip, author_machine, import_sprites, pick_asset, preview_clip};
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
@@ -361,7 +361,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
         assert!(built.is_success(), "{}", built.message);
     }
     // The palette holds the task the build wove, with no manifest written out by hand.
-    install_linked_editors(&editor, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&editor, &project, &[ANIMATION_EDITOR, BEHAVIOR_EDITOR]);
 
     // The clip, its preview, and the machine playing it. The task's row offers the clip and no
     // other asset, flags an asset of another type where it stands, and the clip then knows the
@@ -500,7 +500,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
 
     // A new editor finds them as they were left, and what it saved still runs.
     let editor = editor_on(&project);
-    install_linked_editors(&editor, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&editor, &project, &[ANIMATION_EDITOR, BEHAVIOR_EDITOR]);
     {
         let mut session = editor.session().borrow_mut();
         let opened = session.graphs_mut().open_graph_asset(&graph);

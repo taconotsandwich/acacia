@@ -115,9 +115,9 @@ fn play_reads_the_imported_file_and_holds_the_last_good_one() {
     for _ in 0..10 {
         backend.step(1).unwrap();
     }
-    let audio_audio = backend.session_world().unwrap().resource::<Audio>();
-    let audio = AudioState::of(&audio_audio);
-    assert!(is_at(&audio, -6.0), "{:?}", audio.reflection_settings());
+    let audio = backend.session_world().unwrap().resource::<Audio>();
+    let state = AudioState::of(&audio);
+    assert!(is_at(state, -6.0), "{:?}", state.reflection_settings());
     drop(audio);
     backend.refresh_imports().unwrap();
     step_until(&mut backend, "the refreshed file is read", |audio| is_at(audio, -9.0));

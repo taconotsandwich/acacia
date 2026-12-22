@@ -19,7 +19,8 @@ use std::path::Path;
 use acacia_animation3d_editor::session::{AnimationEditing, SpriteFrames, SpritePreviewing};
 use acacia_animation3d_editor::{AnimationInspection, EntrySelection};
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
-use acacia_behavior::{BehaviorGraph, BehaviorVm, ExitCause, LayerStatus, LeafKind, LeafResult, VmYield};
+use acacia_behavior::engine::{behavior_graph_from_runtime_bytes, behavior_graph_required_leaves};
+use acacia_behavior::{BehaviorVm, ExitCause, LayerStatus, LeafKind, LeafResult, VmYield};
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackPhase, PlaybackResult, PlaybackRow};
 use acacia_editor::session::{AssetCreation, EditorSession};
@@ -31,7 +32,7 @@ use super::behavior_graphs::{
     connect, enter, errors, field, imported, imported_runtime_bytes, named, property_key, set_text,
     write_current_manifest,
 };
-use super::graph_schemas::{GRAPH_EDITOR, create, services};
+use super::graph_schemas::{ANIMATION_EDITOR, BEHAVIOR_EDITOR, create, services};
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
 
 mod play;
@@ -325,7 +326,7 @@ fn tick(vm: &mut BehaviorVm, pressed: &[&str]) -> (Vec<(String, Vec<u8>)>, Vec<E
         yielded = match yielded {
             VmYield::Complete(_) => return (tasks, exits),
             VmYield::Leaf(request) => {
-                let leaf = &vm.graph().required_leaves()[request.index as usize];
+                let leaf = &behavior_graph_required_leaves(vm.graph())[request.index as usize];
                 let name = leaf.name().to_string();
                 let result = match request.kind {
                     LeafKind::Condition => LeafResult::Condition(pressed.contains(&name.as_str())),
@@ -353,7 +354,7 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
     let project = temp.path().join("milestone");
     let services_a = services(&project, &PACKAGES);
     write_current_manifest(&project, MANIFEST);
-    install_linked_editors(&services_a, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services_a, &project, &[ANIMATION_EDITOR, BEHAVIOR_EDITOR]);
     let clip_source = project.join(CLIP_PATH);
 
     // The inspector opens in a project animating only in 2D.
@@ -402,7 +403,7 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
     // A new editor on the same project finds both as they were left.
     let (session, _) = EditorSession::open_project(&project, None).unwrap();
     let services_b = acacia_editor_host::editor_services::fixture::services_for_session(session);
-    install_linked_editors(&services_b, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services_b, &project, &[ANIMATION_EDITOR, BEHAVIOR_EDITOR]);
     {
         let mut session = services_b.session().borrow_mut();
         assert_runs_in_play(&mut session, json!({ "graph": graph_asset.to_string() }));
@@ -424,7 +425,7 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
     services_b.shutdown_with_host();
 
     // What the import compiled plays the clip, and the authored transition interrupts it.
-    let graph = BehaviorGraph::from_runtime_bytes(&imported_runtime_bytes(&project, graph_asset)).unwrap();
+    let graph = behavior_graph_from_runtime_bytes(&imported_runtime_bytes(&project, graph_asset)).unwrap();
     let mut vm = BehaviorVm::new(graph);
     tick(&mut vm, &[]);
     assert_eq!(

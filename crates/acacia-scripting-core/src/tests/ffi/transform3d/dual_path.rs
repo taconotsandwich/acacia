@@ -149,7 +149,7 @@ mod dual_path_tests {
         let live = world
             .get_component::<Transform3D>(e)
             .expect("set_transform must add the component");
-        assert_eq!(live.position, Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(live.local_position(), Vec3::new(1.0, 2.0, 3.0));
     }
 
     // A test-local marker mirroring NodeDimension's wire codes, read back by an

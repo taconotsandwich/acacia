@@ -208,8 +208,7 @@ mod tests {
                     )?;
                     drop(video);
                     self.cleanup_capture = Some(
-                        cx.resource::<Audio>()
-                            .unwrap()
+                        AudioState::of(&cx.resource::<Audio>().unwrap())
                             .capture_commands(AudioCommandCaptureOptions::default())
                             .map_err(failure)?,
                     );
@@ -266,7 +265,7 @@ mod tests {
                         return Ok(TestStep::WaitFrames(1));
                     }
                     Expect::is_true(audio.output_format().is_none())?;
-                    Expect::equal(audio.diagnostics().commands_dropped, 0)?;
+                    Expect::equal(AudioState::of(&audio).diagnostics().commands_dropped, 0)?;
                     test.observe(
                         "cleanup",
                         "zero sessions, decoder leases and mixer voices; silent PCM; native output closed",

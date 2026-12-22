@@ -306,7 +306,7 @@ fn running(text: &str) -> Running {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_resource(load_mixer(text).unwrap());
     app.add_plugin(AudioPlugin::without_output());
-    let state = app.world.remove_resource::<AudioState>().unwrap();
+    let state = AudioState::from_audio(app.world.remove_resource::<Audio>().unwrap());
     let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
     let events = app.world.remove_resource::<AudioEvents>().unwrap();
     Running {

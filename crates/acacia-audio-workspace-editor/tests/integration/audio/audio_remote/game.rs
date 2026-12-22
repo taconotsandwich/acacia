@@ -101,7 +101,7 @@ impl Game {
         let state = AudioState::of(&state_audio);
         let mixer = world.resource::<AudioMixer>();
         let events = world.resource::<AudioEvents>();
-        let mix = AudioInspection::capture(&state, &mixer, Some(&events), None);
+        let mix = AudioInspection::capture(state, &mixer, Some(&events), None);
         mix.buses.iter().find(|held| held.path == bus).unwrap().volume
     }
 

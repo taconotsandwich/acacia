@@ -259,7 +259,7 @@ fn a_new_profile_starts_loading_through_the_asset_server_and_keeps_id_without_on
             set(
                 entity,
                 FfiZone3D {
-                    profile: *next_id.as_bytes(),
+                    profile: *acacia_core::engine::asset_id_as_bytes(&next_id),
                     ..defaults()
                 },
                 &[],
@@ -294,7 +294,7 @@ fn a_new_profile_starts_loading_through_the_asset_server_and_keeps_id_without_on
             set(
                 e2,
                 FfiZone3D {
-                    profile: *next_id.as_bytes(),
+                    profile: *acacia_core::engine::asset_id_as_bytes(&next_id),
                     ..defaults()
                 },
                 &[],

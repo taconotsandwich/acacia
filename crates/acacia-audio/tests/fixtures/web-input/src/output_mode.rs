@@ -48,7 +48,7 @@ pub fn set_output_mode(mode: u8) -> Result<(), JsValue> {
 pub fn render_manual(frames: u32) -> Result<Vec<f32>, JsValue> {
     SESSION.with_borrow(|slot| {
         let session = slot.as_ref().ok_or_else(|| JsValue::from_str("no session"))?;
-        acacia_audio::engine::AudioState::of(session.app.world.resource::<acacia_audio::Audio>())
+        acacia_audio::engine::AudioState::of(&session.app.world.resource::<acacia_audio::Audio>())
             .render(frames as usize)
             .map_err(|error| JsValue::from_str(&error.to_string()))
     })

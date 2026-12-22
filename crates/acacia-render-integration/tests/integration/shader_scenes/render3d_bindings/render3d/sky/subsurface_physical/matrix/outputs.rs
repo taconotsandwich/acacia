@@ -88,12 +88,12 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             let mut scene = Scene::new(gpu, samples, scale, SIZE * 2, SIZE, material);
             // Keep the partial foreground and its ordinary background stable
             // from the first view: DontClear deliberately retains old depth.
-            scene
+            let wt = scene
                 .app
                 .world
                 .get_component_mut::<WorldTransform3D>(scene.mesh)
-                .unwrap()
-                .scale = Vec3::new(1.0, 1.0, 2.0);
+                .unwrap();
+            *wt = acacia_ecs::engine::world_transform_3d(wt.position(), wt.rotation(), Vec3::new(1.0, 1.0, 2.0));
             let a = scene.camera;
             scene
                 .app

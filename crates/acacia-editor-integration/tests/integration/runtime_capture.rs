@@ -23,8 +23,8 @@ impl ScriptTest for LiveFrames {
         let camera = cx
             .get_on_mut::<acacia_render3d::Camera3D>(camera)
             .ok_or_else(|| TestFailure::assertion("camera not exposed"))?;
-        camera.clear_mode = acacia_render::camera::CameraClearMode::SolidColor;
-        camera.clear_color = color;
+        camera.set_clear_mode(acacia_render::camera::CameraClearMode::SolidColor);
+        camera.set_clear_color(color);
         test.capture_frame(format!("frame-{}", test.frame()), None)?;
         Ok(if test.frame() == 1 {
             TestStep::WaitFrames(1)

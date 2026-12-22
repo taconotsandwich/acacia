@@ -34,7 +34,7 @@ const MIXED_FULL: [&str; 6] = [
 fn composed(packages: &[&str]) -> App {
     let config = runtime_config_with_packages(&[&BASE[..], packages].concat());
     let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
+    app.add_plugins(acacia_app::MinimalPlugins);
     plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
     if config.is_2d_only() {
         plugins::render::add_post_plugins(&mut app, &config);
@@ -465,14 +465,14 @@ fn assembling_reconciles_render2d_and_light2d_order_regardless_of_plugin_order()
     // 2D + post (unlit): render2d before post vs post before render2d.
     let config_2d = runtime_config_with_packages(&[&BASE[..], &["acacia-rendering2d", "acacia-post"]].concat());
     let mut standard_2d = App::new();
-    standard_2d.add_plugins(MinimalPlugins);
+    standard_2d.add_plugins(acacia_app::MinimalPlugins);
     plugins::base::add_platform_plugins_before_gpu(&mut standard_2d, &config_2d);
     plugins::render::add_post_plugins(&mut standard_2d, &config_2d);
     plugins::packages::apply_runtime_config(&mut standard_2d, &config_2d);
     assemble_default_renderers(&mut standard_2d.world).unwrap();
 
     let mut reversed_2d = App::new();
-    reversed_2d.add_plugins(MinimalPlugins);
+    reversed_2d.add_plugins(acacia_app::MinimalPlugins);
     plugins::base::add_platform_plugins_before_gpu(&mut reversed_2d, &config_2d);
     plugins::packages::apply_runtime_config(&mut reversed_2d, &config_2d);
     plugins::render::add_post_plugins(&mut reversed_2d, &config_2d);
@@ -498,13 +498,13 @@ fn assembling_reconciles_render2d_and_light2d_order_regardless_of_plugin_order()
         .concat(),
     );
     let mut standard_mixed = App::new();
-    standard_mixed.add_plugins(MinimalPlugins);
+    standard_mixed.add_plugins(acacia_app::MinimalPlugins);
     plugins::base::add_platform_plugins_before_gpu(&mut standard_mixed, &config_mixed);
     plugins::render::add_platform_plugins_after_gpu(&mut standard_mixed, &config_mixed);
     assemble_default_renderers(&mut standard_mixed.world).unwrap();
 
     let mut reversed_mixed = App::new();
-    reversed_mixed.add_plugins(MinimalPlugins);
+    reversed_mixed.add_plugins(acacia_app::MinimalPlugins);
     plugins::base::add_platform_plugins_before_gpu(&mut reversed_mixed, &config_mixed);
     reversed_mixed.add_plugin(acacia_render2d::RenderPlugin2D);
     reversed_mixed.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);

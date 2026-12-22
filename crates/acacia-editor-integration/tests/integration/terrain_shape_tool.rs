@@ -59,7 +59,7 @@ impl ShapeTools {
             &[("ShapeToolFixture.cs", "public static class ShapeToolFixture {}")],
         );
         let mut terrain = Terrain2D::default();
-        terrain.is_open_ended = open;
+        terrain.set_is_open_ended(open);
         terrain.set_points(points).unwrap();
         let id = uuid::Uuid::new_v4().to_string();
         let mut node =
@@ -309,7 +309,7 @@ fn create_closed_terrain2d_makes_a_square() {
         let created = snapshot.nodes.iter().find(|node| node.id != tools.node).unwrap();
         assert_eq!(created.dimension, NodeDimension::D2);
         let terrain = Terrain2D::decode_component(&created.components["Terrain2D"]).unwrap();
-        assert!(!terrain.is_open_ended);
+        assert!(!terrain.is_open_ended());
         let points = terrain.get_points();
         assert_eq!(points.len(), 4);
         assert_eq!(points[0].position.y, points[1].position.y);

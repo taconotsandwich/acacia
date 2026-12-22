@@ -34,7 +34,7 @@ fn leaf_graph() -> BehaviorGraph {
     bytes.extend_from_slice(&0_f32.to_le_bytes());
     bytes.push(0);
     bytes.extend_from_slice(&0_u32.to_le_bytes());
-    BehaviorGraph::from_runtime_bytes(&bytes).expect("valid behavior graph")
+    acacia_behavior::engine::behavior_graph_from_runtime_bytes(&bytes).expect("valid behavior graph")
 }
 
 #[test]

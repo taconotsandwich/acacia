@@ -155,9 +155,7 @@ fn a_clip_that_cannot_load_reads_target_lost_through_the_query() {
     let mut scene = scene();
     let playback = scene.play(INTERRUPT, OWNER);
 
-    assert!(
-        scene.animator(|animator| acacia_loader::engine::handle_set_missing(&engine::animator_animation(animator)))
-    );
+    assert!(scene.animator(|animator| acacia_loader::engine::handle_set_missing(engine::animator_animation(animator))));
     scene.animator(|animator| engine::animator_tick(animator, 0.1));
 
     assert_eq!(

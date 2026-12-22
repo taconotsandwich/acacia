@@ -102,7 +102,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         {
             let mut data = flat_tile(65);
             acacia_terrain::engine::terrain3d::terrain_tile_data_set_coord(&mut data, tile.coord);
-            acacia_loader::engine::handle_set_loaded(&handle, data);
+            acacia_loader::engine::handle_set_loaded(handle, data);
         }
     }
 }

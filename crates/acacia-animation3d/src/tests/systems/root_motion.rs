@@ -313,9 +313,9 @@ fn test_apply_root_motion_to_transform_mode() {
 
     apply_root_motion_to_transform(RootMotionMode::Transform, &delta, &mut transform);
 
-    assert!((transform.position.x - 3.0).abs() < 1e-5);
-    assert!((transform.position.z - 0.0).abs() < 1e-5);
-    let forward = transform.rotation * Vec3::Z;
+    assert!((transform.local_position().x - 3.0).abs() < 1e-5);
+    assert!((transform.local_position().z - 0.0).abs() < 1e-5);
+    let forward = transform.local_rotation() * Vec3::Z;
     assert!((forward.x - 0.0).abs() < 1e-5);
     assert!((forward.z + 1.0).abs() < 1e-5);
 }
@@ -347,7 +347,7 @@ fn test_apply_root_motion_updates_global_transform_for_same_frame_rendering() {
 
     apply_root_motion_to_global(RootMotionMode::Transform, &delta, &mut global);
 
-    assert!((global.position.x - 3.0).abs() < 1e-5);
+    assert!((global.position().x - 3.0).abs() < 1e-5);
 }
 
 #[test]
@@ -413,11 +413,11 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     let animated_global = world
         .get_component::<WorldTransform3D>(animated)
         .expect("animated global should be propagated");
-    assert!((animated_global.position.x - 4.0).abs() < 1e-5);
+    assert!((animated_global.position().x - 4.0).abs() < 1e-5);
 
     let child_global = world
         .get_component::<WorldTransform3D>(child)
         .expect("child global should be propagated");
-    assert!((child_global.position.x - 4.0).abs() < 1e-5);
-    assert!((child_global.position.z - 2.0).abs() < 1e-5);
+    assert!((child_global.position().x - 4.0).abs() < 1e-5);
+    assert!((child_global.position().z - 2.0).abs() < 1e-5);
 }

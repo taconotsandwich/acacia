@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::{Aabb3D, SkinInfluence};
+use acacia_core::Aabb3D;
 use acacia_ecs::Active;
 use acacia_render::FrameTarget;
 use acacia_render3d::{

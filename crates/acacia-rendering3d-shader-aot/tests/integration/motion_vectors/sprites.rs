@@ -114,21 +114,14 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
         motion_at(&first, scale, Vec2::new(16.0, 48.0), None);
 
         for entity in [moving, invisible, occluded, partial] {
-            app.world
-                .get_component_mut::<WorldTransform2D>(entity)
-                .unwrap()
-                .position += Vec2::new(4.0, 2.0);
+            let wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
+            *wt =
+                acacia_ecs::engine::world_transform_2d(wt.position() + Vec2::new(4.0, 2.0), wt.rotation(), wt.scale());
         }
-        app.world
-            .get_component_mut::<WorldTransform3D>(other)
-            .unwrap()
-            .position
-            .x += 4.0;
-        app.world
-            .get_component_mut::<WorldTransform3D>(mesh)
-            .unwrap()
-            .position
-            .x -= 2.0;
+        let wt = app.world.get_component_mut::<WorldTransform3D>(other).unwrap();
+        *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
+        let wt = app.world.get_component_mut::<WorldTransform3D>(mesh).unwrap();
+        *wt = acacia_ecs::engine::world_transform_3d(wt.position() - Vec3::X * 2.0, wt.rotation(), wt.scale());
         let (_, moved) = render_probed(&mut app, &target, &gpu);
         for point in [Vec2::new(16.0, 16.0), Vec2::new(48.0, 48.0)] {
             motion_at(&moved, scale, point, Some(Vec2::new(4.0, -2.0)));
@@ -155,19 +148,13 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
         let (_, hidden) = render_probed(&mut app, &target, &gpu);
         motion_at(&hidden, scale, Vec2::new(16.0, 16.0), None);
         motion_at(&hidden, scale, Vec2::new(48.0, 48.0), Some(Vec2::ZERO));
-        app.world
-            .get_component_mut::<WorldTransform2D>(moving)
-            .unwrap()
-            .position
-            .x += 4.0;
+        let wt = app.world.get_component_mut::<WorldTransform2D>(moving).unwrap();
+        *wt = acacia_ecs::engine::world_transform_2d(wt.position() + Vec2::X * 4.0, wt.rotation(), wt.scale());
         app.world.set_active(moving, true);
         let (_, returned) = render_probed(&mut app, &target, &gpu);
         motion_at(&returned, scale, Vec2::new(20.0, 16.0), Some(Vec2::ZERO));
-        app.world
-            .get_component_mut::<WorldTransform2D>(moving)
-            .unwrap()
-            .position
-            .x += 4.0;
+        let wt = app.world.get_component_mut::<WorldTransform2D>(moving).unwrap();
+        *wt = acacia_ecs::engine::world_transform_2d(wt.position() + Vec2::X * 4.0, wt.rotation(), wt.scale());
         let (_, resumed) = render_probed(&mut app, &target, &gpu);
         motion_at(&resumed, scale, Vec2::new(24.0, 16.0), Some(Vec2::new(4.0, 0.0)));
 
@@ -175,11 +162,8 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
         app.world
             .resource_mut::<acacia_render::RenderTargetSettings>()
             .render_scale = reset_scale;
-        app.world
-            .get_component_mut::<WorldTransform2D>(moving)
-            .unwrap()
-            .position
-            .x += 4.0;
+        let wt = app.world.get_component_mut::<WorldTransform2D>(moving).unwrap();
+        *wt = acacia_ecs::engine::world_transform_2d(wt.position() + Vec2::X * 4.0, wt.rotation(), wt.scale());
         let (_, reset) = render_probed(&mut app, &target, &gpu);
         motion_at(&reset, reset_scale, Vec2::new(28.0, 16.0), Some(Vec2::ZERO));
     }

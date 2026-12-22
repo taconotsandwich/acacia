@@ -50,7 +50,7 @@ fn render3d_authoring_world() -> NodeFile {
             name: "Lit".into(),
             order: 0,
             parent: None,
-            dimension: Some(NodeDimension::D3.as_serialized_key().into()),
+            dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(NodeDimension::D3).into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components,

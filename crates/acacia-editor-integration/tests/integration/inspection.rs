@@ -22,6 +22,9 @@ mod animation_sessions;
 mod graph_live;
 
 #[cfg(all(unix, feature = "acacia-ui", feature = "import-worker-fixtures"))]
+mod send_play_backend;
+
+#[cfg(all(unix, feature = "acacia-ui", feature = "import-worker-fixtures"))]
 mod ui_sessions;
 
 #[test]

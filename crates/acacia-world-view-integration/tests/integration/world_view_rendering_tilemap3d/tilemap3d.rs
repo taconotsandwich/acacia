@@ -1,5 +1,4 @@
 use acacia_core::{Asset, AssetId};
-use acacia_ecs::WorldTransform3D;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::world_view::node_3d;
 use acacia_editor_test_support::world_view::test_world;

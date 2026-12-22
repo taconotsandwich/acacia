@@ -4,10 +4,10 @@ use acacia_gpu::{GpuBufferId, GpuDevice};
 use acacia_light3d::SceneLightBuffer;
 use acacia_light3d::shadow::{MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS, ShadowBuffer, ShadowUniformBuffer};
 use acacia_render::camera::{CameraClearMode, CurrentRenderCameraOutput};
-use acacia_render::feature::{AcaciaRenderFeature, RenderingPath};
+use acacia_render::feature::RenderingPath;
 use acacia_render::{
     CurrentPipelineWarmTarget, EnvironmentEffects, PassKind, PipelineWarmPass, PipelineWarmupError,
-    engine::RhiRenderGraph,
+    engine::{NativeRenderFeature, RhiRenderGraph},
 };
 use acacia_render3d::{Camera3D, ProjectionType, SceneCameraBuffer, VolumetricMedium};
 use acacia_rhi::{

@@ -7,7 +7,7 @@ use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::WorldAccess;
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_host::ctx::ScriptSeams;
-use acacia_script_rs::script::{ScriptCtx, script};
+use acacia_script_rs::script::script;
 
 #[script(formerly_named("acacia_runtime::OldRenamedMover", "acacia_runtime::OlderRenamedMover"))]
 #[derive(Clone, Default)]

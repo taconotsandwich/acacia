@@ -56,7 +56,7 @@ fn reduction(stage: &Stage) -> f32 {
     let state_audio = stage.app.world.resource::<Audio>();
     let state = AudioState::of(&state_audio);
     let mixer = stage.app.world.resource::<AudioMixer>();
-    let inspection = AudioInspection::capture(&state, &mixer, None, None);
+    let inspection = AudioInspection::capture(state, &mixer, None, None);
     let mix = inspection.mix.expect("the window shows in the mix");
     assert_eq!(mix.hdr.len(), 1, "{:?}", mix.hdr);
     assert_eq!(mix.hdr[0].threshold_db, -12.0);

@@ -9,7 +9,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{
     AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderTargetSettings, ScreenSize,
-    engine::RhiRenderGraph, feature::AcaciaRenderFeature,
+    engine::RhiRenderGraph,
 };
 use acacia_render2d::{
     AcaciaSpritesFeature, Camera2D, PixelsPerUnit, RenderPlugin2D, SpritePlugin, SpriteRenderResources, TextureAtlas,

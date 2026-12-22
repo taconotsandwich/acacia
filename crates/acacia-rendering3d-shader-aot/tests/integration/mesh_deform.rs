@@ -8,8 +8,8 @@ pub(crate) mod reference;
 use std::sync::Arc;
 
 use acacia_animation3d::systems::{evaluation::SkinnedMorphSyncCache, render_sync::sync_morph_targets_to_render};
-use acacia_animation3d::{MorphTarget, MorphTargetData, MorphTargetRef, MorphWeights};
-use acacia_core::{Aabb3D, Entity, SkinInfluence};
+use acacia_animation3d::{MorphTarget, MorphTargetRef, MorphWeights};
+use acacia_core::{Aabb3D, Entity};
 use acacia_ecs::{Phase, Schedule, World};
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice};
 use acacia_loader::AssetServer;
@@ -310,15 +310,15 @@ fn static_morph_override_persists_until_its_weights_clear() {
     world.add_component(
         entity,
         MorphTargetRef {
-            morphs: acacia_shader_test_support::loaded(MorphTargetData {
-                vertex_count: vertex_count as u32,
-                targets: vec![MorphTarget {
+            morphs: acacia_shader_test_support::loaded(acacia_animation3d::engine::morph_target_data_new(
+                vertex_count as u32,
+                vec![MorphTarget {
                     name: "Smile".to_string(),
                     default_weight: 0.0,
                     position_deltas: vec![[0.1, 0.0, 0.0]; vertex_count],
                     normal_deltas: vec![[0.0, 0.0, 0.0]; vertex_count],
                 }],
-            }),
+            )),
         },
     );
     world.add_component(

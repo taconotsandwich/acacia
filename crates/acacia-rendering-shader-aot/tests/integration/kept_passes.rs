@@ -17,7 +17,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, CameraViewport, CurrentViewHistory,
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
-    RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline, engine::RhiRenderGraph,
+    RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
 };
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, ColorTargetState,

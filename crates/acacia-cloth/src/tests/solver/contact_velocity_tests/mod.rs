@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, WorldTransform3D};
+use acacia_ecs::FixedTimestep;
 use glam::Vec3;
 
 use super::simulate;

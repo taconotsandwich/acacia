@@ -92,8 +92,8 @@ impl AppleProcessing {
         match self.phase {
             0 => self.preferred = Some(open(cx, all(Mode::Preferred))?),
             1 => {
-                let clock = AudioClock(cx.resource::<Audio>().unwrap().clock_handle());
-                let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
+                let clock = AudioClock(AudioState::of(&cx.resource::<Audio>().unwrap()).clock_handle());
+                let memory = cx.resource::<Audio>().unwrap().memory();
                 let result = cx.resource_mut::<AudioInput>().unwrap().open(
                     &options(all(Mode::Required)),
                     &clock,
@@ -195,8 +195,8 @@ fn require_gain_rejection(
     mode: Mode,
     requested: &str,
 ) -> Result<(), TestFailure> {
-    let clock = AudioClock(cx.resource::<Audio>().unwrap().clock_handle());
-    let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
+    let clock = AudioClock(AudioState::of(&cx.resource::<Audio>().unwrap()).clock_handle());
+    let memory = cx.resource::<Audio>().unwrap().memory();
     let error =
         match cx
             .resource_mut::<AudioInput>()
@@ -228,8 +228,8 @@ fn options(processing: Options) -> AudioInputOptions {
 }
 
 fn open(cx: &mut ScriptCtx<'_>, processing: Options) -> Result<AudioInputSession, TestFailure> {
-    let clock = AudioClock(cx.resource::<Audio>().unwrap().clock_handle());
-    let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
+    let clock = AudioClock(AudioState::of(&cx.resource::<Audio>().unwrap()).clock_handle());
+    let memory = cx.resource::<Audio>().unwrap().memory();
     cx.resource_mut::<AudioInput>()
         .unwrap()
         .open(&options(processing), &clock, &memory)

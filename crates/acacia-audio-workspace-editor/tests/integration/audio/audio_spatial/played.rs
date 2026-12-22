@@ -201,7 +201,7 @@ impl Played {
     }
 
     fn audio(&self) -> impl std::ops::Deref<Target = AudioState> + '_ {
-        AudioState::of(&self.stage.engine.app.world.resource::<Audio>())
+        acacia_ecs::Borrow::map(self.stage.engine.app.world.resource::<Audio>(), AudioState::of)
     }
 
     /// The steady level of each channel of the output.

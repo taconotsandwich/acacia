@@ -71,7 +71,8 @@ impl InspectionProvider for Game {
         let animator = world
             .get_component_mut::<Animator3D>(entity)
             .ok_or_else(|| InspectionProviderError::MissingState("the walker has no animator".to_owned()))?;
-        let handle = animator.play_state(
+        let handle = acacia_animation3d::engine::animator_play_state(
+            animator,
             JUMP,
             PlayStateOptions {
                 fade: 0.0,

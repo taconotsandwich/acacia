@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use super::super::{NO_EXTRA, bare_mixed_app, pixel, render, world_space_app};
 use super::{FACE, face_view, shadow_occluder, sun, white};
 use acacia_app::FrameExecution;
-use acacia_ecs::{Active, Entity, With, World};
+use acacia_ecs::{Active, Entity, With};
 use acacia_gpu::api::{
     CommandEncoderDescriptor, RenderPassDepthStencilAttachment, RenderPassDescriptor, TexelCopyBufferInfo,
     TexelCopyTextureInfo, Texture,

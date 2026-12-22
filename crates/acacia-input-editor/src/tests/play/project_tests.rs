@@ -122,8 +122,14 @@ input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
     };
     perform(&mut backend, acacia_test::UITestAction::ExpectChecked { value: false }).unwrap();
     let failure = perform(&mut backend, acacia_test::UITestAction::ExpectChecked { value: true }).unwrap_err();
-    assert_eq!(failure.expected.as_deref(), Some(&serde_json::json!(true)));
-    assert_eq!(failure.actual.as_deref(), Some(&serde_json::json!(false)));
+    assert_eq!(
+        acacia_test::engine::failure_expected(&failure),
+        Some(&serde_json::json!(true))
+    );
+    assert_eq!(
+        acacia_test::engine::failure_actual(&failure),
+        Some(&serde_json::json!(false))
+    );
     perform(&mut backend, acacia_test::UITestAction::Click).unwrap();
     {
         let play = backend.play_session_mut().unwrap();

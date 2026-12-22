@@ -192,12 +192,12 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
 
         let sprite = server.get_handle::<Sprite>(sprite_id).unwrap();
         assert_eq!(sprite.state(), AssetState::Loaded);
-        assert_eq!(sprite.get().unwrap().atlas.id(), atlas_id);
+        assert_eq!(sprite.get().unwrap().atlas().id(), atlas_id);
         let atlas = server.get_handle::<TextureAtlas>(atlas_id).unwrap();
         assert_eq!(atlas.state(), AssetState::Loaded);
         let atlas = atlas.get().unwrap();
-        assert_eq!(atlas.source_texture, atlas_image_id);
-        assert_eq!(atlas.sprites[0].sprite_id, sprite_id);
+        assert_eq!(acacia_render2d::engine::atlas_source_texture(&atlas), atlas_image_id);
+        assert_eq!(acacia_render2d::engine::atlas_sprites(&atlas)[0].sprite_id, sprite_id);
 
         assert_dependencies(&server, profile_id, &[fill_image_id, fill_normal_id, sprite_id]);
         assert_dependencies(&server, sprite_id, &[atlas_id, sprite_normal_id]);

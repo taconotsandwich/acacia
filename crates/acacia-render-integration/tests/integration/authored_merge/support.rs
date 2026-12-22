@@ -6,9 +6,7 @@ use acacia_binary::{Table, Value};
 use acacia_ecs::World;
 use acacia_render::CameraSourceKind;
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, RenderPassEvent, engine::RhiRenderGraph,
-};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, RenderPassEvent};
 
 /// A plugin-registered feature the authored catalog does not know. It must
 /// survive an additive merge untouched, standing in for the terrain/tilemap

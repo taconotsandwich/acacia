@@ -115,8 +115,8 @@ pub fn start_capture(
     SESSION.with_borrow_mut(|slot| {
         let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
         let clock = AudioClock(Arc::clone(&session.app.world.resource::<AudioClock>().0));
-        let audio = session.app.world.resource::<acacia_audio::Audio>();
-        let memory = acacia_audio::engine::AudioState::of(&audio).memory();
+        let memory =
+            acacia_audio::engine::AudioState::of(&session.app.world.resource::<acacia_audio::Audio>()).memory();
         let options = AudioInputOptions {
             device: None,
             channels,
@@ -415,7 +415,7 @@ pub fn start_output_tone() -> Result<(), JsValue> {
 pub fn capture_reserved_bytes() -> u64 {
     SESSION.with_borrow(|slot| {
         let session = slot.as_ref().expect("booted capture fixture");
-        acacia_audio::engine::AudioState::of(session.app.world.resource::<acacia_audio::Audio>())
+        acacia_audio::engine::AudioState::of(&session.app.world.resource::<acacia_audio::Audio>())
             .memory()
             .usage(Some(acacia_audio::AudioMemoryCategory::Streams))
             .reserved_bytes
@@ -426,7 +426,7 @@ pub fn capture_reserved_bytes() -> u64 {
 pub fn set_capture_budget(bytes: u64) -> Result<(), JsValue> {
     SESSION.with_borrow(|slot| {
         let session = slot.as_ref().expect("booted capture fixture");
-        acacia_audio::engine::AudioState::of(session.app.world.resource::<acacia_audio::Audio>())
+        acacia_audio::engine::AudioState::of(&session.app.world.resource::<acacia_audio::Audio>())
             .memory()
             .set_limit(Some(acacia_audio::AudioMemoryCategory::Streams), bytes)
             .map_err(|error| JsValue::from_str(&error.to_string()))

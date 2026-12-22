@@ -88,7 +88,7 @@ fn rect_and_disc_lights_shade_pbr_surfaces_as_their_integrated_area() {
 }
 
 fn iris_material(model: acacia_material::ShadingModel, tilted: bool, black: bool) -> acacia_material::PbrMaterial {
-    use acacia_image::{ImageFormat, Texture};
+    use acacia_image::ImageFormat;
     use acacia_shader_test_support::loaded;
 
     let color = if black { 0.0 } else { 0.5 };
@@ -215,7 +215,6 @@ fn area_superposition_materials() -> [(&'static str, acacia_material::PbrMateria
 
 #[test]
 fn coat_hair_and_eye_area_lights_add_their_individual_hdr_contributions() {
-    use acacia_ecs::WorldTransform3D;
     use acacia_light3d::PointLight3D;
     use acacia_render::FrameTarget;
     use glam::Vec3;

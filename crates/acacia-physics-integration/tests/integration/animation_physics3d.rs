@@ -2,11 +2,9 @@
 //! the order the two plugins run in.
 
 use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
-use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
+use acacia_animation3d::graph::node::GraphNode;
 use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollMapping};
-use acacia_animation3d::{
-    AnimationRuntimePlugin, AnimationUpdateMode, BoneTransform, ParameterLayout, Skeleton, SkinningData,
-};
+use acacia_animation3d::{AnimationRuntimePlugin, AnimationUpdateMode, BoneTransform, ParameterLayout, SkinningData};
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_core::{Asset, AssetId, BodyType, Entity, Resource};
 use acacia_ecs::{FixedTimestep, FrameExecution, Transform3D, WorldTransform3D};
@@ -58,7 +56,7 @@ fn set_transform(app: &mut App, entity: Entity, transform: BoneTransform) {
 }
 
 fn scene(app: &mut App, body_type: BodyType, weight: f32) -> (Entity, Entity) {
-    let skeleton = loaded(Skeleton::new(
+    let skeleton = loaded(acacia_animation3d::engine::skeleton_new(
         vec!["root".into(), "bone".into()],
         vec![-1, 0],
         vec![
@@ -70,18 +68,18 @@ fn scene(app: &mut App, body_type: BodyType, weight: f32) -> (Entity, Entity) {
         ],
         vec![Mat4::IDENTITY; 2],
     ));
-    let graph = loaded(AnimationGraph {
-        skeleton_id: skeleton.id(),
-        nodes: vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
-        parameter_layout: ParameterLayout::default(),
-        clip_references: Vec::new(),
-        max_concurrent_poses: 1,
-        state_size: 0,
-        state_metadata: Vec::new(),
-    });
+    let graph = loaded(acacia_animation3d::engine::graph_new(
+        skeleton.id(),
+        vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
+        ParameterLayout::default(),
+        Vec::new(),
+        1,
+        0,
+        Vec::new(),
+    ));
     let controller = app.world.spawn();
-    let mut animator = Animator3D::from_graph_handle(graph);
-    animator.update_mode = AnimationUpdateMode::Fixed;
+    let mut animator = acacia_animation3d::engine::animator_from_graph_handle(graph);
+    animator.set_update_mode(AnimationUpdateMode::Fixed);
     app.world.insert(controller, animator);
     app.world.insert(controller, SkeletonRef { skeleton });
     app.world.insert(controller, PoseOutput::new(2));
@@ -196,14 +194,17 @@ fn omitted_lod_bone_can_still_receive_physics_and_publish_a_full_palette() {
     let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
     let original = app.world.get::<SkeletonRef>(controller).unwrap().skeleton.clone();
     let mut skeleton = original.get().unwrap().as_ref().clone();
-    skeleton.bone_lods.push(acacia_animation3d::BoneLodLevel {
+    acacia_animation3d::engine::skeleton_bone_lods_mut(&mut skeleton).push(acacia_animation3d::BoneLodLevel {
         required_bones: vec![0],
     });
     let replacement = Handle::new(original.id());
     acacia_loader::engine::handle_set_loading(&replacement);
     assert!(acacia_loader::engine::handle_set_loaded(&replacement, skeleton.clone()));
     app.world.get_component_mut::<SkeletonRef>(controller).unwrap().skeleton = replacement;
-    app.world.get_component_mut::<Animator3D>(controller).unwrap().lod_level = 1;
+    app.world
+        .get_component_mut::<Animator3D>(controller)
+        .unwrap()
+        .set_lod_level(1);
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
@@ -246,7 +247,7 @@ fn frame_clock_controller_does_not_drive_a_fixed_physics_target() {
     app.world
         .get_component_mut::<Animator3D>(controller)
         .unwrap()
-        .update_mode = AnimationUpdateMode::Frame;
+        .set_update_mode(AnimationUpdateMode::Frame);
     tick(&mut app);
     assert!(
         app.world

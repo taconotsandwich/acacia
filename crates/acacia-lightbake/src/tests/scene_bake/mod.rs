@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, WorldTransform3D};
+use acacia_ecs::Entity;
 use acacia_light3d::{
     DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight, luminous_intensity,
 };

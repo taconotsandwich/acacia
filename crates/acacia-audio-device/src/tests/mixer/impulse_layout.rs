@@ -1,4 +1,4 @@
-use crate::{AudioMixer, AudioState};
+use crate::{Audio, AudioMixer, AudioState};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioClip, AudioSpeakerLayout, BusId, Speaker};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectProcessor};
@@ -186,7 +186,7 @@ fn the_impulse_system_resolves_bus_and_voice_references_through_the_asset_server
     let voice_effect = audio.add_effect(voice, &missing).unwrap();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(mixer);
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     world.insert_resource(acacia_loader::AssetServer::new());
     let mut schedule = acacia_ecs::Schedule::new();
     schedule.add_system(acacia_ecs::Phase::Update, crate::mixer::audio_impulse_response_update);

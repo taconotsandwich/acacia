@@ -268,7 +268,7 @@ fn second_stroke_overwrites_first_save() {
         .unwrap();
     let handle = tile.tile_data.as_ref().unwrap();
     let second = small_tile(UVec2::new(0, 0), u16::MAX);
-    acacia_loader::engine::handle_reload_with(&handle, second.clone());
+    acacia_loader::engine::handle_reload_with(handle, second.clone());
     let mut tile = world
         .get_component::<TerrainTile>(tile_entity)
         .map(|tile| tile.clone())
@@ -400,7 +400,7 @@ fn five_consecutive_strokes_leave_last_stroke_on_disk() {
             .map(|tile| tile.clone())
             .unwrap();
         let handle = tile.tile_data.as_ref().unwrap();
-        acacia_loader::engine::handle_reload_with(&handle, stroke.clone());
+        acacia_loader::engine::handle_reload_with(handle, stroke.clone());
         let mut tile = world
             .get_component::<TerrainTile>(tile_entity)
             .map(|tile| tile.clone())

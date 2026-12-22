@@ -358,19 +358,15 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
     assert_eq!(instances1[0].affine2_row0[2], 0.0);
 
     // Frame 2: pan camera to (200, 0) without touching any sprite.
-    app.world
-        .get_component_mut::<WorldTransform2D>(camera)
-        .unwrap()
-        .position = Vec2::new(200.0, 0.0);
+    let wt = app.world.get_component_mut::<WorldTransform2D>(camera).unwrap();
+    *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(200.0, 0.0), wt.rotation(), wt.scale());
     let (pixels2, instances2) = render_and_readback(&mut app, &gpu, output);
     assert_eq!(&pixels2[center..center + 4], &[0, 0, 255, 255]);
     assert_eq!(instances2[0].affine2_row0[2], 200.0);
 
     // Frame 3: move stationary sprite into the panned view at (200, 0) with higher order.
-    app.world
-        .get_component_mut::<WorldTransform2D>(stationary)
-        .unwrap()
-        .position = Vec2::new(200.0, 0.0);
+    let wt = app.world.get_component_mut::<WorldTransform2D>(stationary).unwrap();
+    *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(200.0, 0.0), wt.rotation(), wt.scale());
     app.world
         .get_component_mut::<SpriteRenderer>(stationary)
         .unwrap()

@@ -94,10 +94,8 @@ fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
         .set_zone_layers(1);
-    app.world
-        .get_component_mut::<WorldTransform3D>(camera3d)
-        .unwrap()
-        .position = Vec3::new(20.0, 0.0, 0.0);
+    let wt = app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap();
+    *wt = acacia_ecs::engine::world_transform_3d(Vec3::new(20.0, 0.0, 0.0), wt.rotation(), wt.scale());
     let outside = middle(&mut app, &target, &gpu);
     assert!(Pixel::Reddish.matches(outside), "outside the zone: {outside:?}");
 }

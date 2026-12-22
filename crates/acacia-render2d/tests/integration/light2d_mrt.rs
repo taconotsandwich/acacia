@@ -14,7 +14,6 @@ use acacia_light2d::{LightActive2D, LightPlugin2D};
 use acacia_loader::Handle;
 use acacia_node::NodePlugin;
 use acacia_render::engine::RhiRenderGraph;
-use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render2d::{AcaciaSpritesFeature, SPRITE_NORMAL_TARGET, SpriteAlphaEncoding, SpritePlugin};
 
 #[test]

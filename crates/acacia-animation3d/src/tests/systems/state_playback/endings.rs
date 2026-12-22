@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::graph::eval::AnimationSeekEvents;
-use acacia_core::playback::{PlaybackOwner, PlaybackStatus, PlaybackStop};
+use acacia_core::playback::{PlaybackStatus, PlaybackStop};
 
 #[test]
 fn stop_ends_the_playback_and_what_follows_it_on_the_next_evaluation() {

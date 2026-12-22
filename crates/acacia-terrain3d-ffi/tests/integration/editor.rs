@@ -227,7 +227,7 @@ fn paint_modifies_splatmap() {
             glam::Vec2::ONE,
         ));
     }
-    acacia_loader::engine::handle_reload_with(&terrain.terrain_data(), data);
+    acacia_loader::engine::handle_reload_with(terrain.terrain_data(), data);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         // Paint layer 1 (R channel idx 1) at full strength.

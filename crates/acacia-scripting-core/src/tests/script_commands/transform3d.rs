@@ -22,7 +22,7 @@ fn flush_set_transform() {
     let lt = world.get_component::<Transform3D>(entity);
     assert!(lt.is_some(), "Transform3D must exist after flush");
     let lt = lt.unwrap();
-    assert_eq!(lt.position, glam::Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(lt.local_position(), glam::Vec3::new(1.0, 2.0, 3.0));
 }
 
 // A test-local marker mirroring NodeDimension's wire codes, read back by an
@@ -163,6 +163,10 @@ fn flush_set_position() {
     flush_core_commands(&mut world);
 
     let lt = world.get_component::<Transform3D>(entity).unwrap();
-    assert_eq!(lt.position, glam::Vec3::new(5.0, 6.0, 7.0));
-    assert_eq!(lt.scale, glam::Vec3::new(2.0, 2.0, 2.0), "scale must be unchanged");
+    assert_eq!(lt.local_position(), glam::Vec3::new(5.0, 6.0, 7.0));
+    assert_eq!(
+        lt.local_scale(),
+        glam::Vec3::new(2.0, 2.0, 2.0),
+        "scale must be unchanged"
+    );
 }

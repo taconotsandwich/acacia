@@ -2,7 +2,6 @@ use std::f32::consts::FRAC_PI_2;
 
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu};
 use acacia_light3d::{DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv};
@@ -126,7 +125,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
     use acacia_material::{
         AcaciaLightClustersFeature, LightBuffer3D, LightingGroup, LightingSources, LightingVariant, ShadowMaps,
     };
-    use acacia_render::{AcaciaRenderFeature, engine::RhiRenderGraph};
+    use acacia_render::engine::RhiRenderGraph;
 
     if try_init_gpu().is_none() {
         return;
@@ -194,7 +193,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
 fn rebuilt_clusters_retain_each_graphs_parameter_snapshot() {
     use acacia_gpu::{BindGroupStore, BufferStore};
     use acacia_material::{AcaciaLightClustersFeature, LightClusterParamsGpu};
-    use acacia_render::{AcaciaRenderFeature, engine::RhiRenderGraph};
+    use acacia_render::engine::RhiRenderGraph;
     use std::sync::{Arc, Mutex};
 
     if try_init_gpu().is_none() {

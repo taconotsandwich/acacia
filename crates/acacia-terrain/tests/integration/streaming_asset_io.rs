@@ -86,7 +86,7 @@ fn wait_for_loaded<T: acacia_core::Asset>(handle: &Handle<T>, server: &AssetServ
             AssetState::Loaded => return,
             AssetState::Failed => panic!(
                 "asset entered Failed state: {:?}",
-                acacia_loader::engine::handle_error(&handle).map(|e| e.to_string())
+                acacia_loader::engine::handle_error(handle).map(|e| e.to_string())
             ),
             _ => {}
         }

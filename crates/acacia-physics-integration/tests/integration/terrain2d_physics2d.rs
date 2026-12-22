@@ -49,8 +49,8 @@ fn check_curved_ground(child: bool) {
     clock.install(&mut app).expect("valid fixed simulation clock");
 
     let mut terrain = Terrain2D::default();
-    terrain.is_open_ended = true;
-    terrain.collider_detail = 32;
+    terrain.set_is_open_ended(true);
+    terrain.set_collider_detail(32).unwrap();
     let curved_points = [
         ShapePoint::curved(
             Vec2::new(-4.0, 3.0),
@@ -127,7 +127,7 @@ fn check_curved_ground(child: bool) {
                 .world
                 .get_component::<WorldTransform2D>(ball)
                 .expect("ball transform after physics writeback")
-                .position;
+                .position();
             assert!(
                 position.is_finite() && position.x.abs() < 0.2 && (0.2..0.45).contains(&position.y),
                 "ball should rest above the curve's minimum, got {position:?}"

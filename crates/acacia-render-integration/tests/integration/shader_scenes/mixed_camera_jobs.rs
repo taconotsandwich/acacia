@@ -223,10 +223,8 @@ fn check_camera2d_cases(gpu: &GpuDevice, lit: bool, cases: &[(CameraClearMode, [
             })
             .with_clear_mode(mode)
             .with_background_color(TEAL);
-        app.world
-            .get_component_mut::<WorldTransform2D>(camera2d)
-            .unwrap()
-            .position = Vec2::new(x, 0.0);
+        let wt = app.world.get_component_mut::<WorldTransform2D>(camera2d).unwrap();
+        *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), wt.rotation(), wt.scale());
         let pixels = render(&mut app, &target, gpu);
         let lighting = if lit { "lit" } else { "unlit" };
         assert!(

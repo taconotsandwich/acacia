@@ -41,7 +41,7 @@ fn falling_body_world(start_y: f32) -> NodeFile {
     app.world.add_component(entity, Rigidbody3D::default());
     app.world.add_component(entity, Collider3D::sphere(0.5));
     if let Some(transform) = app.world.get_component_mut::<Transform3D>(entity) {
-        transform.position.y = start_y;
+        transform.set_local_position(transform.local_position().with_y(start_y));
     }
     save_world_node(&app.world, Uuid::new_v4(), "FallingWorld", &[entity]).expect("world should serialize")
 }

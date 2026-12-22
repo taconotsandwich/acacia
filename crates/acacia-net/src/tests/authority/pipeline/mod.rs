@@ -44,7 +44,7 @@ fn first_tick_seeds_baseline_no_clamping() {
     run_validation_once(&mut w, 1.0 / 60.0);
     let bl = w.resource::<ValidationBaseline>();
     let stored = bl.get_typed::<Transform3D>(e).expect("baseline set");
-    assert_eq!(stored.position, Vec3::ZERO);
+    assert_eq!(stored.local_position(), Vec3::ZERO);
     let stats = w.resource::<ValidationStats>();
     assert_eq!(stats.baselines_seeded, 1);
 }
@@ -61,13 +61,13 @@ fn speed_hack_rejected_to_baseline() {
 
     // Teleport: 100m in 1ms. 50 m/s * 0.001s = 0.05 m allowed.
     if let Some(t) = w.get_component_mut::<Transform3D>(e) {
-        t.position = Vec3::new(100.0, 0.0, 0.0);
+        t.set_local_position(Vec3::new(100.0, 0.0, 0.0));
     }
     run_validation(&mut w, 0.001, 50.0, 100.0, 1000.0);
 
     // Validator rejects -> position restored to baseline (ZERO).
     let after = w.get_component::<Transform3D>(e).expect("present");
-    assert_eq!(after.position, Vec3::ZERO);
+    assert_eq!(after.local_position(), Vec3::ZERO);
     let stats = w.resource::<ValidationStats>();
     assert_eq!(stats.rejected, 1);
 }

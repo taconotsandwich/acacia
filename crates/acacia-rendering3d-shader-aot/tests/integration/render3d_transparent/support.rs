@@ -15,7 +15,6 @@ use acacia_mesh::Mesh;
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::{CameraClearMode, CurrentRenderCamera, CurrentRenderView};
 use acacia_render::engine::RhiRenderGraph;
-use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
     BillboardRenderer, Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceTable, MaterialId, MeshFilter,

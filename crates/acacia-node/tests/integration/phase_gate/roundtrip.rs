@@ -19,7 +19,7 @@ use acacia_node::{
     MergeResult, NodeComponentRegistry, NodeData, NodeDimension, NodeFile, NodeHeader,
     NodeSettings, TransformData3D,
 };
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

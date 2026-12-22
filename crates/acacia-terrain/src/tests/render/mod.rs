@@ -8,7 +8,7 @@ use acacia_core::AssetId;
 use acacia_core::HeightmapFormat;
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_render::engine::RhiRenderGraph;
+use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 use glam::UVec2;
 
 #[test]

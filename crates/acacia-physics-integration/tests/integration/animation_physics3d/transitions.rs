@@ -6,7 +6,7 @@ use acacia_ecs::{Phase, ScheduleNodeKey};
 fn bone_world(app: &App, controller: Entity) -> Mat4 {
     let global = app.world.get::<WorldTransform3D>(controller).unwrap();
     let pose = app.world.get::<PoseOutput>(controller).unwrap();
-    Mat4::from_scale_rotation_translation(global.scale, global.rotation, global.position)
+    Mat4::from_scale_rotation_translation(global.scale(), global.rotation(), global.position())
         * pose.local_transforms[0].to_mat4()
         * pose.local_transforms[1].to_mat4()
 }
@@ -36,12 +36,12 @@ fn entering_inherits_kinematic_linear_and_angular_velocity_in_either_plugin_orde
     for physics_first in [true, false] {
         let mut app = app(physics_first);
         let (controller, body) = controlled(&mut app);
+        let transform = app.world.get_component_mut::<Transform3D>(controller).unwrap();
+        transform.set_local_position(transform.local_position() + Vec3::X * 0.2);
         app.world
             .get_component_mut::<Transform3D>(controller)
             .unwrap()
-            .position
-            .x += 0.2;
-        app.world.get_component_mut::<Transform3D>(controller).unwrap().rotation = Quat::from_rotation_y(0.03);
+            .set_local_rotation(Quat::from_rotation_y(0.03));
         tick(&mut app);
         let (start, velocity, angular) = {
             let physics = app.world.resource::<PhysicsWorld3D>();
@@ -119,7 +119,7 @@ fn recovery_retains_displaced_root_and_then_returns_bodies_to_animation() {
         app.world.get::<Rigidbody3D>(body).unwrap().body_type(),
         BodyType::Kinematic
     );
-    assert!((app.world.get::<WorldTransform3D>(controller).unwrap().position.x - 4.0).abs() < 1e-4);
+    assert!((app.world.get::<WorldTransform3D>(controller).unwrap().position().x - 4.0).abs() < 1e-4);
 }
 
 #[test]
@@ -176,7 +176,7 @@ fn root_motion_is_suppressed_only_while_physics_owns_the_controller() {
     app.world
         .get_component_mut::<Animator3D>(controller)
         .unwrap()
-        .root_motion_mode = RootMotionMode::Transform;
+        .set_root_motion_mode(RootMotionMode::Transform);
     app.schedule.upsert_exclusive_system(
         Phase::FixedUpdate,
         ScheduleNodeKey::new(99, 1),
@@ -198,7 +198,7 @@ fn root_motion_is_suppressed_only_while_physics_owns_the_controller() {
         .enter(0.0)
         .unwrap();
     tick(&mut app);
-    assert!((app.world.get::<Transform3D>(controller).unwrap().position.x - 3.0).abs() < 1e-4);
+    assert!((app.world.get::<Transform3D>(controller).unwrap().local_position().x - 3.0).abs() < 1e-4);
     assert_eq!(
         app.world.get::<RootMotionDelta>(controller).unwrap().translation,
         Vec3::ZERO
@@ -209,7 +209,7 @@ fn root_motion_is_suppressed_only_while_physics_owns_the_controller() {
         .recover(0.0)
         .unwrap();
     tick(&mut app);
-    assert!((app.world.get::<Transform3D>(controller).unwrap().position.x - 4.0).abs() < 1e-4);
+    assert!((app.world.get::<Transform3D>(controller).unwrap().local_position().x - 4.0).abs() < 1e-4);
 }
 
 #[test]

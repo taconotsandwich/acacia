@@ -14,6 +14,8 @@ use serde_json::from_value;
 
 use acacia_graph_editor::inspector_lines::{InspectorLine, InspectorRouteError, InspectorRoutes};
 
+use crate::routes::api;
+
 /// Failure inspecting or driving animation state through editor routes.
 #[derive(Debug)]
 pub enum AnimationInspectorError {
@@ -55,14 +57,6 @@ impl From<serde_json::Error> for AnimationInspectorError {
         Self::Decode(source)
     }
 }
-
-const INSPECT: &str = "Acacia.Editor.Authoring.Animation.Inspect";
-const REVEAL_ENTRY: &str = "Acacia.Editor.Authoring.Animation.RevealEntry";
-const OPEN_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.OpenPreview";
-const STEP_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.StepPreview";
-const PLAY_PREVIEW_STATE: &str = "Acacia.Editor.Authoring.Animation.PlayPreviewState";
-const CLOSE_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.ClosePreview";
-const INTERRUPT_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.InterruptPreview";
 
 const NOTHING_RUNNING: &str = "Nothing is running. Enter Play, preview the open graph, or show a sprite clip.";
 /// How long a state asked of a preview blends in, so its transition can be stepped through.
@@ -190,7 +184,7 @@ impl AnimationInspection {
     /// Read what is running. Whatever an earlier source showed goes, so nothing on screen is older
     /// than the source it says it is.
     pub fn refresh(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
-        let answer = routes(INSPECT, json!({}))?;
+        let answer = routes(api::AUTHORING_ANIMATION_INSPECT, json!({}))?;
         match answer["status"].as_str() {
             Some("ok") => self.read(&answer),
             Some("none") => {
@@ -215,7 +209,10 @@ impl AnimationInspection {
             self.notice = EntrySelection::NoTarget.notice().to_owned();
             return Ok(EntrySelection::NoTarget);
         };
-        let answer = routes(REVEAL_ENTRY, json!({ "source": row.source, "target": target }))?;
+        let answer = routes(
+            api::AUTHORING_ANIMATION_REVEAL_ENTRY,
+            json!({ "source": row.source, "target": target }),
+        )?;
         let selection = match (answer["status"].as_str(), answer["reason"].as_str()) {
             (Some("ok"), _) => EntrySelection::Shown,
             (_, Some("stale_session")) => EntrySelection::OldSession,
@@ -232,11 +229,11 @@ impl AnimationInspection {
 
     /// Preview the graph open in the editor, in place of any open preview.
     pub fn open_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
-        self.act(OPEN_PREVIEW, json!({}), routes)
+        self.act(api::AUTHORING_ANIMATION_OPEN_PREVIEW, json!({}), routes)
     }
 
     pub fn step_preview(&mut self, delta: f32, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
-        self.act(STEP_PREVIEW, json!({ "delta": delta }), routes)
+        self.act(api::AUTHORING_ANIMATION_STEP_PREVIEW, json!({ "delta": delta }), routes)
     }
 
     pub fn play_preview_state(
@@ -248,7 +245,7 @@ impl AnimationInspection {
             return Ok(());
         };
         self.act(
-            PLAY_PREVIEW_STATE,
+            api::AUTHORING_ANIMATION_PLAY_PREVIEW_STATE,
             json!({ "channel": state.channel, "state": state.state, "fade": PREVIEW_FADE }),
             routes,
         )
@@ -256,11 +253,11 @@ impl AnimationInspection {
 
     /// End what the open preview plays, keeping the preview to read how it ended.
     pub fn interrupt_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
-        self.act(INTERRUPT_PREVIEW, json!({}), routes)
+        self.act(api::AUTHORING_ANIMATION_INTERRUPT_PREVIEW, json!({}), routes)
     }
 
     pub fn close_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
-        self.act(CLOSE_PREVIEW, json!({}), routes)
+        self.act(api::AUTHORING_ANIMATION_CLOSE_PREVIEW, json!({}), routes)
     }
 
     fn act(

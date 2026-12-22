@@ -290,16 +290,16 @@ fn test_update_socket_attachments_writes_bone_global_transform() {
     let global = world
         .get_component::<WorldTransform3D>(socket_entity)
         .expect("socket global transform should be written");
-    assert!((global.position.x - 13.0).abs() < 1e-5);
-    assert!((global.position.y - 2.0).abs() < 1e-5);
-    assert!((global.position.z - 3.0).abs() < 1e-5);
+    assert!((global.position().x - 13.0).abs() < 1e-5);
+    assert!((global.position().y - 2.0).abs() < 1e-5);
+    assert!((global.position().z - 3.0).abs() < 1e-5);
 
     let child_global = world
         .get_component::<WorldTransform3D>(child_entity)
         .expect("socket child global transform should be propagated");
-    assert!((child_global.position.x - 13.0).abs() < 1e-5);
-    assert!((child_global.position.y - 2.0).abs() < 1e-5);
-    assert!((child_global.position.z - 7.0).abs() < 1e-5);
+    assert!((child_global.position().x - 13.0).abs() < 1e-5);
+    assert!((child_global.position().y - 2.0).abs() < 1e-5);
+    assert!((child_global.position().z - 7.0).abs() < 1e-5);
 }
 
 #[test]
@@ -398,16 +398,16 @@ fn test_update_socket_attachments_resolves_chained_socket_sources() {
     let weapon_global = world
         .get_component::<WorldTransform3D>(weapon)
         .expect("weapon socket global should be written");
-    assert!((weapon_global.position.x - 11.0).abs() < 1e-5);
-    assert!(weapon_global.position.y.abs() < 1e-5);
-    assert!((weapon_global.position.z - 3.0).abs() < 1e-5);
+    assert!((weapon_global.position().x - 11.0).abs() < 1e-5);
+    assert!(weapon_global.position().y.abs() < 1e-5);
+    assert!((weapon_global.position().z - 3.0).abs() < 1e-5);
 
     let muzzle_global = world
         .get_component::<WorldTransform3D>(muzzle)
         .expect("muzzle socket global should be written");
-    assert!((muzzle_global.position.x - 11.0).abs() < 1e-5);
-    assert!((muzzle_global.position.y - 2.0).abs() < 1e-5);
-    assert!((muzzle_global.position.z - 7.0).abs() < 1e-5);
+    assert!((muzzle_global.position().x - 11.0).abs() < 1e-5);
+    assert!((muzzle_global.position().y - 2.0).abs() < 1e-5);
+    assert!((muzzle_global.position().z - 7.0).abs() < 1e-5);
 }
 
 #[test]

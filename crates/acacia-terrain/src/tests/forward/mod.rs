@@ -1,3 +1,6 @@
+use acacia_ecs::World;
+use acacia_render::engine::RhiRenderGraph;
+
 use super::*;
 
 #[test]

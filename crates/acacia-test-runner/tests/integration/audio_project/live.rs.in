@@ -3,7 +3,7 @@ use super::live_support::{Fixture, InputProbe};
 use acacia_audio::{
     AudioBackend, AudioClipData, AudioClock, AudioInput, AudioInputOptions, AudioInputSession,
     AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, Fade,
-    PlaybackState, AudioVoiceId, VoiceMonitor,
+    AudioRenderState, AudioVoiceId, VoiceMonitor,
 };
 use acacia::script::ScriptCtx;
 use acacia_test::native::{EventProbe, Expect, ScriptTest, TestContext, TestStep};
@@ -50,8 +50,7 @@ impl LiveLifecycle {
 
     fn checkpoint(&mut self, cx: &ScriptCtx<'_>) {
         self.checkpoint = (
-            cx.resource::<Audio>()
-                .unwrap()
+            AudioState::of(&cx.resource::<Audio>().unwrap())
                 .clock_handle()
                 .current_samples(),
             self.monitor.as_ref().unwrap().played_seconds(),
@@ -62,9 +61,9 @@ impl LiveLifecycle {
     fn preserved(&self, cx: &ScriptCtx<'_>) -> Result<(), TestFailure> {
         let audio = cx.resource::<Audio>().unwrap();
         let monitor = self.monitor.as_ref().unwrap();
-        Expect::is_true(audio.clock_handle().current_samples() >= self.checkpoint.0)?;
+        Expect::is_true(AudioState::of(&audio).clock_handle().current_samples() >= self.checkpoint.0)?;
         Expect::is_true(monitor.played_seconds() >= self.checkpoint.1)?;
-        Expect::equal(PlaybackState::Playing, monitor.read().state)
+        Expect::equal(AudioRenderState::Playing, monitor.read().state)
     }
 
     fn saw(&self, wanted: AudioNotice) -> bool {
@@ -101,7 +100,7 @@ impl LiveLifecycle {
         acacia_test::engine::observe_value(
             test,
             "diagnostics",
-            cx.resource::<Audio>().unwrap().diagnostics(),
+            AudioState::of(&cx.resource::<Audio>().unwrap()).diagnostics(),
         )?;
         Ok(true)
     }
@@ -149,8 +148,8 @@ impl ScriptTest for LiveLifecycle {
         let phase = self.phase;
         match phase {
             Phase::Opening if self.ready(cx) => {
-                let clock = AudioClock(cx.resource::<Audio>().unwrap().clock_handle());
-                let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
+                let clock = AudioClock(AudioState::of(&cx.resource::<Audio>().unwrap()).clock_handle());
+                let memory = cx.resource::<Audio>().unwrap().memory();
                 let capture = cx
                     .resource_mut::<AudioInput>()
                     .unwrap()
@@ -217,15 +216,15 @@ impl ScriptTest for LiveLifecycle {
                     let capture = self.capture.as_ref().unwrap();
                     Expect::is_true(capture.is_suspended())?;
                     let position = capture.position();
-                    let before = audio.clock_handle().current_samples();
+                    let before = AudioState::of(&audio).clock_handle().current_samples();
                     super::offline::signal(&audio.render(512).map_err(failure)?)?;
-                    Expect::equal(before + 512, audio.clock_handle().current_samples())?;
+                    Expect::equal(before + 512, AudioState::of(&audio).clock_handle().current_samples())?;
                     Expect::equal(position, capture.position())?;
                     acacia_test::engine::observe_value(
                         test,
                         "switch",
                         json!({"manual_frames": 512, "input_suspended": true,
-                        "dsp_before": before, "dsp_after": audio.clock_handle().current_samples()}),
+                        "dsp_before": before, "dsp_after": AudioState::of(&audio).clock_handle().current_samples()}),
                     )?;
                     let fixture = self.fixture.as_ref().unwrap();
                     audio
@@ -261,7 +260,7 @@ impl ScriptTest for LiveLifecycle {
                     "disconnection",
                     json!({
                         "output_error": audio.output_error(),
-                        "dsp_sample": audio.clock_handle().current_samples(),
+                        "dsp_sample": AudioState::of(&audio).clock_handle().current_samples(),
                     }),
                 )?;
                 self.fixture
@@ -303,7 +302,7 @@ impl ScriptTest for LiveLifecycle {
                     let (released, state) = self.fixture.as_ref().unwrap().released()?;
                     if released {
                         Expect::is_true(audio.output_format().is_none())?;
-                        audio.reconcile_voices();
+                        AudioState::of_mut(&mut audio).reconcile_voices();
                         Expect::is_true(audio.voice_monitor(self.voice.unwrap()).is_none())?;
                         self.voice = None;
                         acacia_test::engine::observe_value(

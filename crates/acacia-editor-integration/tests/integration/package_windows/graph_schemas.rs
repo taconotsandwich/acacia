@@ -14,7 +14,11 @@ use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::{install_linked_editors, services_for_session};
 use acacia_editor_host::import_watcher::{build_import_watcher, fixture::rescan};
 
-pub(super) const GRAPH_EDITOR: &str = "acacia_graph_editor";
+#[cfg(feature = "acacia-animation3d")]
+pub(super) const ANIMATION_EDITOR: &str = "acacia_animation3d_editor";
+#[cfg(feature = "acacia-behavior")]
+pub(super) const BEHAVIOR_EDITOR: &str = "acacia_behavior_editor";
+const GRAPH_EDITOR: &str = "acacia_graph_editor";
 const TEMPLATE: &str = "acacia.shader.template.unlit";
 
 /// A project that enables `packages`, opened after the edit so its importers

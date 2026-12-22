@@ -1,4 +1,4 @@
-//! The Animation Inspector in the editor. Its window opens on the document the graph package
+//! The Animation Inspector in the editor. Its window opens on the document its package
 //! embeds, and what it reads and does runs here against real sources: a preview of a graph this
 //! project imported, and the compiled child running a world that holds it. Either way the routes
 //! the window uses answer, dispatched as its editor context dispatches them.
@@ -21,7 +21,7 @@ use acacia_graph::{GraphElementId, GraphSourceDocument};
 use acacia_graph_editor::inspector_lines::InspectorRouteError;
 use serde_json::Value;
 
-use super::graph_schemas::{GRAPH_EDITOR, services};
+use super::graph_schemas::{ANIMATION_EDITOR, services};
 use crate::rig;
 use acacia_editor_host::editor_services::fixture::{install_linked_editors, update_extension_windows};
 
@@ -33,7 +33,7 @@ mod play;
 use graph_fixture::{Authored, asset_value, authored_graph, key};
 
 pub(super) const WINDOW: &str = "acacia.animation.inspector";
-const DOCUMENT: &str = "package://acacia-graph/animation-inspector.html";
+const DOCUMENT: &str = "package://acacia-animation3d/animation-inspector.html";
 pub(super) const MENU: &str = "menu:Window/Animation Inspector";
 pub(super) const NOTHING: &str = "Nothing is running. Enter Play, preview the open graph, or show a sprite clip.";
 const PACKAGES: [&str; 4] = [
@@ -53,7 +53,7 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("inspector-project");
     let services = services(&project, &PACKAGES);
-    install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
+    install_linked_editors(&services, &project, &[ANIMATION_EDITOR]);
 
     // The editor app decodes the window from the bytes its package embeds.
     acacia_ui_core::UINodeDocument::from_node_bytes(&services.package_asset(DOCUMENT).unwrap()).unwrap();

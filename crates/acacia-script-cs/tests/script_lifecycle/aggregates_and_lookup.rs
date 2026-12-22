@@ -512,7 +512,7 @@ fn player_mover_60_frames() {
     let actual_x = world
         .get_component::<Transform3D>(entity)
         .expect("PlayerMover entity must keep its transform")
-        .position
+        .local_position()
         .x;
     assert!(
         actual_x > 9.5 && actual_x < 10.5,

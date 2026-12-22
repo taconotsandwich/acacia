@@ -24,7 +24,7 @@ fn set_transform_3d_batch_deferred_reads_through_and_flushes() {
         assert_eq!(get_transform(entity), transforms[0]);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<Transform3D>(e).unwrap().position,
+                world.get_component::<Transform3D>(e).unwrap().local_position(),
                 Vec3::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
@@ -37,8 +37,8 @@ fn set_transform_3d_batch_deferred_reads_through_and_flushes() {
     crate::script_commands::flush_core_commands(&mut world);
 
     let live = world.get_component::<Transform3D>(e).unwrap();
-    assert_eq!(live.position, Vec3::new(8.0, 9.0, 10.0));
-    assert_eq!(live.scale, Vec3::new(3.0, 4.0, 5.0));
+    assert_eq!(live.local_position(), Vec3::new(8.0, 9.0, 10.0));
+    assert_eq!(live.local_scale(), Vec3::new(3.0, 4.0, 5.0));
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn set_position_3d_batch_deferred_reads_through_and_flushes() {
         assert_eq!(get_position(entity), positions[0]);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<Transform3D>(e).unwrap().position,
+                world.get_component::<Transform3D>(e).unwrap().local_position(),
                 Vec3::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
@@ -132,9 +132,9 @@ fn set_position_3d_batch_deferred_reads_through_and_flushes() {
     crate::script_commands::flush_core_commands(&mut world);
 
     let live = world.get_component::<Transform3D>(e).unwrap();
-    assert_eq!(live.position, Vec3::new(14.0, 15.0, 16.0));
+    assert_eq!(live.local_position(), Vec3::new(14.0, 15.0, 16.0));
     assert_eq!(
-        live.scale,
+        live.local_scale(),
         Vec3::new(2.0, 3.0, 4.0),
         "position-only batch writes must preserve other fields"
     );

@@ -25,7 +25,7 @@ use acacia_graph::{
 };
 
 use super::super::behavior_graphs::{enter, field, named, property_key, set_text, write_current_manifest};
-use super::super::graph_schemas::{GRAPH_EDITOR, create, services};
+use super::super::graph_schemas::{ANIMATION_EDITOR, BEHAVIOR_EDITOR, create, services};
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
 use acacia_graph_editor::graph_projection::{GraphProjector, GraphPropertyProjection};
@@ -283,7 +283,7 @@ impl Project {
         let root = temp.path().join("bindings-project");
         let services = services(&root, &PACKAGES);
         write_current_manifest(&root, MANIFEST);
-        install_linked_editors(&services, &root, &[GRAPH_EDITOR]);
+        install_linked_editors(&services, &root, &[ANIMATION_EDITOR, BEHAVIOR_EDITOR]);
         let (stand_in, graph, montage) = {
             let mut session = services.session().borrow_mut();
             let created = session.create_and_select_asset(AssetCreation::Material);

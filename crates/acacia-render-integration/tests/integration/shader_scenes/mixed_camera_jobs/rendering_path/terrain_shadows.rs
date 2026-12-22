@@ -90,7 +90,8 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
             // Real preceding lights reserve a nonzero cube or spot layer.
             for _ in 0..if spot { 2 } else { 1 } {
                 let dummy = occlusion::local_shadow_scene(&mut app, spot, false, layered, 0.0);
-                app.world.get_component_mut::<WorldTransform3D>(dummy).unwrap().position = Vec3::splat(10000.0);
+                let wt = app.world.get_component_mut::<WorldTransform3D>(dummy).unwrap();
+                *wt = acacia_ecs::engine::world_transform_3d(Vec3::splat(10000.0), wt.rotation(), wt.scale());
                 if spot {
                     app.world
                         .get_component_mut::<acacia_light3d::SpotLight>(dummy)
@@ -161,7 +162,7 @@ fn sample(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, map: Map, light:
         assert_eq!(app.world.resource::<ShadowState>().cascades.len(), 4);
     }
     if map.local() {
-        let position = app.world.get_component::<WorldTransform3D>(light).unwrap().position;
+        let position = app.world.get_component::<WorldTransform3D>(light).unwrap().position();
         let light_index = {
             let lights = app.world.resource::<acacia_material::LightBuffer3D>();
             let buffers = app.world.resource::<acacia_gpu::BufferStore>();

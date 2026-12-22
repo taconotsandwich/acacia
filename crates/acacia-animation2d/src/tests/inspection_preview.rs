@@ -2,7 +2,7 @@
 //! only its owner moves.
 
 use acacia_core::AssetId;
-use acacia_core::playback::{PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase, PlaybackResult};
+use acacia_core::playback::{PlaybackHistoryEvent, PlaybackPhase, PlaybackResult};
 use acacia_render2d::sprite_asset::Sprite;
 
 use super::*;

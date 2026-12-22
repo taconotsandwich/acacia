@@ -16,10 +16,7 @@ use acacia_ecs::Entity;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_loader::Handle;
-use acacia_render::{
-    AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, engine::RhiRenderGraph,
-    feature::AcaciaRenderFeature,
-};
+use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, engine::RhiRenderGraph};
 use acacia_render2d::{AcaciaSpritesFeature, Camera2D, TextureAtlas};
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
 use acacia_shader_test_support::{SIZE, loaded, texture};
@@ -226,11 +223,12 @@ impl Scene {
     }
 
     fn render(&mut self, camera: Vec2) -> Vec<u8> {
-        self.app
+        let wt = self
+            .app
             .world
             .get_component_mut::<WorldTransform2D>(self.camera)
-            .unwrap()
-            .position = camera;
+            .unwrap();
+        *wt = acacia_ecs::engine::world_transform_2d(camera, wt.rotation(), wt.scale());
         self.app.world.insert_resource(FrameTarget::imported(
             FrameTargetKind::Swapchain,
             self.output,

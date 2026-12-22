@@ -12,7 +12,7 @@ namespace Acacia.Engine;
 internal static partial class NativeMethods
 {
     /// <summary>
-    /// Install a transient <c>World</c> with a default <c>InputResource</c> as
+    /// Install a transient <c>World</c> with a default <c>Input</c> resource as
     /// the calling thread's script world. Returns an opaque handle for
     /// <see cref="acacia_input_test_world_uninstall"/>, or zero if a world is
     /// already set on this thread.

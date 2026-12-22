@@ -1,5 +1,4 @@
 use super::*;
-use acacia_core::SkinInfluence;
 use acacia_render3d::{MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, SkinnedMeshRenderer};
 use glam::Mat4;
 use std::sync::Arc;
@@ -106,11 +105,8 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
                 vec![MorphWeight { target: 0, weight: 1.0 }],
             );
         }
-        app.world
-            .get_component_mut::<WorldTransform3D>(other)
-            .unwrap()
-            .position()
-            .x += 4.0;
+        let wt = app.world.get_component_mut::<WorldTransform3D>(other).unwrap();
+        *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
         let (_, moved) = render_probed(&mut app, &target, &gpu);
         assert_motion(&moved, scale, Some(Vec2::new(4.0, -2.0)));
         let textures = app.world.resource::<TextureStore>();

@@ -2,7 +2,6 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
 
 use acacia_core::CompareFunction;
-use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupLayout, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
     RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, VertexState,
@@ -10,7 +9,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuBindGroupLayoutId, GpuDevice, api::ShaderArtifactPackage};
 use acacia_material::{CameraUniformBuffer, LightingGroup, LightingInputs, LightingVariant};
 use acacia_render::RenderPassEvent;
-use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths, engine::RhiRenderGraph};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_rhi::{
     BlendState, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,
     PrimitiveTopology, StencilState, TextureFormat,

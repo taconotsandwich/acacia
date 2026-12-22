@@ -99,7 +99,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
 
     // Select tool: gizmo hides even with a live selection, and a grab where
     // the X handle was now misses (so the click falls through to picking).
-    acacia_gizmos::engine::tick_and_clear_gizmos_3d(&mut r.app.world.resource_mut::<Gizmos3D>(), 0.0);
+    acacia_gizmos::engine::tick_and_clear_gizmos_3d(r.app.world.resource_mut::<Gizmos3D>(), 0.0);
     r.set_gizmo_visible(false);
     r.update_gizmo();
     assert!(!r.gizmo_visible);

@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 
+use acacia_app::MinimalPlugins;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{ChangeReader, World};
 use acacia_node::{DefaultFn, DeserializeFn, NodeComponentRegistry, SerializeFn};

@@ -10,9 +10,9 @@ use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{BindGroupStore, BufferPool, BufferStore, PipelineCache, SamplerCache, TexturePool, TextureStore};
 use acacia_render::shader_registry::VARIANT_SETS;
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaWorldTextFeature, CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, RenderCorePlugin,
-    RenderTargetSettings, RenderViewSpace, TextRenderer, engine::RhiRenderGraph, font_asset_sync_system,
-    world_text_gpu_upload_system, world_text_prepare_system,
+    AcaciaWorldTextFeature, CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, RenderCorePlugin, RenderTargetSettings,
+    RenderViewSpace, TextRenderer, engine::RhiRenderGraph, font_asset_sync_system, world_text_gpu_upload_system,
+    world_text_prepare_system,
 };
 use acacia_rhi::{
     BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
