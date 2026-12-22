@@ -143,46 +143,20 @@ pub fn decode_bounded<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, NetError> 
 }
 
 /// Error returned by bounded replication value encoding and decoding.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ReplicationCodecError {
-    PayloadTooLarge {
-        length: usize,
-        limit: usize,
-    },
-    ShortDeltaBuffer {
-        length: usize,
-        mask_bytes: usize,
-    },
-    Postcard(postcard::Error),
+    #[error("payload length {length} exceeds the {limit}-byte decode limit")]
+    PayloadTooLarge { length: usize, limit: usize },
+    #[error("apply_delta: short buffer ({length} < {mask_bytes})")]
+    ShortDeltaBuffer { length: usize, mask_bytes: usize },
+    #[error("{0}")]
+    Postcard(#[source] postcard::Error),
+    #[error("apply_delta field {field}: {source}")]
     DeltaField {
         field: &'static str,
+        #[source]
         source: Box<ReplicationCodecError>,
     },
-}
-
-impl std::fmt::Display for ReplicationCodecError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::PayloadTooLarge { length, limit } => {
-                write!(f, "payload length {length} exceeds the {limit}-byte decode limit")
-            }
-            Self::ShortDeltaBuffer { length, mask_bytes } => {
-                write!(f, "apply_delta: short buffer ({length} < {mask_bytes})")
-            }
-            Self::Postcard(error) => write!(f, "{error}"),
-            Self::DeltaField { field, source } => write!(f, "apply_delta field {field}: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for ReplicationCodecError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Postcard(error) => Some(error),
-            Self::DeltaField { source, .. } => Some(source),
-            Self::PayloadTooLarge { .. } | Self::ShortDeltaBuffer { .. } => None,
-        }
-    }
 }
 
 /// `decode_bounded` variant for replication codecs (notably the

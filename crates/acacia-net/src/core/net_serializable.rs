@@ -32,10 +32,13 @@ pub trait NetSerializable: Default + 'static {
 }
 
 /// Internal classification of wire codec failures before mapping to [`NetError`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NetCodecError {
+    #[error("{0}")]
     InvalidValue(String),
+    #[error("no entity map for this payload")]
     MissingEntityMap,
+    #[error("the entity has no network identity")]
     EntityNotNetworked,
 }
 
@@ -45,18 +48,6 @@ impl NetCodecError {
         Self::InvalidValue(message.to_string())
     }
 }
-
-impl fmt::Display for NetCodecError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidValue(reason) => formatter.write_str(reason),
-            Self::MissingEntityMap => formatter.write_str("no entity map for this payload"),
-            Self::EntityNotNetworked => formatter.write_str("the entity has no network identity"),
-        }
-    }
-}
-
-impl std::error::Error for NetCodecError {}
 
 impl NetCodecError {
     pub(crate) fn into_net_error(self) -> NetError {
