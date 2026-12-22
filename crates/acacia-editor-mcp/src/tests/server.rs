@@ -53,7 +53,7 @@ async fn invalid_tool_arguments_are_rejected_while_the_editor_is_busy() {
     });
     let (stream, _) = listener.accept().await.unwrap();
     let mut stream = BufReader::new(stream);
-    assert_eq!(read_request(&mut stream).await["api"], "agentic.run");
+    assert_eq!(read_request(&mut stream).await["api"], "run");
 
     tokio::time::pause();
     for (name, arguments, expected) in [
@@ -197,7 +197,7 @@ async fn waiting_observation_does_not_hold_the_mutation_connection() {
                 let mut line = String::new();
                 while stream.read_line(&mut line).await.unwrap() != 0 {
                     let request: Value = serde_json::from_str(&line).unwrap();
-                    let value = if request["api"] == "agentic.observe" {
+                    let value = if request["api"] == "observe" {
                         json!({"events":[],"cursor":"fixture:0","gap":false})
                     } else {
                         json!({"value":"edited"})

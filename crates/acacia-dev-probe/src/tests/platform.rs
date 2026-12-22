@@ -97,16 +97,15 @@ fn mac_ui_native_editor_smoke() {
 
     let selected = live_value(
         &socket,
-        serde_json::json!({
-            "api": "Acacia.Editor.Dock.SelectPanel",
-            "arguments": { "panel": "game-view" }
-        }),
+        "Acacia.Editor.Dock.SelectPanel",
+        serde_json::json!({ "panel": "game-view" }),
     );
     assert_eq!(selected["panel"].as_str(), Some("game-view"));
 
     let snapshot = live_value(
         &socket,
-        serde_json::json!({ "api": "Acacia.Editor.Headless.Snapshot", "arguments": {} }),
+        "Acacia.Editor.Headless.Snapshot",
+        serde_json::json!({}),
     );
     let project_path = snapshot["projectPath"].as_str().unwrap_or_default();
     let expected_project = project.canonicalize().unwrap_or_else(|_| project.clone());
@@ -119,28 +118,28 @@ fn mac_ui_native_editor_smoke() {
         expected_project.display()
     );
 
-    let build_request =
-        serde_json::json!({ "api": "Acacia.Editor.Build.BuildScripts", "arguments": {} });
-    let build_response = live_request(&socket, &build_request)
-        .unwrap_or_else(|err| panic!("live request failed to send {build_request}: {err}"));
-    if !build_response["error"].is_null() {
+    let build_response = live_run(&socket, "Acacia.Editor.Build.BuildScripts", serde_json::json!({}))
+        .unwrap_or_else(|err| panic!("BuildScripts failed to send: {err}"));
+    if build_response["status"] != "succeeded" {
         let jobs = live_value(
             &socket,
-            serde_json::json!({ "api": "Acacia.Editor.Session.Jobs.List", "arguments": {} }),
+            "Acacia.Editor.Session.Jobs.List",
+            serde_json::json!({}),
         );
         let console = live_value(
             &socket,
-            serde_json::json!({ "api": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries", "arguments": {} }),
+            "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+            serde_json::json!({}),
         );
         panic!(
-            "BuildScripts failed before native play validation: request={build_request} \
+            "BuildScripts failed before native play validation: \
              response={build_response} snapshot={snapshot} jobs={jobs} console={console}"
         );
     }
     // The sample enables no C# scripting package, so the editor must report that
     // there is nothing to build rather than queue a job. Script building belongs
     // to acacia-script-cs and never runs behind the user's back.
-    let build = build_response["value"].clone();
+    let build = build_response["result"]["value"].clone();
     assert!(
         build["jobId"].is_null(),
         "BuildScripts queued a job for a project without C# scripting: {build}"
@@ -148,10 +147,8 @@ fn mac_ui_native_editor_smoke() {
 
     let play = live_value(
         &socket,
-        serde_json::json!({
-            "api": "Acacia.Editor.GameView.Play",
-            "arguments": { "action": "enter" }
-        }),
+        "Acacia.Editor.GameView.Play",
+        serde_json::json!({ "action": "enter" }),
     );
     assert_eq!(play["playing"].as_bool(), Some(true), "play state: {play}");
     assert_eq!(play["active"].as_bool(), Some(true), "play state: {play}");
@@ -161,10 +158,8 @@ fn mac_ui_native_editor_smoke() {
 
     let _ = live_value(
         &socket,
-        serde_json::json!({
-            "api": "Acacia.Editor.GameView.Play",
-            "arguments": { "action": "stop" }
-        }),
+        "Acacia.Editor.GameView.Play",
+        serde_json::json!({ "action": "stop" }),
     );
 
     request_macos_editor_quit(&process);

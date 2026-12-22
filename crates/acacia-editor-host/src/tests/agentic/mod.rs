@@ -92,7 +92,7 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
     let before = services.session().borrow().snapshot().nodes.len();
     let response = invoke(
         &services,
-        "agentic.list",
+        "list",
         json!({"operation":"fixture.agentic.create","schema":true}),
     );
     assert!(response.is_success(), "{response:?}");
@@ -103,7 +103,7 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
     );
     let response = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"batch":[
             {"operation":"fixture.agentic.create","args":{"name":"First"}},
             {"operation":"fixture.agentic.fail"},
@@ -118,7 +118,7 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
     assert_eq!(result["results"][1]["error"]["code"], "fixture_failure");
     assert_eq!(services.session().borrow().snapshot().nodes.len(), before + 1);
     assert!(services.session().borrow().snapshot().is_world_dirty);
-    let response = invoke(&services, "agentic.observe", json!({"topic":"operation.completed"}));
+    let response = invoke(&services, "observe", json!({"topic":"operation.completed"}));
     assert_eq!(
         serde_json::to_value(response.value).unwrap()["events"]
             .as_array()
@@ -142,22 +142,8 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
 #[test]
 fn headless_discovery_omits_window_routes_and_rejects_them() {
     let services = fixture();
-    assert!(
-        !invoke(
-            &services,
-            "agentic.list",
-            json!({"operation":routes::api::DOCK_SELECT_PANEL})
-        )
-        .is_success()
-    );
-    assert!(
-        !invoke(
-            &services,
-            "agentic.run",
-            json!({"operation":routes::api::DOCK_SELECT_PANEL})
-        )
-        .is_success()
-    );
+    assert!(!invoke(&services, "list", json!({"operation":routes::api::DOCK_SELECT_PANEL})).is_success());
+    assert!(!invoke(&services, "run", json!({"operation":routes::api::DOCK_SELECT_PANEL})).is_success());
     services.shutdown_with_host();
 }
 
@@ -207,7 +193,7 @@ fn socket_edits_share_unsaved_live_state_and_keep_headless_state_separate() {
     let other_before = other_handle.read().snapshot.nodes.len();
     let identity = exchange(&mut stream, EditorHostRequest::new("agentic.session"));
     let identity = serde_json::to_value(identity.value).unwrap();
-    let mut request = acacia_editor_protocol::agentic::request("agentic.run", json!({"operation":routes::api::WORLD_WORLD_NODES_CREATE_NODE,"args":{"options":{"name":"Remote unsaved","dimension":"general"}}})).unwrap();
+    let mut request = acacia_editor_protocol::agentic::request("run", json!({"operation":routes::api::WORLD_WORLD_NODES_CREATE_NODE,"args":{"options":{"name":"Remote unsaved","dimension":"general"}}})).unwrap();
     request.target = Some(SessionTarget {
         session: identity["session"].as_str().unwrap().into(),
         mode: "headless".into(),
@@ -223,7 +209,7 @@ fn socket_edits_share_unsaved_live_state_and_keep_headless_state_separate() {
     loop {
         let response = exchange(
             &mut stream,
-            acacia_editor_protocol::agentic::request("agentic.observe", json!({"jobId":id})).unwrap(),
+            acacia_editor_protocol::agentic::request("observe", json!({"jobId":id})).unwrap(),
         );
         let job = serde_json::to_value(response.value).unwrap()["job"].clone();
         if job["status"] == "succeeded" {
@@ -246,10 +232,67 @@ fn socket_edits_share_unsaved_live_state_and_keep_headless_state_separate() {
     headless.stop().unwrap();
 }
 
+#[test]
+fn headed_and_headless_sockets_reject_plain_routes_and_name_run() {
+    use crate::session_thread::SessionThread;
+    use std::{
+        io::{BufRead, BufReader, Write},
+        os::unix::net::UnixStream,
+    };
+    fn exchange(stream: &mut UnixStream, request: EditorHostRequest) -> EditorHostResponse {
+        writeln!(stream, "{}", acacia_editor_protocol::encode_request(&request).unwrap()).unwrap();
+        let mut line = String::new();
+        BufReader::new(stream).read_line(&mut line).unwrap();
+        acacia_editor_protocol::decode_response(&line).unwrap()
+    }
+    let temp = tempfile::tempdir().unwrap();
+    for (label, headless) in [("headed", false), ("headless", true)] {
+        crate::initialize_editor_registry();
+        let owner = SessionThread::spawn_services(move || {
+            let mut state = EditorState::default();
+            state.new_world("assets/worlds/main.acacia");
+            let services = EditorServices::headless(EditorSession::from_state(state))?;
+            services.agentic_board.set_headless(headless);
+            Ok(services)
+        })
+        .unwrap();
+        let handle = owner.handle();
+        let path = temp.path().join(format!("{label}.sock"));
+        let control = handle.start_control(path.clone()).unwrap();
+        let mut stream = UnixStream::connect(&path).unwrap();
+        stream
+            .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+            .unwrap();
+        let before = handle.read().snapshot.nodes.len();
+        for request in [
+            EditorHostRequest::new(routes::api::HEADLESS_SNAPSHOT),
+            EditorHostRequest::new(routes::api::WORLD_WORLD_NODES_CREATE_NODE).with_argument(
+                "options",
+                EditorHostValue::from_json(json!({ "name": "Rejected", "dimension": "general" })),
+            ),
+        ] {
+            let response = exchange(&mut stream, request);
+            assert!(!response.is_success(), "{label}: {response:?}");
+            let error = response.error.expect("plain route must return an error");
+            assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{label}: {error:?}");
+            assert!(
+                error.message.contains(routes::api::AGENTIC_RUN),
+                "{label}: {}",
+                error.message
+            );
+            assert!(error.message.contains("run"), "{label}: {}", error.message);
+        }
+        assert_eq!(handle.read().snapshot.nodes.len(), before, "{label}");
+        drop(stream);
+        drop(control);
+        owner.stop().unwrap();
+    }
+}
+
 fn finish(services: &Rc<EditorServices>, submitted: Value) -> Value {
     let id = submitted["jobId"].as_str().unwrap();
     for _ in 0..20 {
-        let response = invoke(services, "agentic.observe", json!({"jobId":id}));
+        let response = invoke(services, "observe", json!({"jobId":id}));
         assert!(response.is_success(), "{response:?}");
         let job = serde_json::to_value(response.value).unwrap()["job"].clone();
         if matches!(job["status"].as_str(), Some("succeeded" | "failed" | "cancelled")) {
@@ -280,7 +323,7 @@ fn a_batch_with_a_badly_typed_step_is_refused_before_any_step_runs() {
     let before = services.session().borrow().snapshot().nodes.len();
     let submitted = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"batch":[
             {"operation":"fixture.agentic.create","args":{"name":"Never"}},
             {"operation":routes::api::WORLD_WORLD_NODES_SET_ENABLED,"args":{"node":"id","enabled":"yes"}}
@@ -308,7 +351,7 @@ fn a_read_only_invocation_runs_queries_and_refuses_everything_else() {
             {"operation":"fixture.agentic.create","args":{"name":"Never"}}
         ],"readOnly":true}),
     ] {
-        let refused = invoke(&services, "agentic.run", arguments.clone());
+        let refused = invoke(&services, "run", arguments.clone());
         assert!(!refused.is_success(), "{arguments}");
         let value = serde_json::to_value(refused.value).unwrap();
         assert_eq!(value["error"]["code"], "read_only", "{arguments}");
@@ -318,7 +361,7 @@ fn a_read_only_invocation_runs_queries_and_refuses_everything_else() {
         json!({"operation":snapshot,"readOnly":true}),
         json!({"operation":"session.status","readOnly":true}),
     ] {
-        let allowed = invoke(&services, "agentic.run", arguments.clone());
+        let allowed = invoke(&services, "run", arguments.clone());
         assert!(allowed.is_success(), "{arguments}: {allowed:?}");
     }
     services.shutdown_with_host();
@@ -328,7 +371,7 @@ fn a_read_only_invocation_runs_queries_and_refuses_everything_else() {
 fn runtime_state_is_published_as_it_changes() {
     let services = fixture();
     let states = |services: &Rc<EditorServices>| -> Vec<Value> {
-        let page = invoke(services, "agentic.observe", json!({"topic":"runtime.changed"}));
+        let page = invoke(services, "observe", json!({"topic":"runtime.changed"}));
         serde_json::to_value(page.value).unwrap()["events"]
             .as_array()
             .unwrap()
@@ -336,13 +379,13 @@ fn runtime_state_is_published_as_it_changes() {
             .map(|event| event["data"].clone())
             .collect()
     };
-    invoke(&services, "agentic.list", json!({"limit":1}));
+    invoke(&services, "list", json!({"limit":1}));
     assert_eq!(states(&services), [json!({"play":"Stopped","scripts":"Idle"})]);
     services
         .session()
         .borrow_mut()
         .set_script_reload_state(acacia_editor::session::ScriptReloadState::Building);
-    invoke(&services, "agentic.list", json!({"limit":1}));
+    invoke(&services, "list", json!({"limit":1}));
     assert_eq!(
         states(&services),
         [
@@ -370,18 +413,18 @@ fn a_step_that_holds_the_session_thread_is_reported_by_name() {
     super::board::TEST_CLOCK.set(Some(std::time::Instant::now()));
     let services = fixture();
     let slow_events = |services: &Rc<EditorServices>| -> Value {
-        let page = invoke(services, "agentic.observe", json!({"topic":"operation.slow"}));
+        let page = invoke(services, "observe", json!({"topic":"operation.slow"}));
         serde_json::to_value(page.value).unwrap()["events"].clone()
     };
     let quick = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"operation":"fixture.agentic.create","args":{"name":"Quick"}}),
     );
     finish(&services, serde_json::to_value(quick.value).unwrap());
     assert_eq!(slow_events(&services), json!([]));
 
-    let slow = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.slow"}));
+    let slow = invoke(&services, "run", json!({"operation":"fixture.agentic.slow"}));
     let job = finish(&services, serde_json::to_value(slow.value).unwrap());
     let events = slow_events(&services);
     assert_eq!(events.as_array().unwrap().len(), 1, "{events}");
@@ -403,7 +446,7 @@ fn yielding_batch_can_be_observed_then_completes_in_order_and_retains_results() 
     let before = services.session().borrow().snapshot().nodes.len();
     let submitted = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"batch":[
             {"operation":"fixture.agentic.async","args":{"name":"Awaited"}},
             {"operation":"fixture.agentic.create","args":{"name":"Next"}},
@@ -414,7 +457,7 @@ fn yielding_batch_can_be_observed_then_completes_in_order_and_retains_results() 
     let submitted = serde_json::to_value(submitted.value).unwrap();
     assert_eq!(submitted["status"], "queued");
     assert_eq!(services.session().borrow().snapshot().nodes.len(), before);
-    assert!(invoke(&services, "agentic.list", json!({"query":"fixture"})).is_success());
+    assert!(invoke(&services, "list", json!({"query":"fixture"})).is_success());
     let completed = finish(&services, submitted.clone());
     assert_eq!(completed["status"], "failed");
     assert_eq!(completed["result"]["results"].as_array().unwrap().len(), 3);
@@ -431,7 +474,7 @@ fn cancellation_and_reload_stop_pending_work_without_applying_later_batch_steps(
     let before = services.session().borrow().snapshot().nodes.len();
     let submitted = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"batch":[
             {"operation":"fixture.agentic.pending"},
             {"operation":"fixture.agentic.create","args":{"name":"Never"}}
@@ -440,7 +483,7 @@ fn cancellation_and_reload_stop_pending_work_without_applying_later_batch_steps(
     let submitted = serde_json::to_value(submitted.value).unwrap();
     let cancel = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"operation":"jobs.cancel","args":{"jobId":submitted["jobId"]}}),
     );
     let cancelled = finish(&services, submitted);
@@ -451,7 +494,7 @@ fn cancellation_and_reload_stop_pending_work_without_applying_later_batch_steps(
         "cancelled",
         "cancelling answers with the job it cancelled"
     );
-    let pending = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.pending"}));
+    let pending = invoke(&services, "run", json!({"operation":"fixture.agentic.pending"}));
     assert!(services.reload_extensions(None).unwrap().is_none());
     assert_eq!(
         finish(&services, serde_json::to_value(pending.value).unwrap())["status"],
@@ -465,26 +508,26 @@ fn full_pending_queue_still_accepts_cancellation_and_retained_history_is_bounded
     let services = fixture();
     let mut ids = Vec::new();
     for _ in 0..64 {
-        let response = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.pending"}));
+        let response = invoke(&services, "run", json!({"operation":"fixture.agentic.pending"}));
         assert!(response.is_success());
         ids.push(serde_json::to_value(response.value).unwrap()["jobId"].clone());
     }
-    assert!(!invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.pending"})).is_success());
+    assert!(!invoke(&services, "run", json!({"operation":"fixture.agentic.pending"})).is_success());
     let cancelled = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"operation":"jobs.cancel","args":{"jobId":ids[0]}}),
     );
     assert!(cancelled.is_success());
     finish(&services, serde_json::to_value(cancelled.value).unwrap());
     assert_eq!(finish(&services, json!({"jobId":ids[0]}))["status"], "cancelled");
     services.agentic_jobs.borrow_mut().cancel_all();
-    invoke(&services, "agentic.list", json!({}));
+    invoke(&services, "list", json!({}));
     for _ in 0..130 {
-        let response = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.fail"}));
+        let response = invoke(&services, "run", json!({"operation":"fixture.agentic.fail"}));
         finish(&services, serde_json::to_value(response.value).unwrap());
     }
-    assert!(!invoke(&services, "agentic.observe", json!({"jobId":ids[0]})).is_success());
+    assert!(!invoke(&services, "observe", json!({"jobId":ids[0]})).is_success());
     assert!(services.session().borrow().jobs().len() <= 128);
     services.shutdown_with_host();
 }
@@ -506,7 +549,7 @@ async fn cleanup() {
 fn a_retiring_invocation_cannot_edit_a_replacement_project() {
     crate::initialize_editor_registry();
     let services = fixture();
-    let submitted = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.cleanup"}));
+    let submitted = invoke(&services, "run", json!({"operation":"fixture.agentic.cleanup"}));
     let mut state = EditorState::default();
     state.set_project("replacement", "/replacement", "ready");
     state.new_world("assets/worlds/replacement.acacia");
@@ -527,7 +570,7 @@ fn async_work_advances_without_frames_or_an_outstanding_client_request() {
     let handle = owner.handle();
     let response = handle.dispatch(
         acacia_editor_protocol::agentic::request(
-            "agentic.run",
+            "run",
             json!({
                 "operation":"fixture.agentic.async","args":{"name":"Detached async"}}
             ),
@@ -551,7 +594,7 @@ fn async_work_advances_without_frames_or_an_outstanding_client_request() {
     // The job is posted just after the step that made the node.
     loop {
         let response =
-            handle.dispatch(acacia_editor_protocol::agentic::request("agentic.observe", json!({"jobId":id})).unwrap());
+            handle.dispatch(acacia_editor_protocol::agentic::request("observe", json!({"jobId":id})).unwrap());
         let job = serde_json::to_value(response.value).unwrap()["job"].clone();
         if job["status"] == "succeeded" {
             break;

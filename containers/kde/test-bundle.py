@@ -29,12 +29,37 @@ with log_path.open("wb") as log:
         with socket.socket(socket.AF_UNIX) as client:
             client.settimeout(30)
             client.connect(str(endpoint))
-            client.sendall(json.dumps({"api": "Acacia.Editor.Headless.Snapshot", "arguments": {}}).encode() + b"\n")
-            reply = json.loads(client.makefile("rb").readline())
-        if reply.get("error") is not None:
-            raise RuntimeError(reply)
-        if Path(reply["value"]["projectPath"]).resolve() != project.resolve():
-            raise AssertionError(reply)
+            reader = client.makefile("rb")
+            client.sendall(
+                json.dumps(
+                    {
+                        "api": "run",
+                        "arguments": {"operation": "Acacia.Editor.Headless.Snapshot", "args": {}},
+                    }
+                ).encode()
+                + b"\n"
+            )
+            reply = json.loads(reader.readline())
+            if reply.get("error") is not None:
+                raise RuntimeError(reply)
+            job = reply["value"]
+            job_id = job["jobId"]
+            job_deadline = time.monotonic() + 30
+            while job.get("status") in ("queued", "running"):
+                if time.monotonic() >= job_deadline:
+                    raise TimeoutError(job)
+                time.sleep(0.01)
+                client.sendall(
+                    json.dumps({"api": "observe", "arguments": {"jobId": job_id}}).encode() + b"\n"
+                )
+                observed = json.loads(reader.readline())
+                if observed.get("error") is not None:
+                    raise RuntimeError(observed)
+                job = observed["value"]["job"]
+        if job.get("status") != "succeeded":
+            raise RuntimeError(job)
+        if Path(job["result"]["value"]["projectPath"]).resolve() != project.resolve():
+            raise AssertionError(job)
         print("packaged editor launched and answered the live project snapshot")
     finally:
         if app.poll() is None:

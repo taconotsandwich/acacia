@@ -146,21 +146,21 @@ fn every_live_route_variant_is_bound_exactly_once() {
 #[test]
 fn every_agentic_route_variant_is_registered_with_a_route_spec() {
     let variants = [
-        AgenticRoute::List,
-        AgenticRoute::Run,
-        AgenticRoute::Observe,
-        AgenticRoute::Session,
-        AgenticRoute::Stop,
+        (AgenticRoute::List, "list"),
+        (AgenticRoute::Run, "run"),
+        (AgenticRoute::Observe, "observe"),
+        (AgenticRoute::Session, "agentic.session"),
+        (AgenticRoute::Stop, "agentic.stop"),
     ];
     assert_eq!(agentic_route_specs().len(), variants.len());
-    for variant in variants {
+    for (variant, expected_api) in variants {
         let matches: Vec<_> = agentic_route_specs()
             .iter()
             .filter(|spec| spec.binding.agentic() == Some(variant))
             .collect();
         assert_eq!(matches.len(), 1, "agentic route {variant:?} must be bound once");
         let spec = matches[0];
-        assert!(spec.api.starts_with("agentic."), "unexpected api '{}'", spec.api);
+        assert_eq!(spec.api, expected_api, "unexpected api for {variant:?}");
         assert_eq!(spec.binding.surfaces(), &[RouteSurface::Agentic]);
         assert_eq!(agentic_route_spec(spec.api), Some(spec));
     }

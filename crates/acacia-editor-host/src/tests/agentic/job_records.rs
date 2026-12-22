@@ -65,13 +65,13 @@ fn a_finished_job_outlives_its_session() {
     let first = start_on(project.path());
     let id = dispatch(
         &first,
-        "agentic.run",
+        "run",
         json!({"operation":"fixture.agentic.create","args":{"name":"Kept"}}),
     )["jobId"]
         .clone();
     let deadline = Instant::now() + Duration::from_secs(30);
     let finished = loop {
-        let job = dispatch(&first, "agentic.observe", json!({"jobId":id}))["job"].clone();
+        let job = dispatch(&first, "observe", json!({"jobId":id}))["job"].clone();
         if job["status"] == "succeeded" {
             break job;
         }
@@ -87,14 +87,10 @@ fn a_finished_job_outlives_its_session() {
     first.stop().unwrap();
 
     let second = start_on(project.path());
-    let read = dispatch(&second, "agentic.observe", json!({"jobId":id}))["job"].clone();
+    let read = dispatch(&second, "observe", json!({"jobId":id}))["job"].clone();
     assert_eq!(read, finished);
     assert_eq!(
-        dispatch(
-            &second,
-            "agentic.run",
-            json!({"operation":"jobs.cancel","args":{"jobId":id}})
-        ),
+        dispatch(&second, "run", json!({"operation":"jobs.cancel","args":{"jobId":id}})),
         finished,
         "cancelling another session's finished job only reports it"
     );
@@ -180,13 +176,13 @@ fn a_store_that_cannot_be_written_does_not_stop_the_work() {
     let owner = start_on(project.path());
     let id = dispatch(
         &owner,
-        "agentic.run",
+        "run",
         json!({"operation":"fixture.agentic.create","args":{"name":"Anyway"}}),
     )["jobId"]
         .clone();
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
-        let job = dispatch(&owner, "agentic.observe", json!({"jobId":id}))["job"].clone();
+        let job = dispatch(&owner, "observe", json!({"jobId":id}))["job"].clone();
         if job["status"] == "succeeded" {
             break;
         }

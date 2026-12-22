@@ -16,7 +16,7 @@ fn typed_requests_reject_ambiguous_batches_and_unknown_arguments() {
         &json!({"batch":[{"operation":"project.check","args":{"name":"oak"}}]}),
     )
     .unwrap();
-    assert_eq!(request.api, "agentic.run");
+    assert_eq!(request.api, "run");
     assert!(build_request("editor.list", &json!({"schema":"yes"})).is_err());
     assert!(build_request("editor.observe", &json!({"cursor":1})).is_err());
 }
@@ -45,6 +45,6 @@ fn atomic_batches_and_expected_revisions_are_advertised_and_accepted() {
         &json!({"batch":[{"operation":"project.check"}],"atomic":true,"expectRevision":3}),
     )
     .unwrap();
-    assert_eq!(request.api, "agentic.run");
+    assert_eq!(request.api, "run");
     assert!(build_request("editor.run", &json!({"operation":"x","atomic":"yes"})).is_err());
 }

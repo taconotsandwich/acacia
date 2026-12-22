@@ -13,7 +13,7 @@ Package: `acacia-editor`. Zone: tooling.
   `ACACIA_EDITOR_MCP_SOCKET`) through `resolve_target`.
 - Serves the tools `editor.list`, `editor.run` and `editor.observe`
   defined by `agentic::editor_tool_definitions`, mapped to the
-  `agentic.list`, `agentic.run` and `agentic.observe` host calls.
+  `list`, `run` and `observe` host calls.
 - Serves MCP over stdio by default, or over streamable HTTP at `/mcp`
   with `--http`, optionally behind TLS.
 - Guards the HTTP transport with bearer tokens: a full token and an

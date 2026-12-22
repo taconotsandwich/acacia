@@ -52,8 +52,9 @@ Package: none. Zone: runtime.
   it into an agentic tool with input and output schemas.
 - `RouteBinding`: which surface serves a route: the host session
   (`HostRoute`), the live windowed editor (`LiveRoute`), both
-  (`Override`), or the agentic transport surface (`AgenticRoute`, queried
-  through `agentic_route_specs` and `agentic_route_spec`).
+  (`Override`), or the socket transport surface (`AgenticRoute`, queried
+  through `agentic_route_specs` and `agentic_route_spec`, with wire verbs
+  `list`, `run`, `observe`, `agentic.session` and `agentic.stop`).
 - `EditorRegistry`: a type-keyed set of lists, installed once per process,
   through which package editor crates contribute `PackageRouteGroup`
   entries and other extensions.

@@ -26,12 +26,12 @@ fn dispatch(owner: &SessionThread, api: &str, arguments: Value) -> EditorHostRes
 }
 
 fn run(owner: &SessionThread, arguments: Value) -> Value {
-    let submitted = dispatch(owner, "agentic.run", arguments);
+    let submitted = dispatch(owner, "run", arguments);
     assert!(submitted.is_success(), "{submitted:?}");
     let id = serde_json::to_value(submitted.value).unwrap()["jobId"].clone();
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
-        let page = dispatch(owner, "agentic.observe", json!({"jobId":id}));
+        let page = dispatch(owner, "observe", json!({"jobId":id}));
         let job = serde_json::to_value(page.value).unwrap()["job"].clone();
         if !matches!(job["status"].as_str(), Some("queued" | "running")) {
             return job;
@@ -47,7 +47,7 @@ fn read_whole(owner: &SessionThread, artifact: &Value, max_bytes: usize) -> Stri
     loop {
         let answer = dispatch(
             owner,
-            "agentic.run",
+            "run",
             json!({
                 "operation":"jobs.artifact",
                 "args":{"artifact":artifact,"offset":offset,"maxBytes":max_bytes}
@@ -83,7 +83,7 @@ fn a_result_too_large_to_return_reads_back_whole_in_pages() {
     // The record of the job holds the same answer, and any later session reads it.
     owner.stop().unwrap();
     let later = start_on(project.path());
-    let read = dispatch(&later, "agentic.observe", json!({"jobId":job["jobId"]}));
+    let read = dispatch(&later, "observe", json!({"jobId":job["jobId"]}));
     let read = serde_json::to_value(read.value).unwrap()["job"].clone();
     assert_eq!(read["result"]["artifact"], result["artifact"]);
     let whole: Value = serde_json::from_str(&read_whole(&later, &result["artifact"], 65_536)).unwrap();
@@ -118,7 +118,7 @@ fn artifacts_refuse_bad_requests_and_paths_outside_the_store() {
     for artifact in ["../../../../secret", "not-a-session:1:1", "1:1"] {
         let answer = dispatch(
             &owner,
-            "agentic.run",
+            "run",
             json!({"operation":"jobs.artifact","args":{"artifact":artifact}}),
         );
         assert!(!answer.is_success(), "{artifact}");
@@ -132,7 +132,7 @@ fn artifacts_refuse_bad_requests_and_paths_outside_the_store() {
         // Inside the first two-byte character, after `{"value":"acacia `.
         json!({"artifact":artifact,"offset":18}),
     ] {
-        let answer = dispatch(&owner, "agentic.run", json!({"operation":"jobs.artifact","args":args}));
+        let answer = dispatch(&owner, "run", json!({"operation":"jobs.artifact","args":args}));
         assert!(!answer.is_success(), "{args}");
     }
     owner.stop().unwrap();
@@ -141,7 +141,7 @@ fn artifacts_refuse_bad_requests_and_paths_outside_the_store() {
 #[test]
 fn without_a_project_a_large_result_is_only_truncated() {
     let services = fixture();
-    let submitted = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.large"}));
+    let submitted = invoke(&services, "run", json!({"operation":"fixture.agentic.large"}));
     let job = finish(&services, serde_json::to_value(submitted.value).unwrap());
     assert_eq!(job["result"]["truncated"], true);
     assert!(job["result"].get("artifact").is_none(), "{job}");
@@ -157,11 +157,7 @@ fn large_image() -> Value {
 fn retained_outcome_reserve_truncates_images_when_prior_jobs_fill_the_budget() {
     let services = fixture();
     for index in 0..4 {
-        let submitted = invoke(
-            &services,
-            "agentic.run",
-            json!({"operation":"fixture.agentic.large_image"}),
-        );
+        let submitted = invoke(&services, "run", json!({"operation":"fixture.agentic.large_image"}));
         assert!(submitted.is_success(), "{submitted:?}");
         let job = finish(&services, serde_json::to_value(submitted.value).unwrap());
         assert_eq!(job["status"], "succeeded", "job {index}: {job}");
@@ -173,11 +169,7 @@ fn retained_outcome_reserve_truncates_images_when_prior_jobs_fill_the_budget() {
         assert!(job["result"]["value"].get("imageTruncated").is_none());
     }
 
-    let submitted = invoke(
-        &services,
-        "agentic.run",
-        json!({"operation":"fixture.agentic.large_image"}),
-    );
+    let submitted = invoke(&services, "run", json!({"operation":"fixture.agentic.large_image"}));
     assert!(submitted.is_success(), "{submitted:?}");
     let job = finish(&services, serde_json::to_value(submitted.value).unwrap());
     assert_eq!(job["status"], "succeeded", "{job}");

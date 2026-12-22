@@ -19,12 +19,12 @@ fn a_headless_session_lists_and_draws_its_frames_with_no_window() {
     .unwrap();
     let services = owner.handle();
     for operation in [api::VIEWPORT_RENDER_FRAME, api::GAME_VIEW_RENDER_FRAME] {
-        let listed = services.dispatch(request("agentic.list", json!({"operation":operation})).unwrap());
+        let listed = services.dispatch(request("list", json!({"operation":operation})).unwrap());
         assert!(listed.is_success(), "{listed:?}");
 
         let submitted = services.dispatch(
             request(
-                "agentic.run",
+                "run",
                 json!({"operation":operation,"args":{"width":64,"height":48},"maxBytes":1048576}),
             )
             .unwrap(),
@@ -34,7 +34,7 @@ fn a_headless_session_lists_and_draws_its_frames_with_no_window() {
         let id = submitted["jobId"].as_str().unwrap();
         let job = (0..20)
             .find_map(|_| {
-                let response = services.dispatch(request("agentic.observe", json!({"jobId":id})).unwrap());
+                let response = services.dispatch(request("observe", json!({"jobId":id})).unwrap());
                 assert!(response.is_success(), "{response:?}");
                 let job = serde_json::to_value(response.value).unwrap()["job"].clone();
                 matches!(job["status"].as_str(), Some("succeeded" | "failed" | "cancelled")).then_some(job)

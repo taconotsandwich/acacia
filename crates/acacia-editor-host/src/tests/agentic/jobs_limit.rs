@@ -12,7 +12,7 @@ fn batch_result_budget_caps_retained_images_across_steps() {
     let services = fixture();
     let submitted = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"batch":[
             {"operation":"fixture.agentic.half_result_image"},
             {"operation":"fixture.agentic.half_result_image"}

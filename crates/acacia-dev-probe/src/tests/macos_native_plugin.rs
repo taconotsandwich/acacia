@@ -211,7 +211,8 @@ fn mac_ui_native_plugin_editor() {
 
     let play = live_value(
         &socket,
-        serde_json::json!({ "api": "Acacia.Editor.GameView.Play", "arguments": { "action": "enter" } }),
+        "Acacia.Editor.GameView.Play",
+        serde_json::json!({ "action": "enter" }),
     );
     assert_eq!(play["playing"].as_bool(), Some(true), "play state: {play}");
     wait_for_probe_events(
@@ -222,12 +223,14 @@ fn mac_ui_native_plugin_editor() {
     );
     let _ = live_value(
         &socket,
-        serde_json::json!({ "api": "Acacia.Editor.GameView.Play", "arguments": { "action": "stop" } }),
+        "Acacia.Editor.GameView.Play",
+        serde_json::json!({ "action": "stop" }),
     );
 
     let console = live_value(
         &socket,
-        serde_json::json!({ "api": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries", "arguments": {} }),
+        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+        serde_json::json!({}),
     );
     std::fs::write(
         artifact_dir.join("console.json"),
@@ -318,11 +321,8 @@ fn json_path(path: &Path) -> String {
 /// the edit, and then reports itself busy, which is fine: the events say
 /// whether the build that ran was the right one.
 fn build_probe(socket: &Path, artifact_dir: &Path, name: &str) {
-    let response = live_request(
-        socket,
-        &serde_json::json!({ "api": "Acacia.Editor.Build.BuildScripts", "arguments": {} }),
-    )
-    .unwrap_or_else(|err| panic!("BuildScripts failed to send: {err}"));
+    let response = live_run(socket, "Acacia.Editor.Build.BuildScripts", serde_json::json!({}))
+        .unwrap_or_else(|err| panic!("BuildScripts failed to send: {err}"));
     std::fs::write(artifact_dir.join(format!("{name}.json")), response.to_string())
         .expect("write build response");
 }
@@ -338,13 +338,11 @@ fn wait_for_probe_events(socket: &Path, events: &Path, expected: &[&str], timeou
             return;
         }
         if started.elapsed() > timeout {
-            let jobs = live_request(
+            let jobs = live_run(socket, "Acacia.Editor.Session.Jobs.List", serde_json::json!({}));
+            let console = live_run(
                 socket,
-                &serde_json::json!({ "api": "Acacia.Editor.Session.Jobs.List", "arguments": {} }),
-            );
-            let console = live_request(
-                socket,
-                &serde_json::json!({ "api": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries", "arguments": {} }),
+                "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+                serde_json::json!({}),
             );
             panic!(
                 "events {expected:?} never arrived; saw {seen:?}\njobs={jobs:?}\nconsole={console:?}"

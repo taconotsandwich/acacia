@@ -21,9 +21,7 @@ pub use error::EditorClientError;
 pub use target::{registered_sessions, resolve_target, HostMode, Target};
 
 use acacia_editor_protocol::{
-    decode_response, encode_request,
-    routes::{route_spec, RouteKind},
-    EditorHostRequest, EditorHostResponse,
+    decode_response, encode_request, routes::RouteKind, EditorHostRequest, EditorHostResponse,
 };
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
@@ -179,10 +177,13 @@ impl EditorClient {
     /// written. A lost mutation reply leaves execution uncertain and must not
     /// cause the edit to be applied twice.
     pub async fn request(&mut self, request: &EditorHostRequest) -> Result<EditorHostResponse, EditorClientError> {
+        let Some(route) = acacia_editor_protocol::routes::agentic_route(&request.api) else {
+            return Err(EditorClientError::UnsupportedSocketVerb {
+                api: request.api.clone(),
+            });
+        };
         let mut request = request.clone();
-        if acacia_editor_protocol::routes::agentic_route(&request.api)
-            != Some(acacia_editor_protocol::routes::AgenticRoute::Session)
-        {
+        if route != acacia_editor_protocol::routes::AgenticRoute::Session {
             if let Some(target) = &self.target {
                 request.target = Some(acacia_editor_protocol::agentic::SessionTarget {
                     session: self
@@ -213,8 +214,7 @@ impl EditorClient {
             });
         }
         line.push('\n');
-        let is_query = route_spec(&request.api)
-            .or_else(|| acacia_editor_protocol::routes::agentic_route_spec(&request.api))
+        let is_query = acacia_editor_protocol::routes::agentic_route_spec(&request.api)
             .is_some_and(|spec| spec.kind == RouteKind::Query);
         let mut last_err = None;
         for attempt in 0..2 {
