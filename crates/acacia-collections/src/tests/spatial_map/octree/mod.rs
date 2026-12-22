@@ -17,6 +17,17 @@ fn enclosing_child_rejects_straddlers() {
 }
 
 #[test]
+fn enclosing_child_rejects_elements_reaching_past_the_parent() {
+    let parent = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+    let past_max = Aabb3D::from_min_max(Vec3::splat(0.5), Vec3::new(1.5, 0.9, 0.9));
+    assert!(enclosing_child_index(&parent, &past_max).is_none());
+    let past_min = Aabb3D::from_min_max(Vec3::new(-0.9, -1.5, -0.9), Vec3::splat(-0.5));
+    assert!(enclosing_child_index(&parent, &past_min).is_none());
+    let on_faces = Aabb3D::from_min_max(Vec3::splat(0.5), Vec3::splat(1.0));
+    assert_eq!(enclosing_child_index(&parent, &on_faces), Some(7));
+}
+
+#[test]
 fn enclosing_child_touches_center_resolves_left() {
     let parent = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
     // max.x == center -> goes into the negative-x half.

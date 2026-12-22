@@ -70,6 +70,34 @@ fn insert_out_of_bounds_stores_in_root() {
 }
 
 #[test]
+fn an_element_crossing_the_root_bounds_stays_findable_after_a_split() {
+    let config = SpatialMapConfig3D {
+        bounds: Aabb3D::from_min_max(Vec3::splat(-10.0), Vec3::splat(10.0)),
+        max_leaf_elements: 1,
+        max_depth: 4,
+    };
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(config);
+    // In the +++ half on every axis, but past the root's +x face.
+    let crossing = Aabb3D::from_min_max(Vec3::new(5.0, 1.0, 1.0), Vec3::new(15.0, 2.0, 2.0));
+    let handle = map.insert(crossing, 1);
+    map.insert(cube_at(Vec3::splat(-5.0), 1.0), 2);
+    map.insert(cube_at(Vec3::splat(3.0), 1.0), 3);
+    let beyond = Aabb3D::from_min_max(Vec3::new(12.0, 1.0, 1.0), Vec3::new(14.0, 2.0, 2.0));
+    assert_eq!(map.query_aabb(beyond).copied().collect::<Vec<_>>(), vec![1]);
+    assert_eq!(
+        map.query_sphere(Vec3::new(14.0, 1.5, 1.5), 0.5)
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![1]
+    );
+
+    // Moving it inside and back out again keeps it findable.
+    map.update(handle, cube_at(Vec3::splat(6.0), 1.0));
+    map.update(handle, crossing);
+    assert_eq!(map.query_aabb(beyond).copied().collect::<Vec<_>>(), vec![1]);
+}
+
+#[test]
 fn zero_volume_query_aabb_finds_containing_element() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     let elem = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));

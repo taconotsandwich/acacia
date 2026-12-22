@@ -70,12 +70,19 @@ pub(super) fn child_bounds(parent: &Aabb3D) -> [Aabb3D; 8] {
 }
 
 /// Return the index of the unique child of `parent` that fully contains
-/// `element`, or `None` if `element` straddles the center plane on any axis.
+/// `element`, or `None` if `element` reaches past `parent` or straddles the
+/// center plane on any axis.
 ///
-/// "Fully contains" is judged by classifying each face of `element` against the
-/// parent's center on each axis. If both `element.min` and `element.max` lie on
-/// the same side of the center on every axis, exactly one child encloses it.
+/// Within `parent`, "fully contains" is judged by classifying each face of
+/// `element` against the parent's center on each axis. If both `element.min`
+/// and `element.max` lie on the same side of the center on every axis, exactly
+/// one child encloses it. An element reaching past `parent`, which only the
+/// root can hold, fits no child: placed in one, it would poke out of bounds
+/// that queries use to skip the child.
 pub(super) fn enclosing_child_index(parent: &Aabb3D, element: &Aabb3D) -> Option<usize> {
+    if !(parent.min.cmple(element.min).all() && element.max.cmple(parent.max).all()) {
+        return None;
+    }
     let c = parent.center();
     let x = side(element.min.x, element.max.x, c.x)?;
     let y = side(element.min.y, element.max.y, c.y)?;

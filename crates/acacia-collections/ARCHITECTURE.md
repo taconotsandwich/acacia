@@ -54,7 +54,9 @@ Package: `acacia-collections`. Zone: runtime.
    `SpatialMap3D::rebuild` invalidates every outstanding handle.
 2. `SpatialMap3D` places an element in the deepest octant whose single
    child contains it, so an element straddling a centre plane stays at
-   the parent. Elements outside the root bounds stay at the root.
+   the parent. Elements reaching past the root bounds stay at the root,
+   so every octant below the root encloses what it holds and a query may
+   skip an octant its bounds rule out.
    Subdivision stops at `max_depth` (default 8) and splits past
    `max_leaf_elements` (default 16).
 3. `KdTree3D` splits on the median along X, Y and Z in turn, so the tree is
