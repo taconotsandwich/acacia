@@ -1,6 +1,5 @@
 use alloc::vec;
 use alloc::vec::Vec;
-use core::fmt;
 use core::time::Duration;
 
 pub use acacia_core::{ClockId, ClockIdError};
@@ -142,28 +141,19 @@ impl Default for ClockState {
 }
 
 /// Errors returned by clock-table mutations on [`Time`].
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 pub enum ClockError {
+    #[error("clock '{0}' already exists")]
     AlreadyExists(ClockId),
+    #[error("clock '{0}' does not exist")]
     NotFound(ClockId),
+    #[error("built-in clock '{0}' cannot be scaled or paused")]
     ImmutableClock(ClockId),
+    #[error("built-in clock '{0}' cannot be removed")]
     CannotRemoveBuiltin(ClockId),
+    #[error("clock scale {0} must be finite and non-negative")]
     InvalidScale(f32),
 }
-
-impl fmt::Display for ClockError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::AlreadyExists(id) => write!(f, "clock '{id}' already exists"),
-            Self::NotFound(id) => write!(f, "clock '{id}' does not exist"),
-            Self::ImmutableClock(id) => write!(f, "built-in clock '{id}' cannot be scaled or paused"),
-            Self::CannotRemoveBuiltin(id) => write!(f, "built-in clock '{id}' cannot be removed"),
-            Self::InvalidScale(scale) => write!(f, "clock scale {scale} must be finite and non-negative"),
-        }
-    }
-}
-
-impl core::error::Error for ClockError {}
 
 const GAME_INDEX: usize = 0;
 const REAL_INDEX: usize = 1;
