@@ -1,7 +1,7 @@
 use acacia::{
     animation::PlaybackHandle, animation2d::Animator2D, animation3d::Animator3D, app::Time, audio::AudioClip,
     behavior::BehaviorGraph, cloth::ClothSkinningCoefficient, collections::SpatialHandle, compute::ComputeBufferType,
-    core::AssetId, ecs::Transform3D, environments::Atmosphere, gizmos::GizmoAsset3D, http::HttpServer,
+    core::AssetId, ecs::Transform3D, environments::Atmosphere, gizmos::RetainedGizmo3D, http::HttpServer,
     input::Input, lighting2d::PointLight2D, lighting3d::DirectionalLight3D, loader::Text, mathematics::Aabb3D,
     navigation::NavAreaCosts, navigation2d::NavMeshAgent2D, navigation3d::BakeObstacle, networking::NetSession,
     node::NodeAsset, particles::ParticleEffect, particles2d::CpuParticleSystem2D, particles3d::CpuParticleSystem3D,
@@ -28,7 +28,7 @@ fn main() {
     existing_public_symbol::<AssetId>();
     existing_public_symbol::<Transform3D>();
     existing_public_symbol::<Atmosphere>();
-    existing_public_symbol::<GizmoAsset3D>();
+    existing_public_symbol::<RetainedGizmo3D>();
     existing_public_symbol::<ComputeBufferType>();
     existing_public_symbol::<HttpServer>();
     existing_public_symbol::<Input>();

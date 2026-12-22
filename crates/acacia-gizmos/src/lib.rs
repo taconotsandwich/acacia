@@ -2,7 +2,6 @@
 
 #![forbid(unsafe_code)]
 
-pub mod asset;
 pub mod codec;
 pub mod config;
 pub mod engine;
@@ -12,12 +11,12 @@ pub mod handles;
 pub mod math;
 pub mod plugin;
 mod recorder;
+pub mod retained;
 pub mod stream;
 pub mod style;
 mod tessellate;
 pub mod transform_gizmo;
 
-pub use asset::{GizmoAsset2D, GizmoAsset3D, GizmoRenderer2D, GizmoRenderer3D};
 pub use codec::{
     GIZMO_STREAM_MAGIC, GIZMO_STREAM_VERSION, GizmoCodecError, GizmoCommandDecoder, GizmoCommandEncoder, GizmoOpcode,
     MAX_COMMAND_ELEMENTS, MAX_STACK_DEPTH,
@@ -31,6 +30,7 @@ pub use math::{
     project_mouse_onto_plane,
 };
 pub use plugin::{ADVANCE_GIZMOS_SET, COLLECT_GIZMOS_SET, GizmosPlugin};
+pub use retained::{GizmoRenderer2D, GizmoRenderer3D, RetainedGizmo2D, RetainedGizmo3D};
 pub use stream::{
     GizmoBatchTransform, GizmoIconDraw, GizmoMarker, GizmoPrimitiveBatch, GizmoRenderFrame, GizmoSegment,
     GizmoTextLabel, GizmoTriangle, pack_style_flags, unpack_cap, unpack_depth_mode_tag, unpack_is_2d, unpack_join,

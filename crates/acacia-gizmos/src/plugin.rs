@@ -6,16 +6,16 @@ use acacia_ecs::Active;
 #[cfg(not(feature = "server"))]
 use acacia_ecs::{Phase, World};
 
-#[cfg(all(not(feature = "server"), feature = "dimension-2d"))]
-use crate::asset::affine2_to_mat4;
-#[cfg(not(feature = "server"))]
-use crate::asset::{GizmoRenderer2D, GizmoRenderer3D};
 #[cfg(not(feature = "server"))]
 use crate::config::{GizmoConfig, GizmoConfigStore};
 #[cfg(not(feature = "server"))]
 use crate::gizmos2d::Gizmos2D;
 #[cfg(not(feature = "server"))]
 use crate::gizmos3d::Gizmos3D;
+#[cfg(all(not(feature = "server"), feature = "dimension-2d"))]
+use crate::retained::affine2_to_mat4;
+#[cfg(not(feature = "server"))]
+use crate::retained::{GizmoRenderer2D, GizmoRenderer3D};
 #[cfg(not(feature = "server"))]
 use crate::stream::GizmoRenderFrame;
 

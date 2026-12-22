@@ -5,9 +5,9 @@ use glam::camera::rh::proj::directx::orthographic;
 use glam::{Quat, Vec2, Vec3};
 
 use crate::{
-    GizmoAsset2D, GizmoAsset3D, GizmoBatchTransform, GizmoCap, GizmoConfigStore, GizmoDepthMode, GizmoGroup,
-    GizmoGroupConfig, GizmoLineJoin, GizmoLineStyle, GizmoMarker, GizmoMarkerShape, GizmoPrimitiveBatch, GizmoScope2D,
-    GizmoScope3D, GizmoSegment, GizmoStyle, GizmoTriangle, Gizmos2D, Gizmos3D, pack_style_flags, unpack_cap,
+    GizmoBatchTransform, GizmoCap, GizmoConfigStore, GizmoDepthMode, GizmoGroup, GizmoGroupConfig, GizmoLineJoin,
+    GizmoLineStyle, GizmoMarker, GizmoMarkerShape, GizmoPrimitiveBatch, GizmoScope2D, GizmoScope3D, GizmoSegment,
+    GizmoStyle, GizmoTriangle, Gizmos2D, Gizmos3D, RetainedGizmo2D, RetainedGizmo3D, pack_style_flags, unpack_cap,
     unpack_depth_mode_tag, unpack_is_2d, unpack_join, unpack_line_style, unpack_occluded_alpha,
 };
 
@@ -100,7 +100,7 @@ fn group_config_filters_and_scales_primitives() {
 
 #[test]
 fn retained_assets_stamp_with_pose_and_cover_primitives() {
-    let mut asset3 = GizmoAsset3D::new();
+    let mut asset3 = RetainedGizmo3D::new();
     asset3.wire_box(NodePose3D::IDENTITY, Vec3::splat(2.0), Color::YELLOW);
     assert_eq!(asset3.batch.segments.len(), 12);
 
@@ -127,7 +127,7 @@ fn retained_assets_stamp_with_pose_and_cover_primitives() {
     assert!(g3.recorder.total_triangles() > 100);
     assert_eq!(g3.recorder.total_markers(), 1);
 
-    let mut asset2 = GizmoAsset2D::new();
+    let mut asset2 = RetainedGizmo2D::new();
     asset2.rect(Vec2::ZERO, Vec2::splat(2.0), 0.0, Color::GREEN);
     let mut g2 = Gizmos2D::new();
     g2.asset(NodePose2D::new(Vec2::new(3.0, 4.0), 0.0, Vec2::ONE), &asset2);
@@ -141,7 +141,7 @@ fn retained_assets_stamp_with_pose_and_cover_primitives() {
 
 #[test]
 fn asset_style_enabled_flag_pop_underflow_and_line_style_behave_accurately() {
-    let mut asset = GizmoAsset2D::new();
+    let mut asset = RetainedGizmo2D::new();
     {
         let mut s = asset.with_style(GizmoStyle::default().with_line_width(7.0));
         s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
@@ -414,12 +414,12 @@ fn grid_3d_places_both_endpoints_on_grid_plane() {
 }
 
 #[test]
-fn gizmo_asset_3d_matches_immediate_gizmos_3d_for_all_added_members() {
+fn retained_gizmo_3d_matches_immediate_gizmos_3d_for_all_added_members() {
     fn assert_matches_immediate(
-        draw_asset: impl FnOnce(&mut GizmoAsset3D),
+        draw_asset: impl FnOnce(&mut RetainedGizmo3D),
         draw_immediate: impl FnOnce(&mut Gizmos3D),
     ) -> GizmoPrimitiveBatch {
-        let mut asset = GizmoAsset3D::new();
+        let mut asset = RetainedGizmo3D::new();
         draw_asset(&mut asset);
         let mut immediate = Gizmos3D::new();
         draw_immediate(&mut immediate);
@@ -471,13 +471,13 @@ fn gizmo_asset_3d_matches_immediate_gizmos_3d_for_all_added_members() {
     let scoped_batch = assert_matches_immediate(
         |a| {
             {
-                let mut s: GizmoScope3D<'_, GizmoAsset3D> = a.with_style(custom_style);
+                let mut s: GizmoScope3D<'_, RetainedGizmo3D> = a.with_style(custom_style);
                 s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
                 {
-                    let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_color(Color::RED);
-                    let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_line_width(9.0);
-                    let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_pose(pose);
-                    let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_pose(nested_pose);
+                    let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_color(Color::RED);
+                    let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_line_width(9.0);
+                    let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_pose(pose);
+                    let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_pose(nested_pose);
                     s.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
                 }
                 s.line(Vec3::ZERO, Vec3::Z, Color::WHITE);
@@ -589,14 +589,14 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
     let mut expected_2d = GizmoPrimitiveBatch::default();
     g2.collect_into(&GizmoConfigStore::new(), &mut expected_2d);
 
-    let mut asset2 = GizmoAsset2D::new();
+    let mut asset2 = RetainedGizmo2D::new();
     {
-        let mut s: GizmoScope2D<'_, GizmoAsset2D> = asset2.with_style(style_a);
-        let mut s: GizmoScope2D<'_, GizmoAsset2D> = s.with_pose(pose_2d_a);
+        let mut s: GizmoScope2D<'_, RetainedGizmo2D> = asset2.with_style(style_a);
+        let mut s: GizmoScope2D<'_, RetainedGizmo2D> = s.with_pose(pose_2d_a);
         s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
         {
-            let mut s: GizmoScope2D<'_, GizmoAsset2D> = s.with_style(style_b);
-            let mut s: GizmoScope2D<'_, GizmoAsset2D> = s.with_pose(pose_2d_b);
+            let mut s: GizmoScope2D<'_, RetainedGizmo2D> = s.with_style(style_b);
+            let mut s: GizmoScope2D<'_, RetainedGizmo2D> = s.with_pose(pose_2d_b);
             s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
         }
         s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
@@ -632,14 +632,14 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
     let mut expected_3d = GizmoPrimitiveBatch::default();
     g3.collect_into(&GizmoConfigStore::new(), &mut expected_3d);
 
-    let mut asset3 = GizmoAsset3D::new();
+    let mut asset3 = RetainedGizmo3D::new();
     {
-        let mut s: GizmoScope3D<'_, GizmoAsset3D> = asset3.with_style(style_a);
-        let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_pose(pose_3d_a);
+        let mut s: GizmoScope3D<'_, RetainedGizmo3D> = asset3.with_style(style_a);
+        let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_pose(pose_3d_a);
         s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
         {
-            let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_style(style_b);
-            let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_pose(pose_3d_b);
+            let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_style(style_b);
+            let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_pose(pose_3d_b);
             s.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
         }
         s.line(Vec3::ZERO, Vec3::Z, Color::WHITE);
@@ -657,7 +657,7 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
 }
 
 #[test]
-fn gizmo_asset_2d_scopes_and_primitives_match_gizmos_2d() {
+fn retained_gizmo_2d_scopes_and_primitives_match_gizmos_2d() {
     let icon_id = AssetId::from_stable_name("test://gizmo-asset-2d-icon");
     let poly = [Vec2::new(0.0, 0.0), Vec2::new(2.0, 0.0), Vec2::new(1.0, 2.0)];
     let pose = NodePose2D::new(Vec2::new(3.0, -1.0), 0.25, Vec2::ONE);
@@ -684,7 +684,7 @@ fn gizmo_asset_2d_scopes_and_primitives_match_gizmos_2d() {
     let mut expected = GizmoPrimitiveBatch::default();
     g2.collect_into(&GizmoConfigStore::new(), &mut expected);
 
-    let mut asset = GizmoAsset2D::new();
+    let mut asset = RetainedGizmo2D::new();
     {
         let mut s = asset.with_color(Color::RED);
         let mut s = s.with_line_width(4.5);
@@ -710,8 +710,8 @@ fn gizmo_asset_2d_scopes_and_primitives_match_gizmos_2d() {
 }
 
 #[test]
-fn gizmo_asset_3d_label_applies_and_clamps_font_size() {
-    let mut asset = GizmoAsset3D::new();
+fn retained_gizmo_3d_label_applies_and_clamps_font_size() {
+    let mut asset = RetainedGizmo3D::new();
     asset.label(Vec3::ZERO, "default", Color::WHITE, 12.0);
     asset.label(Vec3::X, "large", Color::YELLOW, 24.0);
     asset.label(Vec3::Y, "tiny", Color::RED, 0.25);

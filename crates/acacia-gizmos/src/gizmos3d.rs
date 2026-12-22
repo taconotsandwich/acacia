@@ -2,11 +2,11 @@ use acacia_core::{Aabb3D, AssetId, Color, Frustum, NodePose3D};
 use acacia_ecs::Resource;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
-use crate::asset::GizmoAsset3D;
 use crate::recorder::{
     GizmoRecorder, define_gizmo_scope, style_with_cap, style_with_color, style_with_dash_period, style_with_depth_mode,
     style_with_duration, style_with_group, style_with_join, style_with_line_style, style_with_line_width,
 };
+use crate::retained::RetainedGizmo3D;
 use crate::stream::GizmoBatchTransform;
 use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
 use crate::tessellate::{self, TessellateTarget};
@@ -313,8 +313,8 @@ impl Gizmos3D {
         self.emit_target(|ctx| tessellate::push_label(ctx, position, text, color, font_size_px));
     }
 
-    /// Stamp a retained [`GizmoAsset3D`] at `pose` using the current style group, tint, and matrix.
-    pub fn asset(&mut self, pose: NodePose3D, asset: &GizmoAsset3D) {
+    /// Stamp a [`RetainedGizmo3D`] at `pose` using the current style group, tint, and matrix.
+    pub fn asset(&mut self, pose: NodePose3D, asset: &RetainedGizmo3D) {
         if asset.is_empty() {
             return;
         }

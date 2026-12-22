@@ -4,11 +4,11 @@ use acacia_core::{Aabb2D, AssetId, Color, NodePose2D};
 use acacia_ecs::Resource;
 use glam::{Affine2, Vec2, Vec3};
 
-use crate::asset::{GizmoAsset2D, affine2_to_mat4};
 use crate::recorder::{
     GizmoRecorder, define_gizmo_scope, style_with_cap, style_with_color, style_with_dash_period, style_with_depth_mode,
     style_with_duration, style_with_group, style_with_join, style_with_line_style, style_with_line_width,
 };
+use crate::retained::{RetainedGizmo2D, affine2_to_mat4};
 use crate::stream::GizmoBatchTransform;
 use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
 use crate::tessellate::{self, TessellateTarget};
@@ -294,8 +294,8 @@ impl Gizmos2D {
         self.emit_target(|ctx| tessellate::push_label(ctx, position.extend(0.0), text, color, font_size_px));
     }
 
-    /// Stamp a retained [`GizmoAsset2D`] at `pose` using the current style group, tint, and matrix.
-    pub fn asset(&mut self, pose: NodePose2D, asset: &GizmoAsset2D) {
+    /// Stamp a [`RetainedGizmo2D`] at `pose` using the current style group, tint, and matrix.
+    pub fn asset(&mut self, pose: NodePose2D, asset: &RetainedGizmo2D) {
         if asset.is_empty() {
             return;
         }

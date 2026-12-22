@@ -146,8 +146,8 @@ public static class Gizmos2D
     public static void Label(Vector2 position, string text, Color color, float fontSizePx = 12f) =>
         Writer.WriteLabel(new Vector3(position, 0f), text, fontSizePx, color);
 
-    /// <summary>Stamp a retained <see cref="GizmoAsset2D"/> at <paramref name="pose"/>.</summary>
-    public static void Asset(NodePose2D pose, GizmoAsset2D asset)
+    /// <summary>Stamp a <see cref="RetainedGizmo2D"/> at <paramref name="pose"/>.</summary>
+    public static void Asset(NodePose2D pose, RetainedGizmo2D asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
         ReadOnlySpan<byte> body = asset.GetBodySpan();

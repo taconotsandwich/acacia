@@ -5,11 +5,11 @@ using Acacia.Engine.Mathematics;
 namespace Acacia.Engine.Gizmos;
 
 /// <summary>
-/// Managed renderer helper submitting a retained <see cref="GizmoAsset2D"/> with tint and group filtering.
+/// Managed renderer helper submitting a <see cref="RetainedGizmo2D"/> with tint and group filtering.
 /// </summary>
 public sealed class GizmoRenderer2D
 {
-    public GizmoAsset2D Asset { get; set; } = new();
+    public RetainedGizmo2D Asset { get; set; } = new();
     public Color Tint { get; set; } = Color.White;
     public bool Enabled { get; set; } = true;
     public GizmoGroup Group { get; set; } = GizmoGroup.General;
