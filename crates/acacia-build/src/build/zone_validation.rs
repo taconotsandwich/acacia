@@ -271,8 +271,8 @@ fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) 
             .register::<acacia_environment::AtmosphereOverride>()
             .map_err(|e| zone_err("register atmosphere zone schema", e))?;
         batch
-            .register::<acacia_environment::CloudCoverageOverride>()
-            .map_err(|e| zone_err("register cloud coverage zone schema", e))?;
+            .register::<acacia_environment::VolumetricCloudsOverride>()
+            .map_err(|e| zone_err("register volumetric clouds zone schema", e))?;
         batch
             .commit()
             .map_err(|e| zone_err("commit acacia-environment zone schemas", e))?;

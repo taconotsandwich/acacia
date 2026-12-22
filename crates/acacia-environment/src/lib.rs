@@ -14,7 +14,7 @@ mod zone_overrides;
 #[cfg(feature = "runtime")]
 pub use atmosphere_zone::AtmosphereOverride;
 #[cfg(feature = "runtime")]
-pub use cloud_zone::CloudCoverageOverride;
+pub use cloud_zone::VolumetricCloudsOverride;
 #[cfg(feature = "runtime")]
 #[cfg(feature = "runtime")]
 pub mod atmosphere_component;

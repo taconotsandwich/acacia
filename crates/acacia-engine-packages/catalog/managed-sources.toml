@@ -1248,7 +1248,7 @@ requirements = [["acacia-environment3d"]]
 files = [
   "Environments/Atmosphere.cs",
   "Environments/AtmosphereOverride.cs",
-  "Environments/CloudCoverageOverride.cs",
+  "Environments/VolumetricCloudsOverride.cs",
   "Environments/AtmosphereMedium.cs",
   "Environments/MediumSample.cs",
   "Enablement/Atmosphere.g.cs",

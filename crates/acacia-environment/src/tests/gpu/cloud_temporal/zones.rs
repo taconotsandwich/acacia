@@ -18,7 +18,7 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
                     .resource::<acacia_zone::ZoneOverrideRegistry>()
                     .register()
                     .unwrap(),
-                crate::cloud_zone::CloudCoverageOverride {
+                crate::cloud_zone::VolumetricCloudsOverride {
                     coverage: SettingOverride::set(coverage),
                 },
             )

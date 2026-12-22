@@ -9,7 +9,7 @@ use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::Vec3;
 
 use crate::VolumetricClouds;
-use crate::cloud_zone::CloudCoverageOverride;
+use crate::cloud_zone::VolumetricCloudsOverride;
 
 fn world(coverage: f32) -> (World, Entity) {
     let mut world = World::new();
@@ -27,7 +27,7 @@ fn world(coverage: f32) -> (World, Entity) {
     (world, cloud)
 }
 
-fn zone(world: &mut World, value: CloudCoverageOverride, mut zone: Zone3D, center: Vec3) {
+fn zone(world: &mut World, value: VolumetricCloudsOverride, mut zone: Zone3D, center: Vec3) {
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
     assert!(acacia_loader::engine::handle_set_loaded(
@@ -53,8 +53,8 @@ fn zone(world: &mut World, value: CloudCoverageOverride, mut zone: Zone3D, cente
     );
 }
 
-fn coverage(value: f32) -> CloudCoverageOverride {
-    CloudCoverageOverride {
+fn coverage(value: f32) -> VolumetricCloudsOverride {
+    VolumetricCloudsOverride {
         coverage: SettingOverride::set(value),
     }
 }
@@ -143,7 +143,7 @@ fn coverage_inherits_then_uses_existing_layer_priority_and_spatial_weights() {
     let (mut world, _) = world(0.2);
     zone(
         &mut world,
-        CloudCoverageOverride::default(),
+        VolumetricCloudsOverride::default(),
         Zone3D::default(),
         Vec3::ZERO,
     );
@@ -181,7 +181,7 @@ fn invalid_resolved_coverage_preserves_every_authored_medium_field() {
         let base = world.get_component::<VolumetricClouds>(entity).unwrap().clone();
         let binding = world
             .resource::<acacia_zone::ZoneOverrideRegistry>()
-            .register::<CloudCoverageOverride>()
+            .register::<VolumetricCloudsOverride>()
             .unwrap();
         let err = ZoneProfile::new().with(&binding, coverage(invalid)).unwrap_err();
         assert_eq!(err.code, acacia_zone::ZoneErrorCode::InvalidValue);
@@ -233,7 +233,7 @@ fn registered_profile_roundtrips_coverage_and_blends_the_authored_value() {
     let loaded = acacia_zone::engine::decode_zone_profile(&document, &registry).unwrap();
     assert_eq!(
         loaded
-            .get(&registry.register::<CloudCoverageOverride>().unwrap())
+            .get(&registry.register::<VolumetricCloudsOverride>().unwrap())
             .unwrap(),
         Some(value.clone())
     );

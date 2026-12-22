@@ -14,7 +14,7 @@ Package: `acacia-environment3d`. Zone: runtime.
   and tools can evaluate the medium, and the GPU tests compare against it.
 - Declares the authored components `Atmosphere`, `VolumetricClouds`,
   `VolumetricFog` and `SkyCubemap`, their node descriptors, and the zone
-  overrides `AtmosphereOverride` and `CloudCoverageOverride`.
+  overrides `AtmosphereOverride` and `VolumetricCloudsOverride`.
 - With `runtime-render`, hands them to the 3D renderer: the atmosphere's
   lookup tables and aerial perspective, the cloud march and its history,
   cloud shadows, the fog medium, the cubemap sky and the capture.
@@ -26,7 +26,7 @@ Package: `acacia-environment3d`. Zone: runtime.
 |---|---|
 | `atmosphere` | The CPU model: medium, phase functions, transmittance; kilometres, `r` and `mu` |
 | `atmosphere_component` | `Atmosphere`, `InvalidAtmosphere`; `medium` takes the profile shapes it leaves out from `AtmosphereMedium::EARTH` |
-| `atmosphere_zone`, `cloud_zone` | `AtmosphereOverride`, `CloudCoverageOverride` and their resolution for a view or at a point |
+| `atmosphere_zone`, `cloud_zone` | `AtmosphereOverride`, `VolumetricCloudsOverride` and their resolution for a view or at a point |
 | `zone_overrides` | the crate-private `ZoneOverrides::register`, run by `EnvironmentPlugin`: both schemas under the `acacia-environment` owner, once per world; each evaluation binds at the registry's current epoch |
 | `clouds`, `fog`, `sky_cubemap` | `VolumetricClouds`, `VolumetricFog`, `SkyCubemap` (private fields with accessors) and invalid-value errors |
 | `engine` | Validation and cubemap face helpers for `acacia-environment-ffi` and engine consumers |
