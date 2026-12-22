@@ -1,28 +1,36 @@
 namespace Acacia.Engine.Persistence;
 
+/// <summary>Summary metadata for one occupied save slot.</summary>
 public readonly struct SaveSlotInfo
 {
     internal SaveSlotInfo(
-        int slotIndex,
+        string name,
+        int dataVersion,
         DateTime timestamp,
-        int schemaVersion,
         float? playtimeSeconds,
-        string? thumbnailPath,
+        SaveThumbnail? thumbnail,
         IReadOnlyDictionary<string, string> customMetadata
     )
     {
-        SlotIndex = slotIndex;
+        Name = name;
+        DataVersion = dataVersion;
         Timestamp = timestamp;
-        SchemaVersion = schemaVersion;
         PlaytimeSeconds = playtimeSeconds;
-        ThumbnailPath = thumbnailPath;
+        Thumbnail = thumbnail;
         CustomMetadata = customMetadata;
     }
 
-    public int SlotIndex { get; init; }
+    /// <summary>The slot's name.</summary>
+    public string Name { get; init; }
+
+    /// <summary>The data version the game wrote the save at.</summary>
+    public int DataVersion { get; init; }
+
     public DateTime Timestamp { get; init; }
-    public int SchemaVersion { get; init; }
     public float? PlaytimeSeconds { get; init; }
-    public string? ThumbnailPath { get; init; }
+
+    /// <summary>The preview image stored in the slot.</summary>
+    public SaveThumbnail? Thumbnail { get; init; }
+
     public IReadOnlyDictionary<string, string> CustomMetadata { get; init; }
 }

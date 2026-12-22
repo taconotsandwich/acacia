@@ -7,23 +7,43 @@ namespace Acacia.Engine.Tests;
 
 public partial class SerializationGoldenTests
 {
-    /// <summary>The timestamp, metadata and payload of the save slot file at <paramref name="relativePath"/>.</summary>
-    private static (long Timestamp, Dictionary<string, string> Metadata, byte[] Payload) SlotFile(string relativePath)
+    /// <summary>
+    /// The data version, timestamp, metadata, thumbnail and payload of the save slot file at
+    /// <paramref name="relativePath"/>.
+    /// </summary>
+    private static SlotFileParts SlotFile(string relativePath)
     {
         var slot = new StoredBytes(SerializationFixtures.Read(relativePath));
 
-        // Magic, format, schema, timestamp, metadata pairs, then the payload.
+        // Magic, format, data version, timestamp, metadata pairs, the thumbnail, then the payload.
         Assert.Equal("ACSV", slot.Ascii(4));
-        _ = slot.U32();
-        SaveSystem.RequireSaveSchema(slot.U32());
+        Assert.Equal(0u, slot.U32());
+        int dataVersion = checked((int)slot.U32());
         long timestamp = slot.I64();
         var metadata = new Dictionary<string, string>();
         for (uint index = slot.U32(); index > 0; index--)
             metadata.Add(slot.Str32(), slot.Str32());
+        SaveThumbnail? thumbnail = null;
+        byte flag = slot.Bytes(1)[0];
+        Assert.InRange(flag, (byte)0, (byte)1);
+        if (flag == 1)
+        {
+            int width = checked((int)slot.U32());
+            int height = checked((int)slot.U32());
+            thumbnail = new SaveThumbnail(width, height, slot.Bytes(checked((uint)(width * height * 4))));
+        }
         byte[] payload = slot.Bytes(slot.U32());
         slot.End();
-        return (timestamp, metadata, payload);
+        return new SlotFileParts(dataVersion, timestamp, metadata, thumbnail, payload);
     }
+
+    private sealed record SlotFileParts(
+        int DataVersion,
+        long Timestamp,
+        Dictionary<string, string> Metadata,
+        SaveThumbnail? Thumbnail,
+        byte[] Payload
+    );
 
     private sealed class StoredBytes(byte[] bytes)
     {

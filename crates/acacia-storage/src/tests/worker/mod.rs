@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-use acacia_core::{PersistenceError, SaveTask};
+use acacia_core::{PersistenceError, SavePayload, SaveTask};
 
 use super::{MAX_FAILED_WRITES, Runner, Worker};
 use crate::{PersistenceBackend, SaveSystem};
@@ -66,12 +66,16 @@ impl PersistenceBackend for GatedBackend {
     }
 }
 
-/// A backend that panics on every write, delete and listing, each with a
-/// different kind of payload.
+/// A backend that panics on every write, delete and slot read, each with a
+/// different kind of payload. It holds no options document and lists no
+/// keys, so the store builds and a write reaches it.
 struct PanickingBackend;
 
 impl PersistenceBackend for PanickingBackend {
-    fn read(&self, _key: &str) -> Result<Option<Vec<u8>>, PersistenceError> {
+    fn read(&self, key: &str) -> Result<Option<Vec<u8>>, PersistenceError> {
+        if key.starts_with("saves/") {
+            std::panic::panic_any(7_u32);
+        }
         Ok(None)
     }
 
@@ -84,7 +88,7 @@ impl PersistenceBackend for PanickingBackend {
     }
 
     fn list_keys(&self, _prefix: &str) -> Result<Vec<String>, PersistenceError> {
-        std::panic::panic_any(7_u32);
+        Ok(Vec::new())
     }
 }
 
@@ -95,6 +99,14 @@ fn gated_store() -> (SaveSystem, Arc<Gate>) {
         data: Mutex::default(),
     };
     (SaveSystem::new(backend, 4), gate)
+}
+
+/// A version-0 payload of `data` with no metadata or thumbnail.
+fn bytes(data: Vec<u8>) -> SavePayload {
+    SavePayload {
+        data,
+        ..SavePayload::default()
+    }
 }
 
 /// The result of a task whose operation a flush has waited for.
@@ -109,10 +121,10 @@ pub(crate) fn finished<T: Send + 'static>(task: SaveTask<T>) -> Result<T, Persis
 #[test]
 fn slot_operations_run_one_at_a_time_in_the_order_they_started() {
     let (store, gate) = gated_store();
-    let first_write = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
-    let first_read = store.read_raw_async(0).unwrap();
-    let second_write = store.write_raw_async(0, vec![2], BTreeMap::new()).unwrap();
-    let second_read = store.read_raw_async(0).unwrap();
+    let first_write = store.write_raw_async("slot_0", bytes(vec![1])).unwrap();
+    let first_read = store.read_raw_async("slot_0").unwrap();
+    let second_write = store.write_raw_async("slot_0", bytes(vec![2])).unwrap();
+    let second_read = store.read_raw_async("slot_0").unwrap();
 
     gate.open();
     store.flush(LONG).unwrap();
@@ -126,8 +138,8 @@ fn slot_operations_run_one_at_a_time_in_the_order_they_started() {
 #[test]
 fn flush_names_the_operations_left_when_its_time_runs_out() {
     let (store, gate) = gated_store();
-    let first = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
-    let second = store.write_raw_async(1, vec![2], BTreeMap::new()).unwrap();
+    let first = store.write_raw_async("slot_0", bytes(vec![1])).unwrap();
+    let second = store.write_raw_async("slot_1", bytes(vec![2])).unwrap();
 
     assert_eq!(
         store.flush(Duration::ZERO),
@@ -149,7 +161,7 @@ fn flush_returns_at_once_when_no_operation_is_pending() {
     let (store, _closed) = gated_store();
     assert_eq!(store.flush(Duration::ZERO), Ok(()));
 
-    let exists = store.exists_async(0).unwrap();
+    let exists = store.exists_async("slot_0").unwrap();
     store.flush(LONG).unwrap();
     assert_eq!(finished(exists), Ok(false));
     assert_eq!(store.flush(Duration::ZERO), Ok(()));
@@ -158,11 +170,11 @@ fn flush_returns_at_once_when_no_operation_is_pending() {
 #[test]
 fn each_store_runs_its_operations_apart_from_other_stores() {
     let (blocked, gate) = gated_store();
-    let stuck = blocked.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
+    let stuck = blocked.write_raw_async("slot_0", bytes(vec![1])).unwrap();
 
     let (other, other_gate) = gated_store();
     other_gate.open();
-    let write = other.write_raw_async(0, vec![2], BTreeMap::new()).unwrap();
+    let write = other.write_raw_async("slot_0", bytes(vec![2])).unwrap();
     other.flush(LONG).unwrap();
     finished(write).unwrap();
 
@@ -174,20 +186,20 @@ fn each_store_runs_its_operations_apart_from_other_stores() {
 #[test]
 fn a_dropped_task_still_runs_its_operation() {
     let (store, gate) = gated_store();
-    drop(store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap());
+    drop(store.write_raw_async("slot_0", bytes(vec![1])).unwrap());
 
     gate.open();
     store.flush(LONG).unwrap();
-    assert!(store.exists(0).unwrap());
+    assert!(store.exists("slot_0").unwrap());
 }
 
 #[test]
 fn an_operation_that_panics_fails_its_task_and_the_worker_goes_on() {
     let store = SaveSystem::new(PanickingBackend, 4);
-    let write = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
-    let delete = store.delete_slot_async(1).unwrap();
+    let write = store.write_raw_async("slot_0", bytes(vec![1])).unwrap();
+    let delete = store.delete_slot_async("slot_1").unwrap();
+    let read = store.read_raw_async("slot_0").unwrap();
     let list = store.list_slots_async().unwrap();
-    let exists = store.exists_async(0).unwrap();
     store.flush(LONG).unwrap();
 
     assert_eq!(
@@ -201,16 +213,16 @@ fn an_operation_that_panics_fails_its_task_and_the_worker_goes_on() {
         ))
     );
     assert_eq!(
-        finished(list),
+        finished(read),
         Err(PersistenceError::WorkerPanicked(
             "a panic with a non-string payload".to_owned()
         ))
     );
-    assert_eq!(finished(exists), Ok(false));
+    assert_eq!(finished(list), Ok(Vec::new()));
 }
 
-/// A backend whose reads, writes, deletes and listings all fail, naming the
-/// key.
+/// A backend whose reads, writes and deletes all fail, naming the key, and
+/// that lists no keys, so a write reaches it.
 struct FailingBackend;
 
 impl PersistenceBackend for FailingBackend {
@@ -227,18 +239,18 @@ impl PersistenceBackend for FailingBackend {
     }
 
     fn list_keys(&self, _prefix: &str) -> Result<Vec<String>, PersistenceError> {
-        Err(PersistenceError::IO("cannot list".to_owned()))
+        Ok(Vec::new())
     }
 }
 
 #[test]
 fn the_store_keeps_its_failed_writes_until_they_are_taken() {
     let store = SaveSystem::new(FailingBackend, 4);
-    let write = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
-    drop(store.read_raw_async(0).unwrap());
-    drop(store.exists_async(0).unwrap());
+    let write = store.write_raw_async("slot_0", bytes(vec![1])).unwrap();
+    drop(store.read_raw_async("slot_0").unwrap());
+    drop(store.exists_async("slot_0").unwrap());
     drop(store.list_slots_async().unwrap());
-    drop(store.delete_slot_async(1).unwrap());
+    drop(store.delete_slot_async("slot_1").unwrap());
     store.flush(LONG).unwrap();
 
     assert_eq!(
@@ -258,7 +270,7 @@ fn the_store_keeps_its_failed_writes_until_they_are_taken() {
 #[test]
 fn a_write_that_panics_is_a_failed_write() {
     let store = SaveSystem::new(PanickingBackend, 4);
-    drop(store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap());
+    drop(store.write_raw_async("slot_0", bytes(vec![1])).unwrap());
     store.flush(LONG).unwrap();
     assert_eq!(
         store.take_failed_writes(),
@@ -271,7 +283,7 @@ fn the_store_keeps_only_its_latest_failed_writes() {
     let slots = u32::try_from(MAX_FAILED_WRITES).unwrap() + 2;
     let store = SaveSystem::new(FailingBackend, slots);
     for slot in 0..slots {
-        drop(store.write_raw_async(slot, vec![1], BTreeMap::new()).unwrap());
+        drop(store.write_raw_async(&format!("slot_{slot}"), bytes(vec![1])).unwrap());
     }
     store.flush(LONG).unwrap();
 
@@ -290,7 +302,7 @@ fn the_store_keeps_only_its_latest_failed_writes() {
 #[test]
 fn a_task_is_not_done_until_its_operation_has_finished() {
     let (store, gate) = gated_store();
-    let write = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
+    let write = store.write_raw_async("slot_0", bytes(vec![1])).unwrap();
     assert!(!write.is_done());
 
     gate.open();
@@ -301,12 +313,12 @@ fn a_task_is_not_done_until_its_operation_has_finished() {
 #[test]
 fn flush_counts_only_the_operations_still_unfinished() {
     let (store, gate) = gated_store();
-    let exists = store.exists_async(0).unwrap();
+    let exists = store.exists_async("slot_0").unwrap();
     store.flush(LONG).unwrap();
     finished(exists).unwrap();
 
-    let first = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
-    let second = store.write_raw_async(1, vec![2], BTreeMap::new()).unwrap();
+    let first = store.write_raw_async("slot_0", bytes(vec![1])).unwrap();
+    let second = store.write_raw_async("slot_1", bytes(vec![2])).unwrap();
     assert_eq!(
         store.flush(Duration::ZERO),
         Err(PersistenceError::FlushTimedOut { pending: 2 })
@@ -355,11 +367,11 @@ fn auto_save_starts_no_write_while_the_last_one_is_still_running() {
     let counter = produced.clone();
     store
         .configure_auto_save_raw(Some(acacia_core::RawAutoSaveConfig {
-            slot_index: 0,
+            slot: "slot_0".to_owned(),
             interval_seconds: 1.0,
             payload_factory: Box::new(move || {
                 *counter.lock().unwrap() += 1;
-                Ok((vec![1], BTreeMap::new()))
+                Ok(bytes(vec![1]))
             }),
         }))
         .unwrap();
@@ -412,8 +424,8 @@ fn deferred_store() -> (SaveSystem, Arc<Mutex<Vec<String>>>) {
 #[test]
 fn deferred_operations_wait_for_a_flush_and_then_run_in_order() {
     let (store, writes) = deferred_store();
-    let first = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
-    let second = store.write_raw_async(1, vec![2], BTreeMap::new()).unwrap();
+    let first = store.write_raw_async("slot_0", bytes(vec![1])).unwrap();
+    let second = store.write_raw_async("slot_1", bytes(vec![2])).unwrap();
 
     assert!(writes.lock().unwrap().is_empty());
     assert!(!first.is_done());
@@ -448,7 +460,7 @@ fn the_options_saved_in_one_deferred_frame_become_one_write() {
 #[test]
 fn a_deferred_flush_that_is_out_of_time_leaves_the_rest_queued() {
     let (store, writes) = deferred_store();
-    let write = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
+    let write = store.write_raw_async("slot_0", bytes(vec![1])).unwrap();
 
     assert_eq!(
         store.flush(Duration::ZERO),

@@ -19,17 +19,17 @@ public static class SaveBrowser
     }
 
     public static AcaciaAwaitable<SaveReadResult<T>> InspectAsync<T>(
-        int slotIndex,
+        string slot,
         CancellationToken cancellationToken = default
     )
         where T : class, new()
     {
-        return SaveSystem.ReadAsync<T>(slotIndex, cancellationToken);
+        return SaveSystem.ReadAsync<T>(slot, cancellationToken);
     }
 
-    public static AcaciaAwaitable DeleteSlotAsync(int slotIndex, CancellationToken cancellationToken = default)
+    public static AcaciaAwaitable DeleteSlotAsync(string slot, CancellationToken cancellationToken = default)
     {
-        return SaveSystem.DeleteSlotAsync(slotIndex, cancellationToken);
+        return SaveSystem.DeleteSlotAsync(slot, cancellationToken);
     }
 
     private static IReadOnlyList<SaveBrowserEntry> ToEntries(IReadOnlyList<SaveSlotInfo> slots)

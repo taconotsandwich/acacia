@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using System.Text;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 
@@ -19,26 +18,29 @@ public static partial class SaveSystem
         _ = PersistenceRegistry.GetSave<T>();
     }
 
-    public static void Write<T>(int slotIndex, T data, SaveMetadata? metadata = null)
+    // A slot is named with 1 to 64 lowercase ASCII letters, digits, '-' and '_'; the store refuses
+    // any other name. A save records the data version of its type: its [Version], or 0.
+
+    public static void Write<T>(string slot, T data, SaveMetadata? metadata = null)
         where T : class, new()
     {
         ArgumentNullException.ThrowIfNull(data);
-        ValidateSlotIndex(slotIndex);
-        WriteEncoded(slotIndex, Encode(data), metadata);
+        byte[] name = SlotBytes(slot);
+        WriteEncoded(name, Encode(data, out int dataVersion), dataVersion, metadata);
     }
 
-    public static SaveReadResult<T> Read<T>(int slotIndex)
+    public static SaveReadResult<T> Read<T>(string slot)
         where T : class, new()
     {
-        ValidateSlotIndex(slotIndex);
+        byte[] name = SlotBytes(slot);
         _ = PersistenceRegistry.GetSave<T>();
-        return ToReadResult<T>(ReadNative(slotIndex));
+        return ToReadResult<T>(ReadNative(name));
     }
 
-    public static T ReadOrDefault<T>(int slotIndex)
+    public static T ReadOrDefault<T>(string slot)
         where T : class, new()
     {
-        return DataOrDefault(Read<T>(slotIndex));
+        return DataOrDefault(Read<T>(slot));
     }
 
     public static IReadOnlyList<SaveSlotInfo> ListSlots()
@@ -46,12 +48,18 @@ public static partial class SaveSystem
         return ToSlotInfos(ListSlotsNative());
     }
 
-    public static unsafe bool Exists(int slotIndex)
+    public static unsafe bool Exists(string slot)
     {
-        ValidateSlotIndex(slotIndex);
+        byte[] name = SlotBytes(slot);
 
         byte exists = 0;
-        StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_exists((uint)slotIndex, (nint)(&exists));
+        StatusCode status;
+        fixed (byte* namePtr = name)
+            status = global::Acacia.Engine.NativeMethods.acacia_save_exists(
+                (IntPtr)namePtr,
+                (uint)name.Length,
+                (nint)(&exists)
+            );
         ThrowIfFailed(status, "Failed to check save slot existence");
         return ReadNativeBoolByte(exists, "save slot existence");
     }
@@ -69,11 +77,13 @@ public static partial class SaveSystem
         }
     }
 
-    public static void DeleteSlot(int slotIndex)
+    public static unsafe void DeleteSlot(string slot)
     {
-        ValidateSlotIndex(slotIndex);
+        byte[] name = SlotBytes(slot);
 
-        StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_delete_slot((uint)slotIndex);
+        StatusCode status;
+        fixed (byte* namePtr = name)
+            status = global::Acacia.Engine.NativeMethods.acacia_save_delete_slot((IntPtr)namePtr, (uint)name.Length);
         ThrowIfFailed(status, "Failed to delete save slot");
     }
 
@@ -84,7 +94,7 @@ public static partial class SaveSystem
     // awaiting code from resuming and leaves the operation running.
 
     public static AcaciaAwaitable WriteAsync<T>(
-        int slotIndex,
+        string slot,
         T data,
         SaveMetadata? metadata = null,
         CancellationToken cancellationToken = default
@@ -92,30 +102,31 @@ public static partial class SaveSystem
         where T : class, new()
     {
         ArgumentNullException.ThrowIfNull(data);
-        ValidateSlotIndex(slotIndex);
+        byte[] name = SlotBytes(slot);
         cancellationToken.ThrowIfCancellationRequested();
-        return StartWriteNativeOperation(slotIndex, Encode(data), metadata).Awaitable(cancellationToken);
+        byte[] encoded = Encode(data, out int dataVersion);
+        return StartWriteNativeOperation(name, encoded, dataVersion, metadata).Awaitable(cancellationToken);
     }
 
     public static AcaciaAwaitable<SaveReadResult<T>> ReadAsync<T>(
-        int slotIndex,
+        string slot,
         CancellationToken cancellationToken = default
     )
         where T : class, new()
     {
-        ValidateSlotIndex(slotIndex);
+        byte[] name = SlotBytes(slot);
         cancellationToken.ThrowIfCancellationRequested();
         _ = PersistenceRegistry.GetSave<T>();
-        return StartReadNativeOperation(slotIndex).Awaitable(ToReadResult<T>, cancellationToken);
+        return StartReadNativeOperation(name).Awaitable(ToReadResult<T>, cancellationToken);
     }
 
-    public static AcaciaAwaitable<T> ReadOrDefaultAsync<T>(int slotIndex, CancellationToken cancellationToken = default)
+    public static AcaciaAwaitable<T> ReadOrDefaultAsync<T>(string slot, CancellationToken cancellationToken = default)
         where T : class, new()
     {
-        ValidateSlotIndex(slotIndex);
+        byte[] name = SlotBytes(slot);
         cancellationToken.ThrowIfCancellationRequested();
         _ = PersistenceRegistry.GetSave<T>();
-        return StartReadNativeOperation(slotIndex)
+        return StartReadNativeOperation(name)
             .Awaitable(static read => DataOrDefault(ToReadResult<T>(read)), cancellationToken);
     }
 
@@ -126,18 +137,18 @@ public static partial class SaveSystem
         return ListSlotsAsync(static slots => slots, cancellationToken);
     }
 
-    public static AcaciaAwaitable<bool> ExistsAsync(int slotIndex, CancellationToken cancellationToken = default)
+    public static AcaciaAwaitable<bool> ExistsAsync(string slot, CancellationToken cancellationToken = default)
     {
-        ValidateSlotIndex(slotIndex);
+        byte[] name = SlotBytes(slot);
         cancellationToken.ThrowIfCancellationRequested();
-        return StartExistsNativeOperation(slotIndex).Awaitable(static result => result.BoolValue, cancellationToken);
+        return StartExistsNativeOperation(name).Awaitable(static result => result.BoolValue, cancellationToken);
     }
 
-    public static AcaciaAwaitable DeleteSlotAsync(int slotIndex, CancellationToken cancellationToken = default)
+    public static AcaciaAwaitable DeleteSlotAsync(string slot, CancellationToken cancellationToken = default)
     {
-        ValidateSlotIndex(slotIndex);
+        byte[] name = SlotBytes(slot);
         cancellationToken.ThrowIfCancellationRequested();
-        return StartDeleteNativeOperation(slotIndex).Awaitable(cancellationToken);
+        return StartDeleteNativeOperation(name).Awaitable(cancellationToken);
     }
 
     public static void ConfigureAutoSave<T>(AutoSaveConfig<T>? config)
@@ -145,7 +156,7 @@ public static partial class SaveSystem
     {
         if (config is not null)
         {
-            ValidateSlotIndex(config.SlotIndex);
+            _ = SlotBytes(config.Slot);
             if (!float.IsFinite(config.IntervalSeconds) || config.IntervalSeconds <= 0f)
                 throw new ArgumentOutOfRangeException(nameof(config.IntervalSeconds));
             ArgumentNullException.ThrowIfNull(config.DataFactory);
@@ -211,11 +222,19 @@ public static partial class SaveSystem
         NativeSaveOperation.ForgetAll();
     }
 
-    internal static byte[] Encode<T>(T data)
+    /// <summary>
+    /// The tree bytes of <paramref name="data"/>, and the data version its type writes: the
+    /// <c>$version</c> of its table, or the default version when it stores none.
+    /// </summary>
+    internal static byte[] Encode<T>(T data, out int dataVersion)
         where T : class, new()
     {
         _ = PersistenceRegistry.GetSave<T>();
-        return TreeSerializer.Write(data);
+        Dictionary<string, object> table = TreeSerializer.WriteTable(data);
+        dataVersion = table.TryGetValue(TreeWriter.VersionKey, out object? version)
+            ? checked((int)(long)version)
+            : TreeReader.DefaultVersion;
+        return BinaryValueWriter.EncodeTable(table);
     }
 
     // Strict: a stored key the type no longer has, a value of the wrong type or an unknown enum
@@ -227,10 +246,11 @@ public static partial class SaveSystem
         return TreeSerializer.Read<T>(bytes, TreeLoadMode.Strict);
     }
 
-    private static void ValidateSlotIndex(int slotIndex)
+    /// <summary>The UTF-8 bytes of <paramref name="slot"/>, as the store takes a slot name.</summary>
+    private static byte[] SlotBytes(string slot)
     {
-        if (slotIndex < 0)
-            throw new ArgumentOutOfRangeException(nameof(slotIndex));
+        ArgumentNullException.ThrowIfNull(slot);
+        return Encoding.UTF8.GetBytes(slot);
     }
 
     private static SaveReadResult<T> ToReadResult<T>(NativeSaveResult read)
@@ -239,8 +259,7 @@ public static partial class SaveSystem
         if (!read.Exists)
             return SaveReadResult<T>.Missing;
 
-        RequireSaveSchema(read.SchemaVersion);
-        return new SaveReadResult<T>(true, Decode<T>(read.Bytes), SaveSchema);
+        return new SaveReadResult<T>(true, Decode<T>(read.Bytes), read.DataVersion);
     }
 
     private static T DataOrDefault<T>(SaveReadResult<T> result)
@@ -249,47 +268,125 @@ public static partial class SaveSystem
         return result.Exists ? result.Data! : new T();
     }
 
+    /// <summary>
+    /// The slots in the native list: a count, then for each slot its name, data version,
+    /// timestamp, play time, metadata pairs and thumbnail, little-endian.
+    /// </summary>
     private static IReadOnlyList<SaveSlotInfo> ToSlotInfos(byte[] bytes)
     {
         if (bytes.Length == 0)
             return Array.Empty<SaveSlotInfo>();
 
-        var nativeSlots = DecodeNativeSlotInfos(bytes);
-        var slots = new SaveSlotInfo[nativeSlots.Length];
-        for (int i = 0; i < nativeSlots.Length; i++)
-            slots[i] = nativeSlots[i].ToPublic();
-
-        return slots;
+        try
+        {
+            var reader = new ArenaSpanReader(bytes);
+            uint count = reader.ReadU32();
+            var slots = new List<SaveSlotInfo>();
+            for (uint i = 0; i < count; i++)
+                slots.Add(ReadSlotInfo(ref reader));
+            if (reader.Remaining != 0)
+                throw new InvalidDataException($"The save slot list has {reader.Remaining} trailing bytes.");
+            return slots;
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            throw new InvalidDataException("The save slot list is truncated.", ex);
+        }
     }
 
-    private static unsafe void WriteEncoded(int slotIndex, byte[] encoded, SaveMetadata? metadata)
+    private static SaveSlotInfo ReadSlotInfo(ref ArenaSpanReader reader)
+    {
+        string name = reader.ReadString();
+        int dataVersion = reader.ReadI32();
+        long timestamp = reader.ReadI64();
+        float? playtime = ReadFlag(ref reader, "play time") ? reader.ReadF32() : null;
+        if (playtime is float seconds && (!float.IsFinite(seconds) || seconds < 0f))
+            throw new InvalidDataException("Save slot playtime must be finite and non-negative.");
+
+        uint pairs = reader.ReadU32();
+        var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (uint i = 0; i < pairs; i++)
+        {
+            string key = reader.ReadString();
+            RuntimeReferenceGuards.RequireName(key, nameof(key));
+            metadata[key] = reader.ReadString();
+        }
+
+        SaveThumbnail? thumbnail = null;
+        if (ReadFlag(ref reader, "thumbnail"))
+        {
+            int width = checked((int)reader.ReadU32());
+            int height = checked((int)reader.ReadU32());
+            byte[] pixels = reader.ReadBytes(checked(width * height * 4)).ToArray();
+            thumbnail = new SaveThumbnail(width, height, pixels);
+        }
+
+        return new SaveSlotInfo(
+            name,
+            dataVersion,
+            DateTimeOffset.FromUnixTimeSeconds(timestamp).UtcDateTime,
+            playtime,
+            thumbnail,
+            metadata
+        );
+    }
+
+    private static bool ReadFlag(ref ArenaSpanReader reader, string what)
+    {
+        byte flag = reader.ReadU8();
+        return flag switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidDataException($"The save slot {what} flag is {flag}, not 0 or 1."),
+        };
+    }
+
+    private static unsafe void WriteEncoded(byte[] name, byte[] encoded, int dataVersion, SaveMetadata? metadata)
     {
         using var nativeMetadata = new NativeMetadata(metadata?.ToNativeDictionary());
+        SaveThumbnail? thumbnail = metadata?.Thumbnail;
+        ReadOnlySpan<byte> pixels = thumbnail is null ? default : thumbnail.PixelSpan;
 
+        fixed (byte* namePtr = name)
         fixed (byte* dataPtr = encoded)
+        fixed (byte* pixelsPtr = pixels)
         {
             StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_write(
-                (uint)slotIndex,
+                (IntPtr)namePtr,
+                (uint)name.Length,
                 encoded.Length == 0 ? IntPtr.Zero : (IntPtr)dataPtr,
                 (uint)encoded.Length,
+                dataVersion,
                 nativeMetadata.Keys,
                 nativeMetadata.Values,
-                nativeMetadata.Count
+                nativeMetadata.Count,
+                (uint)(thumbnail?.Width ?? 0),
+                (uint)(thumbnail?.Height ?? 0),
+                (IntPtr)pixelsPtr,
+                (uint)pixels.Length
             );
             ThrowIfFailed(status, "Failed to write save slot");
         }
     }
 
-    private static unsafe NativeSaveResult ReadNative(int slotIndex)
+    private static unsafe NativeSaveResult ReadNative(byte[] name)
+    {
+        fixed (byte* namePtr = name)
+            return ReadNative((IntPtr)namePtr, (uint)name.Length);
+    }
+
+    private static unsafe NativeSaveResult ReadNative(IntPtr namePtr, uint nameLength)
     {
         uint required = 0;
-        uint schemaVersion = 0;
+        int dataVersion = 0;
         StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_read(
-            (uint)slotIndex,
+            namePtr,
+            nameLength,
             IntPtr.Zero,
             0,
             (nint)(&required),
-            (nint)(&schemaVersion)
+            (nint)(&dataVersion)
         );
 
         if (status == StatusCode.ComponentNotFound)
@@ -301,7 +398,7 @@ public static partial class SaveSystem
 
         if (required == 0)
         {
-            return new NativeSaveResult(true, Array.Empty<byte>(), checked((int)schemaVersion), false);
+            return new NativeSaveResult(true, Array.Empty<byte>(), dataVersion, false);
         }
 
         byte[] bytes;
@@ -312,11 +409,12 @@ public static partial class SaveSystem
             fixed (byte* ptr = bytes)
             {
                 status = global::Acacia.Engine.NativeMethods.acacia_save_read(
-                    (uint)slotIndex,
+                    namePtr,
+                    nameLength,
                     (IntPtr)ptr,
                     capacity,
                     (nint)(&required),
-                    (nint)(&schemaVersion)
+                    (nint)(&dataVersion)
                 );
             }
 
@@ -334,7 +432,7 @@ public static partial class SaveSystem
         if (required < bytes.Length)
             Array.Resize(ref bytes, checked((int)required));
 
-        return new NativeSaveResult(true, bytes, checked((int)schemaVersion), false);
+        return new NativeSaveResult(true, bytes, dataVersion, false);
     }
 
     private static unsafe byte[] ListSlotsNative()
@@ -375,30 +473,43 @@ public static partial class SaveSystem
     }
 
     private static unsafe NativeSaveOperation StartWriteNativeOperation(
-        int slotIndex,
+        byte[] name,
         byte[] encoded,
+        int dataVersion,
         SaveMetadata? metadata
     )
     {
         using var nativeMetadata = new NativeMetadata(metadata?.ToNativeDictionary());
+        SaveThumbnail? thumbnail = metadata?.Thumbnail;
+        ReadOnlySpan<byte> pixels = thumbnail is null ? default : thumbnail.PixelSpan;
 
+        fixed (byte* namePtr = name)
         fixed (byte* dataPtr = encoded)
+        fixed (byte* pixelsPtr = pixels)
         {
             ulong handle = global::Acacia.Engine.NativeMethods.acacia_save_write_async(
-                (uint)slotIndex,
+                (IntPtr)namePtr,
+                (uint)name.Length,
                 encoded.Length == 0 ? IntPtr.Zero : (IntPtr)dataPtr,
                 (uint)encoded.Length,
+                dataVersion,
                 nativeMetadata.Keys,
                 nativeMetadata.Values,
-                nativeMetadata.Count
+                nativeMetadata.Count,
+                (uint)(thumbnail?.Width ?? 0),
+                (uint)(thumbnail?.Height ?? 0),
+                (IntPtr)pixelsPtr,
+                (uint)pixels.Length
             );
             return NativeSaveOperation.Track(handle, "Failed to start async save slot write");
         }
     }
 
-    private static NativeSaveOperation StartReadNativeOperation(int slotIndex)
+    private static unsafe NativeSaveOperation StartReadNativeOperation(byte[] name)
     {
-        ulong handle = global::Acacia.Engine.NativeMethods.acacia_save_read_async((uint)slotIndex);
+        ulong handle;
+        fixed (byte* namePtr = name)
+            handle = global::Acacia.Engine.NativeMethods.acacia_save_read_async((IntPtr)namePtr, (uint)name.Length);
         return NativeSaveOperation.Track(handle, "Failed to start async save slot read");
     }
 
@@ -408,36 +519,27 @@ public static partial class SaveSystem
         return NativeSaveOperation.Track(handle, "Failed to start async save slot listing");
     }
 
-    private static NativeSaveOperation StartExistsNativeOperation(int slotIndex)
+    private static unsafe NativeSaveOperation StartExistsNativeOperation(byte[] name)
     {
-        ulong handle = global::Acacia.Engine.NativeMethods.acacia_save_exists_async((uint)slotIndex);
+        ulong handle;
+        fixed (byte* namePtr = name)
+            handle = global::Acacia.Engine.NativeMethods.acacia_save_exists_async((IntPtr)namePtr, (uint)name.Length);
         return NativeSaveOperation.Track(handle, "Failed to start async save slot existence check");
     }
 
-    private static NativeSaveOperation StartDeleteNativeOperation(int slotIndex)
+    private static unsafe NativeSaveOperation StartDeleteNativeOperation(byte[] name)
     {
-        ulong handle = global::Acacia.Engine.NativeMethods.acacia_save_delete_slot_async((uint)slotIndex);
+        ulong handle;
+        fixed (byte* namePtr = name)
+            handle = global::Acacia.Engine.NativeMethods.acacia_save_delete_slot_async(
+                (IntPtr)namePtr,
+                (uint)name.Length
+            );
         return NativeSaveOperation.Track(handle, "Failed to start async save slot deletion");
     }
 
-    internal static void RequireSaveSchema(long storedSchemaVersion)
-    {
-        if (storedSchemaVersion != SaveSchema)
-            throw new InvalidOperationException(
-                $"Save data: unsupported version {storedSchemaVersion}; expected {SaveSchema}."
-            );
-    }
-
-    private static NativeSaveSlotInfo[] DecodeNativeSlotInfos(byte[] bytes)
-    {
-        return JsonSerializer.Deserialize<NativeSaveSlotInfo[]>(bytes) ?? Array.Empty<NativeSaveSlotInfo>();
-    }
-
-    internal const int SaveSchema = 0;
-
     private interface IAutoSaveRunner
     {
-        int SlotIndex { get; }
         float IntervalSeconds { get; }
         NativeSaveOperation StartWrite();
     }
@@ -446,13 +548,14 @@ public static partial class SaveSystem
         where T : class, new()
     {
         private readonly AutoSaveConfig<T> _config;
+        private readonly byte[] _slot;
 
         public AutoSaveRunner(AutoSaveConfig<T> config)
         {
             _config = config;
+            _slot = SlotBytes(config.Slot);
         }
 
-        public int SlotIndex => _config.SlotIndex;
         public float IntervalSeconds => _config.IntervalSeconds;
 
         public NativeSaveOperation StartWrite()
@@ -460,7 +563,8 @@ public static partial class SaveSystem
             T data = _config.DataFactory();
             ArgumentNullException.ThrowIfNull(data);
             SaveMetadata? metadata = _config.MetadataFactory?.Invoke();
-            return StartWriteNativeOperation(_config.SlotIndex, Encode(data), metadata);
+            byte[] encoded = Encode(data, out int dataVersion);
+            return StartWriteNativeOperation(_slot, encoded, dataVersion, metadata);
         }
     }
 
@@ -511,64 +615,6 @@ public static partial class SaveSystem
         }
     }
 
-    private sealed class NativeSaveSlotInfo
-    {
-        [JsonPropertyName("slot_index")]
-        public uint SlotIndex { get; set; }
-
-        [JsonPropertyName("schema_version")]
-        public uint SchemaVersion { get; set; }
-
-        [JsonPropertyName("timestamp_unix_seconds")]
-        public long TimestampUnixSeconds { get; set; }
-
-        [JsonPropertyName("playtime_seconds")]
-        public double? PlaytimeSeconds { get; set; }
-
-        [JsonPropertyName("thumbnail_path")]
-        public string? ThumbnailPath { get; set; }
-
-        [JsonPropertyName("metadata")]
-        public Dictionary<string, string>? Metadata { get; set; }
-
-        public SaveSlotInfo ToPublic()
-        {
-            RequireSaveSchema(SchemaVersion);
-            if (
-                PlaytimeSeconds.HasValue
-                && (
-                    !double.IsFinite(PlaytimeSeconds.Value)
-                    || PlaytimeSeconds.Value < 0.0
-                    || PlaytimeSeconds.Value > float.MaxValue
-                )
-            )
-            {
-                throw new InvalidDataException("Save slot playtime must be finite and non-negative.");
-            }
-            if (ThumbnailPath is not null)
-                RuntimeReferenceGuards.RequireName(ThumbnailPath, nameof(ThumbnailPath));
-            var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (Metadata is not null)
-            {
-                foreach (var pair in Metadata)
-                {
-                    RuntimeReferenceGuards.RequireName(pair.Key, nameof(pair.Key));
-                    ArgumentNullException.ThrowIfNull(pair.Value);
-                    metadata[pair.Key] = pair.Value;
-                }
-            }
-            var timestamp = DateTimeOffset.FromUnixTimeSeconds(TimestampUnixSeconds).UtcDateTime;
-            return new SaveSlotInfo(
-                checked((int)SlotIndex),
-                timestamp,
-                checked((int)SchemaVersion),
-                PlaytimeSeconds.HasValue ? (float)PlaytimeSeconds.Value : null,
-                ThumbnailPath,
-                metadata
-            );
-        }
-    }
-
     internal static bool ReadNativeBoolByte(byte value, string name)
     {
         if (value > 1)
@@ -588,7 +634,6 @@ public static partial class SaveSystem
             is InvalidOperationException
                 or IOException
                 or InvalidDataException
-                or JsonException
                 or NotSupportedException
                 or UnauthorizedAccessException;
     }

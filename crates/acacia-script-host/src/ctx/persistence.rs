@@ -9,16 +9,15 @@
 //! [`register_persistence_seam`]; a build with no registered seam answers
 //! [`PersistenceError::Unavailable`].
 
-use alloc::collections::BTreeMap;
-use alloc::string::{String, ToString};
+use alloc::string::ToString;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 use acacia_core::__private::sync::Mutex;
 pub use acacia_core::{
     AutoSaveConfig, OptionsChangedHandle, PersistenceError, PersistenceFieldSchema, PersistenceTypeSchema,
-    RawAutoSaveConfig, SaveDocument, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageAvailability,
-    SaveStorageStatus, SaveTask,
+    RawAutoSaveConfig, SaveDocument, SaveMetadata, SavePayload, SaveReadResult, SaveSlotInfo, SaveStorageAvailability,
+    SaveStorageStatus, SaveTask, SaveThumbnail,
 };
 use acacia_ecs::World;
 
@@ -71,9 +70,6 @@ impl ScriptCtx<'_> {
     }
 }
 
-/// The metadata pairs a save is stored with.
-pub type MetadataPairs = BTreeMap<String, String>;
-
 /// Raw options change callback type crossing the persistence seam.
 pub type RawOptionsChangedHandler = Arc<dyn Fn(&[u8]) + Send + Sync>;
 
@@ -83,19 +79,19 @@ pub type RawOptionsChangedHandler = Arc<dyn Fn(&[u8]) + Send + Sync>;
 /// The host implements it over its store and hands it out through
 /// [`PersistenceSeam::store`]. Every method may run on any thread.
 pub trait PersistenceStore: Send + Sync {
-    /// Write `data` into `slot` with `metadata`, on the calling thread.
-    fn write_save(&self, slot: u32, data: Vec<u8>, metadata: MetadataPairs) -> Result<(), PersistenceError>;
+    /// Write `payload` into `slot`, on the calling thread.
+    fn write_save(&self, slot: &str, payload: SavePayload) -> Result<(), PersistenceError>;
 
     /// The save in `slot`, or `None` when the slot is empty.
-    fn read_save(&self, slot: u32) -> Result<Option<SaveDocument>, PersistenceError>;
+    fn read_save(&self, slot: &str) -> Result<Option<SaveDocument>, PersistenceError>;
 
     /// Whether `slot` holds a save.
-    fn save_exists(&self, slot: u32) -> Result<bool, PersistenceError>;
+    fn save_exists(&self, slot: &str) -> Result<bool, PersistenceError>;
 
     /// Delete the save in `slot`.
-    fn delete_slot(&self, slot: u32) -> Result<(), PersistenceError>;
+    fn delete_slot(&self, slot: &str) -> Result<(), PersistenceError>;
 
-    /// Every occupied slot, in slot order.
+    /// Every occupied slot, in name order.
     fn list_slots(&self) -> Result<Vec<SaveSlotInfo>, PersistenceError>;
 
     /// Whether the store can currently be reached.
@@ -104,25 +100,20 @@ pub trait PersistenceStore: Send + Sync {
     /// Configure or clear automatic saves.
     fn configure_auto_save(&self, config: Option<RawAutoSaveConfig>) -> Result<(), PersistenceError>;
 
-    /// Start writing `data` into `slot` with `metadata` on the store's worker.
-    fn write_save_async(
-        &self,
-        slot: u32,
-        data: Vec<u8>,
-        metadata: MetadataPairs,
-    ) -> Result<SaveTask<()>, PersistenceError>;
+    /// Start writing `payload` into `slot` on the store's worker.
+    fn write_save_async(&self, slot: &str, payload: SavePayload) -> Result<SaveTask<()>, PersistenceError>;
 
     /// Start reading the save in `slot` on the store's worker.
-    fn read_save_async(&self, slot: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError>;
+    fn read_save_async(&self, slot: &str) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError>;
 
     /// Start listing the occupied slots on the store's worker.
     fn list_slots_async(&self) -> Result<SaveTask<Vec<SaveSlotInfo>>, PersistenceError>;
 
     /// Start checking whether `slot` holds a save on the store's worker.
-    fn exists_async(&self, slot: u32) -> Result<SaveTask<bool>, PersistenceError>;
+    fn exists_async(&self, slot: &str) -> Result<SaveTask<bool>, PersistenceError>;
 
     /// Start deleting the save in `slot` on the store's worker.
-    fn delete_slot_async(&self, slot: u32) -> Result<SaveTask<()>, PersistenceError>;
+    fn delete_slot_async(&self, slot: &str) -> Result<SaveTask<()>, PersistenceError>;
 
     /// Save `data` as the options of `type_id`, returning the task of the
     /// write that carries it.

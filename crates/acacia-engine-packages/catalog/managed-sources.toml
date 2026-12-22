@@ -1708,6 +1708,13 @@ files = [
   "Persistence/NativeSaveResult.cs",
   "Persistence/SaveStorageStatus.cs",
   "Persistence/SaveSystem.cs",
+  "Persistence/SaveThumbnail.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-persistence"], ["acacia-rendering"]]
+files = [
+  "Persistence/SaveThumbnail.Capture.cs",
 ]
 
 [[projects.groups]]

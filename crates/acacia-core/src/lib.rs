@@ -67,9 +67,9 @@ pub use graphics::{
 pub use hash::{Fnv1a64, fnv1a32, fnv1a64};
 pub use node_pose::{NodePose2D, NodePose3D};
 pub use persistence::{
-    AutoSaveConfig, OptionsChangedHandle, PersistenceError, PersistenceFieldSchema, PersistenceTypeSchema,
-    RawAutoSaveConfig, SaveDocument, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageAvailability,
-    SaveStorageStatus, SaveTask, SaveTaskHandle,
+    AutoSaveConfig, MAX_SLOT_NAME_LEN, OptionsChangedHandle, PersistenceError, PersistenceFieldSchema,
+    PersistenceTypeSchema, RawAutoSaveConfig, SaveDocument, SaveMetadata, SavePayload, SaveReadResult, SaveSlotInfo,
+    SaveStorageAvailability, SaveStorageStatus, SaveTask, SaveTaskHandle, SaveThumbnail, validate_slot_name,
 };
 pub use physics::{BodyType, CombineMode, PhysicsEventPhase};
 pub use ray::Ray;

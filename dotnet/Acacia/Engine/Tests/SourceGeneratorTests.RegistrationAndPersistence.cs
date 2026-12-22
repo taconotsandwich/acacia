@@ -503,9 +503,9 @@ public partial class SourceGeneratorTests
                     public static void Register()
                     {
                         SaveSystem.Register<PlayerSave>();
-                        SaveSystem.Write(0, new PlayerSave());
-                        _ = SaveSystem.Read<PlayerSave>(0);
-                        _ = SaveSystem.ReadOrDefault<PlayerSave>(0);
+                        SaveSystem.Write("slot_0", new PlayerSave());
+                        _ = SaveSystem.Read<PlayerSave>("slot_0");
+                        _ = SaveSystem.ReadOrDefault<PlayerSave>("slot_0");
                     }
                 }
             }

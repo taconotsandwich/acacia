@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::mem::MaybeUninit;
 use std::sync::{Mutex, PoisonError};
 
-use acacia_core::PersistenceError;
-use acacia_ffi_abi::{ArgError, Out, c_str, copy_exact};
+use acacia_core::{PersistenceError, SavePayload, SaveSlotInfo, SaveThumbnail};
+use acacia_ffi_abi::{ArgError, Out, c_str, copy_exact, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{StatusCode, report};
@@ -90,8 +90,8 @@ fn map_error_ref(error: &PersistenceError) -> StatusCode {
     let status = match &error {
         PersistenceError::Unavailable | PersistenceError::NotConfigured => StatusCode::MissingRequiredComponent,
         PersistenceError::InvalidKey(_)
-        | PersistenceError::InvalidSlot { .. }
-        | PersistenceError::UnsupportedSchema { .. }
+        | PersistenceError::InvalidSlotName(_)
+        | PersistenceError::SlotLimitReached { .. }
         | PersistenceError::InvalidData(_)
         | PersistenceError::InvalidArgument(_)
         | PersistenceError::Serialization { .. }
@@ -103,6 +103,119 @@ fn map_error_ref(error: &PersistenceError) -> StatusCode {
     };
     set_last_error(&error.to_string());
     status
+}
+
+/// The slot name C# passes as `len` UTF-8 bytes. The store checks the name.
+///
+/// # Safety
+///
+/// `ptr` is null or points to `len` readable bytes that stay valid and
+/// unmutated for `'a`.
+unsafe fn read_slot<'a>(ptr: *const u8, len: u32) -> Result<&'a str, StatusCode> {
+    // SAFETY: the caller passes `ptr` as `len` readable bytes.
+    unsafe { utf8(ptr, len) }.map_err(|err| report("slot", err))
+}
+
+/// What a slot write from C# carries, as the exports take it apart.
+struct WriteArgs {
+    data: *const u8,
+    data_len: u32,
+    data_version: i32,
+    metadata_keys: *const *const u8,
+    metadata_values: *const *const u8,
+    metadata_count: u32,
+    thumbnail_width: u32,
+    thumbnail_height: u32,
+    thumbnail_pixels: *const u8,
+    thumbnail_len: u32,
+}
+
+impl WriteArgs {
+    /// The payload these arguments describe. A thumbnail of zero width and
+    /// height is none.
+    ///
+    /// # Safety
+    ///
+    /// `data` and `thumbnail_pixels` are null or point to `data_len` and
+    /// `thumbnail_len` readable bytes. `metadata_keys` and `metadata_values`
+    /// are each null or point to `metadata_count` pointers, each null or to a
+    /// NUL-terminated UTF-8 string. All of them outlive the call.
+    unsafe fn payload(&self) -> Result<SavePayload, StatusCode> {
+        if self.data_version < 0 {
+            return Err(map_error(PersistenceError::InvalidArgument(format!(
+                "a save data version must not be negative, found {}",
+                self.data_version
+            ))));
+        }
+        // SAFETY: C# passes `data` as `data_len` readable bytes.
+        let data = unsafe { slice(self.data, self.data_len) }.map_err(|err| report("data", err))?;
+        // SAFETY: C# passes `metadata_keys` as `metadata_count` readable
+        // string pointers.
+        let keys =
+            unsafe { slice(self.metadata_keys, self.metadata_count) }.map_err(|err| report("metadata_keys", err))?;
+        // SAFETY: C# passes `metadata_values` as `metadata_count` readable
+        // string pointers.
+        let values = unsafe { slice(self.metadata_values, self.metadata_count) }
+            .map_err(|err| report("metadata_values", err))?;
+        // SAFETY: C# passes every metadata key and value as null or as a
+        // NUL-terminated string that outlives this call.
+        let metadata = unsafe { read_metadata(keys, values) }?;
+        // SAFETY: C# passes `thumbnail_pixels` as `thumbnail_len` readable bytes.
+        let pixels = unsafe { slice(self.thumbnail_pixels, self.thumbnail_len) }
+            .map_err(|err| report("thumbnail_pixels", err))?;
+        let thumbnail = if self.thumbnail_width == 0 && self.thumbnail_height == 0 && pixels.is_empty() {
+            None
+        } else {
+            Some(SaveThumbnail::new(self.thumbnail_width, self.thumbnail_height, pixels.to_vec()).map_err(map_error)?)
+        };
+        Ok(SavePayload {
+            data: data.to_vec(),
+            data_version: self.data_version,
+            metadata,
+            thumbnail,
+        })
+    }
+}
+
+/// The slot list as C# reads it, little-endian: the count, then for each
+/// slot its name, data version, timestamp, play time (a presence byte, then
+/// an `f32`), metadata pairs (a count, then each key and value) and thumbnail
+/// (a presence byte, then width, height and the RGBA8 pixels). A string is
+/// its `u32` byte length, then its UTF-8 bytes.
+fn encode_slots(slots: &[SaveSlotInfo]) -> Vec<u8> {
+    fn put_str(out: &mut Vec<u8>, value: &str) {
+        out.extend_from_slice(&(value.len() as u32).to_le_bytes());
+        out.extend_from_slice(value.as_bytes());
+    }
+    let mut out = Vec::new();
+    out.extend_from_slice(&(slots.len() as u32).to_le_bytes());
+    for slot in slots {
+        put_str(&mut out, &slot.name);
+        out.extend_from_slice(&slot.data_version.to_le_bytes());
+        out.extend_from_slice(&slot.timestamp.to_le_bytes());
+        match slot.playtime_seconds {
+            None => out.push(0),
+            Some(playtime) => {
+                out.push(1);
+                out.extend_from_slice(&playtime.to_le_bytes());
+            }
+        }
+        out.extend_from_slice(&(slot.custom_metadata.len() as u32).to_le_bytes());
+        for (key, value) in &slot.custom_metadata {
+            put_str(&mut out, key);
+            put_str(&mut out, value);
+        }
+        match &slot.thumbnail {
+            None => out.push(0),
+            Some(thumbnail) => {
+                out.push(1);
+                out.extend_from_slice(&thumbnail.width().to_le_bytes());
+                out.extend_from_slice(&thumbnail.height().to_le_bytes());
+                out.extend_from_slice(thumbnail.pixels());
+            }
+        }
+    }
+    out
 }
 
 /// Pairs each metadata key with the value at the same index.

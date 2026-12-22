@@ -10,7 +10,7 @@ Package: `acacia-persistence`. Zone: runtime.
 
 - Owns the save slot document (`ACSV`) and the options document
   (`ACOP`) and their binary encodings, keyed into a backend as one
-  `slot_` file per slot under `saves` and one `options.bin`.
+  `saves/<name>.bin` file per named slot and one `options.bin`.
 - Owns the backends: the file system, browser `localStorage` on wasm32,
   a console SDK seam, and a protecting wrapper over any of them.
 - Provides typed value-tree save and options operations via `acacia-tree`,
@@ -25,7 +25,7 @@ Package: `acacia-persistence`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | crate root (`src/lib.rs`) | `PersistenceBackend`, `SaveSystem` (typed, raw, async, and auto-save slot ops), re-exported `acacia-core` persistence types, key validation, shared magic and end checks |
-| `saves` | `SAVE_SCHEMA`, the save document codec, slot listing; `SaveDocument` and `SaveSlotInfo` come from `acacia-core` |
+| `saves` | Slot keys, the save document codec with its data version and thumbnail, slot listing and the slot limit; `SaveDocument`, `SavePayload`, `SaveThumbnail` and `SaveSlotInfo` come from `acacia-core` |
 | `worker` | `Worker`: one store's `acacia-persistence` thread, started by the first async operation, that runs the store's async operations and completes their `SaveTask<T>` handles; where the thread cannot start each runs on the caller, and on wasm32 they wait in the queue until `flush` runs them on its caller. `Outcome` hands a result to one task, or a copy to each of many |
 | `options` | `Options`, `OptionsDocument`, `OptionsEntry`: typed and raw options over `options.bin`, read once into a cache and written behind it on the store's worker, synchronous listeners, and managed change queue |
 | `registry` | `PersistenceRegistry`: registered options and save `PersistenceTypeSchema` catalog |
@@ -34,15 +34,17 @@ Package: `acacia-persistence`. Zone: runtime.
 | `backend_console` | `ConsolePersistenceProvider` and `ConsoleSdkBackend`, the seam a console SDK implements |
 | `backend_protected` | `ProtectedBackend`, `PersistenceProtection`, `PersistenceEncryption`, `PersistenceIntegrity` |
 | `clock` | Save and options timestamps, from `js_sys` on wasm32 |
-| `script` | The script API: `FilesystemBackend` and `PersistenceBackend`, for a game that keeps its own files beside its saves |
 
 ## Key types
 
 - `SaveSystem`: an `Arc` over one backend plus the slot limit, the
   store's `Worker` and its `Options`; cheap to clone and a `Resource`.
-  Every slot call checks the index against `max_save_slots` before
-  touching the backend. `flush` waits for the async operations started
-  before it.
+  Every slot call checks the slot name with `validate_slot_name` before
+  touching the backend, and a write to a slot the store does not hold yet
+  fails with `SlotLimitReached` once it holds `max_save_slots`. A typed
+  write records `T::VERSION` as the save's data version and a typed read
+  hands it back. `flush` waits for the async operations started before
+  it.
 - `Options`: the store's options, a `Clone + Resource` that
   `SaveSystem::options` hands out; every clone shares one cache, the
   unwritten saves, synchronous change listeners, and the managed
@@ -62,10 +64,13 @@ Package: `acacia-persistence`. Zone: runtime.
 1. Keys are relative paths of normal components only; an absolute key,
    `..` or an empty key is `PersistenceError::InvalidKey`, so a key never
    leaves the backend root.
-2. Decoding is strict: wrong magic, an unknown format version, a save
-   schema other than `SAVE_SCHEMA` (`UnsupportedSchema`), a duplicate
-   metadata key or options type id, or trailing bytes is an error. The
-   byte layouts are pinned by golden fixtures shared with the C# suite.
+2. Decoding is strict: wrong magic, an unknown format version, a
+   negative data version, a thumbnail flag other than 0 or 1 or a
+   thumbnail whose pixels do not match its size, a duplicate metadata key
+   or options type id, or trailing bytes is an error. The document's data
+   version is the game's, not the engine's: a newer one is refused by the
+   tree read, through the type's `$version`. The byte layouts are pinned
+   by golden fixtures shared with the C# suite.
 3. `FilesystemBackend::write` goes through
    `acacia_paths::durable_fs::atomic_write`, so a crash leaves either the
    prior save or the complete replacement.
@@ -85,8 +90,11 @@ Package: `acacia-persistence`. Zone: runtime.
    configured. A frame whose flags ask for a protection the reader is not
    configured with is refused, as is any bad tag. Protection with an
    empty secret is refused.
-6. `list_slots` ignores keys that do not parse as slots or lie past
-   the slot limit, and returns slots by index.
+6. A slot name is 1 to `MAX_SLOT_NAME_LEN` lowercase ASCII letters,
+   digits, `-` and `_`, so two names never fold into one file on a
+   case-insensitive file system. `list_slots` ignores keys under `saves`
+   that are not a valid name with `.bin`, and returns slots in name
+   order.
 7. A store's async operations run on its own worker, one at a time in the
    order they started, so none overtakes an earlier one on the same slot,
    whichever of Rust and C# started them. Dropping a task detaches it: the
@@ -103,17 +111,18 @@ Package: `acacia-persistence`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-core` (`PersistenceError`, `SaveDocument`, `SaveSlotInfo`,
-  `SaveMetadata`, `SaveReadResult`, `PersistenceTypeSchema`, `Resource`),
+- `acacia-core` (`PersistenceError`, `SaveDocument`, `SavePayload`,
+  `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`,
+  `validate_slot_name`, `PersistenceTypeSchema`, `Resource`),
   `acacia-binary` (`binary_io`), `acacia-paths` (`durable_fs`),
   `acacia-tree` (`TreeObject`, `LoadMode`). External: `aes-gcm`, `hmac`,
   `sha2`, `uuid` (nonces), `dirs`; `web-sys`, `js-sys` and `base64` on
   wasm32.
 - Dependents, each through its `acacia-persistence` feature unless
-  noted: `acacia-runtime`, the `acacia` facade (re-exported as
-  `persistence`), `acacia-build` (parses the protection names a build
-  bakes in); `acacia-persistence-ffi`; `acacia-persistence-editor` in
-  tests.
+  noted: `acacia-runtime`, the `acacia` facade (its `persistence` module
+  re-exports the `acacia-core` types, not this crate), `acacia-build`
+  (parses the protection names a build bakes in);
+  `acacia-persistence-ffi`; `acacia-persistence-editor` in tests.
 
 ## Testing
 

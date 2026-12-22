@@ -8,7 +8,8 @@ use std::collections::BTreeMap;
 use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_runtime::script_persistence_seam;
 use acacia_script_host::{
-    ctx::PersistenceError, ctx::PersistenceSeam, ctx::SaveMetadata, ctx::ScriptCtx, ctx::ScriptSeams,
+    ctx::PersistenceError, ctx::PersistenceSeam, ctx::SaveMetadata, ctx::SaveThumbnail, ctx::ScriptCtx,
+    ctx::ScriptSeams,
 };
 use acacia_tree::TreeObject;
 
@@ -49,10 +50,10 @@ fn a_script_save_holds_the_tree_the_managed_save_system_writes() {
     let store = Store::new(4);
     in_script(&store.world, script_persistence_seam(), |ctx| {
         ctx.save_system()
-            .write(0, &mut golden_save(), Some(&chapter_metadata()))
+            .write("slot_0", &mut golden_save(), Some(&chapter_metadata()))
             .expect("writes");
     });
-    let document = store.save_system().read_raw(0).expect("reads").expect("a save");
+    let document = store.save_system().read_raw("slot_0").expect("reads").expect("a save");
     assert_eq!(document.data, fixture("persistence/save.aval"));
     assert_eq!(document.metadata, chapter_metadata().custom);
 }
@@ -62,7 +63,7 @@ fn a_script_reads_the_csharp_written_slot() {
     let store = Store::new(4);
     store.place("saves/slot_0.bin", &fixture("storage/save.acsv"));
     in_script(&store.world, script_persistence_seam(), |ctx| {
-        let result = ctx.save_system().read::<GoldenSave>(0).expect("reads");
+        let result = ctx.save_system().read::<GoldenSave>("slot_0").expect("reads");
         assert!(result.exists);
         let save = result.data.expect("a save");
         assert_eq!(
@@ -76,9 +77,11 @@ fn a_script_reads_the_csharp_written_slot() {
             panic!("one slot: {slots:?}");
         };
         assert_eq!(
-            (slot.slot_index, slot.timestamp, &slot.custom_metadata),
-            (0, 1_700_000_000, &chapter_metadata().custom)
+            (slot.name.as_str(), slot.timestamp, &slot.custom_metadata),
+            ("slot_0", 1_700_000_000, &chapter_metadata().custom)
         );
+        let thumbnail = slot.thumbnail.as_ref().expect("the fixture's thumbnail");
+        assert_eq!((thumbnail.width(), thumbnail.height()), (2, 1));
     });
 }
 
@@ -87,48 +90,45 @@ fn an_empty_slot_reads_as_missing_or_the_default() {
     let store = Store::new(4);
     in_script(&store.world, script_persistence_seam(), |ctx| {
         let saves = ctx.save_system();
-        assert_eq!(saves.exists(2), Ok(false));
-        let empty = saves.read::<GoldenSave>(2).expect("reads");
+        assert_eq!(saves.exists("slot_2"), Ok(false));
+        let empty = saves.read::<GoldenSave>("slot_2").expect("reads");
         assert!(!empty.exists);
         assert!(empty.data.is_none());
-        let fallback: GoldenSave = saves.read_or_default(2).expect("reads");
+        let fallback: GoldenSave = saves.read_or_default("slot_2").expect("reads");
         assert!(fallback.level.is_empty() && fallback.quests.is_empty());
 
-        saves.write(2, &mut golden_save(), None).expect("writes");
-        assert_eq!(saves.exists(2), Ok(true));
-        let stored: GoldenSave = saves.read_or_default(2).expect("reads");
+        saves.write("slot_2", &mut golden_save(), None).expect("writes");
+        assert_eq!(saves.exists("slot_2"), Ok(true));
+        let stored: GoldenSave = saves.read_or_default("slot_2").expect("reads");
         assert_eq!(stored.level, "forest");
 
-        saves.delete_slot(2).expect("deletes");
-        assert_eq!(saves.exists(2), Ok(false));
+        saves.delete_slot("slot_2").expect("deletes");
+        assert_eq!(saves.exists("slot_2"), Ok(false));
     });
 }
 
 #[test]
-fn play_time_and_thumbnail_are_stored_under_the_managed_keys() {
+fn play_time_is_stored_under_the_managed_key_and_the_thumbnail_in_the_slot() {
     let store = Store::new(4);
+    let thumbnail = SaveThumbnail::new(1, 2, vec![1, 2, 3, 4, 5, 6, 7, 8]).expect("a thumbnail");
     let metadata = SaveMetadata {
         custom: pairs(&[("chapter", "3")]),
         playtime_seconds: Some(12.5),
-        thumbnail_path: Some(String::from("shots/slot_1.png")),
+        thumbnail: Some(thumbnail.clone()),
     };
     in_script(&store.world, script_persistence_seam(), |ctx| {
         ctx.save_system()
-            .write(1, &mut golden_save(), Some(&metadata))
+            .write("slot_1", &mut golden_save(), Some(&metadata))
             .expect("writes");
         let slots = ctx.save_system().list_slots().expect("lists");
         let [slot] = &slots[..] else {
             panic!("one slot: {slots:?}");
         };
         assert_eq!(slot.playtime_seconds, Some(12.5));
-        assert_eq!(slot.thumbnail_path.as_deref(), Some("shots/slot_1.png"));
+        assert_eq!(slot.thumbnail, Some(thumbnail));
         assert_eq!(
             slot.custom_metadata,
-            pairs(&[
-                ("chapter", "3"),
-                ("playtime_seconds", "12.5"),
-                ("thumbnail_path", "shots/slot_1.png"),
-            ])
+            pairs(&[("chapter", "3"), ("playtime_seconds", "12.5")])
         );
     });
 }
@@ -149,20 +149,16 @@ fn save_metadata_is_checked_as_the_managed_metadata_is() {
             playtime_seconds: Some(f32::NAN),
             ..SaveMetadata::default()
         },
-        SaveMetadata {
-            thumbnail_path: Some(String::new()),
-            ..SaveMetadata::default()
-        },
     ];
     in_script(&store.world, script_persistence_seam(), |ctx| {
         for metadata in &refused {
-            let result = ctx.save_system().write(0, &mut golden_save(), Some(metadata));
+            let result = ctx.save_system().write("slot_0", &mut golden_save(), Some(metadata));
             assert!(
                 matches!(result, Err(PersistenceError::InvalidArgument(_))),
                 "{metadata:?}: {result:?}"
             );
         }
-        assert_eq!(ctx.save_system().exists(0), Ok(false));
+        assert_eq!(ctx.save_system().exists("slot_0"), Ok(false));
     });
 }
 
@@ -170,8 +166,10 @@ fn save_metadata_is_checked_as_the_managed_metadata_is() {
 fn a_stored_key_the_type_does_not_have_fails_the_save_read_with_its_path() {
     let store = Store::new(4);
     in_script(&store.world, script_persistence_seam(), |ctx| {
-        ctx.save_system().write(3, &mut golden_options(), None).expect("writes");
-        let result = ctx.save_system().read::<GoldenSave>(3);
+        ctx.save_system()
+            .write("slot_3", &mut golden_options(), None)
+            .expect("writes");
+        let result = ctx.save_system().read::<GoldenSave>("slot_3");
         let Err(error @ PersistenceError::Serialization { .. }) = &result else {
             panic!("a serialization error: {result:?}");
         };
@@ -180,20 +178,19 @@ fn a_stored_key_the_type_does_not_have_fails_the_save_read_with_its_path() {
 }
 
 #[test]
-fn a_slot_outside_the_store_names_the_range() {
-    let store = Store::new(4);
+fn a_bad_slot_name_and_a_slot_past_the_limit_say_why() {
+    let store = Store::new(1);
     in_script(&store.world, script_persistence_seam(), |ctx| {
-        let result = ctx.save_system().write(9, &mut golden_save(), None);
-        assert_eq!(
-            result,
-            Err(PersistenceError::InvalidSlot {
-                slot_index: 9,
-                max_save_slots: 4,
-            })
-        );
+        let saves = ctx.save_system();
+        let result = saves.write("Slot 9", &mut golden_save(), None);
+        assert_eq!(result, Err(PersistenceError::InvalidSlotName("Slot 9".to_owned())));
+
+        saves.write("first", &mut golden_save(), None).expect("writes");
+        let result = saves.write("second", &mut golden_save(), None);
+        assert_eq!(result, Err(PersistenceError::SlotLimitReached { max_save_slots: 1 }));
         assert_eq!(
             result.expect_err("refused").to_string(),
-            "slot index 9 is outside configured range 0..4"
+            "the store already keeps its 1 save slots"
         );
     });
 }
@@ -306,7 +303,7 @@ fn without_a_store_the_calls_say_why() {
         (script_persistence_seam(), PersistenceError::NotConfigured),
     ] {
         in_script(&world, persistence, |ctx| {
-            assert_eq!(ctx.save_system().exists(0), Err(why.clone()));
+            assert_eq!(ctx.save_system().exists("slot_0"), Err(why.clone()));
             assert_eq!(ctx.save_system().list_slots(), Err(why.clone()));
             assert!(!ctx.save_system().get_storage_status().is_available());
             assert_eq!(ctx.options().get::<GoldenOptions>(), Err(why.clone()));
@@ -325,12 +322,14 @@ fn script_async_saves_status_register_and_auto_save_round_trip() {
         let save_schemas = ctx.persistence_registry().get_save_schemas().expect("save schemas");
         assert!(save_schemas.iter().any(|s| s.name == GoldenSave::NAME));
 
-        let write = saves.write_async(1, &mut golden_save(), None).expect("starts write");
+        let write = saves
+            .write_async("slot_1", &mut golden_save(), None)
+            .expect("starts write");
         store.finish(write).expect("writes");
-        let exists = saves.exists_async(1).expect("starts exists");
+        let exists = saves.exists_async("slot_1").expect("starts exists");
         assert!(store.finish(exists).expect("exists"));
         let read = store
-            .finish(saves.read_async::<GoldenSave>(1).expect("starts read"))
+            .finish(saves.read_async::<GoldenSave>("slot_1").expect("starts read"))
             .expect("reads");
         assert!(read.exists);
         assert_eq!(read.data.expect("payload").level, "forest");
@@ -338,7 +337,7 @@ fn script_async_saves_status_register_and_auto_save_round_trip() {
         let fallback = store
             .finish(
                 saves
-                    .read_or_default_async::<GoldenSave>(2)
+                    .read_or_default_async::<GoldenSave>("slot_2")
                     .expect("starts read_or_default"),
             )
             .expect("read_or_default");
@@ -348,15 +347,15 @@ fn script_async_saves_status_register_and_auto_save_round_trip() {
             .finish(saves.list_slots_async().expect("starts list"))
             .expect("lists");
         assert_eq!(slots.len(), 1);
-        assert_eq!(slots[0].slot_index, 1);
+        assert_eq!(slots[0].name, "slot_1");
 
         store
-            .finish(saves.delete_slot_async(1).expect("starts delete"))
+            .finish(saves.delete_slot_async("slot_1").expect("starts delete"))
             .expect("deletes");
-        let exists = saves.exists_async(1).expect("starts exists");
+        let exists = saves.exists_async("slot_1").expect("starts exists");
         assert!(!store.finish(exists).expect("exists"));
 
-        let mut config = acacia_script_host::ctx::AutoSaveConfig::new(0, golden_save);
+        let mut config = acacia_script_host::ctx::AutoSaveConfig::new("autosave", golden_save);
         config.interval_seconds = 1.0;
         saves.configure_auto_save(Some(config)).expect("configures auto save");
     });
@@ -366,7 +365,7 @@ fn script_async_saves_status_register_and_auto_save_round_trip() {
         .save_system()
         .flush(std::time::Duration::from_secs(10))
         .expect("the auto-save write finishes");
-    assert!(store.save_system().exists(0).expect("exists"));
+    assert!(store.save_system().exists("autosave").expect("exists"));
 }
 
 #[test]
@@ -417,21 +416,21 @@ fn a_save_system_taken_in_a_script_saves_on_another_thread() {
 
     let write = std::thread::spawn(move || {
         saves
-            .write(0, &mut golden_save(), Some(&chapter_metadata()))
+            .write("slot_0", &mut golden_save(), Some(&chapter_metadata()))
             .expect("writes");
         saves
-            .write_async(1, &mut golden_save(), None)
+            .write_async("slot_1", &mut golden_save(), None)
             .expect("starts the write")
     })
     .join()
     .expect("the thread finishes");
     store.finish(write).expect("writes");
 
-    let document = store.save_system().read_raw(0).expect("reads").expect("a save");
+    let document = store.save_system().read_raw("slot_0").expect("reads").expect("a save");
     assert_eq!(document.data, fixture("persistence/save.aval"));
     assert_eq!(document.metadata, chapter_metadata().custom);
     in_script(&store.world, script_persistence_seam(), |ctx| {
-        let read = ctx.save_system().read::<GoldenSave>(1).expect("reads");
+        let read = ctx.save_system().read::<GoldenSave>("slot_1").expect("reads");
         assert_eq!(read.data.expect("a save").level, "forest");
     });
 }
@@ -461,14 +460,16 @@ fn a_script_read_started_after_a_write_on_another_thread_sees_it() {
 
     let writer = std::thread::spawn(move || {
         let write = saves
-            .write_async(2, &mut golden_save(), None)
+            .write_async("slot_2", &mut golden_save(), None)
             .expect("starts the write");
         started.send(()).expect("the script waits");
         write
     });
     write_started.recv().expect("the write starts");
     let read = in_script(&store.world, script_persistence_seam(), |ctx| {
-        ctx.save_system().read_async::<GoldenSave>(2).expect("starts the read")
+        ctx.save_system()
+            .read_async::<GoldenSave>("slot_2")
+            .expect("starts the read")
     });
 
     let read = store.finish(read).expect("reads");

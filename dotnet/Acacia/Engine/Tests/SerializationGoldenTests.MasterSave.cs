@@ -29,8 +29,10 @@ public partial class SerializationGoldenTests
     public void MasterSave_UpgradesAVersionOneSlotAndRoundTrips()
     {
         SaveSystem.Register<MasterSave>();
-        (long timestamp, Dictionary<string, string> metadata, byte[] payload) = SlotFile("storage/master_save_v1.acsv");
-        Assert.Equal((1_690_000_000L, "1"), (timestamp, metadata["chapter"]));
+        SlotFileParts slot = SlotFile("storage/master_save_v1.acsv");
+        byte[] payload = slot.Payload;
+        Assert.Equal((1_690_000_000L, "1"), (slot.Timestamp, slot.Metadata["chapter"]));
+        Assert.Equal((LegacyMasterSaveVersion, null), (slot.DataVersion, slot.Thumbnail));
         Assert.Equal(
             Convert.ToHexString(SerializationFixtures.Read("persistence/master_save_v1.aval")),
             Convert.ToHexString(payload)
@@ -41,8 +43,9 @@ public partial class SerializationGoldenTests
         AssertMasterSave(upgraded);
         Assert.Equal(new[] { $"upgrade from {LegacyMasterSaveVersion}", "after load" }, upgraded.hooks);
 
-        byte[] written = SaveSystem.Encode(upgraded);
+        byte[] written = SaveSystem.Encode(upgraded, out int dataVersion);
         Assert.Equal(MasterSaveTree(2), BinaryValueReader.DecodeTable(written));
+        Assert.Equal(2, dataVersion);
 
         MasterSave reread = SaveSystem.Decode<MasterSave>(written);
 

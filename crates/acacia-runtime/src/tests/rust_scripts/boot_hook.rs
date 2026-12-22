@@ -100,7 +100,7 @@ fn packed_player_hook_runs_after_binary_load_and_before_production_script_attach
             #[cfg(feature = "acacia-persistence")]
             app.world
                 .resource::<acacia_storage::SaveSystem>()
-                .write_raw(0, Default::default(), Default::default())
+                .write_raw("slot_0", Default::default())
                 .unwrap();
             assert_eq!(info.startup_world.as_deref(), Some("worlds/startup.acacia"));
             assert_eq!(info.startup_node_bin.as_deref(), Some("startup.bin"));

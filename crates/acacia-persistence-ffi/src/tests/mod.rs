@@ -6,10 +6,11 @@ use acacia_ffi_abi::{Out, out_value};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_storage::{SAVE_SCHEMA, SaveSystem};
+use acacia_storage::SaveSystem;
 use std::ffi::CString;
 
 mod runtime_store;
+mod writes;
 
 /// Every test that starts async operations or reaches the store the runtime
 /// set shares process-wide state: the operation table, which
@@ -36,6 +37,36 @@ fn tree(key: &str, value: Value) -> Vec<u8> {
     encode_table(&[(key.to_owned(), value)].into_iter().collect()).unwrap()
 }
 
+/// Ask whether `slot` holds a save, passing the name as C# does.
+fn exists(slot: &str, out: Out<'_, u8>) -> StatusCode {
+    // SAFETY: `slot` is a live buffer of its length.
+    unsafe { acacia_save_exists(slot.as_ptr(), slot.len() as u32, out) }
+}
+
+/// Delete `slot`, passing the name as C# does.
+fn delete_slot(slot: &str) -> StatusCode {
+    // SAFETY: `slot` is a live buffer of its length.
+    unsafe { acacia_save_delete_slot(slot.as_ptr(), slot.len() as u32) }
+}
+
+/// Start reading `slot`, passing the name as C# does.
+fn read_async(slot: &str) -> u64 {
+    // SAFETY: `slot` is a live buffer of its length.
+    unsafe { acacia_save_read_async(slot.as_ptr(), slot.len() as u32) }
+}
+
+/// Start deleting `slot`, passing the name as C# does.
+fn delete_slot_async(slot: &str) -> u64 {
+    // SAFETY: `slot` is a live buffer of its length.
+    unsafe { acacia_save_delete_slot_async(slot.as_ptr(), slot.len() as u32) }
+}
+
+/// Start asking whether `slot` holds a save, passing the name as C# does.
+fn exists_async(slot: &str) -> u64 {
+    // SAFETY: `slot` is a live buffer of its length.
+    unsafe { acacia_save_exists_async(slot.as_ptr(), slot.len() as u32) }
+}
+
 #[test]
 fn save_exists_reports_written_slot() {
     with_temp_save_system(|| {
@@ -45,17 +76,23 @@ fn save_exists_reports_written_slot() {
         // metadata count is zero.
         let status = unsafe {
             acacia_save_write(
-                0,
+                b"slot_0".as_ptr(),
+                6,
                 encoded.as_ptr(),
                 encoded.len() as u32,
+                0,
                 std::ptr::null(),
+                std::ptr::null(),
+                0,
+                0,
+                0,
                 std::ptr::null(),
                 0,
             )
         };
         assert_eq!(status, StatusCode::Ok);
 
-        let (status, exists) = out_value(|out| acacia_save_exists(0, out));
+        let (status, exists) = out_value(|out| exists("slot_0", out));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(exists, 1);
     });
@@ -64,21 +101,30 @@ fn save_exists_reports_written_slot() {
 #[test]
 fn save_outputs_name_a_null_argument() {
     with_temp_save_system(|| {
-        assert_eq!(acacia_save_exists(0, Out::null()), StatusCode::InvalidArgument);
+        assert_eq!(exists("slot_0", Out::null()), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_exists: null pointer");
 
         let mut written = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
-        let status = unsafe { acacia_save_read(0, std::ptr::null_mut(), 0, Out::from(&mut written), Out::null()) };
+        let status = unsafe {
+            acacia_save_read(
+                b"slot_0".as_ptr(),
+                6,
+                std::ptr::null_mut(),
+                0,
+                Out::from(&mut written),
+                Out::null(),
+            )
+        };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "out_schema_version: null pointer");
+        assert_eq!(peek_last_error(), "out_data_version: null pointer");
 
         // SAFETY: `out_buf` is null, so only the size is reported.
         let status = unsafe { acacia_save_list_slots(std::ptr::null_mut(), 0, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_written: null pointer");
 
-        let mut schema_version = 0_u32;
+        let mut data_version = 0_i32;
         let mut bool_value = 0_u8;
         // SAFETY: `out_buf` is null, so only the size is reported.
         let status = unsafe {
@@ -87,7 +133,7 @@ fn save_outputs_name_a_null_argument() {
                 std::ptr::null_mut(),
                 0,
                 Out::null(),
-                Out::from(&mut schema_version),
+                Out::from(&mut data_version),
                 Out::from(&mut bool_value),
             )
         };
@@ -110,12 +156,18 @@ fn save_buffers_name_a_bad_argument() {
         // unread; `encoded` and `values` are live buffers of their lengths.
         let status = unsafe {
             acacia_save_write(
-                0,
+                b"slot_0".as_ptr(),
+                6,
                 encoded.as_ptr(),
                 encoded.len() as u32,
+                0,
                 std::ptr::null(),
                 values.as_ptr(),
                 1,
+                0,
+                0,
+                std::ptr::null(),
+                0,
             )
         };
         assert_eq!(status, StatusCode::InvalidArgument);
@@ -126,19 +178,40 @@ fn save_buffers_name_a_bad_argument() {
         // SAFETY: a misaligned `metadata_keys` is rejected unread.
         let status = unsafe {
             acacia_save_write(
-                0,
+                b"slot_0".as_ptr(),
+                6,
                 encoded.as_ptr(),
                 encoded.len() as u32,
+                0,
                 misaligned_keys,
                 values.as_ptr(),
                 1,
+                0,
+                0,
+                std::ptr::null(),
+                0,
             )
         };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "metadata_keys: misaligned pointer for alignment 8");
 
         // SAFETY: a null `data` with a non-zero length is rejected unread.
-        let handle = unsafe { acacia_save_write_async(0, std::ptr::null(), 2, std::ptr::null(), std::ptr::null(), 0) };
+        let handle = unsafe {
+            acacia_save_write_async(
+                b"slot_0".as_ptr(),
+                6,
+                std::ptr::null(),
+                2,
+                0,
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+                0,
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
         assert_eq!(handle, 0);
         assert_eq!(peek_last_error(), "data: null pointer with length 2");
     });
@@ -161,12 +234,18 @@ fn save_metadata_names_a_bad_key_or_value() {
             // NUL-terminated static string.
             let status = unsafe {
                 acacia_save_write(
-                    0,
+                    b"slot_0".as_ptr(),
+                    6,
                     encoded.as_ptr(),
                     encoded.len() as u32,
+                    0,
                     keys.as_ptr(),
                     values.as_ptr(),
                     1,
+                    0,
+                    0,
+                    std::ptr::null(),
+                    0,
                 )
             };
             assert_eq!(status, StatusCode::InvalidArgument);
@@ -175,21 +254,27 @@ fn save_metadata_names_a_bad_key_or_value() {
             // SAFETY: as for `acacia_save_write` above.
             let handle = unsafe {
                 acacia_save_write_async(
-                    0,
+                    b"slot_0".as_ptr(),
+                    6,
                     encoded.as_ptr(),
                     encoded.len() as u32,
+                    0,
                     keys.as_ptr(),
                     values.as_ptr(),
                     1,
+                    0,
+                    0,
+                    std::ptr::null(),
+                    0,
                 )
             };
             assert_eq!(handle, 0);
             assert_eq!(peek_last_error(), error);
         }
 
-        let mut exists = u8::MAX;
-        assert_eq!(acacia_save_exists(0, Out::from(&mut exists)), StatusCode::Ok);
-        assert_eq!(exists, 0);
+        let mut held = u8::MAX;
+        assert_eq!(exists("slot_0", Out::from(&mut held)), StatusCode::Ok);
+        assert_eq!(held, 0);
     });
 }
 
@@ -203,10 +288,16 @@ fn save_ffi_requires_explicit_persistence_manager() {
         // metadata count is zero.
         let status = unsafe {
             acacia_save_write(
-                0,
+                b"slot_0".as_ptr(),
+                6,
                 encoded.as_ptr(),
                 encoded.len() as u32,
+                0,
                 std::ptr::null(),
+                std::ptr::null(),
+                0,
+                0,
+                0,
                 std::ptr::null(),
                 0,
             )
@@ -381,48 +472,57 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
         let value = CString::new("Aria").unwrap();
         let keys = [key.as_ptr().cast::<u8>()];
         let values = [value.as_ptr().cast::<u8>()];
+        let pixels = [9_u8, 8, 7, 255];
 
-        // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes, and
-        // `keys` and `values` each hold one live NUL-terminated string.
+        // SAFETY: `encoded` and `pixels` are live buffers of their lengths,
+        // and `keys` and `values` each hold one live NUL-terminated string.
         let status = unsafe {
             acacia_save_write(
-                1,
+                b"slot_1".as_ptr(),
+                6,
                 encoded.as_ptr(),
                 encoded.len() as u32,
+                3,
                 keys.as_ptr(),
                 values.as_ptr(),
                 1,
+                1,
+                1,
+                pixels.as_ptr(),
+                4,
             )
         };
         assert_eq!(status, StatusCode::Ok);
 
         let mut required = 0_u32;
-        let mut schema_version = 0_u32;
+        let mut data_version = 0_i32;
         // SAFETY: `out_buf` is null, so only the size is reported.
         let status = unsafe {
             acacia_save_read(
-                1,
+                b"slot_1".as_ptr(),
+                6,
                 std::ptr::null_mut(),
                 0,
                 Out::from(&mut required),
-                Out::from(&mut schema_version),
+                Out::from(&mut data_version),
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(schema_version, SAVE_SCHEMA);
+        assert_eq!(data_version, 3);
         assert!(required > 0);
 
         let mut out = vec![0u8; required as usize];
         let mut written = 0_u32;
-        let mut schema_version = 0_u32;
+        let mut data_version = 0_i32;
         // SAFETY: `out` is a live buffer of `out.len()` writable bytes.
         let status = unsafe {
             acacia_save_read(
-                1,
+                b"slot_1".as_ptr(),
+                6,
                 out.as_mut_ptr(),
                 out.len() as u32,
                 Out::from(&mut written),
-                Out::from(&mut schema_version),
+                Out::from(&mut data_version),
             )
         };
         assert_eq!(status, StatusCode::Ok);
@@ -436,14 +536,28 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
         // SAFETY: `list` is a live buffer of `list.len()` writable bytes.
         let (status, _) = out_value(|out| unsafe { acacia_save_list_slots(list.as_mut_ptr(), list.len() as u32, out) });
         assert_eq!(status, StatusCode::Ok);
-        let slots: serde_json::Value = serde_json::from_slice(&list).unwrap();
-        assert_eq!(slots[0]["slot_index"], 1);
-        assert_eq!(slots[0]["schema_version"], SAVE_SCHEMA);
-        assert_eq!(slots[0]["metadata"]["character"], "Aria");
+        let slots = save_system().unwrap().list_slots().unwrap();
+        let [slot] = &slots[..] else {
+            panic!("one slot: {slots:?}");
+        };
+        assert_eq!(
+            (
+                slot.name.as_str(),
+                slot.data_version,
+                &slot.custom_metadata["character"]
+            ),
+            ("slot_1", 3, &"Aria".to_owned())
+        );
+        let thumbnail = slot.thumbnail.as_ref().expect("the written thumbnail");
+        assert_eq!(
+            (thumbnail.width(), thumbnail.height(), thumbnail.pixels()),
+            (1, 1, &pixels[..])
+        );
+        assert_eq!(list, encode_slots(&slots));
 
-        let status = acacia_save_delete_slot(1);
+        let status = delete_slot("slot_1");
         assert_eq!(status, StatusCode::Ok);
-        let (status, exists) = out_value(|out| acacia_save_exists(1, out));
+        let (status, exists) = out_value(|out| exists("slot_1", out));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(exists, 0);
     });
@@ -458,16 +572,22 @@ fn save_async_write_and_read_complete_through_handles() {
         // metadata count is zero.
         let write_handle = unsafe {
             acacia_save_write_async(
-                2,
+                b"slot_2".as_ptr(),
+                6,
                 encoded.as_ptr(),
                 encoded.len() as u32,
+                2,
                 std::ptr::null(),
+                std::ptr::null(),
+                0,
+                0,
+                0,
                 std::ptr::null(),
                 0,
             )
         };
         assert_ne!(write_handle, 0);
-        let read_handle = acacia_save_read_async(2);
+        let read_handle = read_async("slot_2");
         assert_ne!(read_handle, 0);
         flush_store();
 
@@ -475,9 +595,9 @@ fn save_async_write_and_read_complete_through_handles() {
         assert_eq!(take_async(write_handle, &mut []), (StatusCode::Ok, 0, 0));
 
         assert_eq!(acacia_save_async_is_complete(read_handle), 1);
-        let (status, required, schema_version) = take_async(read_handle, &mut []);
+        let (status, required, data_version) = take_async(read_handle, &mut []);
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(schema_version, SAVE_SCHEMA);
+        assert_eq!(data_version, 2);
         assert!(required > 0);
 
         let mut out = vec![0u8; required as usize];
@@ -488,15 +608,15 @@ fn save_async_write_and_read_complete_through_handles() {
 }
 
 /// Takes an async result into `out` (a null buffer when empty) and returns the
-/// status with the written length and schema version.
-fn take_async(handle: u64, out: &mut [u8]) -> (StatusCode, u32, u32) {
+/// status with the written length and data version.
+fn take_async(handle: u64, out: &mut [u8]) -> (StatusCode, u32, i32) {
     let out_buf = if out.is_empty() {
         std::ptr::null_mut()
     } else {
         out.as_mut_ptr()
     };
     let mut written = u32::MAX;
-    let mut schema_version = u32::MAX;
+    let mut data_version = i32::MAX;
     let mut bool_value = 0_u8;
     // SAFETY: `out_buf` is null or the live `out` buffer of `out.len()` bytes.
     let status = unsafe {
@@ -505,12 +625,12 @@ fn take_async(handle: u64, out: &mut [u8]) -> (StatusCode, u32, u32) {
             out_buf,
             out.len() as u32,
             Out::from(&mut written),
-            Out::from(&mut schema_version),
+            Out::from(&mut data_version),
             Out::from(&mut bool_value),
         )
     };
     assert_eq!(status, StatusCode::Ok);
-    (status, written, schema_version)
+    (status, written, data_version)
 }
 
 /// Waits until the world's store has finished every operation started so far.
@@ -526,12 +646,12 @@ fn flush_store() {
 #[test]
 fn save_async_start_error_arrives_through_the_handle() {
     with_temp_save_system(|| {
-        let handle = acacia_save_read_async(99);
+        let handle = read_async("Slot 99");
         assert_ne!(handle, 0);
         assert_eq!(acacia_save_async_is_complete(handle), 1);
 
         let mut written = 0_u32;
-        let mut schema_version = 0_u32;
+        let mut data_version = 0_i32;
         let mut bool_value = 0_u8;
         // SAFETY: `out_buf` is null, so only the size would be reported.
         let status = unsafe {
@@ -540,12 +660,16 @@ fn save_async_start_error_arrives_through_the_handle() {
                 std::ptr::null_mut(),
                 0,
                 Out::from(&mut written),
-                Out::from(&mut schema_version),
+                Out::from(&mut data_version),
                 Out::from(&mut bool_value),
             )
         };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "slot index 99 is outside configured range 0..3");
+        assert_eq!(
+            peek_last_error(),
+            "invalid save slot name 'Slot 99': a slot name is 1 to 64 characters of lowercase ASCII letters, \
+             digits, '-' and '_'"
+        );
         assert_eq!(acacia_save_async_dispose(handle), StatusCode::InvalidHandle);
     });
 }
@@ -675,7 +799,7 @@ fn with_gated_save_system<T>(f: impl FnOnce(&Gate) -> T) -> T {
 /// Takes a finished async operation's result: its status, bytes and boolean.
 fn take_result(handle: u64) -> (StatusCode, Vec<u8>, u8) {
     let mut written = 0_u32;
-    let mut schema_version = 0_u32;
+    let mut data_version = 0_i32;
     let mut bool_value = u8::MAX;
     // SAFETY: `out_buf` is null, so only the size is reported.
     let status = unsafe {
@@ -684,7 +808,7 @@ fn take_result(handle: u64) -> (StatusCode, Vec<u8>, u8) {
             std::ptr::null_mut(),
             0,
             Out::from(&mut written),
-            Out::from(&mut schema_version),
+            Out::from(&mut data_version),
             Out::from(&mut bool_value),
         )
     };
@@ -699,7 +823,7 @@ fn take_result(handle: u64) -> (StatusCode, Vec<u8>, u8) {
             bytes.as_mut_ptr(),
             bytes.len() as u32,
             Out::from(&mut written),
-            Out::from(&mut schema_version),
+            Out::from(&mut data_version),
             Out::from(&mut bool_value),
         )
     };
@@ -714,18 +838,24 @@ fn save_async_operations_each_resolve_to_their_own_result_once_finished() {
         // metadata count is zero.
         let write = unsafe {
             acacia_save_write_async(
-                0,
+                b"slot_0".as_ptr(),
+                6,
                 encoded.as_ptr(),
                 encoded.len() as u32,
+                0,
                 std::ptr::null(),
+                std::ptr::null(),
+                0,
+                0,
+                0,
                 std::ptr::null(),
                 0,
             )
         };
-        let exists_after_write = acacia_save_exists_async(0);
+        let exists_after_write = exists_async("slot_0");
         let list = acacia_save_list_slots_async();
-        let delete = acacia_save_delete_slot_async(0);
-        let exists_after_delete = acacia_save_exists_async(0);
+        let delete = delete_slot_async("slot_0");
+        let exists_after_delete = exists_async("slot_0");
 
         let handles = [write, exists_after_write, list, delete, exists_after_delete];
         for (index, handle) in handles.iter().enumerate() {
@@ -750,9 +880,11 @@ fn save_async_operations_each_resolve_to_their_own_result_once_finished() {
         assert_eq!(take_result(exists_after_write), (StatusCode::Ok, Vec::new(), 1));
         let (status, listed, _) = take_result(list);
         assert_eq!(status, StatusCode::Ok);
-        let slots: serde_json::Value = serde_json::from_slice(&listed).unwrap();
-        assert_eq!(slots.as_array().map(Vec::len), Some(1));
-        assert_eq!(slots[0]["slot_index"], 0);
+        let mut slot_0 = Vec::new();
+        slot_0.extend_from_slice(&1_u32.to_le_bytes());
+        slot_0.extend_from_slice(&6_u32.to_le_bytes());
+        slot_0.extend_from_slice(b"slot_0");
+        assert!(listed.starts_with(&slot_0), "one slot named slot_0: {listed:?}");
         assert_eq!(take_result(delete), (StatusCode::Ok, Vec::new(), 0));
         assert_eq!(take_result(exists_after_delete), (StatusCode::Ok, Vec::new(), 0));
     });
@@ -761,7 +893,7 @@ fn save_async_operations_each_resolve_to_their_own_result_once_finished() {
 #[test]
 fn resetting_the_administrative_state_discards_save_async_operations() {
     with_temp_save_system(|| {
-        let handle = acacia_save_exists_async(0);
+        let handle = exists_async("slot_0");
         assert_ne!(handle, 0);
         flush_store();
         assert_eq!(acacia_save_async_is_complete(handle), 1);

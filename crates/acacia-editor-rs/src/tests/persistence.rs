@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use acacia_core::{
     OptionsChangedHandle, PersistenceError, PersistenceFieldSchema, PersistenceTypeSchema, RawAutoSaveConfig,
-    SaveDocument, SaveSlotInfo, SaveStorageStatus, SaveTask,
+    SaveDocument, SavePayload, SaveSlotInfo, SaveStorageStatus, SaveTask,
 };
 use acacia_script_host::{ctx::PersistenceSeam, ctx::PersistenceStore, ctx::RawOptionsChangedHandler};
 use acacia_script_rs::script::{options, serializable};
@@ -45,7 +45,7 @@ fn finished<T: Send + 'static>(task: SaveTask<T>) -> Result<T, PersistenceError>
 
 #[derive(Default)]
 struct MockStore {
-    slots: BTreeMap<u32, SaveDocument>,
+    slots: BTreeMap<String, SaveDocument>,
     options: BTreeMap<u64, Vec<u8>>,
     options_schemas: BTreeMap<String, PersistenceTypeSchema>,
     save_schemas: BTreeMap<String, PersistenceTypeSchema>,
@@ -60,35 +60,36 @@ fn mock_store() -> &'static Mutex<MockStore> {
 /// the one [`MockStore`] and finishes as it starts.
 struct MockHandle;
 
-fn document(data: Vec<u8>, metadata: BTreeMap<String, String>) -> SaveDocument {
+fn document(payload: SavePayload) -> SaveDocument {
     SaveDocument {
-        schema_version: 0,
+        data_version: payload.data_version,
         timestamp_unix_seconds: 1_700_000_000,
-        metadata,
-        data,
+        metadata: payload.metadata,
+        thumbnail: payload.thumbnail,
+        data: payload.data,
     }
 }
 
 impl PersistenceStore for MockHandle {
-    fn write_save(&self, slot: u32, data: Vec<u8>, metadata: BTreeMap<String, String>) -> Result<(), PersistenceError> {
+    fn write_save(&self, slot: &str, payload: SavePayload) -> Result<(), PersistenceError> {
         mock_store()
             .lock()
             .unwrap()
             .slots
-            .insert(slot, document(data, metadata));
+            .insert(slot.to_owned(), document(payload));
         Ok(())
     }
 
-    fn read_save(&self, slot: u32) -> Result<Option<SaveDocument>, PersistenceError> {
-        Ok(mock_store().lock().unwrap().slots.get(&slot).cloned())
+    fn read_save(&self, slot: &str) -> Result<Option<SaveDocument>, PersistenceError> {
+        Ok(mock_store().lock().unwrap().slots.get(slot).cloned())
     }
 
-    fn save_exists(&self, slot: u32) -> Result<bool, PersistenceError> {
-        Ok(mock_store().lock().unwrap().slots.contains_key(&slot))
+    fn save_exists(&self, slot: &str) -> Result<bool, PersistenceError> {
+        Ok(mock_store().lock().unwrap().slots.contains_key(slot))
     }
 
-    fn delete_slot(&self, slot: u32) -> Result<(), PersistenceError> {
-        mock_store().lock().unwrap().slots.remove(&slot);
+    fn delete_slot(&self, slot: &str) -> Result<(), PersistenceError> {
+        mock_store().lock().unwrap().slots.remove(slot);
         Ok(())
     }
 
@@ -98,12 +99,12 @@ impl PersistenceStore for MockHandle {
             .unwrap()
             .slots
             .iter()
-            .map(|(&slot_index, doc)| SaveSlotInfo {
-                slot_index,
-                schema_version: doc.schema_version,
+            .map(|(name, doc)| SaveSlotInfo {
+                name: name.clone(),
+                data_version: doc.data_version,
                 timestamp: doc.timestamp_unix_seconds,
                 playtime_seconds: None,
-                thumbnail_path: None,
+                thumbnail: doc.thumbnail.clone(),
                 custom_metadata: doc.metadata.clone(),
             })
             .collect())
@@ -117,16 +118,11 @@ impl PersistenceStore for MockHandle {
         Ok(())
     }
 
-    fn write_save_async(
-        &self,
-        slot: u32,
-        data: Vec<u8>,
-        metadata: BTreeMap<String, String>,
-    ) -> Result<SaveTask<()>, PersistenceError> {
-        Ok(SaveTask::ready(self.write_save(slot, data, metadata)))
+    fn write_save_async(&self, slot: &str, payload: SavePayload) -> Result<SaveTask<()>, PersistenceError> {
+        Ok(SaveTask::ready(self.write_save(slot, payload)))
     }
 
-    fn read_save_async(&self, slot: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
+    fn read_save_async(&self, slot: &str) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
         Ok(SaveTask::ready(self.read_save(slot)))
     }
 
@@ -134,11 +130,11 @@ impl PersistenceStore for MockHandle {
         Ok(SaveTask::ready(self.list_slots()))
     }
 
-    fn exists_async(&self, slot: u32) -> Result<SaveTask<bool>, PersistenceError> {
+    fn exists_async(&self, slot: &str) -> Result<SaveTask<bool>, PersistenceError> {
         Ok(SaveTask::ready(self.save_exists(slot)))
     }
 
-    fn delete_slot_async(&self, slot: u32) -> Result<SaveTask<()>, PersistenceError> {
+    fn delete_slot_async(&self, slot: &str) -> Result<SaveTask<()>, PersistenceError> {
         Ok(SaveTask::ready(self.delete_slot(slot)))
     }
 
@@ -247,7 +243,7 @@ fn options_project_settings_and_save_browser_mirror_managed_editor_facade() {
         assert_eq!(save_types[0].name, CampaignSave::NAME);
 
         let mut meta = acacia_script_rs::script::SaveMetadata::default();
-        meta.insert("chapter", "1");
+        meta.custom.insert("chapter".to_owned(), "1".to_owned());
         let mut save0 = CampaignSave {
             level: "castle".to_owned(),
             score: 500,
@@ -256,24 +252,24 @@ fn options_project_settings_and_save_browser_mirror_managed_editor_facade() {
             level: "plains".to_owned(),
             score: 10,
         };
-        saves.write(0, &mut save0, Some(&meta)).unwrap();
-        saves.write(1, &mut save1, None).unwrap();
+        saves.write("slot_0", &mut save0, Some(&meta)).unwrap();
+        saves.write("slot_1", &mut save1, None).unwrap();
 
         let entries = finished(SaveBrowser::list_slots_async(&saves).unwrap()).unwrap();
         assert_eq!(entries.len(), 2);
-        assert_eq!(entries[0].slot.slot_index, 0);
+        assert_eq!(entries[0].slot.name, "slot_0");
         assert!(entries[0].has_metadata);
-        assert_eq!(entries[1].slot.slot_index, 1);
+        assert_eq!(entries[1].slot.name, "slot_1");
         assert!(!entries[1].has_metadata);
         assert_eq!(entries[0], SaveBrowserEntry::new(entries[0].slot.clone(), true));
 
-        let inspected = finished(SaveBrowser::inspect_async::<CampaignSave>(&saves, 0).unwrap()).unwrap();
+        let inspected = finished(SaveBrowser::inspect_async::<CampaignSave>(&saves, "slot_0").unwrap()).unwrap();
         assert!(inspected.exists);
         assert_eq!(inspected.data, Some(save0));
 
-        finished(SaveBrowser::delete_slot_async(&saves, 0).unwrap()).unwrap();
+        finished(SaveBrowser::delete_slot_async(&saves, "slot_0").unwrap()).unwrap();
         let remaining = finished(SaveBrowser::list_slots_async(&saves).unwrap()).unwrap();
         assert_eq!(remaining.len(), 1);
-        assert_eq!(remaining[0].slot.slot_index, 1);
+        assert_eq!(remaining[0].slot.name, "slot_1");
     });
 }

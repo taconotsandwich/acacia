@@ -97,7 +97,7 @@ impl Update for SaveProbe {
         self.last_seq = seq;
 
         let op = command["op"].as_str().expect("command.op must be a string");
-        let slot = u32::try_from(command["slot"].as_u64().unwrap_or(0)).unwrap();
+        let slot = command["slot"].as_str().unwrap_or("slot_0").to_owned();
         let mut slots = None;
         let outcome = match op {
             "save" => {
@@ -114,7 +114,7 @@ impl Update for SaveProbe {
                     custom,
                     ..Default::default()
                 };
-                match cx.save_system().write(slot, &mut self.live, Some(&metadata)) {
+                match cx.save_system().write(&slot, &mut self.live, Some(&metadata)) {
                     Ok(()) => {
                         let listed = cx.save_system().list_slots().expect("list saves after save");
                         slots = Some(
@@ -122,8 +122,8 @@ impl Update for SaveProbe {
                                 .into_iter()
                                 .map(|entry| {
                                     json!({
-                                        "slot_index": entry.slot_index,
-                                        "schema_version": entry.schema_version,
+                                        "name": entry.name,
+                                        "data_version": entry.data_version,
                                         "timestamp_unix_seconds": entry.timestamp,
                                         "metadata": entry.custom_metadata,
                                     })
@@ -135,7 +135,7 @@ impl Update for SaveProbe {
                     Err(err) => format!("error: {err}"),
                 }
             }
-            "load" => match cx.save_system().read::<SaveState>(slot) {
+            "load" => match cx.save_system().read::<SaveState>(&slot) {
                 Ok(result) if result.exists => {
                     self.live = result.data.expect("existing save payload");
                     "loaded".to_string()

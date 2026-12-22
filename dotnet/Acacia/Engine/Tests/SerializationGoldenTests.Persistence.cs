@@ -20,7 +20,7 @@ public partial class SerializationGoldenTests
 
         byte[] fixture = SerializationFixtures.AssertBytes(
             "persistence/save.aval",
-            SaveSystem.Encode(GoldenSave.Sample())
+            SaveSystem.Encode(GoldenSave.Sample(), out _)
         );
 
         Dictionary<string, object> table = BinaryValueReader.DecodeTable(fixture);
@@ -55,10 +55,13 @@ public partial class SerializationGoldenTests
     public void StorageSave_HoldsTheSaveTree()
     {
         SaveSystem.Register<GoldenSave>();
-        (long timestamp, Dictionary<string, string> metadata, byte[] payload) = SlotFile("storage/save.acsv");
+        SlotFileParts slot = SlotFile("storage/save.acsv");
+        byte[] payload = slot.Payload;
 
-        Assert.Equal(1_700_000_000L, timestamp);
-        Assert.Equal(new Dictionary<string, string> { ["chapter"] = "2", ["character"] = "Aría" }, metadata);
+        Assert.Equal((0, 1_700_000_000L), (slot.DataVersion, slot.Timestamp));
+        Assert.Equal(new Dictionary<string, string> { ["chapter"] = "2", ["character"] = "Aría" }, slot.Metadata);
+        Assert.Equal((2, 1), (slot.Thumbnail?.Width, slot.Thumbnail?.Height));
+        Assert.Equal(new byte[] { 255, 0, 0, 255, 0, 128, 255, 64 }, slot.Thumbnail?.Pixels.ToArray());
         Assert.Equal(
             Convert.ToHexString(SerializationFixtures.Read("persistence/save.aval")),
             Convert.ToHexString(payload)

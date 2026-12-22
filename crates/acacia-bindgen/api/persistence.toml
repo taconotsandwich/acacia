@@ -33,26 +33,33 @@ doc = "Drain options type ids changed by Rust since the last poll."
 name = "acacia_save_write"
 returns = "StatusCode"
 params = [
-    { name = "slot_index", type = "u32" },
+    { name = "slot_ptr", type = "*const u8" },
+    { name = "slot_len", type = "u32" },
     { name = "data", type = "*const u8" },
     { name = "data_len", type = "u32" },
+    { name = "data_version", type = "i32" },
     { name = "metadata_keys", type = "*const *const u8", web_length = "metadata_count" },
     { name = "metadata_values", type = "*const *const u8" },
     { name = "metadata_count", type = "u32" },
+    { name = "thumbnail_width", type = "u32" },
+    { name = "thumbnail_height", type = "u32" },
+    { name = "thumbnail_pixels", type = "*const u8" },
+    { name = "thumbnail_len", type = "u32" },
 ]
-doc = "Write a typed save payload to a save slot."
+doc = "Write a typed save payload with its data version, metadata and thumbnail to a named save slot."
 
 [[functions]]
 name = "acacia_save_read"
 returns = "StatusCode"
 params = [
-    { name = "slot_index", type = "u32" },
+    { name = "slot_ptr", type = "*const u8" },
+    { name = "slot_len", type = "u32" },
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "u32" },
     { name = "out_written", type = "*mut u32", web_single_value = true },
-    { name = "out_schema_version", type = "*mut u32", web_single_value = true },
+    { name = "out_data_version", type = "*mut i32", web_single_value = true },
 ]
-doc = "Read a typed save payload from a save slot."
+doc = "Read a typed save payload and its data version from a named save slot."
 
 [[functions]]
 name = "acacia_save_list_slots"
@@ -62,35 +69,43 @@ params = [
     { name = "buf_len", type = "u32" },
     { name = "out_written", type = "*mut u32", web_single_value = true },
 ]
-doc = "List occupied save slots as UTF-8 JSON."
+doc = "List occupied save slots in name order, encoded little-endian with their metadata and thumbnails."
 
 [[functions]]
 name = "acacia_save_delete_slot"
 returns = "StatusCode"
 params = [
-    { name = "slot_index", type = "u32" },
+    { name = "slot_ptr", type = "*const u8" },
+    { name = "slot_len", type = "u32" },
 ]
-doc = "Delete a save slot if present."
+doc = "Delete a named save slot if present."
 
 [[functions]]
 name = "acacia_save_exists"
 returns = "StatusCode"
 params = [
-    { name = "slot_index", type = "u32" },
+    { name = "slot_ptr", type = "*const u8" },
+    { name = "slot_len", type = "u32" },
     { name = "out_exists", type = "*mut u8", web_single_value = true },
 ]
-doc = "Check whether a save slot exists."
+doc = "Check whether a named save slot exists."
 
 [[functions]]
 name = "acacia_save_write_async"
 returns = "u64"
 params = [
-    { name = "slot_index", type = "u32" },
+    { name = "slot_ptr", type = "*const u8" },
+    { name = "slot_len", type = "u32" },
     { name = "data", type = "*const u8" },
     { name = "data_len", type = "u32" },
+    { name = "data_version", type = "i32" },
     { name = "metadata_keys", type = "*const *const u8", web_length = "metadata_count" },
     { name = "metadata_values", type = "*const *const u8" },
     { name = "metadata_count", type = "u32" },
+    { name = "thumbnail_width", type = "u32" },
+    { name = "thumbnail_height", type = "u32" },
+    { name = "thumbnail_pixels", type = "*const u8" },
+    { name = "thumbnail_len", type = "u32" },
 ]
 doc = "Start an asynchronous save slot write and return an operation handle."
 
@@ -98,7 +113,8 @@ doc = "Start an asynchronous save slot write and return an operation handle."
 name = "acacia_save_read_async"
 returns = "u64"
 params = [
-    { name = "slot_index", type = "u32" },
+    { name = "slot_ptr", type = "*const u8" },
+    { name = "slot_len", type = "u32" },
 ]
 doc = "Start an asynchronous save slot read and return an operation handle."
 
@@ -112,7 +128,8 @@ doc = "Start an asynchronous save slot listing and return an operation handle."
 name = "acacia_save_delete_slot_async"
 returns = "u64"
 params = [
-    { name = "slot_index", type = "u32" },
+    { name = "slot_ptr", type = "*const u8" },
+    { name = "slot_len", type = "u32" },
 ]
 doc = "Start an asynchronous save slot deletion and return an operation handle."
 
@@ -120,7 +137,8 @@ doc = "Start an asynchronous save slot deletion and return an operation handle."
 name = "acacia_save_exists_async"
 returns = "u64"
 params = [
-    { name = "slot_index", type = "u32" },
+    { name = "slot_ptr", type = "*const u8" },
+    { name = "slot_len", type = "u32" },
 ]
 doc = "Start an asynchronous save slot existence check and return an operation handle."
 
@@ -148,7 +166,7 @@ params = [
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "u32" },
     { name = "out_written", type = "*mut u32", web_single_value = true },
-    { name = "out_schema_version", type = "*mut u32", web_single_value = true },
+    { name = "out_data_version", type = "*mut i32", web_single_value = true },
     { name = "out_bool", type = "*mut u8", web_single_value = true },
 ]
 doc = "Take a completed save async operation result."

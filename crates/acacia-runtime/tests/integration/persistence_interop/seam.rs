@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use acacia_ecs::World;
 use acacia_runtime::{register_script_persistence_seam, script_persistence_seam};
-use acacia_script_host::{ctx::PersistenceError, ctx::ScriptSeams};
+use acacia_script_host::{ctx::PersistenceError, ctx::SavePayload, ctx::ScriptSeams};
 
 use super::{Store, fixture};
 
@@ -23,29 +23,41 @@ fn a_save_goes_through_the_world_store_and_back() {
     let seam_store = script_persistence_seam().store(&store.world).expect("a store");
     let pairs = metadata(&[("chapter", "2"), ("playtime_seconds", "12.5")]);
     seam_store
-        .write_save(1, b"tree".to_vec(), pairs.clone())
+        .write_save(
+            "slot_1",
+            SavePayload {
+                data: b"tree".to_vec(),
+                data_version: 5,
+                metadata: pairs.clone(),
+                thumbnail: None,
+            },
+        )
         .expect("writes");
 
-    assert_eq!(seam_store.save_exists(1), Ok(true));
-    let read = seam_store.read_save(1).expect("reads").expect("a save");
-    assert_eq!((read.data.as_slice(), &read.metadata), (&b"tree"[..], &pairs));
-    let document = store.save_system().read_raw(1).expect("reads").expect("a save");
+    assert_eq!(seam_store.save_exists("slot_1"), Ok(true));
+    let read = seam_store.read_save("slot_1").expect("reads").expect("a save");
+    assert_eq!(
+        (read.data.as_slice(), read.data_version, &read.metadata),
+        (&b"tree"[..], 5, &pairs)
+    );
+    let document = store.save_system().read_raw("slot_1").expect("reads").expect("a save");
     assert_eq!(document.timestamp_unix_seconds, read.timestamp_unix_seconds);
 
     let slots = seam_store.list_slots().expect("lists");
     assert_eq!(slots.len(), 1);
     assert_eq!(
         (
-            slots[0].slot_index,
+            slots[0].name.as_str(),
+            slots[0].data_version,
             slots[0].playtime_seconds,
-            slots[0].thumbnail_path.as_deref()
+            &slots[0].thumbnail
         ),
-        (1, Some(12.5), None)
+        ("slot_1", 5, Some(12.5), &None)
     );
 
-    seam_store.delete_slot(1).expect("deletes");
-    assert_eq!(seam_store.save_exists(1), Ok(false));
-    assert_eq!(seam_store.read_save(1), Ok(None));
+    seam_store.delete_slot("slot_1").expect("deletes");
+    assert_eq!(seam_store.save_exists("slot_1"), Ok(false));
+    assert_eq!(seam_store.read_save("slot_1"), Ok(None));
 }
 
 #[test]
@@ -69,22 +81,20 @@ fn the_csharp_written_slot_file_reads_with_its_metadata_and_tree() {
     store.place("saves/slot_0.bin", &fixture("storage/save.acsv"));
 
     let seam_store = script_persistence_seam().store(&store.world).expect("a store");
-    let read = seam_store.read_save(0).expect("reads").expect("a save");
+    let read = seam_store.read_save("slot_0").expect("reads").expect("a save");
     assert_eq!(read.timestamp_unix_seconds, 1_700_000_000);
     assert_eq!(read.metadata, metadata(&[("chapter", "2"), ("character", "Aría")]));
     assert_eq!(read.data, fixture("persistence/save.aval"));
 }
 
 #[test]
-fn a_slot_outside_the_store_range_is_an_invalid_slot() {
-    let store = Store::new(4);
+fn a_slot_past_the_store_limit_is_refused() {
+    let store = Store::new(1);
     let seam_store = script_persistence_seam().store(&store.world).expect("a store");
+    seam_store.write_save("first", SavePayload::default()).expect("writes");
     assert_eq!(
-        seam_store.write_save(4, b"tree".to_vec(), BTreeMap::new()),
-        Err(PersistenceError::InvalidSlot {
-            slot_index: 4,
-            max_save_slots: 4,
-        })
+        seam_store.write_save("second", SavePayload::default()),
+        Err(PersistenceError::SlotLimitReached { max_save_slots: 1 })
     );
 }
 
@@ -94,7 +104,7 @@ fn a_store_failure_carries_the_store_message() {
     store.place("saves/slot_0.bin", b"junk");
     let seam_store = script_persistence_seam().store(&store.world).expect("a store");
     assert_eq!(
-        seam_store.read_save(0),
+        seam_store.read_save("slot_0"),
         Err(PersistenceError::InvalidData(String::from(
             "persistence document has invalid magic"
         )))
@@ -141,5 +151,5 @@ fn registered_default_seams_reach_the_store() {
     let store = Store::new(1);
     let seams = ScriptSeams::default();
     let seam_store = seams.persistence().store(&store.world).expect("a store");
-    assert_eq!(seam_store.save_exists(0), Ok(false));
+    assert_eq!(seam_store.save_exists("slot_0"), Ok(false));
 }

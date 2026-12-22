@@ -7,7 +7,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use acacia_binary::binary_value::decode_table;
+use acacia_binary::binary_value::{decode_table, encode_table};
 use acacia_binary::{Table, Value};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -20,7 +20,7 @@ use super::{
 
 const SAVE_MAGIC: &[u8; 4] = b"ACSV";
 const REVIEWED_FORMAT: u32 = 0;
-const REVIEWED_SCHEMA: u32 = 0;
+const REVIEWED_DATA_VERSION: u32 = 0;
 const BUILD_TIMEOUT: Duration = Duration::from_secs(900);
 const STEP_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
@@ -71,8 +71,8 @@ impl LivePersistenceState {
 
 #[derive(Clone, Debug, Deserialize)]
 struct ReportedSlot {
-    slot_index: u32,
-    schema_version: u32,
+    name: String,
+    data_version: i32,
     timestamp_unix_seconds: i64,
     metadata: BTreeMap<String, String>,
 }
@@ -230,7 +230,7 @@ impl RunningGame {
         let payload = json!({
             "seq": seq,
             "op": op,
-            "slot": 0,
+            "slot": "slot_0",
             "metadata": metadata,
         });
         let tmp = self.control_dir.join("command.tmp");
@@ -295,7 +295,8 @@ fn saving_publishes_expected_semantic_state_without_mutating_live_state() {
     let slot_bytes = fs::read(game.slot_0_path()).expect("read published saves/slot_0.bin");
     let inspected = inspect_reviewed_save(&slot_bytes).expect("inspect published ACSV save");
     assert_eq!(inspected.format, REVIEWED_FORMAT);
-    assert_eq!(inspected.schema, REVIEWED_SCHEMA);
+    assert_eq!(inspected.data_version, REVIEWED_DATA_VERSION);
+    assert_eq!(inspected.thumbnail, None);
     assert!(
         inspected.timestamp_unix_seconds >= earliest_timestamp && inspected.timestamp_unix_seconds <= latest_timestamp,
         "timestamp {} outside expected window [{earliest_timestamp}, {latest_timestamp}]",
@@ -310,8 +311,8 @@ fn saving_publishes_expected_semantic_state_without_mutating_live_state() {
 
     let slots = after_save.slots.expect("slots reported on save");
     assert_eq!(slots.len(), 1);
-    assert_eq!(slots[0].slot_index, 0);
-    assert_eq!(slots[0].schema_version, REVIEWED_SCHEMA);
+    assert_eq!(slots[0].name, "slot_0");
+    assert_eq!(slots[0].data_version, 0);
     assert_eq!(slots[0].timestamp_unix_seconds, inspected.timestamp_unix_seconds);
     assert_eq!(slots[0].metadata, expected_metadata);
 
@@ -379,15 +380,14 @@ fn corrupt_save_data_leaves_live_state_and_slot_bytes_unchanged() {
 
 #[test]
 #[ignore = "Requires the staged acacia-import-worker fixture via ACACIA_IMPORT_FIXTURE_WORKER_PATH"]
-fn unsupported_save_schema_rolls_back_atomically() {
-    let mut unsupported = read_approved_save_fixture();
-    let newer_schema = REVIEWED_SCHEMA + 1;
-    unsupported[8..12].copy_from_slice(&newer_schema.to_le_bytes());
+fn a_save_from_a_newer_data_version_rolls_back_atomically() {
+    let newer_version = REVIEWED_DATA_VERSION + 1;
+    let unsupported = with_data_version(&read_approved_save_fixture(), newer_version);
     assert_eq!(
         inspect_reviewed_save(&unsupported),
-        Err(ReviewedSaveError::UnsupportedSchema {
-            expected: REVIEWED_SCHEMA,
-            actual: newer_schema,
+        Err(ReviewedSaveError::UnsupportedDataVersion {
+            expected: REVIEWED_DATA_VERSION,
+            actual: newer_version,
         })
     );
     let original_digest = sha256_hex(&unsupported);
@@ -397,12 +397,13 @@ fn unsupported_save_schema_rolls_back_atomically() {
     assert_eq!(initial.live_state, LivePersistenceState::sentinel());
 
     let after_load = game.send_command("load", None);
-    let outcome = after_load.outcome.as_deref().expect("unsupported schema error outcome");
+    let outcome = after_load.outcome.as_deref().expect("newer data version error outcome");
     assert!(
         outcome.starts_with("error: ")
-            && outcome.contains(&format!("unsupported version {newer_schema}"))
-            && outcome.contains(&format!("expected {REVIEWED_SCHEMA}")),
-        "expected unsupported schema diagnostic naming {newer_schema} vs {REVIEWED_SCHEMA}, got: {outcome}"
+            && outcome.contains(&format!(
+                "version {newer_version} is newer than {REVIEWED_DATA_VERSION}"
+            )),
+        "expected a diagnostic naming {newer_version} as newer than {REVIEWED_DATA_VERSION}, got: {outcome}"
     );
     assert_eq!(after_load.live_state, LivePersistenceState::sentinel());
 
@@ -410,14 +411,40 @@ fn unsupported_save_schema_rolls_back_atomically() {
     assert_eq!(after_snapshot.outcome.as_deref(), Some("snapshot"));
     assert_eq!(after_snapshot.live_state, LivePersistenceState::sentinel());
 
-    let slot_after = fs::read(game.slot_0_path()).expect("read slot_0.bin after unsupported schema load");
+    let slot_after = fs::read(game.slot_0_path()).expect("read slot_0.bin after newer data version load");
     assert_eq!(
         slot_after, unsupported,
-        "unsupported schema load mutated slot bytes on disk"
+        "newer data version load mutated slot bytes on disk"
     );
     assert_eq!(sha256_hex(&slot_after), original_digest);
 
     let _ = game.finish();
+}
+
+/// `save` written at `data_version`, as a newer build of the game writes it:
+/// the version in the header and in the tree's `$version` key.
+fn with_data_version(save: &[u8], data_version: u32) -> Vec<u8> {
+    let inspected = inspect_save(save).expect("a well-formed save");
+    let mut fields = inspected.fields;
+    fields.insert("$version".to_owned(), Value::Integer(i64::from(data_version)));
+    let payload = encode_table(&fields).expect("encode the payload");
+    let mut out = Vec::new();
+    out.extend_from_slice(SAVE_MAGIC);
+    out.extend_from_slice(&inspected.format.to_le_bytes());
+    out.extend_from_slice(&data_version.to_le_bytes());
+    out.extend_from_slice(&inspected.timestamp_unix_seconds.to_le_bytes());
+    out.extend_from_slice(&(inspected.metadata.len() as u32).to_le_bytes());
+    for (key, value) in &inspected.metadata {
+        out.extend_from_slice(&(key.len() as u32).to_le_bytes());
+        out.extend_from_slice(key.as_bytes());
+        out.extend_from_slice(&(value.len() as u32).to_le_bytes());
+        out.extend_from_slice(value.as_bytes());
+    }
+    assert_eq!(inspected.thumbnail, None, "the approved save has no thumbnail");
+    out.push(0);
+    out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    out.extend_from_slice(&payload);
+    out
 }
 
 fn read_approved_save_fixture() -> Vec<u8> {
@@ -439,9 +466,10 @@ fn current_unix_seconds() -> i64 {
 #[derive(Clone, Debug, PartialEq)]
 struct InspectedSave {
     format: u32,
-    schema: u32,
+    data_version: u32,
     timestamp_unix_seconds: i64,
     metadata: BTreeMap<String, String>,
+    thumbnail: Option<(u32, u32, Vec<u8>)>,
     fields: Table,
 }
 
@@ -458,6 +486,7 @@ enum InspectionError {
     },
     InvalidPayload(String),
     DuplicateMetadata(String),
+    InvalidThumbnailFlag(u8),
     TrailingBytes {
         context: &'static str,
         count: usize,
@@ -468,7 +497,7 @@ enum InspectionError {
 enum ReviewedSaveError {
     Malformed(InspectionError),
     UnsupportedFormat { expected: u32, actual: u32 },
-    UnsupportedSchema { expected: u32, actual: u32 },
+    UnsupportedDataVersion { expected: u32, actual: u32 },
 }
 
 fn inspect_save(bytes: &[u8]) -> Result<InspectedSave, InspectionError> {
@@ -478,7 +507,7 @@ fn inspect_save(bytes: &[u8]) -> Result<InspectedSave, InspectionError> {
         return Err(InspectionError::WrongMagic(magic));
     }
     let format = cursor.u32()?;
-    let schema = cursor.u32()?;
+    let data_version = cursor.u32()?;
     let timestamp_unix_seconds = cursor.i64()?;
     let metadata_count = cursor.u32()?;
     let mut metadata = BTreeMap::new();
@@ -489,15 +518,26 @@ fn inspect_save(bytes: &[u8]) -> Result<InspectedSave, InspectionError> {
             return Err(InspectionError::DuplicateMetadata(key));
         }
     }
+    let thumbnail = match cursor.array::<1>()?[0] {
+        0 => None,
+        1 => {
+            let width = cursor.u32()?;
+            let height = cursor.u32()?;
+            let pixels = cursor.bytes(width as usize * height as usize * 4)?.to_vec();
+            Some((width, height, pixels))
+        }
+        flag => return Err(InspectionError::InvalidThumbnailFlag(flag)),
+    };
     let payload_length = cursor.u32()? as usize;
     let fields = decode_table(cursor.bytes(payload_length)?)
         .map_err(|error| InspectionError::InvalidPayload(error.to_string()))?;
     cursor.finish("save container")?;
     Ok(InspectedSave {
         format,
-        schema,
+        data_version,
         timestamp_unix_seconds,
         metadata,
+        thumbnail,
         fields,
     })
 }
@@ -510,10 +550,10 @@ fn inspect_reviewed_save(bytes: &[u8]) -> Result<InspectedSave, ReviewedSaveErro
             actual: inspected.format,
         });
     }
-    if inspected.schema != REVIEWED_SCHEMA {
-        return Err(ReviewedSaveError::UnsupportedSchema {
-            expected: REVIEWED_SCHEMA,
-            actual: inspected.schema,
+    if inspected.data_version != REVIEWED_DATA_VERSION {
+        return Err(ReviewedSaveError::UnsupportedDataVersion {
+            expected: REVIEWED_DATA_VERSION,
+            actual: inspected.data_version,
         });
     }
     Ok(inspected)

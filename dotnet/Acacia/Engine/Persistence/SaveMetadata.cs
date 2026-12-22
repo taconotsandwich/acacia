@@ -2,15 +2,22 @@ using System.Globalization;
 
 namespace Acacia.Engine.Persistence;
 
-public sealed class SaveMetadata : Dictionary<string, string>
+/// <summary>What a save keeps beside its data, for a save menu to show without reading it.</summary>
+public sealed class SaveMetadata
 {
+    /// <summary>The game's own key and value pairs.</summary>
+    public Dictionary<string, string> Custom { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The play time, stored under <c>playtime_seconds</c>.</summary>
     public float? PlaytimeSeconds { get; set; }
-    public string? ThumbnailPath { get; set; }
+
+    /// <summary>The preview image stored in the slot.</summary>
+    public SaveThumbnail? Thumbnail { get; set; }
 
     internal IReadOnlyDictionary<string, string> ToNativeDictionary()
     {
         var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var pair in this)
+        foreach (var pair in Custom)
         {
             RuntimeReferenceGuards.RequireName(pair.Key, nameof(pair.Key));
             ArgumentNullException.ThrowIfNull(pair.Value);
@@ -20,11 +27,6 @@ public sealed class SaveMetadata : Dictionary<string, string>
         {
             RuntimeReferenceGuards.RequireNonNegative(PlaytimeSeconds.Value, nameof(PlaytimeSeconds));
             metadata["playtime_seconds"] = PlaytimeSeconds.Value.ToString(CultureInfo.InvariantCulture);
-        }
-        if (ThumbnailPath is not null)
-        {
-            RuntimeReferenceGuards.RequireName(ThumbnailPath, nameof(ThumbnailPath));
-            metadata["thumbnail_path"] = ThumbnailPath;
         }
         return metadata;
     }
