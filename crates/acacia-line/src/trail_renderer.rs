@@ -1,10 +1,11 @@
 use acacia_app::Time;
-use acacia_core::{Color, Entity};
+use acacia_core::{Color, Entity, OverflowPolicy, RingBuffer};
 use acacia_ecs::{
     Active, Commands, Component, Deactivated, IncludeInactive, WorldTransform3D,
     system::param::{Query, Res},
 };
 use glam::Vec3;
+use std::num::NonZeroUsize;
 
 use crate::engine::TrailRendererState;
 use crate::ribbon::RibbonShape;
@@ -20,97 +21,67 @@ pub struct TrailPoint {
     pub timestamp: f32,
 }
 
-/// Fixed-capacity ring buffer for trail points.
+/// The fewest points a trail buffer holds before it grows.
+const MIN_TRAIL_CAPACITY: NonZeroUsize = NonZeroUsize::new(4).unwrap();
+
+/// Ring buffer for trail points, oldest first, that doubles its capacity
+/// when a point finds it full.
 #[derive(Debug, Clone)]
 pub struct TrailRingBuffer {
-    buffer: Vec<TrailPoint>,
-    head: usize,
-    count: usize,
+    points: RingBuffer<TrailPoint>,
 }
 
 impl TrailRingBuffer {
-    /// Create a new ring buffer with the given capacity.
+    /// Create a new ring buffer with the given capacity, at least four points.
     pub fn new(capacity: usize) -> Self {
-        let capacity = capacity.max(4);
+        let capacity =
+            NonZeroUsize::new(capacity).map_or(MIN_TRAIL_CAPACITY, |capacity| capacity.max(MIN_TRAIL_CAPACITY));
         Self {
-            buffer: vec![
-                TrailPoint {
-                    position: Vec3::ZERO,
-                    timestamp: 0.0,
-                };
-                capacity
-            ],
-            head: 0,
-            count: 0,
+            points: RingBuffer::new(capacity, OverflowPolicy::Error),
         }
     }
 
     /// Number of active points in the buffer.
     pub fn len(&self) -> usize {
-        self.count
+        self.points.len()
     }
 
     /// Whether the buffer is empty.
     pub fn is_empty(&self) -> bool {
-        self.count == 0
+        self.points.is_empty()
     }
 
     /// Capacity of the buffer.
     pub fn capacity(&self) -> usize {
-        self.buffer.len()
-    }
-
-    /// The tail index (oldest point).
-    fn tail(&self) -> usize {
-        if self.count == 0 {
-            return 0;
-        }
-        // head points to next write slot; oldest = (head - count) mod capacity
-        (self.head + self.buffer.len() - self.count) % self.buffer.len()
+        self.points.capacity()
     }
 
     /// Record a new point if distance from the last point is >= min_vertex_distance.
     /// Returns true if a point was actually added.
     pub fn record(&mut self, position: Vec3, timestamp: f32, min_vertex_distance: f32) -> bool {
-        if self.count > 0 {
-            let last_idx = (self.head + self.buffer.len() - 1) % self.buffer.len();
-            let dist = self.buffer[last_idx].position.distance(position);
-            if dist < min_vertex_distance {
-                return false;
-            }
+        if let Some(last) = self.points.back()
+            && last.position.distance(position) < min_vertex_distance
+        {
+            return false;
         }
 
-        // Grow if full (double capacity)
-        if self.count == self.buffer.len() {
+        if self.points.is_full() {
             self.grow();
         }
-
-        self.buffer[self.head] = TrailPoint { position, timestamp };
-        self.head = (self.head + 1) % self.buffer.len();
-        self.count += 1;
+        // The buffer has room once it has grown, so the push lands.
+        let _ = self.points.push(TrailPoint { position, timestamp });
         true
     }
 
-    /// Double the capacity, linearizing the ring buffer.
+    /// Double the capacity, keeping the points oldest to newest.
     fn grow(&mut self) {
-        let old_cap = self.buffer.len();
-        let new_cap = old_cap * 2;
-        let mut new_buf = vec![
-            TrailPoint {
-                position: Vec3::ZERO,
-                timestamp: 0.0,
-            };
-            new_cap
-        ];
-
-        // Copy in order: oldest to newest
-        let tail = self.tail();
-        for (i, slot) in new_buf.iter_mut().enumerate().take(self.count) {
-            *slot = self.buffer[(tail + i) % old_cap];
+        let doubled = NonZeroUsize::new(self.points.capacity().saturating_mul(2)).unwrap_or(MIN_TRAIL_CAPACITY);
+        let mut grown = RingBuffer::new(doubled, OverflowPolicy::Error);
+        while let Some(point) = self.points.pop() {
+            // The grown buffer holds twice the points of this one.
+            let _ = grown.push(point);
         }
-
-        self.buffer = new_buf;
-        self.head = self.count;
+        self.points = grown;
     }
 
     /// Evict points older than `lifetime` seconds relative to `current_time`.
@@ -120,10 +91,7 @@ impl TrailRingBuffer {
         let deadline = current_time - lifetime;
         let mut partial = None;
 
-        while self.count > 0 {
-            let tail = self.tail();
-            let point = &self.buffer[tail];
-
+        while let Some(&point) = self.points.front() {
             if point.timestamp >= deadline {
                 // This point is still alive. Check for partial fade.
                 break;
@@ -131,9 +99,8 @@ impl TrailRingBuffer {
 
             // This point is fully expired. Check if there's a next point for
             // partial interpolation before removing.
-            if self.count > 1 {
-                let next_idx = (tail + 1) % self.buffer.len();
-                let next = &self.buffer[next_idx];
+            if self.points.len() > 1 {
+                let next = self.points[1];
                 if next.timestamp >= deadline {
                     // The oldest point expired but the next hasn't. Compute
                     // the fractional position.
@@ -148,7 +115,7 @@ impl TrailRingBuffer {
             }
 
             // Remove the oldest point
-            self.count -= 1;
+            self.points.pop();
         }
 
         partial
@@ -157,16 +124,14 @@ impl TrailRingBuffer {
     /// Iterate over active points from oldest to newest.
     pub fn active_points(&self) -> TrailPointIter<'_> {
         TrailPointIter {
-            buffer: &self.buffer,
-            tail: self.tail(),
-            remaining: self.count,
+            points: &self.points,
+            next: 0,
         }
     }
 
     /// Remove all points.
     pub fn clear(&mut self) {
-        self.count = 0;
-        self.head = 0;
+        self.points.clear();
     }
 }
 
@@ -191,26 +156,25 @@ impl TrailSamplingState {
 
 /// Iterator over active trail points (oldest to newest).
 pub struct TrailPointIter<'a> {
-    buffer: &'a [TrailPoint],
-    tail: usize,
-    remaining: usize,
+    points: &'a RingBuffer<TrailPoint>,
+    next: usize,
 }
 
 impl<'a> Iterator for TrailPointIter<'a> {
     type Item = &'a TrailPoint;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.remaining == 0 {
+        if self.next == self.points.len() {
             return None;
         }
-        let idx = self.tail;
-        self.tail = (self.tail + 1) % self.buffer.len();
-        self.remaining -= 1;
-        Some(&self.buffer[idx])
+        let point = &self.points[self.next];
+        self.next += 1;
+        Some(point)
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        (self.remaining, Some(self.remaining))
+        let remaining = self.points.len() - self.next;
+        (remaining, Some(remaining))
     }
 }
 

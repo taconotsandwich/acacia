@@ -99,7 +99,8 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 
 ## Dependencies
 
-- `acacia-input-core` for the shared vocabulary; `glam` for gesture
+- `acacia-input-core` for the shared vocabulary; `acacia-core` for the
+  `RingBuffer` that keeps each action's intents; `glam` for gesture
   vectors; `acacia-app`, `acacia-ecs`, `acacia-events` for plugins,
   resources and engine events; `acacia-binary` for settings values;
   `acacia-input-macros` and `toml` under `action-maps`; `gilrs` under `gilrs`.

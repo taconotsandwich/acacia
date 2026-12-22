@@ -2,15 +2,16 @@
 //! bounded record of what happened to them. Every animator answers in this
 //! form, so a reader decodes it without depending on the animator's crate.
 
-use alloc::collections::VecDeque;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::num::NonZeroUsize;
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackTable};
 use crate::asset_id::AssetId;
+use crate::{OverflowPolicy, RingBuffer};
 
 /// The name sprite animators answer inspection under, with rows and history in
 /// the form below. Named here because a reader needs no more of their crate.
@@ -121,30 +122,42 @@ pub struct PlaybackHistoryEntry {
     pub event: PlaybackHistoryEvent,
 }
 
+const HISTORY_LIMIT: NonZeroUsize = NonZeroUsize::new(PLAYBACK_HISTORY_CAPACITY).unwrap();
+
 /// The latest [`PLAYBACK_HISTORY_CAPACITY`] events.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct PlaybackHistory {
     next_sequence: u64,
-    entries: VecDeque<PlaybackHistoryEntry>,
+    entries: RingBuffer<PlaybackHistoryEntry>,
+}
+
+impl Default for PlaybackHistory {
+    fn default() -> Self {
+        Self {
+            next_sequence: 0,
+            entries: RingBuffer::new(HISTORY_LIMIT, OverflowPolicy::OverwriteOldest),
+        }
+    }
 }
 
 impl PlaybackHistory {
     pub fn push(&mut self, frame: u64, entity: Uuid, event: PlaybackHistoryEvent) {
-        if self.entries.len() == PLAYBACK_HISTORY_CAPACITY {
-            self.entries.pop_front();
-        }
-        self.entries.push_back(PlaybackHistoryEntry {
+        let entry = PlaybackHistoryEntry {
             sequence: self.next_sequence,
             frame,
             entity,
             event,
-        });
+        };
+        // A full history drops its oldest entry, so the push always lands.
+        let _ = self.entries.push(entry);
         self.next_sequence += 1;
     }
 
     /// Oldest first.
     pub fn entries(&self) -> Vec<PlaybackHistoryEntry> {
-        self.entries.iter().cloned().collect()
+        (0..self.entries.len())
+            .map(|index| self.entries[index].clone())
+            .collect()
     }
 
     /// Record how an animator's playbacks changed between two readings.

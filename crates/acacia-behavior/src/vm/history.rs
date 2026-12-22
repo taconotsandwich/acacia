@@ -1,5 +1,7 @@
-use std::collections::VecDeque;
+use std::num::NonZeroUsize;
 use std::sync::Arc;
+
+use acacia_core::{OverflowPolicy, RingBuffer};
 
 use crate::{BehaviorGraph, ExitCause, LayerStatus, LeafId, RegionId, StateId};
 
@@ -47,26 +49,36 @@ pub(super) struct HistoryRecord {
     pub(super) event: HistoryEvent,
 }
 
-#[derive(Clone, Debug, Default)]
+const HISTORY_LIMIT: NonZeroUsize = NonZeroUsize::new(BEHAVIOR_HISTORY_CAPACITY).unwrap();
+
+#[derive(Clone, Debug)]
 pub(super) struct History {
-    records: VecDeque<HistoryRecord>,
+    records: RingBuffer<HistoryRecord>,
     next_sequence: u64,
+}
+
+impl Default for History {
+    fn default() -> Self {
+        Self {
+            records: RingBuffer::new(HISTORY_LIMIT, OverflowPolicy::OverwriteOldest),
+            next_sequence: 0,
+        }
+    }
 }
 
 impl History {
     pub(super) fn records(&self) -> impl Iterator<Item = &HistoryRecord> {
-        self.records.iter()
+        (0..self.records.len()).map(|index| &self.records[index])
     }
 
     fn push(&mut self, graph: &Arc<BehaviorGraph>, event: HistoryEvent) {
-        if self.records.len() == BEHAVIOR_HISTORY_CAPACITY {
-            self.records.pop_front();
-        }
-        self.records.push_back(HistoryRecord {
+        let record = HistoryRecord {
             sequence: self.next_sequence,
             graph: Arc::clone(graph),
             event,
-        });
+        };
+        // A full history drops its oldest record, so the push always lands.
+        let _ = self.records.push(record);
         self.next_sequence += 1;
     }
 }

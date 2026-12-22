@@ -42,7 +42,8 @@ The shader is `shaders/line/line.wgsl`, which imports the expansion in
   a process-wide counter on every rebuild or clear, so a GPU copy keyed
   by entity and `LineSource` never mistakes a replaced component's points
   for its own.
-- `TrailRingBuffer`: a ring of trail points that doubles when full;
+- `TrailRingBuffer`: an `acacia-core` `RingBuffer` of trail points that
+  doubles its capacity when full;
   points are recorded past `min_vertex_distance` and evicted by age, the
   oldest one interpolated.
 - `AcaciaLineRenderFeature` (`LINE_RENDER_FEATURE_ID`): writes the colour target
