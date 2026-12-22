@@ -33,6 +33,38 @@ fn keyboard_is_up_null_returns_false() {
     assert_eq!(result, FfiBool::FALSE);
 }
 
+#[test]
+fn keyboard_exports_read_a_key_through_press_hold_and_release() {
+    let read = |name: &[u8]| {
+        // SAFETY: `name` is a live slice and its own length is passed with it.
+        unsafe {
+            (
+                acacia_input_keyboard_is_down(name.as_ptr(), name.len() as i32),
+                acacia_input_keyboard_is_held(name.as_ptr(), name.len() as i32),
+                acacia_input_keyboard_is_up(name.as_ptr(), name.len() as i32),
+            )
+        }
+    };
+    let (yes, no) = (FfiBool::TRUE, FfiBool::FALSE);
+    let mut world = setup_world_with_input();
+    enter_world(&mut world, |scope| {
+        let mut drive = |keys: &[&str]| {
+            scope.with_mut(|world| {
+                InputState::of_mut(world.resource_mut::<Input>()).drive_keyboard_held(keys);
+            });
+        };
+        drive(&["Space"]);
+        assert_eq!(read(b"Space"), (yes, yes, no));
+        assert_eq!(read(b"Enter"), (no, no, no));
+        assert_eq!(read(b"NotAKey"), (no, no, no));
+        drive(&["Space"]);
+        assert_eq!(read(b"Space"), (no, yes, no));
+        drive(&[]);
+        assert_eq!(read(b"Space"), (no, no, yes));
+    })
+    .expect("no world is bound");
+}
+
 // --- mouse ---
 
 #[test]

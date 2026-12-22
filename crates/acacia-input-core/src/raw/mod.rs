@@ -12,7 +12,7 @@ use crate::types::InputValue;
 
 pub use gamepad::GamepadState;
 pub use keyboard::{KeyboardState, TextComposition, TextInputEvent};
-pub use keys::{KEY_NAMES, Key};
+pub use keys::{KEY_NAMES, KEY_PATHS, Key};
 pub use mouse::MouseState;
 pub use touch::TouchState;
 

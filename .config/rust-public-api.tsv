@@ -4464,6 +4464,11 @@ acacia-input	Acacia.Engine	method	InputUser	is_primary	self	script
 acacia-input	Acacia.Engine	method	Key	code	self	script
 acacia-input	Acacia.Engine	method	Key	from_code	assoc|fallible	script
 acacia-input	Acacia.Engine	method	Key	from_index	assoc|fallible	script
+acacia-input	Acacia.Engine	method	Keyboard	current	assoc	script
+acacia-input	Acacia.Engine	method	KeyboardDevice	canceled_this_frame	self	script
+acacia-input	Acacia.Engine	method	KeyboardDevice	is_available	self	script
+acacia-input	Acacia.Engine	method	KeyboardDevice	is_pressed	self	script
+acacia-input	Acacia.Engine	method	KeyboardDevice	started_this_frame	self	script
 acacia-input	Acacia.Engine	method	MapId	from_key	assoc	script
 acacia-input	Acacia.Engine	struct	ActionId			script
 acacia-input	Acacia.Engine	struct	ControlId			script
@@ -4481,6 +4486,8 @@ acacia-input	Acacia.Engine	struct	InputRebindOptions		pub_fields=cancel_with,tim
 acacia-input	Acacia.Engine	struct	InputSettings			script
 acacia-input	Acacia.Engine	struct	InputUnpairedDeviceUse		pub_fields=device,control	script
 acacia-input	Acacia.Engine	struct	InputUser			script
+acacia-input	Acacia.Engine	struct	Keyboard			script
+acacia-input	Acacia.Engine	struct	KeyboardDevice			script
 acacia-input	Acacia.Engine	struct	MapId			script
 acacia-input	Acacia.Engine	struct	PanGesture		pub_fields=phase,pointer,position,delta	script
 acacia-input	Acacia.Engine	struct	PinchGesture		pub_fields=phase,first_pointer,second_pointer,center,scale,rotation_radians	script

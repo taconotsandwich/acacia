@@ -31,6 +31,8 @@ pub use crate::InputSettings;
 pub use crate::InputUnpairedDeviceUse;
 #[cfg(feature = "action-maps")]
 pub use crate::InputUserError;
+pub use crate::Keyboard;
+pub use crate::KeyboardDevice;
 pub use crate::PanGesture;
 pub use crate::PinchGesture;
 #[cfg(feature = "action-maps")]

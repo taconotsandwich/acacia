@@ -46,6 +46,9 @@ macro_rules! define_keys {
         /// declares the same names in the same order, so a key's value is its
         /// position here.
         pub const KEY_NAMES: [&str; Key::ALL.len()] = [$(stringify!($variant),)+];
+
+        /// The control path of every key, in the order of [`KEY_NAMES`].
+        pub const KEY_PATHS: [&str; Key::ALL.len()] = [$(concat!("Keyboard/", stringify!($variant)),)+];
     };
 }
 

@@ -6,6 +6,7 @@ extern crate self as acacia_input;
 
 pub mod gesture;
 pub mod injection;
+mod keyboard;
 pub mod multi_tap;
 pub mod raw_control;
 // The action-map layer. Everything here reads or produces *actions*; none of
@@ -67,6 +68,7 @@ pub use gesture::{GesturePhase, PanGesture, PinchGesture};
 pub use intent_log::{InputIntent, IntentLog};
 #[cfg(feature = "action-maps")]
 pub use interaction::{Interaction, InteractionDescriptor, InteractionParseError, PressMode};
+pub use keyboard::{Keyboard, KeyboardDevice};
 #[cfg(feature = "action-maps")]
 pub use mapping::ActionMapSet;
 #[cfg(feature = "action-maps")]
