@@ -112,7 +112,7 @@ public sealed partial class EditorApiSurfaceTests
         {
             WorldNodes.Rename(default, "Player");
             new WorldDocument(worldDocumentId).SaveAs("assets/worlds/alt.acacia");
-            new Viewport(viewportId).Mode = ViewportMode.Play;
+            new Viewport(viewportId).ActiveTool = ViewportTool.Move;
             EditorAssets.Import("assets/hero.png", importOptions);
         }
 
@@ -124,9 +124,11 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(worldDocumentId, saveAs.Arguments["id"]);
         Assert.Equal("assets/worlds/alt.acacia", saveAs.Arguments["path"]);
 
-        var setViewportMode = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Viewports.Viewport.Mode");
-        Assert.Equal(viewportId, setViewportMode.Arguments["id"]);
-        Assert.Equal(ViewportMode.Play, setViewportMode.Arguments["value"]);
+        var setActiveTool = Assert.Single(bridge.Calls, call =>
+            call.Api == "Acacia.Editor.Viewports.Viewport.ActiveTool"
+        );
+        Assert.Equal(viewportId, setActiveTool.Arguments["id"]);
+        Assert.Equal(ViewportTool.Move, setActiveTool.Arguments["value"]);
 
         var import = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Import");
         Assert.Equal("assets/hero.png", import.Arguments["path"]);

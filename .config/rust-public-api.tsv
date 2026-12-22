@@ -2967,12 +2967,8 @@ acacia-editor-rs	Acacia.Editor	method	AssetPreviewProvider	poll	trait|fallible	s
 acacia-editor-rs	Acacia.Editor	method	AssetPreviewProvider	release	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	BuildConfiguration	profile	self	script
 acacia-editor-rs	Acacia.Editor	method	BuildPipeline	build	assoc|fallible	script
-acacia-editor-rs	Acacia.Editor	method	BuildPipeline	build_and_run	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	BuildPipeline	build_profile	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	BuildPipeline	clean	assoc|fallible	script
-acacia-editor-rs	Acacia.Editor	method	BuildPipeline	get_active_profile	assoc|fallible	script
-acacia-editor-rs	Acacia.Editor	method	BuildPipeline	get_profiles	assoc|fallible	script
-acacia-editor-rs	Acacia.Editor	method	BuildPipeline	set_active_profile	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	BuildProcessor	on_postprocess_build	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	BuildProcessor	on_preprocess_build	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	BuildProfile	platform	assoc	script

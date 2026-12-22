@@ -36,7 +36,9 @@ public sealed class TestEditorTransportTests
             {
                 EditorApplication.SaveAll();
                 task = SaveOnNextFrame();
-                Assert.Throws<EditorBridgeUnavailableException>(() => Editor.Windows.Docking.ResetLayout());
+                Assert.Throws<EditorBridgeUnavailableException>(() =>
+                    Editor.Windows.EditorWindowRegistry.Close("probe-window")
+                );
             }
             Assert.False(task.IsCompleted);
             Assert.Throws<EditorBridgeUnavailableException>(() => EditorApplication.SaveAll());

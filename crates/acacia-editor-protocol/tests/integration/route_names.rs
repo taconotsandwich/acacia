@@ -75,11 +75,6 @@ const UNCONFORMING: &[&str] = &[
     "Acacia.Editor.Session.Jobs.Run",
     "Acacia.Editor.Session.Jobs.RunNext",
     "Acacia.Editor.Viewport.RenderFrame",
-    "Acacia.Editor.Viewports.Viewports.Close",
-    "Acacia.Editor.Viewports.Viewports.Get",
-    "Acacia.Editor.Viewports.Viewports.GetOpenViewports",
-    "Acacia.Editor.Viewports.Viewports.Open",
-    "Acacia.Editor.Viewports.Viewports.SetViewportRect",
 ];
 
 #[test]

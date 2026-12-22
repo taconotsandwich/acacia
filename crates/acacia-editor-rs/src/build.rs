@@ -68,15 +68,6 @@ fn invoke<T: DeserializeOwned>(route: &str, arguments: Value) -> Result<T, Build
 }
 
 impl BuildPipeline {
-    pub fn get_profiles() -> Result<Vec<BuildProfile>, BuildPipelineError> {
-        invoke(api::BUILD_BUILD_PIPELINE_GET_PROFILES, json!({}))
-    }
-    pub fn get_active_profile() -> Result<BuildProfile, BuildPipelineError> {
-        invoke(api::BUILD_BUILD_PIPELINE_GET_ACTIVE_PROFILE, json!({}))
-    }
-    pub fn set_active_profile(id: &BuildProfileId) -> Result<(), BuildPipelineError> {
-        invoke(api::BUILD_BUILD_PIPELINE_SET_ACTIVE_PROFILE, json!({"id": id}))
-    }
     pub fn build(id: &BuildProfileId, options: Option<&BuildOptions>) -> Result<BuildReport, BuildPipelineError> {
         invoke(api::BUILD_BUILD_PIPELINE_BUILD, json!({"id": id, "options": options}))
     }
@@ -88,9 +79,6 @@ impl BuildPipeline {
             api::BUILD_BUILD_PIPELINE_BUILD,
             json!({"profile": profile, "options": options}),
         )
-    }
-    pub fn build_and_run(id: &BuildProfileId) -> Result<BuildReport, BuildPipelineError> {
-        invoke(api::BUILD_BUILD_PIPELINE_BUILD_AND_RUN, json!({"id": id}))
     }
     pub fn clean(id: &BuildProfileId) -> Result<(), BuildPipelineError> {
         invoke(api::BUILD_BUILD_PIPELINE_CLEAN, json!({"id": id}))

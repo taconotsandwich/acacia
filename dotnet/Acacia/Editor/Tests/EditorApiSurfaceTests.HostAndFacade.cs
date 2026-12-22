@@ -563,6 +563,6 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void EditorSurface_IncludesBuildLayer()
     {
-        Assert.Throws<EditorBridgeUnavailableException>(() => BuildPipeline.GetProfiles());
+        Assert.Throws<EditorBridgeUnavailableException>(() => BuildPipeline.Clean(new BuildProfileId("desktop-dev")));
     }
 }
