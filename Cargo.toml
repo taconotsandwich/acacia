@@ -481,7 +481,8 @@ debug = 1
 opt-level = 0
 incremental = false
 
-# Pipeline-cache startup fingerprints the complete executable, including debug data.
+# A dev player hashes its pipeline cache, up to 32 MB, when it starts, and an
+# import hashes every source file.
 [profile.dev.package.sha2]
 opt-level = 3
 

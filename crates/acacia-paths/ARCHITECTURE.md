@@ -38,9 +38,9 @@ Package: none. Zone: runtime.
   launcher, editor, per-project and package-cache files inside them.
 - `InstallLayout`: `Bundle` (macOS app or prefix tree) or `Flat` (Cargo
   output); `tool` gives the path of any `Tool`.
-- `DiskPipelineCache`: one pipeline cache file per executable digest,
-  backend and device, loaded and saved by `acacia-rhi-ash` and
-  `acacia-rhi-wgpu`.
+- `DiskPipelineCache`: one pipeline cache file per executable build (its
+  length and modification time), backend and device, loaded and saved by
+  `acacia-rhi-ash` and `acacia-rhi-wgpu`.
 
 ## Invariants and decisions
 
