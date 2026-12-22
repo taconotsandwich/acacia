@@ -22,7 +22,9 @@
     <Compile Include="CollectionsFfiAvailability.cs" />
     <Compile Include="CollisionFilterTests.cs" />
     <Compile Include="ColorTests.cs" />
+    <Compile Include="CurveDerivativeTests.cs" />
     <Compile Include="CurveExtrapolationTests.cs" />
+    <Compile Include="CurveParityTests.cs" />
     <Compile Include="CurveWeightTests.cs" />
     <Compile Include="Abilities/AbilityAction.cs" />
     <Compile Include="Abilities/AbilityData.cs" />

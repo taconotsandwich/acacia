@@ -102,8 +102,7 @@ public class TweenApiTests : IDisposable
         for (int i = 0; i < expected.Length; i++)
         {
             Assert.Equal(expected[i], Ease.BuiltInAll[i]);
-            Assert.True(expected[i].TryGetBuiltInIndex(out byte index));
-            Assert.Equal(i, index);
+            Assert.Equal((byte)i, expected[i].BuiltInIndex);
             Assert.Equal(expected[i], Ease.FromBuiltInIndex((byte)i));
         }
     }

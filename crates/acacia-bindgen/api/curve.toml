@@ -119,6 +119,21 @@ params = [
 doc = "Evaluate a typed Curve at time using the engine's canonical curve evaluator, continuing it outside its keys by its extrapolation."
 
 [[functions]]
+name = "acacia_curve_sample_derivative"
+returns = "StatusCode"
+params = [
+    { name = "keys", type = "*const FfiCurveKey" },
+    { name = "count", type = "u32" },
+    { name = "interpolation", type = "u8" },
+    { name = "pre_extrapolation", type = "u8" },
+    { name = "post_extrapolation", type = "u8" },
+    { name = "shape", type = "u8" },
+    { name = "time", type = "f32" },
+    { name = "output", type = "*mut FfiCurveValue" },
+]
+doc = "How fast a typed Curve changes per unit of time at time: a rotation's angular velocity in xyz, a color's linear-light change."
+
+[[functions]]
 name = "acacia_curve_wrap_time"
 returns = "StatusCode"
 params = [

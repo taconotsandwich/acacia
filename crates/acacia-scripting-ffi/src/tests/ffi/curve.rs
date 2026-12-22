@@ -242,3 +242,96 @@ fn weighted_keys_sample_as_the_curve_crate_does_and_bad_weights_are_refused() {
     let too_long = [weighted(0.0, 0.0, 0.0, 3.0, 0.0, 1.5), keys[1]];
     assert_eq!(validate(&too_long), StatusCode::InvalidArgument);
 }
+
+fn sample_derivative(
+    keys: &[FfiCurveKey],
+    interpolation: CurveInterpolation,
+    [pre, post]: [CurveExtrapolation; 2],
+    shape: u8,
+    time: f32,
+) -> (StatusCode, FfiCurveValue) {
+    out_value(|output| {
+        // SAFETY: `keys` holds `keys.len()` readable keys and `output` is a live slot.
+        unsafe {
+            acacia_curve_sample_derivative(
+                keys.as_ptr(),
+                keys.len() as u32,
+                interpolation as u8,
+                pre as u8,
+                post as u8,
+                shape,
+                time,
+                output,
+            )
+        }
+    })
+}
+
+#[test]
+fn derivatives_match_the_curve_crate_for_every_extrapolation() {
+    let keys = [
+        float_key(0.0, 0.0, 1.0, 4.0),
+        float_key(1.0, 2.0, -1.0, 0.5),
+        float_key(3.0, 1.0, 3.0, -2.0),
+    ];
+    let typed: Vec<CurveKey<f32>> = keys
+        .iter()
+        .map(|key| CurveKey::hermite(key.time, key.value.x, key.in_tangent.x, key.out_tangent.x))
+        .collect();
+    for interpolation in [CurveInterpolation::Linear, CurveInterpolation::CubicHermite] {
+        for pre in EXTRAPOLATIONS {
+            for post in EXTRAPOLATIONS {
+                let mut curve = Curve::try_new(&typed, interpolation).unwrap();
+                curve.pre_extrapolation = pre;
+                curve.post_extrapolation = post;
+                for time in [-4.5, -0.75, 0.5, 2.0, 3.25, 7.0] {
+                    assert_eq!(
+                        sample_derivative(&keys, interpolation, [pre, post], FLOAT_SHAPE, time),
+                        (StatusCode::Ok, float_value(curve.sample_derivative(time))),
+                        "{interpolation:?} {pre:?}/{post:?} at {time}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_rotation_derivative_crosses_as_its_angular_velocity() {
+    let quat = |q: Quat| FfiCurveValue {
+        x: q.x,
+        y: q.y,
+        z: q.z,
+        w: q.w,
+    };
+    let key = |time, q| FfiCurveKey {
+        time,
+        value: quat(q),
+        flags: 0,
+        ..float_key(time, 0.0, 0.0, 0.0)
+    };
+    let quarter = Quat::from_rotation_z(core::f32::consts::FRAC_PI_2);
+    let keys = [key(0.0, Quat::IDENTITY), key(1.0, quarter)];
+    let curve = Curve::new(
+        vec![CurveKey::new(0.0, Quat::IDENTITY), CurveKey::new(1.0, quarter)],
+        CurveInterpolation::Linear,
+    );
+    let velocity = curve.sample_derivative(0.5);
+    let clamp = [CurveExtrapolation::Clamp; 2];
+    assert_eq!(
+        sample_derivative(&keys, CurveInterpolation::Linear, clamp, 6, 0.5),
+        (
+            StatusCode::Ok,
+            FfiCurveValue {
+                x: velocity.x,
+                y: velocity.y,
+                z: velocity.z,
+                w: 0.0,
+            }
+        )
+    );
+    assert_eq!(
+        sample_derivative(&keys, CurveInterpolation::Linear, clamp, 6, f32::NAN).0,
+        StatusCode::InvalidArgument
+    );
+}

@@ -198,21 +198,18 @@ public readonly struct Ease : IEquatable<Ease>
         return BuiltIn(index);
     }
 
-    public bool TryGetBuiltInIndex(out byte index)
-    {
-        if (Wire.Tag <= TagSpring && Wire.A == 0 && Wire.B == 0 && Wire.C == 0 && Wire.D == 0)
-        {
-            index = (byte)Wire.Tag;
-            return true;
-        }
-        index = 0;
-        return false;
-    }
+    /// <summary>This ease's index in <see cref="BuiltInAll"/>, or <c>null</c> for a parameterized ease.</summary>
+    public byte? BuiltInIndex =>
+        Wire.Tag <= TagSpring && Wire.A == 0 && Wire.B == 0 && Wire.C == 0 && Wire.D == 0 ? (byte)Wire.Tag : null;
 
-    internal bool IsValid => NativeMethods.acacia_curve_ease_validate(Wire) == StatusCode.Ok;
+    /// <summary>Whether this ease's parameters are valid.</summary>
+    public bool IsValid => NativeMethods.acacia_curve_ease_validate(Wire) == StatusCode.Ok;
+
+    /// <summary>Return this ease, or throw when its parameters are invalid.</summary>
+    public Ease Validate() => IsValid ? this : throw new ArgumentException("Invalid Ease parameters.");
 
     /// <summary>Evaluate this easing curve through the engine's canonical native evaluator.</summary>
-    public unsafe float Evaluate(float normalizedTime)
+    public float Evaluate(float normalizedTime)
     {
         if (!float.IsFinite(normalizedTime))
             throw new ArgumentOutOfRangeException(
@@ -220,8 +217,7 @@ public readonly struct Ease : IEquatable<Ease>
                 normalizedTime,
                 "Normalized time must be finite."
             );
-        float result = 0f;
-        StatusCode status = NativeMethods.acacia_curve_ease_evaluate(Wire, normalizedTime, (IntPtr)(&result));
+        StatusCode status = EvaluateNative(normalizedTime, out float result);
         if (status == StatusCode.InvalidArgument)
             throw new ArgumentOutOfRangeException(
                 nameof(normalizedTime),
@@ -230,6 +226,24 @@ public readonly struct Ease : IEquatable<Ease>
         if (status != StatusCode.Ok)
             throw new InvalidOperationException($"Native ease evaluation failed with status {status}.");
         return result;
+    }
+
+    /// <summary>Evaluate at <paramref name="normalizedTime"/>, or return false for invalid parameters
+    /// or a non-finite time.</summary>
+    public bool TryEvaluate(float normalizedTime, out float value)
+    {
+        bool evaluated = EvaluateNative(normalizedTime, out value) == StatusCode.Ok;
+        if (!evaluated)
+            value = 0f;
+        return evaluated;
+    }
+
+    private unsafe StatusCode EvaluateNative(float normalizedTime, out float value)
+    {
+        float result = 0f;
+        StatusCode status = NativeMethods.acacia_curve_ease_evaluate(Wire, normalizedTime, (IntPtr)(&result));
+        value = result;
+        return status;
     }
 
     public static bool TryFromName(string? name, out Ease ease)
@@ -381,7 +395,8 @@ public readonly struct Ease : IEquatable<Ease>
             _ => $"Ease({Wire.Tag})",
         };
 
-    private string? BuiltInName =>
+    /// <summary>The name of a built-in ease (<c>InOutQuad</c>), or <c>null</c> for a parameterized one.</summary>
+    public string? BuiltInName =>
         Wire.Tag switch
         {
             TagLinear => nameof(Linear),

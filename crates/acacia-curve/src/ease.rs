@@ -339,7 +339,8 @@ impl Ease {
         }
     }
 
-    pub(crate) const fn built_in_index(self) -> Option<u8> {
+    /// This ease's index in `BUILT_IN_ALL`, or `None` for a parameterized ease.
+    pub const fn built_in_index(self) -> Option<u8> {
         match self {
             Self::Linear => Some(0),
             Self::InSine => Some(1),

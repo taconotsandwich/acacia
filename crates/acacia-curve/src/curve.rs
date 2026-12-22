@@ -16,7 +16,7 @@ use crate::{CurveError, Ease};
 
 pub(crate) mod sampling;
 mod value;
-use sampling::{CurveKeySource, sample_keys};
+use sampling::{CurveKeySource, sample_keys, sample_keys_derivative};
 pub use value::CurveValue;
 pub(crate) use value::{hermite_slope, hermite_turning_fractions};
 
@@ -46,10 +46,6 @@ impl CurveInterpolation {
             3 => Some(Self::CubicHermite),
             _ => None,
         }
-    }
-
-    pub const fn is_linear(&self) -> bool {
-        matches!(self, Self::Linear)
     }
 }
 
@@ -140,6 +136,16 @@ impl<T> CurveKey<T> {
             out_weight: None,
             ease: None,
         }
+    }
+
+    /// Whether the key sets the tangent arriving at it.
+    pub const fn has_in_tangent(&self) -> bool {
+        self.in_tangent.is_some()
+    }
+
+    /// Whether the key sets the tangent leaving it.
+    pub const fn has_out_tangent(&self) -> bool {
+        self.out_tangent.is_some()
     }
 
     /// A Hermite key whose handles reach `in_weight` and `out_weight` of their segments.
@@ -656,6 +662,21 @@ impl<T: CurveValue> Curve<T> {
             time,
         );
         value
+    }
+
+    /// How fast the curve changes per unit of time at `time`, continuing it outside its keys
+    /// by its extrapolation: the rate of a number, vector or length, the angular velocity in
+    /// radians of a rotation, and the change of a color's linear-light channels. A `Step`
+    /// curve and a held end do not change.
+    pub fn sample_derivative(&self, time: f32) -> T::Rate {
+        let Ok(rate) = sample_keys_derivative(
+            &self.storage,
+            self.interpolation,
+            self.pre_extrapolation,
+            self.post_extrapolation,
+            time,
+        );
+        rate
     }
 
     /// Strictly evaluate a finite timestamp, continuing the curve outside its keys by its

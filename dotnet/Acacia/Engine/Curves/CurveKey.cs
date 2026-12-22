@@ -54,6 +54,9 @@ public readonly struct CurveKey<T> : IEquatable<CurveKey<T>>
         Ease = null;
     }
 
+    /// <summary>A key whose segment to the next key is reshaped by <paramref name="ease"/>.</summary>
+    public static CurveKey<T> WithEase(float time, T value, Ease ease) => new(time, value, ease);
+
     public static CurveKey<T> Hermite(float time, T value, T inTangent, T outTangent) =>
         new(time, value, inTangent, outTangent);
 

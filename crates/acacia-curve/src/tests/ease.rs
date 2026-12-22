@@ -146,3 +146,13 @@ fn a_bezier_whose_rise_degenerates_to_a_quadratic_reports_its_single_turn() {
     assert_eq!(points.len(), 1, "{points:?}");
     assert!(points[0] > 0.0 && points[0] < 1e-6, "{points:?}");
 }
+
+#[test]
+fn built_in_indices_round_trip_and_parameterized_eases_have_none() {
+    for (index, ease) in Ease::BUILT_IN_ALL.into_iter().enumerate() {
+        assert_eq!(ease.built_in_index(), Some(index as u8));
+        assert_eq!(Ease::from_built_in_index(index as u8), Some(ease));
+    }
+    assert_eq!(Ease::CSS_EASE.built_in_index(), None);
+    assert_eq!(Ease::back(EaseDirection::In, 1.0).unwrap().built_in_index(), None);
+}
