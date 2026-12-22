@@ -74,7 +74,6 @@ dependencies = [
  "acacia-video",
  "acacia-water",
  "acacia-window",
- "acacia-winit",
  "acacia-zone",
  "glam 0.34.2",
  "serde",

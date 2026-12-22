@@ -163,7 +163,7 @@ runtime_feature_entries = ["internal-window", "dep:acacia-window-ffi", "acacia-i
 import_feature_entries = []
 editor_manifest_feature_entries = []
 facade_features = ["acacia-window"]
-facade_feature_entries = ["dep:acacia-window", "dep:acacia-winit"]
+facade_feature_entries = ["dep:acacia-window"]
 
 [[packages]]
 id = "acacia-rendering2d"

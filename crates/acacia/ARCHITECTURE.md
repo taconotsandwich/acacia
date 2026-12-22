@@ -76,10 +76,10 @@ Package: none. Zone: runtime.
    decoder a build packs with, and a codec named here would add it to every facade game.
 3. `acacia-input` comes with default features off, so the gamepad provider is chosen where the game compiles;
    native-plugin scripts use the provider-agnostic input API.
-4. `acacia-window` also links `acacia-winit`, which no module re-exports; `package.metadata.cargo-machete` ignores it
-   for that. No other crate is linked without a module. `acacia-asset` is a core tier dependency for `editor::assets`
+4. Every linked crate has a module here. `acacia-asset` is a core tier dependency for `editor::assets`
    alone, which only `editor-assets` turns on: `acacia-loader` links it into every game anyway, and an optional
-   dependency would put an optional facade package in the core closure.
+   dependency would put an optional facade package in the core closure. A crate the runtime switches features of,
+   such as the window backend, is not named here: its defaults would turn on what a project turned off.
 5. `tween_targets` compiles through the facade because tests of `acacia-tween` alone cannot see a missing feature
    forwarding edge.
 6. A module re-exports `script` modules or their items and nothing else, `ui`, `glam` and `uuid` aside: what
