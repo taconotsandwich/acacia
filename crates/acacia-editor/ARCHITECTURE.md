@@ -21,7 +21,8 @@ Package: `acacia-editor`. Zone: tooling.
   installed beside the running tool; the session keeps it for every import
   service it creates, including the package refresh's and a replacement's.
 - Serves routes: `EditorHost` validates each `EditorHostRequest` against
-  its `RouteSpec`, dispatches it to the session and publishes the result.
+  its `RouteSpec`, dispatches it to the session and publishes the result
+  (direct `Build.BuildPlayer` runs; pipeline requests fail on bare sessions).
 - Publishes the session as an `EditorPanelSnapshot` through a
   `SnapshotHandle` that other threads read.
 - Records undoable commands with an `EditorTransactionId` and journals

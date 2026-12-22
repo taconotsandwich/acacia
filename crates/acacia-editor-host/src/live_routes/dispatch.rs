@@ -9,7 +9,7 @@ use acacia_editor::{
 };
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
-    routes::{AssetsRoute, AuthoringRoute, BuildRoute, HostRoute, LauncherRoute, viewport_active_tool_value},
+    routes::{AssetsRoute, AuthoringRoute, HostRoute, LauncherRoute, viewport_active_tool_value},
 };
 
 pub struct LiveOutcome {
@@ -120,7 +120,6 @@ fn dispatch_host(
                 Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()),
             }
         }
-        HostRoute::Build(BuildRoute::BuildBuildPlayer) => services.build_player_route(host, spec, request),
         HostRoute::Assets(AssetsRoute::AssetsEditorAssetsImport | AssetsRoute::AssetsEditorAssetsReimport) => {
             services.import_asset_route(host, spec, request)
         }
@@ -151,7 +150,7 @@ fn dispatch_live(
     dock_changed: &mut bool,
 ) -> EditorHostResponse {
     match arguments {
-        LiveArguments::BuildPipelineBuild(request) => services.build_pipeline_build(request),
+        LiveArguments::BuildPlayer(call) => services.build_player_route(call),
         LiveArguments::BuildPipelineClean(id) => services.build_pipeline_clean(id),
         LiveArguments::ViewportRenderFrame { width, height } => {
             capture(services, metrics, LiveSurface::Viewport, width, height)

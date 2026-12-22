@@ -77,20 +77,47 @@ route_group! {
     BUILD_BUILD_PLAYER => BuildBuildPlayer {
         api: "Acacia.Editor.Build.BuildPlayer",
         kind: Job,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::BuildBuildPlayer)),
+        binding: crate::routes::RouteBinding::Override {
+            host: crate::routes::HostRoute::Build(BuildRoute::BuildBuildPlayer),
+            live: crate::routes::LiveRoute::BuildPlayer,
+        },
         description: "Build a runnable player (game) for the open project by running the `acacia build` pipeline (import assets, pack nodes, generate catalog, compile C# + runtime, link, bundle).",
         arguments: [
-            ("profile", "string", false, "Build profile: 'dev' (default) or 'release'."),
+            (
+                "profile",
+                "string | object",
+                false,
+                "Build profile: 'dev' (default) or 'release' for direct builds, \
+                 or a BuildProfile object for pipeline builds."
+            ),
             ("target", "string", false, "Target platform (e.g. linux, windows, web); defaults to the host platform."),
             ("role", "string", false, "Player role: 'client' (default) or 'server'."),
             ("outputPath", "string", false, "Player bundle destination, relative to the project."),
             ("startupNodeAsset", "string", false, "Project-relative startup node override."),
             ("aot", "bool", false, "Requested AOT state; must agree with a fixed target runtime."),
+            (
+                "id",
+                "string",
+                false,
+                "Canonical target-dev or target-release profile id \
+                 (with a -server suffix for the server) for pipeline builds."
+            ),
+            ("options", "object | null", false, "Build options for pipeline builds; omitted means defaults."),
         ],
-        result: "object { jobId: u64 | null, message: string }",
+        result: "object { jobId: u64 | null, message: string } | BuildReport",
         requirements: [crate::routes::RouteRequirement::OpenProject],
-        refresh: [crate::routes::RefreshTarget::Scripts],
-        notes: ["Long-running: invokes the cargo + dotnet toolchains as a subprocess. A running editor or headless session starts the build as a job and answers at once with its id; follow it through Session.Jobs.List, whose final message carries the build output. An agentic run waits for that job before it finishes. A bare session with no background services builds before it answers, returns jobId null, and its message is the build output summary. A failure to start carries the reason in the error message. Requires the cargo and dotnet toolchains."],
+        refresh: [
+            crate::routes::RefreshTarget::Project,
+            crate::routes::RefreshTarget::Jobs,
+            crate::routes::RefreshTarget::Console,
+            crate::routes::RefreshTarget::Scripts,
+        ],
+        notes: [
+            "Pass either direct player build arguments (target, profile string, role, outputPath, \
+             startupNodeAsset, aot) or a pipeline request (exactly one of id or profile object, \
+             plus optional options).",
+            "Long-running: invokes the cargo + dotnet toolchains as a subprocess. Direct builds and pipeline requests with waitForCompletion=false start the build as a job and answer at once with its id; follow it through Session.Jobs.List, whose final message carries the build output. Pipeline requests with waitForCompletion=true (default) wait for completion and return a BuildReport. An agentic run waits for a started job before it finishes. A bare session with no background services builds direct requests before it answers, returns jobId null, and its message is the build output summary. A failure to start carries the reason in the error message. Requires the cargo and dotnet toolchains.",
+        ],
     }
     BUILD_CREATE_SCRIPT => BuildCreateScript {
         api: "Acacia.Editor.Build.CreateScript",

@@ -78,16 +78,13 @@ impl BuildPipeline {
         invoke(api::BUILD_BUILD_PIPELINE_SET_ACTIVE_PROFILE, json!({"id": id}))
     }
     pub fn build(id: &BuildProfileId, options: Option<&BuildOptions>) -> Result<BuildReport, BuildPipelineError> {
-        invoke(api::BUILD_BUILD_PIPELINE_BUILD, json!({"id": id, "options": options}))
+        invoke(api::BUILD_BUILD_PLAYER, json!({"id": id, "options": options}))
     }
     pub fn build_profile(
         profile: &BuildProfile,
         options: Option<&BuildOptions>,
     ) -> Result<BuildReport, BuildPipelineError> {
-        invoke(
-            api::BUILD_BUILD_PIPELINE_BUILD,
-            json!({"profile": profile, "options": options}),
-        )
+        invoke(api::BUILD_BUILD_PLAYER, json!({"profile": profile, "options": options}))
     }
     pub fn build_and_run(id: &BuildProfileId) -> Result<BuildReport, BuildPipelineError> {
         invoke(api::BUILD_BUILD_PIPELINE_BUILD_AND_RUN, json!({"id": id}))

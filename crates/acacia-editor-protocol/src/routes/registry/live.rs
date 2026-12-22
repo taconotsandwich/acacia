@@ -2,7 +2,6 @@ pub mod api {
     pub const AUTHORING_LIGHTING_BAKE_REFLECTIONS: &str = "Acacia.Editor.Authoring.Lighting.BakeReflections";
     pub const AUTHORING_LIGHTING_BAKE_SCENE: &str = "Acacia.Editor.Authoring.Lighting.BakeScene";
     pub const DIAGNOSTICS_JOBS_CANCEL: &str = "Acacia.Editor.Diagnostics.Jobs.Cancel";
-    pub const BUILD_BUILD_PIPELINE_BUILD: &str = "Acacia.Editor.Build.BuildPipeline.Build";
     pub const BUILD_BUILD_PIPELINE_CLEAN: &str = "Acacia.Editor.Build.BuildPipeline.Clean";
     pub const VIEWPORT_RENDER_FRAME: &str = "Acacia.Editor.Viewport.RenderFrame";
     pub const GAME_VIEW_RENDER_FRAME: &str = "Acacia.Editor.GameView.RenderFrame";
@@ -63,37 +62,6 @@ pub static ROUTES: &[RouteSpec] = &[
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &[],
         binding: RouteBinding::Live(LiveRoute::CancelJob),
-    },
-    RouteSpec {
-        constant: "BUILD_BUILD_PIPELINE_BUILD",
-        api: api::BUILD_BUILD_PIPELINE_BUILD,
-        kind: RouteKind::CommandValue,
-        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
-        description: "Build a project player and return its final report.",
-        arguments: &[
-            RouteArgument {
-                name: "id",
-                ty: "string",
-                required: false,
-                description: "Canonical target-dev or target-release profile id.",
-            },
-            RouteArgument {
-                name: "profile",
-                ty: "object",
-                required: false,
-                description: "Build profile, supplied instead of id.",
-            },
-            RouteArgument {
-                name: "options",
-                ty: "object | null",
-                required: false,
-                description: "Build options; omitted means defaults.",
-            },
-        ],
-        result: "BuildReport",
-        refresh: &[RefreshTarget::Project, RefreshTarget::Jobs, RefreshTarget::Console],
-        notes: &["Exactly one of id and profile is required."],
-        binding: RouteBinding::Live(LiveRoute::BuildPipelineBuild),
     },
     RouteSpec {
         constant: "BUILD_BUILD_PIPELINE_CLEAN",

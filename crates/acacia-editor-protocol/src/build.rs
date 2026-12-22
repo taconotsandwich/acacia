@@ -241,6 +241,22 @@ pub struct BuildRequest {
     pub options: BuildOptions,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DirectBuildRequest {
+    pub target: Option<String>,
+    pub profile: Option<String>,
+    pub role: Option<String>,
+    pub output_path: Option<String>,
+    pub startup_node_asset: Option<String>,
+    pub aot: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PlayerBuildCall {
+    Pipeline(BuildRequest),
+    Direct(DirectBuildRequest),
+}
+
 impl BuildProfileId {
     /// The profile id a route names in its `id` argument.
     pub(crate) fn parse_argument(
@@ -277,6 +293,60 @@ impl BuildRequest {
             }
         };
         Ok(Self { selection, options })
+    }
+}
+
+impl PlayerBuildCall {
+    pub(crate) fn parse(
+        api: &'static str,
+        arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
+    ) -> Result<Self, crate::routes::RouteArgumentError> {
+        use crate::{EditorHostValue, routes::RouteArgumentError};
+        let profile = arguments.get("profile");
+        let pipeline_keys = arguments.contains_key("id")
+            || arguments.contains_key("options")
+            || matches!(profile, Some(EditorHostValue::Object(_)));
+        let direct_keys = ["target", "role", "outputPath", "startupNodeAsset", "aot"]
+            .into_iter()
+            .any(|key| arguments.contains_key(key))
+            || matches!(profile, Some(EditorHostValue::String(_)));
+        if pipeline_keys && direct_keys {
+            return Err(RouteArgumentError::InvalidBuildSelection);
+        }
+        if pipeline_keys {
+            return BuildRequest::parse(arguments).map(Self::Pipeline);
+        }
+        let profile = match profile {
+            None | Some(EditorHostValue::Null) => None,
+            Some(EditorHostValue::String(value)) => Some(value.clone()),
+            Some(_) => return Err(RouteArgumentError::InvalidBuildSelection),
+        };
+        let optional_string = |name: &'static str| -> Result<Option<String>, RouteArgumentError> {
+            match arguments.get(name) {
+                None | Some(EditorHostValue::Null) => Ok(None),
+                Some(EditorHostValue::String(value)) => Ok(Some(value.clone())),
+                Some(_) => Err(RouteArgumentError::ExpectedStringArgument { argument: name }),
+            }
+        };
+        let aot = match arguments.get("aot") {
+            None | Some(EditorHostValue::Null) => None,
+            Some(EditorHostValue::Bool(value)) => Some(*value),
+            Some(_) => {
+                return Err(RouteArgumentError::InvalidArgumentType {
+                    api,
+                    argument: "aot",
+                    expected: "bool",
+                });
+            }
+        };
+        Ok(Self::Direct(DirectBuildRequest {
+            target: optional_string("target")?,
+            profile,
+            role: optional_string("role")?,
+            output_path: optional_string("outputPath")?,
+            startup_node_asset: optional_string("startupNodeAsset")?,
+            aot,
+        }))
     }
 }
 

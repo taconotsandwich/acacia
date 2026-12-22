@@ -6,10 +6,10 @@ use acacia_editor_protocol::{
 };
 
 #[test]
-fn build_pipeline_build_checks_project_state_instead_of_missing_its_route() {
+fn build_player_pipeline_checks_project_state_instead_of_missing_its_route() {
     crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
-    let request = EditorHostRequest::new(api::BUILD_BUILD_PIPELINE_BUILD).with_argument(
+    let request = EditorHostRequest::new(api::BUILD_BUILD_PLAYER).with_argument(
         "id",
         acacia_editor_protocol::EditorHostValue::String("linux-dev".into()),
     );
@@ -60,6 +60,18 @@ fn registry_resolves_live_host_override_and_missing_routes() {
     assert!(matches!(
         resolve_control_route_json(r#"{"api":"Acacia.Editor.Build.BuildScripts","arguments":{}}"#),
         Ok(ControlRoute::Live(LiveArguments::BuildScripts))
+    ));
+    assert!(matches!(
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Build.BuildPlayer","arguments":{"target":"web"}}"#),
+        Ok(ControlRoute::Live(LiveArguments::BuildPlayer(
+            acacia_editor_protocol::build::PlayerBuildCall::Direct(_)
+        )))
+    ));
+    assert!(matches!(
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Build.BuildPlayer","arguments":{"id":"linux-dev"}}"#),
+        Ok(ControlRoute::Live(LiveArguments::BuildPlayer(
+            acacia_editor_protocol::build::PlayerBuildCall::Pipeline(_)
+        )))
     ));
     assert!(matches!(
         resolve_control_route_json(r#"{"api":"Acacia.Editor.Scripting.ReloadScripts","arguments":{}}"#),

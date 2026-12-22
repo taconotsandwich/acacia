@@ -322,6 +322,80 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
 }
 
 #[test]
+fn build_player_pipeline_async_enforces_package_and_starts_a_job() {
+    crate::initialize_editor_registry();
+    use acacia_editor::session::{EditorJobId, EditorJobStatus};
+    use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes::api};
+    use std::collections::BTreeMap;
+
+    let project = tempfile::tempdir().unwrap();
+    let manifest = project.path().join("acacia.toml");
+    std::fs::write(
+        &manifest,
+        "[project]\nname = \"build\"\nversion = \"0.1.0\"\n\
+         [engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("Build", project.path().display().to_string(), "Loaded");
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
+    services
+        .background
+        .set_platform_builder(std::sync::Arc::new(FailingPlayerBuilder {
+            built: std::sync::Arc::default(),
+        }));
+    let host = acacia_editor::host::EditorHost::new();
+    let metrics = crate::render_coordinator::tick::EditorSurfaceMetrics {
+        world: None,
+        asset_preview: None,
+        game_view: None,
+    };
+    let options = EditorHostValue::Object(BTreeMap::from([(
+        "waitForCompletion".to_owned(),
+        EditorHostValue::Bool(false),
+    )]));
+    let request = EditorHostRequest::new(api::BUILD_BUILD_PLAYER)
+        .with_argument("id", "linux-dev".into())
+        .with_argument("options", options);
+
+    let refused = services.dispatch(&host, metrics, &request);
+    assert!(!refused.is_success(), "{refused:?}");
+    assert!(refused.error.unwrap().message.contains("acacia-platform-build"));
+    assert!(
+        services
+            .session()
+            .borrow()
+            .presentation()
+            .build
+            .error
+            .contains("acacia-platform-build")
+    );
+
+    std::fs::write(
+        &manifest,
+        "[project]\nname = \"build\"\nversion = \"0.1.0\"\n\
+         [engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = [\"acacia-platform-build\", \"acacia-platform-linux\"]\n",
+    )
+    .unwrap();
+    let started = services.dispatch(&host, metrics, &request);
+    assert!(started.is_success(), "{started:?}");
+    let Some(EditorHostValue::Object(value)) = &started.value else {
+        panic!("a started pipeline build answers with its job: {started:?}");
+    };
+    let job = EditorJobId::from_u64(value["jobId"].as_u64().expect("a job id"));
+    let busy = services.dispatch(&host, metrics, &request);
+    assert!(!busy.is_success(), "{busy:?}");
+    assert!(busy.error.unwrap().message.contains("already running"));
+
+    let _ = services.background.wait_player_build(services.session(), job).unwrap();
+    let ended = services.session().borrow().job(job).expect("the job");
+    assert_eq!(ended.status, EditorJobStatus::Failed);
+    services.shutdown_with_host();
+}
+
+#[test]
 fn headless_services_capture_tracing_warnings_for_console_queries() {
     use acacia_editor_protocol::{EditorHostRequest, routes::api};
     use tracing_subscriber::layer::SubscriberExt;

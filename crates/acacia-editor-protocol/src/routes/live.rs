@@ -29,7 +29,7 @@ pub enum LightingBakeAction {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum LiveArguments {
-    BuildPipelineBuild(crate::build::BuildRequest),
+    BuildPlayer(crate::build::PlayerBuildCall),
     BuildPipelineClean(crate::build::BuildProfileId),
     ViewportRenderFrame { width: Option<u32>, height: Option<u32> },
     GameViewRenderFrame { width: Option<u32>, height: Option<u32> },
@@ -56,8 +56,8 @@ pub fn validate_live_arguments(
         .live()
         .ok_or(RouteArgumentError::NoLiveBinding { api: spec.api })?;
     match route {
-        LiveRoute::BuildPipelineBuild => {
-            crate::build::BuildRequest::parse(arguments).map(LiveArguments::BuildPipelineBuild)
+        LiveRoute::BuildPlayer => {
+            crate::build::PlayerBuildCall::parse(spec.api, arguments).map(LiveArguments::BuildPlayer)
         }
         LiveRoute::BuildPipelineClean => {
             crate::build::BuildProfileId::parse_argument(arguments).map(LiveArguments::BuildPipelineClean)

@@ -1,14 +1,15 @@
 use crate::session::EditorSession;
 use acacia_asset::RuntimeRole;
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-    routes::{BuildRoute, job_start_value},
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
+    build::PlayerBuildCall,
+    routes::{BuildRoute, LiveArguments, api, job_start_value, route_spec, validate_live_arguments},
 };
 
 #[path = "build/scripts.rs"]
 mod scripts;
 
-use crate::host::{command_response, optional_string_arg, string_arg};
+use crate::host::{command_response, string_arg};
 
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
@@ -33,7 +34,21 @@ pub(in crate::host) fn dispatch(
 
 impl EditorSession {
     fn build_player_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let role = match optional_string_arg(request, "role").as_deref() {
+        let spec = route_spec(api::BUILD_BUILD_PLAYER).expect("Build.BuildPlayer is registered");
+        let direct = match validate_live_arguments(spec, &request.arguments) {
+            Ok(LiveArguments::BuildPlayer(PlayerBuildCall::Direct(direct))) => direct,
+            Ok(LiveArguments::BuildPlayer(PlayerBuildCall::Pipeline(_))) => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    "Pipeline builds require a live editor session.",
+                );
+            }
+            Ok(_) => unreachable!("Build.BuildPlayer binds to LiveRoute::BuildPlayer"),
+            Err(error) => {
+                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string());
+            }
+        };
+        let role = match direct.role.as_deref() {
             None | Some("client") => RuntimeRole::Client,
             Some("server") => RuntimeRole::Server,
             Some(other) => {
@@ -44,15 +59,12 @@ impl EditorSession {
             }
         };
         let options = crate::project::PlayerBuildOptions {
-            profile: optional_string_arg(request, "profile").unwrap_or_else(|| "dev".to_string()),
-            target: optional_string_arg(request, "target"),
+            profile: direct.profile.unwrap_or_else(|| "dev".to_string()),
+            target: direct.target,
             role,
-            output_path: optional_string_arg(request, "outputPath").map(Into::into),
-            startup_node_asset: optional_string_arg(request, "startupNodeAsset"),
-            aot: match request.arguments.get("aot") {
-                Some(EditorHostValue::Bool(value)) => Some(*value),
-                _ => None,
-            },
+            output_path: direct.output_path.map(Into::into),
+            startup_node_asset: direct.startup_node_asset,
+            aot: direct.aot,
         };
         // A bare session builds before it answers, so the job is already over:
         // no id to follow, and the build's summary line as the message.

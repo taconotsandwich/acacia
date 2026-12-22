@@ -73,7 +73,11 @@ impl fmt::Display for RouteArgumentError {
             Self::NoLiveBinding { api } => write!(f, "Route '{api}' has no live binding."),
             Self::MissingActiveToolViewportId => write!(f, "ActiveTool requires a non-empty viewport 'id'."),
             Self::InvalidActiveToolValue => write!(f, "ActiveTool 'value' must be a non-empty tool id."),
-            Self::InvalidBuildSelection => write!(f, "Build requires exactly one nonempty id or profile"),
+            Self::InvalidBuildSelection => f.write_str(
+                "Build requires either a pipeline request \
+                 (exactly one nonempty id or profile object, with optional options) \
+                 or direct player build arguments.",
+            ),
             Self::InvalidBuildProfile(source) => write!(f, "Invalid build profile: {source}"),
             Self::InvalidBuildOptions(source) => write!(f, "Invalid build options: {source}"),
             Self::InvalidPlayAction { action } => {

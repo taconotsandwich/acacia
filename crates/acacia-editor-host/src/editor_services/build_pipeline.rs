@@ -1,13 +1,14 @@
 use super::EditorServices;
 use crate::builds::{PlayerBuild, PlayerBuildReport};
 use acacia_asset::RuntimeRole;
-use acacia_editor::project::PlayerBuildOptions;
+use acacia_editor::{host::command_response, project::PlayerBuildOptions, session::EditorJobId};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
     build::{
         BuildConfiguration, BuildProfile, BuildProfileId, BuildReport, BuildRequest, BuildResultKind, BuildSelection,
         BuildTarget,
     },
+    routes::job_start_value,
 };
 use std::{cell::Cell, time::Duration};
 
@@ -29,6 +30,34 @@ impl EditorServices {
         }
         self.build_request.set(true);
         Some(BuildClaim(&self.build_request))
+    }
+
+    pub(crate) fn build_pipeline_route(&self, request: BuildRequest) -> EditorHostResponse {
+        if request.options.wait_for_completion {
+            return self.build_pipeline_build(request);
+        }
+        let (build, _profile, run_after_build) = match self.prepare_build_request(request, false) {
+            Ok(prepared) => prepared,
+            Err((kind, message)) => {
+                self.session.borrow_mut().presentation_mut().build.error = message.clone();
+                let mut response = EditorHostResponse::error(kind, message);
+                response.refresh_hints = ["Project", "Jobs", "Console"].map(str::to_owned).to_vec();
+                return response;
+            }
+        };
+        let Some(_claim) = self.claim_player_build() else {
+            let message = "Another build request is already running.".to_owned();
+            self.session.borrow_mut().presentation_mut().build.error = message.clone();
+            let mut response = EditorHostResponse::error(EditorHostErrorKind::State, message);
+            response.refresh_hints = ["Project", "Jobs", "Console"].map(str::to_owned).to_vec();
+            return response;
+        };
+        let start =
+            self.background
+                .start_player_build_for(&self.session, &self.editor_events, Some(build), run_after_build);
+        self.deliver_pending_editor_events();
+        let value = job_start_value(start.job_id.map(EditorJobId::value), start.result.message.clone());
+        command_response(start.result, Some(value))
     }
 
     pub(crate) fn build_pipeline_build(&self, request: BuildRequest) -> EditorHostResponse {
@@ -79,7 +108,11 @@ impl EditorServices {
             .map_err(|error| (EditorHostErrorKind::State, error.to_string()))
     }
 
-    fn execute_build_request(&self, request: BuildRequest) -> Result<BuildReport, (EditorHostErrorKind, String)> {
+    fn prepare_build_request(
+        &self,
+        request: BuildRequest,
+        require_wait: bool,
+    ) -> Result<(PlayerBuild, BuildProfile, bool), (EditorHostErrorKind, String)> {
         if self.project_root().is_none() {
             return Err((EditorHostErrorKind::State, "No project is open.".into()));
         }
@@ -90,7 +123,7 @@ impl EditorServices {
         if request.options.clean {
             return Err(invalid("Clean builds are not supported by this build service."));
         }
-        if !request.options.wait_for_completion {
+        if require_wait && !request.options.wait_for_completion {
             return Err(invalid(
                 "Build requires waitForCompletion=true to return a final BuildReport.",
             ));
@@ -105,6 +138,11 @@ impl EditorServices {
                 "Run does not accept player profile overrides; build the profile separately.",
             ));
         }
+        Ok((build, profile, request.options.run_after_build))
+    }
+
+    fn execute_build_request(&self, request: BuildRequest) -> Result<BuildReport, (EditorHostErrorKind, String)> {
+        let (build, profile, run_after_build) = self.prepare_build_request(request, true)?;
         let Some(_claim) = self.claim_player_build() else {
             return Err((
                 EditorHostErrorKind::State,
@@ -115,7 +153,7 @@ impl EditorServices {
             &self.session,
             &self.editor_events,
             Some(build.clone()),
-            request.options.run_after_build,
+            run_after_build,
         );
         self.deliver_pending_editor_events();
         let report = match start.job_id {
