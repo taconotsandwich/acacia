@@ -96,6 +96,7 @@ default	-	-	acacia-behavior-editor	test|-p|acacia-behavior-editor|--features|run
 default	-	-	acacia-behavior-ffi	-	-	1800	none	dotnet-toolchain
 default	-	-	acacia-bindgen	test|-p|acacia-bindgen|--features|ui	-	600	none	none
 default	-	-	acacia-build	-	-	600	sibling-import-worker	none
+default	-	-	acacia-cli	-	-	600	import-worker	none
 default	-	-	acacia-cloth	test|-p|acacia-cloth|--no-default-features|--features|runtime	-	600	none	none
 default	-	-	acacia-core	-	-	300	none	none
 default	-	-	acacia-derive	-	-	300	none	none
