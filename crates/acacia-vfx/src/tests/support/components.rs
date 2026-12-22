@@ -1,4 +1,4 @@
-use crate::test_support::events::{TestCollisionEvent, TestDeathEvent, TestEvents};
+use crate::test_support::events::TestEvents;
 use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
@@ -13,19 +13,23 @@ use crate::{
 mod fixture_systems {
     use super::*;
     crate::define_particle_system! {
-        TestCpuSystem, Vec3, Quat, "fixture", Cpu,
-        events = TestEvents, TestDeathEvent, TestCollisionEvent
+        TestCpuSystem, Vec3, Quat, Vec3, "fixture", Cpu,
+        events = TestEvents
     }
 
     crate::define_particle_system! {
-        TestGpuSystem, Vec3, Quat, "fixture", Gpu,
-        events = TestEvents, TestDeathEvent, TestCollisionEvent
+        TestGpuSystem, Vec3, Quat, Vec3, "fixture", Gpu,
+        events = TestEvents
+    }
+
+    crate::define_particle_system_handle! {
+        TestSystem, TestCpuSystem, TestGpuSystem, Vec3, Quat, Vec3, "fixture"
     }
 }
-pub(crate) use fixture_systems::{TestCpuSystem, TestGpuSystem};
+pub(crate) use fixture_systems::{TestCpuSystem, TestGpuSystem, TestSystem};
 
-pub(crate) type TestParticle = Particle<Vec3>;
-pub(crate) type TestEmitParams = ParticleEmitParams<Vec3>;
+pub(crate) type TestParticle = Particle<Vec3, Quat, Vec3>;
+pub(crate) type TestEmitParams = ParticleEmitParams<Vec3, Quat, Vec3>;
 
 pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::World) {
     crate::engine::component_kit::register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(

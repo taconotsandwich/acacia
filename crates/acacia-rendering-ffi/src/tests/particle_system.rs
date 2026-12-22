@@ -27,13 +27,13 @@ acacia_vfx::define_particle_events! {
 }
 
 acacia_vfx::define_particle_system! {
-    TestCpuSystem, Vec3, Quat, "3D", Cpu,
-    events = TestEvents, TestDeathEvent, TestCollisionEvent
+    TestCpuSystem, Vec3, Quat, Vec3, "3D", Cpu,
+    events = TestEvents
 }
 
 acacia_vfx::define_particle_system! {
-    TestGpuSystem, Vec3, Quat, "3D", Gpu,
-    events = TestEvents, TestDeathEvent, TestCollisionEvent
+    TestGpuSystem, Vec3, Quat, Vec3, "3D", Gpu,
+    events = TestEvents
 }
 
 fn meta() -> ParticleSystemMeta {
@@ -116,10 +116,11 @@ fn particle_system_stop_clear_and_emit_with_flag_checks_work() {
                 b: 1.0,
                 a: 1.0,
             },
+            angular_velocity: Vec3::ZERO,
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            custom_data: [0.0; 4],
             lifetime: 1.0,
             size: 1.0,
-            rotation: 0.0,
-            angular_velocity: 0.0,
             flags: 1,
         };
         assert_eq!(
@@ -143,6 +144,7 @@ fn particle_system_stop_clear_and_emit_with_flag_checks_work() {
         let mut status = FfiParticleSystemStatus {
             particle_count: u32::MAX,
             pending_emit: u32::MAX,
+            sub_emitter_particle_count: u32::MAX,
             playback_time: -1.0,
             state: u8::MAX,
             emitting: u8::MAX,
@@ -155,6 +157,7 @@ fn particle_system_stop_clear_and_emit_with_flag_checks_work() {
         assert_eq!(status.state, 2);
         assert_eq!(status.pending_emit, 0);
         assert_eq!(status.particle_count, 0);
+        assert_eq!(status.sub_emitter_particle_count, 0);
     })
     .expect("no world is bound");
 }

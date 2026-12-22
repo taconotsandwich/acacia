@@ -14,39 +14,25 @@
 /// `ParticleFinishedAction`, `ParticleParameterOverrides`, `ParticleParameters`,
 /// `ParticleParametersMut`, `EmitterCore`, `ParticleSystemState`,
 /// `ParticleBackend`, `ParticleStopBehavior`, `ParticleEmitParams`,
-/// `ParticleSystemComponent` and, for a CPU system, `Particle`,
-/// `ParticleDeathEvent` and `ParticleCollisionEvent`.
+/// `ParticleSystemComponent` and, for a CPU system, `Particle`.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! define_particle_system {
-    (@backend Cpu, $name:ident, $vec:ty, $death:ty, $collision:ty) => {
+    (@backend Cpu, $name:ident, $vec:ty, $rot:ty, $spin:ty) => {
         impl $name {
-            /// The death events of the most recent step (empty unless the
-            /// effect publishes death events or releases a sub-emitter on
-            /// death). Positions and velocities are in world space.
-            pub fn death_events(&self) -> &[$death] {
-                $crate::engine::component_kit::system::death_events(self)
+            /// The live particles, in world space, one at a time.
+            pub fn particles(&self) -> impl ExactSizeIterator<Item = Particle<$vec, $rot, $spin>> + '_ {
+                $crate::engine::component_kit::system::particles(self)
             }
 
-            /// The collision events of the most recent step (empty unless the
-            /// effect collides with the world and publishes collisions or
-            /// releases a sub-emitter on collision).
-            pub fn collision_events(&self) -> &[$collision] {
-                $crate::engine::component_kit::system::collision_events(self)
-            }
-
-            /// Append every live particle, in world space, to `out` after
-            /// clearing it.
-            pub fn get_particles(&self, out: &mut Vec<Particle<$vec>>) {
-                out.clear();
-                out.extend(self.live_particles());
-            }
-
-            /// The live particles, in world space, one at a time: what
-            /// [`get_particles`](Self::get_particles) collects, with no
-            /// buffer to fill.
-            pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<$vec>> + '_ {
-                $crate::engine::component_kit::system::live_particles(self)
+            /// Append every live particle, in world space, to `out`, keeping
+            /// what it already holds. Returns how many were appended: the
+            /// live count.
+            pub fn particles_into(&self, out: &mut Vec<Particle<$vec, $rot, $spin>>) -> usize {
+                let particles = self.particles();
+                let count = particles.len();
+                out.extend(particles);
+                count
             }
 
             /// Replace the live particles with `particles` (world space),
@@ -58,7 +44,7 @@ macro_rules! define_particle_system {
             /// written colors, sizes and rotations become the particles' start
             /// values, which over-lifetime modifiers keep scaling. Returns how
             /// many were written.
-            pub fn set_particles(&mut self, particles: &[Particle<$vec>]) -> u32 {
+            pub fn set_particles(&mut self, particles: &[Particle<$vec, $rot, $spin>]) -> u32 {
                 self.set_particles_from(particles.iter().copied())
             }
 
@@ -66,18 +52,18 @@ macro_rules! define_particle_system {
             /// so the particles need not be collected first.
             pub fn set_particles_from<I>(&mut self, particles: I) -> u32
             where
-                I: IntoIterator<Item = Particle<$vec>>,
+                I: IntoIterator<Item = Particle<$vec, $rot, $spin>>,
                 I::IntoIter: ExactSizeIterator,
             {
                 $crate::engine::component_kit::system::set_particles_from(self, particles)
             }
         }
     };
-    (@backend Gpu, $name:ident, $vec:ty, $death:ty, $collision:ty) => {};
+    (@backend Gpu, $name:ident, $vec:ty, $rot:ty, $spin:ty) => {};
     (
         $(#[$meta:meta])*
-        $name:ident, $vec:ty, $rot:ty, $doc_dim:literal, $backend:ident,
-        events = $events:ty, $death:ty, $collision:ty
+        $name:ident, $vec:ty, $rot:ty, $spin:ty, $doc_dim:literal, $backend:ident,
+        events = $events:ty
     ) => {
         impl<'de> serde::Deserialize<'de> for $name {
             fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -150,7 +136,7 @@ macro_rules! define_particle_system {
             )]
             parameter_overrides: ParticleParameterOverrides,
 
-            /// Clock domain driving this emitter (`"game"` by default).
+            /// The clock that drives this emitter.
             #[serde(default = "default_clock")]
             clock: $crate::engine::component_kit::ClockId,
 
@@ -379,6 +365,24 @@ macro_rules! define_particle_system {
                 self
             }
 
+            /// The clock that drives this emitter ([`ClockId::GAME`] by
+            /// default). The emitter advances by that clock's scaled frame
+            /// time, multiplied by [`simulation_speed`](Self::simulation_speed).
+            ///
+            /// [`ClockId::GAME`]: $crate::engine::component_kit::ClockId::GAME
+            pub fn clock(&self) -> $crate::engine::component_kit::ClockId {
+                self.clock
+            }
+
+            pub fn set_clock(&mut self, clock: $crate::engine::component_kit::ClockId) {
+                self.clock = clock;
+            }
+
+            pub fn with_clock(mut self, clock: $crate::engine::component_kit::ClockId) -> Self {
+                self.clock = clock;
+                self
+            }
+
             pub fn finished_action(&self) -> ParticleFinishedAction {
                 self.finished_action
             }
@@ -457,13 +461,12 @@ macro_rules! define_particle_system {
 
             /// [`emit`](Self::emit) with `params` overriding the particles'
             /// spawn position, velocity or start values.
-            pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<$vec>) {
+            pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<$vec, $rot, $spin>) {
                 $crate::engine::component_kit::system::emit_with(self, count, params);
             }
 
             /// Particles queued by [`emit`](Self::emit) and
             /// [`emit_with`](Self::emit_with) and not yet spawned.
-            #[doc(hidden)]
             pub fn pending_emit(&self) -> u32 {
                 $crate::engine::component_kit::system::pending_emit(self)
             }
@@ -510,7 +513,6 @@ macro_rules! define_particle_system {
 
             /// Total live particles across every sub-emitter (the parent's own
             /// [`particle_count`](Self::particle_count) excluded).
-            #[doc(hidden)]
             pub fn sub_emitter_particle_count(&self) -> u32 {
                 $crate::engine::component_kit::system::sub_emitter_particle_count(self)
             }
@@ -549,7 +551,6 @@ macro_rules! define_particle_system {
             /// A GPU system only records the step for the GPU executor,
             /// which runs it in the engine's render systems; standalone, its
             /// particles never simulate.
-            #[doc(hidden)]
             pub fn simulate_step(
                 &mut self,
                 effect: &ParticleEffect,
@@ -563,6 +564,6 @@ macro_rules! define_particle_system {
             }
         }
 
-        $crate::define_particle_system!(@backend $backend, $name, $vec, $death, $collision);
+        $crate::define_particle_system!(@backend $backend, $name, $vec, $rot, $spin);
     };
 }

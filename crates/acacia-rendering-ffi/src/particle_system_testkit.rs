@@ -4,7 +4,7 @@ use acacia_app::{App, FrameExecution, Time};
 use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::world::World;
-use acacia_ffi_abi::{In, Out, out_value};
+use acacia_ffi_abi::{IdIn, In, Out, out_value};
 use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -12,7 +12,7 @@ use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticle, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem,
-    FfiParticleSystemStatus, StatusCode,
+    FfiParticleSystemStatus, FfiVec3, StatusCode,
 };
 use acacia_value::{Value, ValueShape};
 use acacia_vfx::engine::component_kit::ParticleSystemComponent;
@@ -54,6 +54,10 @@ pub struct ParticleSystemTestSuite {
     pub has_parameter: unsafe extern "C" fn(FfiEntity, u8, *const u8, i32, Out<'_, FfiBool>) -> StatusCode,
     pub reset_parameter: unsafe extern "C" fn(FfiEntity, u8, *const u8, i32, Out<'_, FfiBool>) -> StatusCode,
     pub clear_parameters: extern "C" fn(FfiEntity, u8) -> StatusCode,
+    pub get_clock: unsafe extern "C" fn(FfiEntity, u8, *mut u8, i32, Out<'_, u32>) -> StatusCode,
+    pub set_clock: unsafe extern "C" fn(FfiEntity, u8, *const u8, i32) -> StatusCode,
+    /// The dimension's `simulate_step` export with an identity rotation.
+    pub simulate_step: fn(FfiEntity, u8, IdIn<'_>, f32, FfiVec3) -> StatusCode,
     pub get_particles: unsafe extern "C" fn(FfiEntity, u8, *mut FfiParticle, i32, Out<'_, i32>) -> StatusCode,
     pub set_particles: unsafe extern "C" fn(FfiEntity, u8, *const FfiParticle, i32, Out<'_, i32>) -> StatusCode,
 }
@@ -119,6 +123,7 @@ fn status(suite: &ParticleSystemTestSuite, entity: FfiEntity, kind: u8) -> FfiPa
     let mut out = FfiParticleSystemStatus {
         particle_count: u32::MAX,
         pending_emit: u32::MAX,
+        sub_emitter_particle_count: u32::MAX,
         playback_time: -1.0,
         state: u8::MAX,
         emitting: u8::MAX,
@@ -149,11 +154,12 @@ fn particle(x: f32, age: f32) -> FfiParticle {
             b: 0.25,
             a: 1.0,
         },
+        rotation: [0.5, 0.5, 0.5, 0.5],
+        angular_velocity: glam::Vec3::new(0.25, 0.5, -0.75),
+        custom_data: [1.0, 2.0, 3.0, x],
         age,
         lifetime: 2.0,
         size: 0.5,
-        rotation: 0.1,
-        angular_velocity: 0.2,
     }
 }
 
@@ -286,16 +292,17 @@ where
                 b: 1.0,
                 a: 1.0,
             },
+            angular_velocity: glam::Vec3::ZERO,
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            custom_data: [0.5; 4],
             lifetime: 0.25,
             size: 0.0,
-            rotation: 0.0,
-            angular_velocity: 0.0,
-            flags: 1 | 4 | 64 | 128,
+            flags: 1 | 4 | 64 | 128 | 256,
         };
         assert_eq!((suite.emit_with)(entity, CPU, 2, Some(&params)), StatusCode::Ok);
         assert_eq!(status(suite, entity, CPU).pending_emit, 7);
 
-        params.flags = 256;
+        params.flags = 512;
         assert_eq!(
             (suite.emit_with)(entity, CPU, 1, Some(&params)),
             StatusCode::InvalidArgument
@@ -541,6 +548,57 @@ where
     .expect("no world is bound");
 }
 
+fn clock_name(suite: &ParticleSystemTestSuite, entity: FfiEntity, kind: u8) -> String {
+    let mut buffer = [0u8; 64];
+    let mut len = u32::MAX;
+    // SAFETY: `buffer` is 64 writable bytes.
+    let code = unsafe { (suite.get_clock)(entity, kind, buffer.as_mut_ptr(), 64, Out::from(&mut len)) };
+    assert_eq!(code, StatusCode::Ok);
+    String::from_utf8(buffer[..len as usize].to_vec()).expect("UTF-8 clock name")
+}
+
+pub fn the_clock_crosses_by_name<Cpu, Gpu>(suite: &ParticleSystemTestSuite)
+where
+    Cpu: ParticleSystemComponent + Default,
+    Gpu: ParticleSystemComponent + Default,
+{
+    let mut world = setup_world::<Cpu, Gpu>(suite);
+    enter_world(&mut world, |_| {
+        for kind in [CPU, GPU] {
+            let entity = create_system::<Cpu, Gpu>(kind);
+            assert_eq!(clock_name(suite, entity, kind), "game");
+            let name = "cutscene";
+            // SAFETY: `name` is 8 readable bytes.
+            let code = unsafe { (suite.set_clock)(entity, kind, name.as_ptr(), 8) };
+            assert_eq!(code, StatusCode::Ok);
+            assert_eq!(clock_name(suite, entity, kind), "cutscene");
+            read_world(|world| {
+                let id = Entity::from(entity);
+                let clock = match kind {
+                    CPU => world.get_component::<Cpu>(id).expect("system").clock(),
+                    _ => world.get_component::<Gpu>(id).expect("system").clock(),
+                };
+                assert_eq!(clock.as_str(), "cutscene");
+            });
+
+            // SAFETY: `name` is 8 readable bytes; a length of 0 reads none.
+            let code = unsafe { (suite.set_clock)(entity, kind, name.as_ptr(), 0) };
+            assert_eq!(code, StatusCode::InvalidArgument);
+            // SAFETY: a null name with length 0 reads nothing.
+            let code = unsafe { (suite.set_clock)(entity, kind, std::ptr::null(), 0) };
+            assert_eq!(code, StatusCode::InvalidArgument);
+            let mut small = [0u8; 4];
+            let mut len = 0u32;
+            // SAFETY: `small` is 4 writable bytes.
+            let code = unsafe { (suite.get_clock)(entity, kind, small.as_mut_ptr(), 4, Out::from(&mut len)) };
+            assert_eq!(code, StatusCode::InvalidArgument);
+            assert_eq!(len, 8);
+            assert_eq!(clock_name(suite, entity, kind), "cutscene");
+        }
+    })
+    .expect("no world is bound");
+}
+
 pub fn parameter_arguments_are_checked<Cpu, Gpu>(suite: &ParticleSystemTestSuite)
 where
     Cpu: ParticleSystemComponent + Default,
@@ -610,12 +668,83 @@ where
                 (read.age, read.lifetime, read.size),
                 (written.age, written.lifetime, written.size)
             );
+            // A 2D particle keeps one angle and one rate, in the first lane.
+            let (rotation, angular_velocity) = if suite.preserves_z {
+                (written.rotation, written.angular_velocity)
+            } else {
+                (
+                    [written.rotation[0], 0.0, 0.0, 0.0],
+                    glam::Vec3::new(written.angular_velocity.x, 0.0, 0.0),
+                )
+            };
+            assert_eq!(
+                (read.rotation, read.angular_velocity, read.custom_data),
+                (rotation, angular_velocity, written.custom_data)
+            );
         }
 
         // SAFETY: null buffer with count 0 is empty and never read.
         let code = unsafe { (suite.set_particles)(entity, CPU, std::ptr::null(), 0, Out::null()) };
         assert_eq!(code, StatusCode::Ok);
         assert_eq!(get_particles(suite, entity, CPU, 4).1, 0);
+    })
+    .expect("no world is bound");
+}
+
+pub fn simulate_step_runs_a_loaded_effect<Cpu, Gpu>(suite: &ParticleSystemTestSuite)
+where
+    Cpu: ParticleSystemComponent + Default,
+    Gpu: ParticleSystemComponent + Default,
+{
+    let (mut app, effect) = effect_app(suite, 16);
+    app.world.register_component::<Gpu>(suite.gpu_name);
+    enter_world(&mut app.world, |_| {
+        let origin = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+        let id = *acacia_core::engine::asset_id_as_bytes(&effect);
+        for kind in [CPU, GPU] {
+            let entity = create_system::<Cpu, Gpu>(kind);
+            assert_eq!(
+                (suite.simulate_step)(entity, kind, Some(&id), 0.25, origin),
+                StatusCode::Ok
+            );
+            let after = status(suite, entity, kind);
+            assert_eq!(after.sub_emitter_particle_count, 0);
+            if kind == CPU {
+                assert_eq!(after.playback_time, 0.25);
+            }
+        }
+
+        let entity = create_system::<Cpu, Gpu>(CPU);
+        let unknown = *acacia_core::engine::asset_id_as_bytes(&AssetId::new());
+        assert_eq!(
+            (suite.simulate_step)(entity, CPU, Some(&unknown), 0.25, origin),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            (suite.simulate_step)(entity, CPU, None, 0.25, origin),
+            StatusCode::InvalidArgument
+        );
+        assert!(peek_last_error().contains("effect"));
+        for dt in [-1.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(
+                (suite.simulate_step)(entity, CPU, Some(&id), dt, origin),
+                StatusCode::InvalidArgument
+            );
+        }
+        let far = FfiVec3 {
+            x: f32::NAN,
+            y: 0.0,
+            z: 0.0,
+        };
+        assert_eq!(
+            (suite.simulate_step)(entity, CPU, Some(&id), 0.25, far),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(status(suite, entity, CPU).playback_time, 0.0);
+        assert_eq!(
+            (suite.simulate_step)(entity, 9, Some(&id), 0.25, origin),
+            StatusCode::InvalidArgument
+        );
     })
     .expect("no world is bound");
 }

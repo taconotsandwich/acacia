@@ -366,7 +366,7 @@ fn assert_particle_order(on_gpu: bool) {
         app.world
             .get_component::<CpuParticleSystem2D>(emitter)
             .unwrap()
-            .live_particles()
+            .particles()
             .collect()
     };
     assert_eq!(particles.len(), 2);

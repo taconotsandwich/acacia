@@ -4,8 +4,8 @@ struct ParticleInitialChannels {
     lifetime: f32,
     color: vec4<f32>,
     size: f32,
-    rotation: f32,
-    spin: f32,
+    rotation: vec4<f32>,
+    spin: vec3<f32>,
 };
 
 fn eval_initial_channels(program: GpuProgram, x: f32, seed: u32) -> ParticleInitialChannels {
@@ -18,8 +18,11 @@ fn eval_initial_channels(program: GpuProgram, x: f32, seed: u32) -> ParticleInit
     out.lifetime = lifetime;
     out.color = finite_color(value_eval(program.counts.y, x, seed, CHANNEL_COLOR));
     out.size = finite_or_zero(value_scalar(program.initial.z, x, seed, CHANNEL_SIZE));
-    out.rotation = finite_or_zero(value_scalar(program.initial.w, x, seed, CHANNEL_ROTATION));
-    out.spin = finite_or_zero(value_scalar(program.counts.x, x, seed, CHANNEL_ANGULAR_VELOCITY));
+    let planar = program_is_planar(program);
+    let angle = finite_or_zero(value_scalar(program.initial.w, x, seed, CHANNEL_ROTATION));
+    let rate = finite_or_zero(value_scalar(program.counts.x, x, seed, CHANNEL_ANGULAR_VELOCITY));
+    out.rotation = particle_rotation_from_angle(planar, angle);
+    out.spin = particle_spin_from_rate(planar, rate);
     return out;
 }
 
@@ -38,8 +41,9 @@ fn build_new_particle(
     lifetime: f32,
     color: vec4<f32>,
     size: f32,
-    rotation: f32,
-    spin: f32,
+    rotation: vec4<f32>,
+    spin: vec3<f32>,
+    custom_data: vec4<f32>,
     seed: u32,
 ) -> Particle {
     var p: Particle;
@@ -54,6 +58,7 @@ fn build_new_particle(
     p.rotation = rotation;
     p.start_rotation = rotation;
     p.angular_velocity = spin;
+    p.custom_data = custom_data;
     p.frame = 0.0;
     p.seed = seed;
     p.flags = PARTICLE_ALIVE | PARTICLE_NEW;

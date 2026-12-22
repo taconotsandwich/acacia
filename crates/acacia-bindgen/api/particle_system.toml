@@ -2,8 +2,12 @@
 #
 # The entry points live with their crates, in acacia-particles2d-ffi's
 # particle_system2d.toml and acacia-particles3d-ffi's particle_system3d.toml.
-# Vectors cross as Vec3; a 2D system reads and writes their x and y. Events
-# carry their emitter's ParticleDimension code (1 = 2D, 2 = 3D).
+# Vectors cross as Vec3; a 2D system reads and writes their x and y. A
+# particle's rotation crosses as four floats, the quaternion's x, y, z, w in
+# 3D and the angle then zeros in 2D; its angular velocity crosses as a Vec3,
+# radians per second about each axis of the particle's own frame in 3D and
+# the rate in x in 2D. Events carry their emitter's ParticleDimension code
+# (1 = 2D, 2 = 3D).
 
 ffi_group = "Particles"
 
@@ -33,6 +37,7 @@ doc = "A particle system's runtime state. state: 0 Playing, 1 Paused, 2 Stopped,
 fields = [
     { name = "particle_count", type = "u32" },
     { name = "pending_emit", type = "u32" },
+    { name = "sub_emitter_particle_count", type = "u32" },
     { name = "playback_time", type = "f32" },
     { name = "state", type = "u8" },
     { name = "emitting", type = "u8" },
@@ -44,15 +49,16 @@ name = "ParticleEmitParams"
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiParticleEmitParams"
-doc = "Per-particle overrides for an emit. flags selects the fields that apply: 1 position, 2 velocity, 4 lifetime, 8 size, 16 rotation, 32 angular_velocity, 64 color, 128 apply the shape to the position."
+doc = "Per-particle overrides for an emit. flags selects the fields that apply: 1 position, 2 velocity, 4 lifetime, 8 size, 16 rotation, 32 angular_velocity, 64 color, 128 apply the shape to the position, 256 custom_data."
 fields = [
     { name = "position", type = "Vec3" },
     { name = "velocity", type = "Vec3" },
+    { name = "angular_velocity", type = "Vec3" },
     { name = "color", type = "FfiColor" },
+    { name = "rotation", type = "[f32; 4]" },
+    { name = "custom_data", type = "[f32; 4]" },
     { name = "lifetime", type = "f32" },
     { name = "size", type = "f32" },
-    { name = "rotation", type = "f32" },
-    { name = "angular_velocity", type = "f32" },
     { name = "flags", type = "u32" },
 ]
 
@@ -61,16 +67,17 @@ name = "Particle"
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiParticle"
-doc = "One particle in world space."
+doc = "One particle: position and velocity in world space, with its rotation, angular velocity and custom data."
 fields = [
     { name = "position", type = "Vec3" },
     { name = "velocity", type = "Vec3" },
+    { name = "angular_velocity", type = "Vec3" },
     { name = "color", type = "FfiColor" },
+    { name = "rotation", type = "[f32; 4]" },
+    { name = "custom_data", type = "[f32; 4]" },
     { name = "age", type = "f32" },
     { name = "lifetime", type = "f32" },
     { name = "size", type = "f32" },
-    { name = "rotation", type = "f32" },
-    { name = "angular_velocity", type = "f32" },
 ]
 
 [[types]]

@@ -218,26 +218,52 @@ fn pack_particles_carries_optional_lanes_and_defaults() {
     first.seed = 42;
     first.color = glam::Vec4::new(0.2, 0.4, 0.6, 0.8);
     first.size = 3.0;
-    first.rotation = 0.5;
-    first.angular_velocity = 1.25;
+    first.rotation = glam::Quat::from_rotation_x(0.5);
+    first.angular_velocity = Vec3::new(0.25, 1.25, -0.5);
+    first.custom_data = glam::Vec4::new(1.0, 2.0, 3.0, 4.0);
     buf.push_particle(first);
-    buf.enable_custom_data();
-    buf.custom_data_mut().unwrap()[0] = [5.0, 0.0, 0.0, 0.0];
+    buf.push_particle(ParticleInit::new(Vec3::ZERO, Vec3::ZERO, 1.0));
+    buf.enable_frame();
+    buf.frames_mut().unwrap()[0] = 5.0;
 
     let mut packed = Vec::new();
     cpu::pack_particles(&buf, &mut packed);
-    assert_eq!(packed.len(), 1);
+    assert_eq!(packed.len(), 2);
     let p = packed[0];
     assert_eq!(p.position, [1.0, 2.0, 3.0]);
     assert_eq!(p.velocity, [1.0, 0.0, 0.0]);
     assert_eq!(p.lifetime, 2.0);
     assert_eq!(p.color, [0.2, 0.4, 0.6, 0.8]);
     assert_eq!(p.size, 3.0);
-    assert_eq!(p.rotation, 0.5);
-    assert_eq!(p.angular_velocity, 0.0);
+    assert_eq!(p.rotation, glam::Quat::from_rotation_x(0.5).to_array());
+    assert_eq!(p.start_rotation, glam::Quat::from_rotation_x(0.5).to_array());
+    assert_eq!(p.angular_velocity, [0.25, 1.25, -0.5]);
+    assert_eq!(p.custom_data, [1.0, 2.0, 3.0, 4.0]);
     assert_eq!(p.frame, 5.0);
     assert_eq!(p.seed, 42);
     assert_eq!(p.flags, cpu::PARTICLE_ALIVE);
+
+    let plain = packed[1];
+    assert_eq!(plain.rotation, [0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(plain.angular_velocity, [0.0; 3]);
+    assert_eq!(plain.custom_data, [0.0; 4]);
+    assert_eq!(plain.frame, 0.0);
+}
+
+#[test]
+fn pack_particles_puts_a_2d_angle_in_the_first_rotation_lane() {
+    use crate::buffer::{ParticleBuffer, ParticleInit};
+    let mut buf = ParticleBuffer::<glam::Vec2>::with_capacity(1);
+    let mut init = ParticleInit::new(glam::Vec2::ZERO, glam::Vec2::ZERO, 1.0);
+    init.rotation = 0.75;
+    init.angular_velocity = -2.0;
+    buf.push_particle(init);
+
+    let mut packed = Vec::new();
+    cpu::pack_particles(&buf, &mut packed);
+    assert_eq!(packed[0].rotation, [0.75, 0.0, 0.0, 0.0]);
+    assert_eq!(packed[0].start_rotation, [0.75, 0.0, 0.0, 0.0]);
+    assert_eq!(packed[0].angular_velocity, [-2.0, 0.0, 0.0]);
 }
 
 #[test]

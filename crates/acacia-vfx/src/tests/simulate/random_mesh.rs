@@ -28,13 +28,13 @@ fn sub_millisecond_steps_draw_distinct_spawn_randomness() {
     emitter.emit(2);
     step_3d(&mut emitter, &effect, dt, Vec3::ZERO);
     assert_eq!(emitter.particle_count(), 2);
-    let s1 = [emitter.particles().positions()[0], emitter.particles().positions()[1]];
+    let s1 = [emitter.particle_buffer().positions()[0], emitter.particle_buffer().positions()[1]];
 
     // Step 2 spawns 2 more (indices 2,3) a sub-millisecond later.
     emitter.emit(2);
     step_3d(&mut emitter, &effect, dt, Vec3::ZERO);
     assert_eq!(emitter.particle_count(), 4);
-    let s2 = [emitter.particles().positions()[2], emitter.particles().positions()[3]];
+    let s2 = [emitter.particle_buffer().positions()[2], emitter.particle_buffer().positions()[3]];
 
     // The second step's spawns must not be a replay of the first step's
     assert!(
@@ -60,9 +60,9 @@ fn fixed_seed_and_step_sequence_replays_identically() {
             e.simulate_step(&effect, dt, Vec3::ZERO, Quat::IDENTITY);
         }
         (
-            e.particles().positions().to_vec(),
-            e.particles().velocities().to_vec(),
-            e.particles().lifetimes().to_vec(),
+            e.particle_buffer().positions().to_vec(),
+            e.particle_buffer().velocities().to_vec(),
+            e.particle_buffer().lifetimes().to_vec(),
         )
     };
 

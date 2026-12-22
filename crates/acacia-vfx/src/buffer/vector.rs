@@ -1,7 +1,7 @@
 use std::ops::{Add, Mul};
 
 use acacia_core::Noise;
-use glam::{Vec2, Vec3};
+use glam::{Quat, Vec2, Vec3};
 
 /// Vector type usable as a particle position/velocity.
 ///
@@ -9,6 +9,29 @@ use glam::{Vec2, Vec3};
 /// emitters) so that spawn, modifier, and kill logic can be written once and
 /// monomorphized per dimension.
 pub trait ParticleVec: Copy + Default + Add<Output = Self> + Mul<f32, Output = Self> {
+    /// An orientation in this dimension: a unit quaternion in 3D, an angle
+    /// in radians (counterclockwise about `+Z`) in 2D. Particles and
+    /// emitters both turn by it.
+    type Rotation: Copy + std::fmt::Debug + PartialEq + Default + Send + Sync + 'static;
+
+    /// A particle's angular velocity: radians per second about each axis of
+    /// the particle's own frame in 3D, about `+Z` in 2D.
+    type Spin: Copy + std::fmt::Debug + PartialEq + Default + Send + Sync + 'static;
+
+    /// `rotation` in the four rotation lanes of a GPU particle: the
+    /// quaternion's `x, y, z, w` in 3D, the angle then zeros in 2D.
+    fn rotation_lanes(rotation: Self::Rotation) -> [f32; 4];
+
+    /// The rotation four GPU rotation lanes hold.
+    fn rotation_from_lanes(lanes: [f32; 4]) -> Self::Rotation;
+
+    /// `spin` in the three angular-velocity lanes of a GPU particle: `x, y,
+    /// z` in 3D, the rate then zeros in 2D.
+    fn spin_lanes(spin: Self::Spin) -> [f32; 3];
+
+    /// The angular velocity three GPU angular-velocity lanes hold.
+    fn spin_from_lanes(lanes: [f32; 3]) -> Self::Spin;
+
     /// The additive identity (zero vector).
     fn zero() -> Self;
     /// The Euclidean length (magnitude) of the vector.
@@ -52,6 +75,29 @@ pub trait ParticleVec: Copy + Default + Add<Output = Self> + Mul<f32, Output = S
 }
 
 impl ParticleVec for Vec3 {
+    type Rotation = Quat;
+    type Spin = Vec3;
+
+    #[inline]
+    fn rotation_lanes(rotation: Quat) -> [f32; 4] {
+        rotation.to_array()
+    }
+
+    #[inline]
+    fn rotation_from_lanes(lanes: [f32; 4]) -> Quat {
+        Quat::from_array(lanes)
+    }
+
+    #[inline]
+    fn spin_lanes(spin: Vec3) -> [f32; 3] {
+        spin.to_array()
+    }
+
+    #[inline]
+    fn spin_from_lanes(lanes: [f32; 3]) -> Vec3 {
+        Vec3::from_array(lanes)
+    }
+
     #[inline]
     fn zero() -> Self {
         Vec3::ZERO
@@ -119,6 +165,29 @@ impl ParticleVec for Vec3 {
 }
 
 impl ParticleVec for Vec2 {
+    type Rotation = f32;
+    type Spin = f32;
+
+    #[inline]
+    fn rotation_lanes(angle: f32) -> [f32; 4] {
+        [angle, 0.0, 0.0, 0.0]
+    }
+
+    #[inline]
+    fn rotation_from_lanes(lanes: [f32; 4]) -> f32 {
+        lanes[0]
+    }
+
+    #[inline]
+    fn spin_lanes(rate: f32) -> [f32; 3] {
+        [rate, 0.0, 0.0]
+    }
+
+    #[inline]
+    fn spin_from_lanes(lanes: [f32; 3]) -> f32 {
+        lanes[0]
+    }
+
     #[inline]
     fn zero() -> Self {
         Vec2::ZERO

@@ -231,6 +231,17 @@ fn clear_resets_particles_accumulator_and_pending() {
 }
 
 #[test]
+fn emitter_clock_defaults_to_game_and_follows_its_setters() {
+    let cutscene = acacia_core::ClockId::new("cutscene").unwrap();
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
+    assert_eq!(emitter.clock(), acacia_core::ClockId::GAME);
+    emitter.set_clock(acacia_core::ClockId::REAL);
+    assert_eq!(emitter.clock(), acacia_core::ClockId::REAL);
+    let emitter = emitter.with_clock(cutscene);
+    assert_eq!(emitter.clock(), cutscene);
+}
+
+#[test]
 fn emitter_serde_round_trip_authored_fields() {
     let id = AssetId::new();
     let mut emitter = Emitter::from_ref(AssetRef::new(id));
@@ -587,4 +598,5 @@ fn a_stale_readback_does_not_finish_a_gpu_system() {
 mod access;
 mod capacity_routing;
 mod gpu_completion;
+mod handle;
 mod lifecycle;

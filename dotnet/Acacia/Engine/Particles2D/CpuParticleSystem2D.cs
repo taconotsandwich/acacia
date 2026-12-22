@@ -7,7 +7,7 @@ namespace Acacia.Engine.Particles2D;
 /// (the <c>acacia-vfx</c> <c>CpuParticleSystem2D</c> component).
 /// </summary>
 /// <remarks>
-/// Its live particles can be read and written with <see cref="GetParticles"/>
+/// Its live particles can be read and written with <see cref="Particles(Span{Particle2D})"/>
 /// and <see cref="SetParticles"/>, collide with physics colliders and report
 /// death and collision events.
 /// </remarks>
@@ -28,13 +28,24 @@ public sealed class CpuParticleSystem2D : ParticleSystem2D
 
     // -- Particle access -----------------------------------------------------
 
-    /// <summary>Copy live particles, in world space, into <paramref name="destination"/>.</summary>
+    /// <summary>
+    /// Copy live particles, in world space, into <paramref name="destination"/>:
+    /// as many as fit.
+    /// </summary>
     /// <returns>
-    /// How many were copied: the smaller of <see cref="ParticleSystem2D.ParticleCount"/> and the
-    /// destination's length.
+    /// The live particle count. When it exceeds the destination's length,
+    /// only the first particles were copied.
     /// </returns>
-    public int GetParticles(Span<Particle2D> destination) =>
-        Native.GetParticles(destination, static (in FfiParticle particle) => Particle2D.FromFfi(in particle));
+    public int Particles(Span<Particle2D> destination) =>
+        Native.GetParticles(destination, static (in FfiParticle particle) => Particle2D.FromFfi(particle));
+
+    /// <summary>
+    /// Clear <paramref name="destination"/> and fill it with every live
+    /// particle, in world space.
+    /// </summary>
+    /// <returns>The live particle count, the list's new length.</returns>
+    public int Particles(List<Particle2D> destination) =>
+        Native.GetParticles(destination, static (in FfiParticle particle) => Particle2D.FromFfi(particle));
 
     /// <summary>Replace the live particles with <paramref name="particles"/> (world space).</summary>
     /// <returns>

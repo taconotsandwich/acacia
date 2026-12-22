@@ -10,15 +10,15 @@ fn layout(capacity: u32, trail: bool, sorted: bool) -> PoolLayout {
 }
 
 #[test]
-fn a_device_particle_is_96_bytes() {
-    assert_eq!(PARTICLE_STRIDE, 96);
-    assert_eq!(std::mem::size_of::<GpuParticle>(), 96);
+fn a_device_particle_is_144_bytes() {
+    assert_eq!(PARTICLE_STRIDE, 144);
+    assert_eq!(std::mem::size_of::<GpuParticle>(), 144);
 }
 
 #[test]
 fn pool_buffers_scale_with_capacity() {
     let plain = layout(10, false, false);
-    assert_eq!(plain.particle_bytes(), 960);
+    assert_eq!(plain.particle_bytes(), 1440);
     // The dead list carries two header words: the free count and the
     // particles spawned so far.
     assert_eq!(plain.dead_bytes(), (10 + 2) * 4);
@@ -27,7 +27,7 @@ fn pool_buffers_scale_with_capacity() {
     // No trail history: one placeholder sample. No sort: no keys.
     assert_eq!(plain.trail_bytes(), 16);
     assert_eq!(plain.key_bytes(), 0);
-    assert_eq!(plain.bytes(), 960 + 48 + 40 + 20 + 16);
+    assert_eq!(plain.bytes(), 1440 + 48 + 40 + 20 + 16);
 }
 
 #[test]

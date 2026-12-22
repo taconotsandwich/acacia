@@ -89,6 +89,7 @@ fn cs_release(@builtin(global_invocation_id) gid: vec3<u32>) {
         init.size,
         init.rotation,
         init.spin,
+        vec4<f32>(0.0),
         seed,
     );
 }

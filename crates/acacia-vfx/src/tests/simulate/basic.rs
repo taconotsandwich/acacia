@@ -20,7 +20,7 @@ fn age_kill_invariant_holds_after_step() {
     effect.initial.lifetime = ParticleValue::range(0.02, 0.1);
     for _ in 0..20 {
         step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
-        let buf = emitter.particles();
+        let buf = emitter.particle_buffer();
         for i in 0..buf.count() as usize {
             assert!(
                 buf.ages()[i] < buf.lifetimes()[i],
@@ -54,7 +54,7 @@ fn capacity_does_not_overflow_and_keeps_running() {
         step_3d(&mut emitter, &effect, 0.1, Vec3::ZERO);
     }
     assert_eq!(emitter.particle_count(), 10);
-    assert!(emitter.particles().is_full());
+    assert!(emitter.particle_buffer().is_full());
 }
 
 #[test]
@@ -118,8 +118,8 @@ fn normal_first_frame_fires_time_zero_burst_once() {
 fn emitter_with_one_particle(velocity: Vec3) -> TestCpuSystem {
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
     emitter.set_max_particles(1);
-    *emitter.particles_mut() = ParticleBuffer::with_capacity(1);
-    emitter.particles_mut().push(Vec3::ZERO, velocity, 1.0e9);
+    *emitter.particle_buffer_mut() = ParticleBuffer::with_capacity(1);
+    emitter.particle_buffer_mut().push(Vec3::ZERO, velocity, 1.0e9);
     emitter
 }
 
@@ -131,7 +131,7 @@ fn huge_dt_is_clamped_to_max_step() {
     let effect = point_effect(0.0, 1.0e9); // no spawning
     let mut emitter = emitter_with_one_particle(Vec3::new(1.0, 0.0, 0.0));
     step_3d(&mut emitter, &effect, 1000.0, Vec3::ZERO);
-    let pos = emitter.particles().positions()[0];
+    let pos = emitter.particle_buffer().positions()[0];
     assert_eq!(
         pos,
         Vec3::new(MAX_DELTA_SECS, 0.0, 0.0),
@@ -139,7 +139,7 @@ fn huge_dt_is_clamped_to_max_step() {
     );
     // Age advanced by the clamped amount too (so a long-lived particle
     // survives rather than being aged out by a 1000 s jump).
-    assert!((emitter.particles().ages()[0] - MAX_DELTA_SECS).abs() < 1e-6);
+    assert!((emitter.particle_buffer().ages()[0] - MAX_DELTA_SECS).abs() < 1e-6);
 }
 
 #[test]
@@ -155,8 +155,8 @@ fn non_finite_dt_produces_no_nan_and_does_not_integrate() {
         // No spawns / no integration: the single injected particle is all
         // that remains, unmoved.
         assert_eq!(emitter.particle_count(), 1, "non-finite dt spawned/killed (dt = {bad})");
-        let pos = emitter.particles().positions()[0];
-        let vel = emitter.particles().velocities()[0];
+        let pos = emitter.particle_buffer().positions()[0];
+        let vel = emitter.particle_buffer().velocities()[0];
         assert!(pos.is_finite(), "position became non-finite (dt = {bad}): {pos:?}");
         assert!(vel.is_finite(), "velocity became non-finite (dt = {bad}): {vel:?}");
         assert_eq!(pos, Vec3::ZERO, "particle moved on a non-finite dt ({bad})");
@@ -216,8 +216,8 @@ fn gravity_integration_matches_semi_implicit_euler() {
     // default buffer has zero capacity, so size it to 1 first (matching
     // what the lazy first-run sizing would do) before pushing — otherwise
     // the push is a no-op and the lazy resize would replace the buffer.
-    *emitter.particles_mut() = ParticleBuffer::with_capacity(1);
-    emitter.particles_mut().push(Vec3::ZERO, Vec3::ZERO, 1000.0);
+    *emitter.particle_buffer_mut() = ParticleBuffer::with_capacity(1);
+    emitter.particle_buffer_mut().push(Vec3::ZERO, Vec3::ZERO, 1000.0);
 
     let mut effect = point_effect(0.0, 1000.0);
     effect.lifecycle.max_particles = 1;
@@ -228,8 +228,8 @@ fn gravity_integration_matches_semi_implicit_euler() {
     }
 
     let t = steps as f32 * dt;
-    let py = emitter.particles().positions()[0].y;
-    let vy = emitter.particles().velocities()[0].y;
+    let py = emitter.particle_buffer().positions()[0].y;
+    let vy = emitter.particle_buffer().velocities()[0].y;
     // Velocity is exact under Euler for constant acceleration.
     assert!((vy - g * t).abs() < 1e-3, "vy = {vy}, expected ~= {}", g * t);
     // Position sits between analytic and (analytic - bias), bias = 0.5|g|dt*t.

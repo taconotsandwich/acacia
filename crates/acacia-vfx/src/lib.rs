@@ -163,8 +163,16 @@
 //! `emit(count)` queues `count` particles for the next update, spawned like
 //! the effect's own emission. `emit_with(count, params)` does the same with
 //! [`ParticleEmitParams`] replacing the spawn position, velocity, lifetime, size,
-//! rotation, angular velocity or color; unset fields keep what the effect
-//! would give. Positions and velocities are world space.
+//! rotation, angular velocity or color, or giving the particles custom data;
+//! unset fields keep what the effect would give. Positions and velocities are
+//! world space.
+//!
+//! A 3D particle's rotation is a unit quaternion and its angular velocity
+//! spins it about each axis of its own frame; the effect's authored angles
+//! and spins turn it about its `+Y`, which rolls a billboard and yaws a mesh.
+//! A 2D particle's rotation is an angle and its angular velocity a rate.
+//! Custom data is a `Vec4` per particle that scripts set and read; the
+//! simulation never changes it.
 //!
 //! Emitting into a `Stopped` system starts it without its own emission: the
 //! queued particles spawn, the system is `Finishing`, and it finishes once
@@ -234,10 +242,11 @@
 //!
 //! # Particle access
 //!
-//! A script can read the live particles of a CPU system (`get_particles`,
-//! C# `GetParticles`) and replace them (`set_particles`, C#
-//! `SetParticles`), in world space, each as a [`Particle`]; Rust can also
-//! iterate them (`live_particles`) and write them from an iterator
+//! A script can read the live particles of a CPU system (`particles` as an
+//! iterator, `particles_into` appending to a `Vec`; C# `Particles` into a
+//! span, returning the live count, or into a list it clears and fills) and
+//! replace them (`set_particles`, C# `SetParticles`), in world space, each
+//! as a [`Particle`]; Rust can also write them from an iterator
 //! (`set_particles_from`) without an intermediate buffer.
 //!
 //! A read is a snapshot of the particles alive at that moment, in no
@@ -560,7 +569,7 @@ pub mod engine {
         pub use crate::render_gpu::output_sort::prepare_particle_draw_order;
         pub use crate::render_gpu::registry::{is_gpu_particle_system_registered, register_gpu_particle_system};
         pub use crate::simulate::frame::{SimulationInputs, SimulationResources, simulate_particle_system};
-        pub use crate::simulate::systems::{ParticleOutputs, vfx_budget_account};
+        pub use crate::simulate::systems::{ParticleOutputs, resolve_world_effect, vfx_budget_account};
         pub use crate::space::SimVec;
         pub use acacia_core::ClockId;
     }

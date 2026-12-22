@@ -2,6 +2,7 @@ use acacia_core::AssetRef;
 use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D, ParticlePlugin3D};
 use acacia_particles3d_ffi::*;
 use acacia_rendering_ffi::particle_system_testkit as kit;
+use acacia_scripting_core::FfiQuat;
 use kit::ParticleSystemTestSuite;
 
 const SUITE: ParticleSystemTestSuite = ParticleSystemTestSuite {
@@ -42,9 +43,36 @@ const SUITE: ParticleSystemTestSuite = ParticleSystemTestSuite {
     has_parameter: acacia_particle_system3d_has_parameter,
     reset_parameter: acacia_particle_system3d_reset_parameter,
     clear_parameters: acacia_particle_system3d_clear_parameters,
+    get_clock: acacia_particle_system3d_get_clock,
+    set_clock: acacia_particle_system3d_set_clock,
+    simulate_step: |entity, backend, effect, dt, position| {
+        acacia_particle_system3d_simulate_step(
+            entity,
+            backend,
+            effect,
+            dt,
+            position,
+            FfiQuat {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                w: 1.0,
+            },
+        )
+    },
     get_particles: acacia_particle_system3d_get_particles,
     set_particles: acacia_particle_system3d_set_particles,
 };
+
+#[test]
+fn the_clock_crosses_by_name() {
+    kit::the_clock_crosses_by_name::<CpuParticleSystem3D, GpuParticleSystem3D>(&SUITE);
+}
+
+#[test]
+fn simulate_step_runs_a_loaded_effect() {
+    kit::simulate_step_runs_a_loaded_effect::<CpuParticleSystem3D, GpuParticleSystem3D>(&SUITE);
+}
 
 #[test]
 fn authored_fields_round_trip() {
@@ -124,4 +152,41 @@ fn gpu_particles_cannot_be_read_or_written() {
 #[test]
 fn particle_buffer_errors_name_the_argument() {
     kit::particle_buffer_errors_name_the_argument::<CpuParticleSystem3D, GpuParticleSystem3D>(&SUITE);
+}
+
+#[test]
+fn simulate_step_rejects_a_degenerate_rotation() {
+    let effect = [0u8; 16];
+    let origin = acacia_scripting_core::FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+    for rotation in [
+        FfiQuat {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            w: 0.0,
+        },
+        FfiQuat {
+            x: f32::NAN,
+            y: 0.0,
+            z: 0.0,
+            w: 1.0,
+        },
+        FfiQuat {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            w: f32::INFINITY,
+        },
+    ] {
+        let code = acacia_particle_system3d_simulate_step(
+            acacia_scripting_core::FfiEntity(0),
+            1,
+            Some(&effect),
+            0.1,
+            origin,
+            rotation,
+        );
+        assert_eq!(code, acacia_scripting_core::StatusCode::InvalidArgument);
+        assert!(acacia_scripting_core::error_buffer::peek_last_error().contains("rotation"));
+    }
 }

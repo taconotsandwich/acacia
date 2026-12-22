@@ -10,7 +10,7 @@ use crate::parameters::{ParameterDecl, ParticleParameterOverrides, resolve_param
 use crate::space::{EmitterTransform, SimVec};
 use crate::sub_emitter::{SubEmitterState, TriggerPoint};
 
-use super::control::{EmitRequest, ParticleEmitParams, ParticleStopBehavior};
+use super::control::{EmitParamsOf, EmitRequest, ParticleStopBehavior};
 use super::playback::{Playback, RunState, SpawnBatch};
 
 // ---------------------------------------------------------------------------
@@ -199,7 +199,7 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
     }
 
     /// Queue `count` particles spawned with `params` for the next step.
-    pub(crate) fn emit_with(&mut self, count: u32, params: ParticleEmitParams<V>) {
+    pub(crate) fn emit_with(&mut self, count: u32, params: EmitParamsOf<V>) {
         if count > 0 {
             self.restart_spawn_count();
             self.playback.run_without_emission();

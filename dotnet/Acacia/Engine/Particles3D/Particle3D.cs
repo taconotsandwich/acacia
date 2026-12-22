@@ -5,10 +5,10 @@ namespace Acacia.Engine.Particles3D;
 
 /// <summary>One live particle of a <see cref="ParticleSystem3D"/>, in world space.</summary>
 /// <remarks>
-/// Read with <see cref="CpuParticleSystem3D.GetParticles"/> and written back with
+/// Read with <see cref="CpuParticleSystem3D.Particles(Span{Particle3D})"/> and written back with
 /// <see cref="CpuParticleSystem3D.SetParticles"/>. A written color, size or rotation
 /// becomes the particle's start value, which over-lifetime modifiers keep
-/// scaling.
+/// scaling and turning.
 /// </remarks>
 public struct Particle3D
 {
@@ -30,25 +30,49 @@ public struct Particle3D
     /// <summary>Size in world units.</summary>
     public float Size;
 
-    /// <summary>Rotation in radians.</summary>
-    public float Rotation;
+    /// <summary>
+    /// Orientation, a unit quaternion; the zero quaternion, the field's
+    /// default, is no rotation. The effect's authored angles turn a particle
+    /// about its +Y axis, which rolls a billboard and yaws a mesh.
+    /// </summary>
+    public Quaternion Rotation;
 
-    /// <summary>Angular velocity in radians per second.</summary>
-    public float AngularVelocity;
+    /// <summary>
+    /// Angular velocity in radians per second about each axis of the
+    /// particle's own frame.
+    /// </summary>
+    public Vector3 AngularVelocity;
 
-    internal static Particle3D FromFfi(in FfiParticle particle) =>
-        new()
+    /// <summary>Data a script gives the particle; the simulation never changes it.</summary>
+    public Vector4 CustomData;
+
+    internal static unsafe Particle3D FromFfi(FfiParticle particle)
+    {
+        Vector4 rotation = EmitFlags.ReadLanes(particle.Rotation);
+        return new()
         {
-            Position = new Vector3(particle.Position.X, particle.Position.Y, particle.Position.Z),
-            Velocity = new Vector3(particle.Velocity.X, particle.Velocity.Y, particle.Velocity.Z),
+            Position = EmitFlags.FromVec3(particle.Position),
+            Velocity = EmitFlags.FromVec3(particle.Velocity),
             Color = new Vector4(particle.Color.R, particle.Color.G, particle.Color.B, particle.Color.A),
             Age = particle.Age,
             Lifetime = particle.Lifetime,
             Size = particle.Size,
-            Rotation = particle.Rotation,
-            AngularVelocity = particle.AngularVelocity,
+            Rotation = new Quaternion(rotation.X, rotation.Y, rotation.Z, rotation.W),
+            AngularVelocity = EmitFlags.FromVec3(particle.AngularVelocity),
+            CustomData = EmitFlags.ReadLanes(particle.CustomData),
         };
+    }
 
     internal readonly FfiParticle ToFfi() =>
-        EmitFlags.PackParticle(Position, Velocity, Color, Age, Lifetime, Size, Rotation, AngularVelocity);
+        EmitFlags.PackParticle(
+            Position,
+            Velocity,
+            Color,
+            Age,
+            Lifetime,
+            Size,
+            EmitFlags.RotationLanes(Rotation),
+            AngularVelocity,
+            CustomData
+        );
 }

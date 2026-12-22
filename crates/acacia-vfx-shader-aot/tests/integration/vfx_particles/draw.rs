@@ -11,7 +11,7 @@ use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D, ParticleEmitP
 use acacia_vfx::{
     Curve, MeshRef, ParticleBackend, ParticleEffect, ParticleValue, RenderMode, SimulationSpace, SortMode,
 };
-use glam::{Quat, Vec3, Vec4};
+use glam::{EulerRot, Quat, Vec3, Vec4};
 
 use crate::vfx_fixture::{Pixel, bare_vfx_app, pixel, render};
 
@@ -198,7 +198,8 @@ fn cpu_and_gpu_billboards_and_stretched_billboards_draw_the_same_pixels() {
                     .with_position(Vec3::new(0.0, 0.0, 5.0))
                     .with_velocity(Vec3::new(1.5, 0.5, 0.0))
                     .with_size(1.5)
-                    .with_rotation(0.4)
+                    .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.4, 0.5, -0.3))
+                    .with_angular_velocity(Vec3::new(0.5, 1.0, -0.75))
                     .with_color(Vec4::new(0.2, 0.9, 0.4, 1.0)),
             );
             let mut pixels = Vec::new();
@@ -239,7 +240,8 @@ fn cpu_and_gpu_meshes_draw_the_same_pixels() {
                 .with_position(Vec3::new(0.0, 0.0, 5.0))
                 .with_velocity(Vec3::ZERO)
                 .with_size(2.0)
-                .with_rotation(0.6)
+                .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.6, -0.4, 0.25))
+                .with_angular_velocity(Vec3::new(-0.75, 0.5, 1.0))
                 .with_color(Vec4::new(0.3, 0.8, 1.0, 1.0)),
         );
         let mut pixels = Vec::new();

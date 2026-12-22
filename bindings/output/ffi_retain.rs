@@ -2771,6 +2771,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_get();
         #[cfg(feature = "acacia-particles2d")]
+        fn acacia_particle_system2d_get_clock();
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_get_parameter();
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_get_particles();
@@ -2789,11 +2791,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_set();
         #[cfg(feature = "acacia-particles2d")]
+        fn acacia_particle_system2d_set_clock();
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_set_parameter();
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_set_particles();
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_simulate();
+        #[cfg(feature = "acacia-particles2d")]
+        fn acacia_particle_system2d_simulate_step();
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_stop();
         #[cfg(feature = "acacia-particles3d")]
@@ -2806,6 +2812,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_particle_system3d_emit_with();
         #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_system3d_get();
+        #[cfg(feature = "acacia-particles3d")]
+        fn acacia_particle_system3d_get_clock();
         #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_system3d_get_parameter();
         #[cfg(feature = "acacia-particles3d")]
@@ -2825,11 +2833,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_system3d_set();
         #[cfg(feature = "acacia-particles3d")]
+        fn acacia_particle_system3d_set_clock();
+        #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_system3d_set_parameter();
         #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_system3d_set_particles();
         #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_system3d_simulate();
+        #[cfg(feature = "acacia-particles3d")]
+        fn acacia_particle_system3d_simulate_step();
         #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_system3d_stop();
         #[cfg(feature = "acacia-physics2d")]
@@ -6946,6 +6958,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_get as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
+    black_box(acacia_particle_system2d_get_clock as *const () as usize);
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_get_parameter as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_get_particles as *const () as usize);
@@ -6964,11 +6978,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_set as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
+    black_box(acacia_particle_system2d_set_clock as *const () as usize);
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_set_parameter as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_set_particles as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_simulate as *const () as usize);
+    #[cfg(feature = "acacia-particles2d")]
+    black_box(acacia_particle_system2d_simulate_step as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_stop as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]
@@ -6981,6 +6999,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_particle_system3d_emit_with as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_system3d_get as *const () as usize);
+    #[cfg(feature = "acacia-particles3d")]
+    black_box(acacia_particle_system3d_get_clock as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_system3d_get_parameter as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]
@@ -7000,11 +7020,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_system3d_set as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]
+    black_box(acacia_particle_system3d_set_clock as *const () as usize);
+    #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_system3d_set_parameter as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_system3d_set_particles as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_system3d_simulate as *const () as usize);
+    #[cfg(feature = "acacia-particles3d")]
+    black_box(acacia_particle_system3d_simulate_step as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_system3d_stop as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]

@@ -34362,6 +34362,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
+    /// <summary>Advance the system by dt seconds of frame time with a loaded effect (16 asset id bytes), outside the engine's simulate systems.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system2d_simulate_step")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_particle_system2d_simulate_step_native(Entity entity, byte backend, IntPtr effect, float dt, Vec3 position, float rotation);
+
+    internal static StatusCode acacia_particle_system2d_simulate_step(Entity entity, byte backend, IntPtr effect, float dt, Vec3 position, float rotation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_system2d_simulate_step_native(entity, backend, effect, dt, position, rotation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_system2d_simulate_step_native(entity, backend, effect, dt, position, rotation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Particles", FfiCallMode.CommandWrite, "acacia_particle_system2d_simulate_step", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
     /// <summary>Emit count particles on the next step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system2d_emit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -34405,6 +34429,54 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Particles", FfiCallMode.CommandWrite, "acacia_particle_system2d_emit_with", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
+    /// <summary>Write the name of the clock that drives the system.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system2d_get_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_particle_system2d_get_clock_native(Entity entity, byte backend, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_particle_system2d_get_clock(Entity entity, byte backend, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_system2d_get_clock_native(entity, backend, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_system2d_get_clock_native(entity, backend, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Particles", FfiCallMode.SnapshotRead, "acacia_particle_system2d_get_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
+    /// <summary>Drive the system by the named clock.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system2d_set_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_particle_system2d_set_clock_native(Entity entity, byte backend, IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_particle_system2d_set_clock(Entity entity, byte backend, IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_system2d_set_clock_native(entity, backend, name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_system2d_set_clock_native(entity, backend, name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Particles", FfiCallMode.CommandWrite, "acacia_particle_system2d_set_clock", __ffiStart);
         }
     }
 
@@ -34794,6 +34866,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+    /// <summary>Advance the system by dt seconds of frame time with a loaded effect (16 asset id bytes), outside the engine's simulate systems.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system3d_simulate_step")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_particle_system3d_simulate_step_native(Entity entity, byte backend, IntPtr effect, float dt, Vec3 position, Quat rotation);
+
+    internal static StatusCode acacia_particle_system3d_simulate_step(Entity entity, byte backend, IntPtr effect, float dt, Vec3 position, Quat rotation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_system3d_simulate_step_native(entity, backend, effect, dt, position, rotation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_system3d_simulate_step_native(entity, backend, effect, dt, position, rotation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Particles", FfiCallMode.CommandWrite, "acacia_particle_system3d_simulate_step", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Emit count particles on the next step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system3d_emit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -34837,6 +34933,54 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Particles", FfiCallMode.CommandWrite, "acacia_particle_system3d_emit_with", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+    /// <summary>Write the name of the clock that drives the system.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system3d_get_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_particle_system3d_get_clock_native(Entity entity, byte backend, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_particle_system3d_get_clock(Entity entity, byte backend, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_system3d_get_clock_native(entity, backend, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_system3d_get_clock_native(entity, backend, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Particles", FfiCallMode.SnapshotRead, "acacia_particle_system3d_get_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+    /// <summary>Drive the system by the named clock.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system3d_set_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_particle_system3d_set_clock_native(Entity entity, byte backend, IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_particle_system3d_set_clock(Entity entity, byte backend, IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_system3d_set_clock_native(entity, backend, name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_system3d_set_clock_native(entity, backend, name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Particles", FfiCallMode.CommandWrite, "acacia_particle_system3d_set_clock", __ffiStart);
         }
     }
 

@@ -7,8 +7,8 @@ Package: `acacia-particles2d`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports authored-field reads and writes, playback, emission, effect
-  parameters and particle access. Each export names the component by a
+- Exports authored-field reads and writes, the driving clock by name,
+  playback, emission, effect parameters and particle access. Each export names the component by a
   `backend` byte: `1` CPU, `2` GPU. Vectors cross as a `Vec3`, of which
   the system uses `x` and `y`.
 - Holds no logic of its own: every export instantiates a generic in
@@ -21,12 +21,12 @@ Package: `acacia-particles2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `particle_system` | The eighteen exports and their `META` |
+| `particle_system` | The twenty-one exports and their `META` |
 | `component_probe` | `exists`: component kinds `59` (CPU) and `67` (GPU) |
 
 ## Key types
 
-- `DOMAIN_FFI_EXPORTS`: the `particles2d` table, eighteen exports.
+- `DOMAIN_FFI_EXPORTS`: the `particles2d` table, twenty-one exports.
 
 ## Invariants and decisions
 

@@ -95,7 +95,6 @@ fn simulate_3d_deactivates_a_finished_emitter_that_asks_for_it() {
 #[test]
 fn simulate_3d_respects_game_real_and_custom_clocks() {
     use acacia_core::ClockId;
-    use acacia_vfx::engine::component_kit::ParticleSystemComponent;
 
     let id = AssetId::new();
     let effect = point_effect(RATE, 10.0);

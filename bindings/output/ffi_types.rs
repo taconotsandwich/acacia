@@ -177,6 +177,7 @@ pub struct FfiParticleSystem {
 pub struct FfiParticleSystemStatus {
     pub particle_count: u32,
     pub pending_emit: u32,
+    pub sub_emitter_particle_count: u32,
     pub playback_time: f32,
     pub state: u8,
     pub emitting: u8,
@@ -188,11 +189,12 @@ pub struct FfiParticleSystemStatus {
 pub struct FfiParticleEmitParams {
     pub position: Vec3,
     pub velocity: Vec3,
+    pub angular_velocity: Vec3,
     pub color: FfiColor,
+    pub rotation: [f32; 4],
+    pub custom_data: [f32; 4],
     pub lifetime: f32,
     pub size: f32,
-    pub rotation: f32,
-    pub angular_velocity: f32,
     pub flags: u32,
 }
 
@@ -201,12 +203,13 @@ pub struct FfiParticleEmitParams {
 pub struct FfiParticle {
     pub position: Vec3,
     pub velocity: Vec3,
+    pub angular_velocity: Vec3,
     pub color: FfiColor,
+    pub rotation: [f32; 4],
+    pub custom_data: [f32; 4],
     pub age: f32,
     pub lifetime: f32,
     pub size: f32,
-    pub rotation: f32,
-    pub angular_velocity: f32,
 }
 
 #[repr(C)]

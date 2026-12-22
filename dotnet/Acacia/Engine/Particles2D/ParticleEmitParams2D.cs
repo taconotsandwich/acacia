@@ -30,14 +30,17 @@ public readonly struct ParticleEmitParams2D
     /// <summary>Start size.</summary>
     public float? Size { get; init; }
 
-    /// <summary>Start rotation in radians.</summary>
+    /// <summary>Start rotation in radians, counterclockwise.</summary>
     public float? Rotation { get; init; }
 
-    /// <summary>Angular velocity in radians per second.</summary>
+    /// <summary>Angular velocity in radians per second, counterclockwise.</summary>
     public float? AngularVelocity { get; init; }
 
     /// <summary>Start color, linear RGBA.</summary>
     public Vector4? Color { get; init; }
+
+    /// <summary>The particles' custom data.</summary>
+    public Vector4? CustomData { get; init; }
 
     /// <summary>
     /// Offset an overridden <see cref="Position"/> by the point the effect's
@@ -51,9 +54,10 @@ public readonly struct ParticleEmitParams2D
             Velocity is Vector2 velocity ? new Vector3(velocity.X, velocity.Y, 0f) : null,
             Lifetime,
             Size,
-            Rotation,
-            AngularVelocity,
+            Rotation is float rotation ? EmitFlags.RotationLanes(rotation) : null,
+            AngularVelocity is float rate ? EmitFlags.SpinLanes(rate) : null,
             Color,
+            CustomData,
             ApplyShapeToPosition
         );
 }

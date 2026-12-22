@@ -45,6 +45,16 @@ fn is_local() -> bool {
     return emitter.position.w > 0.5;
 }
 
+// The quaternion a draw turns a particle by: its rotation in 3D; in 2D a
+// turn about +Y by its angle, which rolls a billboard in the view plane and
+// yaws a mesh.
+fn draw_rotation(p: Particle) -> vec4<f32> {
+    if (program_is_planar(program)) {
+        return quat_from_rotation_y(p.rotation.x);
+    }
+    return p.rotation;
+}
+
 fn to_world_point(point: vec3<f32>) -> vec3<f32> {
     if (is_local()) {
         return quat_rotate(emitter.rotation, point) + emitter.position.xyz;
@@ -86,7 +96,7 @@ fn vs_billboard(in: QuadInput) -> VertexOutput {
     let p = particle_for(in.instance);
     let position = to_world_point(p.position);
     let velocity = to_world_vector(p.velocity);
-    let offset = billboard_offset(in.corner, p.size, p.rotation, velocity);
+    let offset = billboard_offset(in.corner, p.size, draw_rotation(p), velocity);
     let rect = uv_rect(p.frame);
     var out: VertexOutput;
     out.clip_position = view.view_projection * vec4<f32>(position + offset, 1.0);
@@ -105,7 +115,7 @@ struct MeshInput {
 @vertex
 fn vs_mesh(in: MeshInput) -> VertexOutput {
     let p = particle_for(in.instance);
-    let rotated = mesh_particle_offset(in.position, p.size, p.rotation);
+    let rotated = mesh_particle_offset(in.position, p.size, draw_rotation(p));
     let rect = uv_rect(p.frame);
     var out: VertexOutput;
     out.clip_position = view.view_projection * vec4<f32>(to_world_point(p.position) + rotated, 1.0);

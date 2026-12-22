@@ -83,6 +83,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var size = init.size;
     var rotation = init.rotation;
     var spin = init.spin;
+    var custom_data = vec4<f32>(0.0);
 
     var position: vec3<f32>;
     var velocity: vec3<f32>;
@@ -115,13 +116,16 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         size = finite_or_zero(record.values.z);
     }
     if ((flags & SPAWN_HAS_ROTATION) != 0u) {
-        rotation = finite_or_zero(record.values.w);
+        rotation = record.rotation;
     }
     if ((flags & SPAWN_HAS_ANGULAR_VELOCITY) != 0u) {
-        spin = finite_or_zero(record.extra.x);
+        spin = record.angular_velocity.xyz;
     }
     if ((flags & SPAWN_HAS_COLOR) != 0u) {
         color = finite_color(record.color);
+    }
+    if ((flags & SPAWN_HAS_CUSTOM_DATA) != 0u) {
+        custom_data = record.custom_data;
     }
 
     particles[slot] = build_new_particle(
@@ -132,6 +136,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         size,
         rotation,
         spin,
+        custom_data,
         seed,
     );
 }

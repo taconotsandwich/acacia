@@ -26,10 +26,13 @@ struct VertexOutput {
     @location(1) tint: vec4<f32>,
 };
 
+// `rotation` turns the quad in the billboard's frame: local X along the
+// camera's right, local Y toward the viewer and local Z along the camera's
+// down, so a turn about +Y rolls the quad in the view plane.
 fn billboard_offset(
     corner: vec2<f32>,
     size: f32,
-    rotation: f32,
+    rotation: vec4<f32>,
     velocity: vec3<f32>,
 ) -> vec3<f32> {
     let centered = corner - vec2<f32>(0.5, 0.5);
@@ -48,24 +51,14 @@ fn billboard_offset(
         let extent = size * (draw.stretch.x + length(velocity) * draw.stretch.y);
         return across * (centered.x * size) + along * (centered.y * extent);
     }
-    let cos_r = cos(rotation);
-    let sin_r = sin(rotation);
-    let rotated = vec2<f32>(
-        centered.x * cos_r - centered.y * sin_r,
-        centered.x * sin_r + centered.y * cos_r,
-    );
-    return right * (rotated.x * size) + up * (rotated.y * size);
+    let turned = quat_rotate(rotation, vec3<f32>(centered.x, 0.0, -centered.y));
+    let toward = cross(right, up);
+    return (right * turned.x + toward * turned.y - up * turned.z) * size;
 }
 
-fn mesh_particle_offset(position: vec3<f32>, size: f32, rotation: f32) -> vec3<f32> {
-    let scaled = position * size;
-    let cos_r = cos(rotation);
-    let sin_r = sin(rotation);
-    return vec3<f32>(
-        scaled.x * cos_r + scaled.z * sin_r,
-        scaled.y,
-        -scaled.x * sin_r + scaled.z * cos_r,
-    );
+// A mesh vertex at `position`, scaled by `size` and turned by `rotation`.
+fn mesh_particle_offset(position: vec3<f32>, size: f32, rotation: vec4<f32>) -> vec3<f32> {
+    return quat_rotate(rotation, position * size);
 }
 
 // Alpha and Additive: the texture modulated by the straight-alpha tint.

@@ -1,19 +1,22 @@
 //! Shared FFI implementation for the 2D and 3D particle system exports.
 
 use acacia_core::{AssetRef, Color, Entity};
-use acacia_ffi_abi::{ArgError, In, Out, out_slice, required, slice, utf8, write_iter};
+use acacia_ffi_abi::{ArgError, IdIn, In, Out, out_slice, required, slice, utf8, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_component_or_report, write_component_or_report};
+use acacia_scripting_core::ffi::access::{read_component_or_report, with_world_status, write_component_or_report};
+use acacia_scripting_core::ffi::clock::{parse_clock_id, write_clock_name};
 use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticle, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem,
-    FfiParticleSystemStatus, StatusCode, report,
+    FfiParticleSystemStatus, FfiQuat, FfiVec3, StatusCode, report,
 };
 use acacia_value::{Value, ValueShape};
-use acacia_vfx::engine::component_kit::{ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, system};
+use acacia_vfx::engine::component_kit::{
+    ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, resolve_world_effect, system,
+};
 use acacia_vfx::{
     Particle, ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
-use glam::{Vec2, Vec3, Vec4};
+use glam::{Quat, Vec2, Vec3, Vec4};
 
 const CPU: u8 = 1;
 const GPU: u8 = 2;
@@ -33,7 +36,8 @@ const EMIT_ROTATION: u32 = 16;
 const EMIT_ANGULAR_VELOCITY: u32 = 32;
 const EMIT_COLOR: u32 = 64;
 const EMIT_APPLY_SHAPE: u32 = 128;
-const EMIT_KNOWN: u32 = 255;
+const EMIT_CUSTOM_DATA: u32 = 256;
+const EMIT_KNOWN: u32 = 511;
 
 /// Dimension-specific missing-component and invalid-backend messages.
 #[derive(Debug, Clone, Copy)]
@@ -199,11 +203,53 @@ pub fn particle_system_get_status<Cpu: ParticleSystemComponent, Gpu: ParticleSys
         out.write(FfiParticleSystemStatus {
             particle_count: system::particle_count(system),
             pending_emit: system::pending_emit(system),
+            sub_emitter_particle_count: system::sub_emitter_particle_count(system),
             playback_time: system::playback_time(system),
             state: state_code(system::state(system)),
             emitting: u8::from(system::is_emitting(system)),
             alive: u8::from(system::state(system) != ParticleSystemState::Stopped),
         });
+        StatusCode::Ok
+    })
+}
+
+/// # Safety
+///
+/// `out_ptr` points to `out_cap` writable bytes when the name is not empty.
+pub unsafe fn particle_system_get_clock<Cpu: ParticleSystemComponent, Gpu: ParticleSystemComponent>(
+    meta: &ParticleSystemMeta,
+    entity: FfiEntity,
+    backend: u8,
+    out_ptr: *mut u8,
+    out_cap: i32,
+    out_len: Out<'_, u32>,
+) -> StatusCode {
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
+    }
+    dispatch_system!(meta, read_component_or_report, Cpu, Gpu, entity, backend, |system| {
+        // SAFETY: the caller guarantees `out_ptr` holds `out_cap` writable bytes.
+        unsafe { write_clock_name(Some(system.clock()), out_ptr, out_cap, out_len) }
+    })
+}
+
+/// # Safety
+///
+/// `name_ptr` points to `name_len` readable bytes.
+pub unsafe fn particle_system_set_clock<Cpu: ParticleSystemComponent, Gpu: ParticleSystemComponent>(
+    meta: &ParticleSystemMeta,
+    entity: FfiEntity,
+    backend: u8,
+    name_ptr: *const u8,
+    name_len: i32,
+) -> StatusCode {
+    // SAFETY: the caller guarantees `name_ptr` holds `name_len` readable bytes.
+    let clock = match unsafe { parse_clock_id(name_ptr, name_len) } {
+        Ok(clock) => clock,
+        Err(status) => return status,
+    };
+    dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
+        system.set_clock(clock);
         StatusCode::Ok
     })
 }
@@ -378,7 +424,7 @@ pub fn particle_system_clear_parameters<Cpu: ParticleSystemComponent, Gpu: Parti
     })
 }
 
-fn encode_particle<V: ParticleVec>(particle: &Particle<V>) -> FfiParticle {
+fn encode_particle<V: ParticleVec>(particle: &Particle<V, V::Rotation, V::Spin>) -> FfiParticle {
     let color = particle.color;
     FfiParticle {
         position: particle.position.to_vec3(),
@@ -389,15 +435,16 @@ fn encode_particle<V: ParticleVec>(particle: &Particle<V>) -> FfiParticle {
             b: color.z,
             a: color.w,
         },
+        rotation: V::rotation_lanes(particle.rotation),
+        angular_velocity: Vec3::from_array(V::spin_lanes(particle.angular_velocity)),
+        custom_data: particle.custom_data.to_array(),
         age: particle.age,
         lifetime: particle.lifetime,
         size: particle.size,
-        rotation: particle.rotation,
-        angular_velocity: particle.angular_velocity,
     }
 }
 
-fn decode_particle<V: ParticleVec>(particle: &FfiParticle) -> Particle<V> {
+fn decode_particle<V: ParticleVec>(particle: &FfiParticle) -> Particle<V, V::Rotation, V::Spin> {
     let mut out = Particle::new(
         V::from_vec3(particle.position),
         V::from_vec3(particle.velocity),
@@ -407,8 +454,9 @@ fn decode_particle<V: ParticleVec>(particle: &FfiParticle) -> Particle<V> {
     out.color = Vec4::new(color.r, color.g, color.b, color.a);
     out.age = particle.age;
     out.size = particle.size;
-    out.rotation = particle.rotation;
-    out.angular_velocity = particle.angular_velocity;
+    out.rotation = V::rotation_from_lanes(particle.rotation);
+    out.angular_velocity = V::spin_from_lanes(particle.angular_velocity.to_array());
+    out.custom_data = Vec4::from_array(particle.custom_data);
     out
 }
 
@@ -432,7 +480,7 @@ pub unsafe fn particle_system_get_particles<Cpu: ParticleSystemComponent>(
         Err(err) => return report("out_particles", err),
     };
     dispatch_cpu(meta, entity, backend, read_component_or_report, |system: &Cpu| {
-        let live = system::live_particles(system);
+        let live = system::particles(system);
         let count = live.len();
         let _ = write_iter(out_particles, live.map(|particle| encode_particle(&particle)));
         out_count.write(i32::try_from(count).unwrap_or(i32::MAX));
@@ -543,6 +591,90 @@ pub fn particle_system_simulate<Cpu: ParticleSystemComponent, Gpu: ParticleSyste
     })
 }
 
+/// The 3D `simulate_step` export: advance the system by `dt` seconds of
+/// frame time with `effect`, the emitter at `position` and oriented by
+/// `rotation`. The effect resolves through the world's asset server; one not
+/// loaded yet is an invalid argument.
+pub fn particle_system_simulate_step3d<Cpu, Gpu>(
+    meta: &ParticleSystemMeta,
+    entity: FfiEntity,
+    backend: u8,
+    effect: IdIn<'_>,
+    dt: f32,
+    position: FfiVec3,
+    rotation: FfiQuat,
+) -> StatusCode
+where
+    Cpu: ParticleSystemComponent<Vec = Vec3>,
+    Gpu: ParticleSystemComponent<Vec = Vec3>,
+{
+    let rotation = Quat::from(rotation);
+    if !rotation.is_finite() || rotation.length_squared() <= 0.0 {
+        return invalid("rotation must be a finite, non-zero quaternion");
+    }
+    simulate_step::<Cpu, Gpu>(meta, entity, backend, effect, dt, position, rotation.normalize())
+}
+
+/// The 2D `simulate_step` export: advance the system by `dt` seconds of
+/// frame time with `effect`, the emitter at `position` (its `x` and `y`) and
+/// turned by `rotation` radians.
+pub fn particle_system_simulate_step2d<Cpu, Gpu>(
+    meta: &ParticleSystemMeta,
+    entity: FfiEntity,
+    backend: u8,
+    effect: IdIn<'_>,
+    dt: f32,
+    position: FfiVec3,
+    rotation: f32,
+) -> StatusCode
+where
+    Cpu: ParticleSystemComponent<Vec = Vec2>,
+    Gpu: ParticleSystemComponent<Vec = Vec2>,
+{
+    if !rotation.is_finite() {
+        return invalid("rotation must be finite");
+    }
+    simulate_step::<Cpu, Gpu>(meta, entity, backend, effect, dt, position, rotation)
+}
+
+fn simulate_step<Cpu, Gpu>(
+    meta: &ParticleSystemMeta,
+    entity: FfiEntity,
+    backend: u8,
+    effect: IdIn<'_>,
+    dt: f32,
+    position: FfiVec3,
+    rotation: <Cpu::Vec as ParticleVec>::Rotation,
+) -> StatusCode
+where
+    Cpu: ParticleSystemComponent,
+    Gpu: ParticleSystemComponent<Vec = Cpu::Vec>,
+{
+    let effect = match required(effect) {
+        Ok(bytes) => AssetRef::new(acacia_core::engine::asset_id_from_bytes(*bytes)),
+        Err(err) => return report("effect", err),
+    };
+    if !dt.is_finite() || dt < 0.0 {
+        return invalid("dt must be finite and not negative");
+    }
+    let position = Vec3::from(position);
+    if !position.is_finite() {
+        return invalid("position must be finite");
+    }
+    let resolved = with_world_status(|world| {
+        resolve_world_effect(world, effect).ok_or_else(|| invalid("effect is not a loaded particle effect"))
+    });
+    let effect = match resolved {
+        Ok(effect) => effect,
+        Err(status) => return status,
+    };
+    let position = <Cpu::Vec as ParticleVec>::from_vec3(position);
+    dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
+        system::simulate_step(system, &effect, dt, position, rotation);
+        StatusCode::Ok
+    })
+}
+
 pub fn particle_system_emit<Cpu: ParticleSystemComponent, Gpu: ParticleSystemComponent>(
     meta: &ParticleSystemMeta,
     entity: FfiEntity,
@@ -555,15 +687,16 @@ pub fn particle_system_emit<Cpu: ParticleSystemComponent, Gpu: ParticleSystemCom
     })
 }
 
-fn decode_emit_params<V: ParticleVec>(params: &FfiParticleEmitParams) -> ParticleEmitParams<V> {
+fn decode_emit_params<V: ParticleVec>(params: &FfiParticleEmitParams) -> ParticleEmitParams<V, V::Rotation, V::Spin> {
     let set = |bit: u32| params.flags & bit != 0;
     let mut emit = ParticleEmitParams::new();
     emit.position = set(EMIT_POSITION).then(|| V::from_vec3(params.position));
     emit.velocity = set(EMIT_VELOCITY).then(|| V::from_vec3(params.velocity));
     emit.lifetime = set(EMIT_LIFETIME).then_some(params.lifetime);
     emit.size = set(EMIT_SIZE).then_some(params.size);
-    emit.rotation = set(EMIT_ROTATION).then_some(params.rotation);
-    emit.angular_velocity = set(EMIT_ANGULAR_VELOCITY).then_some(params.angular_velocity);
+    emit.rotation = set(EMIT_ROTATION).then(|| V::rotation_from_lanes(params.rotation));
+    emit.angular_velocity = set(EMIT_ANGULAR_VELOCITY).then(|| V::spin_from_lanes(params.angular_velocity.to_array()));
+    emit.custom_data = set(EMIT_CUSTOM_DATA).then(|| Vec4::from_array(params.custom_data));
     emit.color = set(EMIT_COLOR).then(|| {
         let color = params.color;
         Vec4::new(color.r, color.g, color.b, color.a)

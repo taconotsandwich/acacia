@@ -51,7 +51,8 @@ impl<V: SimVec> OpContext<'_, V> {
 /// `scratch.offset`, which [`integrate`] adds to this step's motion only.
 /// Color and size are rebuilt from the start values every step and each
 /// color or size op multiplies them; rotation is rebuilt from the start
-/// rotation and angular velocity and each rotation op adds to it.
+/// rotation turned by the angular velocity for the particle's age, and each
+/// rotation op turns it further about the particle's facing axis.
 pub(crate) fn run_ops<V: SimVec>(
     particles: &mut ParticleBuffer<V>,
     effect: &CompiledEffect,
@@ -95,7 +96,7 @@ pub(crate) fn run_ops<V: SimVec>(
         rotation.copy_from_slice(lanes.start_rotation);
         if let Some(spin) = lanes.angular_velocity {
             for ((rotation, spin), age) in rotation.iter_mut().zip(spin).zip(lanes.age.iter()) {
-                *rotation += spin * age;
+                *rotation = V::spun(*rotation, *spin, *age);
             }
         }
     }
@@ -186,16 +187,17 @@ pub(crate) fn run_ops<V: SimVec>(
             Op::Rotation { rotation: value } => {
                 if let Some(rotation) = rotation.as_deref_mut() {
                     for i in 0..count {
-                        rotation[i] += value.eval(t[i], random(i), channel, cx.eval);
+                        let angle = value.eval(t[i], random(i), channel, cx.eval);
+                        rotation[i] = V::turned(rotation[i], angle);
                     }
                 }
             }
             Op::TextureSheet { grid, frame, cycles } => {
-                if let Some(custom) = lanes.custom_data.as_deref_mut() {
+                if let Some(cell) = lanes.frame.as_deref_mut() {
                     let frames = grid.x.saturating_mul(grid.y).max(1);
                     for i in 0..count {
                         let progress = frame.eval(t[i], random(i), channel, cx.eval);
-                        custom[i][0] = sheet_frame(progress, *cycles, frames) as f32;
+                        cell[i] = sheet_frame(progress, *cycles, frames) as f32;
                     }
                 }
             }

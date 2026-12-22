@@ -14,18 +14,19 @@
 //! [`GpuParticleSystem2D`]: acacia_particles2d::GpuParticleSystem2D
 //! [`FfiParticleSystem`]: acacia_scripting_core::FfiParticleSystem
 
-use acacia_ffi_abi::{In, Out};
+use acacia_ffi_abi::{IdIn, In, Out};
 use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
 use acacia_rendering_ffi::particle_system::{
     ParticleSystemMeta, particle_system_clear, particle_system_clear_parameters, particle_system_emit,
-    particle_system_emit_with, particle_system_get, particle_system_get_parameter, particle_system_get_particles,
-    particle_system_get_status, particle_system_has_parameter, particle_system_pause, particle_system_play,
-    particle_system_reset_parameter, particle_system_restart, particle_system_set, particle_system_set_parameter,
-    particle_system_set_particles, particle_system_simulate, particle_system_stop,
+    particle_system_emit_with, particle_system_get, particle_system_get_clock, particle_system_get_parameter,
+    particle_system_get_particles, particle_system_get_status, particle_system_has_parameter, particle_system_pause,
+    particle_system_play, particle_system_reset_parameter, particle_system_restart, particle_system_set,
+    particle_system_set_clock, particle_system_set_parameter, particle_system_set_particles, particle_system_simulate,
+    particle_system_simulate_step2d, particle_system_stop,
 };
 use acacia_scripting_core::{
     FfiBool, FfiEntity, FfiParticle, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem,
-    FfiParticleSystemStatus, StatusCode,
+    FfiParticleSystemStatus, FfiVec3, StatusCode,
 };
 
 const META: ParticleSystemMeta = ParticleSystemMeta {
@@ -72,6 +73,54 @@ pub extern "C" fn acacia_particle_system2d_get_status(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         particle_system_get_status::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend, out)
+    })
+}
+
+/// Write the name of the clock that drives the system into `out_ptr`;
+/// `out_len` receives its length in bytes.
+///
+/// # Safety
+///
+/// `out_ptr` points to `out_cap` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_particle_system2d_get_clock(
+    entity: FfiEntity,
+    backend: u8,
+    out_ptr: *mut u8,
+    out_cap: i32,
+    out_len: Out<'_, u32>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller upholds the `out_ptr` / `out_cap` contract.
+        unsafe {
+            particle_system_get_clock::<CpuParticleSystem2D, GpuParticleSystem2D>(
+                &META, entity, backend, out_ptr, out_cap, out_len,
+            )
+        }
+    })
+}
+
+/// Drive the system by the clock named `name_ptr` (UTF-8, `name_len` bytes).
+///
+/// # Safety
+///
+/// `name_ptr` points to `name_len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_particle_system2d_set_clock(
+    entity: FfiEntity,
+    backend: u8,
+    name_ptr: *const u8,
+    name_len: i32,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller upholds the `name_ptr` / `name_len` contract.
+        unsafe {
+            particle_system_set_clock::<CpuParticleSystem2D, GpuParticleSystem2D>(
+                &META, entity, backend, name_ptr, name_len,
+            )
+        }
     })
 }
 
@@ -300,6 +349,27 @@ pub extern "C" fn acacia_particle_system2d_simulate(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         particle_system_simulate::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend, seconds, restart)
+    })
+}
+
+/// Advance the system by `dt` seconds of frame time with the effect
+/// `effect` (16 asset id bytes), the emitter at `position` and turned by `rotation` radians:
+/// the standalone step, outside the engine's simulate systems. The effect
+/// must already be loaded.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system2d_simulate_step(
+    entity: FfiEntity,
+    backend: u8,
+    effect: IdIn<'_>,
+    dt: f32,
+    position: FfiVec3,
+    rotation: f32,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        particle_system_simulate_step2d::<CpuParticleSystem2D, GpuParticleSystem2D>(
+            &META, entity, backend, effect, dt, position, rotation,
+        )
     })
 }
 

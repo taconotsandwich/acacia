@@ -9,8 +9,10 @@ Package: `acacia-particles3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Declares the two 3D components with `define_particle_system!` and their
-  death, collision and finished events with `define_particle_events!`.
+- Declares the two 3D components with `define_particle_system!`, the
+  `ParticleSystem3D` handle over either with
+  `define_particle_system_handle!`, and their death, collision and
+  finished events with `define_particle_events!`.
 - Supplies what `acacia-vfx` leaves to a dimension: the emitter transform,
   the camera for LOD, culling and drawing, mesh geometry and surface
   samples, and a `CollisionProvider` over `PhysicsWorld3D`.
@@ -22,7 +24,7 @@ Package: `acacia-particles3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components` | The two components, `Particle3D`, `ParticleEmitParams3D`, the GPU executor registration and the node descriptors (`register_particle_system_3d_descriptors`) |
+| `components` | The two components, the `ParticleSystem3D` handle, `Particle3D`, `ParticleEmitParams3D`, the GPU executor registration and the node descriptors (`register_particle_system_3d_descriptors`) |
 | `events` | `ParticleDeathEvent3D`, `ParticleCollisionEvent3D`, `ParticleSystemFinishedEvent3D` and the `ParticleEvents3D` bundle |
 | `simulate` | `particle_simulate_3d`, the `Update` system run once per component type |
 | `culling` | `CameraView3D` and `emitter_lod_inputs_3d`: distance and frustum test against one camera |

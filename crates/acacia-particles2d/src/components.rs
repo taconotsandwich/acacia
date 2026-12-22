@@ -11,13 +11,13 @@ use acacia_vfx::{
     ParticleParameters, ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
-use crate::events::{ParticleCollisionEvent2D, ParticleDeathEvent2D, ParticleEvents2D};
+use crate::events::ParticleEvents2D;
 
 /// A [`Particle`] of a 2D particle system.
-pub type Particle2D = Particle<Vec2>;
+pub type Particle2D = Particle<Vec2, f32, f32>;
 
 /// [`ParticleEmitParams`] for a 2D particle system.
-pub type ParticleEmitParams2D = ParticleEmitParams<Vec2>;
+pub type ParticleEmitParams2D = ParticleEmitParams<Vec2, f32, f32>;
 
 pub(crate) fn node_pose_2d(world: &acacia_ecs::world::World, entity: acacia_ecs::Entity) -> (glam::Vec3, glam::Quat) {
     world.get_component::<acacia_ecs::WorldTransform2D>(entity).map_or(
@@ -75,17 +75,25 @@ const GPU_2D: ParticleSystemDescriptor = ParticleSystemDescriptor {
 
 acacia_vfx::define_particle_system! {
     /// Simulates its particles on the CPU, in the 2D particle phases. Game
-    /// code can read and write its particles and receives its death and
-    /// collision events.
-    CpuParticleSystem2D, Vec2, f32, "2D", Cpu,
-    events = ParticleEvents2D, ParticleDeathEvent2D, ParticleCollisionEvent2D
+    /// code can read and write its particles; its death and collision
+    /// events go to the event queue.
+    CpuParticleSystem2D, Vec2, f32, f32, "2D", Cpu,
+    events = ParticleEvents2D
 }
 
 acacia_vfx::define_particle_system! {
     /// Simulates its particles on the GPU, in the 2D particle phases. Its
     /// particles stay on the device.
-    GpuParticleSystem2D, Vec2, f32, "2D", Gpu,
-    events = ParticleEvents2D, ParticleDeathEvent2D, ParticleCollisionEvent2D
+    GpuParticleSystem2D, Vec2, f32, f32, "2D", Gpu,
+    events = ParticleEvents2D
+}
+
+acacia_vfx::define_particle_system_handle! {
+    /// A borrowed [`CpuParticleSystem2D`] or [`GpuParticleSystem2D`], for
+    /// code that drives a node's system whichever backend it simulates on.
+    /// Build one from either component with `From`, and match on it to reach
+    /// what only one backend has.
+    ParticleSystem2D, CpuParticleSystem2D, GpuParticleSystem2D, Vec2, f32, f32, "2D"
 }
 
 #[cfg(test)]

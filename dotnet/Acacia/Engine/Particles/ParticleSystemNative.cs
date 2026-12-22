@@ -1,4 +1,6 @@
 using System.Buffers;
+using System.Runtime.InteropServices;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Particles;
 
@@ -54,6 +56,8 @@ internal abstract class ParticleSystemNative
     internal abstract StatusCode NativeHasParameter(nint name, int length, nint has);
     internal abstract StatusCode NativeResetParameter(nint name, int length, nint removed);
     internal abstract StatusCode NativeClearParameters();
+    internal abstract StatusCode NativeGetClock(nint buffer, int capacity, nint length);
+    internal abstract StatusCode NativeSetClock(nint name, int length);
     internal abstract StatusCode NativeGetParticles(nint destination, int capacity, nint live);
     internal abstract StatusCode NativeSetParticles(nint particles, int count, nint written);
 
@@ -156,6 +160,22 @@ internal abstract class ParticleSystemNative
         }
     }
 
+    internal string Clock
+    {
+        get =>
+            ClockNameCodec.ReadClockName(
+                (buffer, capacity, length) => NativeGetClock(buffer, capacity, length),
+                Check
+            );
+        set =>
+            ClockNameCodec.WriteClockName(
+                value,
+                allowEmpty: false,
+                (name, length) => NativeSetClock(name, length),
+                Check
+            );
+    }
+
     // -- Runtime state -----------------------------------------------------
 
     internal unsafe FfiParticleSystemStatus Status()
@@ -174,6 +194,8 @@ internal abstract class ParticleSystemNative
     internal int ParticleCount => ToInt(Status().ParticleCount, "ParticleCount");
 
     internal int PendingEmit => ToInt(Status().PendingEmit, "PendingEmit");
+
+    internal int SubEmitterParticleCount => ToInt(Status().SubEmitterParticleCount, "SubEmitterParticleCount");
 
     internal float PlaybackTime => Status().PlaybackTime;
 
@@ -199,6 +221,18 @@ internal abstract class ParticleSystemNative
         Check(NativeSimulate(seconds, restart ? (byte)1 : (byte)0));
     }
 
+    /// <summary>
+    /// Validate a standalone step's effect and frame time, and write the
+    /// effect's asset id bytes into <paramref name="idBytes"/>.
+    /// </summary>
+    internal static void PrepareStep(AssetRef<ParticleEffectAsset> effect, float deltaTime, Span<byte> idBytes)
+    {
+        if (effect.IsEmpty)
+            throw new ArgumentException("The particle effect reference must not be empty.", nameof(effect));
+        RuntimeReferenceGuards.RequireNonNegative(deltaTime, nameof(deltaTime));
+        UuidConvert.ToBigEndian(effect.Id.Value, idBytes);
+    }
+
     internal void Emit(int count)
     {
         if (count < 0)
@@ -221,7 +255,7 @@ internal abstract class ParticleSystemNative
     // -- Particle access -----------------------------------------------------
 
     /// <summary>Copy up to <paramref name="destination"/>'s length of live particles.</summary>
-    /// <returns>The number of particles copied.</returns>
+    /// <returns>The live particle count, which may exceed the destination's length.</returns>
     internal unsafe int GetParticles(Span<FfiParticle> destination)
     {
         int live;
@@ -231,27 +265,42 @@ internal abstract class ParticleSystemNative
         }
         if (live < 0)
             throw new InvalidOperationException($"Native {_typeName} returned a negative particle count.");
-        return Math.Min(live, destination.Length);
+        return live;
     }
 
     internal delegate T FromFfiParticle<out T>(in FfiParticle particle);
 
     internal delegate FfiParticle ToFfiParticle<T>(in T particle);
 
+    /// <summary>Copy up to <paramref name="destination"/>'s length of live particles.</summary>
+    /// <returns>The live particle count, which may exceed the destination's length.</returns>
     internal int GetParticles<T>(Span<T> destination, FromFfiParticle<T> fromFfi)
     {
         FfiParticle[] buffer = ArrayPool<FfiParticle>.Shared.Rent(destination.Length);
         try
         {
-            int copied = GetParticles(buffer.AsSpan(0, destination.Length));
+            int live = GetParticles(buffer.AsSpan(0, destination.Length));
+            int copied = Math.Min(live, destination.Length);
             for (int i = 0; i < copied; i++)
                 destination[i] = fromFfi(in buffer[i]);
-            return copied;
+            return live;
         }
         finally
         {
             ArrayPool<FfiParticle>.Shared.Return(buffer);
         }
+    }
+
+    /// <summary>Clear <paramref name="destination"/> and fill it with every live particle.</summary>
+    /// <returns>The live particle count, the list's new length.</returns>
+    internal int GetParticles<T>(List<T> destination, FromFfiParticle<T> fromFfi)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        int live = GetParticles(Span<FfiParticle>.Empty);
+        CollectionsMarshal.SetCount(destination, live);
+        int copied = Math.Min(GetParticles(CollectionsMarshal.AsSpan(destination), fromFfi), live);
+        CollectionsMarshal.SetCount(destination, copied);
+        return copied;
     }
 
     internal int SetParticles<T>(ReadOnlySpan<T> particles, ToFfiParticle<T> toFfi)
