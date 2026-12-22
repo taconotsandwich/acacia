@@ -433,7 +433,42 @@ public partial class TimelineTomlLoaderTests
 
         var clip = (TimelineCurveClip<Vector3>)asset.Tracks[0].Clips[0];
         Assert.Equal(Ease.InOutSine, clip.BlendInCurve);
-        Assert.Equal(ClipExtrapolation.Loop, clip.PostExtrapolation);
+        Assert.Equal(CurveExtrapolation.Loop, clip.PostExtrapolation);
+    }
+
+    /// <summary>A clip extrapolates with the curve modes; no extrapolation is the key left out.</summary>
+    [Theory]
+    [InlineData("None")]
+    [InlineData("Hold")]
+    [InlineData("1")]
+    public void Load_ExtrapolationThatIsNotACurveMode_Throws(string mode)
+    {
+        var ex = Assert.Throws<FormatException>(() =>
+            TimelineTomlLoader.Load(MoveTimeline(("pre_extrapolation", mode)))
+        );
+
+        Assert.Equal($"timeline TOML: unknown clip extrapolation mode '{mode}'", ex.Message);
+    }
+
+    [Fact]
+    public void Load_ExtrapolationLeftOut_IsNone()
+    {
+        var clip = TimelineTomlLoader.Load(MoveTimeline()).Tracks[0].Clips[0];
+
+        Assert.Null(clip.PreExtrapolation);
+        Assert.Null(clip.PostExtrapolation);
+    }
+
+    /// <summary>Every curve mode loads; the validator refuses the ones a clip cannot use.</summary>
+    [Theory]
+    [InlineData("LoopWithOffset", CurveExtrapolation.LoopWithOffset)]
+    [InlineData("Linear", CurveExtrapolation.Linear)]
+    public void Load_ValueOnlyExtrapolation_LoadsForTheValidatorToRefuse(string name, CurveExtrapolation mode)
+    {
+        var asset = TimelineTomlLoader.Load(MoveTimeline(("post_extrapolation", name)));
+
+        Assert.Equal(mode, asset.Tracks[0].Clips[0].PostExtrapolation);
+        Assert.Contains(TimelineValidator.Validate(asset), d => d.Code == "ExtrapolationModeNotForClips");
     }
 
     [Theory]
@@ -523,7 +558,7 @@ public partial class TimelineTomlLoaderTests
 
         var clip = TimelineTomlLoader.Load(document).Tracks[0].Clips[0];
 
-        Assert.Equal(ClipExtrapolation.PingPong, clip.PreExtrapolation);
-        Assert.Equal(ClipExtrapolation.PingPong, clip.PostExtrapolation);
+        Assert.Equal(CurveExtrapolation.PingPong, clip.PreExtrapolation);
+        Assert.Equal(CurveExtrapolation.PingPong, clip.PostExtrapolation);
     }
 }

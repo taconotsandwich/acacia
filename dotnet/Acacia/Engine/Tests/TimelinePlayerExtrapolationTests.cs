@@ -70,7 +70,7 @@ public class TimelinePlayerExtrapolationTests
                 CurveInterpolation.Linear
             )
         );
-        clip.PostExtrapolation = ClipExtrapolation.Hold;
+        clip.PostExtrapolation = CurveExtrapolation.Clamp;
         var (player, binder) = Start<RecordingBinder<Vector3>>(Vec3Id, clip);
 
         PlayTo(player, 4.5f);
@@ -82,24 +82,24 @@ public class TimelinePlayerExtrapolationTests
         Assert.True(binder.ApplyCount > applied, "the held value is written every frame");
     }
 
-    /// <summary>The clip covers [1, 3) and reads 10 x its local time, so it repeats every 2 s.</summary>
+    /// <summary>
+    /// The clip covers [1, 3) and reads 10 x its local time, so it repeats every 2 s. At its end
+    /// the curve wrap keeps the end of the clip; the next pass starts just after it.
+    /// </summary>
     [Theory]
-    [InlineData(ClipExtrapolation.Loop, 3f, 0f)]
-    [InlineData(ClipExtrapolation.Loop, 3.5f, 5f)]
-    [InlineData(ClipExtrapolation.Loop, 4.75f, 17.5f)]
-    [InlineData(ClipExtrapolation.Loop, 5.5f, 5f)]
-    [InlineData(ClipExtrapolation.Loop, 9.5f, 5f)]
-    [InlineData(ClipExtrapolation.PingPong, 3f, 20f)]
-    [InlineData(ClipExtrapolation.PingPong, 3.5f, 15f)]
-    [InlineData(ClipExtrapolation.PingPong, 4.75f, 2.5f)]
-    [InlineData(ClipExtrapolation.PingPong, 5.5f, 5f)]
-    [InlineData(ClipExtrapolation.PingPong, 7.5f, 15f)]
-    public void PostLoopAndPingPong_FloatTrack_RepeatTheClip(ClipExtrapolation mode, float time, float expected)
+    [InlineData(CurveExtrapolation.Loop, 3f, 20f)]
+    [InlineData(CurveExtrapolation.Loop, 3.5f, 5f)]
+    [InlineData(CurveExtrapolation.Loop, 4.75f, 17.5f)]
+    [InlineData(CurveExtrapolation.Loop, 5.5f, 5f)]
+    [InlineData(CurveExtrapolation.Loop, 9.5f, 5f)]
+    [InlineData(CurveExtrapolation.PingPong, 3f, 20f)]
+    [InlineData(CurveExtrapolation.PingPong, 3.5f, 15f)]
+    [InlineData(CurveExtrapolation.PingPong, 4.75f, 2.5f)]
+    [InlineData(CurveExtrapolation.PingPong, 5.5f, 5f)]
+    [InlineData(CurveExtrapolation.PingPong, 7.5f, 15f)]
+    public void PostLoopAndPingPong_FloatTrack_RepeatTheClip(CurveExtrapolation mode, float time, float expected)
     {
-        var (player, binder) = Start<RecordingBinder<float>>(
-            FloatId,
-            FloatClip("ramp", 1f, ClipExtrapolation.None, mode)
-        );
+        var (player, binder) = Start<RecordingBinder<float>>(FloatId, FloatClip("ramp", 1f, null, mode));
 
         PlayTo(player, time);
 
@@ -109,10 +109,7 @@ public class TimelinePlayerExtrapolationTests
     [Fact]
     public void None_LeavesThePropertyUnwrittenOutsideTheClip()
     {
-        var (player, binder) = Start<RecordingBinder<float>>(
-            FloatId,
-            FloatClip("ramp", 1f, ClipExtrapolation.None, ClipExtrapolation.None)
-        );
+        var (player, binder) = Start<RecordingBinder<float>>(FloatId, FloatClip("ramp", 1f, null, null));
 
         PlayTo(player, 0.75f);
         Assert.Equal(0, binder.ApplyCount);
@@ -131,8 +128,8 @@ public class TimelinePlayerExtrapolationTests
     {
         var (player, binder) = Start<RecordingBinder<float>>(
             FloatId,
-            FloatClip("first", 0f, ClipExtrapolation.None, ClipExtrapolation.None),
-            FloatClip("second", 4f, ClipExtrapolation.Hold, ClipExtrapolation.None)
+            FloatClip("first", 0f, null, null),
+            FloatClip("second", 4f, CurveExtrapolation.Clamp, null)
         );
 
         PlayTo(player, 1.5f);
@@ -166,7 +163,7 @@ public class TimelinePlayerExtrapolationTests
                 CurveInterpolation.Linear
             )
         );
-        looping.PostExtrapolation = ClipExtrapolation.Loop;
+        looping.PostExtrapolation = CurveExtrapolation.Loop;
         var steady = CurveClip(
             "steady",
             0f,
@@ -195,7 +192,7 @@ public class TimelinePlayerExtrapolationTests
             CurveInterpolation.Linear
         );
         var clip = CurveClip("tint", 1f, 2f, curve);
-        clip.PostExtrapolation = ClipExtrapolation.Loop;
+        clip.PostExtrapolation = CurveExtrapolation.Loop;
         var (player, binder) = Start<RecordingBinder<Color>>(ColorId, clip);
 
         PlayTo(player, 1.5f);
@@ -211,16 +208,16 @@ public class TimelinePlayerExtrapolationTests
     /// it and at the timeline end, where once-mode playback stops.
     /// </summary>
     [Theory]
-    [InlineData(ClipExtrapolation.Hold, 0.5f, 0f)]
-    [InlineData(ClipExtrapolation.Hold, 6f, 20f)]
-    [InlineData(ClipExtrapolation.Hold, 10f, 20f)]
-    [InlineData(ClipExtrapolation.Loop, 0.5f, 15f)]
-    [InlineData(ClipExtrapolation.Loop, 7.5f, 5f)]
-    [InlineData(ClipExtrapolation.Loop, 10f, 10f)]
-    [InlineData(ClipExtrapolation.PingPong, 0.5f, 5f)]
-    [InlineData(ClipExtrapolation.PingPong, 7.5f, 15f)]
-    [InlineData(ClipExtrapolation.PingPong, 10f, 10f)]
-    public void SeekIntoAnExtrapolatedGap_EqualsPlayingIntoIt(ClipExtrapolation mode, float time, float expected)
+    [InlineData(CurveExtrapolation.Clamp, 0.5f, 0f)]
+    [InlineData(CurveExtrapolation.Clamp, 6f, 20f)]
+    [InlineData(CurveExtrapolation.Clamp, 10f, 20f)]
+    [InlineData(CurveExtrapolation.Loop, 0.5f, 15f)]
+    [InlineData(CurveExtrapolation.Loop, 7.5f, 5f)]
+    [InlineData(CurveExtrapolation.Loop, 10f, 10f)]
+    [InlineData(CurveExtrapolation.PingPong, 0.5f, 5f)]
+    [InlineData(CurveExtrapolation.PingPong, 7.5f, 15f)]
+    [InlineData(CurveExtrapolation.PingPong, 10f, 10f)]
+    public void SeekIntoAnExtrapolatedGap_EqualsPlayingIntoIt(CurveExtrapolation mode, float time, float expected)
     {
         var (played, playedBinder) = Start<RecordingBinder<float>>(FloatId, FloatClip("ramp", 1f, mode, mode));
         PlayTo(played, time);
@@ -239,7 +236,7 @@ public class TimelinePlayerExtrapolationTests
     {
         // Speed 2 gives the clip a local length of 4. At t = 4 the ping-pong has run u = 6:
         // forward to 4, then back down to 2.
-        var clip = FloatClip("ramp", 1f, ClipExtrapolation.Hold, ClipExtrapolation.PingPong);
+        var clip = FloatClip("ramp", 1f, CurveExtrapolation.Clamp, CurveExtrapolation.PingPong);
         clip.SpeedMultiplier = 2f;
         var (player, binder) = Start<DispatchRecorder>(DispatchId, clip);
 
@@ -261,8 +258,8 @@ public class TimelinePlayerExtrapolationTests
     private static TimelineCurveClip<float> FloatClip(
         string id,
         float start,
-        ClipExtrapolation pre,
-        ClipExtrapolation post
+        CurveExtrapolation? pre,
+        CurveExtrapolation? post
     )
     {
         var clip = CurveClip(

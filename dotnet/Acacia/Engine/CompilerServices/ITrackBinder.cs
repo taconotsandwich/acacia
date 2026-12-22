@@ -15,7 +15,8 @@ public interface ITrackBinder
 {
     /// <summary>
     /// Called once per frame when the track has an active clip, or a curve clip that fills the
-    /// current time through its <see cref="ClipExtrapolation"/>. The clip is passed so
+    /// current time through its <see cref="TimelineClip.PreExtrapolation"/> or
+    /// <see cref="TimelineClip.PostExtrapolation"/>. The clip is passed so
     /// typed binders can cast to their concrete subtype (e.g. <see cref="TimelineCurveClip{T}"/>)
     /// and sample their own payload without the player having to know the value type.
     /// </summary>

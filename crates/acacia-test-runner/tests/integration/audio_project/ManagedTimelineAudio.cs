@@ -6,7 +6,9 @@ using Acacia.Testing;
 
 /// <summary>
 /// Plays the registered AudioTrackBinder through the engine's own TimelinePlayer on a real node,
-/// which the engine ticks, and reads the result from the manual mixer. The ramp sound encodes its playback position in its sample value, so a block of rendered
+/// which the engine ticks, and reads the result from the manual mixer. Each scenario plays a
+/// timeline asset authored in the fixture project, as a game plays the timelines its editor wrote.
+/// The ramp sound encodes its playback position in its sample value, so a block of rendered
 /// audio says where each voice is reading and how many voices are sounding. The mixer only moves
 /// when this test renders, so the head and the position differ on purpose: a voice restarted at
 /// the head reads somewhere else.
@@ -32,8 +34,19 @@ public sealed class ManagedTimelineAudio
     {
         using var rampHandle = Assets.Load(Assets.Resolve<AudioClipAsset>("project://assets/audio/timeline_ramp.wav"));
         using var levelHandle = Assets.Load(Assets.Resolve<AudioClipAsset>("project://assets/audio/timeline_level.wav"));
+        using var seekHandle = Assets.Load(Authored("timeline_seek"));
+        using var oneClipHandle = Assets.Load(Authored("timeline_one_clip"));
+        using var loopHandle = Assets.Load(Authored("timeline_loop"));
+        using var overlapHandle = Assets.Load(Authored("timeline_overlap"));
+        using var clipEndsHandle = Assets.Load(Authored("timeline_clip_ends"));
         await rampHandle.Ready;
         AudioClipAsset level = await levelHandle.Ready;
+        var timelines = new Timelines(
+            await seekHandle.Ready,
+            await oneClipHandle.Ready,
+            await loopHandle.Ready,
+            await overlapHandle.Ready,
+            await clipEndsHandle.Ready);
         // A wait resumes before that frame's Update, so the first tick has run only after two.
         await test.Wait.Frames(2);
         Expect.Equal<AudioOutputMode?>(AudioOutputMode.Manual, Audio.OutputMode);
@@ -45,7 +58,7 @@ public sealed class ManagedTimelineAudio
         AudioSource3D source = Audio.Spawn3D(level, new AudioSpawnOptions { AutoPlay = false });
         ExpectSilent("before the first voice");
         double gain = Calibrate(source);
-        var scene = new Scene(test, player, source, rampHandle.AssetRef, levelHandle.AssetRef, gain);
+        var scene = new Scene(test, player, source, timelines, gain);
 
         await scene.SeekIntoAClip();
         double resumedAfter = await scene.PauseAndResume();
@@ -67,6 +80,9 @@ public sealed class ManagedTimelineAudio
             ["resume_read_seconds_past_the_pause"] = resumedAfter,
         });
     }
+
+    private static AssetRef<TimelineAsset> Authored(string name) =>
+        Assets.Resolve<TimelineAsset>($"project://assets/timelines/{name}.acaciadata");
 
     // The source's own gain, measured without the binder: the 3D path decides it, not the signal.
     private static double Calibrate(AudioSource3D source)
@@ -99,17 +115,25 @@ public sealed class ManagedTimelineAudio
             Expect.Equal(0f, sample, $"silence {when}");
     }
 
+    // The authored timelines: one ramp clip from 1 s to 4 s, one from 0 s to 4 s, one looping over its
+    // 2 s, the ramp beside a level clip over the same 4 s, and the ramp beside a level clip of 2 s.
+    private sealed record Timelines(
+        TimelineAsset Seek,
+        TimelineAsset OneClip,
+        TimelineAsset Loop,
+        TimelineAsset Overlap,
+        TimelineAsset ClipEnds);
+
     private sealed class Scene(
         TestContext test,
         TimelinePlayer player,
         AudioSource3D source,
-        AssetRef<AudioClipAsset> ramp,
-        AssetRef<AudioClipAsset> level,
+        Timelines timelines,
         double gain)
     {
         public async Task SeekIntoAClip()
         {
-            Use(5f, WrapMode.Once, source, Track("ramp", Clip("ramp", 1f, 3f, ramp)));
+            Use(timelines.Seek, WrapMode.Once, source);
             player.Play();
             double position = ExpectRamp(await SeekAndTick(2.5f) - 1f, "seek into the clip");
 
@@ -128,7 +152,7 @@ public sealed class ManagedTimelineAudio
 
         public async Task<double> PauseAndResume()
         {
-            Use(5f, WrapMode.Once, source, Track("ramp", Clip("ramp", 0f, 4f, ramp)));
+            Use(timelines.OneClip, WrapMode.Once, source);
             player.Play();
             double position = ExpectRamp(await SeekAndTick(2f), "before the pause");
 
@@ -158,7 +182,7 @@ public sealed class ManagedTimelineAudio
 
         public async Task CrossALoop()
         {
-            Use(2f, WrapMode.Loop, source, Track("ramp", Clip("ramp", 0f, 2f, ramp)));
+            Use(timelines.Loop, WrapMode.Loop, source);
             player.Play();
             float before = await SeekAndTick(1.97f);
             ExpectRamp(before, "the last tick before the wrap");
@@ -178,13 +202,13 @@ public sealed class ManagedTimelineAudio
 
         public async Task OverlapThenMuteOneTrack()
         {
-            TimelineTrack rampTrack = Track("ramp", Clip("ramp", 0f, 4f, ramp));
-            TimelineTrack levelTrack = Track("level", Clip("level", 0f, 4f, level));
-            Use(5f, WrapMode.Once, source, rampTrack, levelTrack);
+            Use(timelines.Overlap, WrapMode.Once, source);
             player.Play();
             double position = ExpectRamp(await SeekAndTick(1f), "two tracks overlapping", Level);
 
-            levelTrack.Muted = true;
+            // Muting a track is an editor toggle with no game API, so the test reaches the timeline
+            // the asset loaded, as the editor does.
+            timelines.Overlap.Timeline!.Tracks.Single(track => track.Name == "level").Muted = true;
             await test.Wait.Frames(2);
             position = ExpectRamp(position, "the ramp alone after the other track muted");
             await test.Wait.Frames(1);
@@ -195,9 +219,7 @@ public sealed class ManagedTimelineAudio
 
         public async Task OneClipEndsWhileTheOtherPlays()
         {
-            Use(5f, WrapMode.Once, source,
-                Track("ramp", Clip("ramp", 0f, 4f, ramp)),
-                Track("level", Clip("level", 0f, 2f, level)));
+            Use(timelines.ClipEnds, WrapMode.Once, source);
             player.Play();
             double position = ExpectRamp(await SeekAndTick(1.97f), "both clips inside", Level);
 
@@ -212,7 +234,7 @@ public sealed class ManagedTimelineAudio
         {
             source.SetSound(sound);
             AudioVoice unrelated = source.Play(new AudioPlayOptions { Looping = true });
-            Use(5f, WrapMode.Once, source, Track("ramp", Clip("ramp", 0f, 4f, ramp)));
+            Use(timelines.OneClip, WrapMode.Once, source);
             player.Play();
             ExpectRamp(await SeekAndTick(1f), "a timeline voice beside an unrelated one", Level);
 
@@ -230,7 +252,7 @@ public sealed class ManagedTimelineAudio
         public async Task DestroyedSourceTakesItsVoice(AudioClipAsset sound)
         {
             AudioSource3D doomed = Audio.Spawn3D(sound, new AudioSpawnOptions { AutoPlay = false });
-            Use(5f, WrapMode.Once, doomed, Track("ramp", Clip("ramp", 0f, 4f, ramp)));
+            Use(timelines.OneClip, WrapMode.Once, doomed);
             player.Play();
             ExpectRamp(await SeekAndTick(1f), "a voice on a source about to go");
 
@@ -245,7 +267,7 @@ public sealed class ManagedTimelineAudio
 
         public async Task DestroyedPlayerStopsItsVoice()
         {
-            Use(5f, WrapMode.Once, source, Track("ramp", Clip("ramp", 0f, 4f, ramp)));
+            Use(timelines.OneClip, WrapMode.Once, source);
             player.Play();
             ExpectRamp(await SeekAndTick(1f), "a voice on a player about to go");
 
@@ -291,33 +313,18 @@ public sealed class ManagedTimelineAudio
             ExpectSilent($"after more frames on the stopped {what} player");
         }
 
-        private void Use(float duration, WrapMode wrap, AudioSource3D target, params TimelineTrack[] tracks)
+        private void Use(TimelineAsset timeline, WrapMode wrap, AudioSource3D target)
         {
-            var asset = new TimelineDefinition(
-                TimelineDefinition.SchemaId,
-                duration,
-                new[] { new TimelineBindingSlot(Target, TimelineBindingKind.Entity, true) },
-                tracks);
             player.WrapMode = wrap;
-            player.SetTimeline(asset, new TimelineBindingSet().BindEntity(Target, target.Entity));
+            player.SetTimeline(timeline, new TimelineBindingSet().BindEntity(Target, target.Entity));
             foreach (TimelineValidationDiagnostic diagnostic in player.Validate())
                 Expect.IsTrue(diagnostic.Severity != TimelineDiagnosticSeverity.Error, diagnostic.Message);
-            // The player keeps its binders to itself; the registry it builds them from is public.
-            foreach (TimelineTrack track in tracks)
+            // The player keeps its binders to itself; this asks the registry it builds them from.
+            foreach (TimelineTrack track in timeline.Timeline!.Tracks)
             {
                 Expect.IsTrue(TimelineRegistry.TryCreate(track.TypeId, out ITrackBinder? binder) && binder is AudioTrackBinder,
                     "the registry supplies the real binder");
             }
         }
-
-        private static TimelineTrack Track(string name, TimelineAudioClip clip) => new(
-            new TimelineTrackId(name),
-            name,
-            BuiltinTrackTypeId.Audio.AsHandle(),
-            Target,
-            new[] { clip });
-
-        private static TimelineAudioClip Clip(string name, float start, float duration, AssetRef<AudioClipAsset> sound) =>
-            new(new TimelineClipId(name), start, duration, sound);
     }
 }

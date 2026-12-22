@@ -1,0 +1,32 @@
+type = "TimelineAsset"
+schema = "acacia.timeline"
+duration = 5.0
+
+[[bindings]]
+id = "Target"
+kind = "Entity"
+required = true
+
+[[tracks]]
+id = "ramp"
+name = "ramp"
+type = "Audio"
+binding = "Target"
+
+[[tracks.clips]]
+id = "ramp"
+start = 0.0
+duration = 4.0
+sound = "project://assets/audio/timeline_ramp.wav"
+
+[[tracks]]
+id = "level"
+name = "level"
+type = "Audio"
+binding = "Target"
+
+[[tracks.clips]]
+id = "level"
+start = 0.0
+duration = 2.0
+sound = "project://assets/audio/timeline_level.wav"

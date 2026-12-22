@@ -202,8 +202,8 @@ public class TimelineDiscreteBlendTests
                 CurveInterpolation.Step
             )
         );
-        clip.PreExtrapolation = ClipExtrapolation.Hold;
-        clip.PostExtrapolation = ClipExtrapolation.Hold;
+        clip.PreExtrapolation = CurveExtrapolation.Clamp;
+        clip.PostExtrapolation = CurveExtrapolation.Clamp;
         var track = Track("lamp", id);
         track.AddClip(clip);
         TimelinePlayer player = Play(Asset(3f, new[] { track }), weight: 1f);

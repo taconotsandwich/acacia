@@ -363,19 +363,19 @@ public class TimelineValidatorTests
     public void Validate_PostExtrapolationWithBlendOut_EmitsErrorNamingTrackAndClip()
     {
         var clip = CurveClip("rise", 1f, 2f, ZeroCurveVec3);
-        clip.PostExtrapolation = ClipExtrapolation.Hold;
+        clip.PostExtrapolation = CurveExtrapolation.Clamp;
         clip.BlendOutDuration = 0.5f;
 
         var error = SingleExtrapolationError(clip, "ExtrapolationWithBlendRamp");
         Assert.Contains("track 'Lane' clip 'rise'", error.Message);
-        Assert.Contains("post-extrapolation 'Hold' and a blend-out ramp", error.Message);
+        Assert.Contains("post-extrapolation 'Clamp' and a blend-out ramp", error.Message);
     }
 
     [Fact]
     public void Validate_PreExtrapolationWithBlendIn_EmitsErrorNamingTrackAndClip()
     {
         var clip = CurveClip("rise", 1f, 2f, ZeroCurveVec3);
-        clip.PreExtrapolation = ClipExtrapolation.Loop;
+        clip.PreExtrapolation = CurveExtrapolation.Loop;
         clip.BlendInDuration = 0.5f;
 
         var error = SingleExtrapolationError(clip, "ExtrapolationWithBlendRamp");
@@ -389,8 +389,8 @@ public class TimelineValidatorTests
         // Nothing precedes time 0, so 'lead' never fills a gap before it and its blend-in
         // stands; 'next' ramps on both sides but leaves the gap before it to 'lead'.
         var lead = CurveClip("lead", 0f, 2f, ZeroCurveVec3);
-        lead.PreExtrapolation = ClipExtrapolation.Hold;
-        lead.PostExtrapolation = ClipExtrapolation.Loop;
+        lead.PreExtrapolation = CurveExtrapolation.Clamp;
+        lead.PostExtrapolation = CurveExtrapolation.Loop;
         lead.BlendInDuration = 0.5f;
         var next = CurveClip("next", 4f, 2f, ZeroCurveVec3);
         next.BlendInDuration = 0.5f;
@@ -415,7 +415,7 @@ public class TimelineValidatorTests
             "override" => AnimationOverrideClip("show", 1f, 2f, OneKey(1f), "Speed"),
             _ => MethodCallClip("show", 1f, "Door", "Open"),
         };
-        clip.PostExtrapolation = ClipExtrapolation.Hold;
+        clip.PostExtrapolation = CurveExtrapolation.Clamp;
 
         var error = SingleExtrapolationError(clip, "ExtrapolationOnNonCurveClip");
         Assert.Contains("track 'Lane' clip 'show'", error.Message);
@@ -430,11 +430,49 @@ public class TimelineValidatorTests
     {
         var clip = CurveClip("blink", 1f, duration, ZeroCurveVec3);
         clip.SpeedMultiplier = speed;
-        clip.PreExtrapolation = ClipExtrapolation.PingPong;
+        clip.PreExtrapolation = CurveExtrapolation.PingPong;
 
         var error = SingleExtrapolationError(clip, "ExtrapolationOnZeroLengthClip");
         Assert.Contains("track 'Lane' clip 'blink'", error.Message);
         Assert.Contains($"duration {duration} x speed {speed}", error.Message);
+    }
+
+    [Theory]
+    [InlineData(CurveExtrapolation.LoopWithOffset, false)]
+    [InlineData(CurveExtrapolation.LoopWithOffset, true)]
+    [InlineData(CurveExtrapolation.Linear, false)]
+    [InlineData(CurveExtrapolation.Linear, true)]
+    public void Validate_ValueOnlyExtrapolationOnClip_EmitsErrorNamingTheSideAndMode(
+        CurveExtrapolation mode,
+        bool after
+    )
+    {
+        var clip = CurveClip("rise", 1f, 2f, ZeroCurveVec3);
+        if (after)
+            clip.PostExtrapolation = mode;
+        else
+            clip.PreExtrapolation = mode;
+
+        var error = SingleExtrapolationError(clip, "ExtrapolationModeNotForClips");
+        Assert.Contains("track 'Lane' clip 'rise'", error.Message);
+        Assert.Contains($"{(after ? "post" : "pre")}-extrapolation '{mode}', which a clip cannot use", error.Message);
+        Assert.Contains("use Clamp, Loop or PingPong", error.Message);
+    }
+
+    [Theory]
+    [InlineData(CurveExtrapolation.Clamp)]
+    [InlineData(CurveExtrapolation.Loop)]
+    [InlineData(CurveExtrapolation.PingPong)]
+    public void Validate_TimeMappingExtrapolationOnClip_NoError(CurveExtrapolation mode)
+    {
+        var clip = CurveClip("rise", 1f, 2f, ZeroCurveVec3);
+        clip.PreExtrapolation = mode;
+        clip.PostExtrapolation = mode;
+        var track = Track("Lane", BoundId);
+        track.AddClip(clip);
+
+        var diagnostics = TimelineValidator.Validate(Asset(10f, new[] { track }));
+        Assert.DoesNotContain(diagnostics, d => d.Severity == TimelineDiagnosticSeverity.Error);
     }
 
     /// <summary>

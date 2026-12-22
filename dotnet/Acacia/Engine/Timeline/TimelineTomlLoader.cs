@@ -648,8 +648,9 @@ internal static partial class TimelineTomlLoader
     private static Ease ParseEase(string raw) =>
         Ease.TryFromName(raw, out Ease ease) ? ease : throw new FormatException($"timeline TOML: unknown ease '{raw}'");
 
-    private static ClipExtrapolation ParseExtrapolation(string raw) =>
-        DataValueReader.TryParseEnum(raw, out ClipExtrapolation mode)
+    // Every curve mode loads; the validator refuses the ones a clip's time cannot express.
+    private static CurveExtrapolation ParseExtrapolation(string raw) =>
+        DataValueReader.TryParseEnum(raw, out CurveExtrapolation mode)
             ? mode
             : throw new FormatException($"timeline TOML: unknown clip extrapolation mode '{raw}'");
 

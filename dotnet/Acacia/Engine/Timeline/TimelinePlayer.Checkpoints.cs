@@ -186,8 +186,8 @@ public partial class TimelinePlayer
         float InSeconds,
         Ease BlendOut,
         float OutSeconds,
-        ClipExtrapolation Pre,
-        ClipExtrapolation Post,
+        CurveExtrapolation? Pre,
+        CurveExtrapolation? Post,
         bool Active,
         float Fade
     )

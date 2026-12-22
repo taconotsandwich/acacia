@@ -46,7 +46,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         Assert.Equal(5, runtime.Bindings.Count);
         TimelineClip position = Assert.Single(runtime.Tracks[0].Clips);
         Assert.Equal(1.5f, position.SpeedMultiplier);
-        Assert.Equal(ClipExtrapolation.Loop, position.PostExtrapolation);
+        Assert.Equal(CurveExtrapolation.Loop, position.PostExtrapolation);
         Assert.True(runtime.Tracks[1].Muted);
         Assert.Equal("door", Assert.Single(runtime.Markers).Payload["cue"]);
         Assert.Equal(2, Assert.Single(runtime.Groups).TrackIds.Count);

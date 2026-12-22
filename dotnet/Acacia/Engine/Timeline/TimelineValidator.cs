@@ -19,9 +19,10 @@ namespace Acacia.Engine.Timeline;
 /// two-clip crossfade contract and is rejected.</description></item>
 /// <item><description><strong>Zero-duration clip on a value track</strong> (Warning) --
 /// these produce no visible effect.</description></item>
-/// <item><description><strong>Extrapolation</strong> (Error) -- only curve clips with a positive
-/// local length extrapolate, each gap between clip ranges is filled by at most one clip, and
-/// that clip must not ramp its weight on the side facing the gap.</description></item>
+/// <item><description><strong>Extrapolation</strong> (Error) -- a clip takes only the modes that
+/// map its time (Clamp, Loop, PingPong), only curve clips with a positive local length
+/// extrapolate, each gap between clip ranges is filled by at most one clip, and that clip must
+/// not ramp its weight on the side facing the gap.</description></item>
 /// <item><description><strong>Interpolated discrete value</strong> (Error) -- a curve clip keying
 /// <c>bool</c>, <c>int</c>, an enum or an asset reference must use Step interpolation.</description></item>
 /// <item><description><strong>Unbound track</strong> (Error) -- a track whose
@@ -573,16 +574,18 @@ internal static partial class TimelineValidator
     }
 
     /// <summary>
-    /// Extrapolation is sampled only on curve clips with a positive local length, so authoring
-    /// it on any other clip is an error instead of being ignored. Each gap between clip ranges
-    /// is then checked for the clips that fill it.
+    /// Extrapolation is sampled only in the modes that map a clip's time, and only on curve
+    /// clips with a positive local length, so authoring it otherwise is an error instead of being
+    /// ignored. Each gap between clip ranges is then checked for the clips that fill it.
     /// </summary>
     private static void ValidateExtrapolation(TimelineTrack track, List<TimelineValidationDiagnostic> diagnostics)
     {
         foreach (var clip in track.Clips)
         {
-            if (clip.PreExtrapolation == ClipExtrapolation.None && clip.PostExtrapolation == ClipExtrapolation.None)
+            if (clip.PreExtrapolation is null && clip.PostExtrapolation is null)
                 continue;
+            ValidateClipMode(track, clip, after: false, diagnostics);
+            ValidateClipMode(track, clip, after: true, diagnostics);
             if (TimelineSampler.CanExtrapolate(clip))
                 continue;
 
@@ -594,8 +597,8 @@ internal static partial class TimelineValidator
                 new(
                     TimelineDiagnosticSeverity.Error,
                     isCurve ? "ExtrapolationOnZeroLengthClip" : "ExtrapolationOnNonCurveClip",
-                    $"track '{track.Id}' clip '{clip.Id}' sets extrapolation (pre '{clip.PreExtrapolation}', post "
-                        + $"'{clip.PostExtrapolation}') but {reason}",
+                    $"track '{track.Id}' clip '{clip.Id}' sets extrapolation (pre '{Name(clip.PreExtrapolation)}', "
+                        + $"post '{Name(clip.PostExtrapolation)}') but {reason}",
                     TrackId: track.Id,
                     ClipId: clip.Id
                 )
@@ -671,6 +674,37 @@ internal static partial class TimelineValidator
     }
 
     private static string Side(bool after) => after ? "post-extrapolation" : "pre-extrapolation";
+
+    private static string Name(CurveExtrapolation? mode) => mode?.ToString() ?? "none";
+
+    /// <summary>
+    /// A clip maps its time only. <see cref="CurveExtrapolation.LoopWithOffset"/> and
+    /// <see cref="CurveExtrapolation.Linear"/> differ from Loop and Clamp only in the curve values
+    /// they give, which a clip's time mapping cannot express, so they are refused and not sampled.
+    /// </summary>
+    private static void ValidateClipMode(
+        TimelineTrack track,
+        TimelineClip clip,
+        bool after,
+        List<TimelineValidationDiagnostic> diagnostics
+    )
+    {
+        if ((after ? clip.PostExtrapolation : clip.PreExtrapolation) is not { } mode)
+            return;
+        if (TimelineSampler.MapsClipTime(mode))
+            return;
+        diagnostics.Add(
+            new(
+                TimelineDiagnosticSeverity.Error,
+                "ExtrapolationModeNotForClips",
+                $"track '{track.Id}' clip '{clip.Id}' has {Side(after)} '{mode}', which a clip cannot use: a clip's "
+                    + "extrapolation maps its time, and LoopWithOffset and Linear change a curve's values; use "
+                    + "Clamp, Loop or PingPong",
+                TrackId: track.Id,
+                ClipId: clip.Id
+            )
+        );
+    }
 
     /// <summary>
     /// A discrete value always plays stepped, so a clip built in code with another interpolation
