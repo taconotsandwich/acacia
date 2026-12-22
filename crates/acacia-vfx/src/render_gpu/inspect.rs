@@ -42,7 +42,7 @@ pub(crate) fn words(bytes: &[u8]) -> Vec<u32> {
 pub fn read_gpu_pool<C: ParticleSystemComponent>(
     world: &World,
     entity: Entity,
-) -> Option<Vec<crate::Particle<C::Vec>>> {
+) -> Option<Vec<crate::emitter::access::ParticleOf<C::Vec>>> {
     use crate::gpu::program::{GpuParticle, INDIRECT_ARGS_SIZE, PARTICLE_STRIDE};
     let gpu = world.get_resource::<GpuDevice>()?.clone();
     let state = world.get_resource::<GpuParticleState>()?;
@@ -74,8 +74,9 @@ pub fn read_gpu_pool<C: ParticleSystemComponent>(
         read.age = particle.age;
         read.color = glam::Vec4::from(particle.color);
         read.size = particle.size;
-        read.rotation = particle.rotation;
-        read.angular_velocity = particle.angular_velocity;
+        read.rotation = C::Vec::rotation_from_lanes(particle.rotation);
+        read.angular_velocity = C::Vec::spin_from_lanes(particle.angular_velocity);
+        read.custom_data = glam::Vec4::from(particle.custom_data);
         out.push(read);
     }
     Some(out)

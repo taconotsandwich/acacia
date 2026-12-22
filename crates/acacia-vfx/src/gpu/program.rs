@@ -92,6 +92,7 @@ pub(crate) const SPAWN_HAS_ROTATION: u32 = 16;
 pub(crate) const SPAWN_HAS_ANGULAR_VELOCITY: u32 = 32;
 pub(crate) const SPAWN_HAS_COLOR: u32 = 64;
 pub(crate) const SPAWN_SHAPE_OFFSET: u32 = 128;
+pub(crate) const SPAWN_HAS_CUSTOM_DATA: u32 = 256;
 
 /// One compiled value (`GpuValue`, 48 bytes).
 #[repr(C)]
@@ -170,22 +171,25 @@ pub(crate) struct GpuStep {
 
 const _: () = assert!(std::mem::size_of::<GpuStep>() == 112);
 
-/// One spawn batch (`SpawnRecord`, 96 bytes).
+/// One spawn batch (`SpawnRecord`, 128 bytes).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct SpawnRecord {
     /// first spawn (prefix), count, SPAWN_* flags, unused.
     pub head: [u32; 4],
-    /// progress, lifetime, size, rotation.
+    /// progress, lifetime, size, unused.
     pub values: [f32; 4],
-    /// angular velocity.
-    pub extra: [f32; 4],
+    /// The start rotation, in the particle's rotation lanes.
+    pub rotation: [f32; 4],
+    /// The angular velocity, in the particle's angular-velocity lanes.
+    pub angular_velocity: [f32; 4],
     pub position: [f32; 4],
     pub velocity: [f32; 4],
     pub color: [f32; 4],
+    pub custom_data: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<SpawnRecord>() == 96);
+const _: () = assert!(std::mem::size_of::<SpawnRecord>() == 128);
 
 /// One GPU emitter's draw state (`DrawEmitter` in `draw_gpu.wgsl`).
 #[repr(C)]
@@ -213,7 +217,7 @@ pub(crate) struct GpuSortKeys {
 
 const _: () = assert!(std::mem::size_of::<GpuSortKeys>() == 64);
 
-/// One device particle (`Particle` in `particle_common.wgsl`, 96 bytes).
+/// One device particle (`Particle` in `particle_common.wgsl`, 144 bytes).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct GpuParticle {
@@ -223,11 +227,16 @@ pub(crate) struct GpuParticle {
     pub lifetime: f32,
     pub color: [f32; 4],
     pub start_color: [f32; 4],
+    /// A unit quaternion in 3D; the angle, then zeros, in 2D.
+    pub rotation: [f32; 4],
+    pub start_rotation: [f32; 4],
+    /// Radians per second about each axis in 3D; the rate, then zeros, in
+    /// 2D.
+    pub angular_velocity: [f32; 3],
     pub size: f32,
+    pub custom_data: [f32; 4],
     pub start_size: f32,
-    pub rotation: f32,
-    pub start_rotation: f32,
-    pub angular_velocity: f32,
+    /// The texture-sheet cell.
     pub frame: f32,
     pub seed: u32,
     /// 1 (`PARTICLE_ALIVE` in the kernels) while the slot holds a live
@@ -235,7 +244,7 @@ pub(crate) struct GpuParticle {
     pub flags: u32,
 }
 
-const _: () = assert!(std::mem::size_of::<GpuParticle>() == 96);
+const _: () = assert!(std::mem::size_of::<GpuParticle>() == 144);
 
 /// Bytes per device particle.
 pub(crate) const PARTICLE_STRIDE: u64 = std::mem::size_of::<GpuParticle>() as u64;
@@ -583,17 +592,20 @@ impl GpuProgram {
         Ok(program)
     }
 
-    /// Encode only the draw-stage fields of `effect` (`trail_width` and the
-    /// parameters it reads) for CPU-simulated emitters drawn through
-    /// `draw_gpu.wgsl`. Never fails on effects that exceed GPU sim limits.
-    pub(crate) fn encode_for_draw(effect: &CompiledEffect, parameters: &[Vec4]) -> Self {
+    /// Encode only the draw-stage fields of `effect` (`trail_width`, the
+    /// parameters it reads, and whether the emitter is 2D, which says how
+    /// the draws read a particle's rotation) for CPU-simulated emitters drawn
+    /// through `draw_gpu.wgsl`. Never fails on effects that exceed GPU sim
+    /// limits.
+    pub(crate) fn encode_for_draw(effect: &CompiledEffect, parameters: &[Vec4], planar: bool) -> Self {
         let mut program = Self::zeroed();
         let mut encoder = Encoder {
             values: Vec::new(),
             overflow: None,
         };
         let trail_width = encoder.value(&effect.trail_width);
-        program.flags = [0, trail_width, 0, 0];
+        let flags = if planar { PROGRAM_PLANAR } else { 0 };
+        program.flags = [flags, trail_width, 0, 0];
         for (slot, value) in program.parameters.iter_mut().zip(parameters) {
             *slot = value.to_array();
         }

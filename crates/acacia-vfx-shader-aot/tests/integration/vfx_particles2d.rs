@@ -12,7 +12,7 @@ use acacia_core::AssetState;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::WorldTransform2D;
 use acacia_loader::AssetServer;
-use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D, Particle2D};
+use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D, Particle2D, ParticleEmitParams2D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_vfx::{
     ColorModifier, Curve, DragModifier, EmitterShapeDesc, GravityModifier, ModifierDesc, NoiseModifier,
@@ -89,6 +89,33 @@ fn fixture(
     (app, entity)
 }
 
+/// Overrides that turn, spin and tag a particle.
+fn tagged() -> ParticleEmitParams2D {
+    ParticleEmitParams2D::new()
+        .with_rotation(2.5)
+        .with_angular_velocity(-3.0)
+        .with_custom_data(Vec4::new(0.25, -1.0, 3.5, 8.0))
+}
+
+/// Queue `count` particles with `params` on the system in a world from
+/// [`fixture`].
+fn emit_with(app: &mut App, entity: Entity, backend: ParticleBackend, count: u32, params: ParticleEmitParams2D) {
+    match backend {
+        ParticleBackend::Gpu => {
+            app.world
+                .get_component_mut::<GpuParticleSystem2D>(entity)
+                .expect("the GPU emitter exists")
+                .emit_with(count, params);
+        }
+        _ => {
+            app.world
+                .get_component_mut::<CpuParticleSystem2D>(entity)
+                .expect("the CPU emitter exists")
+                .emit_with(count, params);
+        }
+    }
+}
+
 fn cpu_particles(app: &App, entity: Entity) -> Vec<Particle2D> {
     let mut out = Vec::new();
     app.world
@@ -114,6 +141,10 @@ fn assert_same(frame: usize, cpu: &Particle2D, gpu: &Particle2D) {
         ("size", cpu.size, gpu.size),
         ("rotation", cpu.rotation, gpu.rotation),
         ("angular_velocity", cpu.angular_velocity, gpu.angular_velocity),
+        ("custom_data.x", cpu.custom_data.x, gpu.custom_data.x),
+        ("custom_data.y", cpu.custom_data.y, gpu.custom_data.y),
+        ("custom_data.z", cpu.custom_data.z, gpu.custom_data.z),
+        ("custom_data.w", cpu.custom_data.w, gpu.custom_data.w),
         ("color.r", cpu.color.x, gpu.color.x),
         ("color.g", cpu.color.y, gpu.color.y),
         ("color.b", cpu.color.z, gpu.color.z),
@@ -136,6 +167,10 @@ fn assert_parity(effect: &ParticleEffect, transform: WorldTransform2D) {
     let (mut gpu_app, on_gpu) = fixture(&gpu, &shaders, effect, ParticleBackend::Gpu, transform);
     let mut peak = 0;
     for frame in 0..FRAMES {
+        if frame % 10 == 3 {
+            emit_with(&mut cpu_app, cpu, ParticleBackend::Cpu, 2, tagged());
+            emit_with(&mut gpu_app, on_gpu, ParticleBackend::Gpu, 2, tagged());
+        }
         step(&mut cpu_app);
         step(&mut gpu_app);
         let expected = sorted(cpu_particles(&cpu_app, cpu));

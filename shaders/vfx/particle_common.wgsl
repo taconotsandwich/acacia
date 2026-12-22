@@ -10,22 +10,23 @@
 // `random.rs`, `compiled/lut.rs` and `compiled/values.rs` line for line, so a
 // particle with the same seed gets the same values on either backend.
 //
-// Packed particle layout (96 bytes, 16-byte aligned), matching `ParticleGpu`
-// in `gpu/buffers.rs`:
-//   offset  0  position       : vec3<f32>   (emitter frame for local space)
-//   offset 12  age            : f32
-//   offset 16  velocity       : vec3<f32>
-//   offset 28  lifetime       : f32
-//   offset 32  color          : vec4<f32>   (current, linear RGBA)
-//   offset 48  start_color    : vec4<f32>
-//   offset 64  size           : f32
-//   offset 68  start_size     : f32
-//   offset 72  rotation       : f32
-//   offset 76  start_rotation : f32
-//   offset 80  angular_velocity : f32
-//   offset 84  frame          : f32         (texture sheet cell)
-//   offset 88  seed           : u32
-//   offset 92  flags          : u32
+// Packed particle layout (144 bytes, 16-byte aligned), matching
+// `GpuParticle` in `gpu/program.rs`:
+//   offset   0  position         : vec3<f32>  (emitter frame for local space)
+//   offset  12  age              : f32
+//   offset  16  velocity         : vec3<f32>
+//   offset  28  lifetime         : f32
+//   offset  32  color            : vec4<f32>  (current, linear RGBA)
+//   offset  48  start_color      : vec4<f32>
+//   offset  64  rotation         : vec4<f32>  (3D: unit quaternion; 2D: angle in x)
+//   offset  80  start_rotation   : vec4<f32>
+//   offset  96  angular_velocity : vec3<f32>  (3D: rad/s per axis; 2D: rate in x)
+//   offset 108  size             : f32
+//   offset 112  custom_data      : vec4<f32>
+//   offset 128  start_size       : f32
+//   offset 132  frame            : f32        (texture sheet cell)
+//   offset 136  seed             : u32
+//   offset 140  flags            : u32
 
 struct Particle {
     position: vec3<f32>,
@@ -34,11 +35,12 @@ struct Particle {
     lifetime: f32,
     color: vec4<f32>,
     start_color: vec4<f32>,
+    rotation: vec4<f32>,
+    start_rotation: vec4<f32>,
+    angular_velocity: vec3<f32>,
     size: f32,
+    custom_data: vec4<f32>,
     start_size: f32,
-    rotation: f32,
-    start_rotation: f32,
-    angular_velocity: f32,
     frame: f32,
     seed: u32,
     flags: u32,
@@ -206,16 +208,20 @@ const EVENT_WORDS: u32 = 8u;
 // One spawn batch: `count` particles evaluated at cycle progress `x`, with
 // optional per-particle overrides from `emit_with`. Must match `SpawnRecord`
 // in `gpu/program.rs`.
-//   head      : first spawn (prefix), count, SPAWN_HAS_* flags, unused
-//   values    : x = progress, y = lifetime, z = size, w = rotation
-//   extra     : x = angular velocity
+//   head             : first spawn (prefix), count, SPAWN_HAS_* flags, unused
+//   values           : x = progress, y = lifetime, z = size
+//   rotation         : the start rotation, in the particle's rotation lanes
+//   angular_velocity : xyz = the particle's angular-velocity lanes
+// The rotation, angular velocity and custom data arrive already made finite.
 struct SpawnRecord {
     head: vec4<u32>,
     values: vec4<f32>,
-    extra: vec4<f32>,
+    rotation: vec4<f32>,
+    angular_velocity: vec4<f32>,
     position: vec4<f32>,
     velocity: vec4<f32>,
     color: vec4<f32>,
+    custom_data: vec4<f32>,
 };
 
 const SPAWN_HAS_POSITION: u32 = 1u;
@@ -226,6 +232,7 @@ const SPAWN_HAS_ROTATION: u32 = 16u;
 const SPAWN_HAS_ANGULAR_VELOCITY: u32 = 32u;
 const SPAWN_HAS_COLOR: u32 = 64u;
 const SPAWN_SHAPE_OFFSET: u32 = 128u;
+const SPAWN_HAS_CUSTOM_DATA: u32 = 256u;
 
 // Fixed random channels (`random::channel`).
 const CHANNEL_SPEED: u32 = 0x1234u;
@@ -370,6 +377,10 @@ fn rotation_from_dir(dir: vec3<f32>) -> vec4<f32> {
 
 fn program_is_local(program: GpuProgram) -> bool {
     return (program.flags.x & PROGRAM_LOCAL) != 0u;
+}
+
+fn program_is_planar(program: GpuProgram) -> bool {
+    return (program.flags.x & PROGRAM_PLANAR) != 0u;
 }
 
 // A stored position in world space.
@@ -557,4 +568,71 @@ fn curl_noise2(p: vec2<f32>, octaves: u32) -> vec2<f32> {
 fn quat_from_rotation_z(angle: f32) -> vec4<f32> {
     let half = angle * 0.5;
     return vec4<f32>(0.0, 0.0, sin(half), cos(half));
+}
+
+// A rotation by `angle` about +Y, as a quaternion (`Quat::from_rotation_y`).
+fn quat_from_rotation_y(angle: f32) -> vec4<f32> {
+    let half = angle * 0.5;
+    return vec4<f32>(0.0, sin(half), 0.0, cos(half));
+}
+
+// A rotation about `v` by `length(v)` radians (`Quat::from_scaled_axis`).
+fn quat_from_scaled_axis(v: vec3<f32>) -> vec4<f32> {
+    let angle = length(v);
+    if (angle == 0.0) {
+        return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    }
+    let half = angle * 0.5;
+    return vec4<f32>(v / angle * sin(half), cos(half));
+}
+
+// The Hamilton product `a * b` (`Quat * Quat`): `b`'s turn, then `a`'s.
+fn quat_mul(a: vec4<f32>, b: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(
+        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+    );
+}
+
+// --- Particle rotation (`space::SimVec`) ---
+//
+// A 3D particle's rotation lanes hold a unit quaternion and its angular
+// velocity is radians per second about each axis of its own frame; a 2D
+// particle holds its angle and its rate in `x`.
+
+// The rotation an authored angle gives a particle
+// (`SimVec::rotation_from_angle`): a turn about +Y in 3D.
+fn particle_rotation_from_angle(planar: bool, angle: f32) -> vec4<f32> {
+    if (planar) {
+        return vec4<f32>(angle, 0.0, 0.0, 0.0);
+    }
+    return quat_from_rotation_y(angle);
+}
+
+// The angular velocity an authored rate gives a particle
+// (`SimVec::spin_from_rate`).
+fn particle_spin_from_rate(planar: bool, rate: f32) -> vec3<f32> {
+    if (planar) {
+        return vec3<f32>(rate, 0.0, 0.0);
+    }
+    return vec3<f32>(0.0, rate, 0.0);
+}
+
+// `start` turned by `spin` for `age` seconds (`SimVec::spun`).
+fn particle_spun(planar: bool, start: vec4<f32>, spin: vec3<f32>, age: f32) -> vec4<f32> {
+    if (planar) {
+        return vec4<f32>(start.x + spin.x * age, 0.0, 0.0, 0.0);
+    }
+    return quat_mul(start, quat_from_scaled_axis(spin * age));
+}
+
+// `rotation` turned further by `angle` about the particle's facing axis
+// (`SimVec::turned`).
+fn particle_turned(planar: bool, rotation: vec4<f32>, angle: f32) -> vec4<f32> {
+    if (planar) {
+        return vec4<f32>(rotation.x + angle, 0.0, 0.0, 0.0);
+    }
+    return quat_mul(rotation, quat_from_rotation_y(angle));
 }

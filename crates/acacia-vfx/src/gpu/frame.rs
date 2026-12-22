@@ -14,19 +14,19 @@ use std::sync::Arc;
 use glam::{Quat, Vec3, Vec4};
 
 use crate::budget::VfxBudget;
-use crate::buffer::{ParticleVec, TrailTick};
+use crate::buffer::TrailTick;
 use crate::compiled::CompiledEffect;
 use crate::effect::SubEmitterEventDesc;
-use crate::emitter::control::ParticleEmitParams;
+use crate::emitter::control::EmitParamsOf;
 use crate::emitter::core::EmitterCore;
 use crate::emitter::playback::PlanInputs;
 use crate::events::kit::ParticleEvents;
-use crate::simulate::core::{StepContext, StepRunner};
+use crate::simulate::core::{StepContext, StepRunner, finite_custom_data};
 use crate::space::SimVec;
 
 use super::program::{
-    SPAWN_HAS_ANGULAR_VELOCITY, SPAWN_HAS_COLOR, SPAWN_HAS_LIFETIME, SPAWN_HAS_POSITION, SPAWN_HAS_ROTATION,
-    SPAWN_HAS_SIZE, SPAWN_HAS_VELOCITY, SPAWN_SHAPE_OFFSET, SpawnRecord,
+    SPAWN_HAS_ANGULAR_VELOCITY, SPAWN_HAS_COLOR, SPAWN_HAS_CUSTOM_DATA, SPAWN_HAS_LIFETIME, SPAWN_HAS_POSITION,
+    SPAWN_HAS_ROTATION, SPAWN_HAS_SIZE, SPAWN_HAS_VELOCITY, SPAWN_SHAPE_OFFSET, SpawnRecord,
 };
 
 /// One recorded step.
@@ -224,7 +224,7 @@ pub(crate) struct GpuRunner<'a> {
     pub released: bool,
 }
 
-fn emit_record<V: ParticleVec>(first: u32, count: u32, x: f32, params: Option<&ParticleEmitParams<V>>) -> SpawnRecord {
+fn emit_record<V: SimVec>(first: u32, count: u32, x: f32, params: Option<&EmitParamsOf<V>>) -> SpawnRecord {
     let mut record = SpawnRecord {
         head: [first, count, 0, 0],
         values: [x, 0.0, 0.0, 0.0],
@@ -255,15 +255,20 @@ fn emit_record<V: ParticleVec>(first: u32, count: u32, x: f32, params: Option<&P
     }
     if let Some(rotation) = params.rotation {
         flags |= SPAWN_HAS_ROTATION;
-        record.values[3] = rotation;
+        record.rotation = V::rotation_lanes(V::finite_rotation(rotation));
     }
     if let Some(angular_velocity) = params.angular_velocity {
         flags |= SPAWN_HAS_ANGULAR_VELOCITY;
-        record.extra[0] = angular_velocity;
+        let [x, y, z] = V::spin_lanes(V::finite_spin(angular_velocity));
+        record.angular_velocity = [x, y, z, 0.0];
     }
     if let Some(color) = params.color {
         flags |= SPAWN_HAS_COLOR;
         record.color = color.to_array();
+    }
+    if let Some(custom_data) = params.custom_data {
+        flags |= SPAWN_HAS_CUSTOM_DATA;
+        record.custom_data = finite_custom_data(custom_data).to_array();
     }
     record.head[2] = flags;
     record

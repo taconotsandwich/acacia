@@ -5,7 +5,7 @@ use crate::budget::{VfxBudget, should_simulate_while_culled};
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleInit};
 use crate::compiled::CompiledEffect;
 use crate::compiled::values::EvalContext;
-use crate::emitter::control::ParticleEmitParams;
+use crate::emitter::control::EmitParamsOf;
 use crate::emitter::core::EmitterCore;
 use crate::emitter::playback::{PlanInputs, RunState};
 use crate::events::CollisionProvider;
@@ -402,7 +402,7 @@ fn spawn_batch<V: SimVec, E: ParticleEvents>(
     ctx: StepContext<'_, V>,
     x: f32,
     count: u32,
-    params: Option<&ParticleEmitParams<V>>,
+    params: Option<&EmitParamsOf<V>>,
 ) {
     let effect = ctx.effect;
     let eval = EvalContext {
@@ -444,7 +444,7 @@ fn spawn_batch<V: SimVec, E: ParticleEvents>(
 /// local-space effect.
 fn apply_emit_params<V: SimVec>(
     init: &mut ParticleInit<V>,
-    params: &ParticleEmitParams<V>,
+    params: &EmitParamsOf<V>,
     frame: SimFrame<V>,
     shape_position: V,
 ) {
@@ -465,13 +465,16 @@ fn apply_emit_params<V: SimVec>(
         init.size = finite(size);
     }
     if let Some(rotation) = params.rotation {
-        init.rotation = finite(rotation);
+        init.rotation = V::finite_rotation(rotation);
     }
     if let Some(angular_velocity) = params.angular_velocity {
-        init.angular_velocity = finite(angular_velocity);
+        init.angular_velocity = V::finite_spin(angular_velocity);
     }
     if let Some(color) = params.color {
         init.color = finite_vec4(color);
+    }
+    if let Some(custom_data) = params.custom_data {
+        init.custom_data = finite_custom_data(custom_data);
     }
 }
 
@@ -491,12 +494,14 @@ pub(crate) fn initial_values<V: SimVec>(
         seed: random.seed(),
         color: finite_vec4(initial.color.eval(x, random, channel::COLOR, eval)),
         size: finite(initial.size.eval(x, random, channel::SIZE, eval)),
-        rotation: finite(initial.rotation.eval(x, random, channel::ROTATION, eval)),
-        angular_velocity: finite(
-            initial
-                .angular_velocity
-                .eval(x, random, channel::ANGULAR_VELOCITY, eval),
-        ),
+        rotation: V::rotation_from_angle(finite(initial.rotation.eval(x, random, channel::ROTATION, eval))),
+        angular_velocity: V::spin_from_rate(finite(initial.angular_velocity.eval(
+            x,
+            random,
+            channel::ANGULAR_VELOCITY,
+            eval,
+        ))),
+        custom_data: Vec4::ZERO,
     }
 }
 
@@ -508,4 +513,10 @@ pub(crate) fn finite(value: f32) -> f32 {
 
 fn finite_vec4(value: Vec4) -> Vec4 {
     if value.is_finite() { value } else { Vec4::ONE }
+}
+
+/// Custom data from untrusted input, or zeros when any component is not
+/// finite.
+pub(crate) fn finite_custom_data(value: Vec4) -> Vec4 {
+    if value.is_finite() { value } else { Vec4::ZERO }
 }

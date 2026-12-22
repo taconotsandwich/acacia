@@ -2126,31 +2126,33 @@ internal struct FfiParticleSystemStatus
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiParticleEmitParams
+internal unsafe struct FfiParticleEmitParams
 {
     public Vec3 Position;
     public Vec3 Velocity;
+    public Vec3 AngularVelocity;
     public FfiColor Color;
+    public fixed float Rotation[4];
+    public fixed float CustomData[4];
     public float Lifetime;
     public float Size;
-    public float Rotation;
-    public float AngularVelocity;
     public uint Flags;
 }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiParticle
+internal unsafe struct FfiParticle
 {
     public Vec3 Position;
     public Vec3 Velocity;
+    public Vec3 AngularVelocity;
     public FfiColor Color;
+    public fixed float Rotation[4];
+    public fixed float CustomData[4];
     public float Age;
     public float Lifetime;
     public float Size;
-    public float Rotation;
-    public float AngularVelocity;
 }
 
 #endif

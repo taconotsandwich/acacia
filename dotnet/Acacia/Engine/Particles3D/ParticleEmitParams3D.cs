@@ -30,14 +30,20 @@ public readonly struct ParticleEmitParams3D
     /// <summary>Start size.</summary>
     public float? Size { get; init; }
 
-    /// <summary>Start rotation in radians.</summary>
-    public float? Rotation { get; init; }
+    /// <summary>Start orientation, a unit quaternion; the zero quaternion is no rotation.</summary>
+    public Quaternion? Rotation { get; init; }
 
-    /// <summary>Angular velocity in radians per second.</summary>
-    public float? AngularVelocity { get; init; }
+    /// <summary>
+    /// Angular velocity in radians per second about each axis of the
+    /// particle's own frame.
+    /// </summary>
+    public Vector3? AngularVelocity { get; init; }
 
     /// <summary>Start color, linear RGBA.</summary>
     public Vector4? Color { get; init; }
+
+    /// <summary>The particles' custom data.</summary>
+    public Vector4? CustomData { get; init; }
 
     /// <summary>
     /// Offset an overridden <see cref="Position"/> by the point the effect's
@@ -51,9 +57,10 @@ public readonly struct ParticleEmitParams3D
             Velocity,
             Lifetime,
             Size,
-            Rotation,
+            Rotation is Quaternion rotation ? EmitFlags.RotationLanes(rotation) : null,
             AngularVelocity,
             Color,
+            CustomData,
             ApplyShapeToPosition
         );
 }

@@ -11,7 +11,7 @@ use acacia_scripting_core::{
 };
 use acacia_value::{Value, ValueShape};
 use acacia_vfx::engine::component_kit::{
-    ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, SimVec, resolve_world_effect, system,
+    ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, resolve_world_effect, system,
 };
 use acacia_vfx::{
     Particle, ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
@@ -36,7 +36,8 @@ const EMIT_ROTATION: u32 = 16;
 const EMIT_ANGULAR_VELOCITY: u32 = 32;
 const EMIT_COLOR: u32 = 64;
 const EMIT_APPLY_SHAPE: u32 = 128;
-const EMIT_KNOWN: u32 = 255;
+const EMIT_CUSTOM_DATA: u32 = 256;
+const EMIT_KNOWN: u32 = 511;
 
 /// Dimension-specific missing-component and invalid-backend messages.
 #[derive(Debug, Clone, Copy)]
@@ -423,7 +424,7 @@ pub fn particle_system_clear_parameters<Cpu: ParticleSystemComponent, Gpu: Parti
     })
 }
 
-fn encode_particle<V: ParticleVec>(particle: &Particle<V>) -> FfiParticle {
+fn encode_particle<V: ParticleVec>(particle: &Particle<V, V::Rotation, V::Spin>) -> FfiParticle {
     let color = particle.color;
     FfiParticle {
         position: particle.position.to_vec3(),
@@ -434,15 +435,16 @@ fn encode_particle<V: ParticleVec>(particle: &Particle<V>) -> FfiParticle {
             b: color.z,
             a: color.w,
         },
+        rotation: V::rotation_lanes(particle.rotation),
+        angular_velocity: Vec3::from_array(V::spin_lanes(particle.angular_velocity)),
+        custom_data: particle.custom_data.to_array(),
         age: particle.age,
         lifetime: particle.lifetime,
         size: particle.size,
-        rotation: particle.rotation,
-        angular_velocity: particle.angular_velocity,
     }
 }
 
-fn decode_particle<V: ParticleVec>(particle: &FfiParticle) -> Particle<V> {
+fn decode_particle<V: ParticleVec>(particle: &FfiParticle) -> Particle<V, V::Rotation, V::Spin> {
     let mut out = Particle::new(
         V::from_vec3(particle.position),
         V::from_vec3(particle.velocity),
@@ -452,8 +454,9 @@ fn decode_particle<V: ParticleVec>(particle: &FfiParticle) -> Particle<V> {
     out.color = Vec4::new(color.r, color.g, color.b, color.a);
     out.age = particle.age;
     out.size = particle.size;
-    out.rotation = particle.rotation;
-    out.angular_velocity = particle.angular_velocity;
+    out.rotation = V::rotation_from_lanes(particle.rotation);
+    out.angular_velocity = V::spin_from_lanes(particle.angular_velocity.to_array());
+    out.custom_data = Vec4::from_array(particle.custom_data);
     out
 }
 
@@ -641,7 +644,7 @@ fn simulate_step<Cpu, Gpu>(
     effect: IdIn<'_>,
     dt: f32,
     position: FfiVec3,
-    rotation: <Cpu::Vec as SimVec>::Rotation,
+    rotation: <Cpu::Vec as ParticleVec>::Rotation,
 ) -> StatusCode
 where
     Cpu: ParticleSystemComponent,
@@ -684,15 +687,16 @@ pub fn particle_system_emit<Cpu: ParticleSystemComponent, Gpu: ParticleSystemCom
     })
 }
 
-fn decode_emit_params<V: ParticleVec>(params: &FfiParticleEmitParams) -> ParticleEmitParams<V> {
+fn decode_emit_params<V: ParticleVec>(params: &FfiParticleEmitParams) -> ParticleEmitParams<V, V::Rotation, V::Spin> {
     let set = |bit: u32| params.flags & bit != 0;
     let mut emit = ParticleEmitParams::new();
     emit.position = set(EMIT_POSITION).then(|| V::from_vec3(params.position));
     emit.velocity = set(EMIT_VELOCITY).then(|| V::from_vec3(params.velocity));
     emit.lifetime = set(EMIT_LIFETIME).then_some(params.lifetime);
     emit.size = set(EMIT_SIZE).then_some(params.size);
-    emit.rotation = set(EMIT_ROTATION).then_some(params.rotation);
-    emit.angular_velocity = set(EMIT_ANGULAR_VELOCITY).then_some(params.angular_velocity);
+    emit.rotation = set(EMIT_ROTATION).then(|| V::rotation_from_lanes(params.rotation));
+    emit.angular_velocity = set(EMIT_ANGULAR_VELOCITY).then(|| V::spin_from_lanes(params.angular_velocity.to_array()));
+    emit.custom_data = set(EMIT_CUSTOM_DATA).then(|| Vec4::from_array(params.custom_data));
     emit.color = set(EMIT_COLOR).then(|| {
         let color = params.color;
         Vec4::new(color.r, color.g, color.b, color.a)

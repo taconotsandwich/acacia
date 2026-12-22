@@ -153,7 +153,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if ((flags & PROGRAM_HAS_SIZE_OP) != 0u) {
         p.size = p.start_size;
     }
-    p.rotation = p.start_rotation + p.angular_velocity * p.age;
+    p.rotation = particle_spun(planar, p.start_rotation, p.angular_velocity, p.age);
 
     let count = min(program.counts.z, MAX_OPS);
     for (var i = 0u; i < count; i = i + 1u) {
@@ -216,7 +216,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 p.size = p.size * value_scalar(value, t, seed, channel);
             }
             case OP_ROTATION: {
-                p.rotation = p.rotation + value_scalar(value, t, seed, channel);
+                p.rotation = particle_turned(planar, p.rotation, value_scalar(value, t, seed, channel));
             }
             case OP_TEXTURE_SHEET: {
                 // Cell count in head.x >> 8, cycles in head.w >> 8.

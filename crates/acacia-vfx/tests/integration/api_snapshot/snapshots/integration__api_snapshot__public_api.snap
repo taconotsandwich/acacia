@@ -16,7 +16,7 @@ impl CpuParticleSystem2D {
     pub fn clock(&self) -> acacia_vfx::engine::component_kit::ClockId {}
     pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
-    pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec2>) {}
+    pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec2, f32, f32>) {}
     pub fn finished_action(&self) -> ParticleFinishedAction {}
     pub fn from_authored(
         effect: AssetRef<ParticleEffect>,
@@ -35,8 +35,10 @@ impl CpuParticleSystem2D {
     pub fn parameters(&self) -> ParticleParameters<'_> {}
     pub fn parameters_mut(&mut self) -> ParticleParametersMut<'_> {}
     pub fn particle_count(&self) -> u32 {}
-    pub fn particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec2>> + '_ {}
-    pub fn particles_into(&self, out: &mut Vec<Particle<Vec2>>) -> usize {}
+    pub fn particles(
+        &self,
+    ) -> impl ExactSizeIterator<Item = Particle<Vec2, f32, f32>> + '_ {}
+    pub fn particles_into(&self, out: &mut Vec<Particle<Vec2, f32, f32>>) -> usize {}
     pub fn pause(&mut self) {}
     pub fn pending_emit(&self) -> u32 {}
     pub fn play(&mut self) {}
@@ -49,10 +51,10 @@ impl CpuParticleSystem2D {
     pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
     pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
     pub fn set_max_particles(&mut self, max_particles: u32) {}
-    pub fn set_particles(&mut self, particles: &[Particle<Vec2>]) -> u32 {}
+    pub fn set_particles(&mut self, particles: &[Particle<Vec2, f32, f32>]) -> u32 {}
     pub fn set_particles_from<I>(&mut self, particles: I) -> u32
     where
-        I: IntoIterator<Item = Particle<Vec2>>,
+        I: IntoIterator<Item = Particle<Vec2, f32, f32>>,
         I::IntoIter: ExactSizeIterator,
     {}
     pub fn set_seed(&mut self, seed: u64) {}
@@ -104,7 +106,7 @@ impl GpuParticleSystem2D {
     pub fn clock(&self) -> acacia_vfx::engine::component_kit::ClockId {}
     pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
-    pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec2>) {}
+    pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec2, f32, f32>) {}
     pub fn finished_action(&self) -> ParticleFinishedAction {}
     pub fn from_authored(
         effect: AssetRef<ParticleEffect>,
@@ -173,7 +175,7 @@ impl<'de> serde::Deserialize<'de> for GpuParticleSystem2D {}
 impl Default for GpuParticleSystem2D {}
 
 // ==== Particle2D ====
-pub type Particle2D = Particle<Vec2>;
+pub type Particle2D = Particle<Vec2, f32, f32>;
 
 // ==== ParticleCollisionEvent2D ====
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -209,7 +211,7 @@ impl ParticleDeathEvent2D {
 impl Event for ParticleDeathEvent2D {}
 
 // ==== ParticleEmitParams2D ====
-pub type ParticleEmitParams2D = ParticleEmitParams<Vec2>;
+pub type ParticleEmitParams2D = ParticleEmitParams<Vec2, f32, f32>;
 
 // ==== ParticlePlugin2D ====
 #[derive(Debug, Clone, Copy, Default)]
@@ -252,7 +254,11 @@ impl CpuParticleSystem3D {
     pub fn clock(&self) -> acacia_vfx::engine::component_kit::ClockId {}
     pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
-    pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec3>) {}
+    pub fn emit_with(
+        &mut self,
+        count: u32,
+        params: ParticleEmitParams<Vec3, Quat, Vec3>,
+    ) {}
     pub fn finished_action(&self) -> ParticleFinishedAction {}
     pub fn from_authored(
         effect: AssetRef<ParticleEffect>,
@@ -271,8 +277,10 @@ impl CpuParticleSystem3D {
     pub fn parameters(&self) -> ParticleParameters<'_> {}
     pub fn parameters_mut(&mut self) -> ParticleParametersMut<'_> {}
     pub fn particle_count(&self) -> u32 {}
-    pub fn particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec3>> + '_ {}
-    pub fn particles_into(&self, out: &mut Vec<Particle<Vec3>>) -> usize {}
+    pub fn particles(
+        &self,
+    ) -> impl ExactSizeIterator<Item = Particle<Vec3, Quat, Vec3>> + '_ {}
+    pub fn particles_into(&self, out: &mut Vec<Particle<Vec3, Quat, Vec3>>) -> usize {}
     pub fn pause(&mut self) {}
     pub fn pending_emit(&self) -> u32 {}
     pub fn play(&mut self) {}
@@ -285,10 +293,10 @@ impl CpuParticleSystem3D {
     pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
     pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
     pub fn set_max_particles(&mut self, max_particles: u32) {}
-    pub fn set_particles(&mut self, particles: &[Particle<Vec3>]) -> u32 {}
+    pub fn set_particles(&mut self, particles: &[Particle<Vec3, Quat, Vec3>]) -> u32 {}
     pub fn set_particles_from<I>(&mut self, particles: I) -> u32
     where
-        I: IntoIterator<Item = Particle<Vec3>>,
+        I: IntoIterator<Item = Particle<Vec3, Quat, Vec3>>,
         I::IntoIter: ExactSizeIterator,
     {}
     pub fn set_seed(&mut self, seed: u64) {}
@@ -340,7 +348,11 @@ impl GpuParticleSystem3D {
     pub fn clock(&self) -> acacia_vfx::engine::component_kit::ClockId {}
     pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
-    pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec3>) {}
+    pub fn emit_with(
+        &mut self,
+        count: u32,
+        params: ParticleEmitParams<Vec3, Quat, Vec3>,
+    ) {}
     pub fn finished_action(&self) -> ParticleFinishedAction {}
     pub fn from_authored(
         effect: AssetRef<ParticleEffect>,
@@ -409,7 +421,7 @@ impl<'de> serde::Deserialize<'de> for GpuParticleSystem3D {}
 impl Default for GpuParticleSystem3D {}
 
 // ==== Particle3D ====
-pub type Particle3D = Particle<Vec3>;
+pub type Particle3D = Particle<Vec3, Quat, Vec3>;
 
 // ==== ParticleCollisionEvent3D ====
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -445,7 +457,7 @@ impl ParticleDeathEvent3D {
 impl Event for ParticleDeathEvent3D {}
 
 // ==== ParticleEmitParams3D ====
-pub type ParticleEmitParams3D = ParticleEmitParams<Vec3>;
+pub type ParticleEmitParams3D = ParticleEmitParams<Vec3, Quat, Vec3>;
 
 // ==== ParticlePlugin3D ====
 #[derive(Debug, Clone, Copy, Default)]
@@ -921,17 +933,18 @@ impl ParameterDecl {
 // ==== Particle ====
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
-pub struct Particle<V> {
+pub struct Particle<V, R, S> {
     pub position: V,
     pub velocity: V,
     pub age: f32,
     pub lifetime: f32,
     pub color: Vec4,
     pub size: f32,
-    pub rotation: f32,
-    pub angular_velocity: f32,
+    pub rotation: R,
+    pub angular_velocity: S,
+    pub custom_data: Vec4,
 }
-impl<V> Particle<V> {
+impl<V, R: Default, S: Default> Particle<V, R, S> {
     pub fn new(position: V, velocity: V, lifetime: f32) -> Self {}
 }
 
@@ -991,28 +1004,30 @@ impl Serialize for ParticleEffect {}
 // ==== ParticleEmitParams ====
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
-pub struct ParticleEmitParams<V> {
+pub struct ParticleEmitParams<V, R, S> {
     pub position: Option<V>,
     pub velocity: Option<V>,
     pub lifetime: Option<f32>,
     pub size: Option<f32>,
-    pub rotation: Option<f32>,
-    pub angular_velocity: Option<f32>,
+    pub rotation: Option<R>,
+    pub angular_velocity: Option<S>,
     pub color: Option<Vec4>,
+    pub custom_data: Option<Vec4>,
     pub apply_shape_to_position: bool,
 }
-impl<V> ParticleEmitParams<V> {
+impl<V, R, S> ParticleEmitParams<V, R, S> {
     pub const fn new() -> Self {}
-    pub fn with_angular_velocity(mut self, angular_velocity: f32) -> Self {}
+    pub fn with_angular_velocity(mut self, angular_velocity: S) -> Self {}
     pub fn with_color(mut self, color: Vec4) -> Self {}
+    pub fn with_custom_data(mut self, custom_data: Vec4) -> Self {}
     pub fn with_lifetime(mut self, lifetime: f32) -> Self {}
     pub fn with_position(mut self, position: V) -> Self {}
-    pub fn with_rotation(mut self, rotation: f32) -> Self {}
+    pub fn with_rotation(mut self, rotation: R) -> Self {}
     pub fn with_shape_offset(mut self) -> Self {}
     pub fn with_size(mut self, size: f32) -> Self {}
     pub fn with_velocity(mut self, velocity: V) -> Self {}
 }
-impl<V> Default for ParticleEmitParams<V> {}
+impl<V, R, S> Default for ParticleEmitParams<V, R, S> {}
 
 // ==== ParticleFinishedAction ====
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

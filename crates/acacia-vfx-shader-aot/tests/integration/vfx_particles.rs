@@ -18,9 +18,9 @@ use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D, Particle3D, P
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_vfx::{
     ColorModifier, Curve, DragModifier, EmitterShapeDesc, GravityModifier, ModifierDesc, ParticleBackend,
-    ParticleColor, ParticleEffect, ParticleSystemState, ParticleValue, SimulationSpace, SizeModifier,
+    ParticleColor, ParticleEffect, ParticleSystemState, ParticleValue, RotationModifier, SimulationSpace, SizeModifier,
 };
-use glam::{Quat, Vec3, Vec4};
+use glam::{EulerRot, Quat, Vec3, Vec4};
 
 use super::vfx_parity_shared::{DT, FRAMES, SEED, close, library, step};
 
@@ -28,8 +28,8 @@ mod conformance;
 mod draw;
 
 /// A looping fountain using the shared core: rate emission from a cone,
-/// random initial values, gravity, drag, and color and size over lifetime
-/// (linear curves, which the GPU's curve rows reproduce exactly).
+/// random initial values, gravity, drag, and color, size and rotation over
+/// lifetime (linear curves, which the GPU's curve rows reproduce exactly).
 fn fountain(space: SimulationSpace) -> ParticleEffect {
     let mut effect = ParticleEffect::default();
     acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 256;
@@ -57,8 +57,41 @@ fn fountain(space: SimulationSpace) -> ParticleEffect {
             (0.0, 1.0),
             (1.0, 0.25),
         ])))),
+        ModifierDesc::RotationOverLifetime(RotationModifier::new(ParticleValue::curve(Curve::from_pairs([
+            (0.0, 0.0),
+            (1.0, 1.5),
+        ])))),
     ];
     effect
+}
+
+/// Overrides that turn and spin a particle about every axis and give it
+/// custom data, so the backends' quaternion math meets more than the
+/// authored turns about +Y.
+fn tumbling() -> ParticleEmitParams3D {
+    ParticleEmitParams3D::new()
+        .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.4, -0.7, 1.1))
+        .with_angular_velocity(Vec3::new(1.5, -0.5, 2.0))
+        .with_custom_data(Vec4::new(0.25, -1.0, 3.5, 8.0))
+}
+
+/// Queue `count` particles with `params` on the system in a world from
+/// [`fixture`].
+fn emit_with(app: &mut App, entity: Entity, backend: ParticleBackend, count: u32, params: ParticleEmitParams3D) {
+    match backend {
+        ParticleBackend::Gpu => {
+            app.world
+                .get_component_mut::<GpuParticleSystem3D>(entity)
+                .expect("the GPU emitter exists")
+                .emit_with(count, params);
+        }
+        _ => {
+            app.world
+                .get_component_mut::<CpuParticleSystem3D>(entity)
+                .expect("the CPU emitter exists")
+                .emit_with(count, params);
+        }
+    }
 }
 
 /// One world playing `effect` on `backend`, the emitter at `transform`.
@@ -120,8 +153,17 @@ fn assert_same(frame: usize, cpu: &Particle3D, gpu: &Particle3D) {
         ("velocity.y", cpu.velocity.y, gpu.velocity.y),
         ("velocity.z", cpu.velocity.z, gpu.velocity.z),
         ("size", cpu.size, gpu.size),
-        ("rotation", cpu.rotation, gpu.rotation),
-        ("angular_velocity", cpu.angular_velocity, gpu.angular_velocity),
+        ("rotation.x", cpu.rotation.x, gpu.rotation.x),
+        ("rotation.y", cpu.rotation.y, gpu.rotation.y),
+        ("rotation.z", cpu.rotation.z, gpu.rotation.z),
+        ("rotation.w", cpu.rotation.w, gpu.rotation.w),
+        ("angular_velocity.x", cpu.angular_velocity.x, gpu.angular_velocity.x),
+        ("angular_velocity.y", cpu.angular_velocity.y, gpu.angular_velocity.y),
+        ("angular_velocity.z", cpu.angular_velocity.z, gpu.angular_velocity.z),
+        ("custom_data.x", cpu.custom_data.x, gpu.custom_data.x),
+        ("custom_data.y", cpu.custom_data.y, gpu.custom_data.y),
+        ("custom_data.z", cpu.custom_data.z, gpu.custom_data.z),
+        ("custom_data.w", cpu.custom_data.w, gpu.custom_data.w),
         ("color.r", cpu.color.x, gpu.color.x),
         ("color.g", cpu.color.y, gpu.color.y),
         ("color.b", cpu.color.z, gpu.color.z),
@@ -145,6 +187,10 @@ fn assert_parity(space: SimulationSpace, transform: WorldTransform3D) {
     let (mut gpu_app, on_gpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Gpu, transform);
     let mut peak = 0;
     for frame in 0..FRAMES {
+        if frame % 10 == 3 {
+            emit_with(&mut cpu_app, cpu, ParticleBackend::Cpu, 2, tumbling());
+            emit_with(&mut gpu_app, on_gpu, ParticleBackend::Gpu, 2, tumbling());
+        }
         step(&mut cpu_app);
         step(&mut gpu_app);
         let expected = sorted(cpu_particles(&cpu_app, cpu));

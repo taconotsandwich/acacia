@@ -10,13 +10,14 @@ use acacia_ecs::IncludeInactive;
 use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::keyed_sort::KeyedSortLayout;
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec3, Vec4};
 
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleVec, TRAIL_SAMPLES};
 use crate::compiled::{CompiledEffect, CompiledEffectCache};
 use crate::effect::RenderMode;
 use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
 use crate::emitter::{ParticleBackend, ParticleSystemState};
+use crate::events::ParticleDimension;
 use crate::gpu::{BufferPool, GpuDrawEmitter, GpuParticle, GpuProgram, PoolLayout, sort_mode};
 use crate::mesh_source::VfxMeshSource;
 use crate::render::view::{emitter_on_camera_layers, try_resolve_effect_ref};
@@ -57,6 +58,7 @@ pub(crate) fn pack_particles<V: ParticleVec>(particles: &ParticleBuffer<V>, out:
     let rotations = particles.rotations();
     let angular_velocities = particles.angular_velocities();
     let custom_data = particles.custom_data();
+    let frames = particles.frames();
 
     out.reserve(count);
     for i in 0..count {
@@ -69,10 +71,11 @@ pub(crate) fn pack_particles<V: ParticleVec>(particles: &ParticleBuffer<V>, out:
             start_color: start_colors[i].to_array(),
             size: sizes.map_or(start_sizes[i], |s| s[i]),
             start_size: start_sizes[i],
-            rotation: rotations.map_or(start_rotations[i], |r| r[i]),
-            start_rotation: start_rotations[i],
-            angular_velocity: angular_velocities.map_or(0.0, |a| a[i]),
-            frame: custom_data.map_or(0.0, |d| d[i][0]),
+            rotation: V::rotation_lanes(rotations.map_or(start_rotations[i], |r| r[i])),
+            start_rotation: V::rotation_lanes(start_rotations[i]),
+            angular_velocity: V::spin_lanes(angular_velocities.map_or(V::Spin::default(), |a| a[i])),
+            custom_data: custom_data.map_or(Vec4::ZERO, |d| d[i]).to_array(),
+            frame: frames.map_or(0.0, |f| f[i]),
             seed: seeds[i],
             flags: PARTICLE_ALIVE,
         });
@@ -113,6 +116,8 @@ pub(crate) struct CpuBufferSpec {
     pub position: Vec3,
     pub rotation: Quat,
     pub local: bool,
+    /// The emitter is 2D: its particles hold an angle, not a quaternion.
+    pub planar: bool,
     pub particles: Vec<GpuParticle>,
     pub trails: Vec<[f32; 4]>,
     pub has_trails: bool,
@@ -241,6 +246,7 @@ pub(super) fn collect_cpu_dimension<C: ParticleSystemComponent>(
             backend: ParticleBackend::Cpu,
         };
         let drawn = activity.is_active() && emitter_on_camera_layers(world, entity, mask);
+        let planar = C::Vec::DIMENSION == ParticleDimension::D2;
         let (position, rotation) = if drawn {
             match core.transform {
                 Some(transform) => (
@@ -280,6 +286,7 @@ pub(super) fn collect_cpu_dimension<C: ParticleSystemComponent>(
                 position,
                 rotation,
                 local: core.local,
+                planar,
                 particles,
                 trails,
                 has_trails,
@@ -307,6 +314,7 @@ pub(super) fn collect_cpu_dimension<C: ParticleSystemComponent>(
                         position: Vec3::ZERO,
                         rotation: Quat::IDENTITY,
                         local: false,
+                        planar,
                         particles,
                         trails,
                         has_trails,
@@ -409,7 +417,7 @@ pub(crate) fn prepare_cpu_pool(
         upload.initialized_alive = true;
     }
 
-    let program = GpuProgram::encode_for_draw(&spec.effect, &spec.parameters);
+    let program = GpuProgram::encode_for_draw(&spec.effect, &spec.parameters, spec.planar);
     upload.pool.program.update(ctx.gpu, &program, &spec.effect)?;
     upload.pool.effect = Arc::clone(&spec.effect);
 

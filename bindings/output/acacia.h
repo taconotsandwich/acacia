@@ -2678,23 +2678,25 @@ struct acacia_ffi_color {
 struct acacia_particle_emit_params {
     acacia_vec3 position;
     acacia_vec3 velocity;
+    acacia_vec3 angular_velocity;
     acacia_ffi_color color;
+    float rotation[4];
+    float custom_data[4];
     float lifetime;
     float size;
-    float rotation;
-    float angular_velocity;
     uint32_t flags;
 };
 
 struct acacia_particle {
     acacia_vec3 position;
     acacia_vec3 velocity;
+    acacia_vec3 angular_velocity;
     acacia_ffi_color color;
+    float rotation[4];
+    float custom_data[4];
     float age;
     float lifetime;
     float size;
-    float rotation;
-    float angular_velocity;
 };
 
 struct acacia_color {

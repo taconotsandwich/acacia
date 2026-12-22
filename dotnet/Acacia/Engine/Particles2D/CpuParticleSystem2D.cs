@@ -37,7 +37,7 @@ public sealed class CpuParticleSystem2D : ParticleSystem2D
     /// only the first particles were copied.
     /// </returns>
     public int Particles(Span<Particle2D> destination) =>
-        Native.GetParticles(destination, static (in FfiParticle particle) => Particle2D.FromFfi(in particle));
+        Native.GetParticles(destination, static (in FfiParticle particle) => Particle2D.FromFfi(particle));
 
     /// <summary>
     /// Clear <paramref name="destination"/> and fill it with every live
@@ -45,7 +45,7 @@ public sealed class CpuParticleSystem2D : ParticleSystem2D
     /// </summary>
     /// <returns>The live particle count, the list's new length.</returns>
     public int Particles(List<Particle2D> destination) =>
-        Native.GetParticles(destination, static (in FfiParticle particle) => Particle2D.FromFfi(in particle));
+        Native.GetParticles(destination, static (in FfiParticle particle) => Particle2D.FromFfi(particle));
 
     /// <summary>Replace the live particles with <paramref name="particles"/> (world space).</summary>
     /// <returns>

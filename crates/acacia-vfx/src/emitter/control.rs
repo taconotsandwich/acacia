@@ -1,6 +1,8 @@
 use glam::Vec4;
 use serde::{Deserialize, Serialize};
 
+use crate::buffer::ParticleVec;
+
 // ---------------------------------------------------------------------------
 // Playback controls: stop behavior, seeding, finished actions, emit overrides
 // ---------------------------------------------------------------------------
@@ -53,15 +55,19 @@ pub enum ParticleFinishedAction {
 /// Per-call overrides for [`emit_with`](crate::CpuParticleSystem3D::emit_with).
 ///
 /// Each field left `None` takes the value the effect would give the particle
-/// (its shape, start speed, lifetime, size, rotation and color). Build one
+/// (its shape, start speed, lifetime, size, rotation and color, and no custom
+/// data). Build one
 /// with [`new`](Self::new) and the `with_*` methods:
 ///
 /// ```ignore
 /// emitter.emit_with(8, ParticleEmitParams3D::new().with_position(hit).with_lifetime(0.5));
 /// ```
+///
+/// `V` is the position type, `R` the rotation and `S` the angular velocity,
+/// as in [`Particle`](crate::Particle).
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
-pub struct ParticleEmitParams<V> {
+pub struct ParticleEmitParams<V, R, S> {
     /// World-space spawn position. Replaces the shape's position unless
     /// [`apply_shape_to_position`](Self::apply_shape_to_position) is set.
     pub position: Option<V>,
@@ -72,25 +78,29 @@ pub struct ParticleEmitParams<V> {
     pub lifetime: Option<f32>,
     /// Start size.
     pub size: Option<f32>,
-    /// Start rotation in radians.
-    pub rotation: Option<f32>,
-    /// Angular velocity in radians per second.
-    pub angular_velocity: Option<f32>,
+    /// Start orientation: a unit quaternion in 3D, an angle in radians
+    /// (counterclockwise) in 2D.
+    pub rotation: Option<R>,
+    /// Angular velocity in radians per second: about each axis of the
+    /// particle's own frame in 3D, counterclockwise in 2D.
+    pub angular_velocity: Option<S>,
     /// Start color (linear RGBA).
     pub color: Option<Vec4>,
+    /// The particle's custom data.
+    pub custom_data: Option<Vec4>,
     /// Offset an overridden [`position`](Self::position) by the point the
     /// emitter's shape samples (rotated with the emitter), instead of
     /// replacing it.
     pub apply_shape_to_position: bool,
 }
 
-impl<V> Default for ParticleEmitParams<V> {
+impl<V, R, S> Default for ParticleEmitParams<V, R, S> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<V> ParticleEmitParams<V> {
+impl<V, R, S> ParticleEmitParams<V, R, S> {
     /// No overrides: the particles spawn exactly as the effect's own emission
     /// would spawn them.
     pub const fn new() -> Self {
@@ -102,6 +112,7 @@ impl<V> ParticleEmitParams<V> {
             rotation: None,
             angular_velocity: None,
             color: None,
+            custom_data: None,
             apply_shape_to_position: false,
         }
     }
@@ -130,14 +141,14 @@ impl<V> ParticleEmitParams<V> {
         self
     }
 
-    /// Override the start rotation in radians.
-    pub fn with_rotation(mut self, rotation: f32) -> Self {
+    /// Override the start orientation.
+    pub fn with_rotation(mut self, rotation: R) -> Self {
         self.rotation = Some(rotation);
         self
     }
 
     /// Override the angular velocity in radians per second.
-    pub fn with_angular_velocity(mut self, angular_velocity: f32) -> Self {
+    pub fn with_angular_velocity(mut self, angular_velocity: S) -> Self {
         self.angular_velocity = Some(angular_velocity);
         self
     }
@@ -145,6 +156,12 @@ impl<V> ParticleEmitParams<V> {
     /// Override the start color (linear RGBA).
     pub fn with_color(mut self, color: Vec4) -> Self {
         self.color = Some(color);
+        self
+    }
+
+    /// Give the particles custom data.
+    pub fn with_custom_data(mut self, custom_data: Vec4) -> Self {
+        self.custom_data = Some(custom_data);
         self
     }
 
@@ -158,10 +175,13 @@ impl<V> ParticleEmitParams<V> {
 
 /// A queued [`emit_with`](crate::CpuParticleSystem3D::emit_with) call.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct EmitRequest<V> {
+pub(crate) struct EmitRequest<V: ParticleVec> {
     pub count: u32,
-    pub params: ParticleEmitParams<V>,
+    pub params: EmitParamsOf<V>,
 }
+
+/// The emit overrides of a system whose positions are `V`.
+pub(crate) type EmitParamsOf<V> = ParticleEmitParams<V, <V as ParticleVec>::Rotation, <V as ParticleVec>::Spin>;
 
 /// Seeds handed out to [`ParticleSeedMode::Random`] emitters. A counter rather than
 /// an entropy source, so a run that starts its emitters in the same order

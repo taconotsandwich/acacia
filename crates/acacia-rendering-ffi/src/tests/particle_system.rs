@@ -27,12 +27,12 @@ acacia_vfx::define_particle_events! {
 }
 
 acacia_vfx::define_particle_system! {
-    TestCpuSystem, Vec3, Quat, "3D", Cpu,
+    TestCpuSystem, Vec3, Quat, Vec3, "3D", Cpu,
     events = TestEvents
 }
 
 acacia_vfx::define_particle_system! {
-    TestGpuSystem, Vec3, Quat, "3D", Gpu,
+    TestGpuSystem, Vec3, Quat, Vec3, "3D", Gpu,
     events = TestEvents
 }
 
@@ -116,10 +116,11 @@ fn particle_system_stop_clear_and_emit_with_flag_checks_work() {
                 b: 1.0,
                 a: 1.0,
             },
+            angular_velocity: Vec3::ZERO,
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            custom_data: [0.0; 4],
             lifetime: 1.0,
             size: 1.0,
-            rotation: 0.0,
-            angular_velocity: 0.0,
             flags: 1,
         };
         assert_eq!(

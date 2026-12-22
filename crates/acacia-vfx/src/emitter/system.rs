@@ -3,6 +3,7 @@
 //! public method of a component to the function of the same name here; the
 //! method documentation lives on the component.
 
+use crate::buffer::ParticleVec;
 use crate::compiled::CompiledEffect;
 use crate::effect::ParticleEffect;
 use crate::events::kit::ParticleEvents;
@@ -13,8 +14,8 @@ use crate::simulate::core::StepInputs;
 use crate::space::{EmitterTransform, SimVec};
 
 use super::ParticleSystemState;
-use super::access::Particle;
-use super::control::{ParticleEmitParams, ParticleStopBehavior, draw_random_seed};
+use super::access::ParticleOf;
+use super::control::{EmitParamsOf, ParticleStopBehavior, draw_random_seed};
 use super::core::EmitterCore;
 use super::playback::RunState;
 use super::runtime::{ParticleSystemComponent, ParticleSystemExt};
@@ -73,7 +74,7 @@ pub fn emit<C: ParticleSystemComponent>(system: &mut C, count: u32) {
     system.core_mut().emit(count);
 }
 
-pub fn emit_with<C: ParticleSystemComponent>(system: &mut C, count: u32, params: ParticleEmitParams<C::Vec>) {
+pub fn emit_with<C: ParticleSystemComponent>(system: &mut C, count: u32, params: EmitParamsOf<C::Vec>) {
     reseed_if_stopped(system);
     system.core_mut().emit_with(count, params);
 }
@@ -125,7 +126,7 @@ pub fn simulate_step<C: ParticleSystemComponent>(
     effect: &ParticleEffect,
     dt: f32,
     position: C::Vec,
-    rotation: <C::Vec as SimVec>::Rotation,
+    rotation: <C::Vec as ParticleVec>::Rotation,
 ) {
     let compiled = CompiledEffect::compile(effect);
     let inputs = StepInputs::standalone(
@@ -140,14 +141,14 @@ pub fn sub_emitter_particle_count<C: ParticleSystemComponent>(system: &C) -> u32
     system.core().sub_live_count()
 }
 
-pub fn particles<C: ParticleSystemComponent>(system: &C) -> impl ExactSizeIterator<Item = Particle<C::Vec>> + '_ {
+pub fn particles<C: ParticleSystemComponent>(system: &C) -> impl ExactSizeIterator<Item = ParticleOf<C::Vec>> + '_ {
     system.core().live_particles()
 }
 
 pub fn set_particles_from<C, I>(system: &mut C, particles: I) -> u32
 where
     C: ParticleSystemComponent,
-    I: IntoIterator<Item = Particle<C::Vec>>,
+    I: IntoIterator<Item = ParticleOf<C::Vec>>,
     I::IntoIter: ExactSizeIterator,
 {
     let seed = fold_seed(system.active_seed());

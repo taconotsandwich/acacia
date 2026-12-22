@@ -14,10 +14,10 @@ use acacia_vfx::{
 use crate::events::ParticleEvents2D;
 
 /// A [`Particle`] of a 2D particle system.
-pub type Particle2D = Particle<Vec2>;
+pub type Particle2D = Particle<Vec2, f32, f32>;
 
 /// [`ParticleEmitParams`] for a 2D particle system.
-pub type ParticleEmitParams2D = ParticleEmitParams<Vec2>;
+pub type ParticleEmitParams2D = ParticleEmitParams<Vec2, f32, f32>;
 
 pub(crate) fn node_pose_2d(world: &acacia_ecs::world::World, entity: acacia_ecs::Entity) -> (glam::Vec3, glam::Quat) {
     world.get_component::<acacia_ecs::WorldTransform2D>(entity).map_or(
@@ -77,14 +77,14 @@ acacia_vfx::define_particle_system! {
     /// Simulates its particles on the CPU, in the 2D particle phases. Game
     /// code can read and write its particles; its death and collision
     /// events go to the event queue.
-    CpuParticleSystem2D, Vec2, f32, "2D", Cpu,
+    CpuParticleSystem2D, Vec2, f32, f32, "2D", Cpu,
     events = ParticleEvents2D
 }
 
 acacia_vfx::define_particle_system! {
     /// Simulates its particles on the GPU, in the 2D particle phases. Its
     /// particles stay on the device.
-    GpuParticleSystem2D, Vec2, f32, "2D", Gpu,
+    GpuParticleSystem2D, Vec2, f32, f32, "2D", Gpu,
     events = ParticleEvents2D
 }
 

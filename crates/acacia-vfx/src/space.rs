@@ -11,9 +11,6 @@ use crate::events::ParticleDimension;
 
 /// A particle vector type the simulation can run in.
 pub trait SimVec: ParticleVec + PartialEq + std::fmt::Debug + Send + Sync + 'static {
-    /// How an emitter in this dimension is oriented.
-    type Rotation: Copy + std::fmt::Debug + PartialEq + Default + Send + Sync + 'static;
-
     /// The emitter component this dimension belongs to, named in events.
     const DIMENSION: ParticleDimension;
 
@@ -30,10 +27,36 @@ pub trait SimVec: ParticleVec + PartialEq + std::fmt::Debug + Send + Sync + 'sta
     /// `rotation` as a quaternion: itself in 3D, a turn about `+Z` in 2D
     /// (the GPU kernels rotate both dimensions this way).
     fn rotation_quat(rotation: Self::Rotation) -> Quat;
+
+    /// The rotation an authored angle gives a particle: a turn of `angle`
+    /// about the particle's facing axis, `+Y` in 3D (the axis a mesh
+    /// particle yaws about and a billboard rolls about), `+Z` in 2D.
+    fn rotation_from_angle(angle: f32) -> Self::Rotation;
+
+    /// The angular velocity an authored rate gives a particle: `rate`
+    /// radians per second about the same axis.
+    fn spin_from_rate(rate: f32) -> Self::Spin;
+
+    /// `start` turned by `spin` for `age` seconds, the spin taken in the
+    /// particle's own frame: `start * Quat::from_scaled_axis(spin * age)` in
+    /// 3D, `start + spin * age` in 2D.
+    fn spun(start: Self::Rotation, spin: Self::Spin, age: f32) -> Self::Rotation;
+
+    /// `rotation` turned further by `angle` about the particle's facing axis,
+    /// as a rotation modifier does.
+    fn turned(rotation: Self::Rotation, angle: f32) -> Self::Rotation;
+
+    /// A rotation from untrusted input: in 3D the quaternion normalized, or
+    /// the identity when it is not finite or has no length; in 2D the angle,
+    /// or `0` when it is not finite.
+    fn finite_rotation(rotation: Self::Rotation) -> Self::Rotation;
+
+    /// An angular velocity from untrusted input, every non-finite component
+    /// zeroed.
+    fn finite_spin(spin: Self::Spin) -> Self::Spin;
 }
 
 impl SimVec for Vec3 {
-    type Rotation = Quat;
     const DIMENSION: ParticleDimension = ParticleDimension::D3;
 
     #[inline]
@@ -58,10 +81,43 @@ impl SimVec for Vec3 {
             Quat::IDENTITY
         }
     }
+
+    #[inline]
+    fn rotation_from_angle(angle: f32) -> Quat {
+        Quat::from_rotation_y(angle)
+    }
+
+    #[inline]
+    fn spin_from_rate(rate: f32) -> Vec3 {
+        Vec3::new(0.0, rate, 0.0)
+    }
+
+    #[inline]
+    fn spun(start: Quat, spin: Vec3, age: f32) -> Quat {
+        start * Quat::from_scaled_axis(spin * age)
+    }
+
+    #[inline]
+    fn turned(rotation: Quat, angle: f32) -> Quat {
+        rotation * Quat::from_rotation_y(angle)
+    }
+
+    fn finite_rotation(rotation: Quat) -> Quat {
+        let length_squared = rotation.length_squared();
+        if rotation.is_finite() && length_squared.is_finite() && length_squared > 0.0 {
+            rotation.normalize()
+        } else {
+            Quat::IDENTITY
+        }
+    }
+
+    fn finite_spin(spin: Vec3) -> Vec3 {
+        let finite = |value: f32| if value.is_finite() { value } else { 0.0 };
+        Vec3::new(finite(spin.x), finite(spin.y), finite(spin.z))
+    }
 }
 
 impl SimVec for Vec2 {
-    type Rotation = f32;
     const DIMENSION: ParticleDimension = ParticleDimension::D2;
 
     #[inline]
@@ -85,6 +141,34 @@ impl SimVec for Vec2 {
         } else {
             0.0
         }
+    }
+
+    #[inline]
+    fn rotation_from_angle(angle: f32) -> f32 {
+        angle
+    }
+
+    #[inline]
+    fn spin_from_rate(rate: f32) -> f32 {
+        rate
+    }
+
+    #[inline]
+    fn spun(start: f32, spin: f32, age: f32) -> f32 {
+        start + spin * age
+    }
+
+    #[inline]
+    fn turned(rotation: f32, angle: f32) -> f32 {
+        rotation + angle
+    }
+
+    fn finite_rotation(angle: f32) -> f32 {
+        if angle.is_finite() { angle } else { 0.0 }
+    }
+
+    fn finite_spin(rate: f32) -> f32 {
+        if rate.is_finite() { rate } else { 0.0 }
     }
 }
 
@@ -200,3 +284,7 @@ impl<V: SimVec> SimFrame<V> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/space/mod.rs"]
+mod tests;

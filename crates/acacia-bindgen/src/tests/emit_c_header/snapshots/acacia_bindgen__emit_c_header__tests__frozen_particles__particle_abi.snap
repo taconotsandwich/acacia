@@ -60,26 +60,28 @@ struct FfiColor (size 16, align 4) {
     @ 12 a: f32
 }
 
-struct Particle (size 60, align 4) {
+struct Particle (size 96, align 4) {
     @  0 position: Vec3
     @ 12 velocity: Vec3
-    @ 24 color: FfiColor
-    @ 40 age: f32
-    @ 44 lifetime: f32
-    @ 48 size: f32
-    @ 52 rotation: f32
-    @ 56 angular_velocity: f32
+    @ 24 angular_velocity: Vec3
+    @ 36 color: FfiColor
+    @ 52 rotation: [f32; 4]
+    @ 68 custom_data: [f32; 4]
+    @ 84 age: f32
+    @ 88 lifetime: f32
+    @ 92 size: f32
 }
 
-struct ParticleEmitParams (size 60, align 4) {
+struct ParticleEmitParams (size 96, align 4) {
     @  0 position: Vec3
     @ 12 velocity: Vec3
-    @ 24 color: FfiColor
-    @ 40 lifetime: f32
-    @ 44 size: f32
-    @ 48 rotation: f32
-    @ 52 angular_velocity: f32
-    @ 56 flags: u32
+    @ 24 angular_velocity: Vec3
+    @ 36 color: FfiColor
+    @ 52 rotation: [f32; 4]
+    @ 68 custom_data: [f32; 4]
+    @ 84 lifetime: f32
+    @ 88 size: f32
+    @ 92 flags: u32
 }
 
 struct ParticleParameterValue (size 24, align 4) {

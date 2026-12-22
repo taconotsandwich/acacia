@@ -37,6 +37,27 @@ public class ParticleApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             particles.SetParticles(new[] { new Particle3D { Lifetime = -1f } })
         );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SetParticles(new[] { new Particle3D { Rotation = new Quaternion(float.NaN, 0f, 0f, 1f) } })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SetParticles(new[] { new Particle3D { AngularVelocity = new Vector3(0f, float.NaN, 0f) } })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SetParticles(new[] { new Particle3D { CustomData = new Vector4(0f, 0f, float.NaN, 0f) } })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.Emit(
+                0,
+                new ParticleEmitParams3D { Rotation = new Quaternion(0f, float.PositiveInfinity, 0f, 1f) }
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.Emit(0, new ParticleEmitParams3D { AngularVelocity = new Vector3(float.NaN, 0f, 0f) })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.Emit(0, new ParticleEmitParams3D { CustomData = new Vector4(0f, 0f, 0f, float.NaN) })
+        );
         Assert.Throws<ArgumentNullException>(() => particles.Particles((List<Particle3D>)null!));
         Assert.Throws<ArgumentException>(() => particles.Parameters.SetFloat("", 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.Parameters.SetFloat("rate", float.NaN));
@@ -84,6 +105,21 @@ public class ParticleApiValidationTests
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             particles.SetParticles(new[] { new Particle2D { Lifetime = -1f } })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SetParticles(new[] { new Particle2D { Rotation = float.NaN } })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SetParticles(new[] { new Particle2D { AngularVelocity = float.PositiveInfinity } })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SetParticles(new[] { new Particle2D { CustomData = new Vector4(float.NaN, 0f, 0f, 0f) } })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.Emit(0, new ParticleEmitParams2D { Rotation = float.NaN })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.Emit(0, new ParticleEmitParams2D { CustomData = new Vector4(0f, float.NaN, 0f, 0f) })
         );
         Assert.Throws<ArgumentNullException>(() => particles.Particles((List<Particle2D>)null!));
         Assert.Throws<ArgumentException>(() => particles.Parameters.SetFloat("", 1f));

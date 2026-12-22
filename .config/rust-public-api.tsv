@@ -9833,6 +9833,7 @@ acacia-vfx	Acacia.Engine	enum	ParticleSystemState			script
 acacia-vfx	Acacia.Engine	field	Particle	age		script
 acacia-vfx	Acacia.Engine	field	Particle	angular_velocity		script
 acacia-vfx	Acacia.Engine	field	Particle	color		script
+acacia-vfx	Acacia.Engine	field	Particle	custom_data		script
 acacia-vfx	Acacia.Engine	field	Particle	lifetime		script
 acacia-vfx	Acacia.Engine	field	Particle	position		script
 acacia-vfx	Acacia.Engine	field	Particle	rotation		script
@@ -9841,6 +9842,7 @@ acacia-vfx	Acacia.Engine	field	Particle	velocity		script
 acacia-vfx	Acacia.Engine	field	ParticleEmitParams	angular_velocity		script
 acacia-vfx	Acacia.Engine	field	ParticleEmitParams	apply_shape_to_position		script
 acacia-vfx	Acacia.Engine	field	ParticleEmitParams	color		script
+acacia-vfx	Acacia.Engine	field	ParticleEmitParams	custom_data		script
 acacia-vfx	Acacia.Engine	field	ParticleEmitParams	lifetime		script
 acacia-vfx	Acacia.Engine	field	ParticleEmitParams	position		script
 acacia-vfx	Acacia.Engine	field	ParticleEmitParams	rotation		script
@@ -9850,6 +9852,7 @@ acacia-vfx	Acacia.Engine	method	Particle	new	assoc	script
 acacia-vfx	Acacia.Engine	method	ParticleEmitParams	new	assoc	script
 acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_angular_velocity	self	script
 acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_color	self	script
+acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_custom_data	self	script
 acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_lifetime	self	script
 acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_position	self	script
 acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_rotation	self	script
@@ -9866,9 +9869,9 @@ acacia-vfx	Acacia.Engine	method	ParticleParametersMut	get	self|fallible	script
 acacia-vfx	Acacia.Engine	method	ParticleParametersMut	has	self	script
 acacia-vfx	Acacia.Engine	method	ParticleParametersMut	reset	self	script
 acacia-vfx	Acacia.Engine	method	ParticleParametersMut	set	self	script
-acacia-vfx	Acacia.Engine	struct	Particle		pub_fields=position,velocity,age,lifetime,color,size,rotation,angular_velocity	script
+acacia-vfx	Acacia.Engine	struct	Particle		pub_fields=position,velocity,age,lifetime,color,size,rotation,angular_velocity,custom_data	script
 acacia-vfx	Acacia.Engine	struct	ParticleEffect			script
-acacia-vfx	Acacia.Engine	struct	ParticleEmitParams		pub_fields=position,velocity,lifetime,size,rotation,angular_velocity,color,apply_shape_to_position	script
+acacia-vfx	Acacia.Engine	struct	ParticleEmitParams		pub_fields=position,velocity,lifetime,size,rotation,angular_velocity,color,custom_data,apply_shape_to_position	script
 acacia-vfx	Acacia.Engine	struct	ParticleParameter			script
 acacia-vfx	Acacia.Engine	struct	ParticleParameters			script
 acacia-vfx	Acacia.Engine	struct	ParticleParametersMut			script

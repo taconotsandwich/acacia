@@ -70,6 +70,86 @@ fn emit_with_overrides_the_spawned_values() {
 }
 
 #[test]
+fn emit_with_turns_spins_and_tags_particles_in_their_own_frame() {
+    let effect = rate_effect(0.0, 1.0);
+    let mut emitter = emitter();
+    let start = Quat::from_rotation_x(0.5);
+    let spin = Vec3::new(0.0, 0.0, 2.0);
+    let tag = Vec4::new(1.0, -2.0, 3.0, -4.0);
+    emitter.emit_with(
+        1,
+        TestEmitParams::new()
+            .with_rotation(start)
+            .with_angular_velocity(spin)
+            .with_custom_data(tag),
+    );
+    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+    step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+
+    let particle = read(&emitter)[0];
+    let expected = start * Quat::from_scaled_axis(spin * particle.age);
+    assert!(particle.age > 0.25);
+    assert!(particle.rotation.abs_diff_eq(expected, 1e-6), "{:?}", particle.rotation);
+    assert_eq!(particle.angular_velocity, spin);
+    assert_eq!(particle.custom_data, tag);
+}
+
+#[test]
+fn a_rotation_modifier_turns_a_3d_particle_about_its_own_y() {
+    let mut effect = rate_effect(0.0, 1.0);
+    effect.modifiers = vec![crate::effect::ModifierDesc::RotationOverLifetime(
+        crate::effect::RotationModifier::new(ParticleValue::constant(0.75)),
+    )];
+    let mut emitter = emitter();
+    let start = Quat::from_rotation_z(0.3);
+    emitter.emit_with(1, TestEmitParams::new().with_rotation(start));
+    step_at(&mut emitter, &effect, 0.1, Vec3::ZERO);
+
+    let particle = read(&emitter)[0];
+    let expected = start * Quat::from_rotation_y(0.75);
+    assert!(particle.rotation.abs_diff_eq(expected, 1e-6), "{:?}", particle.rotation);
+}
+
+#[test]
+fn the_texture_sheet_frame_leaves_custom_data_alone() {
+    let mut effect = rate_effect(0.0, 1.0);
+    effect.modifiers = vec![crate::effect::ModifierDesc::TextureSheetAnimation(
+        crate::effect::TextureSheetModifier::new(glam::UVec2::new(4, 4)),
+    )];
+    let mut emitter = emitter();
+    let tag = Vec4::new(9.0, 8.0, 7.0, 6.0);
+    emitter.emit_with(1, TestEmitParams::new().with_custom_data(tag));
+    step_at(&mut emitter, &effect, 0.5, Vec3::ZERO);
+
+    let mut packed = Vec::new();
+    crate::render_gpu::cpu::pack_particles(emitter.particle_buffer(), &mut packed);
+    assert!(packed[0].frame > 0.0);
+    assert_eq!(packed[0].custom_data, tag.to_array());
+    assert_eq!(read(&emitter)[0].custom_data, tag);
+}
+
+#[test]
+fn set_particles_normalizes_rotations_and_zeroes_bad_spins() {
+    let effect = rate_effect(0.0, 1.0);
+    let mut emitter = emitter();
+    step_at(&mut emitter, &effect, 0.0, Vec3::ZERO);
+    let mut scaled = TestParticle::new(Vec3::ZERO, Vec3::ZERO, 1.0);
+    scaled.rotation = Quat::from_xyzw(0.0, 0.0, 0.0, 2.0);
+    scaled.angular_velocity = Vec3::new(f32::NAN, 1.0, f32::INFINITY);
+    scaled.custom_data = Vec4::new(1.0, 2.0, 3.0, 4.0);
+    let mut zero = TestParticle::new(Vec3::X, Vec3::ZERO, 1.0);
+    zero.rotation = Quat::from_xyzw(0.0, 0.0, 0.0, 0.0);
+    assert_eq!(emitter.set_particles(&[scaled, zero]), 2);
+
+    let read = read(&emitter);
+    assert_eq!(read[0].rotation, Quat::IDENTITY);
+    assert_eq!(read[0].angular_velocity, Vec3::new(0.0, 1.0, 0.0));
+    assert_eq!(read[0].custom_data, Vec4::new(1.0, 2.0, 3.0, 4.0));
+    assert_eq!(read[1].rotation, Quat::IDENTITY);
+    assert_eq!(read[1].custom_data, Vec4::ZERO);
+}
+
+#[test]
 fn emit_with_overrides_reach_packed_gpu_particles_for_a_default_effect() {
     let effect = ParticleEffect::default();
     let mut emitter = emitter();

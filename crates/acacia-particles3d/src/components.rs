@@ -15,10 +15,10 @@ use crate::events::ParticleEvents3D;
 use crate::view;
 
 /// A [`Particle`] of a 3D particle system.
-pub type Particle3D = Particle<Vec3>;
+pub type Particle3D = Particle<Vec3, Quat, Vec3>;
 
 /// [`ParticleEmitParams`] for a 3D particle system.
-pub type ParticleEmitParams3D = ParticleEmitParams<Vec3>;
+pub type ParticleEmitParams3D = ParticleEmitParams<Vec3, Quat, Vec3>;
 
 pub(crate) fn node_pose_3d(world: &acacia_ecs::world::World, entity: acacia_ecs::Entity) -> (Vec3, Quat) {
     world
@@ -63,14 +63,14 @@ acacia_vfx::define_particle_system! {
     /// Simulates its particles on the CPU, in the 3D particle phases. Game
     /// code can read and write its particles; its death and collision
     /// events go to the event queue.
-    CpuParticleSystem3D, Vec3, Quat, "3D", Cpu,
+    CpuParticleSystem3D, Vec3, Quat, Vec3, "3D", Cpu,
     events = ParticleEvents3D
 }
 
 acacia_vfx::define_particle_system! {
     /// Simulates its particles on the GPU, in the 3D particle phases. Its
     /// particles stay on the device.
-    GpuParticleSystem3D, Vec3, Quat, "3D", Gpu,
+    GpuParticleSystem3D, Vec3, Quat, Vec3, "3D", Gpu,
     events = ParticleEvents3D
 }
 

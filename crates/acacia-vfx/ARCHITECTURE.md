@@ -27,7 +27,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `loader` | `ParticleEffectLoader`: decodes the importer's binary value, resolves dependencies, refuses an effect with errors |
 | `compiled` | `CompiledEffect`, what both backends run: curve tables (`lut`), ops in authored order (`ops`), shapes, values, buffer layout; `CompiledEffectCache` |
 | `emitter` | `define_particle_system!`, `ParticleSystemComponent`, `EmitterCore`, the playback state machine, controls, particle access; `src/emitter/system.rs` holds every component method once |
-| `buffer`, `space`, `random`, `kill`, `budget`, `lod` | SoA `ParticleBuffer<V>` over `ParticleVec`; `SimVec` (rotation and shapes per dimension); counter-based random; swap-remove death; `VfxBudget` and `CullingConfig`; `LodConfig` spawn scaling |
+| `buffer`, `space`, `random`, `kill`, `budget`, `lod` | SoA `ParticleBuffer<V>` over `ParticleVec` (its `Rotation` and `Spin` per dimension); `SimVec` (how particles and emitters turn, and shapes, per dimension); counter-based random; swap-remove death; `VfxBudget` and `CullingConfig`; `LodConfig` spawn scaling |
 | `simulate` | `drive_emitter` and the `StepRunner` the backends implement, the CPU step, `simulate_particle_system`, budget accounting, frustum culling |
 | `sub_emitter`, `events` | Child effects released on parent particle events; event configs, `CollisionProvider`, publishing to the engine event queue |
 | `gpu` | The device-free GPU half: `GpuFramePlan` and `GpuRunner`, the `GpuProgram` encoding, `ParticlePool` sizing, `decide_admission` |
@@ -44,28 +44,28 @@ Package: `acacia-rendering`. Zone: runtime.
 - `CompiledEffect`: a `ParticleEffect` lowered once per asset revision
   and shared through `CompiledEffectCache`. Both backends run it, which
   is what makes them agree.
-- `ParticleSystemComponent`: what a component exposes (`Vec`, `Events`,
-  `BACKEND`, authored fields, an `EmitterCore`). `define_particle_system!`
-  implements it and forwards each public method to `src/emitter/system.rs`,
-  so a component crate holds no simulation logic.
+- `ParticleSystemComponent`: what a component exposes (`Vec`, `Events`, `BACKEND`, authored
+  fields, an `EmitterCore`). `define_particle_system!` implements it and forwards each public
+  method to `src/emitter/system.rs`, so a component crate holds no simulation logic.
 - `EmitterCore<V, E>`: an emitter's runtime state: particles, timeline,
   queued emits and seeks, sub-emitters, events, the next `GpuFramePlan`.
+- `Particle<V, R, S>` and `ParticleEmitParams<V, R, S>`: the script-facing particle record and
+  emit overrides, generic over the position, rotation and angular-velocity types with no engine
+  bound, so scripts see only glam types. Inside the crate `ParticleOf<V>` and `EmitParamsOf<V>`
+  fill `R` and `S` from `ParticleVec`.
 
 ## Flow
 
-1. `Update`: `vfx_budget_begin_frame` (`ParticleBudgetReset`), then
-   `vfx_budget_account` per component (`ParticleBudgetAccount`), then each
-   particle crate's simulate systems (`PARTICLE_SIMULATE_SET`), which call
-   `simulate_particle_system`: resolve the effect through the
-   `AssetServer`, fetch its `CompiledEffect`, apply LOD and culling, run
-   `drive_emitter`. That owns the timeline (start, prewarm, seek, step,
-   finish) for both backends: `CpuRunner` steps the particles in place,
-   `GpuRunner` records each step into the emitter's `GpuFramePlan`.
-2. `PreRender`: `prepare_gpu_particles_system` admits GPU emitters under
-   the memory budget, uploads changed programs, curves and spawn records,
-   uploads CPU-simulated emitters' particle lanes (`Particle`, 96 B) and
-   trail histories, encodes GPU simulation steps, sub-emitters and the
-   draw-order sort across both backends, and publishes a `GpuDrawList`.
+1. `Update`: `vfx_budget_begin_frame` (`ParticleBudgetReset`), then `vfx_budget_account` per
+   component (`ParticleBudgetAccount`), then each particle crate's simulate systems
+   (`PARTICLE_SIMULATE_SET`), which call `simulate_particle_system`: resolve the effect through
+   the `AssetServer`, fetch its `CompiledEffect`, apply LOD and culling, run `drive_emitter`.
+   That owns the timeline (start, prewarm, seek, step, finish) for both backends: `CpuRunner`
+   steps the particles in place, `GpuRunner` records each step into the emitter's `GpuFramePlan`.
+2. `PreRender`: `prepare_gpu_particles_system` admits GPU emitters under the memory budget,
+   uploads changed programs, curves and spawn records, uploads CPU-simulated emitters' particle
+   lanes (`Particle`, 144 B) and trail histories, encodes GPU simulation steps, sub-emitters and
+   the draw-order sort across both backends, and publishes a `GpuDrawList`.
 3. Render: the output preparer of `acacia::vfx_billboard` stages each
    registered view's pools from `GpuDrawList`; `AcaciaVfxBillboardFeature`
    draws both CPU-simulated and GPU-simulated emitters in one ordered
@@ -106,19 +106,22 @@ Package: `acacia-rendering`. Zone: runtime.
    that changes with its callers.
 9. `authoring`, `shader-authoring` and `ui-authoring` are tooling features
    no game-linked edge turns on (`edge-feature-purity`).
+10. A 3D particle turns by a unit quaternion and spins about each axis of its own frame; a 2D
+    particle turns by an angle and spins at a rate. An authored angle or rate turns a 3D particle
+    about its `+Y`, the axis a billboard rolls and a mesh yaws about. The GPU keeps either in four
+    rotation and three angular-velocity lanes (2D in `x`), and draws read `PROGRAM_PLANAR` to
+    tell them apart. Custom data has its own lane, apart from the texture-sheet frame; scripts
+    write it and the simulation never does.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-loader`,
-  `acacia-binary`, `acacia-node`, `acacia-api-desc`, `acacia-value`,
-  `acacia-curve`, `acacia-events`; `acacia-render`, `acacia-gpu`,
-  `acacia-rhi`, `acacia-shader` and `acacia-image` to draw;
-  `acacia-wgsl-minify` to build. `ui` adds `acacia-ui-*` and
-  `acacia-window`.
-- Dependents: the particle crates and their `-ffi` crates,
-  `acacia-rendering-ffi`, `acacia-rendering-import`,
-  `acacia-vfx-shader-aot`, `acacia-build`, `acacia-runtime`, `acacia`
-  (which re-exports the root) and `acacia-dev-docs`.
+- `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-loader`, `acacia-binary`, `acacia-node`,
+  `acacia-api-desc`, `acacia-value`, `acacia-curve`, `acacia-events`; `acacia-render`,
+  `acacia-gpu`, `acacia-rhi`, `acacia-shader` and `acacia-image` to draw; `acacia-wgsl-minify`
+  to build. `ui` adds `acacia-ui-*` and `acacia-window`.
+- Dependents: the particle crates and their `-ffi` crates, `acacia-rendering-ffi`,
+  `acacia-rendering-import`, `acacia-vfx-shader-aot`, `acacia-build`, `acacia-runtime`,
+  `acacia` (which re-exports the root) and `acacia-dev-docs`.
 
 ## Testing
 

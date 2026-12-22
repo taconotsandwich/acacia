@@ -30,13 +30,16 @@ public struct Particle2D
     /// <summary>Size in world units.</summary>
     public float Size;
 
-    /// <summary>Rotation in radians.</summary>
+    /// <summary>Rotation in radians, counterclockwise.</summary>
     public float Rotation;
 
-    /// <summary>Angular velocity in radians per second.</summary>
+    /// <summary>Angular velocity in radians per second, counterclockwise.</summary>
     public float AngularVelocity;
 
-    internal static Particle2D FromFfi(in FfiParticle particle) =>
+    /// <summary>Data a script gives the particle; the simulation never changes it.</summary>
+    public Vector4 CustomData;
+
+    internal static unsafe Particle2D FromFfi(FfiParticle particle) =>
         new()
         {
             Position = new Vector2(particle.Position.X, particle.Position.Y),
@@ -45,8 +48,9 @@ public struct Particle2D
             Age = particle.Age,
             Lifetime = particle.Lifetime,
             Size = particle.Size,
-            Rotation = particle.Rotation,
-            AngularVelocity = particle.AngularVelocity,
+            Rotation = particle.Rotation[0],
+            AngularVelocity = particle.AngularVelocity.X,
+            CustomData = EmitFlags.ReadLanes(particle.CustomData),
         };
 
     internal readonly FfiParticle ToFfi() =>
@@ -57,7 +61,8 @@ public struct Particle2D
             Age,
             Lifetime,
             Size,
-            Rotation,
-            AngularVelocity
+            EmitFlags.RotationLanes(Rotation),
+            EmitFlags.SpinLanes(AngularVelocity),
+            CustomData
         );
 }

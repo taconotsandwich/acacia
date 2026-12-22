@@ -163,8 +163,16 @@
 //! `emit(count)` queues `count` particles for the next update, spawned like
 //! the effect's own emission. `emit_with(count, params)` does the same with
 //! [`ParticleEmitParams`] replacing the spawn position, velocity, lifetime, size,
-//! rotation, angular velocity or color; unset fields keep what the effect
-//! would give. Positions and velocities are world space.
+//! rotation, angular velocity or color, or giving the particles custom data;
+//! unset fields keep what the effect would give. Positions and velocities are
+//! world space.
+//!
+//! A 3D particle's rotation is a unit quaternion and its angular velocity
+//! spins it about each axis of its own frame; the effect's authored angles
+//! and spins turn it about its `+Y`, which rolls a billboard and yaws a mesh.
+//! A 2D particle's rotation is an angle and its angular velocity a rate.
+//! Custom data is a `Vec4` per particle that scripts set and read; the
+//! simulation never changes it.
 //!
 //! Emitting into a `Stopped` system starts it without its own emission: the
 //! queued particles spawn, the system is `Finishing`, and it finishes once

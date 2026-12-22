@@ -18,17 +18,17 @@
 #[doc(hidden)]
 #[macro_export]
 macro_rules! define_particle_system {
-    (@backend Cpu, $name:ident, $vec:ty) => {
+    (@backend Cpu, $name:ident, $vec:ty, $rot:ty, $spin:ty) => {
         impl $name {
             /// The live particles, in world space, one at a time.
-            pub fn particles(&self) -> impl ExactSizeIterator<Item = Particle<$vec>> + '_ {
+            pub fn particles(&self) -> impl ExactSizeIterator<Item = Particle<$vec, $rot, $spin>> + '_ {
                 $crate::engine::component_kit::system::particles(self)
             }
 
             /// Append every live particle, in world space, to `out`, keeping
             /// what it already holds. Returns how many were appended: the
             /// live count.
-            pub fn particles_into(&self, out: &mut Vec<Particle<$vec>>) -> usize {
+            pub fn particles_into(&self, out: &mut Vec<Particle<$vec, $rot, $spin>>) -> usize {
                 let particles = self.particles();
                 let count = particles.len();
                 out.extend(particles);
@@ -44,7 +44,7 @@ macro_rules! define_particle_system {
             /// written colors, sizes and rotations become the particles' start
             /// values, which over-lifetime modifiers keep scaling. Returns how
             /// many were written.
-            pub fn set_particles(&mut self, particles: &[Particle<$vec>]) -> u32 {
+            pub fn set_particles(&mut self, particles: &[Particle<$vec, $rot, $spin>]) -> u32 {
                 self.set_particles_from(particles.iter().copied())
             }
 
@@ -52,17 +52,17 @@ macro_rules! define_particle_system {
             /// so the particles need not be collected first.
             pub fn set_particles_from<I>(&mut self, particles: I) -> u32
             where
-                I: IntoIterator<Item = Particle<$vec>>,
+                I: IntoIterator<Item = Particle<$vec, $rot, $spin>>,
                 I::IntoIter: ExactSizeIterator,
             {
                 $crate::engine::component_kit::system::set_particles_from(self, particles)
             }
         }
     };
-    (@backend Gpu, $name:ident, $vec:ty) => {};
+    (@backend Gpu, $name:ident, $vec:ty, $rot:ty, $spin:ty) => {};
     (
         $(#[$meta:meta])*
-        $name:ident, $vec:ty, $rot:ty, $doc_dim:literal, $backend:ident,
+        $name:ident, $vec:ty, $rot:ty, $spin:ty, $doc_dim:literal, $backend:ident,
         events = $events:ty
     ) => {
         impl<'de> serde::Deserialize<'de> for $name {
@@ -461,7 +461,7 @@ macro_rules! define_particle_system {
 
             /// [`emit`](Self::emit) with `params` overriding the particles'
             /// spawn position, velocity or start values.
-            pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<$vec>) {
+            pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<$vec, $rot, $spin>) {
                 $crate::engine::component_kit::system::emit_with(self, count, params);
             }
 
@@ -564,6 +564,6 @@ macro_rules! define_particle_system {
             }
         }
 
-        $crate::define_particle_system!(@backend $backend, $name, $vec);
+        $crate::define_particle_system!(@backend $backend, $name, $vec, $rot, $spin);
     };
 }

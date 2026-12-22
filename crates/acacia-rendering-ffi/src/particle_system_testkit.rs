@@ -154,11 +154,12 @@ fn particle(x: f32, age: f32) -> FfiParticle {
             b: 0.25,
             a: 1.0,
         },
+        rotation: [0.5, 0.5, 0.5, 0.5],
+        angular_velocity: glam::Vec3::new(0.25, 0.5, -0.75),
+        custom_data: [1.0, 2.0, 3.0, x],
         age,
         lifetime: 2.0,
         size: 0.5,
-        rotation: 0.1,
-        angular_velocity: 0.2,
     }
 }
 
@@ -291,16 +292,17 @@ where
                 b: 1.0,
                 a: 1.0,
             },
+            angular_velocity: glam::Vec3::ZERO,
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            custom_data: [0.5; 4],
             lifetime: 0.25,
             size: 0.0,
-            rotation: 0.0,
-            angular_velocity: 0.0,
-            flags: 1 | 4 | 64 | 128,
+            flags: 1 | 4 | 64 | 128 | 256,
         };
         assert_eq!((suite.emit_with)(entity, CPU, 2, Some(&params)), StatusCode::Ok);
         assert_eq!(status(suite, entity, CPU).pending_emit, 7);
 
-        params.flags = 256;
+        params.flags = 512;
         assert_eq!(
             (suite.emit_with)(entity, CPU, 1, Some(&params)),
             StatusCode::InvalidArgument
@@ -665,6 +667,19 @@ where
             assert_eq!(
                 (read.age, read.lifetime, read.size),
                 (written.age, written.lifetime, written.size)
+            );
+            // A 2D particle keeps one angle and one rate, in the first lane.
+            let (rotation, angular_velocity) = if suite.preserves_z {
+                (written.rotation, written.angular_velocity)
+            } else {
+                (
+                    [written.rotation[0], 0.0, 0.0, 0.0],
+                    glam::Vec3::new(written.angular_velocity.x, 0.0, 0.0),
+                )
+            };
+            assert_eq!(
+                (read.rotation, read.angular_velocity, read.custom_data),
+                (rotation, angular_velocity, written.custom_data)
             );
         }
 
