@@ -37,7 +37,7 @@ pub struct StreamPlay {
     pub fade_in: Fade,
 }
 
-/// The audio state a monitor plays its voice on.
+/// The audio a monitor plays its voice on: `Audio` of `acacia-audio-device`.
 pub trait MonitorHost {
     fn runtime_config(&self) -> &AudioMixerSettings;
     fn output_format(&self) -> Option<&AudioOutputFormat>;
@@ -90,7 +90,7 @@ pub(super) struct Monitor {
 }
 
 impl SessionState {
-    /// Play the microphone on a bus and return the voice, which `AudioState`
+    /// Play the microphone on a bus and return the voice, which `Audio`
     /// controls like any other: volume, pan, pause, stop. A running monitor
     /// is replaced. The voice ends on its own when the capture stops or the
     /// device is lost.
