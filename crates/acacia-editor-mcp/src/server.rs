@@ -1,4 +1,4 @@
-//! The `rmcp` [`ServerHandler`] behind every transport of this binary. It
+//! The `rmcp` [`ServerHandler`] behind every transport of this server. It
 //! advertises the three tools of [`crate::tools`] and routes each call through
 //! [`tools::call_tool`], so the SDK owns the protocol (handshake, framing,
 //! version negotiation) while the tool semantics -- image payloads as image

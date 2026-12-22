@@ -8,28 +8,34 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Responsibilities
 
-- Resolves one target host at startup from `--host`, `--project`,
-  `--socket` and `--session` (or `ACACIA_EDITOR_MCP_PROJECT`,
-  `ACACIA_EDITOR_MCP_SOCKET`) through `resolve_target`.
+- `serve` resolves the one target host its `McpOptions` name through
+  `resolve_target`, then serves it.
 - Serves the tools `editor.list`, `editor.run` and `editor.observe`
   defined by `agentic::editor_tool_definitions`, mapped to the
   `list`, `run` and `observe` host calls.
 - Serves MCP over stdio by default, or over streamable HTTP at `/mcp`
-  with `--http`, optionally behind TLS.
+  when given `HttpOptions`, optionally behind TLS.
 - Guards the HTTP transport with bearer tokens: a full token and an
   optional read-only token.
+- The binary fills the options from `--host`, `--project`, `--socket`,
+  `--session`, `--http` and the TLS flags, or from the
+  `ACACIA_EDITOR_MCP_*` variables.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `main` (`src/main.rs`) | Option parsing, stderr logging and tracing (`init_process_logging`, default `warn`), target resolution, `serve_stdio` and `serve_http` |
+| crate root | `McpOptions`, `serve`: the runtime, target resolution, and the stdio transport |
+| `error` | `McpServerError` |
 | `server` | `EditorMcpServer`, the `rmcp` handler, and `REQUEST_TIMEOUT` |
 | `tools` | `tool_list`, `build_request`, `ToolRequestError`, `call_tool` and image extraction |
-| `http` | `bind`, `serve_on`, `access_for`, `Access`, `HttpToken`, `TlsFiles`, `HttpTransportError`, the token gate and the TLS accept loop |
+| `http` | `HttpOptions`, `TlsFiles`, `DEFAULT_HTTP_ADDRESS`, `serve`, `bind`, `serve_on`, `access_for`, `Access`, `HttpToken`, `HttpTransportError`, the token gate and the TLS accept loop |
+| `src/main.rs` | The binary: `parse_options`, stderr logging and tracing (`init_process_logging`, default `warn`) |
 
 ## Key types
 
+- `McpOptions`: the target and the transport of one server;
+  `HttpOptions` holds the address, TLS files and tokens.
 - `EditorMcpServer`: one handler over one targeted `EditorClient`.
   Clones share that client; each call forks a connection of its own, so
   calls in flight run side by side.
@@ -45,10 +51,11 @@ Package: `acacia-editor`. Zone: tooling.
 3. Editor failures and terminal job states other than success come back
    as tool error results, not protocol errors. Each `pngBase64` field
    becomes an image content block.
-4. A bare `--http` binds loopback port 8422. Off loopback a token is
-   always required: the supplied one, or a random one written to a file
-   only this user can read. Plain HTTP off loopback needs
-   `--allow-plain-http`.
+4. A bare `--http` binds loopback port 8422 (`DEFAULT_HTTP_ADDRESS`).
+   Off loopback a token is always required: the supplied one, or a
+   random one written to a file only this user can read. `serve` refuses
+   plain HTTP off loopback unless `allow_plain` (`--allow-plain-http`)
+   is set.
 5. Tokens come from the environment only, never the command line. A
    read-only token reaches a server of its own that marks every run
    `readOnly`, and the session decides what counts as reading.
@@ -63,8 +70,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: option parsing, request building, tool results, token
-  access and agent task flows against test hosts.
+- `src/tests/`: what `serve` refuses, request building, tool results,
+  token access and agent task flows against test hosts;
+  `src/tests/options.rs` covers the binary's option parsing.
 - `tests/integration/`: the binary as a process, including HTTP access,
   token files, TLS, read-only tokens, tracing, and stderr logging under
   `RUST_LOG` without corrupting stdio.
@@ -72,4 +80,5 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Entry points
 
-- The `acacia-editor-mcp` binary (`src/main.rs`).
+- `serve` with an `McpOptions`.
+- The `acacia-editor-mcp` binary (`src/main.rs`), which calls it.

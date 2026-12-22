@@ -143,3 +143,34 @@ fn the_full_and_read_only_tokens_must_differ() {
         Err(HttpTransportError::IdenticalTokens)
     ));
 }
+
+#[test]
+fn plain_http_off_loopback_needs_asking_for() {
+    let off_loopback: SocketAddr = "192.168.4.7:1234".parse().unwrap();
+    let tls = TlsFiles {
+        cert: "/cert.pem".into(),
+        key: "/key.pem".into(),
+    };
+    for (address, tls, allow_plain, served) in [
+        (off_loopback, None, false, false),
+        ("0.0.0.0:9123".parse().unwrap(), None, false, false),
+        (off_loopback, None, true, true),
+        (off_loopback, Some(tls), false, true),
+        (DEFAULT_HTTP_ADDRESS, None, false, true),
+    ] {
+        let options = HttpOptions {
+            address,
+            tls,
+            allow_plain,
+            token: None,
+            read_only_token: None,
+        };
+        match options.refuse_plain_off_loopback() {
+            Ok(()) => assert!(served, "{address} was not refused"),
+            Err(error) => {
+                assert!(!served, "{address}: {error}");
+                assert!(error.to_string().contains("--allow-plain-http"), "{error}");
+            }
+        }
+    }
+}

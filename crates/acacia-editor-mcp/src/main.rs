@@ -1,16 +1,4 @@
-//! `acacia-editor-mcp` -- a Model Context Protocol (MCP) server that lets an agent
-//! drive a RUNNING Acacia editor or a headless authoring session.
-//!
-//! It serves MCP through the Rust SDK (`rmcp`) and forwards each tool call to
-//! the control socket of the one host it was told to target. So against a live
-//! editor, tool calls land on the same `EditorSession` the window renders --
-//! edits repaint the window, a rendered frame is the on-screen pixels, and play
-//! drives the visible simulation.
-//!
-//! Two transports serve the same handler. Stdio is the default and is what a
-//! locally launched agent gets; `--http` serves the streamable HTTP transport of
-//! [`http`] instead, which is the one an agent on another machine can reach at
-//! all.
+//! The command line and the environment of the MCP server in [`acacia_editor_mcp`].
 //!
 //! Usage: `acacia-editor-mcp --host <live|headless>
 //! (--project <path> | --socket <path>) [--session <id>] [--http[=<addr>]]
@@ -27,20 +15,14 @@
 
 #![forbid(unsafe_code)]
 
-mod http;
-mod server;
-mod tools;
-
 use std::ffi::OsString;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use acacia_editor_client::{EditorClient, Target, resolve_target};
+use acacia_editor_client::Target;
+use acacia_editor_mcp::{DEFAULT_HTTP_ADDRESS, HttpOptions, McpOptions, TlsFiles};
 use acacia_editor_protocol::editor_lock::HostMode;
-use rmcp::ServiceExt;
-
-use server::EditorMcpServer;
 
 const PROJECT_ENV: &str = "ACACIA_EDITOR_MCP_PROJECT";
 const SOCKET_ENV: &str = "ACACIA_EDITOR_MCP_SOCKET";
@@ -48,19 +30,8 @@ const HTTP_ENV: &str = "ACACIA_EDITOR_MCP_HTTP";
 const TOKEN_ENV: &str = "ACACIA_EDITOR_MCP_HTTP_TOKEN";
 const READ_TOKEN_ENV: &str = "ACACIA_EDITOR_MCP_HTTP_READ_TOKEN";
 
-/// Where a bare `--http` binds: loopback, port 8422. This transport hands
-/// whoever reaches it full control of a live editor, so it stays on the
-/// loopback interface until an address is asked for explicitly.
-const DEFAULT_HTTP_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8422);
-
-/// Serve until the client hangs up (stdio) or the listener fails (HTTP). A
-/// current-thread runtime is enough for either: every tool call is asynchronous
-/// down to the editor socket, so a call in flight parks its task rather than a
-/// thread, and both the SDK's service loop and the HTTP accept loop are tasks
-/// on this one thread (see [`EditorMcpServer`]).
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> ExitCode {
-    match run().await {
+fn main() -> ExitCode {
+    match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("acacia-editor-mcp: {err}");
@@ -69,77 +40,29 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn run() -> Result<(), String> {
-    initialize_editor_registry();
-    let options = parse_options(
+fn run() -> Result<(), String> {
+    let Options { mut server, trace_out } = parse_options(
         std::env::args().skip(1),
         std::env::var_os(PROJECT_ENV),
         std::env::var_os(SOCKET_ENV),
         std::env::var(HTTP_ENV).ok(),
     )?;
+    if let Some(http) = &mut server.http {
+        http.token = std::env::var(TOKEN_ENV).ok();
+        http.read_only_token = std::env::var(READ_TOKEN_ENV).ok();
+    }
     let _trace_guard = acacia_process_supervisor::init_process_logging(
-        acacia_process_supervisor::TraceConfig::new(options.trace_out.clone()),
+        acacia_process_supervisor::TraceConfig::new(trace_out),
         "warn",
         None,
     )
     .map_err(|err| format!("failed to initialize tracing: {err}"))?;
-    let started = std::time::Instant::now();
-    tracing::info!(target: "acacia::mcp", "mcp startup resolving target");
-    let client = resolve_target(options.socket, options.target).map_err(|error| error.to_string())?;
-    tracing::info!(
-        target: "acacia::mcp",
-        elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
-        "mcp target resolved"
-    );
-    match options.http {
-        Some(address) => serve_http(address, options.tls, client).await,
-        None => serve_stdio(client).await,
-    }
-}
-
-/// Serve one stdio client -- the agent that launched this process -- until it
-/// closes the pipe.
-async fn serve_stdio(client: EditorClient) -> Result<(), String> {
-    let running = EditorMcpServer::new(client)
-        .serve(rmcp::transport::io::stdio())
-        .await
-        .map_err(|err| format!("MCP initialize failed: {err}"))?;
-    running
-        .waiting()
-        .await
-        .map(|_| ())
-        .map_err(|err| format!("MCP service task failed: {err}"))
-}
-
-/// Bind the HTTP transport, settle the bearer token its bound address needs,
-/// and serve until the listener fails. Binding first means a port of 0 names
-/// the token file after the port it actually got.
-async fn serve_http(address: SocketAddr, tls: Option<http::TlsFiles>, client: EditorClient) -> Result<(), String> {
-    let listener = http::bind(address).await.map_err(|error| error.to_string())?;
-    let bound = listener
-        .local_addr()
-        .map_err(|err| format!("the HTTP transport listener has no address: {err}"))?;
-    let token_from = |name| std::env::var(name).ok().filter(|token| !token.is_empty());
-    let dir = acacia_paths::runtime::ensure_runtime_dir()
-        .map_err(|err| format!("cannot prepare the runtime directory: {err}"))?;
-    let access = http::access_for(bound, token_from(TOKEN_ENV), token_from(READ_TOKEN_ENV), &dir)
-        .map_err(|error| error.to_string())?;
-    http::serve_on(listener, client, access, tls)
-        .await
-        .map_err(|error| error.to_string())
+    acacia_editor_mcp::serve(server).map_err(|err| err.to_string())
 }
 
 /// What the command line and the environment asked this process to serve.
 struct Options {
-    /// The socket to use outright; without one the target's project finds it.
-    socket: Option<PathBuf>,
-    /// The host every tool call must reach.
-    target: Target,
-    /// `Some(address)` selects the streamable HTTP transport bound there;
-    /// `None` keeps stdio.
-    http: Option<SocketAddr>,
-    /// The certificate and key that put the HTTP transport behind TLS.
-    tls: Option<http::TlsFiles>,
+    server: McpOptions,
     /// Optional Chrome/Perfetto trace output path.
     trace_out: Option<PathBuf>,
 }
@@ -173,7 +96,7 @@ fn parse_options(
     let mut arguments = arguments.into_iter();
     while let Some(argument) = arguments.next() {
         if argument == "--http" {
-            http = Some(DEFAULT_HTTP_ADDR);
+            http = Some(DEFAULT_HTTP_ADDRESS);
             continue;
         }
         if argument == "--allow-plain-http" {
@@ -210,7 +133,7 @@ fn parse_options(
     }
     if http.is_none() {
         http = match http_env.as_deref().map(str::trim) {
-            Some("") => Some(DEFAULT_HTTP_ADDR),
+            Some("") => Some(DEFAULT_HTTP_ADDRESS),
             Some(address) => Some(parse_http_address(address)?),
             None => None,
         };
@@ -224,25 +147,25 @@ fn parse_options(
         return Err("Select a host with --socket or --project, optionally --session".into());
     }
     let tls = match (tls_cert, tls_key) {
-        (Some(cert), Some(key)) => Some(http::TlsFiles { cert, key }),
+        (Some(cert), Some(key)) => Some(TlsFiles { cert, key }),
         (None, None) => None,
         _ => return Err("--tls-cert and --tls-key go together".into()),
     };
-    match http {
-        None if tls.is_some() => return Err("--tls-cert and --tls-key need --http".into()),
-        Some(address) if !address.ip().is_loopback() && tls.is_none() && !allow_plain_http => {
-            return Err(format!(
-                "serving {address} without TLS sends its bearer token in the clear; \
-                 pass --tls-cert and --tls-key, or --allow-plain-http"
-            ));
-        }
-        _ => {}
+    if http.is_none() && tls.is_some() {
+        return Err("--tls-cert and --tls-key need --http".into());
     }
     Ok(Options {
-        socket,
-        target: Target { mode, project, session },
-        http,
-        tls,
+        server: McpOptions {
+            socket,
+            target: Target { mode, project, session },
+            http: http.map(|address| HttpOptions {
+                address,
+                tls,
+                allow_plain: allow_plain_http,
+                token: None,
+                read_only_token: None,
+            }),
+        },
         trace_out,
     })
 }
@@ -265,9 +188,5 @@ fn parse_http_address(address: &str) -> Result<SocketAddr, String> {
 }
 
 #[cfg(test)]
-#[path = "tests/main/mod.rs"]
+#[path = "tests/options.rs"]
 mod tests;
-
-fn initialize_editor_registry() {
-    acacia_editor_protocol::ensure_editor_registry_with(|_| {});
-}

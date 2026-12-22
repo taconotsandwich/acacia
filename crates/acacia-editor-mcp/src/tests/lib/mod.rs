@@ -18,8 +18,8 @@ use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
 mod agent_tasks;
-mod options;
 mod requests;
+mod serve;
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
 
