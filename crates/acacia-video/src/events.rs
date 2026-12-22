@@ -120,7 +120,7 @@ pub struct VideoEvent {
     ///
     /// Without it an event drained a frame late cannot be told from one about
     /// the clip that replaced it. Stamped by
-    /// [`crate::instance::VideoState::raise`] from the surface's own count, so
+    /// [`crate::engine::video_raise`] from the surface's own count, so
     /// there is only ever one copy of the number.
     pub generation: u32,
     pub kind: VideoEventKind,

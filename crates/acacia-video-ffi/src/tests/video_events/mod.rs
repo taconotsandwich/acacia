@@ -1,4 +1,3 @@
-use crate::acacia_video_surface_token;
 use crate::ffi_types::{FfiVideoBackend, FfiVideoErrorCategory, FfiVideoEventKind};
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -18,9 +17,7 @@ use acacia_video::{
 };
 
 fn token_for(entity: Entity, id: &str) -> u64 {
-    let ffi = FfiEntity::from(entity).0;
-    // SAFETY: `id` points to `id.len()` valid UTF-8 bytes for this call.
-    unsafe { acacia_video_surface_token(ffi, id.as_ptr(), id.len() as i32) }
+    VideoSurfaceId::authored(entity, id).token().value()
 }
 
 fn world_with_events(events: impl IntoIterator<Item = (VideoSurfaceId, u32, VideoEventKind)>) -> World {
@@ -173,10 +170,10 @@ fn positional_surface_marks_stability_flag_zero() {
 fn flush_video_events_populates_both_ecs_events_and_engine_queue() {
     let mut world = World::new();
     world.insert_resource(EngineEventQueue::new());
-    let mut state = VideoState::new();
+    let mut state = VideoState::default();
     let entity = Entity::new(9, 1);
     let id = VideoSurfaceId::authored(entity, "intro");
-    state.raise(&id, VideoEventKind::Ready);
+    acacia_video::engine::video_raise(&mut state, &id, VideoEventKind::Ready);
     world.insert_resource(state);
     flush_video_events(&mut world);
     world.swap_events();
@@ -335,27 +332,6 @@ fn the_generated_backends_match_the_engine_codes() {
 }
 
 #[test]
-fn an_authored_id_resolves_to_the_token_its_events_carry() {
-    let entity = Entity::new(7, 1);
-    assert_eq!(
-        token_for(entity, "intro"),
-        VideoSurfaceId::authored(entity, "intro").token().value()
-    );
-    assert_ne!(token_for(entity, "intro"), token_for(entity, "outro"));
-    assert_ne!(token_for(entity, "intro"), token_for(Entity::new(8, 1), "intro"));
-}
-
-#[test]
-fn a_token_cannot_be_asked_for_without_an_id() {
-    let entity = FfiEntity::from(Entity::new(7, 1)).0;
-    // SAFETY: null pointer with positive length is rejected before dereference.
-    assert_eq!(unsafe { acacia_video_surface_token(entity, std::ptr::null(), 4) }, 0);
-    // SAFETY: valid 1-byte buffer with zero length is rejected safely.
-    assert_eq!(unsafe { acacia_video_surface_token(entity, b"x".as_ptr(), 0) }, 0);
-    // SAFETY: valid 1-byte buffer with negative length is rejected safely.
-    assert_eq!(unsafe { acacia_video_surface_token(entity, b"x".as_ptr(), -1) }, 0);
-    // SAFETY: points to valid 2-byte stack array within declared byte length.
-    let invalid_utf8 = unsafe { acacia_video_surface_token(entity, [0xFFu8, 0xFE].as_ptr(), 2) };
-    assert_eq!(invalid_utf8, 0);
+fn no_surface_has_the_zero_token() {
     assert_eq!(VideoSurfaceToken::NONE.value(), 0);
 }

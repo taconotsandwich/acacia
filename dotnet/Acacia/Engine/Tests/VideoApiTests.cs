@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Acacia.Engine.Audio;
+using Acacia.Engine.UI;
 using Acacia.Engine.Video;
 using Xunit;
 
@@ -143,42 +144,33 @@ public class VideoApiTests
     }
 
     /// <summary>
-    /// The token an event carries is the one an authored id resolves to, and the
-    /// digest behind it is the engine's -- this side never computes one, which
-    /// is why this is the one video test that needs the native library.
+    /// The surface an element presents is the engine's to say, so the binding
+    /// asks it rather than computing a token here. No element in this process
+    /// presents one, so what a real call proves is that the lookup reaches the
+    /// export and reports the failure rather than inventing a surface.
     /// </summary>
     [Fact]
-    public void VideoSurface_ResolvesAnAuthoredIdToTheTokenEventsCarry()
+    public void VideoSurface_OfReportsFailureRatherThanInventingASurface()
     {
+        Assert.Throws<ArgumentNullException>(() => VideoSurface.Of(null!));
         if (!VideoFfiAvailability.EventsAreAvailable)
             return;
 
-        var canvas = new Entity(0x0000_0000_0000_0001UL);
-
-        var surface = VideoSurface.ForAuthoredId(canvas, "intro");
-
-        Assert.Equal(0xF564_7EB2_33B5_416BUL, surface.Id);
-        Assert.False(surface.IsNone);
-        Assert.Equal(surface, VideoSurface.ForAuthoredId(canvas, "intro"));
-        Assert.NotEqual(surface, VideoSurface.ForAuthoredId(canvas, "outro"));
-        Assert.NotEqual(surface, VideoSurface.ForAuthoredId(new Entity(2), "intro"));
+        Assert.Throws<InvalidOperationException>(() => VideoSurface.Of(new Element(new Entity(1))));
     }
 
     [Fact]
-    public void VideoSurface_NamesNothingWithoutAnId()
+    public void VideoSurface_NoneNamesNothing()
     {
-        var canvas = new Entity(1);
-
-        Assert.True(VideoSurface.ForAuthoredId(canvas, string.Empty).IsNone);
         Assert.True(VideoSurface.None.IsNone);
         Assert.Equal(0UL, VideoSurface.None.Id);
-        Assert.Throws<ArgumentNullException>(() => VideoSurface.ForAuthoredId(canvas, null!));
+        Assert.False(new VideoSurface(0xF564_7EB2_33B5_416BUL).IsNone);
     }
 
     [Fact]
     public void FfiVideoSnapshot_LayoutIsStable()
     {
-        Assert.Equal(88, Marshal.SizeOf<FfiVideoSnapshot>());
+        Assert.Equal(72, Marshal.SizeOf<FfiVideoSnapshot>());
         Assert.Equal(0, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Surface)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Position)).ToInt32());
         Assert.Equal(16, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Duration)).ToInt32());
@@ -196,29 +188,18 @@ public class VideoApiTests
         Assert.Equal(47, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorBackend)).ToInt32());
         Assert.Equal(48, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorRetryable)).ToInt32());
 
-        // The audio settings were appended rather than grouped with HasAudio, so
-        // every offset above is the one it was before they existed. The three
-        // bytes land in tail padding the 56-byte record already carried.
+        // The audio settings: three bytes after ErrorRetryable, then the two
+        // four-byte fields.
         Assert.Equal(49, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioMuted)).ToInt32());
         Assert.Equal(50, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioEnabled)).ToInt32());
         Assert.Equal(51, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioPriority)).ToInt32());
         Assert.Equal(52, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioVolume)).ToInt32());
         Assert.Equal(56, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioBus)).ToInt32());
 
-        // The presentation was appended after them for the same reason. The
-        // 64-byte record had no padding left, so these three take fresh space.
-        Assert.Equal(60, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Fit)).ToInt32());
-        Assert.Equal(64, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AlignX)).ToInt32());
-        Assert.Equal(68, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AlignY)).ToInt32());
-
-        // And the stop behaviour after those, for the third time and the same
-        // reason: the record had no room for a byte anywhere an offset already
-        // asserted would have stayed put. The record is 8-aligned, so one byte
-        // leaves room for the aligned ABI version, and the underrun counter
-        // starts at 80 where a ulong has to.
-        Assert.Equal(72, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.PosterWhenStopped)).ToInt32());
-        Assert.Equal(76, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AbiVersion)).ToInt32());
-        Assert.Equal(80, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioUnderrunFrames)).ToInt32());
+        // The record is 8-aligned: the ABI version fills the four bytes before
+        // the underrun counter, which starts at 64 where a ulong has to.
+        Assert.Equal(60, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AbiVersion)).ToInt32());
+        Assert.Equal(64, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioUnderrunFrames)).ToInt32());
     }
 
     [Fact]
@@ -251,11 +232,6 @@ public class VideoApiTests
         Assert.Equal((byte)0, (byte)VideoPlaybackState.Stopped);
         Assert.Equal((byte)1, (byte)VideoPlaybackState.Playing);
         Assert.Equal((byte)2, (byte)VideoPlaybackState.Paused);
-
-        Assert.Equal((byte)0, (byte)VideoFit.Contain);
-        Assert.Equal((byte)1, (byte)VideoFit.Cover);
-        Assert.Equal((byte)2, (byte)VideoFit.Stretch);
-        Assert.Equal((byte)3, (byte)VideoFit.Native);
     }
 
     /// <summary>
@@ -270,12 +246,14 @@ public class VideoApiTests
         if (!VideoFfiAvailability.ControlIsAvailable)
             return;
 
-        var surface = VideoSurface.ForAuthoredId(new Entity(1), "intro");
+        var surface = new VideoSurface(0xF564_7EB2_33B5_416BUL);
 
         Assert.Throws<InvalidOperationException>(() => surface.GetSnapshot());
         Assert.Throws<InvalidOperationException>(surface.Play);
         Assert.Throws<InvalidOperationException>(() => surface.Seek(1.0));
-        Assert.Throws<InvalidOperationException>(() => surface.SetSource("clip.webm"));
+        Assert.Throws<InvalidOperationException>(() =>
+            surface.SetSource(new AssetRef<VideoClipAsset>(new AssetId(Guid.NewGuid())))
+        );
 
         // The audio settings apply to a surface with no clip, but not to one the
         // document does not hold at all -- which is what this surface is.
@@ -284,27 +262,14 @@ public class VideoApiTests
         Assert.Throws<InvalidOperationException>(() => surface.SetAudioEnabled(false));
         Assert.Throws<InvalidOperationException>(() => surface.SetAudioBus(AudioBusId.Music));
         Assert.Throws<InvalidOperationException>(() => surface.SetAudioPriority(new AudioPriority(10)));
-
-        // The presentation belongs to the surface the same way, and answers the
-        // same for one that is not there.
-        Assert.Throws<InvalidOperationException>(() => surface.SetFit(VideoFit.Cover));
-        Assert.Throws<InvalidOperationException>(() => surface.SetAlignment(0f, 1f));
-        Assert.Throws<InvalidOperationException>(() => surface.SetPosterWhenStopped(true));
-        Assert.Throws<InvalidOperationException>(() => surface.SetPoster("ui/loading.png"));
-        Assert.Throws<InvalidOperationException>(() => surface.SetErrorPoster("ui/broken.png"));
-
-        // Naming no still is a call like any other, so it reaches the export and
-        // fails there rather than being answered locally.
-        Assert.Throws<InvalidOperationException>(() => surface.SetPoster(null));
     }
 
     [Fact]
     public void VideoSurface_RejectsASourceItCannotSend()
     {
-        var surface = VideoSurface.ForAuthoredId(new Entity(1), "intro");
+        var surface = new VideoSurface(0xF564_7EB2_33B5_416BUL);
 
-        Assert.Throws<ArgumentNullException>(() => surface.SetSource(null!));
-        Assert.Throws<ArgumentException>(() => surface.SetSource(string.Empty));
+        Assert.Throws<ArgumentException>(() => surface.SetSource(default));
     }
 
     [Fact]

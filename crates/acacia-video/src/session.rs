@@ -306,7 +306,9 @@ impl PlaybackSession {
         }
     }
 
-    /// The authored `src` this session was opened from.
+    /// What this session was opened from: the markup's `src`, or for a clip
+    /// handed to [`crate::VideoSurface::set_source`] its catalog key, or its
+    /// asset id where the catalog has no key for it.
     pub fn src(&self) -> &str {
         &self.src
     }

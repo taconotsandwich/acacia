@@ -22,7 +22,7 @@ Package: `acacia-video`. Zone: tooling.
 |---|---|
 | `inspector` (`host`) | `VIDEO_ASSETS`, an `AssetKindProvider` whose `video_inspector_fields` probes the source with `probe_path` |
 | `thumbnails` (`host`) | `VIDEO_POSTERS`, a `ThumbnailDecoder` that decodes the first frame with `poster_frame_from_path` |
-| `play` (`runtime`) | A `PlaySetupHook` that calls `VideoState::allow_filesystem_root` with the project root |
+| `play` (`runtime`) | A `PlaySetupHook` that calls `acacia_video::engine::video_allow_filesystem_root` with the project root |
 | `world_view` (`world-view`) | `VIDEO_APP`, a `WorldViewAppStage` adding `VideoPlugin`; a `WorldViewExtensionProvider` whose `set_project_root` approves the root |
 
 ## Key types

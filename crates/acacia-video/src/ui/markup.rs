@@ -46,12 +46,17 @@ pub(crate) struct AuthoredSurface {
     pub(super) looping: bool,
     pub(super) autoplay: bool,
     pub(super) speed: f32,
-    /// The stills the element shows when it has no picture, and whether a stop
-    /// is one of the moments it has none. `None` where the markup names none,
-    /// so removing the attribute changes back to the default.
+    /// The still the element shows whenever it has no picture: while a source
+    /// loads, before one is named, and after a stop `poster_when_stopped` asks
+    /// for.
     pub(super) poster: Option<String>,
+    /// The still shown instead when the source failed, falling back to
+    /// `poster` when unset, so an author who wants one image for both writes
+    /// one attribute.
     pub(super) error_poster: Option<String>,
-    pub(super) poster_when_stopped: Option<bool>,
+    /// Whether a stop returns the element to its poster rather than leaving
+    /// the clip's first frame on it. Pausing holds the frame either way.
+    pub(super) poster_when_stopped: bool,
 }
 
 pub(super) fn authored_surface(
@@ -70,6 +75,6 @@ pub(super) fn authored_surface(
             .unwrap_or(1.0),
         poster: attr("poster"),
         error_poster: attr("error-poster"),
-        poster_when_stopped: attr("poster-when-stopped").map(|value| value == "true"),
+        poster_when_stopped: attr("poster-when-stopped").as_deref() == Some("true"),
     }
 }

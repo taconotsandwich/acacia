@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 using Acacia.Engine.Audio;
+using Acacia.Engine.Serialization;
+using Acacia.Engine.UI;
 #nullable enable
 
 namespace Acacia.Engine.Video;
@@ -8,8 +10,8 @@ namespace Acacia.Engine.Video;
 /// <remarks>
 /// A digest of the surface's identity rather than its position, so it survives
 /// a document reorder and a hot reload, and the same surface answers to the
-/// same value on the next run. Reach one for an element you authored with
-/// <see cref="ForAuthoredId"/> and compare it against the surface an event
+/// same value on the next run. Reach the one a <c>&lt;video&gt;</c> element
+/// presents with <see cref="Of"/> and compare it against the surface an event
 /// carries.
 /// </remarks>
 public readonly partial struct VideoSurface : IEquatable<VideoSurface>
@@ -24,28 +26,24 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
 
     public bool IsNone => Id == 0;
 
-    /// <summary>
-    /// The surface for the element carrying <paramref name="id"/> on
-    /// <paramref name="canvas"/>. Returns <see cref="None"/> for an empty id.
-    /// </summary>
+    /// <summary>The surface <paramref name="element"/> presents.</summary>
     /// <remarks>
-    /// The digest is computed natively rather than mirrored here, so the two
-    /// sides cannot drift into disagreeing about what a name means. Only an
-    /// element with an authored id can be named: one without is keyed by where
-    /// it sits in its document, which is not something to hold on to.
+    /// The element is the one the script already holds from its document;
+    /// video adapts it to its playback controls.
     /// </remarks>
-    public static unsafe VideoSurface ForAuthoredId(Entity canvas, string id)
+    /// <exception cref="InvalidOperationException">
+    /// The element presents no video surface: it is not a <c>&lt;video&gt;</c>
+    /// element, or the video system has not run since it was mounted.
+    /// </exception>
+    public static unsafe VideoSurface Of(Element element)
     {
-        ArgumentNullException.ThrowIfNull(id);
-        if (id.Length == 0)
-            return None;
+        ArgumentNullException.ThrowIfNull(element);
 
-        int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(id);
-        Span<byte> bytes = byteCount <= StackIdBytes ? stackalloc byte[byteCount] : new byte[byteCount];
-        RuntimeReferenceGuards.StrictUtf8.GetBytes(id, bytes);
-
-        fixed (byte* ptr = bytes)
-            return new VideoSurface(NativeMethods.acacia_video_surface_token(canvas.Bits, (nint)ptr, bytes.Length));
+        ulong surface;
+        StatusCode status = NativeMethods.acacia_video_surface_of(element.Entity, (nint)(&surface));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Video surface lookup failed", status));
+        return new VideoSurface(surface);
     }
 
     public bool Equals(VideoSurface other) => Id == other.Id;
@@ -59,10 +57,6 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     public static bool operator ==(VideoSurface left, VideoSurface right) => left.Equals(right);
 
     public static bool operator !=(VideoSurface left, VideoSurface right) => !left.Equals(right);
-
-    /// Longer than any element id worth authoring; a longer one still works,
-    /// off the heap.
-    private const int StackIdBytes = 256;
 
     /// <summary>
     /// Read everything about this surface at one instant.
@@ -147,86 +141,7 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
         Command(NativeMethods.acacia_video_set_audio_priority(Id, priority.Value), "Video set audio priority failed");
 
     /// <summary>
-    /// Set how the picture is scaled into the box the layout gave this surface.
-    /// </summary>
-    /// <remarks>
-    /// This and <see cref="SetAlignment"/> belong to the surface for the reason
-    /// the audio settings do, so they apply to a surface with no clip and
-    /// survive a source change. They are read by the next frame drawn rather
-    /// than by the next update, since nothing in playback consults them.
-    /// </remarks>
-    public void SetFit(VideoFit fit) =>
-        Command(NativeMethods.acacia_video_set_fit(Id, (byte)fit), "Video set fit failed");
-
-    /// <summary>
-    /// Set where the picture sits on each axis when the fit leaves slack, from
-    /// zero at the left and top edge to one at the right and bottom.
-    /// </summary>
-    public void SetAlignment(float x, float y) =>
-        Command(NativeMethods.acacia_video_set_alignment(Id, x, y), "Video set alignment failed");
-
-    /// <summary>
-    /// Set whether stopping returns this surface to its poster rather than
-    /// leaving a picture on it.
-    /// </summary>
-    /// <remarks>
-    /// Off by default, which is a stopped surface still showing a picture. A
-    /// stop rewinds, so what stays on screen is the start of the clip rather
-    /// than the frame playback ended on. Pausing is unaffected either way.
-    /// </remarks>
-    public void SetPosterWhenStopped(bool posterWhenStopped) =>
-        Command(
-            NativeMethods.acacia_video_set_poster_when_stopped(Id, posterWhenStopped ? (byte)1 : (byte)0),
-            "Video set poster when stopped failed"
-        );
-
-    /// <summary>
-    /// Show <paramref name="path"/> whenever this surface has no picture --
-    /// while a source loads, before one is named, and after a stop that asks
-    /// for it. Pass <see langword="null"/> or an empty path to show whatever
-    /// the element's own style says.
-    /// </summary>
-    /// <remarks>
-    /// The path names an image the way a CSS <c>background-image</c> does, and
-    /// is drawn the way one is: a fit applies to the picture and not to the
-    /// poster, which fills the box.
-    /// </remarks>
-    public void SetPoster(string? path) =>
-        SetPoster(
-            path,
-            static (id, ptr, length) => NativeMethods.acacia_video_set_poster(id, ptr, length),
-            "Video set poster failed"
-        );
-
-    /// <summary>
-    /// Show <paramref name="path"/> instead when this surface's source failed.
-    /// Unset, a failure shows the ordinary poster.
-    /// </summary>
-    public void SetErrorPoster(string? path) =>
-        SetPoster(
-            path,
-            static (id, ptr, length) => NativeMethods.acacia_video_set_error_poster(id, ptr, length),
-            "Video set error poster failed"
-        );
-
-    private unsafe void SetPoster(string? path, Func<ulong, nint, int, StatusCode> native, string message)
-    {
-        if (string.IsNullOrEmpty(path))
-        {
-            Command(native(Id, 0, 0), message);
-            return;
-        }
-
-        int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(path);
-        Span<byte> bytes = byteCount <= StackSourceBytes ? stackalloc byte[byteCount] : new byte[byteCount];
-        RuntimeReferenceGuards.StrictUtf8.GetBytes(path, bytes);
-
-        fixed (byte* ptr = bytes)
-            Command(native(Id, (nint)ptr, bytes.Length), message);
-    }
-
-    /// <summary>
-    /// Play <paramref name="src"/> here instead of the source the element's
+    /// Play <paramref name="clip"/> here instead of the source the element's
     /// markup names.
     /// </summary>
     /// <remarks>
@@ -234,16 +149,15 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     /// honoured on -- and the request holds until the markup names a different
     /// source, at which point the document wins again.
     /// </remarks>
-    public unsafe void SetSource(string src)
+    /// <exception cref="ArgumentException"><paramref name="clip"/> names no clip.</exception>
+    public unsafe void SetSource(AssetRef<VideoClipAsset> clip)
     {
-        ArgumentException.ThrowIfNullOrEmpty(src);
+        if (clip.IsEmpty)
+            throw new ArgumentException("Video clip reference must not be empty.", nameof(clip));
 
-        int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(src);
-        Span<byte> bytes = byteCount <= StackSourceBytes ? stackalloc byte[byteCount] : new byte[byteCount];
-        RuntimeReferenceGuards.StrictUtf8.GetBytes(src, bytes);
-
-        fixed (byte* ptr = bytes)
-            Command(NativeMethods.acacia_video_set_source(Id, (nint)ptr, bytes.Length), "Video set source failed");
+        byte* idBytes = stackalloc byte[16];
+        UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
+        Command(NativeMethods.acacia_video_set_source(Id, (nint)idBytes), "Video set source failed");
     }
 
     /// <summary>
@@ -314,10 +228,6 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
-
-    /// Longer than the paths that make up nearly every source; anything longer
-    /// falls back to the heap.
-    private const int StackSourceBytes = 512;
 
     /// Long enough for the paths and decoder messages that make up nearly every
     /// failure text.

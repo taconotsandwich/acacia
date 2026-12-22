@@ -2881,12 +2881,6 @@ typedef uint8_t acacia_video_playback_state;
 #define ACACIA_VIDEO_PLAYBACK_STATE_PLAYING 1
 #define ACACIA_VIDEO_PLAYBACK_STATE_PAUSED 2
 
-typedef uint8_t acacia_video_fit;
-#define ACACIA_VIDEO_FIT_CONTAIN 0
-#define ACACIA_VIDEO_FIT_COVER 1
-#define ACACIA_VIDEO_FIT_STRETCH 2
-#define ACACIA_VIDEO_FIT_NATIVE 3
-
 struct acacia_video_snapshot {
     uint64_t surface;
     double position;
@@ -2909,10 +2903,6 @@ struct acacia_video_snapshot {
     uint8_t audio_priority;
     float audio_volume;
     uint32_t audio_bus;
-    acacia_video_fit fit;
-    float align_x;
-    float align_y;
-    uint8_t poster_when_stopped;
     uint32_t abi_version;
     uint64_t audio_underrun_frames;
 };
@@ -5165,7 +5155,7 @@ acacia_status_code acacia_ui_collection_apply_diff(acacia_entity canvas, uint32_
 acacia_status_code acacia_ui_collection_find_item(acacia_entity canvas, acacia_entity view, const uint8_t* key_ptr, int32_t key_len, const uint8_t* local_ptr, int32_t local_len, acacia_entity* out_element);
 acacia_status_code acacia_ui_collection_focus_item(acacia_entity canvas, acacia_entity view, const uint8_t* key_ptr, int32_t key_len, const uint8_t* local_ptr, int32_t local_len, acacia_entity* out_element);
 acacia_status_code acacia_ui_draw_replace(acacia_entity canvas, acacia_entity element, const uint8_t* items_ptr, int32_t items_len, uint8_t* out_changed);
-uint64_t acacia_video_surface_token(uint64_t entity, const uint8_t* id, int32_t id_len);
+acacia_status_code acacia_video_surface_of(acacia_entity element, uint64_t* out_surface);
 acacia_status_code acacia_video_read_snapshot(uint32_t abi_version, uint64_t surface, acacia_video_snapshot* out_snapshot);
 int32_t acacia_video_snapshot_message(uint8_t* buf, int32_t buf_len);
 acacia_status_code acacia_video_play(uint64_t surface);
@@ -5179,12 +5169,7 @@ acacia_status_code acacia_video_set_muted(uint64_t surface, uint8_t muted);
 acacia_status_code acacia_video_set_audio_enabled(uint64_t surface, uint8_t enabled);
 acacia_status_code acacia_video_set_audio_bus(uint64_t surface, uint32_t bus);
 acacia_status_code acacia_video_set_audio_priority(uint64_t surface, uint8_t priority);
-acacia_status_code acacia_video_set_fit(uint64_t surface, uint8_t fit);
-acacia_status_code acacia_video_set_alignment(uint64_t surface, float x, float y);
-acacia_status_code acacia_video_set_poster_when_stopped(uint64_t surface, uint8_t poster_when_stopped);
-acacia_status_code acacia_video_set_poster(uint64_t surface, const uint8_t* path, int32_t path_len);
-acacia_status_code acacia_video_set_error_poster(uint64_t surface, const uint8_t* path, int32_t path_len);
-acacia_status_code acacia_video_set_source(uint64_t surface, const uint8_t* src, int32_t src_len);
+acacia_status_code acacia_video_set_source(uint64_t surface, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_video_clear_source(uint64_t surface);
 acacia_status_code acacia_water_surface_get(acacia_entity entity, acacia_ffi_water_surface* out_data);
 acacia_status_code acacia_water_surface_set(acacia_entity entity, const acacia_ffi_water_surface* data);

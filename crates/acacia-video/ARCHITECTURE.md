@@ -26,7 +26,7 @@ Package: `acacia-video`. Zone: runtime.
 | `decode::av1`, `decode::container` | `Av1Backend` over rav1d (`native` wraps its dav1d API); `Demuxer` over Symphonia, a bounded Matroska header reader, MP4 `av1C` recovery, OBU helpers |
 | `session`, `stream`, `worker` | `PlaybackSession` (transport, `PlaybackClock`, hot reload); `StreamState`, one decode worker thread per surface; reaping detached workers |
 | `audio_route`, `audio_stream`, `audio_settings` | The mixer voice and Opus soundtrack worker (`audio`); per-surface `VideoAudioSettings` |
-| `instance`, `control`, `snapshot`, `presentation`, `filesystem` | `VideoState`, `VideoSurfaceId`, `VideoSurfaceToken`; the typed `VideoSurface` control; `VideoSnapshot`; `VideoPresentation`; `FilesystemSources`, `VideoFilesystemSettings` |
+| `instance`, `control`, `snapshot`, `filesystem` | `VideoState`, `VideoSurfaceId`, `VideoSurfaceToken`; the typed `VideoSurface` control; `VideoSnapshot`; `FilesystemSources`, `VideoFilesystemSettings` |
 | `events`, `error` | `VideoEvent`, `VideoEventQueue`, `flush_video_events`; `VideoPlaybackError`, `VideoErrorCategory`, `VideoPresentationError` |
 | `ui`, `authoring` | `VideoUIExtension` and `video_ui_bind_pump` (`ui`); `video_authoring_fragment` |
 | `contract`, `workloads` | The media contract, docs only; benchmark workloads (`benchmarks`, tests) |
@@ -47,10 +47,10 @@ Package: `acacia-video`. Zone: runtime.
 1. `engine::video_clip_from_bytes` strips the artifact envelope and reads
    `VideoMetadata` through `Av1Backend` directly (`open_canonical`).
 2. Each frame acacia-ui runs `VideoUIExtension` over the `<video>`
-   elements: apply markup changes, resolve `src` (catalog first, then a
-   path `FilesystemSources` approves), open a `PlaybackSession` into
-   `VideoState` and `tick` it, which moves the clock (the mixer's sample
-   cursor with `audio`) and points the `StreamState` at its frame.
+   elements: apply markup changes, resolve `src` (catalog, then a path
+   `FilesystemSources` approves) or the clip `set_source` named, open a
+   `PlaybackSession` into `VideoState` and `tick` it: the clock moves (the
+   mixer's sample cursor with `audio`) and `StreamState` points at its frame.
 3. `StreamState::for_clip` reserves a `DecodeLease`, then
    `VideoClip::open_decoder` asks `default_registry`; the decoder runs on
    a worker thread behind bounded channels.
@@ -64,12 +64,11 @@ the backends passed to `install_backends`, in that order, then
 `Av1Backend`. `BackendRegistry::open` skips what the policy disallows
 (recorded as `Unsupported::Disabled`), asks each `DecodeBackend::probe`
 with a `DecodeRequest` built from the clip's metadata, and keeps the
-first whose `open` succeeds. `acacia-video-vulkan` serves Linux and
-Windows on the renderer's native Vulkan device, and
-`acacia-video-videotoolbox` arm64 macOS, iOS and visionOS;
-`BackendId::WebCodecs` has no implementation. `acacia-runtime` installs
-Vulkan Video on Linux and Windows or VideoToolbox on macOS. A device or clip the
-hardware backend declines falls through to rav1d.
+first whose `open` succeeds. `acacia-runtime` installs
+`acacia-video-vulkan` on Linux and Windows (on the renderer's native
+Vulkan device) and `acacia-video-videotoolbox` on macOS (it serves arm64
+macOS, iOS and visionOS); `BackendId::WebCodecs` has no implementation.
+A device or clip the hardware backend declines falls through to rav1d.
 
 ## Invariants and decisions
 
@@ -96,11 +95,12 @@ hardware backend declines falls through to rav1d.
    worker, which keeps its lease until it exits; `worker::reap` joins it.
 8. Filesystem reads are denied by default. Roots come only from
    `VideoFilesystemSettings` (the `video_filesystem` project setting) or
-   `VideoState::allow_filesystem_root`, never from the environment.
+   `engine::video_allow_filesystem_root`, never from the environment.
 9. A compile-time assertion in `src/lib.rs` holds the event, backend
    capability and artifact versions equal to `VIDEO_MANAGED_ABI_VERSION`.
 10. On Linux `decode::av1::native` hides rav1d's `dav1d_*` symbols, so an
     FFmpeg in the same process resolves its own libdav1d.
+11. Markup and CSS alone place the picture and pick its posters.
 
 ## Dependencies
 
@@ -147,4 +147,4 @@ hardware backend declines falls through to rav1d.
 ## Entry points
 
 - `VideoPlugin` (`VideoUIExtension`, `video_ui_bind_pump`, `video-playback` shutdown), `install_backends`; benchmark examples.
-- `script`: opt-in script surface re-exporting `VideoClip`, `VideoSurface`, `VideoSnapshot`, `VideoEvent`, settings and enums; `engine`: clip loading, ABI codes and selection helpers.
+- `script`: opt-in script surface re-exporting `VideoState` (no public fields or methods; `VideoSurface::of` takes it with the UI element presenting a surface), `VideoClip`, `VideoSurface`, `VideoSnapshot`, `VideoEvent`, settings and enums; `engine`: clip loading, ABI codes, selection helpers and the `VideoState` operations other engine crates perform (`video_surface`, `video_snapshot`, `video_open`, `video_allow_filesystem_root`, ...).

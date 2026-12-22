@@ -1,20 +1,101 @@
-//! Engine-facing clip decoding, ABI code conversions, and backend selection
-//! accessors that sit outside the game script API.
+//! Engine-facing clip decoding, ABI code conversions, backend selection
+//! accessors, and the `VideoState` operations the presenter, the C ABI and the
+//! editor perform, all outside the game script API.
 
+use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Arc;
 
+use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_loader::AssetError;
 
 use crate::clip::{VideoClip, VideoMetadata};
+use crate::control::VideoSurface;
+use crate::decode::budget::DecodeBudget;
 use crate::decode::registry::{BackendId, Selection};
 use crate::decode::{VideoAudioMetadata, VideoError, VideoFrame};
 use crate::error::{VideoErrorCategory, VideoPlaybackError};
 use crate::events::VideoEventKind;
+use crate::filesystem::FilesystemSources;
 use crate::format::{VideoCodec, VideoContainer};
-use crate::presentation::VideoFit;
-use crate::session::{VideoPlaybackState, VideoReadiness};
+use crate::instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
+use crate::session::{PlaybackSession, VideoPlaybackState, VideoReadiness};
 use crate::snapshot::VideoSnapshot;
 use crate::source::VideoSource;
+
+/// The token of the surface the UI element `element` presents, for an ABI
+/// caller that holds the element by its entity.
+pub fn video_surface_of_element(state: &VideoState, element: Entity) -> Option<VideoSurfaceToken> {
+    state.surface_of_element(element).map(VideoSurfaceId::token)
+}
+
+/// The surface `token` names, ready to be driven, for an ABI caller that
+/// holds the token an event carried. `None` once the document no longer holds
+/// the surface.
+pub fn video_surface(state: &mut VideoState, token: VideoSurfaceToken) -> Option<VideoSurface<'_>> {
+    state.surface(token)
+}
+
+/// Read the surface `token` names at one instant, without a session or not.
+pub fn video_snapshot(state: &VideoState, token: VideoSurfaceToken) -> Option<VideoSnapshot> {
+    state.snapshot(token)
+}
+
+/// Every live playback session in this world, keyed by the surface it plays
+/// on.
+pub fn video_sessions(state: &VideoState) -> &HashMap<VideoSurfaceId, PlaybackSession> {
+    &state.sessions
+}
+
+/// Approve every path under `root` as a `<video>` source in this world. The
+/// editor calls this with the project directory; a shipped player never does.
+pub fn video_allow_filesystem_root(state: &mut VideoState, root: impl AsRef<Path>) {
+    state.allow_filesystem_root(root);
+}
+
+/// Which filesystem paths this world's `<video>` elements may read from after
+/// a catalog miss.
+pub fn video_filesystem_sources(state: &VideoState) -> &FilesystemSources {
+    state.filesystem_sources()
+}
+
+/// The decode budget every session in this world opens against.
+pub fn video_budget(state: &VideoState) -> Arc<DecodeBudget> {
+    state.budget()
+}
+
+/// Install `session` as the next source of the surface `id`, counting its
+/// generation the way the presenter does.
+pub fn video_open(state: &mut VideoState, id: VideoSurfaceId, session: PlaybackSession) {
+    state.open(id, session);
+}
+
+/// Note that the UI element `element` presents the surface `id`, as the
+/// presenter does every frame.
+pub fn video_observe(state: &mut VideoState, id: &VideoSurfaceId, element: Entity) {
+    state.observe(id, element);
+}
+
+/// Record why the surface `id` has no picture.
+pub fn video_fail(state: &mut VideoState, id: &VideoSurfaceId, error: VideoPlaybackError) {
+    state.fail(id, error);
+}
+
+/// Queue an event for the surface `id`, stamped with its current generation.
+pub fn video_raise(state: &mut VideoState, id: &VideoSurfaceId, kind: VideoEventKind) {
+    state.raise(id, kind);
+}
+
+/// The source asked for through the API for the surface `id`, if one still
+/// stands.
+pub fn video_source_request<'a>(state: &'a VideoState, id: &VideoSurfaceId) -> Option<&'a SourceRequest> {
+    state.source_request(id)
+}
+
+/// The clip an ABI caller names by the 16 big-endian bytes of its asset id.
+pub fn video_clip_ref(id: [u8; 16]) -> AssetRef<VideoClip> {
+    AssetRef::new(AssetId::from_uuid(uuid::Uuid::from_bytes(id)))
+}
 
 /// Load compressed container bytes through the engine's own decoder.
 pub fn video_clip_from_bytes(bytes: &[u8]) -> Result<VideoClip, AssetError> {
@@ -69,16 +150,6 @@ pub fn video_playback_error_backend(error: &VideoPlaybackError) -> Option<Backen
 /// Stable ABI code for `kind`.
 pub fn video_event_kind_code(kind: &VideoEventKind) -> u8 {
     kind.code_internal()
-}
-
-/// Stable ABI code for `fit`.
-pub fn video_fit_code(fit: VideoFit) -> u8 {
-    fit.code_internal()
-}
-
-/// Decode a [`VideoFit`] from its stable ABI code.
-pub fn video_fit_from_code(code: u8) -> Option<VideoFit> {
-    VideoFit::from_code_internal(code)
 }
 
 /// Stable ABI code for `state`.

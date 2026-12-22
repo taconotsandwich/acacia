@@ -1,9 +1,9 @@
 use acacia_ui_mount::{UIExtensionElement, UIExtensionElements};
 use acacia_ui_paint::{UIDynamicSourceFormat, UIImagePlacement};
 
-use super::VideoUIScratch;
+use super::{AuthoredSurface, VideoUIScratch};
 use crate::decode::FramePayload;
-use crate::instance::{VideoState, VideoSurfaceId};
+use crate::instance::VideoSurfaceId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Showing {
@@ -46,7 +46,7 @@ pub(super) fn show(
     id: &VideoSurfaceId,
     showing: Showing,
     visible: bool,
-    state: &VideoState,
+    markup: &AuthoredSurface,
     scratch: &mut VideoUIScratch,
 ) {
     let outcome = if let (Showing::Picture(format), true) = (showing, visible) {
@@ -70,8 +70,8 @@ pub(super) fn show(
         })
     } else {
         let poster = match showing {
-            Showing::Nothing => state.poster(id),
-            Showing::Failed => state.error_poster(id),
+            Showing::Nothing => markup.poster.as_deref(),
+            Showing::Failed => markup.error_poster.as_deref().or(markup.poster.as_deref()),
             Showing::Picture(_) => None,
         };
         elements

@@ -4,7 +4,6 @@ use super::*;
 use crate::clip::{VideoClip, VideoClipLoader};
 use crate::events::VideoEventKind;
 use crate::format::VideoCodec;
-use crate::presentation::VideoFit;
 use crate::session::{PlaybackSession, VideoPlaybackState, VideoReadiness};
 use acacia_loader::AssetServer;
 use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
@@ -582,6 +581,8 @@ include!("transport.rs");
 include!("lifecycle.rs");
 
 include!("presentation.rs");
+
+include!("element.rs");
 
 include!("visibility.rs");
 

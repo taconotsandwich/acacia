@@ -1,6 +1,6 @@
 use super::*;
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Entity};
 use acacia_loader::Handle;
 
 use crate::error::VideoPlaybackError;
@@ -29,25 +29,52 @@ fn a_token_for_no_live_surface_resolves_to_nothing() {
     assert!(state.surface(VideoSurfaceToken::NONE).is_none());
 }
 
-/// A game binds to the name it wrote in the markup, not to a handle it has to
-/// have been handed.
+/// The element presenting a surface is how a script finds it, and an element
+/// presenting none finds nothing.
 #[test]
-fn an_element_id_names_the_same_surface_the_markup_does() {
+fn the_element_presenting_a_surface_finds_it() {
     let (mut state, id) = state_with_surface();
+    let element = Entity::new(5, 0);
+    assert_eq!(crate::engine::video_surface_of_element(&state, element), None);
 
-    let bound = state
-        .surface_by_element(Entity::new(1, 0), "intro")
-        .expect("the surface is live");
+    state.observe(&id, element);
 
-    assert_eq!(bound.token(), id.token());
-    assert_eq!(bound.id(), &id);
+    assert_eq!(
+        crate::engine::video_surface_of_element(&state, element),
+        Some(id.token())
+    );
+    assert_eq!(crate::engine::video_surface_of_element(&state, Entity::new(6, 0)), None);
 }
 
+/// A reload mounts a new element for the same surface, and the surface answers
+/// to the element presenting it now rather than the one that is gone.
 #[test]
-fn a_surface_on_another_canvas_is_another_surface() {
-    let (mut state, _) = state_with_surface();
+fn a_surface_follows_the_element_presenting_it_now() {
+    let (mut state, id) = state_with_surface();
+    state.observe(&id, Entity::new(5, 0));
+    state.observe(&id, Entity::new(9, 0));
 
-    assert!(state.surface_by_element(Entity::new(2, 0), "intro").is_none());
+    assert_eq!(
+        crate::engine::video_surface_of_element(&state, Entity::new(9, 0)),
+        Some(id.token())
+    );
+    assert_eq!(crate::engine::video_surface_of_element(&state, Entity::new(5, 0)), None);
+}
+
+/// An element whose markup now names another surface presents only that one,
+/// even while the surface it named before has not been forgotten yet.
+#[test]
+fn an_element_presents_only_the_surface_it_names_now() {
+    let (mut state, id) = state_with_surface();
+    let other = VideoSurfaceId::authored(Entity::new(1, 0), "outro");
+    let element = Entity::new(5, 0);
+    state.observe(&id, element);
+    state.observe(&other, element);
+
+    assert_eq!(
+        crate::engine::video_surface_of_element(&state, element),
+        Some(other.token())
+    );
 }
 
 #[test]
@@ -116,15 +143,16 @@ fn a_surface_with_no_source_yet_is_still_addressable() {
 
     assert!(state.surface(id.token()).is_none());
 
-    state.observe(&id);
+    state.observe(&id, Entity::new(5, 0));
     let mut bound = state.surface(id.token()).expect("the document holds it");
-    bound.set_source("clip.webm");
+    let clip = acacia_core::AssetRef::new(acacia_core::AssetId::new());
+    bound.set_source(clip);
 
     let snapshot = bound.get_snapshot();
     assert_eq!(snapshot.generation, 0);
     assert_eq!(snapshot.readiness, VideoReadiness::Loading);
     assert!(snapshot.last_error.is_none());
-    assert_eq!(state.source_request(&id), Some(&SourceRequest::Set("clip.webm".into())));
+    assert_eq!(state.source_request(&id), Some(&SourceRequest::Set(clip)));
 }
 
 #[test]
@@ -147,7 +175,7 @@ fn a_cleared_source_is_recorded_rather_than_forgotten() {
 fn the_audio_settings_apply_to_a_surface_with_no_session() {
     let mut state = VideoState::new();
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
-    state.observe(&id);
+    state.observe(&id, Entity::new(5, 0));
 
     let mut surface = state.surface(id.token()).expect("the document holds it");
     surface.set_volume(0.25);
@@ -195,54 +223,10 @@ fn disabling_audio_is_not_the_same_reading_as_muting() {
 fn each_surface_asks_for_its_own_sound() {
     let (mut state, id) = state_with_surface();
     let other = VideoSurfaceId::authored(Entity::new(1, 0), "outro");
-    state.observe(&other);
+    state.observe(&other, Entity::new(6, 0));
 
     state.surface(id.token()).expect("live").set_volume(0.5);
 
     assert_eq!(state.audio_settings(&id).volume(), 0.5);
     assert_eq!(state.audio_settings(&other).volume(), 1.0);
-}
-
-/// Presentation is a property of the box, which a surface has before it has a
-/// clip and keeps after one fails -- so, like the audio settings, it answers on
-/// a surface with no session.
-#[test]
-fn the_presentation_applies_to_a_surface_with_no_session() {
-    let mut state = VideoState::new();
-    let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
-    state.observe(&id);
-
-    let mut surface = state.surface(id.token()).expect("the document holds it");
-    assert_eq!(
-        surface.presentation(),
-        VideoPresentation::default(),
-        "contain and centred until something says otherwise"
-    );
-
-    surface.set_fit(VideoFit::Cover);
-    surface.set_alignment(0.0, 1.0);
-
-    assert_eq!(surface.presentation().fit(), VideoFit::Cover);
-    assert_eq!(surface.presentation().alignment(), [0.0, 1.0]);
-    assert_eq!(
-        surface.get_snapshot().presentation,
-        surface.presentation(),
-        "the snapshot is where a game reading the rest of the surface takes it from"
-    );
-}
-
-/// A source change replaces the session, so anything kept there would come back
-/// at its default on the next clip. This is the same reason the audio settings
-/// live on the surface, checked for the setting that has no session to lose.
-#[test]
-fn the_presentation_outlives_the_clip_it_was_set_on() {
-    let (mut state, id) = state_with_surface();
-    state.surface(id.token()).expect("live").set_fit(VideoFit::Native);
-
-    state.open(
-        id.clone(),
-        PlaybackSession::new(Handle::new(AssetId::new()), "other.webm".into(), state.budget()),
-    );
-
-    assert_eq!(state.presentation(&id).fit(), VideoFit::Native);
 }

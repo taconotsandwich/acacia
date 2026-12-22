@@ -29,14 +29,6 @@ public enum VideoPlaybackState : byte
     Paused = 2,
 }
 
-public enum VideoFit : byte
-{
-    Contain = 0,
-    Cover = 1,
-    Stretch = 2,
-    Native = 3,
-}
-
 public enum VideoEventKind : byte
 {
     Started = 0,

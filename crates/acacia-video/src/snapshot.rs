@@ -4,7 +4,6 @@ use crate::audio_settings::VideoAudioSettings;
 use crate::decode::registry::Selection;
 use crate::error::VideoPlaybackError;
 use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
-use crate::presentation::VideoPresentation;
 use crate::session::{PlaybackSession, VideoPlaybackState, VideoReadiness};
 
 /// One surface's transport, source, and failure, as of one moment.
@@ -44,9 +43,6 @@ pub struct VideoSnapshot {
     /// than of the clip on it, so it reads the same across a source change and
     /// is answerable before any source has loaded.
     pub audio: VideoAudioSettings,
-    /// How the picture is placed in the box the layout gave it. A property of
-    /// the surface for the same reason [`Self::audio`] is.
-    pub presentation: VideoPresentation,
     /// Frame size in pixels, or zero by zero before the clip has loaded.
     pub width: u32,
     pub height: u32,
@@ -71,7 +67,6 @@ impl VideoSnapshot {
         id: &VideoSurfaceId,
         generation: u32,
         audio: VideoAudioSettings,
-        presentation: VideoPresentation,
         session: &PlaybackSession,
         last_error: Option<VideoPlaybackError>,
     ) -> Self {
@@ -89,7 +84,6 @@ impl VideoSnapshot {
             has_audio: clip.as_ref().is_some_and(|clip| clip.audio_internal().is_some()),
             audio_underrun_frames: session.audio_underrun_frames(),
             audio,
-            presentation,
             width: clip.as_ref().map_or(0, |clip| clip.width),
             height: clip.as_ref().map_or(0, |clip| clip.height),
             selection: session.selection().cloned(),
@@ -108,7 +102,6 @@ impl VideoSnapshot {
         id: &VideoSurfaceId,
         generation: u32,
         audio: VideoAudioSettings,
-        presentation: VideoPresentation,
         last_error: Option<VideoPlaybackError>,
     ) -> Self {
         Self {
@@ -128,7 +121,6 @@ impl VideoSnapshot {
             has_audio: false,
             audio_underrun_frames: 0,
             audio,
-            presentation,
             width: 0,
             height: 0,
             selection: None,

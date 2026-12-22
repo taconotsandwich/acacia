@@ -8,9 +8,7 @@ fn sandboxed(path: &std::path::Path, sources: crate::FilesystemSources) -> World
         path.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
-    world
-        .resource_mut::<VideoState>()
-        .set_filesystem_sources(sources);
+    world.resource_mut::<VideoState>().filesystem = sources;
     acacia_ui_mount::ui_extension_system(&mut world);
     world
 }
@@ -108,9 +106,7 @@ fn a_catalog_key_is_untouched_by_the_policy() {
     let key = "project://assets/videos/sandbox-catalog.webm";
     let markup = format!("<div><Video src=\"{key}\" autoplay=\"true\"/></div>");
     let (mut world, _) = world_with_video(&markup);
-    world
-        .resource_mut::<VideoState>()
-        .set_filesystem_sources(crate::FilesystemSources::deny_all());
+    world.resource_mut::<VideoState>().filesystem = crate::FilesystemSources::deny_all();
     install_catalog_video(&mut world, key, acacia_core::AssetId::new(), WEBM);
 
     update_until(&mut world, |world| {

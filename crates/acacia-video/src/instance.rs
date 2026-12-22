@@ -3,14 +3,14 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::Entity;
+use acacia_core::{AssetRef, Entity};
 use acacia_ecs::Resource;
 
 use crate::audio_settings::VideoAudioSettings;
+use crate::clip::VideoClip;
 use crate::decode::budget::DecodeBudget;
-use crate::error::{VideoErrorCategory, VideoPlaybackError};
+use crate::error::VideoPlaybackError;
 use crate::filesystem::FilesystemSources;
-use crate::presentation::VideoPresentation;
 use crate::session::PlaybackSession;
 use crate::snapshot::VideoSnapshot;
 
@@ -113,7 +113,7 @@ impl VideoSurfaceToken {
     ///
     /// No validation, and none is possible: the digest carries no structure to
     /// check against. A value that names nothing simply resolves to no surface,
-    /// which is what [`VideoState::surface`] reports.
+    /// which is what [`crate::engine::video_surface`] reports.
     pub fn from_raw(value: u64) -> Self {
         Self(value)
     }
@@ -131,12 +131,16 @@ const POSITION_TAG: u8 = 2;
 /// session's: a [`PlaybackSession`] carries no surface identity, so feeding
 /// several presenters from one session later is a change to this map and to
 /// nothing inside the session.
+///
+/// A script names this resource only to hand it to `VideoSurface::of`, which
+/// is all a C# script can do with it too; what the presenter, the C ABI and
+/// the editor do to it is in [`crate::engine`].
 pub struct VideoState {
-    pub sessions: HashMap<VideoSurfaceId, PlaybackSession>,
+    pub(crate) sessions: HashMap<VideoSurfaceId, PlaybackSession>,
     /// How much decoding this world may do at once. See
     /// [`crate::decode::budget`].
     budget: Arc<DecodeBudget>,
-    pub events: crate::events::VideoEventQueue,
+    pub(crate) events: crate::events::VideoEventQueue,
     /// What is known about each surface the document has shown, whether or not
     /// it currently has a session.
     ///
@@ -156,7 +160,7 @@ pub struct VideoState {
     /// editor opened is not a root the game it is previewing gets to read.
     /// Empty by default, which is what makes a shipped player read nothing --
     /// see [`crate::filesystem`].
-    filesystem: FilesystemSources,
+    pub(crate) filesystem: FilesystemSources,
 }
 
 /// What outlives a surface's session.
@@ -169,17 +173,10 @@ struct SurfaceRecord {
     last_error: Option<VideoPlaybackError>,
     source: Option<SourceRequest>,
     audio: VideoAudioSettings,
-    presentation: VideoPresentation,
-    /// The still shown whenever the surface has no picture: while a source
-    /// loads, before one is named, and after a stop that asks for it. Beside
-    /// the presentation rather than inside it because it is a string, and
-    /// [`VideoPresentation`] is the fixed-layout half that crosses the ABI by
-    /// value.
-    poster: Option<String>,
-    /// The still shown instead when the source failed, falling back to `poster`
-    /// when unset -- so an author who wants one image for both writes one
-    /// attribute.
-    error_poster: Option<String>,
+    /// The UI element presenting this surface, as of the last frame the video
+    /// system ran. A script holds the element, so this is how it finds the
+    /// surface.
+    element: Option<Entity>,
 }
 
 /// A source asked for through the API rather than written in the markup.
@@ -190,8 +187,8 @@ struct SurfaceRecord {
 /// rule the transport follows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SourceRequest {
-    /// Play this instead of the markup's `src`.
-    Set(String),
+    /// Play this clip instead of the markup's `src`.
+    Set(AssetRef<VideoClip>),
     /// Play nothing, whatever the markup says.
     Clear,
 }
@@ -199,7 +196,7 @@ pub enum SourceRequest {
 impl Resource for VideoState {}
 
 impl VideoState {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             sessions: HashMap::new(),
             budget: Arc::new(DecodeBudget::for_host()),
@@ -211,26 +208,21 @@ impl VideoState {
 
     /// Which filesystem paths this world's `<video>` elements may read from
     /// after a catalog miss. Nothing, until a host says otherwise.
-    pub fn filesystem_sources(&self) -> &FilesystemSources {
+    pub(crate) fn filesystem_sources(&self) -> &FilesystemSources {
         &self.filesystem
     }
 
     /// Approve everything under `root`. The editor calls this with the project
     /// directory; a shipped player calls it with nothing.
-    pub fn allow_filesystem_root(&mut self, root: impl AsRef<std::path::Path>) {
+    pub(crate) fn allow_filesystem_root(&mut self, root: impl AsRef<std::path::Path>) {
         self.filesystem.add_root(root);
-    }
-
-    /// Replace the policy outright, for a host that assembles one.
-    pub fn set_filesystem_sources(&mut self, sources: FilesystemSources) {
-        self.filesystem = sources;
     }
 
     /// The decode budget every session in this world opens against.
     ///
     /// Handed out rather than reached through, because a session is built
     /// before it is installed and has to carry the budget with it.
-    pub fn budget(&self) -> Arc<DecodeBudget> {
+    pub(crate) fn budget(&self) -> Arc<DecodeBudget> {
         Arc::clone(&self.budget)
     }
 
@@ -240,7 +232,7 @@ impl VideoState {
     /// generation counting across a source change, which is the only thing that
     /// tells a game its last reading was of a different clip. The previous
     /// source's failure is cleared with it: a new source has not failed.
-    pub fn open(&mut self, id: VideoSurfaceId, session: PlaybackSession) {
+    pub(crate) fn open(&mut self, id: VideoSurfaceId, session: PlaybackSession) {
         self.begin_source(&id);
         self.sessions.insert(id, session);
     }
@@ -253,7 +245,8 @@ impl VideoState {
     /// the one thing that tells a game its last reading was of a different
     /// clip, and after a reload every earlier reading is. The full policy is on
     /// [`crate::session`].
-    pub fn reload(&mut self, id: &VideoSurfaceId) {
+    #[cfg(feature = "ui")]
+    pub(crate) fn reload(&mut self, id: &VideoSurfaceId) {
         self.begin_source(id);
     }
 
@@ -265,28 +258,47 @@ impl VideoState {
         record.last_error = None;
     }
 
-    /// Note that the document holds this surface.
+    /// Note that the document holds this surface, presented by the UI element
+    /// `element`.
     ///
     /// A `<video>` element with no source yet is still a surface a game can
     /// bind to and hand a source to. Without this it would be unaddressable
     /// until something else gave it a record, which is backwards: the element
     /// existing is what makes the surface exist.
-    pub fn observe(&mut self, id: &VideoSurfaceId) {
-        self.surfaces.entry(id.clone()).or_default();
+    pub(crate) fn observe(&mut self, id: &VideoSurfaceId, element: Entity) {
+        // An element presents one surface: one whose markup changed its id is
+        // no longer presented by it, whether or not that surface is gone yet.
+        for (other, record) in &mut self.surfaces {
+            if record.element == Some(element) && other != id {
+                record.element = None;
+            }
+        }
+        self.surfaces.entry(id.clone()).or_default().element = Some(element);
+    }
+
+    /// The surface the UI element `element` presents.
+    ///
+    /// A scan for the reason [`Self::find`] is one.
+    pub(crate) fn surface_of_element(&self, element: Entity) -> Option<&VideoSurfaceId> {
+        self.surfaces
+            .iter()
+            .find(|(_, record)| record.element == Some(element))
+            .map(|(id, _)| id)
     }
 
     /// Ask for a source, replacing whatever the markup names.
-    pub fn request_source(&mut self, id: &VideoSurfaceId, request: SourceRequest) {
+    pub(crate) fn request_source(&mut self, id: &VideoSurfaceId, request: SourceRequest) {
         self.surfaces.entry(id.clone()).or_default().source = Some(request);
     }
 
     /// The source asked for through the API, if one still stands.
-    pub fn source_request(&self, id: &VideoSurfaceId) -> Option<&SourceRequest> {
+    pub(crate) fn source_request(&self, id: &VideoSurfaceId) -> Option<&SourceRequest> {
         self.surfaces.get(id)?.source.as_ref()
     }
 
     /// Drop the API's source, handing the surface back to its markup.
-    pub fn clear_source_request(&mut self, id: &VideoSurfaceId) {
+    #[cfg(feature = "ui")]
+    pub(crate) fn clear_source_request(&mut self, id: &VideoSurfaceId) {
         if let Some(record) = self.surfaces.get_mut(id) {
             record.source = None;
         }
@@ -294,49 +306,10 @@ impl VideoState {
 
     /// What this surface asks of the mixer, or the defaults for one the
     /// document does not hold.
-    pub fn audio_settings(&self, id: &VideoSurfaceId) -> VideoAudioSettings {
+    pub(crate) fn audio_settings(&self, id: &VideoSurfaceId) -> VideoAudioSettings {
         self.surfaces
             .get(id)
             .map_or_else(VideoAudioSettings::default, |record| record.audio)
-    }
-
-    /// How this surface's picture is placed in its box.
-    pub fn presentation(&self, id: &VideoSurfaceId) -> VideoPresentation {
-        self.surfaces
-            .get(id)
-            .map_or_else(VideoPresentation::default, |record| record.presentation)
-    }
-
-    /// Change how this surface's picture is placed, from the next frame drawn.
-    ///
-    /// On the surface rather than on the session for the reason the audio
-    /// settings are: a game that asked for letterboxing is talking about the
-    /// surface, and the next clip is still that surface.
-    pub fn presentation_mut(&mut self, id: &VideoSurfaceId) -> &mut VideoPresentation {
-        &mut self.surfaces.entry(id.clone()).or_default().presentation
-    }
-
-    /// The still this surface shows when it has no picture.
-    pub fn poster(&self, id: &VideoSurfaceId) -> Option<&str> {
-        self.surfaces.get(id)?.poster.as_deref()
-    }
-
-    /// The still this surface shows when its source failed, which is its poster
-    /// unless a different one was named for the failure.
-    pub fn error_poster(&self, id: &VideoSurfaceId) -> Option<&str> {
-        let record = self.surfaces.get(id)?;
-        record.error_poster.as_deref().or(record.poster.as_deref())
-    }
-
-    /// Name the still shown when this surface has no picture, or `None` to show
-    /// whatever the element's own style says.
-    pub fn set_poster(&mut self, id: &VideoSurfaceId, poster: Option<String>) {
-        self.surfaces.entry(id.clone()).or_default().poster = poster;
-    }
-
-    /// Name the still shown when this surface's source failed.
-    pub fn set_error_poster(&mut self, id: &VideoSurfaceId, poster: Option<String>) {
-        self.surfaces.entry(id.clone()).or_default().error_poster = poster;
     }
 
     /// Change what this surface asks of the mixer, from the next tick.
@@ -344,7 +317,7 @@ impl VideoState {
     /// Kept on the surface rather than on the session so that it outlives a
     /// source change: a game that turned a surface down is talking about the
     /// surface, not about the clip that happens to be on it.
-    pub fn audio_settings_mut(&mut self, id: &VideoSurfaceId) -> &mut VideoAudioSettings {
+    pub(crate) fn audio_settings_mut(&mut self, id: &VideoSurfaceId) -> &mut VideoAudioSettings {
         &mut self.surfaces.entry(id.clone()).or_default().audio
     }
 
@@ -354,7 +327,7 @@ impl VideoState {
     /// own record rather than passed in, because a caller that had to supply it
     /// would be the second owner of a number that already has one -- and two
     /// owners of one number is how they come to differ.
-    pub fn raise(&mut self, id: &VideoSurfaceId, kind: crate::events::VideoEventKind) {
+    pub(crate) fn raise(&mut self, id: &VideoSurfaceId, kind: crate::events::VideoEventKind) {
         let generation = self.surfaces.get(id).map_or(0, |record| record.generation);
         self.events.push(crate::events::VideoEvent {
             surface: id.clone(),
@@ -371,7 +344,7 @@ impl VideoState {
     /// torn down by the presenter in the same frame it failed -- so without
     /// this, a game polling the surface finds nothing where a failure was just
     /// reported. The event says a failure happened; this says it is still true.
-    pub fn fail(&mut self, id: &VideoSurfaceId, error: VideoPlaybackError) {
+    pub(crate) fn fail(&mut self, id: &VideoSurfaceId, error: VideoPlaybackError) {
         self.surfaces.entry(id.clone()).or_default().last_error = Some(error);
     }
 
@@ -397,7 +370,8 @@ impl VideoState {
     /// the frame that had nowhere to go. Only a presentation failure is cleared
     /// by a success, because a source that would not load and a bitstream a
     /// decoder rejected are not answered by a later frame going up.
-    pub fn record_presentation(
+    #[cfg(feature = "ui")]
+    pub(crate) fn record_presentation(
         &mut self,
         id: &VideoSurfaceId,
         outcome: Result<(), crate::error::VideoPresentationError>,
@@ -407,7 +381,7 @@ impl VideoState {
             .get(id)
             .and_then(|record| record.last_error.as_ref())
             .map(VideoPlaybackError::category)
-            == Some(VideoErrorCategory::Presentation);
+            == Some(crate::error::VideoErrorCategory::Presentation);
         match outcome {
             // A surface that is failing has a record already, so this reaches
             // for one rather than making one: a frame going up is not news
@@ -430,7 +404,8 @@ impl VideoState {
     /// A source change removes the session and keeps the record; this is the
     /// other case, where the element itself is gone and there is nothing left
     /// to remember it for.
-    pub fn forget(&mut self, id: &VideoSurfaceId) {
+    #[cfg(feature = "ui")]
+    pub(crate) fn forget(&mut self, id: &VideoSurfaceId) {
         self.sessions.remove(id);
         self.surfaces.remove(id);
     }
@@ -440,7 +415,8 @@ impl VideoState {
     /// A caller sweeping surfaces against the document has to work from this
     /// rather than from `sessions`: a surface whose source failed has a record
     /// and no session, and sweeping the sessions alone would leave it behind.
-    pub fn surface_ids(&self) -> impl Iterator<Item = &VideoSurfaceId> {
+    #[cfg(feature = "ui")]
+    pub(crate) fn surface_ids(&self) -> impl Iterator<Item = &VideoSurfaceId> {
         self.surfaces.keys()
     }
 
@@ -449,7 +425,7 @@ impl VideoState {
     /// A scan rather than a reverse map: a token is a digest, so the map would
     /// have to be maintained alongside the surfaces for a lookup over the
     /// handful of them one document shows at once.
-    pub fn find(&self, token: VideoSurfaceToken) -> Option<&VideoSurfaceId> {
+    pub(crate) fn find(&self, token: VideoSurfaceToken) -> Option<&VideoSurfaceId> {
         self.surfaces.keys().find(|id| id.token() == token)
     }
 
@@ -458,7 +434,7 @@ impl VideoState {
     /// Answers for a surface with no session as well as one with, because the
     /// case a game most wants to poll -- a source that failed to load -- is
     /// exactly the case where there is no session to read.
-    pub fn snapshot(&self, token: VideoSurfaceToken) -> Option<VideoSnapshot> {
+    pub(crate) fn snapshot(&self, token: VideoSurfaceToken) -> Option<VideoSnapshot> {
         let id = self.find(token)?;
         let record = self.surfaces.get(id)?;
         Some(match self.sessions.get(id) {
@@ -466,7 +442,6 @@ impl VideoState {
                 id,
                 record.generation,
                 record.audio,
-                record.presentation,
                 session,
                 // The surface's copy first. A live session's own failure is at
                 // most a frame old -- the presenter tears down a failed session
@@ -475,13 +450,7 @@ impl VideoState {
                 // session never had: a frame the GPU refused.
                 record.last_error.clone().or_else(|| session.last_error().cloned()),
             ),
-            None => VideoSnapshot::without_session(
-                id,
-                record.generation,
-                record.audio,
-                record.presentation,
-                record.last_error.clone(),
-            ),
+            None => VideoSnapshot::without_session(id, record.generation, record.audio, record.last_error.clone()),
         })
     }
 }

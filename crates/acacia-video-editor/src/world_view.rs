@@ -24,7 +24,7 @@ struct VideoExtension;
 impl WorldViewExtension for VideoExtension {
     fn set_project_root(&self, app: &mut App, root: &std::path::Path) {
         if let Some(video) = app.world.get_resource_mut::<acacia_video::VideoState>() {
-            video.allow_filesystem_root(root);
+            acacia_video::engine::video_allow_filesystem_root(video, root);
         }
     }
 }

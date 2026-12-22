@@ -155,6 +155,7 @@ fn an_event_about_no_source_is_stamped_zero() {
 
 /// The count belongs to the surface, so it ends when the surface does rather
 /// than growing for every element the document ever held.
+#[cfg(feature = "ui")]
 #[test]
 fn forgetting_a_surface_ends_its_count() {
     let mut state = VideoState::new();
@@ -205,6 +206,7 @@ fn a_source_that_never_loaded_still_answers() {
 /// sixty a second. `Error` deliberately does not collapse, and the queue evicts
 /// non-errors first, so reporting each attempt would empty the queue of exactly
 /// the events it exists to keep.
+#[cfg(feature = "ui")]
 #[test]
 fn a_refused_frame_is_reported_once_however_often_it_is_refused() {
     let mut state = VideoState::new();
@@ -226,6 +228,7 @@ fn a_refused_frame_is_reported_once_however_often_it_is_refused() {
 /// The session is alive and healthy -- it decoded the frame -- so the failure
 /// has to be readable from a surface that still has one. The session's own
 /// `last_error` cannot carry it: nothing failed there.
+#[cfg(feature = "ui")]
 #[test]
 fn a_refused_frame_is_readable_while_the_clip_is_still_playing() {
     let mut state = VideoState::new();
@@ -237,13 +240,14 @@ fn a_refused_frame_is_readable_while_the_clip_is_still_playing() {
     assert!(state.sessions.contains_key(&id), "nothing was torn down");
     let snapshot = state.snapshot(id.token()).expect("the surface is known");
     let error = snapshot.last_error.expect("the failure is readable");
-    assert_eq!(error.category(), VideoErrorCategory::Presentation);
+    assert_eq!(error.category(), crate::error::VideoErrorCategory::Presentation);
     assert!(error.is_retryable(), "the next frame's upload tries again");
     assert_eq!(error.backend_internal(), None);
 }
 
 /// Clearing it silently would leave a game that reacted to the failure with
 /// nothing to react to when it ended.
+#[cfg(feature = "ui")]
 #[test]
 fn a_frame_reaching_the_gpu_ends_the_failure_and_says_so() {
     let mut state = VideoState::new();
@@ -271,6 +275,7 @@ fn a_frame_reaching_the_gpu_ends_the_failure_and_says_so() {
 
 /// A frame going up says nothing about a source that would not load or a
 /// bitstream a decoder rejected, so it must not answer for either.
+#[cfg(feature = "ui")]
 #[test]
 fn a_frame_reaching_the_gpu_leaves_every_other_failure_alone() {
     let mut state = VideoState::new();

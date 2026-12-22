@@ -3978,25 +3978,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-video")]
         fn acacia_video_seek();
         #[cfg(feature = "acacia-video")]
-        fn acacia_video_set_alignment();
-        #[cfg(feature = "acacia-video")]
         fn acacia_video_set_audio_bus();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_set_audio_enabled();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_set_audio_priority();
         #[cfg(feature = "acacia-video")]
-        fn acacia_video_set_error_poster();
-        #[cfg(feature = "acacia-video")]
-        fn acacia_video_set_fit();
-        #[cfg(feature = "acacia-video")]
         fn acacia_video_set_looping();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_set_muted();
-        #[cfg(feature = "acacia-video")]
-        fn acacia_video_set_poster();
-        #[cfg(feature = "acacia-video")]
-        fn acacia_video_set_poster_when_stopped();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_set_source();
         #[cfg(feature = "acacia-video")]
@@ -4008,7 +3998,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-video")]
         fn acacia_video_stop();
         #[cfg(feature = "acacia-video")]
-        fn acacia_video_surface_token();
+        fn acacia_video_surface_of();
         #[cfg(feature = "acacia-water")]
         fn acacia_water_buoyancy_get();
         #[cfg(feature = "acacia-water")]
@@ -8165,25 +8155,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_seek as *const () as usize);
     #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_set_alignment as *const () as usize);
-    #[cfg(feature = "acacia-video")]
     black_box(acacia_video_set_audio_bus as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_set_audio_enabled as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_set_audio_priority as *const () as usize);
     #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_set_error_poster as *const () as usize);
-    #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_set_fit as *const () as usize);
-    #[cfg(feature = "acacia-video")]
     black_box(acacia_video_set_looping as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_set_muted as *const () as usize);
-    #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_set_poster as *const () as usize);
-    #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_set_poster_when_stopped as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_set_source as *const () as usize);
     #[cfg(feature = "acacia-video")]
@@ -8195,7 +8175,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_stop as *const () as usize);
     #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_surface_token as *const () as usize);
+    black_box(acacia_video_surface_of as *const () as usize);
     #[cfg(feature = "acacia-water")]
     black_box(acacia_water_buoyancy_get as *const () as usize);
     #[cfg(feature = "acacia-water")]

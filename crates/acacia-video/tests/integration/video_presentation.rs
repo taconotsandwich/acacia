@@ -17,10 +17,11 @@
 
 use acacia_rhi::DeviceClass;
 use acacia_rhi::TextureFormat;
+use acacia_ui_api::UIObjectFit;
+use acacia_ui_paint::{UIBackgroundPositionAxis, UIImageLength, UIObjectImageLayout};
 use acacia_video::decode::compose;
 use acacia_video::{
     ColorMatrix, ColorPrimaries, ColorRange, DisplayGeometry, FrameColor, Rotation, TransferFunction, VideoError,
-    VideoPresentation,
 };
 
 mod frames;
@@ -141,7 +142,11 @@ fn decoded_fixture_matrix_survives_ui_presentation() {
         assert_eq!(frame.geometry.pixel_aspect_ratio, 2.0);
         let coded = [frame.width as f32, frame.height as f32];
         let display = frame.geometry.display_size(coded);
-        let fit = VideoPresentation::default().fit_transform(display, [128.0, 128.0]);
+        let fit = UIObjectImageLayout {
+            fit: UIObjectFit::Contain,
+            position: [UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)); 2],
+        }
+        .sample_transform(display, [128.0, 128.0]);
         let transform = compose(frame.geometry.sample_transform(coded), fit);
         let dimensions = (128, 128);
         let expected = cpu_reference(&frame, dimensions, [1.0, 0.0, 0.0, 2.0, 0.0, -0.5]);

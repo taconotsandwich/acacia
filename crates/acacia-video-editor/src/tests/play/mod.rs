@@ -27,7 +27,7 @@ fn play_setup_approves_video_sources_inside_the_project() {
     set_up(&mut app, project.path());
 
     let state = app.world.get_resource::<VideoState>().unwrap();
-    let sources = state.filesystem_sources();
+    let sources = acacia_video::engine::video_filesystem_sources(&state);
     assert!(sources.resolve(clip.to_str().unwrap()).is_some());
     assert!(sources.resolve(stray.to_str().unwrap()).is_none());
 }

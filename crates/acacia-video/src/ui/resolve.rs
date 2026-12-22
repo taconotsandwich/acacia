@@ -1,21 +1,78 @@
-//! Resolving an authored `src` string to a [`VideoClip`] handle.
+//! Resolving a surface's source to a [`VideoClip`] handle: the `src` its
+//! markup names, or a clip a game handed it by asset id.
 //!
-//! The catalog is asked first; a direct filesystem path is the development
-//! fallback for sources that were never imported, and it is allowed only where
-//! [`crate::filesystem`] says it is. A failure is remembered with a
-//! fingerprint of the file it was read from, so a surface pointing at a broken
-//! source backs off instead of retrying every frame, and picks the source up
-//! again the moment it changes on disk.
+//! For a markup `src` the catalog is asked first; a direct filesystem path is
+//! the development fallback for sources that were never imported, and it is
+//! allowed only where [`crate::filesystem`] says it is. A failure is
+//! remembered with a fingerprint of the file it was read from, so a surface
+//! pointing at a broken source backs off instead of retrying every frame, and
+//! picks the source up again the moment it changes on disk.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::clip::VideoClip;
 use crate::filesystem::FilesystemSources;
+use crate::session::PlaybackSession;
 use acacia_core::AssetId;
 use acacia_core::AssetState;
 use acacia_loader::{AssetError, AssetServer, Handle};
 use uuid::Uuid;
+
+/// What a surface plays: the source its markup names, or a clip a game handed
+/// it, which stands until the markup names a different source.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Source {
+    Markup(String),
+    Clip(AssetId),
+}
+
+impl Source {
+    /// Whether `session` already plays this source, so it is not opened again.
+    pub(super) fn is_played_by(&self, session: &PlaybackSession) -> bool {
+        match self {
+            Self::Markup(src) => session.src() == src,
+            Self::Clip(id) => session.clip().id() == *id,
+        }
+    }
+
+    /// Open this source. A clip is the asset server's to find by its id, so it
+    /// is never read from the filesystem and never watched.
+    pub(super) fn load(
+        &self,
+        server: &AssetServer,
+        filesystem: &FilesystemSources,
+    ) -> Result<Loaded, (String, Option<PathBuf>)> {
+        match self {
+            Self::Markup(src) => load_clip(server, filesystem, src),
+            Self::Clip(id) => Ok(Loaded {
+                handle: retry_failed(server, server.load::<VideoClip>(*id)),
+                transient: false,
+                watched: None,
+            }),
+        }
+    }
+
+    /// What a session opened from this source carries as its `src`: the
+    /// markup's string, or a clip's catalog key, or its asset id where the
+    /// catalog has no key for it.
+    pub(super) fn label(&self, server: &AssetServer) -> String {
+        match self {
+            Self::Markup(src) => src.clone(),
+            Self::Clip(id) => server.id_to_path(*id).unwrap_or_else(|| id.to_string()),
+        }
+    }
+
+    /// The file a failure of this source is fingerprinted by: the path the
+    /// policy approves for a markup `src`. A catalog key, a path no approved
+    /// root contains and a clip have none.
+    pub(super) fn file(&self, filesystem: &FilesystemSources) -> Option<PathBuf> {
+        match self {
+            Self::Markup(src) => filesystem.resolve(src),
+            Self::Clip(_) => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct SourceFingerprint {
@@ -90,7 +147,7 @@ impl WatchedSource {
 
 #[derive(Clone, Debug)]
 pub(super) struct FailedSource {
-    src: String,
+    source: Source,
     /// The file the fingerprint is of, which is the path the policy approved
     /// rather than the string the author wrote. `None` for a catalog key and
     /// for a path no approved root contains: neither is a file this engine
@@ -102,10 +159,10 @@ pub(super) struct FailedSource {
 }
 
 impl FailedSource {
-    pub(super) fn capture(src: &str, path: Option<PathBuf>, attempts: u8) -> Self {
+    pub(super) fn capture(source: &Source, path: Option<PathBuf>, attempts: u8) -> Self {
         let multiplier = 1u32 << u32::from(attempts.min(5));
         Self {
-            src: src.to_string(),
+            source: source.clone(),
             fingerprint: path.as_deref().and_then(source_fingerprint),
             path,
             attempts,
@@ -113,8 +170,8 @@ impl FailedSource {
         }
     }
 
-    pub(super) fn is_same_source(&self, src: &str) -> bool {
-        self.src == src && self.fingerprint == self.path.as_deref().and_then(source_fingerprint)
+    pub(super) fn is_same_source(&self, source: &Source) -> bool {
+        self.source == *source && self.fingerprint == self.path.as_deref().and_then(source_fingerprint)
     }
 }
 
@@ -141,20 +198,15 @@ pub(super) struct Loaded {
 /// and only where `filesystem` allows one. The path this reads is the one the
 /// policy resolved, never the string as written: checking one path and opening
 /// another is how a sandbox comes to guard nothing.
-pub(super) fn load_clip(
+fn load_clip(
     server: &AssetServer,
     filesystem: &FilesystemSources,
     src: &str,
 ) -> Result<Loaded, (String, Option<PathBuf>)> {
     match server.load_key::<VideoClip>(src) {
         Ok(handle) => {
-            let handle = if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
-                server.retry::<VideoClip>(handle.id())
-            } else {
-                handle
-            };
             return Ok(Loaded {
-                handle,
+                handle: retry_failed(server, handle),
                 transient: false,
                 watched: None,
             });
@@ -184,4 +236,14 @@ pub(super) fn load_clip(
         transient: true,
         watched: Some(watched),
     })
+}
+
+/// A catalog handle whose last load failed or found nothing is asked for
+/// again, keeping its shared identity, rather than answered from the failure.
+fn retry_failed(server: &AssetServer, handle: Handle<VideoClip>) -> Handle<VideoClip> {
+    if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
+        server.retry::<VideoClip>(handle.id())
+    } else {
+        handle
+    }
 }
