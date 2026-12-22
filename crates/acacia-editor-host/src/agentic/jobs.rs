@@ -133,12 +133,15 @@ impl Run {
         self.session_jobs.push(job);
     }
 
-    /// Show how far the followed job is, as one step among the others. An
-    /// adopted run is that job, so it waits, starts and ends when the job does.
-    fn show_followed(&mut self, job: &EditorJobSnapshot) {
+    /// Show how far the followed job is, as one step among the others, and
+    /// answer whether that moved the run's progress or message. An adopted run
+    /// is that job, so it waits, starts and ends when the job does.
+    fn show_followed(&mut self, job: &EditorJobSnapshot) -> bool {
         let steps = self.results.len() + self.calls.len() + 1;
+        let before = (self.progress_percent, self.message.clone());
         self.progress_percent = ((100 * self.results.len() + usize::from(job.progress_percent)) / steps) as u8;
         self.say(&job.message);
+        let moved = before != (self.progress_percent, self.message.clone());
         if self.adopted {
             self.status = match job.started_at_ms {
                 Some(_) => JobStatus::Running,
@@ -149,6 +152,7 @@ impl Run {
                 .duration_ms
                 .map(|ms| duration_ms(Duration::from_secs_f64(ms / 1000.0)));
         }
+        moved
     }
 
     fn say(&mut self, message: &str) {
@@ -487,13 +491,14 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         let outcome = if call.provider.is_some() {
             poll_provider(services, run, &call, true)
         } else {
+            let newest = services.session().borrow().jobs().last().map(|job| job.id);
             let result = services.agentic_board.timed(Some(&run.id), &call.call.operation, || {
                 native_call(services, metrics, &call.call)
             });
             if let Some(job) = result
                 .as_ref()
                 .ok()
-                .and_then(|value| started_job(&call.call.operation, value))
+                .and_then(|value| started_job(services, &call.call.operation, value, newest))
             {
                 run.follow(job);
                 return false;
@@ -605,14 +610,27 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
     true
 }
 
-/// The job a step of `operation` left running, when its route answers with one.
-/// A null id means the work is already over.
-fn started_job(operation: &str, value: &Value) -> Option<EditorJobId> {
+/// The job a step of `operation` left running, when its route starts one: the
+/// one its reply names, or else the first the session queued after `newest`,
+/// the newest job before the step. A route that finished its work before it
+/// answered leaves none.
+fn started_job(
+    services: &EditorServices,
+    operation: &str,
+    value: &Value,
+    newest: Option<EditorJobId>,
+) -> Option<EditorJobId> {
     let spec = routes::route_spec(operation)?;
     if spec.kind != routes::RouteKind::Job {
         return None;
     }
-    value["jobId"].as_u64().map(EditorJobId::from_u64)
+    match value.get("jobId") {
+        Some(named) => named.as_u64().map(EditorJobId::from_u64),
+        None => {
+            let session = services.session().borrow();
+            session.jobs_after(newest).first().map(|job| job.id)
+        }
+    }
 }
 
 /// How the followed job ended, once it has. A cancelled run cancels the job
@@ -624,7 +642,12 @@ fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Opti
             error: AgenticError::new("cancelled", "The project closed before this job finished"),
         });
     };
-    run.show_followed(&job);
+    if run.show_followed(&job) {
+        services.agentic_board.events().push(
+            "job.progress",
+            json!({"jobId":run.id,"progressPercent":run.progress_percent,"message":run.message}),
+        );
+    }
     match job.status {
         EditorJobStatus::Queued | EditorJobStatus::Running => {
             if run.abandon_due() {

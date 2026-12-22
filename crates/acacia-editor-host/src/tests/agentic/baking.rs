@@ -1,10 +1,20 @@
 use super::*;
+use crate::lighting_bakes::{LightingBakeError, LightingBakeJobs, LightingBakeProvider};
+use crate::render_coordinator::RenderCoordinator;
 use crate::session_thread::SessionThread;
 use acacia_editor::host::{NavBakeRequest, package_routes::LiveRouteServices};
 use acacia_editor::play::{NavBakeParams, NavBakeReport};
-use acacia_editor::session::{EditorJobId, EditorJobSnapshot, EditorJobStatus};
+use acacia_editor::session::{
+    EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorJobStatus,
+    EditorRefreshHint,
+};
+use acacia_editor_protocol::routes::LightingBakeAction;
 use std::{
-    sync::{Arc, Mutex, mpsc},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     task::Waker,
     time::{Duration, Instant},
 };
@@ -160,5 +170,178 @@ fn bakes_run_one_at_a_time_and_cancel_running_or_waiting() {
     bakes.entered.recv_timeout(WAIT).unwrap();
     bakes.release.send(Ok(report())).unwrap();
     assert_eq!(bakes.finished(last).status, EditorJobStatus::Succeeded);
+    bakes.owner.stop().unwrap();
+}
+
+/// Whether the lighting bake [`Lighting`] stands for was cancelled.
+static LIGHTING_CANCELLED: AtomicBool = AtomicBool::new(false);
+
+/// A lighting bake that runs as a session job and ends only when the test says.
+#[derive(Default)]
+struct Lighting {
+    running: Option<EditorJobId>,
+}
+
+impl LightingBakeJobs for Lighting {
+    fn start(
+        &mut self,
+        session: &mut acacia_editor::session::EditorSession,
+        _render: &RenderCoordinator,
+        _action: LightingBakeAction,
+    ) -> Result<EditorJobId, LightingBakeError> {
+        let id = session.enqueue_job_request(
+            EditorJobRequest::new(EditorJobKind::Custom("LightingBake".into()), "Bake Scene Lighting")
+                .with_operation(EditorJobOperation::Background),
+        );
+        session.start_job(id);
+        self.running = Some(id);
+        Ok(id)
+    }
+
+    fn cancel(&mut self, session: &mut acacia_editor::session::EditorSession, id: EditorJobId) -> bool {
+        if self.running != Some(id) {
+            return false;
+        }
+        LIGHTING_CANCELLED.store(true, Ordering::SeqCst);
+        session.cancel_job(id);
+        self.running = None;
+        true
+    }
+
+    fn tick(
+        &mut self,
+        _session: &mut acacia_editor::session::EditorSession,
+        _render: &RenderCoordinator,
+    ) -> Vec<EditorRefreshHint> {
+        Vec::new()
+    }
+
+    fn scan_profile(
+        &mut self,
+        _session: &mut acacia_editor::session::EditorSession,
+        _render: &RenderCoordinator,
+    ) -> Vec<EditorRefreshHint> {
+        Vec::new()
+    }
+
+    fn shutdown(&mut self) {}
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(LightingBakeProvider {
+        package: "acacia-lighting-fixture",
+        create: || Box::<Lighting>::default(),
+    });
+}
+
+impl Bakes {
+    /// Start a scene lighting bake as a run, and answer with the run's id.
+    fn run_lighting_bake(&self) -> Value {
+        let run = self.dispatch("run", json!({"operation":routes::api::PROJECT_LIGHTING_BAKE}));
+        run["jobId"].clone()
+    }
+
+    fn run(&self, id: &Value) -> Value {
+        self.dispatch("observe", json!({"jobId":id}))["job"].clone()
+    }
+
+    /// The lighting bake's session job once the bake has started.
+    fn lighting_job(&self) -> EditorJobSnapshot {
+        let deadline = Instant::now() + WAIT;
+        loop {
+            let found = self
+                .owner
+                .handle()
+                .with_session(|session| {
+                    session
+                        .jobs()
+                        .into_iter()
+                        .find(|job| job.kind == EditorJobKind::Custom("LightingBake".into()))
+                })
+                .flatten();
+            if let Some(job) = found {
+                return job;
+            }
+            assert!(Instant::now() < deadline, "the lighting bake never started");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn progress(&self, id: EditorJobId, percent: u8, message: &'static str) {
+        self.owner
+            .handle()
+            .with_session(move |session| session.update_job_progress(id, percent, message))
+            .unwrap();
+    }
+
+    fn settled(&self, run: &Value) -> Value {
+        let deadline = Instant::now() + WAIT;
+        loop {
+            let job = self.run(run);
+            if !matches!(job["status"].as_str(), Some("queued" | "running")) {
+                return job;
+            }
+            assert!(Instant::now() < deadline, "{job}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn events(&self, topic: &str) -> Vec<Value> {
+        self.dispatch("observe", json!({"topic":topic}))["events"]
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+}
+
+#[test]
+fn a_lighting_bake_run_ends_with_the_bake_and_reports_its_phases_as_job_events() {
+    let bakes = Bakes::start();
+    let run = bakes.run_lighting_bake();
+    let job = bakes.lighting_job();
+    bakes.progress(job.id, 30, "Tracing: 3/10");
+    bakes.progress(job.id, 90, "Publishing: 9/10");
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(bakes.run(&run)["status"], "running");
+
+    bakes
+        .owner
+        .handle()
+        .with_session(move |session| session.complete_job(job.id, "Published 1 baked lighting sources."))
+        .unwrap();
+    let ended = bakes.settled(&run);
+    assert_eq!(ended["status"], "succeeded", "{ended}");
+    assert_eq!(
+        ended["result"]["value"]["message"], "Published 1 baked lighting sources.",
+        "{ended}"
+    );
+    let phases: Vec<_> = bakes
+        .events("job.progress")
+        .into_iter()
+        .filter(|event| event["data"]["jobId"] == run)
+        .map(|event| event["data"]["message"].as_str().unwrap().to_owned())
+        .collect();
+    assert!(
+        phases.iter().any(|message| message == "Tracing: 3/10")
+            && phases.iter().any(|message| message == "Publishing: 9/10"),
+        "{phases:?}"
+    );
+    bakes.owner.stop().unwrap();
+}
+
+#[test]
+fn cancelling_a_lighting_bake_run_cancels_the_bake() {
+    let bakes = Bakes::start();
+    let run = bakes.run_lighting_bake();
+    let job = bakes.lighting_job();
+    LIGHTING_CANCELLED.store(false, Ordering::SeqCst);
+    bakes.dispatch(
+        "run",
+        json!({"operation":routes::api::EDITOR_SESSION_JOBS_CANCEL,"args":{"jobId":run}}),
+    );
+    let ended = bakes.settled(&run);
+    assert_eq!(ended["status"], "cancelled", "{ended}");
+    assert!(LIGHTING_CANCELLED.load(Ordering::SeqCst));
+    assert_eq!(bakes.finished(job.id).status, EditorJobStatus::Cancelled);
     bakes.owner.stop().unwrap();
 }

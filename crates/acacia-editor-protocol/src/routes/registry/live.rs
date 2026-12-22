@@ -90,20 +90,23 @@ pub static ROUTES: &[RouteSpec] = &[
     RouteSpec {
         constant: "EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS",
         api: api::EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS,
-        kind: RouteKind::CommandValue,
+        kind: RouteKind::Job,
         scope: RouteScope::Session,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
-        description: "Bake enabled reflection probes using the canonical capture pipeline and report an asynchronous job.",
+        description: "Bake enabled reflection probes using the canonical capture pipeline.",
         arguments: &[],
-        result: "u64 EditorJobId",
+        result: "object { message: string }",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
-        notes: &[],
+        notes: &[
+            "The bake runs in the editor while the call answers at once; an agentic run waits for it and ends with its \
+             message, with each phase it passes as a job.progress event. Cancelling the run cancels the bake.",
+        ],
         route: Route::Live(LiveRoute::BakeReflectionProbes),
     },
     RouteSpec {
         constant: "PROJECT_LIGHTING_BAKE",
         api: api::PROJECT_LIGHTING_BAKE,
-        kind: RouteKind::CommandValue,
+        kind: RouteKind::Job,
         scope: RouteScope::Project,
         requirements: &[RouteRequirement::OpenProject],
         description: "Bake the saved world's probe volumes and lightmaps off the editor thread.",
@@ -113,9 +116,12 @@ pub static ROUTES: &[RouteSpec] = &[
             required: false,
             description: "Project-relative LightingBakeProfileAsset source; omitted uses engine defaults.",
         }],
-        result: "u64 EditorJobId",
+        result: "object { message: string }",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
-        notes: &[],
+        notes: &[
+            "The bake runs in the editor while the call answers at once; an agentic run waits for it and ends with its \
+             message, with each phase it passes as a job.progress event. Cancelling the run cancels the bake.",
+        ],
         route: Route::Live(LiveRoute::BakeSceneLighting),
     },
     RouteSpec {

@@ -84,9 +84,15 @@ pub fn bake_lighting(
             "Reflection probes are captured from the frames the viewport draws, and a headless editor draws none",
         );
     }
-    match services.start_lighting_bake(action) {
-        Ok(id) => {
-            let mut response = EditorHostResponse::success(Some(id.value().into()));
+    match services.start_lighting_bake(action.clone()) {
+        Ok(_) => {
+            let message = match action {
+                acacia_editor_protocol::routes::LightingBakeAction::Reflections => "Baking reflection probes.",
+                acacia_editor_protocol::routes::LightingBakeAction::Scene { .. } => "Baking scene lighting.",
+            };
+            let mut response = EditorHostResponse::success(Some(EditorHostValue::from_json(
+                serde_json::json!({ "message": message }),
+            )));
             response.refresh_hints = vec!["Jobs".into()];
             response
         }

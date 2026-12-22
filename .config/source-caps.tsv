@@ -362,7 +362,7 @@ crates/acacia-editor-protocol/src/routes/registry/diagnostics.rs	-	2
 crates/acacia-editor-protocol/src/routes/registry/headless.rs	-	1
 crates/acacia-editor-protocol/src/routes/registry/inspection.rs	-	23
 crates/acacia-editor-protocol/src/routes/registry/launcher.rs	-	1
-crates/acacia-editor-protocol/src/routes/registry/live.rs	-	3
+crates/acacia-editor-protocol/src/routes/registry/live.rs	-	2
 crates/acacia-editor-protocol/src/routes/registry/packages.rs	-	3
 crates/acacia-editor-protocol/src/routes/registry/undo.rs	-	6
 crates/acacia-editor-protocol/src/routes/registry/world.rs	-	10
@@ -474,7 +474,7 @@ crates/acacia-material/src/plugin.rs	-	1
 crates/acacia-material/src/systems/static_instance_draws.rs	-	1
 crates/acacia-material/src/tests/reflections/bake.rs	-	1
 crates/acacia-model-import/src/packing.rs	-	2
-crates/acacia-navigation-core-editor/src/routes.rs	-	5
+crates/acacia-navigation-core-editor/src/routes.rs	-	4
 crates/acacia-navigation3d/tests/integration/stress_proptest.rs	-	2
 crates/acacia-net-derive/src/network_methods.rs	-	1
 crates/acacia-net/src/core/runtime/helpers.rs	-	1

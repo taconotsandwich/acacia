@@ -73,7 +73,7 @@ fn route() -> acacia_editor_protocol::routes::PackageRoute {
 }
 
 #[test]
-fn a_running_editor_bakes_as_a_job_and_answers_with_its_id() {
+fn a_running_editor_starts_the_bake_and_answers_at_once() {
     crate::initialize_editor_registry();
     let bakes = Bakes::new(true);
     let response = dispatch_live(&bakes, route(), &bake_request()).unwrap();
@@ -81,7 +81,7 @@ fn a_running_editor_bakes_as_a_job_and_answers_with_its_id() {
     let Some(EditorHostValue::Object(value)) = response.value else {
         panic!("a job route must answer with an object");
     };
-    assert_eq!(value.get("jobId"), Some(&7_u64.into()));
+    assert_eq!(value.len(), 1, "no job id leaves the session");
     assert_eq!(value.get("message"), Some(&"Baking a navmesh.".into()));
 
     let started = bakes.started.borrow();

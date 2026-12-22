@@ -422,7 +422,7 @@ expression: value
           ]
         }
       ],
-      "result": "object { jobId: u64 | null, message: string, result?: { polygonCount, vertexCount, boundsMin, boundsMax } }",
+      "result": "object { message: string, result?: { polygonCount, vertexCount, boundsMin, boundsMax } }",
       "scope": "session"
     },
     {
@@ -4481,7 +4481,7 @@ expression: value
     {
       "api": "Acacia.Editor.Session.Lighting.BakeReflections",
       "arguments": [],
-      "kind": "command+value",
+      "kind": "job",
       "refresh": [
         "jobs",
         "console"
@@ -4490,7 +4490,7 @@ expression: value
         "visible-editor",
         "open-project"
       ],
-      "result": "u64 EditorJobId",
+      "result": "object { message: string }",
       "scope": "session"
     },
     {
@@ -4502,7 +4502,7 @@ expression: value
           "type": "string"
         }
       ],
-      "kind": "command+value",
+      "kind": "job",
       "refresh": [
         "jobs",
         "console"
@@ -4510,7 +4510,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "u64 EditorJobId",
+      "result": "object { message: string }",
       "scope": "project"
     },
     {
