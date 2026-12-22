@@ -9,7 +9,7 @@ namespace Acacia.Engine.Animation3D;
 public abstract class BindPoseParameterTask<TConfig, TValue> : PoseParameterTask<TConfig>
     where TConfig : struct, IPoseParameterConfig
 {
-    private protected abstract string BlackboardKey { get; }
+    private protected abstract string BlackboardName { get; }
 
     private protected abstract void Write(Animator3D animator, PlaybackOwner owner, TValue value);
 
@@ -17,12 +17,12 @@ public abstract class BindPoseParameterTask<TConfig, TValue> : PoseParameterTask
     {
         if (Prepare(context, out Animator3D animator) is { } status)
             return status;
-        if (!context.Blackboard.TryGet(BlackboardKey, out TValue value))
+        if (!context.Blackboard.TryGet(new BlackboardKey<TValue>(BlackboardName), out TValue value))
             return AnimationTasks.Fail(
                 context,
                 TaskId,
                 AnimationTaskFailureKind.MissingBlackboardValue,
-                $"The blackboard has no {typeof(TValue).Name} under '{BlackboardKey}'."
+                $"The blackboard has no {typeof(TValue).Name} under '{BlackboardName}'."
             );
         try
         {

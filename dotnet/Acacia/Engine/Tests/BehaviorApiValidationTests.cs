@@ -8,14 +8,48 @@ namespace Acacia.Engine.Tests;
 public class BehaviorApiValidationTests
 {
     [Fact]
-    public void Blackboard_RejectsEmptyKeys()
+    public void BlackboardKey_RejectsEmptyNames()
+    {
+        Assert.Throws<ArgumentException>(() => new BlackboardKey<int>(" "));
+        Assert.Throws<ArgumentNullException>(() => new BlackboardKey<int>(null!));
+    }
+
+    [Fact]
+    public void Blackboard_RejectsTheDefaultKey()
     {
         var blackboard = new Blackboard();
+        BlackboardKey<int> unnamed = default;
 
-        Assert.Throws<ArgumentException>(() => blackboard.Set(" ", 1));
-        Assert.Throws<ArgumentException>(() => blackboard.TryGet<int>(" ", out _));
-        Assert.Throws<ArgumentException>(() => blackboard.Has(" "));
-        Assert.Throws<ArgumentException>(() => blackboard.Remove(" "));
+        Assert.Throws<ArgumentNullException>(() => blackboard.Set(unnamed, 1));
+        Assert.Throws<ArgumentNullException>(() => blackboard.TryGet(unnamed, out _));
+        Assert.Throws<ArgumentNullException>(() => blackboard.GetOrDefault(unnamed));
+        Assert.Throws<ArgumentNullException>(() => blackboard.Has(unnamed));
+        Assert.Throws<ArgumentNullException>(() => blackboard.Remove(unnamed));
+    }
+
+    [Fact]
+    public void Blackboard_ReadsAnEntryByItsKeysNameAndType()
+    {
+        var blackboard = new Blackboard();
+        var count = new BlackboardKey<int>("count");
+        var sameName = new BlackboardKey<int>("count");
+        var otherType = new BlackboardKey<string>("count");
+
+        blackboard.Set(count, 3);
+
+        Assert.Equal("count", count.Name);
+        Assert.Equal("count", count.ToString());
+        Assert.Equal(1, blackboard.Count);
+        Assert.True(blackboard.TryGet(sameName, out int read));
+        Assert.Equal(3, read);
+        Assert.False(blackboard.TryGet(otherType, out string? text));
+        Assert.Null(text);
+        Assert.Equal("none", blackboard.GetOrDefault(otherType, "none"));
+        Assert.True(blackboard.Has(otherType));
+        Assert.True(blackboard.Remove(sameName));
+        Assert.False(blackboard.Has(count));
+        Assert.False(blackboard.Remove(count));
+        Assert.Equal(0, blackboard.GetOrDefault(count));
     }
 
     [Fact]

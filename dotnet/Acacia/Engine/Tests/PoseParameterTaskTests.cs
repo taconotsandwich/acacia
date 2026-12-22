@@ -15,6 +15,13 @@ public class PoseParameterTaskTests
 {
     private const string Key = "aim-source";
 
+    // The keys a script declares for the entry a bind task names in its authored config.
+    private static readonly BlackboardKey<float> FloatKey = new(Key);
+    private static readonly BlackboardKey<bool> BoolKey = new(Key);
+    private static readonly BlackboardKey<int> IntKey = new(Key);
+    private static readonly BlackboardKey<Vector3> Vector3Key = new(Key);
+    private static readonly BlackboardKey<string> StringKey = new(Key);
+
     private static bool NativeIsAvailable =>
         NativeFfiFixture.IsAvailable(
             "pose parameter tasks",
@@ -130,11 +137,11 @@ public class PoseParameterTaskTests
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(world, entity, BindFloat("speed", Key));
 
-        brain.Blackboard.Set(Key, 2f);
+        brain.Blackboard.Set(FloatKey, 2f);
         Assert.Equal(LayerStatus.Running, brain.Frame());
         Assert.Equal(2f, rig.Animator.Get(rig.Speed));
 
-        brain.Blackboard.Set(Key, 3f);
+        brain.Blackboard.Set(FloatKey, 3f);
         Assert.Equal(LayerStatus.Running, brain.Frame());
         Assert.Equal(3f, rig.Animator.Get(rig.Speed));
 
@@ -152,13 +159,13 @@ public class PoseParameterTaskTests
         PoseRig rig = Rig(world, entity);
 
         var armed = new AnimationTaskBrain(world, entity, BindBool("armed", Key));
-        armed.Blackboard.Set(Key, true);
+        armed.Blackboard.Set(BoolKey, true);
         armed.Frame();
         var combo = new AnimationTaskBrain(world, entity, BindInt("combo", Key));
-        combo.Blackboard.Set(Key, 7);
+        combo.Blackboard.Set(IntKey, 7);
         combo.Frame();
         var aim = new AnimationTaskBrain(world, entity, BindVector3("aim", Key));
-        aim.Blackboard.Set(Key, new Vector3(4f, 5f, 6f));
+        aim.Blackboard.Set(Vector3Key, new Vector3(4f, 5f, 6f));
         aim.Frame();
 
         Assert.True(rig.Animator.Get(rig.Armed));
@@ -180,7 +187,7 @@ public class PoseParameterTaskTests
         Assert.Equal(AnimationTaskFailureKind.MissingBlackboardValue, empty.Failure);
 
         var wrongType = new AnimationTaskBrain(world, entity, BindFloat("speed", Key));
-        wrongType.Blackboard.Set(Key, "fast");
+        wrongType.Blackboard.Set(StringKey, "fast");
         Assert.Equal(LayerStatus.Failure, wrongType.Frame());
         Assert.Equal(AnimationTaskFailureKind.MissingBlackboardValue, wrongType.Failure);
     }
@@ -273,12 +280,12 @@ public class PoseParameterTaskTests
 
         // A task's own configuration cannot hold one, so this comes off the blackboard.
         var nan = new AnimationTaskBrain(world, entity, BindFloat("speed", Key));
-        nan.Blackboard.Set(Key, float.NaN);
+        nan.Blackboard.Set(FloatKey, float.NaN);
         Assert.Equal(LayerStatus.Failure, nan.Frame());
         Assert.Equal(AnimationTaskFailureKind.InvalidConfiguration, nan.Failure);
 
         var infinite = new AnimationTaskBrain(world, entity, BindVector3("aim", Key));
-        infinite.Blackboard.Set(Key, new Vector3(1f, float.PositiveInfinity, 3f));
+        infinite.Blackboard.Set(Vector3Key, new Vector3(1f, float.PositiveInfinity, 3f));
         Assert.Equal(LayerStatus.Failure, infinite.Frame());
         Assert.Equal(AnimationTaskFailureKind.InvalidConfiguration, infinite.Failure);
 

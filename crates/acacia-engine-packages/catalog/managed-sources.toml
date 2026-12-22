@@ -1146,6 +1146,7 @@ files = [
   "CompilerServices/BehaviorTaskRegistry.cs",
   "CompilerServices/BehaviorTaskType.cs",
   "Behavior/Blackboard.cs",
+  "Behavior/BlackboardKey.cs",
   "Behavior/BtNode.cs",
   "Behavior/BtNodeKind.cs",
   "Behavior/BtRegionBuilder.cs",

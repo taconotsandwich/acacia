@@ -7,7 +7,7 @@ namespace Acacia.Engine.Animation;
 /// <summary>What animation tasks keep on their graph's blackboard, and how a game reads it.</summary>
 public static class AnimationTaskBlackboard
 {
-    private const string StateKey = "acacia.animation.tasks";
+    private static readonly BlackboardKey<AnimationTaskState> StateKey = new("acacia.animation.tasks");
 
     /// <summary>Make <paramref name="target"/> mean <paramref name="entity"/> for tasks on this blackboard.</summary>
     public static void BindAnimatorTarget(this Blackboard blackboard, AnimatorTarget target, Entity entity)
@@ -34,12 +34,12 @@ public static class AnimationTaskBlackboard
 
     internal static AnimationTaskState Tasks(this Blackboard blackboard)
     {
-        if (!blackboard.TryGet(StateKey, out AnimationTaskState? state))
+        if (!blackboard.TryGet(StateKey, out AnimationTaskState state))
         {
             state = new AnimationTaskState();
             blackboard.Set(StateKey, state);
         }
 
-        return state!;
+        return state;
     }
 }

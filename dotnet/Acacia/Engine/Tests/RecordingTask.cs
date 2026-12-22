@@ -7,9 +7,9 @@ namespace Acacia.Engine.Tests;
 [BehaviorTaskType("test.recording", Category = "Test", Tooltip = "Records its lifecycle.")]
 public sealed class RecordingTask : BehaviorTask<RecordingTaskConfig>
 {
-    internal const string ConfigKey = "recording.config";
-    internal const string OwnerKey = "recording.owner";
-    internal const string EntriesKey = "recording.entries";
+    internal static readonly BlackboardKey<RecordingTaskConfig> ConfigKey = new("recording.config");
+    internal static readonly BlackboardKey<Entity> OwnerKey = new("recording.owner");
+    internal static readonly BlackboardKey<int> EntriesKey = new("recording.entries");
 
     private int _ticks;
 

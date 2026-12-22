@@ -1102,6 +1102,7 @@
     <Compile Include="CompilerServices/BehaviorTaskRegistry.cs" />
     <Compile Include="CompilerServices/BehaviorTaskType.cs" />
     <Compile Include="Behavior/Blackboard.cs" />
+    <Compile Include="Behavior/BlackboardKey.cs" />
     <Compile Include="Behavior/BtNode.cs" />
     <Compile Include="Behavior/BtNodeKind.cs" />
     <Compile Include="Behavior/BtRegionBuilder.cs" />
