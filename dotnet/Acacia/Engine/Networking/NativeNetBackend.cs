@@ -576,6 +576,14 @@ internal sealed partial class NativeNetBackend : INetBackend
             for (int index = 0; index < listeners.Length; index++)
             {
                 NetworkListener listener = options.Listeners[index];
+                if (listener is { Transport: NetworkTransportKind.Quic, Identity: null })
+                {
+                    throw new NetException(
+                        "a QUIC listener has no server identity: set the launch key `net.quic.identity` or call "
+                            + "`NetworkServerOptions.WithQuicIdentity`",
+                        NetError.Transport
+                    );
+                }
                 string address = QuicEndpointResolver.ResolveOne(listener.Host, listener.Port).ToString();
                 NetworkServerIdentity? identity = listener.Identity ?? listener.WebSocketSecurity?.Identity;
                 NetworkServerCredentialSnapshot? snapshot = identity?.CreateCredentialSnapshot();

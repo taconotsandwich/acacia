@@ -14,9 +14,17 @@ internal static class QuicEndpointResolver
         if (endpoint.Port == 0)
             throw new ArgumentException("QUIC endpoint port must be non-zero.", nameof(endpoint));
 
-        string host = UnwrapIpv6Brackets(endpoint.Host);
+        return ResolveHost(endpoint.Host, endpoint.Port);
+    }
+
+    /// <summary>The address a listener binds, whose port 0 takes a free port.</summary>
+    internal static IPEndPoint ResolveOne(string host, ushort port) => ResolveHost(host, port)[0];
+
+    private static IReadOnlyList<IPEndPoint> ResolveHost(string writtenHost, ushort port)
+    {
+        string host = UnwrapIpv6Brackets(writtenHost);
         if (IPAddress.TryParse(host, out IPAddress? literal))
-            return SelectCandidates(endpoint.Port, new[] { literal });
+            return SelectCandidates(port, new[] { literal });
 
         IPAddress[] resolved;
         try
@@ -31,7 +39,7 @@ internal static class QuicEndpointResolver
             );
         }
 
-        IReadOnlyList<IPEndPoint> candidates = SelectCandidates(endpoint.Port, resolved);
+        IReadOnlyList<IPEndPoint> candidates = SelectCandidates(port, resolved);
         if (candidates.Count == 0)
         {
             throw new NetException(
@@ -40,12 +48,6 @@ internal static class QuicEndpointResolver
             );
         }
         return candidates;
-    }
-
-    internal static IPEndPoint ResolveOne(string host, ushort port)
-    {
-        var endpoint = new NetworkEndpoint(NetworkTransportKind.Quic, host, port);
-        return Resolve(endpoint)[0];
     }
 
     internal static IReadOnlyList<IPEndPoint> SelectCandidates(ushort port, IEnumerable<IPAddress> addresses)

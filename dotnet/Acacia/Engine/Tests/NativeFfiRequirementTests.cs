@@ -284,8 +284,8 @@ public sealed class NativeFfiRequirementTests
         Assert.Equal(3, Count(sources, @"if \(\s*!CollectionsFfiAvailability\.\w+IsAvailable\s*\)\s+return;"));
         Assert.Equal(30, Count(sources, @"if \(\s*!TiledNavMeshFfiAvailability\.\w+IsAvailable\s*\)\s+return;"));
         Assert.Equal(1, Count(sources, @"if \(\s*!TimelineFfiAvailability\.IsAvailable\s*\)\s+return;"));
-        Assert.Equal(9, Count(sources, @"if \(\s*!NativeAvailable\s*\)"));
-        Assert.Equal(59, Count(sources, @"if \(\s*!NativeFfiFixture\.IsAvailable\("));
+        Assert.Equal(12, Count(sources, @"if \(\s*!NativeAvailable\s*\)"));
+        Assert.Equal(60, Count(sources, @"if \(\s*!NativeFfiFixture\.IsAvailable\("));
         Assert.Equal(1, Count(sources, @"if \(\s*!NativePluginFixture\.TryPrepare\("));
         Assert.Equal(
             1,

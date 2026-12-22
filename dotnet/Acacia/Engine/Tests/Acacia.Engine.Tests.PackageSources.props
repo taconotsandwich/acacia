@@ -568,6 +568,7 @@
     <Compile Include="NetTypeRegistryUnloadTests.cs" />
     <Compile Include="NetworkAbiTests.cs" />
     <Compile Include="NetworkAuthenticationTests.cs" />
+    <Compile Include="NetworkLaunchTests.cs" />
     <Compile Include="NetworkPlayExitTests.cs" />
     <Compile Include="NetworkingIntegrationTests.ApiAndTeardown.cs" />
     <Compile Include="NetworkingIntegrationTests.CapacityAndFairness.cs" />
@@ -578,6 +579,7 @@
     <Compile Include="NetworkingIntegrationTests.NativeWire.cs" />
     <Compile Include="NetworkingIntegrationTests.RoutingAndThreading.cs" />
     <Compile Include="NetworkingIntegrationTests.ScriptRpc.cs" />
+    <Compile Include="NetworkingIntegrationTests.ServerOptions.cs" />
     <Compile Include="RpcGameplayFixture.cs" />
     <Compile Include="NetworkingIntegrationTests.StateAndBudgets.cs" />
     <Compile Include="NetworkingIntegrationTests.TestBackends.cs" />

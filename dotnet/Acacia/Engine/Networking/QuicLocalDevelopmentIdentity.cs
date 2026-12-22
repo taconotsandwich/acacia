@@ -35,6 +35,11 @@ public sealed class QuicLocalDevelopmentIdentity : IDisposable
         }
     }
 
+    /// <summary>
+    /// Generate a self-signed identity for <paramref name="serverName"/>, with the client trust that pins it. The
+    /// certificate for <c>localhost</c> is also valid for <c>127.0.0.1</c> and <c>::1</c>, and the one for any other
+    /// name only for that name.
+    /// </summary>
     public static QuicLocalDevelopmentIdentity Generate(string serverName = "localhost")
     {
 #if ACACIA_BROWSER
