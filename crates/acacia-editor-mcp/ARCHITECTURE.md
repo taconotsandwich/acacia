@@ -10,9 +10,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `serve` resolves the one target host its `McpOptions` name through
   `resolve_target`, then serves it.
-- Serves the tools `editor.list`, `editor.run` and `editor.observe`
-  defined by `agentic::editor_tool_definitions`, mapped to the
-  `list`, `run` and `observe` host calls.
+- Serves the tools `list`, `run` and `observe` defined by
+  `agentic::editor_tool_definitions`, each mapped to the host call of
+  the same name.
 - Serves MCP over stdio by default, or over streamable HTTP at `/mcp`
   when given `HttpOptions`, optionally behind TLS.
 - Guards the HTTP transport with bearer tokens: a full token and an
@@ -45,7 +45,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 1. A missing target is an error, never a guess.
 2. A tool call is cut off after `REQUEST_TIMEOUT` (35 seconds, longer
-   than the longest `editor.observe` wait) or on cancellation. Both are
+   than the longest `observe` wait) or on cancellation. Both are
    checked before the operation, and an interrupted call is reported as
    uncertain and never replayed.
 3. Editor failures and terminal job states other than success come back

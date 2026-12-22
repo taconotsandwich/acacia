@@ -177,7 +177,7 @@ fn unused_proxy() -> EditorClient {
 /// The three tools `tools/list` advertises, in order. Naming them here is what
 /// makes the assertion one about the surface an agent is given, rather than one
 /// about whatever [`crate::tools::tool_list`] happens to hold.
-const ADVERTISED_TOOLS: [&str; 3] = ["editor.list", "editor.run", "editor.observe"];
+const ADVERTISED_TOOLS: [&str; 3] = ["list", "run", "observe"];
 
 /// The handshake as a client sees it: a protocol revision this server serves is
 /// echoed back rather than replaced, the capabilities on the wire are the
@@ -286,7 +286,7 @@ async fn tools_call_forwards_to_the_socket_and_shapes_the_result() {
         .request(
             "tools/call",
             json!({
-                "name": "editor.run",
+                "name": "run",
                 "arguments": { "operation": api::HEADLESS_SNAPSHOT }
             }),
         )
@@ -319,7 +319,7 @@ async fn render_frame_returns_an_image_block_and_meta_without_the_payload() {
         .request(
             "tools/call",
             json!({
-                "name": "editor.run",
+                "name": "run",
                 "arguments": { "operation": api::VIEWPORT_RENDER_FRAME, "args": { "width": 4, "height": 4 } }
             }),
         )
@@ -350,19 +350,19 @@ async fn editor_failures_are_is_error_results_not_protocol_errors() {
     let (mut client, _) = McpClient::connect(unused_proxy()).await;
 
     let unknown = client
-        .request("tools/call", json!({ "name": "editor.nope", "arguments": {} }))
+        .request("tools/call", json!({ "name": "nope", "arguments": {} }))
         .await;
     assert!(unknown.get("error").is_none(), "{unknown}");
     assert_eq!(
         unknown["result"],
         json!({
-            "content": [{ "type": "text", "text": "Unknown tool 'editor.nope'" }],
+            "content": [{ "type": "text", "text": "Unknown tool 'nope'" }],
             "isError": true
         })
     );
 
     // A tool the registry knows, with no editor to reach: still a tool result.
-    let unreachable = client.request("tools/call", json!({ "name": "editor.list" })).await;
+    let unreachable = client.request("tools/call", json!({ "name": "list" })).await;
     assert!(unreachable.get("error").is_none(), "{unreachable}");
     assert_eq!(unreachable["result"]["isError"], true);
     let text = unreachable["result"]["content"][0]["text"].as_str().unwrap();

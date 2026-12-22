@@ -39,7 +39,7 @@ pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
     let call = serde_json::json!({
         "type": "object",
         "properties": {
-            "operation": {"type": "string", "description": "Loaded operation name from editor.list."},
+            "operation": {"type": "string", "description": "Loaded operation name from the list tool."},
             "args": {"type": "object", "description": "Typed operation arguments."}
         },
         "required": ["operation"],
@@ -109,7 +109,7 @@ pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
             "jobId": {
                 "type": "string",
                 "description": concat!(
-                    "Session-qualified invocation ID returned by editor.run; ",
+                    "Session-qualified invocation ID returned by the run tool; ",
                     "terminal results are retained within bounded session history."
                 )
             },
@@ -132,7 +132,7 @@ pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
     });
     [
         AgenticToolDefinition {
-            name: "editor.list",
+            name: "list",
             description: concat!(
                 "Search the selected host's loaded operations. Request one operation with schema=true ",
                 "for typed inputs and outputs. Results are paginated and include registryFingerprint."
@@ -140,7 +140,7 @@ pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
             schema: list_schema,
         },
         AgenticToolDefinition {
-            name: "editor.run",
+            name: "run",
             description: concat!(
                 "Submit one operation or an ordered batch and return its jobId immediately. Observe that job ",
                 "until its status is terminal: succeeded, failed, cancelled, abandoned or interrupted. ",
@@ -151,11 +151,11 @@ pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
             schema: run_schema,
         },
         AgenticToolDefinition {
-            name: "editor.observe",
+            name: "observe",
             description: concat!(
                 "Read bounded session events. Carry cursor forward; gap=true means events were evicted. ",
                 "A cursor from another session is rejected. Pass jobId to read retained status and results, ",
-                "including after reconnecting or after the session has ended. Cancel through editor.run with ",
+                "including after reconnecting or after the session has ended. Cancel through the run tool with ",
                 "operation jobs.cancel."
             ),
             schema: observe_schema,

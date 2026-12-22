@@ -5,7 +5,7 @@ use tokio::sync::mpsc;
 fn send_tool(id: u64, route: &str) -> Value {
     json!({
         "jsonrpc": "2.0", "id": id, "method": "tools/call",
-        "params": { "name": "editor.run", "arguments": { "operation": route } }
+        "params": { "name": "run", "arguments": { "operation": route } }
     })
 }
 
@@ -75,7 +75,7 @@ async fn assert_recovered(client: &mut McpClient) {
         .request(
             "tools/call",
             json!({
-                "name": "editor.run", "arguments": { "operation": api::HEADLESS_SNAPSHOT }
+                "name": "run", "arguments": { "operation": api::HEADLESS_SNAPSHOT }
             }),
         )
         .await;

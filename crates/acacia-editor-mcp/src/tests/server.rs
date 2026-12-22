@@ -43,7 +43,7 @@ async fn invalid_tool_arguments_are_rejected_while_the_editor_is_busy() {
             let _ = server
                 .call_tool(
                     tool_call(
-                        "editor.run",
+                        "run",
                         json!({ "operation": api::WORLD_SELECTION_SET, "args": { "node": "n1" } }),
                     ),
                     context,
@@ -57,9 +57,9 @@ async fn invalid_tool_arguments_are_rejected_while_the_editor_is_busy() {
 
     tokio::time::pause();
     for (name, arguments, expected) in [
-        ("editor.nope", json!({}), "Unknown tool"),
-        ("editor.run", json!({ "batch": [] }), "batch of 1"),
-        ("editor.list", json!({ "limit": "many" }), "invalid type"),
+        ("nope", json!({}), "Unknown tool"),
+        ("run", json!({ "batch": [] }), "batch of 1"),
+        ("list", json!({ "limit": "many" }), "invalid type"),
     ] {
         let context = RequestContext::new(rmcp::model::RequestId::Number(2), running.peer().clone());
         let response = tokio::time::timeout(
@@ -95,10 +95,7 @@ async fn precancelled_edits_do_not_contact_the_editor() {
     let context = RequestContext::new(rmcp::model::RequestId::Number(1), running.peer().clone());
     context.ct.cancel();
     let response = server
-        .call_tool(
-            tool_call("editor.run", json!({ "operation": "fixture.mutate" })),
-            context,
-        )
+        .call_tool(tool_call("run", json!({ "operation": "fixture.mutate" })), context)
         .await
         .unwrap();
     let CallToolResponse::Complete(response) = response else {
@@ -148,7 +145,7 @@ async fn a_call_does_not_wait_for_another_call_in_flight() {
 
     let edit = server.call_tool(
         tool_call(
-            "editor.run",
+            "run",
             json!({ "operation": api::WORLD_SELECTION_SET, "args": { "node": "n1" } }),
         ),
         context(1),
@@ -158,7 +155,7 @@ async fn a_call_does_not_wait_for_another_call_in_flight() {
         tokio::task::yield_now().await;
         server
             .call_tool(
-                tool_call("editor.run", json!({ "operation": api::HEADLESS_SNAPSHOT })),
+                tool_call("run", json!({ "operation": api::HEADLESS_SNAPSHOT })),
                 context(2),
             )
             .await
@@ -227,12 +224,12 @@ async fn waiting_observation_does_not_hold_the_mutation_connection() {
         let server = server.clone();
         tokio::spawn(async move {
             server
-                .call_tool(tool_call("editor.observe", json!({"waitMs":30000})), context)
+                .call_tool(tool_call("observe", json!({"waitMs":30000})), context)
                 .await
         })
     };
     let edit = server.call_tool(
-        tool_call("editor.run", json!({"operation":"fixture.edit"})),
+        tool_call("run", json!({"operation":"fixture.edit"})),
         RequestContext::new(rmcp::model::RequestId::Number(2), running.peer().clone()),
     );
     let reply = tokio::time::timeout(Duration::from_secs(2), edit)

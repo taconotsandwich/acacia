@@ -21,7 +21,7 @@ async fn a_new_mcp_connection_observes_retained_job_results_images_and_failures(
     let submitted = client
         .request(
             "tools/call",
-            json!({"name":"editor.run","arguments":{"operation":"fixture.async"}}),
+            json!({"name":"run","arguments":{"operation":"fixture.async"}}),
         )
         .await;
     assert_eq!(tool_value(&submitted["result"])["status"], "queued");
@@ -31,7 +31,7 @@ async fn a_new_mcp_connection_observes_retained_job_results_images_and_failures(
     let completed = client
         .request(
             "tools/call",
-            json!({"name":"editor.observe","arguments":{"jobId":id,"waitMs":1000}}),
+            json!({"name":"observe","arguments":{"jobId":id,"waitMs":1000}}),
         )
         .await;
     assert_eq!(tool_value(&completed["result"])["job"]["status"], "succeeded");
@@ -39,7 +39,7 @@ async fn a_new_mcp_connection_observes_retained_job_results_images_and_failures(
     let failed = client
         .request(
             "tools/call",
-            json!({"name":"editor.observe","arguments":{"jobId":"fixture:failed"}}),
+            json!({"name":"observe","arguments":{"jobId":"fixture:failed"}}),
         )
         .await;
     assert_eq!(failed["result"]["isError"], true);
@@ -59,7 +59,7 @@ async fn a_job_that_did_not_succeed_is_an_error_however_it_ended() {
         let ended = client
             .request(
                 "tools/call",
-                json!({"name":"editor.observe","arguments":{"jobId":format!("fixture:{status}")}}),
+                json!({"name":"observe","arguments":{"jobId":format!("fixture:{status}")}}),
             )
             .await;
         assert_eq!(ended["result"]["isError"], true, "{status}");
@@ -79,7 +79,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
         .request(
             "tools/call",
             json!({
-                "name": "editor.run",
+                "name": "run",
                 "arguments": { "operation": api::WORLD_SELECTION_SET, "args": arguments }
             }),
         )
@@ -100,7 +100,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
         .request(
             "tools/call",
             json!({
-                "name": "editor.run", "arguments": {"operation":api::VIEWPORT_RENDER_FRAME,"args":{ "width": 1, "height": 1 }}
+                "name": "run", "arguments": {"operation":api::VIEWPORT_RENDER_FRAME,"args":{ "width": 1, "height": 1 }}
             }),
         )
         .await;
@@ -113,7 +113,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
     drop(editor);
     std::fs::remove_file(&path).unwrap();
     let restarted = EditorSocket::start(&path);
-    let reply = client.request("tools/call", json!({ "name": "editor.list" })).await;
+    let reply = client.request("tools/call", json!({ "name": "list" })).await;
     assert_eq!(reply["result"]["isError"], true);
     assert!(
         reply["result"]["content"][0]["text"]
@@ -129,7 +129,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
 async fn stdio_process_reports_missing_editor_as_a_tool_error() {
     let dir = tempfile::tempdir().unwrap();
     let mut client = StdioClient::connect(&dir.path().join("missing.sock")).await;
-    let reply = client.request("tools/call", json!({ "name": "editor.list" })).await;
+    let reply = client.request("tools/call", json!({ "name": "list" })).await;
     assert!(reply.get("error").is_none(), "{reply}");
     assert_eq!(reply["result"]["isError"], true);
     assert!(
@@ -150,7 +150,7 @@ async fn stdio_process_exits_and_closes_a_stalled_editor_connection_on_eof() {
     client
         .send(json!({
             "jsonrpc": "2.0", "id": 100, "method": "tools/call",
-            "params": { "name": "editor.run", "arguments": {"operation": "fixture.edit", "args": { "node": "n1" }} }
+            "params": { "name": "run", "arguments": {"operation": "fixture.edit", "args": { "node": "n1" }} }
         }))
         .await;
     let (connection, _) = timeout(DEADLINE, listener.accept()).await.unwrap().unwrap();
@@ -216,7 +216,7 @@ async fn assert_http_clients_share_the_editor(version: ProtocolVersion, lifecycl
     assert_eq!(first.peer_info().unwrap().protocol_version, version);
     assert_eq!(second.peer_info().unwrap().protocol_version, version);
     let request = |marker| {
-        CallToolRequestParams::new("editor.run").with_arguments(
+        CallToolRequestParams::new("run").with_arguments(
             json!({ "operation": api::HEADLESS_SNAPSHOT, "args": { "marker": marker } })
                 .as_object()
                 .unwrap()
@@ -331,7 +331,7 @@ async fn trace_out_records_mcp_call_tool_events() {
     let _editor = EditorSocket::start(&path);
     let mut client = StdioClient::connect_with_options(&path, &["--trace-out", trace_path.to_str().unwrap()]).await;
     let listed = client
-        .request("tools/call", json!({"name": "editor.list", "arguments": {}}))
+        .request("tools/call", json!({"name": "list", "arguments": {}}))
         .await;
     assert_eq!(listed["result"]["isError"], false);
     client.shutdown().await;
@@ -341,7 +341,7 @@ async fn trace_out_records_mcp_call_tool_events() {
     assert!(
         events
             .iter()
-            .any(|event| event["name"] == "mcp_call_tool" && event["args"]["tool"] == "editor.list"),
+            .any(|event| event["name"] == "mcp_call_tool" && event["args"]["tool"] == "list"),
         "{events:?}"
     );
 }

@@ -36,7 +36,7 @@ fn lamp_manifest(_project: &Path) -> Result<DescriptorManifest, Box<dyn std::err
 }
 
 /// A freshly started editor that knows the lamp component, for every project
-/// it opens. `editor.run` reaches it as a `run` request; it runs the
+/// it opens. The `run` tool reaches it as a `run` request; it runs the
 /// operation at once and answers with the route's reply, where a real host would
 /// queue the operation on its invocation runner.
 fn lamp_editor() -> impl FnMut(&str) -> String {
@@ -73,13 +73,13 @@ fn lamp_socket(socket: &Path) {
     });
 }
 
-/// One `editor.run` call: the editor's value, or the failure text.
+/// One `run` call: the editor's value, or the failure text.
 async fn call(client: &mut McpClient, api: &str, arguments: Value) -> Result<Value, String> {
     let reply = client
         .request(
             "tools/call",
             json!({
-                "name": "editor.run",
+                "name": "run",
                 "arguments": { "operation": api, "args": arguments }
             }),
         )
@@ -254,7 +254,7 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
         .is_err()
     );
     let no_tool = client
-        .request("tools/call", json!({ "name": "editor.nope", "arguments": {} }))
+        .request("tools/call", json!({ "name": "nope", "arguments": {} }))
         .await;
     assert!(tool_outcome(&no_tool["result"]).is_err());
 

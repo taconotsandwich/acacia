@@ -253,9 +253,7 @@ async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
         .unwrap();
         let reply = timeout(
             DEADLINE,
-            client.call_tool(
-                CallToolRequestParams::new("editor.run").with_arguments(arguments.as_object().unwrap().clone()),
-            ),
+            client.call_tool(CallToolRequestParams::new("run").with_arguments(arguments.as_object().unwrap().clone())),
         )
         .await
         .unwrap()
