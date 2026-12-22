@@ -297,13 +297,14 @@ pub enum NativePluginError {
 
     #[error(
         "native plugin '{plugin}': {manifest} depends on engine crate '{dependency}', which is internal to the \
-         engine and can change or disappear in any engine update; depend on {use_instead} instead"
+         engine and can change or disappear in any engine update; {replacement}"
     )]
     InternalEngineDependency {
         plugin: String,
         manifest: PathBuf,
         dependency: String,
-        use_instead: String,
+        /// What the project can name in its place, or that nothing public is.
+        replacement: String,
     },
 }
 

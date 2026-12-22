@@ -114,8 +114,8 @@ scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild` too.
     beside `acacia::plugin`. `engine_dependencies::check` reads the manifests
     of every path crate reached through normal and build dependencies,
     without Cargo, before any build; dev-dependencies, `acacia-tests`-only
-    ones and tool projects are exempt. The refusal names the facade modules
-    and features to use, read from the facade's source.
+    ones and tool projects are exempt. The refusal names the facade modules and
+    features of the crate's public part, or its package's, or says there is none.
 12. References alone order a Play plan. Those of a `ResolvedPlan` name other
     instances of the plan and form no cycle, so some order starts them all.
 

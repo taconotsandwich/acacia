@@ -56,7 +56,7 @@ pub(super) fn check(plugin: &PluginCrate<'_>, engine_root: &Path) -> Result<(), 
                     return Err(NativePluginError::InternalEngineDependency {
                         plugin: plugin.key.to_owned(),
                         manifest: crate_dir.join("Cargo.toml"),
-                        use_instead: use_instead(engine_root, &dependency.package),
+                        replacement: replacement(engine_root, &dependency.package),
                         dependency: dependency.package,
                     });
                 }
@@ -209,90 +209,105 @@ fn read_manifest(plugin: &str, path: &Path) -> Result<toml::Value, NativePluginE
     })
 }
 
-/// Where `acacia` exposes what a game wanted from `dependency`: every facade
-/// module of the crate, or of its package's crate, but those inside another of
-/// them, and the features that turn each on, read from the facade's
-/// `src/lib.rs` and the package catalog.
-fn use_instead(engine_root: &Path, dependency: &str) -> String {
+/// What a game can name in place of `dependency`, read from the facade's
+/// `src/lib.rs` and the package catalog: the facade modules that hold the
+/// crate's script API, or, for a crate without one, those its package's own
+/// features turn on. An engine crate has far more than its script API, so the
+/// answer names what is public and never promises the rest.
+fn replacement(engine_root: &Path, dependency: &str) -> String {
     let modules = facade_modules(engine_root);
-    let of = |name: &str| {
-        let found = modules
-            .iter()
-            .filter(|module| module.crate_name == name)
-            .collect::<Vec<_>>();
-        found
-            .iter()
-            .filter(|module| {
-                !found
-                    .iter()
-                    .any(|outer| module.name.starts_with(&format!("{}::", outer.name)))
-            })
-            .copied()
-            .collect::<Vec<_>>()
-    };
-    let package = acacia_engine_packages::catalog()
+    let package_features = acacia_engine_packages::catalog()
         .iter()
-        .find(|package| package.crates.contains(&dependency));
-    let mut found = of(dependency);
-    if found.is_empty()
-        && let Some(package) = package
-    {
-        found = package
-            .crates
-            .iter()
-            .map(|name| of(name))
-            .find(|modules| !modules.is_empty())
-            .unwrap_or_default();
+        .filter(|package| package.crates.contains(&dependency))
+        .flat_map(|package| package.facade_features)
+        .copied()
+        .collect::<Vec<_>>();
+    let own = modules
+        .iter()
+        .filter(|module| module.crate_name == dependency)
+        .collect::<Vec<_>>();
+    if !own.is_empty() {
+        return format!("the public part of it is in {}", module_paths(&own, &package_features));
     }
-    if !found.is_empty() {
-        return found
-            .iter()
-            .map(|module| with_features(format!("`acacia::{}`", module.name), &module.features))
-            .collect::<Vec<_>>()
-            .join(" or ");
+    let of_package = modules
+        .iter()
+        .filter(|module| {
+            !module.needs.is_empty()
+                && module
+                    .needs
+                    .iter()
+                    .all(|any| any.iter().any(|feature| package_features.contains(&feature.as_str())))
+        })
+        .collect::<Vec<_>>();
+    if !of_package.is_empty() {
+        return format!(
+            "nothing of it is public, and the public part of its package is in {}",
+            module_paths(&of_package, &package_features)
+        );
     }
-    match package {
-        Some(package) => with_features(
-            "`acacia`".to_owned(),
-            &package
-                .facade_features
-                .iter()
-                .map(|feature| (*feature).to_owned())
-                .collect::<Vec<_>>(),
-        ),
-        None => "`acacia`".to_owned(),
-    }
+    "nothing of it is public, so no part of `acacia` replaces it".to_owned()
 }
 
-fn with_features(path: String, features: &[String]) -> String {
-    match features {
-        [] => path,
-        [feature] => format!("{path} with feature `{feature}`"),
-        features => format!(
-            "{path} with one of the features {}",
-            features
-                .iter()
-                .map(|feature| format!("`{feature}`"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
+/// The path of each of `modules` that is not inside another of them, with the
+/// features a game turns on for it: those of `package_features` alone where
+/// they are enough.
+fn module_paths(modules: &[&FacadeModule], package_features: &[&str]) -> String {
+    let mut paths: Vec<(&str, String)> = Vec::new();
+    for module in modules {
+        let inside_another = modules
+            .iter()
+            .any(|outer| module.name.starts_with(&format!("{}::", outer.name)));
+        if inside_another || paths.iter().any(|(name, _)| *name == module.name) {
+            continue;
+        }
+        let needs = modules
+            .iter()
+            .filter(|other| other.name == module.name)
+            .map(|other| &other.needs)
+            .min_by_key(|needs| needs.len())
+            .unwrap_or(&module.needs);
+        let needs = needs
+            .iter()
+            .map(|any| {
+                let of_package = any
+                    .iter()
+                    .filter(|feature| package_features.contains(&feature.as_str()))
+                    .cloned()
+                    .collect::<Vec<_>>();
+                let enough = if of_package.is_empty() { any } else { &of_package };
+                enough
+                    .iter()
+                    .map(|feature| format!("`{feature}`"))
+                    .collect::<Vec<_>>()
+                    .join(" or ")
+            })
+            .collect::<Vec<_>>();
+        let path = if needs.is_empty() {
+            format!("`acacia::{}`", module.name)
+        } else {
+            format!("`acacia::{}` (feature {})", module.name, needs.join(" and "))
+        };
+        paths.push((&module.name, path));
     }
+    paths.into_iter().map(|(_, path)| path).collect::<Vec<_>>().join(", ")
 }
 
 /// One facade module that holds a crate's script API, with the features of
-/// the `#[cfg]` that turns it on. At the top level that is one
+/// the `#[cfg]`s that turn it on. At the top level that is one
 /// `pub use <crate>::script as <module>;`, one `pub use <crate>::script::<module>;`
 /// for a crate whose script module holds a submodule per dimension, or one
 /// `pub use <crate> as <module>;` for a crate the facade exposes whole. Inside
 /// a module the facade declares, each `pub use <crate>::script::...` puts the
-/// crate in that module, under its own `#[cfg]` or that of the innermost
-/// module with one.
+/// crate in that module, under its own `#[cfg]` and those of the modules
+/// around it.
 struct FacadeModule {
     /// The package the module's crate is, the facade's renames resolved.
     crate_name: String,
     /// Its path under `acacia`, such as `audio` or `editor::assets`.
     name: String,
-    features: Vec<String>,
+    /// The features it is behind: one of each list has to be on. A list that
+    /// another list already satisfies is left out.
+    needs: Vec<Vec<String>>,
 }
 
 fn facade_modules(engine_root: &Path) -> Vec<FacadeModule> {
@@ -353,20 +368,20 @@ fn facade_modules(engine_root: &Path) -> Vec<FacadeModule> {
                 })
         };
         if let Some((crate_ident, name)) = module {
-            let features = if features.is_empty() {
-                declared
+            let around = declared.iter().rev().map(|(_, _, features)| features.clone());
+            let mut needs: Vec<Vec<String>> = Vec::new();
+            for any in std::iter::once(std::mem::take(&mut features)).chain(around) {
+                let satisfied = needs
                     .iter()
-                    .rev()
-                    .find(|(_, _, features)| !features.is_empty())
-                    .map(|(_, _, features)| features.clone())
-                    .unwrap_or_default()
-            } else {
-                std::mem::take(&mut features)
-            };
+                    .any(|inner| inner.iter().all(|feature| any.contains(feature)));
+                if !any.is_empty() && !satisfied {
+                    needs.push(any);
+                }
+            }
             modules.push(FacadeModule {
                 crate_name: package(crate_ident.replace('_', "-")),
                 name,
-                features,
+                needs,
             });
         } else if !text.starts_with("#[") {
             features.clear();
