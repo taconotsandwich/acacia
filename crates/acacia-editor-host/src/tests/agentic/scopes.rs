@@ -105,9 +105,16 @@ impl Editor {
 /// The routes only the `acacia` command line serves.
 const COMMAND_LINE_ROUTES: [&str; 3] = [api::PROJECT_CHECK, api::PROJECT_DOCTOR, api::PROJECT_RUN];
 
+/// The route only the open launcher app serves.
+const LAUNCHER_APP_ROUTES: [&str; 1] = [api::LAUNCHER_FOCUS];
+
 fn specs_in(scopes: &[RouteScope]) -> BTreeSet<String> {
     routes::route_specs()
-        .filter(|spec| scopes.contains(&spec.scope) && !COMMAND_LINE_ROUTES.contains(&spec.api))
+        .filter(|spec| {
+            scopes.contains(&spec.scope)
+                && !COMMAND_LINE_ROUTES.contains(&spec.api)
+                && !LAUNCHER_APP_ROUTES.contains(&spec.api)
+        })
         .map(|spec| spec.api.to_owned())
         .collect()
 }

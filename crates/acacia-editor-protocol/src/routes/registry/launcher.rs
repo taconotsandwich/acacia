@@ -123,4 +123,17 @@ route_group! {
         refresh: [],
         notes: [],
     }
+    LAUNCHER_FOCUS => LauncherFocus {
+        api: "Acacia.Launcher.Focus",
+        kind: Command,
+        scope: Launcher,
+        agent: false,
+        description: "Bring the open launcher's window forward and rescan its projects.",
+        arguments: [
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [],
+        notes: ["Only the open launcher app serves it, on launcher.sock."],
+    }
 }

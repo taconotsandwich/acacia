@@ -13,6 +13,7 @@ acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
+acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 dirs = { workspace = true }
 opener = { version = "=0.9.0", features = ["reveal"] }
 serde = { workspace = true }

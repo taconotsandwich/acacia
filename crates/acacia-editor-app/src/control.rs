@@ -1,6 +1,7 @@
 use acacia_app::App;
 use acacia_core::Resource;
-use acacia_editor_host::{control::ControlGuard, session_thread::SessionHandle};
+use acacia_editor_host::session_thread::SessionHandle;
+use acacia_editor_protocol::control::ControlGuard;
 use acacia_paths::runtime::{editor_control_socket_name, ensure_runtime_dir};
 use std::path::{Path, PathBuf};
 

@@ -31,8 +31,8 @@ Package: none. Zone: runtime.
   and events, the editor's `StartupReport`, and the snapshot files it writes and
   the launcher reads in the directory `ACACIA_EDITOR_STARTUP_DIR` names.
 - Defines the single-instance launcher lock and socket name (`launcher`)
-  over `launcher.lock` and `launcher.sock`. Serves the route socket transport
-  on Unix (`control`): NDJSON lines answered by a caller's handler.
+  over `launcher.lock` and `launcher.sock`, and `focus`. Serves the route
+  socket transport on Unix (`control`: `spawn`, `call`) for any handler.
 
 ## Layout
 
@@ -47,7 +47,7 @@ Package: none. Zone: runtime.
 | `callback` | Two-phase byte exchange helpers for managed editor callbacks |
 | `editor_lock` | `EditorLock`, `EditorPresence`, `EditorRecord`, `EditorEndpoint`, `HostMode`, `find_editor`, `ensure_closed`, `EditorLockError` |
 | `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types; `build` holds the profiles (`BuildProfileId::new` names target, configuration and role, `build_profile_parts` reads them back), `DirectBuildRequest`, `PlayerBuildCall` and the `BuildReport` with its output and executable paths |
-| `launcher` | `LAUNCHER_LOCK_FILE`, `LAUNCHER_SOCKET_FILE`, `LauncherLock`, `try_acquire_lock`, `LauncherControlGuard`, `send_focus` |
+| `launcher` | `LAUNCHER_LOCK_FILE`, `LAUNCHER_SOCKET_FILE`, `LauncherLock`, `try_acquire_lock`, `focus` |
 | `startup` | `STARTUP_DIR_ENV`, `StartupStep`, `StartupEvent`, `StartupProgress`, `StartupFiles`, `unix_now_ms`; `startup::report` holds `StartupReport`, `startup::snapshot` holds `StartupSnapshot`, `StartupVerdict` and `StepDuration` |
 
 ## Key types
@@ -136,7 +136,7 @@ Package: none. Zone: runtime.
   callback, event, field path, viewport and agentic session types; the job
   store and the bounds of a result; who gets a project's editor lock and
   what its record says; the control transport; the launcher lock and
-  socket; the startup files, snapshot updates and durations, and when the
+  `focus`; the startup files, snapshot updates and durations, and when the
   report writes.
 - `tests/integration/`: wire shapes, value accessors, route names, kinds,
   groups, result types, similar-name hints, the fingerprint, the registry

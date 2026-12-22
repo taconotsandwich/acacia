@@ -35,7 +35,7 @@ mod builtin;
 pub(crate) use adopt::adopt_session_jobs;
 pub(crate) use atomic::atomic_refusal;
 use atomic::{revision_conflict, run_atomic};
-pub(super) use builtin::{artifact_descriptor, cancel_call, cancel_descriptor, read_only_refusal, status_descriptor};
+pub(super) use builtin::{artifact_descriptor, cancel_call, cancel_descriptor, status_descriptor};
 
 #[derive(Default)]
 pub(crate) struct Jobs {
@@ -294,7 +294,6 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     let atomic = args.atomic;
     let expect_revision = args.expect_revision;
     let read_only = args.read_only;
-    #[cfg(feature = "acacia-agent")]
     let caller = args.caller;
     // An atomic run answers once for all its steps.
     let batch = args.batch.is_some() && !atomic;
@@ -310,9 +309,8 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
                     let message = format!("No operation '{}' is loaded", call.operation);
                     missing_tool(services, &call.operation, message)
                 })?;
-            #[cfg(feature = "acacia-agent")]
-            if !agent::reaches(caller, &tool.descriptor) {
-                return Err(agent::refusal(&call.operation));
+            if !caller.reaches(&tool.descriptor) {
+                return Err(not_for_agents(&call.operation));
             }
             if read_only && tool.descriptor.kind != RouteKind::Query {
                 return Err(read_only_refusal(&call.operation));

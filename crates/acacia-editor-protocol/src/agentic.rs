@@ -1,5 +1,5 @@
 use crate::routes::api::{EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS, PROJECT_JOBS_READ_ARTIFACT};
-use acacia_scripting_tools::{AgenticCall, AgenticError, empty_arguments};
+use acacia_scripting_tools::{AgenticCall, AgenticError, RouteDescriptor, empty_arguments};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -47,6 +47,93 @@ impl Caller {
     pub const fn is_client(&self) -> bool {
         matches!(self, Self::Client)
     }
+
+    /// Whether this caller may list and run `route`.
+    #[cfg(feature = "acacia-agent")]
+    pub fn reaches(self, route: &RouteDescriptor) -> bool {
+        match self {
+            Self::Client => true,
+            Self::Agent => route.agent,
+        }
+    }
+
+    /// Whether this caller may list and run `route`: a build without the agent
+    /// package has only clients.
+    #[cfg(not(feature = "acacia-agent"))]
+    pub fn reaches(self, _route: &RouteDescriptor) -> bool {
+        true
+    }
+}
+
+/// The refusal of an operation an agent caller does not reach.
+pub fn not_for_agents(operation: &str) -> AgenticError {
+    AgenticError::new(
+        "not_for_agents",
+        format!("{operation} is not available to an agent caller"),
+    )
+}
+
+/// The refusal of an operation that is not a query, for a caller that may only read.
+pub fn read_only_refusal(operation: &str) -> AgenticError {
+    AgenticError::new(
+        "read_only",
+        format!("{operation} is not a query, and this caller may only read"),
+    )
+}
+
+/// One tool as `list` shows it, with its schemas when `schema` is set.
+pub fn listed_tool(tool: &RouteDescriptor, schema: bool) -> Value {
+    if schema {
+        serde_json::json!(tool)
+    } else {
+        serde_json::json!({"name":tool.name,"description":tool.description,"scope":tool.scope,"kind":tool.kind})
+    }
+}
+
+/// The page of tools `args` select, in the order `tools` gives them: those the
+/// caller reaches, named `operation` or matching `query`, from `offset`. The
+/// caller keeps its own source of tools, and `missing` answers an `operation`
+/// no tool has.
+pub fn list_tools<T>(
+    args: &ListArguments,
+    tools: impl FnOnce() -> Result<Vec<T>, AgenticError>,
+    descriptor: impl Fn(&T) -> &RouteDescriptor,
+    missing: impl FnOnce(&str) -> AgenticError,
+) -> Result<Value, AgenticError> {
+    let limit = args.limit.unwrap_or(DEFAULT_LIST_LIMIT);
+    if !(1..=MAX_LIST_LIMIT).contains(&limit) {
+        return Err(AgenticError::new(
+            "invalid_arguments",
+            format!("limit must be 1–{MAX_LIST_LIMIT}"),
+        ));
+    }
+    let query = args.query.as_ref().map(|query| query.to_lowercase());
+    let listed: Vec<_> = tools()?
+        .into_iter()
+        .filter(|tool| {
+            let tool = descriptor(tool);
+            args.caller.reaches(tool)
+                && args.operation.as_ref().is_none_or(|name| name == &tool.name)
+                && query.as_ref().is_none_or(|query| {
+                    tool.name.to_lowercase().contains(query) || tool.description.to_lowercase().contains(query)
+                })
+        })
+        .map(|tool| listed_tool(descriptor(&tool), args.schema))
+        .collect();
+    if let Some(operation) = &args.operation
+        && listed.is_empty()
+    {
+        return Err(missing(operation));
+    }
+    let total = listed.len();
+    let page: Vec<_> = listed.into_iter().skip(args.offset).take(limit).collect();
+    let next = args.offset.saturating_add(page.len());
+    Ok(serde_json::json!({
+        "tools": page,
+        "total": total,
+        "nextOffset": (next < total).then_some(next),
+        "registryFingerprint": crate::routes::registry_fingerprint(),
+    }))
 }
 
 pub struct AgenticToolDefinition {
@@ -262,6 +349,20 @@ pub struct ObserveArguments {
     pub cursor: Option<String>,
     pub limit: Option<usize>,
     pub wait_ms: Option<u64>,
+}
+
+impl ObserveArguments {
+    /// The number of events to return, once `limit` and `wait_ms` are known to be in bounds.
+    pub fn bounded_limit(&self) -> Result<usize, AgenticError> {
+        let limit = self.limit.unwrap_or(DEFAULT_OBSERVE_LIMIT);
+        if !(1..=MAX_OBSERVE_LIMIT).contains(&limit) || self.wait_ms.unwrap_or(0) > MAX_OBSERVE_WAIT_MS {
+            return Err(AgenticError::new(
+                "invalid_arguments",
+                format!("limit must be 1–{MAX_OBSERVE_LIMIT} and waitMs at most {MAX_OBSERVE_WAIT_MS}"),
+            ));
+        }
+        Ok(limit)
+    }
 }
 
 pub fn request(api: &str, arguments: Value) -> Result<crate::EditorHostRequest, serde_json::Error> {

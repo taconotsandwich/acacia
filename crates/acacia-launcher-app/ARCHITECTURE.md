@@ -16,9 +16,10 @@ Package: `acacia-editor`. Zone: tooling.
 - Shows the folder picker and the delete confirmation through `rfd` and
   hands each answer back to `LauncherState`.
 - Claims the single-instance launcher lock and control socket through
-  `acacia-launcher`'s `LauncherInstance`; a duplicate start sends focus
-  and exits via `AppExit` before opening a window, while the running
-  launcher rescans projects and focuses its window on request.
+  `acacia-launcher`'s `LauncherInstance`, which serves the Launcher routes
+  on the socket; a duplicate start runs `Acacia.Launcher.Focus` on it and
+  exits via `AppExit` before opening a window, while the running launcher
+  rescans projects and focuses its window when a route asks.
 
 ## Layout
 

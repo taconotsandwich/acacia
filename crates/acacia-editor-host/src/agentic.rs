@@ -13,8 +13,6 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
-#[cfg(feature = "acacia-agent")]
-mod agent;
 mod board;
 mod events;
 pub(crate) mod jobs;
@@ -63,7 +61,7 @@ pub(crate) fn answer_off_thread(
             let read_only = args.read_only;
             let call = args.args.unwrap_or(Value::Null);
             match operation {
-                Some(name @ routes::api::EDITOR_SESSION_JOBS_CANCEL) if read_only => Err(jobs::read_only_refusal(name)),
+                Some(name @ routes::api::EDITOR_SESSION_JOBS_CANCEL) if read_only => Err(read_only_refusal(name)),
                 Some(routes::api::EDITOR_SESSION_JOBS_CANCEL) => jobs::cancel_call(board, call, project.as_deref()),
                 Some(name @ routes::api::EDITOR_SESSION_STATUS) => Ok(already_over(name, board.status(snapshot))),
                 _ => {
@@ -183,17 +181,6 @@ struct Tool {
     provider: Option<ExtensionProvider>,
 }
 
-impl Tool {
-    fn listed(&self, schema: bool) -> Value {
-        let tool = &self.descriptor;
-        if schema {
-            json!(tool)
-        } else {
-            json!({"name":tool.name,"description":tool.description,"scope":tool.scope,"kind":tool.kind})
-        }
-    }
-}
-
 fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
     let builtin = |descriptor| Tool {
         descriptor,
@@ -240,48 +227,13 @@ fn missing_tool(services: &EditorServices, operation: &str, message: String) -> 
 }
 
 fn list(services: &EditorServices, args: ListArguments) -> Result<Value, AgenticError> {
-    let limit = args.limit.unwrap_or(DEFAULT_LIST_LIMIT);
-    if !(1..=MAX_LIST_LIMIT).contains(&limit) {
-        return Err(AgenticError::new(
-            "invalid_arguments",
-            format!("limit must be 1–{MAX_LIST_LIMIT}"),
-        ));
-    }
-    let tools = tools(services)?;
-    #[cfg(feature = "acacia-agent")]
-    let tools = tools
-        .into_iter()
-        .filter(|tool| agent::reaches(args.caller, &tool.descriptor));
-    let tools: Vec<_> = tools
-        .into_iter()
-        .filter(|tool| {
-            let tool = &tool.descriptor;
-            args.operation.as_ref().is_none_or(|name| name == &tool.name)
-                && args.query.as_ref().is_none_or(|query| {
-                    let query = query.to_lowercase();
-                    tool.name.to_lowercase().contains(&query) || tool.description.to_lowercase().contains(&query)
-                })
-        })
-        .map(|tool| tool.listed(args.schema))
-        .collect();
-    if let Some(operation) = &args.operation
-        && tools.is_empty()
-    {
-        return Err(missing_tool(
-            services,
-            operation,
-            "No matching operation is loaded".into(),
-        ));
-    }
-    let total = tools.len();
-    let page: Vec<_> = tools.into_iter().skip(args.offset).take(limit).collect();
-    let next = args.offset.saturating_add(page.len());
-    Ok(json!({
-        "tools": page,
-        "total": total,
-        "nextOffset": (next < total).then_some(next),
-        "registryFingerprint": routes::registry_fingerprint(),
-    }))
+    let tools = list_tools(
+        &args,
+        || tools(services),
+        |tool| &tool.descriptor,
+        |operation| missing_tool(services, operation, "No matching operation is loaded".into()),
+    )?;
+    Ok(tools)
 }
 
 #[cfg(test)]

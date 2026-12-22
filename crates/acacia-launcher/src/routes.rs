@@ -35,6 +35,10 @@ pub fn dispatch(store: &LauncherStore, route: LauncherRoute, request: &EditorHos
         LauncherRoute::LauncherLauncherValidateProjectPath => check(store, fields),
         LauncherRoute::LauncherLauncherSettings => settings(store),
         LauncherRoute::LauncherLauncherSetSettings => set_settings(store, fields),
+        LauncherRoute::LauncherFocus => Err(EditorHostError {
+            kind: EditorHostErrorKind::HostFailure,
+            message: format!("'{}' is answered by the open launcher app.", request.api),
+        }),
         LauncherRoute::LauncherLauncherOpenProject => Err(EditorHostError {
             kind: EditorHostErrorKind::HostFailure,
             message: format!("'{}' is answered by the editor it opens the project in.", request.api),

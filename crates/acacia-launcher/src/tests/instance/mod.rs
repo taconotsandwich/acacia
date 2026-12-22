@@ -22,33 +22,40 @@ fn a_second_launcher_start_focuses_the_first() {
     let temp = tempfile::tempdir().unwrap();
     let acacia_paths = AcaciaPaths::from_root(temp.path().join("home"));
     let paths = LauncherInstancePaths::in_dirs(&acacia_paths, &temp.path().join("runtime"));
+    let store = LauncherStore::new(acacia_paths);
 
     let woken = Arc::new(FlagWake(AtomicBool::new(false)));
     let waker = Waker::from(Arc::clone(&woken));
 
-    let primary = match LauncherInstance::start(&paths, Some(waker)).unwrap() {
+    let primary = match LauncherInstance::start(&paths, &store, Some(waker)).unwrap() {
         StartLauncherOutcome::Primary(instance) => instance,
         StartLauncherOutcome::FocusedExisting => panic!("first launcher start must own the lock"),
     };
-    assert!(!primary.take_focus_requested());
+    assert_eq!(primary.take_requests(), LauncherRequests::default());
     assert!(!woken.0.load(Ordering::Acquire));
 
     assert!(matches!(
-        LauncherInstance::start(&paths, None).unwrap(),
+        LauncherInstance::start(&paths, &store, None).unwrap(),
         StartLauncherOutcome::FocusedExisting
     ));
-    assert!(primary.take_focus_requested());
+    assert_eq!(
+        primary.take_requests(),
+        LauncherRequests {
+            focus: true,
+            rescan: true
+        }
+    );
     assert!(woken.0.load(Ordering::Acquire));
-    assert!(!primary.take_focus_requested());
+    assert_eq!(primary.take_requests(), LauncherRequests::default());
 
-    assert!(focus_running(&paths.socket).unwrap());
-    assert!(primary.take_focus_requested());
+    assert!(focus(&paths.socket).unwrap());
+    assert!(primary.take_requests().focus);
 
     drop(primary);
-    assert!(!focus_running(&paths.socket).unwrap());
+    assert!(!focus(&paths.socket).unwrap());
 
     assert!(matches!(
-        LauncherInstance::start(&paths, None).unwrap(),
+        LauncherInstance::start(&paths, &store, None).unwrap(),
         StartLauncherOutcome::Primary(_)
     ));
 }

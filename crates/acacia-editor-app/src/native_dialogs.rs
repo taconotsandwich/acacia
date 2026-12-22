@@ -311,7 +311,7 @@ fn spawn_launcher() {
 }
 
 fn try_spawn_or_focus_launcher(socket: &std::path::Path, spawn: impl FnOnce()) -> bool {
-    match acacia_editor_protocol::launcher::send_focus(socket) {
+    match acacia_editor_protocol::launcher::focus(socket) {
         Ok(true) => return false,
         Ok(false) => {}
         Err(error) => {
