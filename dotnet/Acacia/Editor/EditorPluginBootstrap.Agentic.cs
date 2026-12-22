@@ -31,12 +31,12 @@ internal static partial class EditorPluginBootstrap
                 var root = document.RootElement;
                 var operation = root.GetProperty("operation").GetString()
                     ?? throw new JsonException("Missing operation");
-                if (operation == "agenticList")
+                if (operation == "routeList")
                 {
                     result = Agentic.List();
                     return;
                 }
-                if (operation is not ("agenticStart" or "agenticPoll" or "agenticCancel" or "agenticAbandon"))
+                if (operation is not ("routeStart" or "routePoll" or "routeCancel" or "routeAbandon"))
                     throw new JsonException("Unknown agentic provider operation");
                 result = Agentic.Call(operation, root.GetProperty("arguments"));
             });

@@ -1,18 +1,18 @@
 # acacia-scripting-tools
 
 The language-neutral contract through which a host lists and runs the
-agent tools a script language exposes: serde request, answer and
-descriptor shapes, tool-name validation and the `AgenticProvider` trait.
+routes a script language serves: serde request, answer and descriptor
+shapes, route-name validation and the `AgenticProvider` trait.
 
 Package: none. Zone: runtime.
 
 ## Responsibilities
 
 - Owns the messages that cross between a host and a script language for
-  agent tools. Only these serialized values cross: a language keeps its
+  routes. Only these serialized values cross: a language keeps its
   own tasks or futures, and nothing specific to one language, Rust
   included, is part of the contract.
-- Owns the tool-name rule (`is_valid_name`, `validate_name`): 1 to 160
+- Owns the route-name rule (`is_valid_name`, `validate_name`): 1 to 160
   ASCII letters, digits, dots, underscores or hyphens.
 - Holds no transport, no job store and no `unsafe` code
   (`#![forbid(unsafe_code)]`).
@@ -25,15 +25,18 @@ Package: none. Zone: runtime.
 
 ## Key types
 
-- `AgenticRequest`: what a host asks, tagged by `operation`:
-  `agenticList`, `agenticStart`, `agenticPoll`, `agenticCancel`,
-  `agenticAbandon`. `from_parts`, `operation` and `arguments` serve a
+- `RouteRequest`: what a host asks, tagged by `operation`:
+  `routeList`, `routeStart`, `routePoll`, `routeCancel`,
+  `routeAbandon`. `from_parts`, `operation` and `arguments` serve a
   transport that carries the operation and its arguments apart.
 - `AgenticInvocation`: a language's answer to start, poll or cancel,
   `Pending` or `Complete` with an `AgenticOutcome` (a value or an
   `AgenticError` with a code and message).
-- `AgenticToolDescriptor`: a tool's name, description, `AgenticToolKind`
-  (`Query` or `Mutation`) and input and output JSON schemas.
+- `RouteDescriptor`: a route's name, description, `RouteScope`
+  (`Launcher`, `Project`, `Session` or `Window`), `RouteKind` (`Query` or
+  `Mutation`), the `agent` mark (whether agents may call it) and input and
+  output JSON schemas. Scope, kind and agent have no default: a descriptor
+  that omits one fails to decode.
 - `AgenticProvider`: one language as a host sees it. Implementors write
   `call`; `list` and `invoke` decode its JSON answer.
 
@@ -55,7 +58,7 @@ Package: none. Zone: runtime.
 - External only: `serde`, `serde_json`.
 - Dependents: `acacia-editor-host` (`ManagedTools` and `RustTools`
   providers, jobs), `acacia-editor-protocol`, `acacia-editor-rs`,
-  `acacia-script-manifest` and `acacia-script-rs-derive` (tool-name
+  `acacia-script-manifest` and `acacia-script-rs-derive` (route-name
   checks).
 
 ## Testing

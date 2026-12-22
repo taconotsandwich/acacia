@@ -102,7 +102,7 @@ fn atomic_step(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &R
         // Other work could run while this waited, and nothing it did later could
         // be taken back.
         Ok(AgenticInvocation::Pending) => {
-            let _ = provider(services, owner).invoke(&AgenticRequest::Abandon { id: run.id.clone() });
+            let _ = provider(services, owner).invoke(&RouteRequest::Abandon { id: run.id.clone() });
             AgenticOutcome::Failure {
                 error: AgenticError::new("not_atomic", "The tool awaited, and an atomic batch runs in one tick"),
             }

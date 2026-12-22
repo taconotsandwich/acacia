@@ -31,7 +31,7 @@ public sealed class AgenticToolTests
         Assert.False(descriptor.InputSchema["additionalProperties"]!.GetValue<bool>());
         Assert.Equal("string", descriptor.OutputSchema["type"]!.GetValue<string>());
         JsonElement Run(string name, string args) =>
-            Call(session, "agenticStart", "test", name, args).GetProperty("outcome");
+            Call(session, "routeStart", "test", name, args).GetProperty("outcome");
         Assert.Equal("hello", Run("tests.echo", "{\"value\":\"hello\"}").GetProperty("value").GetString());
         Assert.Equal("invalid_arguments", Run("tests.echo", "{}").GetProperty("error").GetProperty("code").GetString());
         Assert.Equal(
@@ -121,7 +121,7 @@ public sealed class AgenticToolTests
         while (result.GetProperty("status").GetString() == "pending" && DateTime.UtcNow < deadline)
         {
             Thread.Sleep(1);
-            result = Call(session, "agenticPoll", id);
+            result = Call(session, "routePoll", id);
         }
         Assert.Equal("complete", result.GetProperty("status").GetString());
         return result.GetProperty("outcome");
@@ -141,7 +141,7 @@ public sealed class AgenticToolTests
         AppDomain.CurrentDomain.SetData(key, gate.Task);
         try
         {
-            var gated = Call(session, "agenticStart", "gated", "tests.external", JsonSerializer.Serialize(new { key }));
+            var gated = Call(session, "routeStart", "gated", "tests.external", JsonSerializer.Serialize(new { key }));
             Assert.Equal("pending", gated.GetProperty("status").GetString());
             gate.SetResult();
             Wait(session, "gated", gated);
@@ -151,15 +151,15 @@ public sealed class AgenticToolTests
             gate.TrySetResult();
             AppDomain.CurrentDomain.SetData(key, null);
         }
-        var result = Call(session, "agenticStart", "async", "tests.async", "{\"value\":42}");
+        var result = Call(session, "routeStart", "async", "tests.async", "{\"value\":42}");
         Assert.Equal(42, Wait(session, "async", result).GetProperty("value").GetInt32());
-        result = Call(session, "agenticStart", "value", "tests.valueTask", "{\"value\":\"kept\"}");
+        result = Call(session, "routeStart", "value", "tests.valueTask", "{\"value\":\"kept\"}");
         Assert.Equal("kept", Wait(session, "value", result).GetProperty("value").GetString());
-        result = Call(session, "agenticStart", "cancel", "tests.cancel");
+        result = Call(session, "routeStart", "cancel", "tests.cancel");
         Assert.Equal("pending", result.GetProperty("status").GetString());
-        result = Call(session, "agenticCancel", "cancel");
+        result = Call(session, "routeCancel", "cancel");
         Assert.Equal("cancelled", Wait(session, "cancel", result).GetProperty("error").GetProperty("code").GetString());
-        result = Call(session, "agenticStart", "offThread", "tests.offThread");
+        result = Call(session, "routeStart", "offThread", "tests.offThread");
         Assert.Contains(
             "owning thread",
             Wait(session, "offThread", result).GetProperty("error").GetProperty("message").GetString()
@@ -179,7 +179,7 @@ public sealed class AgenticToolTests
         {
             var result = Call(
                 session,
-                "agenticStart",
+                "routeStart",
                 "external",
                 "tests.external",
                 JsonSerializer.Serialize(new { key })
@@ -213,20 +213,20 @@ public sealed class AgenticToolTests
             var args = JsonSerializer.Serialize(new { key });
             Assert.Equal(
                 "pending",
-                Call(session, "agenticStart", "job", "tests.stubborn", args).GetProperty("status").GetString()
+                Call(session, "routeStart", "job", "tests.stubborn", args).GetProperty("status").GetString()
             );
-            Assert.Equal("pending", Call(session, "agenticCancel", "job").GetProperty("status").GetString());
-            var abandoned = Call(session, "agenticAbandon", "job");
+            Assert.Equal("pending", Call(session, "routeCancel", "job").GetProperty("status").GetString());
+            var abandoned = Call(session, "routeAbandon", "job");
             Assert.Equal("complete", abandoned.GetProperty("status").GetString());
             Assert.Equal(
                 "abandoned",
                 abandoned.GetProperty("outcome").GetProperty("error").GetProperty("code").GetString()
             );
-            Assert.Throws<InvalidOperationException>(() => Call(session, "agenticPoll", "job"));
+            Assert.Throws<InvalidOperationException>(() => Call(session, "routePoll", "job"));
 
             gate.SetResult();
             // Another invocation pumping its own work runs nothing of the abandoned one.
-            Wait(session, "other", Call(session, "agenticStart", "other", "tests.async", "{\"value\":1}"));
+            Wait(session, "other", Call(session, "routeStart", "other", "tests.async", "{\"value\":1}"));
             Assert.Same(gate.Task, AppDomain.CurrentDomain.GetData(key));
 
             session.Dispose();
@@ -277,7 +277,9 @@ public sealed class AgenticToolTests
         var listed = (AgenticDescriptor[])session.InvokeAgentic(requests[0].GetRawText());
         var descriptor = Assert.Single(listed, entry => entry.Name == expected.GetProperty("name").GetString());
         Assert.Equal(expected.GetProperty("description").GetString(), descriptor.Description);
+        Assert.Equal(expected.GetProperty("scope").GetString(), descriptor.Scope);
         Assert.Equal(expected.GetProperty("kind").GetString(), descriptor.Kind);
+        Assert.Equal(expected.GetProperty("agent").GetBoolean(), descriptor.Agent);
         Assert.Equal(
             expected.GetProperty("inputSchema").GetProperty("type").GetString(),
             descriptor.InputSchema["type"]!.GetValue<string>()
@@ -289,7 +291,7 @@ public sealed class AgenticToolTests
 
         Assert.True(JsonElement.DeepEquals(invocations[1], Send(requests[1])));
 
-        Assert.Equal("pending", Call(session, "agenticStart", "job", "tests.cancel").GetProperty("status").GetString());
+        Assert.Equal("pending", Call(session, "routeStart", "job", "tests.cancel").GetProperty("status").GetString());
         Assert.True(JsonElement.DeepEquals(invocations[0], Send(requests[2])));
         var cancelled = Send(requests[3]);
         var deadline = DateTime.UtcNow.AddSeconds(5);
@@ -300,7 +302,7 @@ public sealed class AgenticToolTests
         }
         Assert.True(JsonElement.DeepEquals(invocations[2], cancelled));
 
-        Assert.Equal("pending", Call(session, "agenticStart", "job", "tests.cancel").GetProperty("status").GetString());
+        Assert.Equal("pending", Call(session, "routeStart", "job", "tests.cancel").GetProperty("status").GetString());
         Assert.True(JsonElement.DeepEquals(invocations[3], Send(requests[4])));
     }
 
@@ -310,7 +312,7 @@ public sealed class AgenticToolTests
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
             typeof(AgenticToolTests).Assembly.Location,
         ]);
-        var result = Wait(session, "dto", Call(session, "agenticStart", "dto", "tests.asyncDto"));
+        var result = Wait(session, "dto", Call(session, "routeStart", "dto", "tests.asyncDto"));
         Assert.Equal("unloaded", result.GetProperty("value").GetProperty("name").GetString());
         session.Dispose();
         return session.UnloadedContext!;

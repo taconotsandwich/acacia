@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor::session::{EditorJobId, EditorJobSnapshot, EditorJobStatus, RunJobSnapshot};
 use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore, duration_ms, output};
-use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, AgenticToolKind};
+use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, RouteKind};
 use std::{
     collections::{BTreeMap, VecDeque},
     path::PathBuf,
@@ -304,7 +304,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
                     let message = format!("No operation '{}' is loaded", call.operation);
                     missing_tool(services, &call.operation, message)
                 })?;
-            if read_only && tool.descriptor.kind != AgenticToolKind::Query {
+            if read_only && tool.descriptor.kind != RouteKind::Query {
                 return Err(read_only_refusal(&call.operation));
             }
             Ok(Call {
@@ -673,16 +673,16 @@ fn poll_provider(
         .ok_or_else(|| AgenticError::new("invalid_provider", "Invocation provider is missing"))?;
     let id = run.id.clone();
     let request = if start {
-        AgenticRequest::Start {
+        RouteRequest::Start {
             id,
             call: call.call.clone(),
         }
     } else if run.abandon_due() {
-        AgenticRequest::Abandon { id }
+        RouteRequest::Abandon { id }
     } else if run.cancel {
-        AgenticRequest::Cancel { id }
+        RouteRequest::Cancel { id }
     } else {
-        AgenticRequest::Poll { id }
+        RouteRequest::Poll { id }
     };
     services.agentic_board.timed(Some(&run.id), &call.call.operation, || {
         provider(services, owner).invoke(&request)

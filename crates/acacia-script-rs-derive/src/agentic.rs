@@ -110,8 +110,9 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
             #[linkme(crate = #SCRIPT_API::linkme)]
             static TOOL: __agentic::Registration = __agentic::Registration {
                 plugin: env!("CARGO_CRATE_NAME"), name: #name,
-                describe: || __agentic::AgenticToolDescriptor {
-                    name: #name.into(), description: #description.into(), kind: __agentic::AgenticToolKind::#kind,
+                describe: || __agentic::RouteDescriptor {
+                    name: #name.into(), description: #description.into(), scope: __agentic::RouteScope::Session,
+                    kind: __agentic::RouteKind::#kind, agent: true,
                     input_schema: __agentic::schemars::schema_for!(Arguments).to_value(),
                     output_schema: __agentic::schemars::schema_for!(#output).to_value(),
                 },

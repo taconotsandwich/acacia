@@ -2,7 +2,7 @@
 //! agents.
 //!
 //! Only these serialized values cross between them, so a language joins by
-//! decoding [`AgenticRequest`] and answering in these shapes. A language keeps
+//! decoding [`RouteRequest`] and answering in these shapes. A language keeps
 //! its own tasks or futures on its side: nothing specific to one language, Rust
 //! included, crosses the contract.
 
@@ -13,18 +13,44 @@ use serde_json::{json, Value};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum AgenticToolKind {
+pub enum RouteKind {
     Query,
     #[default]
     Mutation,
 }
 
+/// What a route acts on: the launcher, a project folder, one open project's
+/// session, or the windows of a headed editor.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RouteScope {
+    Launcher,
+    Project,
+    Session,
+    Window,
+}
+
+impl RouteScope {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Launcher => "launcher",
+            Self::Project => "project",
+            Self::Session => "session",
+            Self::Window => "window",
+        }
+    }
+}
+
+/// A route a language serves: its name, what it acts on, whether it reads or
+/// changes state, whether agents may call it, and its argument and result schemas.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AgenticToolDescriptor {
+pub struct RouteDescriptor {
     pub name: String,
     pub description: String,
-    pub kind: AgenticToolKind,
+    pub scope: RouteScope,
+    pub kind: RouteKind,
+    pub agent: bool,
     pub input_schema: Value,
     pub output_schema: Value,
 }
@@ -81,7 +107,7 @@ pub fn empty_arguments() -> Value {
     json!({})
 }
 
-/// Whether `name` contains 1–160 ASCII letters, digits, dots, underscores or hyphens.
+/// Whether a route `name` contains 1–160 ASCII letters, digits, dots, underscores or hyphens.
 pub fn is_valid_name(name: &str) -> bool {
     !name.is_empty() && name.len() <= 160 && name.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
 }
@@ -90,7 +116,7 @@ pub fn validate_name(name: &str) -> Result<(), AgenticError> {
     if !is_valid_name(name) {
         return Err(AgenticError::new(
             "invalid_name",
-            "Tool names must contain 1–160 ASCII letters, digits, dots, underscores or hyphens",
+            "Route names must contain 1–160 ASCII letters, digits, dots, underscores or hyphens",
         ));
     }
     Ok(())
@@ -100,22 +126,22 @@ pub fn validate_name(name: &str) -> Result<(), AgenticError> {
 /// until it answers with a terminal [`AgenticInvocation`].
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "operation", content = "arguments")]
-pub enum AgenticRequest {
-    #[serde(rename = "agenticList")]
+pub enum RouteRequest {
+    #[serde(rename = "routeList")]
     List,
-    #[serde(rename = "agenticStart")]
+    #[serde(rename = "routeStart")]
     Start { id: String, call: AgenticCall },
-    #[serde(rename = "agenticPoll")]
+    #[serde(rename = "routePoll")]
     Poll { id: String },
-    #[serde(rename = "agenticCancel")]
+    #[serde(rename = "routeCancel")]
     Cancel { id: String },
     /// Stop waiting for an invocation that ignored [`Self::Cancel`]. The language
     /// forgets it, answers `abandoned`, and runs none of its code again.
-    #[serde(rename = "agenticAbandon")]
+    #[serde(rename = "routeAbandon")]
     Abandon { id: String },
 }
 
-impl AgenticRequest {
+impl RouteRequest {
     /// The request an `operation` and its `arguments` spell, for a transport
     /// that carries them apart.
     pub fn from_parts(operation: &str, arguments: &Value) -> Result<Self, AgenticError> {
@@ -128,11 +154,11 @@ impl AgenticRequest {
 
     pub fn operation(&self) -> &'static str {
         match self {
-            Self::List => "agenticList",
-            Self::Start { .. } => "agenticStart",
-            Self::Poll { .. } => "agenticPoll",
-            Self::Cancel { .. } => "agenticCancel",
-            Self::Abandon { .. } => "agenticAbandon",
+            Self::List => "routeList",
+            Self::Start { .. } => "routeStart",
+            Self::Poll { .. } => "routePoll",
+            Self::Cancel { .. } => "routeCancel",
+            Self::Abandon { .. } => "routeAbandon",
         }
     }
 
@@ -155,14 +181,14 @@ pub enum AgenticInvocation {
 
 /// One language as a host sees it.
 pub trait AgenticProvider {
-    fn call(&self, request: &AgenticRequest) -> Result<Value, AgenticError>;
+    fn call(&self, request: &RouteRequest) -> Result<Value, AgenticError>;
 
-    fn list(&self) -> Result<Vec<AgenticToolDescriptor>, AgenticError> {
-        serde_json::from_value(self.call(&AgenticRequest::List)?)
+    fn list(&self) -> Result<Vec<RouteDescriptor>, AgenticError> {
+        serde_json::from_value(self.call(&RouteRequest::List)?)
             .map_err(|error| AgenticError::new("invalid_descriptor", error.to_string()))
     }
 
-    fn invoke(&self, request: &AgenticRequest) -> Result<AgenticInvocation, AgenticError> {
+    fn invoke(&self, request: &RouteRequest) -> Result<AgenticInvocation, AgenticError> {
         serde_json::from_value(self.call(request)?)
             .map_err(|error| AgenticError::new("invalid_result", error.to_string()))
     }

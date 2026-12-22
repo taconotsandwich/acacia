@@ -34,7 +34,9 @@ internal sealed record AgenticToolEntry(
         var descriptor = new AgenticDescriptor(
             name,
             description,
+            "session",
             kind == AgenticToolKind.Query ? "query" : "mutation",
+            true,
             options.GetJsonSchemaAsNode(typeof(TArguments), schemaOptions),
             returnsVoid
                 ? new JsonObject { ["type"] = "null" }

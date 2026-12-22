@@ -30,14 +30,14 @@ async fn pending() {
         .unwrap();
     let result = image
         .call(
-            "agenticStart",
+            "routeStart",
             serde_json::json!({"id":"pending", "call":{"operation":"fixture.pending"}}),
             None,
         )
         .unwrap();
     assert_eq!(result["status"], "pending");
     let cancelled = image
-        .call("agenticCancel", serde_json::json!({"id":"pending"}), None)
+        .call("routeCancel", serde_json::json!({"id":"pending"}), None)
         .unwrap();
     assert_eq!(cancelled["outcome"]["error"]["code"], "cancelled");
     drop(image);

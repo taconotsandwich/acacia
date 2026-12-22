@@ -47,5 +47,7 @@ fn explicit_mutation_kind_expands_with_is_query_false() {
     .expect("explicit mutation kind")
     .to_string();
     assert!(tokens.contains("query : false"), "{tokens}");
-    assert!(tokens.contains("AgenticToolKind :: Mutation"), "{tokens}");
+    assert!(tokens.contains("RouteKind :: Mutation"), "{tokens}");
+    assert!(tokens.contains("RouteScope :: Session"), "{tokens}");
+    assert!(tokens.contains("agent : true"), "{tokens}");
 }
