@@ -1,4 +1,7 @@
-use glam::Vec4;
+use alloc::format;
+use alloc::string::String;
+
+use glam::{Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
 /// An authored RGBA color with sRGB-encoded floating-point channels in `0..=1`.
@@ -55,6 +58,65 @@ impl Color {
             a: linear.w.clamp(0.0, 1.0),
         }
     }
+
+    /// Interpolates each channel from `a` to `b` by `t` clamped to `0..=1`.
+    pub fn lerp(a: Color, b: Color, t: f32) -> Color {
+        let t = t.clamp(0.0, 1.0);
+        let channel = |from: f32, to: f32| (from + (to - from) * t).clamp(0.0, 1.0);
+        Color::new(
+            channel(a.r, b.r),
+            channel(a.g, b.g),
+            channel(a.b, b.b),
+            channel(a.a, b.a),
+        )
+    }
+
+    /// The opaque color of `hue`, `saturation` and `value`, each in `0..=1`
+    /// over the sRGB channels; the hue wraps, so `1.0` is red again.
+    pub fn from_hsv(hue: f32, saturation: f32, value: f32) -> Color {
+        let saturation = saturation.clamp(0.0, 1.0);
+        let value = value.clamp(0.0, 1.0);
+        let sector = (hue - libm::floorf(hue)) * 6.0;
+        let chroma = value * saturation;
+        let rising = chroma * (1.0 - ((sector - 2.0 * libm::floorf(sector * 0.5)) - 1.0).abs());
+        let (r, g, b) = match sector as u32 {
+            0 => (chroma, rising, 0.0),
+            1 => (rising, chroma, 0.0),
+            2 => (0.0, chroma, rising),
+            3 => (0.0, rising, chroma),
+            4 => (rising, 0.0, chroma),
+            _ => (chroma, 0.0, rising),
+        };
+        let floor = value - chroma;
+        Color::new(r + floor, g + floor, b + floor, 1.0)
+    }
+
+    /// Hue, saturation and value of the sRGB channels in `x`, `y` and `z`,
+    /// each in `0..=1`; a gray has hue and saturation 0.
+    pub fn to_hsv(self) -> Vec3 {
+        let max = self.r.max(self.g).max(self.b);
+        let min = self.r.min(self.g).min(self.b);
+        let delta = max - min;
+        let sector = if delta <= 0.0 {
+            0.0
+        } else if max == self.r {
+            let sector = (self.g - self.b) / delta;
+            if sector < 0.0 { sector + 6.0 } else { sector }
+        } else if max == self.g {
+            (self.b - self.r) / delta + 2.0
+        } else {
+            (self.r - self.g) / delta + 4.0
+        };
+        let saturation = if max <= 0.0 { 0.0 } else { delta / max };
+        Vec3::new(sector / 6.0, saturation, max)
+    }
+
+    /// The byte color: each channel clamped to `0..=1`, scaled to `0..=255` and
+    /// rounded half away from zero.
+    pub fn to_color32(self) -> Color32 {
+        let byte = |channel: f32| libm::roundf(channel.clamp(0.0, 1.0) * 255.0) as u8;
+        Color32::new(byte(self.r), byte(self.g), byte(self.b), byte(self.a))
+    }
 }
 
 /// An RGBA color with byte channels in `0..=255`.
@@ -70,6 +132,35 @@ impl Color32 {
     /// Creates a color from RGBA byte channels.
     pub const fn new(r: u8, g: u8, b: u8, a: u8) -> Self {
         Self { r, g, b, a }
+    }
+
+    /// The float color: each channel divided by 255.
+    pub fn to_color(self) -> Color {
+        let channel = |byte: u8| f32::from(byte) / 255.0;
+        Color::new(channel(self.r), channel(self.g), channel(self.b), channel(self.a))
+    }
+
+    /// Parses `RGB`, `RGBA`, `RRGGBB` or `RRGGBBAA` hex digits, with or without
+    /// a leading `#`, in either case; alpha is 255 when left out. `None` for
+    /// any other text.
+    pub fn from_hex(hex: &str) -> Option<Color32> {
+        let digits = hex.strip_prefix('#').unwrap_or(hex).as_bytes();
+        let nibble = |index: usize| char::from(digits[index]).to_digit(16).map(|value| value as u8);
+        let short = |index: usize| nibble(index).map(|value| value * 17);
+        let long = |index: usize| Some(nibble(index)? * 16 + nibble(index + 1)?);
+        let [r, g, b, a] = match digits.len() {
+            3 => [short(0)?, short(1)?, short(2)?, 255],
+            4 => [short(0)?, short(1)?, short(2)?, short(3)?],
+            6 => [long(0)?, long(2)?, long(4)?, 255],
+            8 => [long(0)?, long(2)?, long(4)?, long(6)?],
+            _ => return None,
+        };
+        Some(Color32::new(r, g, b, a))
+    }
+
+    /// `#RRGGBBAA` in upper-case hex digits.
+    pub fn to_hex(self) -> String {
+        format!("#{:02X}{:02X}{:02X}{:02X}", self.r, self.g, self.b, self.a)
     }
 }
 

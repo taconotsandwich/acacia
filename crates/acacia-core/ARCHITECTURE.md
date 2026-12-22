@@ -10,13 +10,14 @@ Package: `acacia-core`. Zone: runtime.
 
 - Owns value types that cross crate boundaries: identities (`AssetId`, `AssetRef`, `Entity`, `EntityId`,
   `ClockId`), bounds and poses (`Rect`, `Aabb3D`, `RectInt`, `BoundsInt`, `Frustum`, `NodePose2D`,
-  `NodePose3D`), `Color` and `Color32`, and the enums several domains share, so they agree on one
-  definition: `BodyType` serves the physics crates, `acacia-navigation2d` and `acacia-bindgen`;
-  `ShaderBackend` serves `acacia-build`, `acacia-shader-aot` and `acacia-editor-shaders`.
+  `NodePose3D`), solid shapes (`Sphere`, `Capsule`, `OrientedBox`, `Triangle`, `Circle`), `Color` and
+  `Color32`, and the enums several domains share, so they agree on one definition: `BodyType` serves the
+  physics crates, `acacia-navigation2d` and `acacia-bindgen`; `ShaderBackend` serves `acacia-build`,
+  `acacia-shader-aot` and `acacia-editor-shaders`.
 - Owns the scalar helpers games call (`acacia_math`), the twin of C# `AcaciaMath`.
 - Owns deterministic primitives whose output is stored or compared across
-  machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`), the
-  `AssetId` derivations, `DependencyGraph` ordering and `SlotTable` generations.
+  machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`), the seeded `Random` stream and value
+  `Noise`, the `AssetId` derivations, `DependencyGraph` ordering and `SlotTable` generations.
 - Owns the playback contract every animator shares (`playback`).
 - Owns `RingBuffer`, a bounded first-in, first-out buffer, and `OverflowPolicy`.
 - Re-exports the component registry types of `acacia-reflect` (`ComponentRegistry`, `ComponentTypeId`, `ComponentInfo`, ...).
@@ -32,15 +33,19 @@ Package: `acacia-core`. Zone: runtime.
 | `asset_resolution` | `resolve_asset_reference`: the assigned asset if available, else the project default, else built-in |
 | `asset_state` | `AssetState`, a runtime handle's residency and loading state |
 | `acacia_math` | Scalar helpers, in radians: clamped `lerp`, `inverse_lerp` and `remap`, `smooth_step`, `smooth_damp`, the angle helpers, `ping_pong`, `approximately`. What `glam::FloatExt` or `f32` already does has no copy |
-| `rect`, `aabb3d`, `rect_int`, `bounds_int`, `frustum`, `ray` | Float and integer bounds; `Frustum`, `Plane` and `Ray`. `Rect` is the one 2D float bound: origin and size, empty when a side is negative. `Plane` holds `normal.dot(p) + d = 0`, the convention of its C# twin `System.Numerics.Plane` |
+| `rect`, `aabb3d`, `rect_int`, `bounds_int`, `frustum`, `ray`, `ray2d` | Float and integer bounds; `Frustum`, `Plane`, `Ray` and `Ray2D`. `Ray` intersects boxes, oriented boxes, planes, spheres and triangles, `Ray2D` rects, circles and segments; `acacia-collections` and editor picking use `Ray::intersect_aabb`. `Rect` is the one 2D float bound: origin and size, empty when a side is negative. `Plane` holds `normal.dot(p) + d = 0`, the convention of its C# twin `System.Numerics.Plane` |
+| `sphere`, `capsule`, `oriented_box`, `triangle`, `circle` | Solid shapes with containment and closest points; `Triangle` also has its normal and area, `OrientedBox` its corners |
+| `geometry` | `Geometry2D` (closest point on a segment, polygon signed area and winding, even-odd containment, convex hull) and `Geometry3D` (closest points on and between segments); `acacia-terrain` winds shape outlines with it |
 | `node_pose`, `skin` | `NodePose2D` and `NodePose3D`; `SkinInfluence` (four joints and weights) |
-| `color` | `Color` (sRGB floats with clamped linear conversion), `Color32` (bytes), signed `f32`/`f64` sRGB transfer functions and Oklab conversions (`libm`) |
+| `color` | `Color` (sRGB floats with clamped linear conversion, HSV, `lerp`), `Color32` (bytes, `#RRGGBBAA` hex), the conversions between them, signed `f32`/`f64` sRGB transfer functions and Oklab conversions (`libm`) |
 | `clock` | `ClockId`, a validated clock name of at most `MAX_CLOCK_NAME_LEN` bytes |
 | `entity` | `Entity`, `EntityId`, `ArchetypeId`, `EntityMeta` |
 | `slot_map` | `SlotTable<T>`, generational slot storage |
 | `ring_buffer` | `RingBuffer<T>`, a first-in, first-out buffer of at most a fixed number of values, and `OverflowPolicy` |
 | `dependency_graph` | `DependencyGraph` over dense indices, with a stable topological order |
 | `hash`, `random` | `const fn` FNV-1a (32 and 64 bit, streaming `Fnv1a64`) and SplitMix64 with 24-bit unit floats |
+| `noise` | `Noise`: seeded lattice value noise and fBm in 2D and 3D, in [-1, 1); C# `Acacia.Engine.Mathematics.Noise` gives the same bits. `acacia-vfx` curl noise and the terrain `NoiseTool` sample it |
+| `seeded_random` | `Random`: a seeded SplitMix64 stream of integers, unit floats, ranges, points in and on the unit circle and sphere, and rotations; C# `Acacia.Engine.Mathematics.Random` draws the same values |
 | `graphics`, `physics`, `graph`, `cursor`, `compression` | Shared enums: backend and device preferences, `ShaderBackend`, texture and gizmo modes; `BodyType`, `CombineMode`, `PhysicsEventPhase`; graph ports and `DiagnosticSeverity`; `CursorLockMode`; `PackCompression` |
 | `persistence` | `PersistenceError`, `SaveDocument`, `SavePayload`, `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig` and `RawAutoSaveConfig` with their start, completion and failure callbacks (`AutoSaveFailedCallback`), `SaveTask`, `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema`, `validate_slot_name` and `MAX_SLOT_NAME_LEN` |
 | `setting` | `SettingSchema`, `SettingField`, `SettingValueKind`, `SettingValue`, `SettingRange`, `SettingEnumValue`, `SettingBlend`, `SettingOverride<T>`, `SettingBlock`, `SettingError`, `SettingErrorCode`; a field's `former_names` resolve to it on lookup |
@@ -110,6 +115,16 @@ into `Started` and `Ended` events.
    run. `random` is shared by CPU simulation, `acacia-water` and `acacia-lightbake` so backends agree bit for bit.
 8. `acacia_math` and C# `AcaciaMath` give one answer: both test suites
    check every row of `testdata/mathematics/scalar_helpers.tsv`.
+9. `Random` and its C# twin draw the same bits for the same seed. They use only integer mixing, 24-bit unit
+   floats and correctly rounded float operations: sphere and circle points come from rejection sampling and
+   one square root, never trigonometry. `testdata/mathematics/random.tsv` pins the sequence for both
+   languages; changing a draw changes every seeded result built on it.
+10. `Noise` is a pure function of point and seed, built the same way: an integer lattice hash, the quintic
+    fade and plain lerps, with octaves clamped to `1..=8`. Seed 0 is the field `acacia-vfx` curl noise
+    always used. `testdata/mathematics/noise.tsv` pins samples for both languages.
+11. Ray intersections return the entry distance in multiples of `direction`, so a direction that is not
+    unit length scales them, and a ray that starts inside a solid shape hits it at 0. Planes and triangles
+    are hit from either side.
 
 ## Dependencies
 
@@ -120,8 +135,10 @@ into `Started` and `Ended` events.
 
 ## Testing
 
-- Unit tests in `src/tests/`, with `proptest` for `asset_id` and `entity`. `tests/integration/main.rs`
-  holds the fresh-id tests; the sequence and seed tests compile only without `std`.
+- Unit tests in `src/tests/`, with `proptest` for `asset_id` and `entity`. `src/tests/seeded_random.rs`
+  and `src/tests/noise.rs` replay `testdata/mathematics/random.tsv` and `noise.tsv`, which the C#
+  `RandomTests` and `NoiseTests` replay too.
+  `tests/integration/main.rs` holds the fresh-id tests; the sequence and seed tests compile only without `std`.
 - `breadth.acacia-core` runs the default build; `breadth.acacia-core.fresh-ids`
   runs the integration tests with `--no-default-features`.
 - Named steps run single `playback` tests by name: `animation.playback.retained-results.core`, `animation.identity.stale-completion.passed-over`, `animation.identity.invalidated-handle.foreign`, and `animation.inspection.{playback,history}.*`; renaming breaks them.
@@ -129,4 +146,4 @@ into `Started` and `Ended` events.
 ## Entry points
 
 - `set_fresh_id_seed`: bare-metal boot entropy (`Host::boot` in `acacia-boot`).
-- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), persistence (`SaveTask`, `PersistenceError`) and playback types. `hash` and `random` are engine-only: no script item names them.
+- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Random`, `Noise`, the solid shapes, `Ray2D`, and `Geometry2D` and `Geometry3D`. `hash` and `random` are engine-only: no script item names them.

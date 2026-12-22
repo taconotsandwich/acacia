@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::App;
+use acacia_core::Geometry2D;
 use acacia_physics2d::ColliderProps2D;
 
 use crate::terrain2d::{ShapePoint, TerrainPlugin2D};
@@ -45,7 +46,7 @@ fn closed_shape_fills_its_polygon_collider() {
         vertices,
         &[Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)]
     );
-    assert!(!outline::is_clockwise(vertices));
+    assert!(!Geometry2D::is_polygon_clockwise(vertices));
     assert_eq!(*app.world.get_component::<ColliderProps2D>(entity).unwrap(), props);
 }
 

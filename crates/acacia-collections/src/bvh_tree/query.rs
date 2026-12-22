@@ -130,7 +130,10 @@ pub(super) fn collect_raycast<'a, T: Clone>(
                 && let Some(slot) = tree.leaf_slot(leaf_idx)
             {
                 // Use the slot's own AABB to recompute the entry distance.
-                if let Some(d) = ray_aabb_entry(&slot.aabb, origin, direction, max) {
+                if let Some(d) = acacia_core::Ray::new(origin, direction)
+                    .intersect_aabb(&slot.aabb)
+                    .filter(|d| *d <= max)
+                {
                     hits.push((d, leaf_idx));
                 }
             }
@@ -147,46 +150,6 @@ pub(super) fn collect_raycast<'a, T: Clone>(
                 .map(|v| RayHit { value: v, distance: d })
         })
         .collect()
-}
-
-/// Slab-method ray/AABB entry distance.
-///
-/// Returns the smallest non-negative `t` with `origin + t*direction` on the
-/// AABB surface, provided `t <= max_distance` and the ray actually enters the
-/// box. Rays starting inside the box return `0.0`.
-fn ray_aabb_entry(aabb: &Aabb3D, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<f32> {
-    let mut t_min: f32 = 0.0;
-    let mut t_max: f32 = max_distance;
-    for axis in 0..3 {
-        let (o, d, mn, mx) = match axis {
-            0 => (origin.x, direction.x, aabb.min.x, aabb.max.x),
-            1 => (origin.y, direction.y, aabb.min.y, aabb.max.y),
-            _ => (origin.z, direction.z, aabb.min.z, aabb.max.z),
-        };
-        if d.abs() < f32::EPSILON {
-            // Parallel to this slab: no hit unless the origin lies between the planes.
-            if o < mn || o > mx {
-                return None;
-            }
-        } else {
-            let inv = 1.0 / d;
-            let mut t1 = (mn - o) * inv;
-            let mut t2 = (mx - o) * inv;
-            if t1 > t2 {
-                core::mem::swap(&mut t1, &mut t2);
-            }
-            if t1 > t_min {
-                t_min = t1;
-            }
-            if t2 < t_max {
-                t_max = t2;
-            }
-            if t_min > t_max {
-                return None;
-            }
-        }
-    }
-    Some(t_min)
 }
 
 #[cfg(test)]

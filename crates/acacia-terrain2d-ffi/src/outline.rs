@@ -1,3 +1,4 @@
+use acacia_core::Geometry2D;
 use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, required, slice};
 use acacia_scripting_core::{StatusCode, report};
 use acacia_terrain::terrain2d::outline;
@@ -209,6 +210,6 @@ pub unsafe extern "C" fn acacia_shape_outline_is_clockwise(xy: *const f32, count
             return 0;
         }
         let outline: Vec<_> = pairs.iter().copied().map(Vec2::from_array).collect();
-        u8::from(outline::is_clockwise(&outline))
+        u8::from(Geometry2D::is_polygon_clockwise(&outline))
     })
 }

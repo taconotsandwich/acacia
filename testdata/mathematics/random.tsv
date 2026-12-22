@@ -1,0 +1,47 @@
+# The first draws of the seeded Random, replayed by the Rust tests (acacia-core) and
+# the C# tests (Acacia.Engine.Tests RandomTests); both must produce every value.
+# A `seed` line (hex) starts a generator; each following line is one draw on it, in order:
+# draw, comma-separated arguments, expected result. Integers are hex except range_int
+# (decimal); floats are IEEE-754 single bit patterns in hex, comma-separated per component.
+seed	0
+next_u64		e220a8397b1dcdaf
+next_u64		6e789e6aa1b965f4
+next_u32		06c45d18
+value		3f788bb8
+range	-5,5	c07bf02a
+range_int	-3,7	0
+range_int	-1000000,1000000	-652265
+inside_unit_circle		3f0b0826,bf023510
+on_unit_circle		3f7989da,be649d6a
+inside_unit_sphere		3f05a64c,3d443400,3de1f750
+on_unit_sphere		3f7ea3c1,3db4d15b,bd58e7b4
+rotation		3e7e49a2,be924139,bf4f5af4,3ee55a8e
+state		ec48ca036b700e61
+seed	2a
+next_u64		bdd732262feb6e95
+next_u64		28efe333b266f103
+next_u32		47526757
+value		3eb039c2
+range	-5,5	c093d492
+range_int	-3,7	5
+range_int	-1000000,1000000	-563190
+inside_unit_circle		3f19ec6a,bea3e920
+on_unit_circle		3ebec436,bf6d9121
+inside_unit_sphere		bc65bb00,3cdb7b40,3d23f2e0
+on_unit_sphere		bc247d80,bf6824a8,3ed7c48d
+rotation		3ecd4fa0,3f44e9d5,3ebff5b4,bea77610
+state		3fcd1e15e679731e
+seed	123456789abcdef
+next_u64		157a3807a48faa9d
+next_u64		d573529b34a1d093
+next_u32		2f90b72e
+value		3f22d419
+range	-5,5	c09e6fa1
+range_int	-3,7	-3
+range_int	-1000000,1000000	445201
+inside_unit_circle		3d931540,3f7309b6
+on_unit_circle		bf41499b,3f27db5c
+inside_unit_sphere		be2c8d00,3deba850,3e3fb630
+on_unit_sphere		beb013f4,bd72175a,3f6fe8a3
+rotation		3f3d6b49,3dc63214,bb961244,bf2a6a3c
+state		9474b78feb2ea576

@@ -23,6 +23,7 @@ routes = []
 # Their handlers, for the editor host and the live editor.
 host = [
     "routes",
+    "dep:acacia-core",
     "dep:acacia-editor",
     "dep:acacia-terrain",
     "dep:glam",

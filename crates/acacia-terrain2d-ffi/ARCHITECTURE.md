@@ -10,7 +10,8 @@ Package: `acacia-terrain2d`. Zone: runtime.
 
 - Exports the control points, every `Terrain2D` property and the
   stateless `acacia_shape_outline_*` helpers. Holds no shape logic: points
-  and outlines are `acacia-terrain`'s `terrain2d` and `outline`.
+  and outlines are `acacia-terrain`'s `terrain2d` and `outline`, and the
+  winding test is `acacia-core`'s `Geometry2D`.
 
 ## Layout
 

@@ -1,7 +1,7 @@
 //! Ray picking against the bounds of the meshes the view draws, and the
 //! triangles of a mesh the selection outline draws.
 
-use acacia_core::Entity;
+use acacia_core::{Aabb3D, Entity, Ray};
 use acacia_ecs::{Active, World, WorldTransform3D};
 use acacia_render3d::components::MeshFilter;
 use glam::Vec3;
@@ -85,28 +85,5 @@ fn ray_aabb_world(origin: Vec3, dir: Vec3, lmin: Vec3, lmax: Vec3, transform: &W
         wmin = wmin.min(world);
         wmax = wmax.max(world);
     }
-    ray_aabb(origin, dir, wmin, wmax)
-}
-
-/// Slab-method ray vs axis-aligned box. Returns the nearest non-negative entry
-/// distance, or `None` if the ray misses or the box lies entirely behind it.
-fn ray_aabb(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3) -> Option<f32> {
-    // 1/0 -> infinity is intentional: a zero-component direction never enters
-    // that slab, and the min/max below collapse it to a clean miss/hit.
-    let inv = Vec3::new(
-        if dir.x != 0.0 { 1.0 / dir.x } else { f32::INFINITY },
-        if dir.y != 0.0 { 1.0 / dir.y } else { f32::INFINITY },
-        if dir.z != 0.0 { 1.0 / dir.z } else { f32::INFINITY },
-    );
-    let t1 = (min - origin) * inv;
-    let t2 = (max - origin) * inv;
-    let tmin = t1.min(t2);
-    let tmax = t1.max(t2);
-    let entry = tmin.x.max(tmin.y).max(tmin.z);
-    let exit = tmax.x.min(tmax.y).min(tmax.z);
-    if exit < 0.0 || entry > exit {
-        None
-    } else {
-        Some(entry.max(0.0))
-    }
+    Ray::new(origin, dir).intersect_aabb(&Aabb3D::new(wmin, wmax))
 }

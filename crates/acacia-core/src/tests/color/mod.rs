@@ -155,3 +155,84 @@ fn oklab_round_trips_srgb_primaries_and_gray() {
     let white = linear_srgb_to_oklab(1.0, 1.0, 1.0);
     assert!((white[0] - 1.0).abs() <= 1e-5 && white[1].abs() <= 1e-5 && white[2].abs() <= 1e-5);
 }
+
+#[test]
+fn lerp_clamps_its_factor_and_interpolates_every_channel() {
+    let from = Color::new(0.0, 0.5, 1.0, 0.0);
+    let to = Color::new(1.0, 0.5, 0.0, 1.0);
+    assert_eq!(Color::lerp(from, to, 0.25), Color::new(0.25, 0.5, 0.75, 0.25));
+    assert_eq!(Color::lerp(from, to, -2.0), from);
+    assert_eq!(Color::lerp(from, to, 3.0), to);
+}
+
+#[test]
+fn hsv_converts_primaries_secondaries_and_grays() {
+    let cases = [
+        (Color::RED, Vec3::new(0.0, 1.0, 1.0)),
+        (Color::YELLOW, Vec3::new(1.0 / 6.0, 1.0, 1.0)),
+        (Color::GREEN, Vec3::new(2.0 / 6.0, 1.0, 1.0)),
+        (Color::CYAN, Vec3::new(3.0 / 6.0, 1.0, 1.0)),
+        (Color::BLUE, Vec3::new(4.0 / 6.0, 1.0, 1.0)),
+        (Color::MAGENTA, Vec3::new(5.0 / 6.0, 1.0, 1.0)),
+        (Color::new(0.5, 0.5, 0.5, 1.0), Vec3::new(0.0, 0.0, 0.5)),
+        (Color::BLACK, Vec3::ZERO),
+    ];
+    for (color, hsv) in cases {
+        assert!(
+            color.to_hsv().abs_diff_eq(hsv, 1e-6),
+            "{color:?} -> {:?}",
+            color.to_hsv()
+        );
+        let back = Color::from_hsv(hsv.x, hsv.y, hsv.z);
+        assert!(
+            (back.r - color.r).abs() < 1e-6 && (back.g - color.g).abs() < 1e-6 && (back.b - color.b).abs() < 1e-6,
+            "{hsv:?} -> {back:?}"
+        );
+        assert_eq!(back.a, 1.0);
+    }
+}
+
+#[test]
+fn hsv_round_trips_mixed_colors_and_wraps_hue() {
+    let color = Color::new(0.2, 0.7, 0.4, 1.0);
+    let hsv = color.to_hsv();
+    assert!((hsv.x - 0.4).abs() < 1e-6 && (hsv.y - 0.5 / 0.7).abs() < 1e-6 && hsv.z == 0.7);
+    let back = Color::from_hsv(hsv.x, hsv.y, hsv.z);
+    assert!((back.r - 0.2).abs() < 1e-6 && (back.g - 0.7).abs() < 1e-6 && (back.b - 0.4).abs() < 1e-6);
+    let reddish = Color::new(0.8, 0.1, 0.3, 1.0).to_hsv();
+    assert!(reddish.x > 5.0 / 6.0 && reddish.x < 1.0);
+    assert_eq!(Color::from_hsv(1.25, 1.0, 1.0), Color::from_hsv(0.25, 1.0, 1.0));
+    assert_eq!(Color::from_hsv(-0.75, 1.0, 1.0), Color::from_hsv(0.25, 1.0, 1.0));
+    assert_eq!(Color::from_hsv(0.0, 2.0, 3.0), Color::RED);
+}
+
+#[test]
+fn color32_conversions_round_half_away_from_zero_and_clamp() {
+    assert_eq!(
+        Color::new(1.0, 0.5, 0.0, 0.2).to_color32(),
+        Color32::new(255, 128, 0, 51)
+    );
+    assert_eq!(
+        Color::new(-1.0, 2.0, 0.25, 1.0).to_color32(),
+        Color32::new(0, 255, 64, 255)
+    );
+    assert_eq!(Color32::new(255, 51, 0, 102).to_color(), Color::new(1.0, 0.2, 0.0, 0.4));
+    for byte in [0u8, 1, 127, 128, 200, 255] {
+        let color = Color32::new(byte, byte, byte, byte);
+        assert_eq!(color.to_color().to_color32(), color);
+    }
+}
+
+#[test]
+fn hex_parses_every_length_with_or_without_hash() {
+    assert_eq!(Color32::from_hex("#ff8000"), Some(Color32::new(255, 128, 0, 255)));
+    assert_eq!(Color32::from_hex("FF800040"), Some(Color32::new(255, 128, 0, 64)));
+    assert_eq!(Color32::from_hex("#f80"), Some(Color32::new(255, 136, 0, 255)));
+    assert_eq!(Color32::from_hex("f804"), Some(Color32::new(255, 136, 0, 68)));
+    for bad in ["", "#", "#ff", "#ff800", "#ff8000400", "#gg8000", "ff 800", "#ff800é"] {
+        assert_eq!(Color32::from_hex(bad), None, "{bad}");
+    }
+    assert_eq!(Color32::new(255, 128, 0, 64).to_hex(), "#FF800040");
+    let color = Color32::new(1, 2, 254, 9);
+    assert_eq!(Color32::from_hex(&color.to_hex()), Some(color));
+}

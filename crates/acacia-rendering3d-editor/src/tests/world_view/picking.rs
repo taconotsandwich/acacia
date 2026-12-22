@@ -3,7 +3,7 @@ use acacia_rendering_editor::viewport::camera::perspective_pose;
 use acacia_rendering_editor::viewport::picking3d::camera_ray_through_pixel;
 use glam::{Quat, Vec3};
 
-use super::{mesh_triangles, ray_aabb, ray_aabb_world};
+use super::{mesh_triangles, ray_aabb_world};
 use crate::world_view::camera::{camera_of, view_projection};
 
 fn at(position: Vec3) -> WorldTransform3D {
@@ -12,16 +12,6 @@ fn at(position: Vec3) -> WorldTransform3D {
         .with_local_rotation(Quat::IDENTITY)
         .with_local_scale(Vec3::ONE)
         .to_world()
-}
-
-#[test]
-fn ray_aabb_hits_box_ahead_and_misses_to_the_side() {
-    // From -Z aimed along +Z, a unit box at the origin is entered at t ~= 4.
-    let hit = ray_aabb(Vec3::new(0.0, 0.0, -5.0), Vec3::Z, Vec3::splat(-1.0), Vec3::splat(1.0));
-    assert!((hit.expect("ray should hit") - 4.0).abs() < 1e-4);
-
-    // Same origin aimed along +X never enters the box.
-    assert!(ray_aabb(Vec3::new(0.0, 0.0, -5.0), Vec3::X, Vec3::splat(-1.0), Vec3::splat(1.0),).is_none());
 }
 
 #[test]

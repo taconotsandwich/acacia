@@ -46,6 +46,7 @@
     <Compile Include="EngineAccessProbeScript.cs" />
     <Compile Include="EntityFrameCacheTests.cs" />
     <Compile Include="FfiMetricsTests.cs" />
+    <Compile Include="GeometryTests.cs" />
     <Compile Include="InterfaceMisuseDiagnosticTests.cs" />
     <Compile Include="LaunchValuesTests.cs" />
     <Compile Include="LifecycleAmbientStateTests.cs" />
@@ -85,11 +86,15 @@
     <Compile Include="NativeTextTests.cs" />
     <Compile Include="NodeBatchApiTests.cs" />
     <Compile Include="NodeTests.cs" />
+    <Compile Include="NoiseTests.cs" />
     <Compile Include="ParitySampleMode.cs" />
     <Compile Include="ParityZoneOverride.cs" />
     <Compile Include="PlaneFrustumTests.cs" />
     <Compile Include="PlayModeEnterOmissionTests.cs" />
     <Compile Include="PluginErrorTests.cs" />
+    <Compile Include="RandomTests.cs" />
+    <Compile Include="RayTests.cs" />
+    <Compile Include="Ray2DTests.cs" />
     <Compile Include="RectIntTests.cs" />
     <Compile Include="RectTests.cs" />
     <Compile Include="IReloadPerk.cs" />
@@ -164,6 +169,7 @@
     <Compile Include="SerializationGoldenTests.Tags.cs" />
     <Compile Include="SerializationGoldenTests.TreeHelpers.cs" />
     <Compile Include="SerializationGoldenTests.cs" />
+    <Compile Include="ShapeTests.cs" />
     <Compile Include="SourceGeneratorTests.AggregateInheritance.cs" />
     <Compile Include="SourceGeneratorTests.ClosedGenericAggregate.cs" />
     <Compile Include="SourceGeneratorTests.ComponentEditors.cs" />
@@ -257,6 +263,7 @@
     <Compile Include="LookupScript.cs" />
     <Compile Include="OtherLookupScript.cs" />
     <Compile Include="UnifiedComponentLookupTests.cs" />
+    <Compile Include="Vector2IntTests.cs" />
     <Compile Include="Vector3IntTests.cs" />
     <Compile Include="VideoFfiAvailability.cs" />
     <Compile Include="SettingSchemaTests.cs" />

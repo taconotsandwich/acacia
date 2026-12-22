@@ -58,7 +58,7 @@ Package: `acacia-terrain2d`. Zone: tooling.
 ## Dependencies
 
 - `acacia-editor-protocol` always; `acacia-editor-rs`, `acacia-script-rs`,
-  `thiserror` (`plugin`); `acacia-editor` (`host`); `acacia-editor-host`,
+  `thiserror` (`plugin`); `acacia-editor` and `acacia-core` (`host`); `acacia-editor-host`,
   `acacia-ecs`, `acacia-render`, `acacia-core` (`world-view`); `acacia-terrain` (`terrain2d`, plus
   `render-2d` for `world-view`); `acacia-editor-build` to build.
 - Dependents: `acacia-editor-app` (`host`, `world-view`),

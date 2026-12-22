@@ -1,5 +1,7 @@
-use super::*;
+use acacia_core::Noise;
 use thiserror::Error;
+
+use super::*;
 
 // ---------------------------------------------------------------------------
 // StampTool
@@ -233,11 +235,10 @@ impl TerrainTool for StampTool {
 ///
 /// where `intensity` is the brush falloff at the texel.
 ///
-/// The noise function is an inline value-noise (2D integer-lattice
-/// hash + smoothstep interpolation) so the authoring layer keeps zero
-/// new crate dependencies. Value noise is cheaper than Perlin and
-/// has slightly more obvious axis-aligned bands, but for editor-time
-/// sculpting at metre-scale frequencies the difference is invisible.
+/// The noise is the engine's shared value noise ([`Noise::value_2d`]).
+/// Value noise is cheaper than Perlin and has slightly more obvious
+/// axis-aligned bands, but for editor-time sculpting at metre-scale
+/// frequencies the difference is invisible.
 #[derive(Debug, Clone, Copy)]
 pub struct NoiseTool {
     /// Per-stroke seed. Two strokes with the same seed produce
@@ -321,44 +322,11 @@ impl TerrainTool for NoiseTool {
     }
 }
 
-/// 2D value-noise in `[-1, 1]`. Bilinear interpolation of an integer
-/// lattice of hash-derived random values. Deterministic in
-/// `(x, y, seed)`.
+/// One octave of [`Noise::value_2d`] at `(x, y)`, seeded by `seed` folded to
+/// 32 bits; 0 for a non-finite coordinate.
 fn value_noise_2d(x: f32, y: f32, seed: u64) -> f32 {
     if !x.is_finite() || !y.is_finite() {
         return 0.0;
     }
-    let x0 = x.floor();
-    let y0 = y.floor();
-    let ix0 = x0 as i64;
-    let iy0 = y0 as i64;
-    let tx = x - x0;
-    let ty = y - y0;
-    // Smoothstep on the interpolant for visually smoother results
-    // than raw bilinear.
-    let sx = tx * tx * (3.0 - 2.0 * tx);
-    let sy = ty * ty * (3.0 - 2.0 * ty);
-    let h00 = lattice_value(ix0, iy0, seed);
-    let h10 = lattice_value(ix0 + 1, iy0, seed);
-    let h01 = lattice_value(ix0, iy0 + 1, seed);
-    let h11 = lattice_value(ix0 + 1, iy0 + 1, seed);
-    let top = h00 + (h10 - h00) * sx;
-    let bot = h01 + (h11 - h01) * sx;
-    top + (bot - top) * sy
-}
-
-/// Hash a signed `(x, y)` integer lattice cell plus a seed into a
-/// pseudo-random value in `[-1, 1]`. Uses the same mixing primitive
-/// (splitmix64) the standard library uses for `RandomState`.
-fn lattice_value(x: i64, y: i64, seed: u64) -> f32 {
-    let mut h = seed
-        .wrapping_add(0x9E37_79B9_7F4A_7C15)
-        .wrapping_add((x as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9))
-        .wrapping_add((y as u64).wrapping_mul(0x94D0_49BB_1331_11EB));
-    h = (h ^ (h >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    h = (h ^ (h >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    h ^= h >> 31;
-    // Map [0, u32::MAX] -> [-1, 1].
-    let bits = (h >> 32) as u32;
-    (bits as f32 / u32::MAX as f32) * 2.0 - 1.0
+    Noise::value_2d(Vec2::new(x, y), (seed ^ (seed >> 32)) as u32)
 }

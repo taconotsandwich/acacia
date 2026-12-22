@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use acacia_asset::ProjectImportStore;
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Color, Color32};
 use acacia_core::{SettingField, SettingRange, SettingValue, SettingValueKind};
 use glam::{Vec2, Vec3, Vec4};
 
@@ -393,33 +393,13 @@ fn parse_float_tuple<const N: usize>(raw: &str, field: &str) -> Result<[f32; N],
 }
 
 fn parse_color(raw: &str, field: &str) -> Result<Color, ZoneFieldValueError> {
-    if let Some(hex) = raw.strip_prefix('#') {
-        let parse_byte = |slice: &str| {
-            u8::from_str_radix(slice, 16)
-                .map(|b| f32::from(b) / 255.0)
-                .map_err(|_| ZoneFieldValueError::InvalidHexColor {
-                    field: field.to_owned(),
-                    raw: raw.to_owned(),
-                })
-        };
-        return match hex.len() {
-            6 => Ok(Color::new(
-                parse_byte(&hex[0..2])?,
-                parse_byte(&hex[2..4])?,
-                parse_byte(&hex[4..6])?,
-                1.0,
-            )),
-            8 => Ok(Color::new(
-                parse_byte(&hex[0..2])?,
-                parse_byte(&hex[2..4])?,
-                parse_byte(&hex[4..6])?,
-                parse_byte(&hex[6..8])?,
-            )),
-            _ => Err(ZoneFieldValueError::InvalidHexColor {
+    if raw.starts_with('#') {
+        return Color32::from_hex(raw)
+            .map(Color32::to_color)
+            .ok_or_else(|| ZoneFieldValueError::InvalidHexColor {
                 field: field.to_owned(),
                 raw: raw.to_owned(),
-            }),
-        };
+            });
     }
     let [r, g, b, a] = parse_float_tuple::<4>(raw, field)?;
     Ok(Color::new(r, g, b, a))
