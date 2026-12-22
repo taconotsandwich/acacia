@@ -97,3 +97,16 @@ fn bloom_and_grading_carry_the_published_scene_color_to_the_tone_map() {
         ]
     );
 }
+
+#[test]
+fn tonemap_contrast_setter_keeps_what_its_schema_allows() {
+    let mut feature = AcaciaTonemapFeature::new();
+    feature.set_contrast(1.75);
+    assert_eq!(feature.contrast(), 1.75);
+    assert_eq!(feature.view_config(&acacia_ecs::World::new()).contrast, 1.75);
+
+    feature.set_contrast(f32::NAN);
+    assert_eq!(feature.contrast(), 1.75);
+    feature.set_contrast(-1.0);
+    assert_eq!(feature.contrast(), 0.0);
+}

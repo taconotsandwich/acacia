@@ -26,6 +26,7 @@ use acacia_shader::ShaderVariantCache;
 
 use crate::fullscreen::{linear_sampler, two_texture_params_bind_group};
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
+use crate::setting_input::finite_setting;
 use crate::uniforms::{BloomCombineParamsGpu, BloomPrefilterParamsGpu};
 use crate::zone::{BloomOverride, in_view};
 use gpu::{BloomPipelines, BloomShaderPackages, texture_params_bind_group};
@@ -37,12 +38,12 @@ const MAX_BLUR_RADIUS: u32 = 8;
 /// Runtime settings for [`AcaciaBloomFeature`]. The zones that reach a camera
 /// blend their [`BloomOverride`] into them for its view.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct BloomConfig {
-    pub enabled: bool,
-    pub threshold: f32,
-    pub intensity: f32,
-    pub scatter: f32,
-    pub max_iterations: u32,
+pub(crate) struct BloomConfig {
+    pub(crate) enabled: bool,
+    pub(crate) threshold: f32,
+    pub(crate) intensity: f32,
+    pub(crate) scatter: f32,
+    pub(crate) max_iterations: u32,
 }
 
 impl Default for BloomConfig {
@@ -95,7 +96,7 @@ impl AcaciaBloomFeature {
         Self::with_config(BloomConfig::default())
     }
 
-    pub fn with_config(config: BloomConfig) -> Self {
+    pub(crate) fn with_config(config: BloomConfig) -> Self {
         let params = |label| StreamedBuffer::new(label, BufferUsages::UNIFORM);
         Self {
             config,
@@ -108,8 +109,52 @@ impl AcaciaBloomFeature {
         }
     }
 
-    pub fn config(&self) -> BloomConfig {
+    #[cfg(test)]
+    pub(crate) fn config(&self) -> BloomConfig {
         self.config
+    }
+
+    /// The brightness above which light blooms.
+    pub fn threshold(&self) -> f32 {
+        self.config.threshold
+    }
+
+    /// Set the brightness above which light blooms. A negative value sets
+    /// `0`; a value that is not finite changes nothing.
+    pub fn set_threshold(&mut self, threshold: f32) {
+        self.config.threshold = finite_setting(threshold, self.config.threshold, 0.0, f32::MAX);
+    }
+
+    /// How much of the bloom is added to the image.
+    pub fn intensity(&self) -> f32 {
+        self.config.intensity
+    }
+
+    /// Set how much of the bloom is added to the image. A negative value
+    /// sets `0`; a value that is not finite changes nothing.
+    pub fn set_intensity(&mut self, intensity: f32) {
+        self.config.intensity = finite_setting(intensity, self.config.intensity, 0.0, f32::MAX);
+    }
+
+    /// A second scale on the bloom added, from `0` to `1`.
+    pub fn scatter(&self) -> f32 {
+        self.config.scatter
+    }
+
+    /// Set the second scale on the bloom added, clamped to `0..=1`; a value
+    /// that is not finite changes nothing.
+    pub fn set_scatter(&mut self, scatter: f32) {
+        self.config.scatter = finite_setting(scatter, self.config.scatter, 0.0, 1.0);
+    }
+
+    /// How many blur iterations spread the bloom, at least `1`.
+    pub fn max_iterations(&self) -> u32 {
+        self.config.max_iterations
+    }
+
+    /// Set how many blur iterations spread the bloom; `0` sets `1`.
+    pub fn set_max_iterations(&mut self, max_iterations: u32) {
+        self.config.max_iterations = max_iterations.max(1);
     }
 
     /// The settings of the view being built: this feature's, layered with any

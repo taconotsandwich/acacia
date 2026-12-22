@@ -28,6 +28,7 @@ pub mod hiz;
 #[cfg(feature = "post3d")]
 pub mod motion_blur;
 pub mod pipeline_cache;
+mod setting_input;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
@@ -54,12 +55,12 @@ pub mod volumetric;
 pub mod volumetric_config;
 pub mod zone;
 
-pub use anti_aliasing::{AcaciaAntiAliasingFeature, AntiAliasingConfig, AntiAliasingMode};
+pub use anti_aliasing::{AcaciaAntiAliasingFeature, AntiAliasingMode};
 pub use authored_features::register_authored_feature_constructors;
-pub use bloom::{AcaciaBloomFeature, BloomConfig};
+pub use bloom::AcaciaBloomFeature;
 #[cfg(feature = "post3d")]
 pub use camera_effect_availability::CameraEffectAvailability;
-pub use color_grading::{AcaciaColorGradingFeature, ColorGradingConfig, ColorGradingMode};
+pub use color_grading::{AcaciaColorGradingFeature, ColorGradingMode};
 pub use composite::AcaciaCompositeFeature;
 #[cfg(feature = "post3d")]
 pub use depth_copy::AcaciaDepthCopyFeature;
@@ -92,7 +93,7 @@ pub use temporal_aa::{
     AcaciaTemporalAntiAliasingFeature, TEMPORAL_ANTI_ALIASING, TEMPORAL_HDR, TemporalAntiAliasingConfig,
     TemporalAntiAliasingQuality,
 };
-pub use tonemap::{AcaciaTonemapFeature, TonemapConfig};
+pub use tonemap::AcaciaTonemapFeature;
 #[cfg(feature = "post3d")]
 pub use volumetric::AcaciaVolumetricFeature;
 #[cfg(feature = "post3d")]

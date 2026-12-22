@@ -83,3 +83,29 @@ fn anti_aliasing_passes_survive_when_ldr_is_consumed() {
 fn anti_aliasing_gpu_param_layout_is_uniform_aligned() {
     assert_eq!(AntiAliasingParamsGpu::SHADER_SIZE.get(), 16);
 }
+
+#[test]
+fn anti_aliasing_setters_keep_what_its_schema_allows() {
+    let mut feature = AcaciaAntiAliasingFeature::new();
+    feature.set_mode(AntiAliasingMode::None);
+    feature.set_quality(4);
+    feature.set_sharpness(0.75);
+    assert_eq!(
+        (feature.mode(), feature.quality(), feature.sharpness()),
+        (AntiAliasingMode::None, 4, 0.75)
+    );
+    assert!(!feature.is_active());
+
+    let view = feature.view_config(&acacia_ecs::World::new());
+    assert_eq!(
+        (view.mode, view.quality, view.sharpness),
+        (AntiAliasingMode::None, 4, 0.75)
+    );
+
+    feature.set_sharpness(f32::NAN);
+    assert_eq!(feature.sharpness(), 0.75);
+    feature.set_sharpness(-1.0);
+    assert_eq!(feature.sharpness(), 0.0);
+    feature.set_mode(AntiAliasingMode::Fxaa);
+    assert!(feature.is_active());
+}

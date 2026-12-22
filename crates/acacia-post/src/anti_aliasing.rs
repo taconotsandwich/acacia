@@ -19,6 +19,7 @@ use crate::fullscreen::{
     SingleFullscreenPipelineDesc, create_single_layout_fullscreen_pipeline, linear_sampler, texture_params_bind_group,
     texture_params_layout,
 };
+use crate::setting_input::finite_setting;
 use crate::uniforms::AntiAliasingParamsGpu;
 
 /// Anti-aliasing operating mode.
@@ -31,10 +32,10 @@ pub enum AntiAliasingMode {
 
 /// Runtime settings for [`AcaciaAntiAliasingFeature`].
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct AntiAliasingConfig {
-    pub mode: AntiAliasingMode,
-    pub quality: u32,
-    pub sharpness: f32,
+pub(crate) struct AntiAliasingConfig {
+    pub(crate) mode: AntiAliasingMode,
+    pub(crate) quality: u32,
+    pub(crate) sharpness: f32,
 }
 
 impl Default for AntiAliasingConfig {
@@ -73,15 +74,48 @@ impl AcaciaAntiAliasingFeature {
         Self::with_config(AntiAliasingConfig::default())
     }
 
-    pub fn with_config(config: AntiAliasingConfig) -> Self {
+    pub(crate) fn with_config(config: AntiAliasingConfig) -> Self {
         Self {
             config,
             params: StreamedBuffer::new("anti_aliasing_params", BufferUsages::UNIFORM),
         }
     }
 
-    pub fn config(&self) -> AntiAliasingConfig {
+    #[cfg(test)]
+    pub(crate) fn config(&self) -> AntiAliasingConfig {
         self.config
+    }
+
+    /// Which filter smooths the edges.
+    pub fn mode(&self) -> AntiAliasingMode {
+        self.config.mode
+    }
+
+    /// Set which filter smooths the edges.
+    pub fn set_mode(&mut self, mode: AntiAliasingMode) {
+        self.config.mode = mode;
+    }
+
+    /// How thoroughly the filter searches along an edge; the filter draws
+    /// with `1` to `5`.
+    pub fn quality(&self) -> u32 {
+        self.config.quality
+    }
+
+    /// Set how thoroughly the filter searches along an edge.
+    pub fn set_quality(&mut self, quality: u32) {
+        self.config.quality = quality;
+    }
+
+    /// How much detail the filter keeps; the filter draws with `0` to `1`.
+    pub fn sharpness(&self) -> f32 {
+        self.config.sharpness
+    }
+
+    /// Set how much detail the filter keeps. A negative value sets `0`; a
+    /// value that is not finite changes nothing.
+    pub fn set_sharpness(&mut self, sharpness: f32) {
+        self.config.sharpness = finite_setting(sharpness, self.config.sharpness, 0.0, f32::MAX);
     }
 
     pub(crate) fn view_config(&self, world: &World) -> AntiAliasingConfig {
