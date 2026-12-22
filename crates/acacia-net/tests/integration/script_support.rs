@@ -19,7 +19,7 @@ use acacia_script_host::{
     access::read_component, attach::attach_pending_native_scripts, registry::NativeScriptRegistry,
     storage::register_script_components, teardown::install_native_script_teardown_observer,
 };
-use acacia_script_rs::script::{Awake, OnDestroy, ScriptCtx, script};
+use acacia_script_rs::script::{Awake, LateUpdate, OnDestroy, ScriptCtx, script};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::{
     CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId, ScriptTypeMap,
@@ -52,6 +52,8 @@ pub(crate) struct Player {
     pub(crate) local_label: String,
     pub(crate) awake_health: i32,
     pub(crate) local_counter: u32,
+    /// The health each of its late updates sets, if any.
+    pub(crate) late_health: Option<i32>,
     /// The calls its RPC handlers received, in order.
     pub(crate) received: Vec<u32>,
 }
@@ -87,6 +89,14 @@ impl Player {
 impl Awake for Player {
     fn awake(&mut self, _cx: &mut ScriptCtx) {
         self.awake_health = self.health;
+    }
+}
+
+impl LateUpdate for Player {
+    fn late_update(&mut self, _cx: &mut ScriptCtx) {
+        if let Some(health) = self.late_health {
+            self.health = health;
+        }
     }
 }
 

@@ -69,9 +69,9 @@ Package: `acacia-networking`. Zone: runtime.
    follows it too: a newly bound server's endpoints become launch values.
 2. `FixedUpdate` and `Update`: `net_predict` steps predicted state; a
    client applies replication in `net_sync`, ordered before `net_interp`.
-3. `LateUpdate`: `net_validate` and `net_interest` run before `net_sync`
-   (server emission, client acks) and before `net_replication_emit`, which
-   `net_replication_transport_send` follows.
+3. `LateUpdate`: `net_validate` (after the late updates of scripts) and
+   `net_interest` run before `net_sync` (server emission, client acks) and
+   `net_replication_emit`, which `net_replication_transport_send` follows.
 4. `net_flush` runs last in `LateUpdate` and pumps the driver, so this
    frame's sends reach the wire.
 

@@ -3,10 +3,14 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use acacia_app::App;
+use acacia_core::Resource;
+use acacia_ecs::Phase;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::engine::loopback_transport;
 use acacia_net::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus};
 use acacia_net::{NetPlugin, NetSession};
+use acacia_script_host::runners::{run_native_late_update, run_native_update};
+use acacia_script_time::schedule_sets::{NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET};
 
 use super::*;
 
@@ -17,6 +21,28 @@ const MAX_TICKS: usize = 50;
 
 const fn address(port: u16) -> SocketAddr {
     SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port)
+}
+
+/// The registry of the scripts an app holds, for the systems that run them.
+struct LinkedScripts(Arc<NativeScriptRegistry>);
+
+impl Resource for LinkedScripts {}
+
+/// Runs a side's scripts in their stages, as the runtime does. The update pass starts a script,
+/// and only a started script has late updates.
+pub(crate) fn run_scripts(app: &mut App) {
+    let registry = app.world.resource::<LinkedScripts>().0.clone();
+    let late_registry = registry.clone();
+    app.add_exclusive_system_to_set(Phase::Update, NATIVE_SCRIPTS_UPDATE_SET, move |world: &mut World| {
+        run_native_update(world, &registry);
+    });
+    app.add_exclusive_system_to_set(
+        Phase::LateUpdate,
+        NATIVE_SCRIPTS_LATE_UPDATE_SET,
+        move |world: &mut World| {
+            run_native_late_update(world, &late_registry);
+        },
+    );
 }
 
 /// One end of a session: an app around a script fixture's world.
@@ -36,6 +62,7 @@ impl Side {
         } = Fixture::new(false);
         let mut app = App::new();
         app.world = world;
+        app.world.insert_resource(LinkedScripts(registry.clone()));
         app.add_plugin(
             NetPlugin::new()
                 .transport(loopback_transport(fabric.clone(), local))
@@ -80,6 +107,15 @@ impl Side {
     pub(crate) fn set_health(&mut self, entity: Entity, health: i32) {
         let value = Player {
             health,
+            ..self.read(entity)
+        };
+        write_player(&mut self.app.world, self.component, entity, value);
+    }
+
+    /// Has every late update of a script set its health.
+    pub(crate) fn set_late_health(&mut self, entity: Entity, health: i32) {
+        let value = Player {
+            late_health: Some(health),
             ..self.read(entity)
         };
         write_player(&mut self.app.world, self.component, entity, value);

@@ -59,7 +59,8 @@
 //! In each `LateUpdate`, set ordering makes exclusive systems run in this order:
 //! `net_validate -> net_interest -> net_sync -> net_flush`, which is the
 //! required ordering. `EcsIrReplicationPlugin`, which replicates scripts, puts
-//! its `net_replication_emit` where `net_sync` is. In each `Update`:
+//! its `net_replication_emit` where `net_sync` is, and the late updates of Rust
+//! scripts before `net_validate`. In each `Update`:
 //! `net_apply_client -> net_interp_ingest -> net_interp_apply`.
 
 #![allow(clippy::result_large_err)]

@@ -17,6 +17,7 @@ use acacia_net::interest::{InterestConfig, InterestPlugin, InterestTracker};
 use acacia_net::interpolation::InterpolationPlugin;
 use acacia_net::replication::{ECS_IR_EMIT_SET, EcsIrReplicationPlugin, EcsIrReplicationStatus, ReplicationPlugin};
 use acacia_net::{AllPlugins, NET_VALIDATE_SET, NetPlugin, SessionRole, ValidationStats};
+use acacia_script_time::schedule_sets::{NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET};
 
 use crate::script_support::session::{ScriptSession, Side};
 
@@ -200,19 +201,47 @@ fn script_replication_late_update_order_is_canonical() {
     assert_eq!(late_update_order(&mut app, &sets), sets);
 }
 
-#[test]
-fn validation_runs_before_script_emission_in_either_plugin_order() {
-    let sets = [NET_VALIDATE_SET, ECS_IR_EMIT_SET, "net_flush"];
-
+/// Checks the order of `sets` in an app that validates and one that adds the same plugins in
+/// reverse.
+fn assert_order_with_validation(sets: &[&'static str]) {
     let mut authority_first = networked_app(9401);
     authority_first.add_plugin(AuthorityPlugin::new());
     authority_first.add_plugin(EcsIrReplicationPlugin);
-    assert_eq!(late_update_order(&mut authority_first, &sets), sets);
+    assert_eq!(late_update_order(&mut authority_first, sets), sets, "authority first");
 
     let mut replication_first = networked_app(9402);
     replication_first.add_plugin(EcsIrReplicationPlugin);
     replication_first.add_plugin(AuthorityPlugin::new());
-    assert_eq!(late_update_order(&mut replication_first, &sets), sets);
+    assert_eq!(
+        late_update_order(&mut replication_first, sets),
+        sets,
+        "replication first"
+    );
+}
+
+#[test]
+fn validation_runs_before_script_emission_in_either_plugin_order() {
+    assert_order_with_validation(&[NET_VALIDATE_SET, ECS_IR_EMIT_SET, "net_flush"]);
+}
+
+/// The sets that run the late updates of Rust scripts. Neither is ordered against the other.
+const RUST_SCRIPT_LATE_SETS: [&str; 2] = [NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET];
+
+#[test]
+fn rust_script_late_updates_run_before_validation_in_either_plugin_order() {
+    for scripts in RUST_SCRIPT_LATE_SETS {
+        assert_order_with_validation(&[scripts, NET_VALIDATE_SET, ECS_IR_EMIT_SET, "net_flush"]);
+    }
+}
+
+#[test]
+fn rust_script_late_updates_run_before_emission_without_validation() {
+    for scripts in RUST_SCRIPT_LATE_SETS {
+        let mut app = networked_app(9405);
+        app.add_plugin(EcsIrReplicationPlugin);
+        let sets = [scripts, ECS_IR_EMIT_SET, "net_flush"];
+        assert_eq!(late_update_order(&mut app, &sets), sets);
+    }
 }
 
 #[test]

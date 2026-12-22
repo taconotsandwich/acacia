@@ -34,8 +34,9 @@ use crate::core::net::ConnectionId;
 
 /// Named system set inside `LateUpdate` for the validation pipeline.
 /// [`AuthorityPlugin`] orders it before `net_sync`, and
-/// `EcsIrReplicationPlugin` before `net_replication_emit`: an edge to a set
-/// that no plugin installed has no effect, so either may be added first or alone.
+/// `EcsIrReplicationPlugin` after the late updates of Rust scripts and before
+/// `net_replication_emit`: an edge to a set that no plugin installed has no
+/// effect, so either may be added first or alone.
 pub const NET_VALIDATE_SET: &str = "net_validate";
 
 /// Default authority tick dt when no `Time` resource is registered. 60Hz.
@@ -58,7 +59,8 @@ impl Resource for ValidationScratch {}
 ///   - registers `NetworkOwner` and `NetworkAuthorityScope` on the world.
 ///   - installs the validation exclusive system in `LateUpdate` (set
 ///     name `NET_VALIDATE_SET`), ordered before `net_sync`. The script
-///     replication plugin orders its own emission after the set.
+///     replication plugin orders the late updates of Rust scripts before
+///     the set and its own emission after it.
 pub struct AuthorityPlugin {
     /// If false, the plugin installs only the resources and components,
     /// skipping the system. Tests use this to drive validation manually.

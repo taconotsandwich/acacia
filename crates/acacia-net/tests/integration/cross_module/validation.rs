@@ -1,5 +1,6 @@
 //! A server validates an owned Rust script before the script's state replicates.
 
+use acacia_app::App;
 use acacia_ecs::Component;
 use acacia_net::authority::{register_default_validators, run_validation_once};
 use acacia_net::{
@@ -7,6 +8,7 @@ use acacia_net::{
 };
 
 use super::*;
+use crate::script_support::session::run_scripts;
 use crate::script_support::{Fixture, PEER, Player};
 
 const DT: f32 = 1.0 / 60.0;
@@ -54,16 +56,23 @@ enum First {
 
 /// A session whose server validates `Player`.
 fn connect(first: First) -> ScriptSession {
+    connect_with(first, |_| {})
+}
+
+/// As [`connect`], and `install` adds to the server between its two plugins.
+fn connect_with(first: First, install: fn(&mut App)) -> ScriptSession {
     let mut session = ScriptSession::connect(
         |server| {
             if let First::Authority = first {
                 server.add_plugin(AuthorityPlugin::new());
+                install(server);
             }
         },
         |_| {},
     );
     let server = &mut session.server.app;
     if let First::Replication = first {
+        install(server);
         server.add_plugin(AuthorityPlugin::new());
     }
     server.world.resource_mut::<ValidatorRegistry>().register::<Player>();
@@ -124,6 +133,26 @@ fn a_client_never_sees_the_health_a_server_refuses() {
 
         assert_eq!(session.server.read(entity).health, 55, "{first:?} first");
         assert_eq!(seen, [55; WATCHED_TICKS], "{first:?} first");
+    }
+}
+
+/// The runner of late updates belongs to neither plugin, so the script sets alone say where it runs.
+#[test]
+fn a_client_never_sees_the_health_a_late_update_sets_out_of_range() {
+    for first in [First::Authority, First::Replication] {
+        let mut session = connect_with(first, run_scripts);
+        let entity = spawn_owned(&mut session, 40);
+        session.server.attach_scripts();
+
+        session.server.set_late_health(entity, 900);
+        let seen = watch(&mut session, entity);
+
+        assert!(
+            seen.iter().all(|health| [40, MAX_HEALTH].contains(health)),
+            "{first:?} first: the client saw {seen:?}"
+        );
+        assert_eq!(seen.last(), Some(&MAX_HEALTH), "{first:?} first");
+        assert_eq!(session.server.read(entity).health, MAX_HEALTH, "{first:?} first");
     }
 }
 
