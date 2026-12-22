@@ -79,7 +79,7 @@ impl LayoutFile {
 }
 
 /// Why a set of layout files does not load.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LayoutError {
     Parse(String),
     DuplicateLayout(String),
@@ -119,8 +119,6 @@ impl std::fmt::Display for LayoutError {
         }
     }
 }
-
-impl std::error::Error for LayoutError {}
 
 /// A control as a resolved layout has it: the layout that declares it, and
 /// its declaration.

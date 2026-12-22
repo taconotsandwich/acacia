@@ -709,6 +709,7 @@ dependencies = [
  "foldhash",
  "hashbrown 0.17.1",
  "serde",
+ "thiserror 2.0.21",
  "xxhash-rust",
 ]
 

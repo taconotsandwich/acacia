@@ -84,8 +84,8 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 ## Dependencies
 
 - `acacia-core` (without default features) and `acacia-ecs` for
-  resources; `hashbrown`, `foldhash`, `xxhash-rust`, `serde`; `toml`
-  under `layout-files`.
+  resources; `hashbrown`, `foldhash`, `xxhash-rust`, `serde`,
+  `thiserror`; `toml` under `layout-files`.
 - Must not depend on `acacia-input`, `acacia-window` or `acacia-winit`,
   which depend on it.
 - Dependents: `acacia-input`, `acacia-window`, `acacia-winit`,

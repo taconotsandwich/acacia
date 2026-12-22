@@ -36,20 +36,9 @@ pub enum PointerAction {
     Unchanged,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("pointer operation {0:?} is not supported by this window backend")]
 pub struct UnsupportedPointerOperation(pub PointerOperation);
-
-impl std::fmt::Display for UnsupportedPointerOperation {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "pointer operation {:?} is not supported by this window backend",
-            self.0
-        )
-    }
-}
-
-impl std::error::Error for UnsupportedPointerOperation {}
 
 impl PointerCapabilities {
     pub fn action(self, operation: PointerOperation) -> Result<PointerAction, UnsupportedPointerOperation> {
