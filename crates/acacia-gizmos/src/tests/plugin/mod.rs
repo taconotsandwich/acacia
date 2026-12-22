@@ -12,9 +12,9 @@ fn plugin_collects_and_advances_frames() {
         use acacia_core::Color;
         use glam::{Vec2, Vec3};
 
-        use crate::{GizmoConfigStore, GizmoRenderFrame, Gizmos2D, Gizmos3D};
+        use crate::{GizmoConfig, GizmoRenderFrame, Gizmos2D, Gizmos3D};
 
-        assert!(app.world.get_resource::<GizmoConfigStore>().is_some());
+        assert!(app.world.get_resource::<GizmoConfig>().is_some());
         assert!(app.world.get_resource::<GizmoRenderFrame>().is_some());
         {
             let g3 = app.world.get_resource_mut::<Gizmos3D>().expect("Gizmos3D");
@@ -121,3 +121,4 @@ fn plugin_install_is_idempotent() {
         assert_eq!(app.world.get_resource::<SegmentCount>().unwrap().0, Some(1));
     }
 }
+

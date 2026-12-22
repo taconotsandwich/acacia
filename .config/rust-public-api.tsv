@@ -3997,6 +3997,7 @@ acacia-gizmos	Acacia.Engine	const	GizmoGroup	USER_START		script
 acacia-gizmos	Acacia.Engine	const	GizmoStyle	DEFAULT		script
 acacia-gizmos	Acacia.Engine	data_enum	GizmoDepthMode			script
 acacia-gizmos	Acacia.Engine	enum	GizmoCap			script
+acacia-gizmos	Acacia.Engine	enum	GizmoGroupStyleError			script
 acacia-gizmos	Acacia.Engine	enum	GizmoLineJoin			script
 acacia-gizmos	Acacia.Engine	enum	GizmoLineStyle			script
 acacia-gizmos	Acacia.Engine	enum	GizmoMarkerShape			script
@@ -4049,6 +4050,11 @@ acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_color	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_line_width	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_pose	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_style	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoConfig	is_enabled	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoConfig	is_group_enabled	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoConfig	set_enabled	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoConfig	set_group_enabled	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoConfig	set_group_style	self|fallible	script
 acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	asset	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	asset_mut	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	enabled	self	script
@@ -4184,6 +4190,7 @@ acacia-gizmos	Acacia.Engine	method	Gizmos3D	with_pose	self	script
 acacia-gizmos	Acacia.Engine	method	Gizmos3D	with_style	self	script
 acacia-gizmos	Acacia.Engine	struct	GizmoAsset2D			script
 acacia-gizmos	Acacia.Engine	struct	GizmoAsset3D			script
+acacia-gizmos	Acacia.Engine	struct	GizmoConfig			script
 acacia-gizmos	Acacia.Engine	struct	GizmoGroup			script
 acacia-gizmos	Acacia.Engine	struct	GizmoRenderer2D			script
 acacia-gizmos	Acacia.Engine	struct	GizmoRenderer3D			script
@@ -4200,6 +4207,11 @@ acacia-gizmos	Acacia.Engine	variant	GizmoCap	Tick	unit	script
 acacia-gizmos	Acacia.Engine	variant	GizmoDepthMode	DepthTested	unit	script
 acacia-gizmos	Acacia.Engine	variant	GizmoDepthMode	Occluded	data	script
 acacia-gizmos	Acacia.Engine	variant	GizmoDepthMode	Overlay	unit	script
+acacia-gizmos	Acacia.Engine	variant	GizmoGroupStyleError	DepthOverrideOutOfRange	unit	script
+acacia-gizmos	Acacia.Engine	variant	GizmoGroupStyleError	InvalidDepthOverride	unit	script
+acacia-gizmos	Acacia.Engine	variant	GizmoGroupStyleError	InvalidDepthTagOrAlpha	unit	script
+acacia-gizmos	Acacia.Engine	variant	GizmoGroupStyleError	InvalidLineWidthScale	unit	script
+acacia-gizmos	Acacia.Engine	variant	GizmoGroupStyleError	InvalidOpacity	unit	script
 acacia-gizmos	Acacia.Engine	variant	GizmoLineJoin	Bevel	unit	script
 acacia-gizmos	Acacia.Engine	variant	GizmoLineJoin	Miter	unit	script
 acacia-gizmos	Acacia.Engine	variant	GizmoLineJoin	Round	unit	script

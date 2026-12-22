@@ -1,7 +1,7 @@
 //! C ABI exports submitting encoded 2D/3D gizmo command streams and group config.
 
 use acacia_ffi_abi::{self as abi, Out};
-use acacia_gizmos::{GizmoCommandDecoder, GizmoConfigStore, GizmoGroup, Gizmos2D, Gizmos3D};
+use acacia_gizmos::{GizmoCommandDecoder, GizmoConfig, GizmoGroup, Gizmos2D, Gizmos3D};
 use acacia_scripting_core::checked_write::{read_resource, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -9,7 +9,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{StatusCode, report};
 
 const GIZMO_CONFIG_OVERLAY_KEY: &str = "gizmo_config_store";
-const MISSING_GIZMO_CONFIG: &str = "GizmoConfigStore resource not found";
+const MISSING_GIZMO_CONFIG: &str = "GizmoConfig resource not found";
 
 fn no_world() -> StatusCode {
     set_last_error("no world pointer set");
@@ -17,8 +17,8 @@ fn no_world() -> StatusCode {
 }
 
 fn ensure_gizmos_resources(world: &mut acacia_ecs::World) {
-    if world.get_resource::<GizmoConfigStore>().is_none() {
-        world.insert_resource(GizmoConfigStore::default());
+    if world.get_resource::<GizmoConfig>().is_none() {
+        world.insert_resource(GizmoConfig::default());
     }
     if world.get_resource::<Gizmos2D>().is_none() {
         world.insert_resource(Gizmos2D::default());
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn acacia_gizmos3d_submit_batch(data: *const u8, len: usiz
     })
 }
 
-/// Enable or disable gizmo collection globally in [`GizmoConfigStore`].
+/// Enable or disable gizmo collection globally in [`GizmoConfig`].
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_set_enabled(enabled: u8) -> StatusCode {
@@ -106,7 +106,7 @@ pub extern "C" fn acacia_gizmos_set_enabled(enabled: u8) -> StatusCode {
         if !script_commands::is_deferred() && write_world(ensure_gizmos_resources).is_none() {
             return no_world();
         }
-        write_resource::<GizmoConfigStore, _, core::convert::Infallible>(
+        write_resource::<GizmoConfig, _, core::convert::Infallible>(
             GIZMO_CONFIG_OVERLAY_KEY,
             MISSING_GIZMO_CONFIG,
             |_| Ok(enabled != 0),
@@ -115,21 +115,19 @@ pub extern "C" fn acacia_gizmos_set_enabled(enabled: u8) -> StatusCode {
     })
 }
 
-/// Read whether gizmo collection is globally enabled in [`GizmoConfigStore`].
+/// Read whether gizmo collection is globally enabled in [`GizmoConfig`].
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_get_enabled(out_enabled: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if script_commands::is_deferred()
-            && let Ok(cfg) = read_resource::<GizmoConfigStore>(GIZMO_CONFIG_OVERLAY_KEY, MISSING_GIZMO_CONFIG)
+            && let Ok(cfg) = read_resource::<GizmoConfig>(GIZMO_CONFIG_OVERLAY_KEY, MISSING_GIZMO_CONFIG)
         {
             out_enabled.write(u8::from(cfg.is_enabled()));
             return StatusCode::Ok;
         }
         read_world(|world| {
-            let enabled = world
-                .get_resource::<GizmoConfigStore>()
-                .is_none_or(|cfg| cfg.is_enabled());
+            let enabled = world.get_resource::<GizmoConfig>().is_none_or(|cfg| cfg.is_enabled());
             out_enabled.write(u8::from(enabled));
             StatusCode::Ok
         })
@@ -137,7 +135,7 @@ pub extern "C" fn acacia_gizmos_get_enabled(out_enabled: Out<'_, u8>) -> StatusC
     })
 }
 
-/// Enable or disable a specific [`GizmoGroup`] in [`GizmoConfigStore`].
+/// Enable or disable a specific [`GizmoGroup`] in [`GizmoConfig`].
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_set_group_enabled(group: u16, enabled: u8) -> StatusCode {
@@ -145,7 +143,7 @@ pub extern "C" fn acacia_gizmos_set_group_enabled(group: u16, enabled: u8) -> St
         if !script_commands::is_deferred() && write_world(ensure_gizmos_resources).is_none() {
             return no_world();
         }
-        write_resource::<GizmoConfigStore, _, core::convert::Infallible>(
+        write_resource::<GizmoConfig, _, core::convert::Infallible>(
             GIZMO_CONFIG_OVERLAY_KEY,
             MISSING_GIZMO_CONFIG,
             |_| Ok((GizmoGroup(group), enabled != 0)),
@@ -154,21 +152,21 @@ pub extern "C" fn acacia_gizmos_set_group_enabled(group: u16, enabled: u8) -> St
     })
 }
 
-/// Read whether a specific [`GizmoGroup`] is enabled in [`GizmoConfigStore`].
+/// Read whether a specific [`GizmoGroup`] is enabled in [`GizmoConfig`].
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_get_group_enabled(group: u16, out_enabled: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if script_commands::is_deferred()
-            && let Ok(cfg) = read_resource::<GizmoConfigStore>(GIZMO_CONFIG_OVERLAY_KEY, MISSING_GIZMO_CONFIG)
+            && let Ok(cfg) = read_resource::<GizmoConfig>(GIZMO_CONFIG_OVERLAY_KEY, MISSING_GIZMO_CONFIG)
         {
-            out_enabled.write(u8::from(cfg.group(GizmoGroup(group)).enabled));
+            out_enabled.write(u8::from(cfg.is_group_enabled(GizmoGroup(group))));
             return StatusCode::Ok;
         }
         read_world(|world| {
             let enabled = world
-                .get_resource::<GizmoConfigStore>()
-                .is_none_or(|cfg| cfg.group(GizmoGroup(group)).enabled);
+                .get_resource::<GizmoConfig>()
+                .is_none_or(|cfg| cfg.is_group_enabled(GizmoGroup(group)));
             out_enabled.write(u8::from(enabled));
             StatusCode::Ok
         })
@@ -194,13 +192,13 @@ pub extern "C" fn acacia_gizmos_set_group_style(
             GIZMO_CONFIG_OVERLAY_KEY,
             MISSING_GIZMO_CONFIG,
             |current| {
+                let depth_override = acacia_gizmos::engine::depth_override_from_raw(depth_override, occluded_alpha)?;
                 acacia_gizmos::engine::check_set_group_style(
                     current,
                     GizmoGroup(group),
                     line_width_scale,
                     opacity,
                     depth_override,
-                    occluded_alpha,
                 )
             },
             acacia_gizmos::engine::apply_set_group_style,

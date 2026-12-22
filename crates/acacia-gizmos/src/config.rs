@@ -5,6 +5,75 @@ use serde::{Deserialize, Serialize};
 
 use crate::style::{GizmoDepthMode, GizmoGroup, GizmoStyle};
 
+/// Global and per-group gizmo visibility and style, the world resource
+/// scripts read and change. The engine reads the [`GizmoConfigStore`] it
+/// holds through [`GizmoConfigStore::of`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GizmoConfig {
+    pub(crate) state: GizmoConfigStore,
+}
+
+impl GizmoConfig {
+    /// Returns `true` when gizmos draw at all.
+    #[must_use]
+    pub fn is_enabled(&self) -> bool {
+        self.state.is_enabled()
+    }
+
+    /// Turn every gizmo on or off.
+    pub fn set_enabled(&mut self, enabled: bool) {
+        crate::engine::apply_set_enabled(self, enabled);
+    }
+
+    /// Returns `true` when the gizmos of `group` draw.
+    #[must_use]
+    pub fn is_group_enabled(&self, group: GizmoGroup) -> bool {
+        self.state.group(group).enabled
+    }
+
+    /// Turn the gizmos of `group` on or off.
+    pub fn set_group_enabled(&mut self, group: GizmoGroup, enabled: bool) {
+        crate::engine::apply_set_group_enabled(self, (group, enabled));
+    }
+
+    /// Scale the line width of `group` by `line_width_scale`, fade it to
+    /// `opacity` and, with `depth_override`, draw it in that depth mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GizmoGroupStyleError`] when `line_width_scale` is not finite
+    /// and positive, `opacity` is outside `0..=1`, or an occluded override's
+    /// alpha is outside `0..=1`.
+    pub fn set_group_style(
+        &mut self,
+        group: GizmoGroup,
+        line_width_scale: f32,
+        opacity: f32,
+        depth_override: Option<GizmoDepthMode>,
+    ) -> Result<(), GizmoGroupStyleError> {
+        let style = crate::engine::check_set_group_style(self, group, line_width_scale, opacity, depth_override)?;
+        crate::engine::apply_set_group_style(self, style);
+        Ok(())
+    }
+}
+
+impl Resource for GizmoConfig {}
+
+/// Why a per-group gizmo style was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum GizmoGroupStyleError {
+    #[error("gizmo group line_width_scale must be finite and > 0")]
+    InvalidLineWidthScale,
+    #[error("gizmo group opacity must be in 0..=1")]
+    InvalidOpacity,
+    #[error("gizmo depth_override must be -1 or 0..=2")]
+    InvalidDepthOverride,
+    #[error("invalid gizmo depth_override tag or occluded_alpha")]
+    InvalidDepthTagOrAlpha,
+    #[error("gizmo depth_override out of range")]
+    DepthOverrideOutOfRange,
+}
+
 /// Per-group visibility and visual override settings in [`GizmoConfigStore`].
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GizmoGroupConfig {
@@ -25,7 +94,8 @@ impl Default for GizmoGroupConfig {
     }
 }
 
-/// Global and per-group configuration controlling gizmo visibility and scaling.
+/// Global and per-group configuration controlling gizmo visibility and
+/// scaling: the engine-side state of [`GizmoConfig`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GizmoConfigStore {
     pub enabled: bool,
@@ -48,6 +118,17 @@ impl GizmoConfigStore {
             global_line_width_scale: 1.0,
             groups: BTreeMap::new(),
         }
+    }
+
+    /// The store behind `config`.
+    #[must_use]
+    pub fn of(config: &GizmoConfig) -> &Self {
+        &config.state
+    }
+
+    /// The store behind `config`, to change.
+    pub fn of_mut(config: &mut GizmoConfig) -> &mut Self {
+        &mut config.state
     }
 
     /// Enable or disable all gizmo rendering globally.
@@ -96,5 +177,3 @@ impl GizmoConfigStore {
         Some(style)
     }
 }
-
-impl Resource for GizmoConfigStore {}

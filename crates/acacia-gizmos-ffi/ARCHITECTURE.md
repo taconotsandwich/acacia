@@ -35,13 +35,15 @@ Package: `acacia-rendering`. Zone: runtime.
    reads, and submits it at the script frame flush
    (`ScriptBridge.RegisterFrameFlush`). A format change is made on both
    sides.
-2. Every export inserts `GizmoConfigStore`, `Gizmos2D` and `Gizmos3D`
+2. Every export inserts `GizmoConfig`, `Gizmos2D` and `Gizmos3D`
    when the world lacks them, so scripts work before `GizmosPlugin`
    runs. A malformed stream returns `InvalidArgument` with the decoder's
    message as the last error; no world returns `InternalError`.
-3. `acacia_gizmos_set_group_style` routes through `checked_write` and
-   `acacia_gizmos::engine::check_set_group_style`: finite positive width
-   scale, opacity in `0..=1`, and depth override `-1` or valid raw tag.
+3. `acacia_gizmos_set_group_style` routes through `checked_write`,
+   decodes the depth override with `engine::depth_override_from_raw`
+   (`-1` or a valid raw tag) and then runs the same
+   `engine::check_set_group_style` as `GizmoConfig::set_group_style`:
+   finite positive width scale, opacity in `0..=1`.
 
 ## Dependencies
 

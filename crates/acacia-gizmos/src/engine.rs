@@ -1,7 +1,7 @@
 //! Engine-facing gizmo collection, binary tag conversion, and validated config
 //! writes that sit outside the game script API.
 
-use crate::config::GizmoConfigStore;
+use crate::config::{GizmoConfig, GizmoConfigStore, GizmoGroupStyleError};
 use crate::gizmos2d::Gizmos2D;
 use crate::gizmos3d::Gizmos3D;
 use crate::stream::GizmoPrimitiveBatch;
@@ -60,22 +60,7 @@ pub fn depth_mode_from_raw(tag: u8, occluded_alpha: f32) -> Option<GizmoDepthMod
     }
 }
 
-/// Validation failure for per-group gizmo style configuration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum GizmoGroupStyleError {
-    #[error("gizmo group line_width_scale must be finite and > 0")]
-    InvalidLineWidthScale,
-    #[error("gizmo group opacity must be in 0..=1")]
-    InvalidOpacity,
-    #[error("gizmo depth_override must be -1 or 0..=2")]
-    InvalidDepthOverride,
-    #[error("invalid gizmo depth_override tag or occluded_alpha")]
-    InvalidDepthTagOrAlpha,
-    #[error("gizmo depth_override out of range")]
-    DepthOverrideOutOfRange,
-}
-
-/// Validated per-group style update for [`GizmoConfigStore`].
+/// Validated per-group style update for [`GizmoConfig`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ValidatedGroupStyle {
     pub group: GizmoGroup,
@@ -84,14 +69,33 @@ pub struct ValidatedGroupStyle {
     pub depth_override: Option<GizmoDepthMode>,
 }
 
+/// Decode the C ABI form of a group's depth override: `-1` for none, else a
+/// depth tag read with `occluded_alpha`.
+pub fn depth_override_from_raw(
+    depth_override: i32,
+    occluded_alpha: f32,
+) -> Result<Option<GizmoDepthMode>, GizmoGroupStyleError> {
+    if depth_override < 0 {
+        if depth_override != -1 {
+            return Err(GizmoGroupStyleError::InvalidDepthOverride);
+        }
+        return Ok(None);
+    }
+    let Ok(tag) = u8::try_from(depth_override) else {
+        return Err(GizmoGroupStyleError::DepthOverrideOutOfRange);
+    };
+    depth_mode_from_raw(tag, occluded_alpha)
+        .map(Some)
+        .ok_or(GizmoGroupStyleError::InvalidDepthTagOrAlpha)
+}
+
 /// Validate a per-group style update against `current`.
 pub fn check_set_group_style(
-    _current: &GizmoConfigStore,
+    _current: &GizmoConfig,
     group: GizmoGroup,
     line_width_scale: f32,
     opacity: f32,
-    depth_override: i32,
-    occluded_alpha: f32,
+    depth_override: Option<GizmoDepthMode>,
 ) -> Result<ValidatedGroupStyle, GizmoGroupStyleError> {
     if !line_width_scale.is_finite() || line_width_scale <= 0.0 {
         return Err(GizmoGroupStyleError::InvalidLineWidthScale);
@@ -99,41 +103,33 @@ pub fn check_set_group_style(
     if !opacity.is_finite() || !(0.0..=1.0).contains(&opacity) {
         return Err(GizmoGroupStyleError::InvalidOpacity);
     }
-    let parsed_depth = if depth_override < 0 {
-        if depth_override != -1 {
-            return Err(GizmoGroupStyleError::InvalidDepthOverride);
-        }
-        None
-    } else if let Ok(tag) = u8::try_from(depth_override) {
-        let Some(mode) = depth_mode_from_raw(tag, occluded_alpha) else {
-            return Err(GizmoGroupStyleError::InvalidDepthTagOrAlpha);
-        };
-        Some(mode)
-    } else {
-        return Err(GizmoGroupStyleError::DepthOverrideOutOfRange);
-    };
+    if let Some(GizmoDepthMode::Occluded(alpha)) = depth_override
+        && !(0.0..=1.0).contains(&alpha)
+    {
+        return Err(GizmoGroupStyleError::InvalidDepthTagOrAlpha);
+    }
     Ok(ValidatedGroupStyle {
         group,
         line_width_scale,
         opacity,
-        depth_override: parsed_depth,
+        depth_override,
     })
 }
 
-/// Apply a validated per-group style update to [`GizmoConfigStore`].
-pub fn apply_set_group_style(store: &mut GizmoConfigStore, style: ValidatedGroupStyle) {
-    let entry = store.group_mut(style.group);
+/// Apply a validated per-group style update to [`GizmoConfig`].
+pub fn apply_set_group_style(config: &mut GizmoConfig, style: ValidatedGroupStyle) {
+    let entry = config.state.group_mut(style.group);
     entry.line_width_scale = style.line_width_scale;
     entry.opacity = style.opacity;
     entry.depth_override = style.depth_override;
 }
 
-/// Apply a global gizmo enabled toggle to [`GizmoConfigStore`].
-pub fn apply_set_enabled(store: &mut GizmoConfigStore, enabled: bool) {
-    store.set_enabled(enabled);
+/// Apply a global gizmo enabled toggle to [`GizmoConfig`].
+pub fn apply_set_enabled(config: &mut GizmoConfig, enabled: bool) {
+    config.state.set_enabled(enabled);
 }
 
-/// Apply a per-group gizmo enabled toggle to [`GizmoConfigStore`].
-pub fn apply_set_group_enabled(store: &mut GizmoConfigStore, (group, enabled): (GizmoGroup, bool)) {
-    store.set_group_enabled(group, enabled);
+/// Apply a per-group gizmo enabled toggle to [`GizmoConfig`].
+pub fn apply_set_group_enabled(config: &mut GizmoConfig, (group, enabled): (GizmoGroup, bool)) {
+    config.state.set_group_enabled(group, enabled);
 }

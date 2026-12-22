@@ -7,7 +7,7 @@ use acacia_editor_host::world_view::extensions::{WorldViewInfo, WorldViewProject
 use acacia_editor_host::world_view::geometry::CIRCLE_SEGMENTS;
 use acacia_editor_test_support::world_view::{node_2d, test_world};
 use acacia_editor_theme::viewport::ViewportPalette;
-use acacia_gizmos::{GizmoConfigStore, GizmoGroup};
+use acacia_gizmos::{GizmoConfig, GizmoGroup};
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use glam::Mat4;
 use uuid::Uuid;
@@ -254,7 +254,7 @@ fn a_loaded_2d_light_shows_an_icon_a_click_selects_until_the_lighting_gizmos_hid
         renderer
             .world_mut()
             .expect("the view holds a world")
-            .get_resource_mut::<GizmoConfigStore>()
+            .get_resource_mut::<GizmoConfig>()
             .expect("the World View draws gizmos")
             .set_group_enabled(GizmoGroup::LIGHTING, false);
         assert_eq!(

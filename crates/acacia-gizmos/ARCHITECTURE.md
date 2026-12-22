@@ -8,8 +8,9 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the drawing API (`Gizmos2D`, `Gizmos3D`), per-group configuration
-  (`GizmoConfigStore`), retained geometry and its components
+- Owns the drawing API (`Gizmos2D`, `Gizmos3D`), global and per-group
+  configuration (`GizmoConfig` over its `GizmoConfigStore`), retained
+  geometry and its components
   (`GizmoAsset2D`, `GizmoAsset3D`, `GizmoRenderer2D`, `GizmoRenderer3D`),
   and the per-frame collection (`GizmoRenderFrame`).
 - Owns the `AGZM` command stream codec that the C# API encodes and
@@ -27,12 +28,12 @@ Package: `acacia-rendering`. Zone: runtime.
 | `recorder` | `GizmoRecorder`, shared by both: style and matrix stacks, immediate batches by group, timed buckets |
 | `tessellate` | Lines, arcs, shapes, volumes and meshes turned into segments, triangles and markers |
 | `stream` | The GPU records `GizmoSegment`, `GizmoTriangle`, `GizmoMarker`, deferred `GizmoIconDraw` and `GizmoTextLabel`, `GizmoPrimitiveBatch`, `GizmoRenderFrame`, and the packed style flag word (`pack_style_flags` and the `unpack_*` functions) |
-| `style`, `config` | `GizmoStyle`, `GizmoDepthMode`, line style, cap, join, marker shape, `GizmoGroup`; `GizmoConfigStore` and `GizmoGroupConfig` |
+| `style`, `config` | `GizmoStyle`, `GizmoDepthMode`, line style, cap, join, marker shape, `GizmoGroup`; `GizmoConfig`, its `GizmoConfigStore`, `GizmoGroupConfig` and `GizmoGroupStyleError` |
 | `asset` | Retained pre-tessellated `GizmoAsset2D` and `GizmoAsset3D` and the components that place them on an entity |
 | `codec` | `GizmoCommandEncoder`, `GizmoOpcode`, `GizmoCodecError`; `src/codec/decoder.rs` holds `GizmoCommandDecoder` |
 | `transform_gizmo`, `handles`, `math` | `TransformGizmoState`, its draw and hit-test functions and `GizmoCameraView`; `Handles2D`, `Handles3D`, `HandleState`; axis hit tests and mouse-to-axis or plane projection |
 | `plugin` | `GizmosPlugin` and the `COLLECT_GIZMOS_SET` and `ADVANCE_GIZMOS_SET` system sets |
-| `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only collection/ticking, depth-mode wire tags, and validated config writes |
+| `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only collection/ticking, depth-mode wire tags, and the `check_*`/`apply_*` config writes `GizmoConfig` and the C ABI share |
 
 ## Key types
 
@@ -45,6 +46,9 @@ Package: `acacia-rendering`. Zone: runtime.
   depth override, layer mask) while copying, so retained assets and
   configuration are applied at collection, not at draw time.
 - `GizmoRenderFrame`: one 2D and one 3D batch, rebuilt every frame.
+- `GizmoConfig`: the world resource scripts switch gizmos and groups
+  with; the engine reads the `GizmoConfigStore` it holds through
+  `GizmoConfigStore::of`.
 - `GizmoCommandDecoder`: replays a stream onto `Gizmos2D` or `Gizmos3D`
   through the same drawing methods Rust callers use.
 
@@ -55,8 +59,8 @@ Package: `acacia-rendering`. Zone: runtime.
 2. `PreRender`, after `PropagateTransforms`: `collect_gizmos_system`
    (`COLLECT_GIZMOS_SET`) clears `GizmoRenderFrame`, then, if gizmos are
    enabled, collects both resources and every active `GizmoRenderer2D`
-   and `GizmoRenderer3D` at its global transform, filtered by
-   `GizmoConfigStore`.
+   and `GizmoRenderer3D` at its global transform, filtered by the
+   `GizmoConfig`.
 3. Render: `acacia-render` draws the frame's segments, triangles and
    markers per camera, by layer mask and depth mode.
 4. `PostRender`: `advance_gizmos_system` (`ADVANCE_GIZMOS_SET`) clears
@@ -113,8 +117,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `src/tests/` mirrors the modules: codec round trips and rejection,
   record sizes and flag packing, scopes, timed expiry, group filtering,
-  retained assets, tessellation, the plugin, projection and hit tests, the
-  transform gizmo and handles.
+  `GizmoConfig` writes and their refusals, retained assets, tessellation,
+  the plugin, projection and hit tests, the transform gizmo and handles.
 - Steps: `breadth.acacia-gizmos`.
 
 ## Entry points
@@ -123,4 +127,4 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia-runtime` for the `acacia-rendering` package, and by the editor
   viewport world in `acacia-rendering-editor`.
 - `COLLECT_GIZMOS_SET`: overlay systems order themselves before it.
-- `script`: opt-in script surface re-exporting 2D/3D gizmo resources, scopes, assets, renderers and styles.
+- `script`: opt-in script surface re-exporting 2D/3D gizmo resources, `GizmoConfig`, scopes, assets, renderers and styles.

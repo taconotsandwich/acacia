@@ -11,7 +11,7 @@ use crate::asset::affine2_to_mat4;
 #[cfg(not(feature = "server"))]
 use crate::asset::{GizmoRenderer2D, GizmoRenderer3D};
 #[cfg(not(feature = "server"))]
-use crate::config::GizmoConfigStore;
+use crate::config::{GizmoConfig, GizmoConfigStore};
 #[cfg(not(feature = "server"))]
 use crate::gizmos2d::Gizmos2D;
 #[cfg(not(feature = "server"))]
@@ -30,7 +30,7 @@ struct GizmosPluginInstalled;
 #[cfg(not(feature = "server"))]
 impl acacia_ecs::Resource for GizmosPluginInstalled {}
 
-/// Installs [`GizmoConfigStore`], [`Gizmos2D`], [`Gizmos3D`], and [`GizmoRenderFrame`],
+/// Installs [`GizmoConfig`], [`Gizmos2D`], [`Gizmos3D`], and [`GizmoRenderFrame`],
 /// collecting primitives in `Phase::PreRender` and ticking timed draws in `Phase::PostRender`.
 ///
 /// Installation is idempotent and becomes a zero-overhead no-op under the `server` feature.
@@ -48,8 +48,8 @@ impl Plugin for GizmosPlugin {
                 return;
             }
             app.add_resource(GizmosPluginInstalled);
-            if app.world.get_resource::<GizmoConfigStore>().is_none() {
-                app.add_resource(GizmoConfigStore::default());
+            if app.world.get_resource::<GizmoConfig>().is_none() {
+                app.add_resource(GizmoConfig::default());
             }
             if app.world.get_resource::<Gizmos2D>().is_none() {
                 app.add_resource(Gizmos2D::default());
@@ -73,8 +73,9 @@ impl Plugin for GizmosPlugin {
 #[cfg(not(feature = "server"))]
 fn collect_gizmos_system(world: &mut World) {
     let config = world
-        .get_resource::<GizmoConfigStore>()
+        .get_resource::<GizmoConfig>()
         .as_deref()
+        .map(GizmoConfigStore::of)
         .cloned()
         .unwrap_or_default();
     let mut frame = world.remove_resource::<GizmoRenderFrame>().unwrap_or_default();

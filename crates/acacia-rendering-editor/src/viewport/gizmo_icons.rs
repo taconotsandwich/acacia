@@ -6,7 +6,7 @@ use std::f32::consts::{FRAC_PI_4, TAU};
 use acacia_core::Entity;
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_editor_theme::viewport::rgba_u8;
-use acacia_gizmos::{GizmoConfigStore, GizmoGroup};
+use acacia_gizmos::{GizmoConfig, GizmoGroup};
 use acacia_node::NodeComponentRegistry;
 use glam::{Vec2, Vec3};
 
@@ -42,8 +42,8 @@ impl ViewportRenderer {
     pub(super) fn shows_gizmo(&self, kind: GizmoKind) -> bool {
         self.app
             .world
-            .get_resource::<GizmoConfigStore>()
-            .is_none_or(|store| store.is_enabled() && store.group(group(kind)).enabled)
+            .get_resource::<GizmoConfig>()
+            .is_none_or(|config| config.is_enabled() && config.is_group_enabled(group(kind)))
     }
 
     /// Half the side of an icon's square, in buffer pixels.

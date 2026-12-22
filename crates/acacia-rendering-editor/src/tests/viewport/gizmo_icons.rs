@@ -13,7 +13,7 @@ use acacia_editor_host::world_view::light_handles::LightEdit;
 use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::Rgba8;
 use acacia_editor_theme::viewport::{ViewportPalette, rgba_u8};
-use acacia_gizmos::{GizmoConfigStore, GizmoGroup};
+use acacia_gizmos::{GizmoConfig, GizmoGroup};
 use acacia_node::NodeComponentRegistry;
 use glam::Vec2;
 
@@ -59,11 +59,11 @@ fn screen(renderer: &ViewportRenderer, position: Vec3) -> Vec2 {
     renderer.screen_position(position).expect("in front of the view")
 }
 
-fn gizmo_settings(renderer: &mut ViewportRenderer) -> &mut GizmoConfigStore {
+fn gizmo_settings(renderer: &mut ViewportRenderer) -> &mut GizmoConfig {
     renderer
         .app
         .world
-        .get_resource_mut::<GizmoConfigStore>()
+        .get_resource_mut::<GizmoConfig>()
         .expect("the World View draws gizmos")
 }
 

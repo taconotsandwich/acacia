@@ -23039,7 +23039,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Enable or disable gizmo collection globally via GizmoConfigStore.</summary>
+    /// <summary>Enable or disable gizmo collection globally via GizmoConfig.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_gizmos_set_enabled_native(byte enabled);
@@ -23087,7 +23087,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Enable or disable a specific gizmo group in GizmoConfigStore.</summary>
+    /// <summary>Enable or disable a specific gizmo group in GizmoConfig.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_set_group_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_gizmos_set_group_enabled_native(ushort group, byte enabled);
@@ -23111,7 +23111,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Read whether a specific gizmo group is enabled in GizmoConfigStore.</summary>
+    /// <summary>Read whether a specific gizmo group is enabled in GizmoConfig.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_get_group_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_gizmos_get_group_enabled_native(ushort group, IntPtr out_enabled);

@@ -459,7 +459,7 @@ mod wiring {
         resources.register::<acacia_render::ScreenSize>();
         #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
         {
-            resources.register::<acacia_gizmos::GizmoConfigStore>();
+            resources.register::<acacia_gizmos::GizmoConfig>();
             resources.register::<acacia_gizmos::Gizmos2D>();
             resources.register::<acacia_gizmos::Gizmos3D>();
         }
