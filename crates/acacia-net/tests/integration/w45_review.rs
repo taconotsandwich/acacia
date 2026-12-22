@@ -1,38 +1,31 @@
-//! Integration coverage for the W4.5 review fixes.
+//! Regressions at the edges between interest, authority, replication and the transport.
 //!
-//! Verifies the cross-module composition guarantees the W4.5 reviewers
-//! flagged as missing:
-//!
-//! 1. `OwnerOnly` and `Custom` outside the spatial radius are still
-//!    evaluated (was: silently dropped — B1 correctness).
-//! 2. Disconnect drops `ReplicationAcks[conn]`,
-//!    `InterestTracker::client_sets[conn]`, and `ValidationBaseline`
-//!    entries for owned entities (B2 + B10 integration).
-//! 3. Replication + interest composition: tracker filters which entities
-//!    replication ships (B9 integration).
-//! 4. AuthRejected reason surfaces on the client side (S7 ergonomics);
-//!    this one runs over real QUIC and so requires the `quic` feature.
+//! 1. `OwnerOnly`, `TeamOnly` and `Custom` visibility is evaluated outside the spatial radius.
+//! 2. A disconnect drops the client's `InterestTracker` set and the `ValidationBaseline` entries
+//!    of the entities it owned.
+//! 3. Replication ships what the `InterestTracker` resource admits, and everything without one.
+//! 4. A rejected credential's reason reaches the client over QUIC.
 
+#[cfg(feature = "quic")]
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+#[cfg(feature = "quic")]
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::{Component, World};
+use acacia_ecs::World;
 use acacia_net::authority::{net_authority_handle_disconnect, register_default_validators};
 use acacia_net::core::net::NetEvent;
-use acacia_net::core::plugin::TransportChoice;
-use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::interest::plugin::net_interest_update;
 use acacia_net::interest::visibility::VisibilityPredicate;
-use acacia_net::interest::{InterestConfig, InterestTracker, NetworkVisibility, TeamId};
-use acacia_net::replication::{NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin};
-use acacia_net::{
-    ConnectionId, NetPlugin, NetSession, NetworkOwner, Replicated, ValidationBaseline, ValidatorRegistry,
-};
+use acacia_net::interest::{InterestConfig, InterestTracker, NetworkInterest, NetworkVisibility, TeamId};
+use acacia_net::replication::NetworkEntityMappings;
+use acacia_net::{ConnectionId, NetworkOwner, ValidationBaseline, ValidatorRegistry};
 #[cfg(feature = "quic")]
-use acacia_net::{NetworkCredentials, QuicLocalDevelopmentIdentity, TransportConfig};
+use acacia_net::{NetPlugin, NetSession, NetworkCredentials, QuicLocalDevelopmentIdentity, TransportConfig};
 use glam::Vec3;
-use serde::{Deserialize, Serialize};
+
+use crate::script_support::session::ScriptSession;
 
 // ---------------------------------------------------------------------------
 // 1) OwnerOnly outside radius is still visible to owner.
@@ -165,41 +158,6 @@ fn team_only_entity_outside_radius_visible_to_team() {
 // 2) Disconnect cleans up per-module state.
 // ---------------------------------------------------------------------------
 
-fn make_addr(port: u16) -> SocketAddr {
-    format!("127.0.0.1:{port}").parse().unwrap()
-}
-
-#[test]
-fn replication_acks_disconnect_cleanup() {
-    use acacia_net::replication::ConnectionAckState;
-    // Direct mechanical test: pre-populate ReplicationAcks, simulate
-    // disconnect via the systems path, observe the entry is removed.
-
-    let mut world = World::new();
-    let mut acks = ReplicationAcks::default();
-    let conn = ConnectionId(42);
-    let state: &mut ConnectionAckState = acks.ensure(conn);
-    state.last_acked_tick = 7;
-    world.insert_resource(acks);
-
-    // Register and emit a Disconnected event. The event must flow through
-    // the double-buffered queue (swap then read) just like in production.
-    world.register_event::<NetEvent>();
-    world.send_event(NetEvent::Disconnected {
-        conn,
-        reason: acacia_net::DisconnectReason::LocalClose,
-    });
-    world.swap_events();
-
-    acacia_net::replication::systems::net_recv_disconnect(&mut world);
-
-    let acks = world.resource::<ReplicationAcks>();
-    assert!(
-        acks.get(conn).is_none(),
-        "ReplicationAcks entry for {conn:?} should be removed after Disconnected"
-    );
-}
-
 #[test]
 fn interest_tracker_disconnect_cleanup() {
     let mut world = World::new();
@@ -275,90 +233,35 @@ fn validation_baseline_disconnect_cleanup() {
 // 3) Replication + Interest composition.
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, PartialEq, Component, Replicated, Serialize, Deserialize)]
-struct InterestProbe {
-    value: u32,
-}
-
 #[test]
 fn replication_gates_through_interest_tracker() {
-    let fabric = LoopbackFabric::new();
+    let mut session = ScriptSession::connect(|_| {}, |_| {});
+    let conn = session.conn;
 
-    // Server: ReplicationPlugin + InterestTracker. We need the tracker
-    // present as a resource so net_sync_server consults it.
-    let mut server = App::new();
-    let plugin = NetPlugin::new()
-        .transport(TransportChoice::Loopback {
-            fabric: fabric.clone(),
-            local: make_addr(7301),
-        })
-        .same_thread();
-    let rep = ReplicationPlugin::server(&plugin);
-    rep.replicate::<InterestProbe>();
-    server.add_plugin(plugin);
-    server.add_plugin(rep);
+    // Replication reads the tracker resource itself, so nothing here updates the client's set.
+    let mut tracker = InterestTracker::new(InterestConfig::new(200.0));
+    tracker.add_client(conn);
+    session.server.app.world.insert_resource(tracker);
+    let entity = session.server.spawn(7);
 
-    // Insert tracker manually (we don't use InterestPlugin here to keep
-    // the test independent of the LateUpdate update system; the gating
-    // logic only needs has_client/client_set to return).
-    let tracker = InterestTracker::new(InterestConfig::new(200.0));
-    server.world.insert_resource(tracker);
-    server
-        .world
-        .resource::<NetSession>()
-        .start_server(make_addr(7301))
-        .expect("start server");
-    server.run_once();
-
-    // Client.
-    let mut client = App::new();
-    let cplugin = NetPlugin::new()
-        .transport(TransportChoice::Loopback {
-            fabric: fabric.clone(),
-            local: make_addr(7302),
-        })
-        .same_thread();
-    let crep = ReplicationPlugin::client(&cplugin);
-    crep.replicate::<InterestProbe>();
-    client.add_plugin(cplugin);
-    client.add_plugin(crep);
-    client.run_once();
-
-    client.world.resource::<NetSession>().connect(make_addr(7301)).unwrap();
-
-    // Drive until server sees the connection.
-    for _ in 0..50 {
-        server.update();
-        client.update();
-        if !server.world.resource::<NetSession>().connections().is_empty() {
-            break;
-        }
-    }
-    assert!(!server.world.resource::<NetSession>().connections().is_empty());
-
-    let conn = server.world.resource::<NetSession>().connections()[0];
-
-    // Server: spawn the entity, attach the component, then explicitly
-    // *exclude* it from the tracker's client set (the conn is registered
-    // but the entity is not in its relevancy set).
-    let server_entity = server.world.spawn();
-    server.world.insert(server_entity, InterestProbe { value: 7 });
-    {
-        let tracker = server.world.resource_mut::<InterestTracker>();
-        tracker.add_client(conn);
-        // No track_entity / no set_view_origin => set is empty.
-    }
-
-    // Pump the loopback for a few ticks and confirm the client never
-    // materializes the entity (it's gated by interest, set is empty).
     for _ in 0..20 {
-        server.update();
-        client.update();
+        session.tick();
+        assert!(
+            session.client.app.world.resource::<NetworkEntityMappings>().is_empty(),
+            "a client must not receive an entity outside its interest set"
+        );
     }
+
+    let world = &mut session.server.app.world;
+    world.set_view(conn, Vec3::ZERO, 200.0).unwrap();
+    world.track(entity, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
+    net_interest_update(world);
     assert!(
-        client.world.resource::<NetworkEntityMappings>().is_empty(),
-        "interest-gated client must not materialize entities outside its set"
+        session.pump_until(|session| session.replica(entity).is_some()),
+        "the entity must arrive once the client's interest set holds it"
     );
+    let replica = session.replica(entity).unwrap();
+    assert_eq!(session.client.read(replica).health, 7);
 }
 
 // ---------------------------------------------------------------------------
@@ -462,83 +365,18 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
 
 #[test]
 fn replication_without_interest_tracker_ships_to_all() {
-    // Sanity: when no InterestTracker is registered, replication keeps
-    // the prior behaviour and ships to every connection.
-    let fabric = LoopbackFabric::new();
+    let mut session = ScriptSession::connect(|_| {}, |_| {});
+    assert!(session.server.app.world.get_resource::<InterestTracker>().is_none());
+    let entity = session.server.spawn(99);
 
-    let mut server = App::new();
-    let plugin = NetPlugin::new()
-        .transport(TransportChoice::Loopback {
-            fabric: fabric.clone(),
-            local: make_addr(7311),
-        })
-        .same_thread();
-    let rep = ReplicationPlugin::server(&plugin);
-    rep.replicate::<InterestProbe>();
-    server.add_plugin(plugin);
-    server.add_plugin(rep);
-    server
-        .world
-        .resource::<NetSession>()
-        .start_server(make_addr(7311))
-        .expect("start server");
-    server.run_once();
-
-    let mut client = App::new();
-    let cplugin = NetPlugin::new()
-        .transport(TransportChoice::Loopback {
-            fabric: fabric.clone(),
-            local: make_addr(7312),
-        })
-        .same_thread();
-    let crep = ReplicationPlugin::client(&cplugin);
-    crep.replicate::<InterestProbe>();
-    client.add_plugin(cplugin);
-    client.add_plugin(crep);
-    client.run_once();
-
-    client.world.resource::<NetSession>().connect(make_addr(7311)).unwrap();
-
-    for _ in 0..50 {
-        server.update();
-        client.update();
-        if !server.world.resource::<NetSession>().connections().is_empty() {
-            break;
-        }
-    }
-    assert!(!server.world.resource::<NetSession>().connections().is_empty());
-
-    let server_entity = server.world.spawn();
-    server.world.insert(server_entity, InterestProbe { value: 99 });
-
-    // Without an InterestTracker resource on the server, the client must
-    // still receive the component.
-    let mut delivered = None;
-    for _ in 0..20 {
-        server.update();
-        client.update();
-        let Some(network_id) = server.world.resource::<NetworkEntityRegistry>().id_for(server_entity) else {
-            continue;
-        };
-        let client_peer = client.world.resource::<NetSession>().connections()[0];
-        let Some(client_entity) = client
-            .world
-            .resource::<NetworkEntityMappings>()
-            .resolve(client_peer, network_id)
-        else {
-            continue;
-        };
-        if client
-            .world
-            .get_component::<InterestProbe>(client_entity)
-            .is_some_and(|probe| probe.value == 99)
-        {
-            delivered = Some(client_entity);
-            break;
-        }
-    }
+    let delivered = (0..20).any(|_| {
+        session.tick();
+        session
+            .replica(entity)
+            .is_some_and(|replica| session.client.read(replica).health == 99)
+    });
     assert!(
-        delivered.is_some(),
+        delivered,
         "replication must ship to every connection when no InterestTracker is present"
     );
 }

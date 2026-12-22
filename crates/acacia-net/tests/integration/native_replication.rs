@@ -1,4 +1,3 @@
-use std::cell::RefCell;
 use std::sync::Arc;
 
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
@@ -9,29 +8,22 @@ use acacia_net::replication::ecs_ir_server::EcsIrServerReplication;
 use acacia_net::replication::ecs_ir_wire::{EcsIrMessage, EcsIrSnapshotBatch, decode_ecs_ir_message};
 use acacia_net::replication::entity::{NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry};
 use acacia_net::replication::script::{
-    NativeScriptReplication, ScriptFieldRecord, ScriptFieldStorage, ScriptReplicationCatalog, ScriptSnapshot,
-    decode_script_snapshot, discover_world_script_replication_catalog, encode_script_snapshot,
+    ScriptFieldRecord, ScriptFieldStorage, ScriptSnapshot, decode_script_snapshot,
+    discover_world_script_replication_catalog, encode_script_snapshot,
 };
 use acacia_script_fields::field_map::{
-    DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
-    reflection::seal_script_layout_fingerprint,
+    DYNAMIC_TAG_I32, FieldEntry, FieldMapResource, ReplicationPolicy, reflection::seal_script_layout_fingerprint,
 };
-use acacia_script_host::{
-    access::read_component, attach::attach_pending_native_scripts, registry::NativeScriptRegistry,
-    storage::register_script_components, teardown::install_native_script_teardown_observer,
-};
-use acacia_script_rs::script::{Awake, OnDestroy, ScriptCtx, script};
+use acacia_script_host::{access::read_component, attach::attach_pending_native_scripts};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use {
-    acacia_script_fields::{GCHandle, PendingScriptFields, ScriptReferenceTable},
+    acacia_script_fields::{PendingScriptFields, ScriptReferenceTable},
     acacia_scripting_core::{
-        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptDispatchScope, ScriptMutationBatch, ScriptSlot,
-        ScriptTypeId, ScriptTypeMap,
+        CallbackMask, ManagedScriptStore, ScriptDispatchScope, ScriptMutationBatch, ScriptTypeMap,
     },
 };
 
-const PEER: ConnectionId = ConnectionId(7);
-const MANAGED: ScriptTypeId = ScriptTypeId::from_raw_unchecked(0xa100_0000_0000_0001);
+use crate::script_support::{Fixture, MANAGED, PEER, Player, with_destroyed};
 
 #[path = "native_replication/assets.rs"]
 mod assets;
@@ -51,163 +43,6 @@ mod nodes;
 mod ownership;
 #[path = "native_replication/readiness.rs"]
 mod readiness;
-
-fn with_destroyed<R>(f: impl FnOnce(&RefCell<Vec<i32>>) -> R) -> R {
-    thread_local! {
-        static DESTROYED: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
-    }
-    DESTROYED.with(f)
-}
-
-#[script]
-#[derive(Clone, Default)]
-struct Player {
-    #[replicated(predict)]
-    health: i32,
-    #[replicated]
-    name: String,
-    #[replicated]
-    inventory: Vec<i32>,
-    #[field]
-    local_label: String,
-    awake_health: i32,
-    local_counter: u32,
-}
-
-impl Awake for Player {
-    fn awake(&mut self, _cx: &mut ScriptCtx) {
-        self.awake_health = self.health;
-    }
-}
-
-impl OnDestroy for Player {
-    fn on_destroy(&mut self, _cx: &mut ScriptCtx) {
-        with_destroyed(|values| values.borrow_mut().push(self.health));
-    }
-}
-
-struct Fixture {
-    world: World,
-    registry: Arc<NativeScriptRegistry>,
-    component: ComponentTypeId,
-    catalog: ScriptReplicationCatalog,
-}
-
-impl Fixture {
-    fn new(mixed: bool) -> Self {
-        let mut world = World::new();
-        world.register_component::<acacia_net::authority::NetworkOwner>("NetworkOwner");
-        PendingScriptFields::register(&mut world);
-        ScriptReferenceTable::register(&mut world);
-        world.insert_resource(ManagedScriptStore::new());
-        world.insert_resource(ScriptStorageEpoch::default());
-        world.insert_resource(NetworkEntityRegistry::new());
-        world.insert_resource(NetworkEntityMappings::new());
-        if mixed {
-            let metadata = FieldBlobEntry {
-                type_id: MANAGED.value(),
-                layout_fingerprint: 0,
-                network_schema_id: 0,
-                blob_size: 4,
-                blob_alignment: 4,
-                fields: vec![FieldEntry {
-                    former_names: Vec::new(),
-                    type_tag: DYNAMIC_TAG_I32,
-                    replication: ReplicationPolicy::replicated(false, false),
-                    ecs_offset: 0,
-                    name: "Health".into(),
-                }],
-                dynamic_fields: Vec::new(),
-                default_blob: vec![0; 4],
-                dynamic_defaults: Vec::new(),
-            };
-            let metadata = seal_script_layout_fingerprint(metadata).unwrap();
-            let mut types = ScriptTypeMap::new();
-            types.register(
-                MANAGED,
-                "Game.Health".into(),
-                metadata.layout_fingerprint,
-                CallbackMask::NONE,
-            );
-            types.register_field_blob(MANAGED, 4, 4, 4);
-            world.insert_resource(types);
-            world.insert_resource(FieldMapResource::from_entries(vec![metadata]));
-        }
-        let mut registry = NativeScriptRegistry::new();
-        registry.register_linked(None).unwrap();
-        register_script_components(&mut world, &mut registry).unwrap();
-        let registry = Arc::new(registry);
-        let component = registry.iter().next().unwrap().component_type_id().unwrap();
-        install_native_script_teardown_observer(&mut world, registry.clone());
-        world.insert_resource(NativeScriptReplication::new(registry.clone()).unwrap());
-        let catalog = discover_world_script_replication_catalog(&world).unwrap();
-        Self {
-            world,
-            registry,
-            component,
-            catalog,
-        }
-    }
-
-    fn spawn(&mut self, health: i32, mixed: bool) -> Entity {
-        let entity = self.world.spawn();
-        self.write(
-            entity,
-            Player {
-                health,
-                name: "Acacia".into(),
-                inventory: vec![2, 3],
-                local_label: "server only".into(),
-                local_counter: 42,
-                ..Player::default()
-            },
-        );
-        if mixed {
-            self.world
-                .resource_mut::<ManagedScriptStore>()
-                .insert(
-                    entity,
-                    MANAGED,
-                    ManagedScriptEntry::new(
-                        ScriptSlot::new(GCHandle(0), entity_bits(entity), CallbackMask::NONE),
-                        150i32.to_le_bytes().to_vec(),
-                    ),
-                    4,
-                )
-                .unwrap();
-        }
-        entity
-    }
-
-    fn read(&self, entity: Entity) -> Player {
-        read_component::<Player>(WorldAccess::from_shared(&self.world), entity, self.component)
-            .unwrap()
-            .clone()
-    }
-
-    fn write(&mut self, entity: Entity, value: Player) {
-        self.world
-            .add_boxed_component_by_id(entity, self.component, Box::new(value))
-            .unwrap();
-    }
-
-    fn replica(&self, network_id: NetworkEntityId) -> Entity {
-        self.world
-            .resource::<NetworkEntityMappings>()
-            .resolve_inbound(PEER, network_id)
-            .unwrap()
-            .unwrap()
-    }
-
-    fn activate(&mut self) {
-        let report = attach_pending_native_scripts(&mut self.world, &self.registry);
-        assert!(report.failures.is_empty(), "{:?}", report.failures);
-    }
-}
-
-fn entity_bits(entity: Entity) -> u64 {
-    (u64::from(entity.generation()) << 32) | u64::from(entity.index())
-}
 
 fn bridge() -> ReplicationBridgeSession {
     let bridge = ReplicationBridgeSession::new();

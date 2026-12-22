@@ -1,3 +1,5 @@
+use acacia_net::core::net::NetEvent;
+
 use super::*;
 
 // ---------------------------------------------------------------------------
@@ -93,5 +95,36 @@ fn ack_progression_end_to_end() {
             .resource::<ReplicationAcks>()
             .get(conn)
             .map(|s| s.last_acked_tick)
+    );
+}
+
+#[test]
+fn replication_acks_disconnect_cleanup() {
+    use acacia_net::replication::ConnectionAckState;
+    // Direct mechanical test: pre-populate ReplicationAcks, simulate
+    // disconnect via the systems path, observe the entry is removed.
+
+    let mut world = World::new();
+    let mut acks = ReplicationAcks::default();
+    let conn = ConnectionId(42);
+    let state: &mut ConnectionAckState = acks.ensure(conn);
+    state.last_acked_tick = 7;
+    world.insert_resource(acks);
+
+    // Register and emit a Disconnected event. The event must flow through
+    // the double-buffered queue (swap then read) just like in production.
+    world.register_event::<NetEvent>();
+    world.send_event(NetEvent::Disconnected {
+        conn,
+        reason: acacia_net::DisconnectReason::LocalClose,
+    });
+    world.swap_events();
+
+    acacia_net::replication::systems::net_recv_disconnect(&mut world);
+
+    let acks = world.resource::<ReplicationAcks>();
+    assert!(
+        acks.get(conn).is_none(),
+        "ReplicationAcks entry for {conn:?} should be removed after Disconnected"
     );
 }

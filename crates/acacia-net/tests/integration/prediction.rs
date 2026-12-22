@@ -8,7 +8,7 @@
 //! resource installation and drives the local prediction loop without a
 //! server connection. Reconciliation behavior is covered by the unit tests
 //! in `src/prediction/systems.rs`, while bidirectional loopback composition
-//! is covered by `tests/integration/cross_module/composition.rs`.
+//! is covered by the `bridge` submodule.
 
 use std::net::SocketAddr;
 
@@ -20,6 +20,9 @@ use acacia_net::prediction::{
     ServerSnapshot,
 };
 use acacia_net::{ChannelKind, NetInbox, NetMessage, NetPlugin, NetSession};
+
+#[cfg(feature = "replication")]
+mod bridge;
 
 #[derive(NetMessage, Debug, Clone, PartialEq)]
 struct PlayerInput {

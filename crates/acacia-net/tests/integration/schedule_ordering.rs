@@ -1,42 +1,8 @@
-//! Schedule-ordering regression tests for `AllPlugins`.
+//! The networking plugins build into one schedule whose passes run in the canonical order.
 //!
-//! W9_CORRECTNESS.md #9 noted that the canonical
-//!
-//! ```text
-//! net_validate -> net_interest -> net_sync -> net_flush    (LateUpdate)
-//! ```
-//!
-//! ordering established by [`acacia_net::AllPlugins`] is enforced through
-//! named set labels on both regular and exclusive systems. This module checks
-//! the public marker graph that mirrors those labels.
-//!
-//! Strategy:
-//!
-//! The exclusive systems that do the real work are anonymous
-//! `Box<dyn FnMut>` values, so we cannot identify them by name from outside
-//! the crate. We instead exercise the named-set markers that every module
-//! registers (`net_validate_marker`, `net_interest_marker`,
-//! `net_sync_marker`, `net_flush_marker`, `net_interp_marker`). These are
-//! regular systems installed via `Schedule::add_system_to_set`; their run
-//! order reflects the same set-ordering graph the exclusive systems use.
-//!
-//! By installing a peer system in each named set that records its
-//! invocation order in a shared resource, we observe the actual run
-//! sequence after a single tick.
-//!
-//! The explicit LateUpdate edges in the modules' `build` calls are:
-//!
-//! - `net_validate -> net_sync`  (from `AuthorityPlugin`)
-//! - `net_interest -> net_sync`  (from `InterestPlugin`)
-//! - `net_sync -> net_flush`      (from `ReplicationPlugin`)
-//!
-//! If a future contributor inverts one of the `configure_set_order` calls or
-//! stops registering one of the markers, this test fails.
-//!
-//! `AllPlugins` is constructed with every module enabled by the
-//! Cargo-feature gating on this module's `mod` line in `main.rs`; modules
-//! whose features are not enabled are simply omitted from the recorded
-//! sequence.
+//! Each test adds a peer system to the named sets and records the order in which one tick runs
+//! them, so it observes the graph that the plugins' `configure_set_order` edges make. Two systems
+//! with no edge between them run in the order they were added.
 
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
@@ -49,27 +15,28 @@ use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interest::{InterestConfig, InterestPlugin, InterestTracker};
 use acacia_net::interpolation::InterpolationPlugin;
-use acacia_net::replication::ReplicationPlugin;
+use acacia_net::replication::{ECS_IR_EMIT_SET, EcsIrReplicationPlugin, EcsIrReplicationStatus, ReplicationPlugin};
 use acacia_net::rpc::RpcPlugin;
-use acacia_net::{AllPlugins, NetPlugin};
+use acacia_net::{AllPlugins, NetPlugin, SessionRole};
+
+use crate::script_support::session::{ScriptSession, Side};
 
 fn addr(port: u16) -> SocketAddr {
     format!("127.0.0.1:{port}").parse().unwrap()
 }
 
-/// Shared log of observed marker-system invocations. The peer systems
-/// installed in each named set push their label here on every tick.
+/// The labels of the peer systems that ran, in the order they ran.
 #[derive(Default, Clone)]
-struct OrderingLog(Arc<Mutex<Vec<&'static str>>>);
+pub(crate) struct OrderingLog(pub(crate) Arc<Mutex<Vec<&'static str>>>);
 
 impl Resource for OrderingLog {}
 
 impl OrderingLog {
-    fn snapshot(&self) -> Vec<&'static str> {
+    pub(crate) fn snapshot(&self) -> Vec<&'static str> {
         self.0.lock().expect("OrderingLog poisoned").clone()
     }
 
-    fn clear(&self) {
+    pub(crate) fn clear(&self) {
         self.0.lock().expect("OrderingLog poisoned").clear();
     }
 }
@@ -185,134 +152,71 @@ fn all_plugins_late_update_marker_order_is_canonical() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Update canonical ordering for the client-side modules: replication's
-// apply runs before interpolation's ingest/apply.
-//
-// The full Update pipeline today:
-//
-//   net_apply_client (Update, set net_sync)
-//   net_interp_ingest (Update, set net_interp)
-//   net_interp_apply (Update, set net_interp)
-//   rpc dispatch    (Update — RpcPlugin currently installs no system)
-// ---------------------------------------------------------------------------
+/// The modules that stand between the network plugin and script replication.
+fn add_modules(app: &mut App) {
+    app.add_plugin(AuthorityPlugin::new());
+    app.add_plugin(InterestPlugin::new(InterestTracker::new(InterestConfig::new(1000.0))));
+}
 
 #[test]
-fn all_plugins_update_marker_order_runs_replication_before_interpolation() {
-    let fabric = LoopbackFabric::new();
+fn script_replication_late_update_order_is_canonical() {
     let mut app = App::new();
-
-    let net = NetPlugin::new()
-        .transport(TransportChoice::Loopback {
-            fabric: fabric.clone(),
-            local: addr(9150),
-        })
-        .same_thread();
-    let rep = ReplicationPlugin::client(&net);
-    let tracker = InterestTracker::new(InterestConfig::new(1000.0));
-
-    app.add_plugins(AllPlugins {
-        net,
-        authority: Some(AuthorityPlugin::new()),
-        interest: Some(InterestPlugin::new(tracker)),
-        replication: Some(rep),
-        interpolation: Some(InterpolationPlugin::new()),
-        rpc: Some(RpcPlugin::client(&NetPlugin::new())),
-    });
+    app.add_plugin(
+        NetPlugin::new()
+            .transport(TransportChoice::Loopback {
+                fabric: LoopbackFabric::new(),
+                local: addr(9400),
+            })
+            .same_thread(),
+    );
+    add_modules(&mut app);
+    app.add_plugin(EcsIrReplicationPlugin);
 
     let log = OrderingLog::default();
     app.add_resource(log.clone());
 
-    fn peer_net_sync(log: ResMut<OrderingLog>) {
-        log.0.lock().unwrap().push("net_sync");
+    fn interest(log: ResMut<OrderingLog>) {
+        log.0.lock().unwrap().push("interest");
     }
-    fn peer_net_interp(log: ResMut<OrderingLog>) {
-        log.0.lock().unwrap().push("net_interp");
+    fn emit(log: ResMut<OrderingLog>) {
+        log.0.lock().unwrap().push("emit");
     }
-    app.schedule.add_system_to_set(Phase::Update, "net_sync", peer_net_sync);
+    fn send(log: ResMut<OrderingLog>) {
+        log.0.lock().unwrap().push("send");
+    }
+    fn flush(log: ResMut<OrderingLog>) {
+        log.0.lock().unwrap().push("flush");
+    }
+    // Added last to first, so only the plugins' edges can put them in order.
+    app.schedule.add_system_to_set(Phase::LateUpdate, "net_flush", flush);
     app.schedule
-        .add_system_to_set(Phase::Update, "net_interp", peer_net_interp);
+        .add_system_to_set(Phase::LateUpdate, "net_replication_transport_send", send);
+    app.schedule.add_system_to_set(Phase::LateUpdate, ECS_IR_EMIT_SET, emit);
+    app.schedule
+        .add_system_to_set(Phase::LateUpdate, "net_interest", interest);
 
-    log.clear();
     app.update();
+    assert_eq!(log.snapshot(), ["interest", "emit", "send", "flush"]);
+}
 
-    let observed = log.snapshot();
-    let net_sync_idx = observed
-        .iter()
-        .position(|s| *s == "net_sync")
-        .unwrap_or_else(|| panic!("expected net_sync marker to fire; observed sequence: {observed:?}"));
-    let net_interp_idx = observed
-        .iter()
-        .position(|s| *s == "net_interp")
-        .unwrap_or_else(|| panic!("expected net_interp marker to fire; observed sequence: {observed:?}"));
-
-    assert!(
-        net_sync_idx < net_interp_idx,
-        "net_sync marker must run before net_interp marker (configure_set_order edge); \
-         observed sequence: {observed:?}"
-    );
+fn assert_ticks_as(mut session: ScriptSession, side: fn(&ScriptSession) -> &Side, role: SessionRole) {
+    for _ in 0..3 {
+        session.tick();
+    }
+    let status = side(&session).app.world.resource::<EcsIrReplicationStatus>();
+    assert_eq!(status.role(), role);
+    assert_eq!(status.ready_peers(), 1);
+    assert_eq!(status.last_error(), None);
 }
 
 #[test]
-fn all_plugins_builds_with_every_module_enabled() {
-    let fabric = LoopbackFabric::new();
-    let mut app = App::new();
-
-    let net = NetPlugin::new()
-        .transport(TransportChoice::Loopback {
-            fabric: fabric.clone(),
-            local: addr(9200),
-        })
-        .same_thread();
-    let rep = ReplicationPlugin::server(&net);
-    let tracker = InterestTracker::new(InterestConfig::new(1000.0));
-
-    app.add_plugins(AllPlugins {
-        net,
-        authority: Some(AuthorityPlugin::new()),
-        interest: Some(InterestPlugin::new(tracker)),
-        replication: Some(rep),
-        interpolation: Some(InterpolationPlugin::new()),
-        rpc: Some(RpcPlugin::server(&NetPlugin::new())),
-    });
-
-    // Ticking must not panic on any phase boundary, even with no
-    // entities / no connections. This is a regression test for
-    // "AllPlugins composes cleanly with the full module set."
-    for _ in 0..3 {
-        app.update();
-    }
+fn server_modules_build_and_tick_together() {
+    let session = ScriptSession::connect(add_modules, |_| {});
+    assert_ticks_as(session, |session| &session.server, SessionRole::Server);
 }
 
-// ---------------------------------------------------------------------------
-// Sanity: a client-side AllPlugins (Replication as client + interpolation
-// + rpc client) also builds cleanly and ticks.
-// ---------------------------------------------------------------------------
-
 #[test]
-fn all_plugins_client_side_builds_and_ticks() {
-    let fabric = LoopbackFabric::new();
-    let mut app = App::new();
-
-    let net = NetPlugin::new()
-        .transport(TransportChoice::Loopback {
-            fabric: fabric.clone(),
-            local: addr(9300),
-        })
-        .same_thread();
-    let rep = ReplicationPlugin::client(&net);
-    let tracker = InterestTracker::new(InterestConfig::new(1000.0));
-
-    app.add_plugins(AllPlugins {
-        net,
-        authority: Some(AuthorityPlugin::new()),
-        interest: Some(InterestPlugin::new(tracker)),
-        replication: Some(rep),
-        interpolation: Some(InterpolationPlugin::new()),
-        rpc: Some(RpcPlugin::client(&NetPlugin::new())),
-    });
-
-    for _ in 0..3 {
-        app.update();
-    }
+fn client_modules_build_and_tick_together() {
+    let session = ScriptSession::connect(|_| {}, add_modules);
+    assert_ticks_as(session, |session| &session.client, SessionRole::Client);
 }
