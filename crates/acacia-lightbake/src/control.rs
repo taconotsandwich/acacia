@@ -8,15 +8,9 @@ pub struct BakeProgress {
     pub phase: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("Lighting bake cancelled.")]
 pub struct BakeCancelled;
-
-impl std::fmt::Display for BakeCancelled {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("Lighting bake cancelled.")
-    }
-}
-impl std::error::Error for BakeCancelled {}
 
 /// Cooperative control shared by the CLI, saved-scene baker and editor worker.
 #[derive(Clone, Default)]

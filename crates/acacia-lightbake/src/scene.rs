@@ -1,8 +1,6 @@
 //! The scene a bake traces: triangles with Lambertian materials, the
 //! analytic lights and a uniform environment.
 
-use std::fmt;
-
 use glam::{Affine3A, Vec3};
 
 use crate::light::BakeLight;
@@ -36,41 +34,25 @@ impl BakeMaterial {
 }
 
 /// Why a scene rejected a material or a mesh.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum BakeSceneError {
     /// The albedo is outside `[0, 1]`, the emission is negative, or either
     /// is not finite.
+    #[error("bake material needs a finite albedo in [0, 1] and a finite, non-negative emission")]
     InvalidMaterial,
     /// The material does not belong to this scene.
+    #[error("bake material {} is not in this scene", .0.0)]
     UnknownMaterial(MaterialId),
     /// The index count is not a multiple of three.
+    #[error("{index_count} indices do not form whole triangles")]
     PartialTriangle { index_count: usize },
     /// An index points past the vertices.
+    #[error("index {index} is past the mesh's {vertex_count} vertices")]
     IndexOutOfRange { index: u32, vertex_count: usize },
     /// A position or the transform is not finite.
+    #[error("mesh positions must be finite")]
     NonFinitePosition,
 }
-
-impl fmt::Display for BakeSceneError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidMaterial => write!(
-                f,
-                "bake material needs a finite albedo in [0, 1] and a finite, non-negative emission"
-            ),
-            Self::UnknownMaterial(id) => write!(f, "bake material {} is not in this scene", id.0),
-            Self::PartialTriangle { index_count } => {
-                write!(f, "{index_count} indices do not form whole triangles")
-            }
-            Self::IndexOutOfRange { index, vertex_count } => {
-                write!(f, "index {index} is past the mesh's {vertex_count} vertices")
-            }
-            Self::NonFinitePosition => write!(f, "mesh positions must be finite"),
-        }
-    }
-}
-
-impl std::error::Error for BakeSceneError {}
 
 /// One world-space triangle. Its front face winds counter-clockwise.
 #[derive(Debug, Clone, Copy)]
