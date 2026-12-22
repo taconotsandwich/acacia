@@ -43,8 +43,9 @@ Package: `acacia-persistence`. Zone: runtime.
   touching the backend, and a write to a slot the store does not hold yet
   fails with `SlotLimitReached` once it holds `max_save_slots`. A typed
   write records `T::VERSION` as the save's data version and a typed read
-  hands it back. `flush` waits for the async operations started before
-  it.
+  hands it back; the tree read runs the type's `Upgradable` hook with that
+  version and then `on_after_load`, the migration a game writes for an
+  older save. `flush` waits for the async operations started before it.
 - `Options`: the store's options, a `Clone + Resource` that
   `SaveSystem::options` hands out; every clone shares one cache, the
   unwritten saves, synchronous change listeners, and the managed

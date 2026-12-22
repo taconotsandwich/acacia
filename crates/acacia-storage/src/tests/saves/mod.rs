@@ -7,6 +7,7 @@ use crate::SaveSystem;
 use crate::worker::tests::{LONG, finished};
 
 mod golden;
+mod migration;
 
 fn data(level: &str) -> Vec<u8> {
     encode_table(&BTreeMap::from([(

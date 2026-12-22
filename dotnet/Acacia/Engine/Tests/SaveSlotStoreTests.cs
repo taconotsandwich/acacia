@@ -140,6 +140,26 @@ public sealed class SaveSlotStoreTests : IDisposable
     }
 
     [Fact]
+    public void Read_UpgradesASaveFromTheDataVersionItsSlotHolds()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        SaveSystem.Register<HeroV1>();
+        SaveSystem.Register<Hero>();
+        SaveSystem.Write("hero", new HeroV1 { hp = 30 });
+
+        SaveReadResult<Hero> read = SaveSystem.Read<Hero>("hero");
+        Assert.Equal((30, 1), (read.Data?.health, read.DataVersion));
+        Assert.Equal(new[] { "upgrade from 1", "after load" }, read.Data!.hooks);
+
+        SaveSystem.Write("hero", read.Data);
+        SaveReadResult<Hero> reread = SaveSystem.Read<Hero>("hero");
+        Assert.Equal((30, 2), (reread.Data?.health, reread.DataVersion));
+        Assert.Equal(new[] { "upgrade from 2", "after load" }, reread.Data!.hooks);
+    }
+
+    [Fact]
     public void BlockingMembers_ReachTheStoreFromAThreadWithNoWorld()
     {
         if (!NativePersistenceStore.IsAvailable)
@@ -311,5 +331,31 @@ public sealed class SaveSlotStoreTests : IDisposable
     internal sealed class VersionedSlotSave
     {
         public int score;
+    }
+
+    // The version-1 hero, which kept its health under hp.
+    [Serializable, Version(1)]
+    internal sealed class HeroV1
+    {
+        public int hp;
+    }
+
+    // The version-2 hero, which keeps its health under health and notes each hook a read runs.
+    [Serializable, Version(2)]
+    internal sealed class Hero : IUpgradable, ISerializationCallbacks
+    {
+        public int health;
+
+        [NonSerialized]
+        public List<string> hooks = new();
+
+        void IUpgradable.Upgrade(int fromVersion, StoredFields stored)
+        {
+            hooks.Add($"upgrade from {fromVersion}");
+            if (fromVersion < 2 && stored.TryGet<int>("hp", out int hp))
+                health = hp;
+        }
+
+        void ISerializationCallbacks.OnAfterLoad() => hooks.Add("after load");
     }
 }
