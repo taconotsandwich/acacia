@@ -35,14 +35,9 @@ fn services_are_owned_by_each_application_and_installed_once() {
 
 #[test]
 fn failed_service_installation_stops_boot_with_its_cause() {
-    #[derive(Debug, PartialEq, Eq)]
+    #[derive(Debug, PartialEq, Eq, thiserror::Error)]
+    #[error("project is already open")]
     struct ProjectAlreadyOpen;
-    impl std::fmt::Display for ProjectAlreadyOpen {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.write_str("project is already open")
-        }
-    }
-    impl std::error::Error for ProjectAlreadyOpen {}
 
     let plugins = [ApplicationPlugin {
         name: "editor",

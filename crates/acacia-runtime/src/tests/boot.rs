@@ -74,23 +74,13 @@ fn production_boot_prepares_and_shuts_down_application_services() {
 #[cfg(not(feature = "native-plugin-embedded"))]
 #[test]
 fn failed_preparation_cleans_up_registered_services() {
-    #[derive(Debug, PartialEq, Eq)]
+    #[derive(Debug, PartialEq, Eq, thiserror::Error)]
+    #[error("service setup failed")]
     struct SetupFailed;
-    impl std::fmt::Display for SetupFailed {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.write_str("service setup failed")
-        }
-    }
-    impl std::error::Error for SetupFailed {}
 
-    #[derive(Debug, PartialEq, Eq)]
+    #[derive(Debug, PartialEq, Eq, thiserror::Error)]
+    #[error("cleanup failed")]
     struct CleanupFailed;
-    impl std::fmt::Display for CleanupFailed {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.write_str("cleanup failed")
-        }
-    }
-    impl std::error::Error for CleanupFailed {}
 
     let directory = fixture();
     let shutdowns = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
