@@ -12,14 +12,45 @@ use acacia_pkg::manifest::PackageManifest;
 use acacia_pkg::registry::{DEFAULT_REGISTRY_URL, PackageRegistry};
 use acacia_pkg::resolver::Resolver;
 use semver::Version;
+use serde::{Deserialize, Serialize};
 
-use crate::error::CliError;
+use crate::{error::CliError, routes::RouteCall};
 
 mod override_path;
+mod route;
 
-pub use override_path::cmd_pkg_override_path;
+pub use route::{
+    cmd_pkg_add, cmd_pkg_install, cmd_pkg_list, cmd_pkg_new, cmd_pkg_override_path, cmd_pkg_publish, cmd_pkg_remove,
+    cmd_pkg_update,
+};
+pub(crate) use route::{
+    run_add, run_install, run_list, run_new, run_override_path, run_publish, run_remove, run_update,
+};
 
-pub fn cmd_pkg_install(project_dir: &Path) -> Result<(), CliError> {
+/// One package of a project's `packages.lock`.
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackageEntry {
+    pub name: String,
+    pub version: String,
+    pub source: String,
+    pub commit: String,
+    pub local_override: bool,
+}
+
+impl PackageEntry {
+    fn of(entry: &LockfileEntry, overrides: &LocalOverrides) -> Self {
+        Self {
+            name: entry.name.clone(),
+            version: entry.version.clone(),
+            source: entry.source.clone(),
+            commit: entry.commit.clone(),
+            local_override: overrides.get(&entry.name).is_some(),
+        }
+    }
+}
+
+fn install(call: &RouteCall, project_dir: &Path) -> Result<Vec<PackageEntry>, CliError> {
     let _span = tracing::info_span!(target: "acacia::cli", "pkg_install").entered();
     let manifest = acacia_project::manifest::ProjectManifest::load(project_dir)?;
     let overrides = LocalOverrides::load(project_dir)?;
@@ -30,7 +61,7 @@ pub fn cmd_pkg_install(project_dir: &Path) -> Result<(), CliError> {
         Lockfile::from_toml(&content)?
     } else if manifest.packages.is_empty() {
         eprintln!("no packages declared, nothing to install");
-        return Ok(());
+        return Ok(Vec::new());
     } else {
         // No lockfile -- resolve from scratch
         let deps = convert_raw_deps(&manifest.packages)?;
@@ -51,6 +82,7 @@ pub fn cmd_pkg_install(project_dir: &Path) -> Result<(), CliError> {
     let checkout = Checkout::new(project_dir);
 
     for entry in &lockfile.packages {
+        call.ensure_running()?;
         if overrides.get(&entry.name).is_some() {
             eprintln!("  {} (local override, skipping)", entry.name);
             continue;
@@ -71,16 +103,21 @@ pub fn cmd_pkg_install(project_dir: &Path) -> Result<(), CliError> {
     }
 
     eprintln!("installed {} packages", lockfile.packages.len());
-    Ok(())
+    Ok(lockfile
+        .packages
+        .iter()
+        .map(|entry| PackageEntry::of(entry, &overrides))
+        .collect())
 }
 
-pub fn cmd_pkg_add(
+fn add(
+    call: &RouteCall,
     project_dir: &Path,
     name_or_url: &str,
     tag: Option<&str>,
     branch: Option<&str>,
     is_path: bool,
-) -> Result<(), CliError> {
+) -> Result<(String, Vec<PackageEntry>), CliError> {
     let _span = tracing::info_span!(target: "acacia::cli", "pkg_add", package = name_or_url).entered();
     let dep = if is_path {
         PackageDependency::Path {
@@ -161,11 +198,11 @@ pub fn cmd_pkg_add(
     eprintln!("added {pkg_name} to acacia.toml");
 
     // Resolve and install
-    cmd_pkg_install(project_dir)?;
-    Ok(())
+    let packages = install(call, project_dir)?;
+    Ok((pkg_name, packages))
 }
 
-pub fn cmd_pkg_remove(project_dir: &Path, name: &str) -> Result<(), CliError> {
+fn remove(project_dir: &Path, name: &str) -> Result<(), CliError> {
     let _span = tracing::info_span!(target: "acacia::cli", "pkg_remove", package = name).entered();
     // Check if any other package depends on this one
     let lockfile_path = project_dir.join("packages.lock");
@@ -211,7 +248,7 @@ pub fn cmd_pkg_remove(project_dir: &Path, name: &str) -> Result<(), CliError> {
     Ok(())
 }
 
-pub fn cmd_pkg_update(project_dir: &Path, name: Option<&str>) -> Result<(), CliError> {
+fn update(call: &RouteCall, project_dir: &Path, name: Option<&str>) -> Result<Vec<PackageEntry>, CliError> {
     let _span = tracing::info_span!(target: "acacia::cli", "pkg_update").entered();
     let manifest = acacia_project::manifest::ProjectManifest::load(project_dir)?;
     let overrides = LocalOverrides::load(project_dir)?;
@@ -260,43 +297,31 @@ pub fn cmd_pkg_update(project_dir: &Path, name: Option<&str>) -> Result<(), CliE
         eprintln!("updated all packages");
     }
 
-    cmd_pkg_install(project_dir)?;
-    Ok(())
+    install(call, project_dir)
 }
 
-pub fn cmd_pkg_list(project_dir: &Path) -> Result<(), CliError> {
+/// The packages of the project's lock, or `None` when it has none.
+fn list(project_dir: &Path) -> Result<Option<Vec<PackageEntry>>, CliError> {
     let _span = tracing::info_span!(target: "acacia::cli", "pkg_list").entered();
     let lockfile_path = project_dir.join("packages.lock");
     if !lockfile_path.exists() {
-        eprintln!("no packages.lock found");
-        return Ok(());
+        return Ok(None);
     }
 
     let content = std::fs::read_to_string(&lockfile_path)?;
     let lockfile = Lockfile::from_toml(&content)?;
     let overrides = LocalOverrides::load(project_dir)?;
 
-    for entry in &lockfile.packages {
-        let commit_short = if entry.commit.len() >= 7 {
-            &entry.commit[..7]
-        } else {
-            &entry.commit
-        };
-        let local_marker = if overrides.get(&entry.name).is_some() {
-            " (local override)"
-        } else {
-            ""
-        };
-        println!(
-            "{:<20} {:<10} {} ({}){}",
-            entry.name, entry.version, entry.source, commit_short, local_marker
-        );
-    }
-
-    Ok(())
+    Ok(Some(
+        lockfile
+            .packages
+            .iter()
+            .map(|entry| PackageEntry::of(entry, &overrides))
+            .collect(),
+    ))
 }
 
-pub fn cmd_pkg_new(name: &str) -> Result<(), CliError> {
+fn new_package(name: &str) -> Result<(), CliError> {
     let _span = tracing::info_span!(target: "acacia::cli", "pkg_new", package = name).entered();
     let dir = Path::new(name);
     if dir.exists() {
@@ -384,7 +409,8 @@ fn run_git(package_dir: &Path, args: &[&str], label: &'static str) -> Result<std
         .map_err(|source| CliError::GitSpawn { command: label, source })
 }
 
-pub fn cmd_pkg_publish(package_dir: &Path, version: &str) -> Result<(), CliError> {
+/// Publish the package in `package_dir`; whether the push reached its remote.
+fn publish(package_dir: &Path, version: &str) -> Result<(String, bool), CliError> {
     let _span = tracing::info_span!(target: "acacia::cli", "pkg_publish", version).entered();
     // 1. Validate package.toml
     let manifest = PackageManifest::load(package_dir)?;
@@ -442,12 +468,13 @@ pub fn cmd_pkg_publish(package_dir: &Path, version: &str) -> Result<(), CliError
     }
 
     // 5. Push commit + tag to origin
-    if !run_git(package_dir, &["push", "origin", "HEAD", "--tags"], "git push")?.success() {
+    let pushed = run_git(package_dir, &["push", "origin", "HEAD", "--tags"], "git push")?.success();
+    if !pushed {
         eprintln!("WARNING: git push failed. Tag {tag_name} created locally but not pushed.");
     }
 
     eprintln!("published {} v{version}", manifest.package.name);
-    Ok(())
+    Ok((manifest.package.name, pushed))
 }
 
 fn convert_raw_deps(

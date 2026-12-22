@@ -1,77 +1,105 @@
 use super::{
-    ListArgs, OutputFormat, RunArgs, output,
-    reports::{finish_report, prepare_report_path, report_failure},
+    OutputFormat, output,
+    reports::{prepare_report_path, report_failure, write_reports},
 };
-use crate::error::CliError;
+use crate::{error::CliError, routes::RouteCall};
 use acacia_test::{FailureKind, TestDescriptor, TestEvent, TestFailure};
-use acacia_test_runner::{TestRunRequest, TestRunner};
+use acacia_test_runner::{TestRunReport, TestRunRequest, TestRunner};
 use std::{
     io::Write,
-    sync::{Arc, Mutex, atomic::AtomicBool},
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
 };
+
+/// How often a run looks for the call's cancellation.
+const CANCELLATION_POLL: Duration = Duration::from_millis(25);
+
+/// Sets a flag when dropped, so that a panic still lets a polling thread end.
+struct SetOnDrop<'a>(&'a AtomicBool);
+
+impl Drop for SetOnDrop<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
+/// The files a run saves its results to.
+pub(super) struct ReportPaths<'a> {
+    pub json: Option<&'a Path>,
+    pub junit: Option<&'a Path>,
+    pub coverage: Option<&'a Path>,
+}
 
 pub(super) fn list(
     runner: &TestRunner,
     canceled: Arc<AtomicBool>,
-    args: ListArgs,
+    request: &TestRunRequest,
+    format: OutputFormat,
     output: &mut impl Write,
-) -> Result<(), CliError> {
-    let request = args.selection.into_request();
+) -> Result<Vec<TestDescriptor>, CliError> {
     let tests = runner
         .discover_suite(&request.project, request.suite, canceled)
-        .map_err(|failure| report_failure(output, args.format, failure))?;
-    let tests = select_tests(&request, tests).map_err(|failure| report_failure(output, args.format, failure))?;
-    output::list(output, args.format, &tests)?;
-    Ok(())
+        .map_err(|failure| report_failure(output, format, failure))?;
+    select_tests(request, tests).map_err(|failure| report_failure(output, format, failure))
 }
 
+/// Run the selected tests, streaming their events to `output` as they happen,
+/// until they end or `call` is cancelled.
 pub(super) fn run(
     runner: &TestRunner,
-    cancellation: &Cancellation,
-    args: RunArgs,
+    call: &RouteCall,
+    request: &TestRunRequest,
+    format: OutputFormat,
+    paths: &ReportPaths,
     output: &mut impl Write,
-) -> Result<(), CliError> {
-    let mut request = args.selection.into_request();
-    request.host = args.host;
-    request.target = args.target;
-    request.runtime = args.runtime;
-    request.device = args.device;
-    request.grant_microphone = args.grant_microphone;
-    request.presentation = args.presentation;
-    request.gpu_adapter = args.gpu_adapter;
-    request.artifact_root = args.artifact_root;
-    request.contracts = args.contracts;
-    request.update_baselines = args.update_baselines;
+) -> Result<TestRunReport, CliError> {
     let mut output_error = None;
     let mut failure_emitted = false;
-    let outcome = runner.run(&request, |event| {
-        if let TestEvent::RunStarted { run_id } = &event
-            && cancellation.started(run_id)
-        {
-            runner.cancel(run_id);
-        }
-        failure_emitted |= matches!(event, TestEvent::RunFailed { .. });
-        if output_error.is_none()
-            && let Err(error) = output::event(output, args.format, &event)
-        {
-            output_error = Some(error);
-            if let Some(run_id) = cancellation.interrupt() {
-                runner.cancel(&run_id);
+    let mut run_id = None;
+    let finished = AtomicBool::new(false);
+    let outcome = std::thread::scope(|scope| {
+        let _end_polling = SetOnDrop(&finished);
+        scope.spawn(|| {
+            while !finished.load(Ordering::Acquire) {
+                if call.is_cancelled() {
+                    runner.cancel_all();
+                }
+                std::thread::sleep(CANCELLATION_POLL);
             }
-        }
+        });
+        runner.run(request, |event| {
+            if let TestEvent::RunStarted { run_id: started } = &event {
+                if call.is_cancelled() {
+                    runner.cancel(started);
+                }
+                run_id = Some(started.clone());
+            }
+            failure_emitted |= matches!(event, TestEvent::RunFailed { .. });
+            if output_error.is_none()
+                && let Err(error) = output::event(output, format, &event)
+            {
+                output_error = Some(error);
+                if let Some(run_id) = &run_id {
+                    runner.cancel(run_id);
+                }
+            }
+        })
     });
-    cancellation.finished();
     if let Some(error) = output_error {
         return Err(error.into());
     }
     let report = outcome.map_err(|failure| {
-        if failure_emitted && args.format != OutputFormat::Json {
+        if failure_emitted && format != OutputFormat::Json {
             CliError::from(failure)
         } else {
-            report_failure(output, args.format, failure)
+            report_failure(output, format, failure)
         }
     })?;
-    if let Some(path) = &args.coverage_report {
+    if let Some(path) = paths.coverage {
         let coverage = report
             .contract_coverage
             .as_ref()
@@ -79,13 +107,8 @@ pub(super) fn run(
         prepare_report_path(path)?;
         acacia_test_runner::write_coverage_json(coverage, path)?;
     }
-    finish_report(
-        output,
-        args.format,
-        &report,
-        args.json_report.as_deref(),
-        args.junit_report.as_deref(),
-    )
+    write_reports(&report, paths.json, paths.junit)?;
+    Ok(report)
 }
 
 fn select_tests(request: &TestRunRequest, tests: Vec<TestDescriptor>) -> Result<Vec<TestDescriptor>, TestFailure> {
@@ -102,33 +125,6 @@ fn select_tests(request: &TestRunRequest, tests: Vec<TestDescriptor>) -> Result<
         }
     }
     Ok(tests)
-}
-
-#[derive(Default)]
-pub(super) struct Cancellation(Mutex<CancellationState>);
-
-#[derive(Default)]
-struct CancellationState {
-    run_id: Option<String>,
-    interrupted: bool,
-}
-
-impl Cancellation {
-    pub(super) fn interrupt(&self) -> Option<String> {
-        let mut state = self.0.lock().unwrap_or_else(|error| error.into_inner());
-        state.interrupted = true;
-        state.run_id.clone()
-    }
-
-    pub(super) fn started(&self, run_id: &str) -> bool {
-        let mut state = self.0.lock().unwrap_or_else(|error| error.into_inner());
-        state.run_id = Some(run_id.to_owned());
-        state.interrupted
-    }
-
-    pub(super) fn finished(&self) {
-        self.0.lock().unwrap_or_else(|error| error.into_inner()).run_id = None;
-    }
 }
 
 #[cfg(test)]

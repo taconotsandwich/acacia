@@ -3,6 +3,8 @@ use acacia_editor_protocol::routes::{Route, route_specs};
 use super::*;
 use crate::tests::read_back;
 
+mod families;
+
 /// A project whose one node file is not one.
 fn project() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
@@ -37,8 +39,12 @@ fn the_table_serves_each_command_line_route_and_only_project_routes() {
             route.api
         );
     }
-    let left_out = if cfg!(feature = "run") { "" } else { api::PROJECT_RUN };
-    for spec in route_specs().filter(|spec| matches!(spec.route, Route::Project(_)) && spec.api != left_out) {
+    let behind_feature = |api: &str| match api {
+        api::PROJECT_RUN => !cfg!(feature = "run"),
+        api::PROJECT_TEST_LIST | api::PROJECT_TEST_RUN => !cfg!(feature = "test"),
+        _ => false,
+    };
+    for spec in route_specs().filter(|spec| matches!(spec.route, Route::Project(_)) && !behind_feature(spec.api)) {
         assert!(
             ROUTES.iter().any(|route| route.api == spec.api),
             "nothing serves {}",
@@ -90,10 +96,24 @@ fn a_route_records_its_job_with_the_report_it_replies_with() {
 fn a_cancelled_route_ends_its_job_cancelled() {
     let project = project();
     for route in ROUTES {
+        let arguments = route_spec(route.api)
+            .unwrap()
+            .arguments
+            .iter()
+            .filter(|argument| argument.required)
+            .map(|argument| {
+                let value = if argument.ty.starts_with("list") {
+                    json!([])
+                } else {
+                    json!("x")
+                };
+                (argument.name.to_owned(), value)
+            })
+            .collect::<serde_json::Map<_, _>>();
         let reply = run(
             route.api,
             Some(project.path()),
-            json!({}),
+            Value::Object(arguments),
             Arc::new(AtomicBool::new(true)),
         )
         .unwrap();

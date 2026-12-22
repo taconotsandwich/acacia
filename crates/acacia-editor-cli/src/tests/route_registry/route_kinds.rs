@@ -11,7 +11,7 @@ use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::routes::{ROUTE_GROUPS, Route, RouteKind, RouteSpec, route_count, route_ids, route_specs};
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 244;
+const TOTAL_ROUTES: usize = 254;
 /// Routes the editor host serves on the session.
 const HOST_BOUND_ROUTES: usize = 207;
 /// Routes the editor services serve.
@@ -19,7 +19,7 @@ const LIVE_BOUND_ROUTES: usize = 15;
 /// Routes C# editor code serves.
 const MANAGED_ROUTES: usize = 19;
 /// Routes only the `acacia` command line serves.
-const CLI_ONLY_ROUTES: usize = 3;
+const CLI_ONLY_ROUTES: usize = 13;
 
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 52;
@@ -28,13 +28,13 @@ const HOST_COMMAND_VALUE: usize = 80;
 const HOST_JOB: usize = 2;
 
 /// Every route per kind, live, C#-served and command-line routes included.
-const TOTAL_QUERY: usize = 68;
-const TOTAL_COMMAND: usize = 79;
+const TOTAL_QUERY: usize = 70;
+const TOTAL_COMMAND: usize = 80;
 const TOTAL_COMMAND_VALUE: usize = 89;
-const TOTAL_JOB: usize = 8;
+const TOTAL_JOB: usize = 15;
 
 /// Every route per scope.
-const PROJECT_ROUTES: usize = 11;
+const PROJECT_ROUTES: usize = 21;
 const LAUNCHER_ROUTES: usize = 8;
 const SESSION_ROUTES: usize = 195;
 const WINDOW_ROUTES: usize = 30;
@@ -70,7 +70,7 @@ const GROUP_LENGTHS: [(&str, usize); 26] = [
     ("graph", 30),
     ("live", 15),
     ("managed_editor", 19),
-    ("project", 3),
+    ("project", 13),
 ];
 
 fn count_kind(kind: RouteKind, mut keep: impl FnMut(&RouteSpec) -> bool) -> usize {

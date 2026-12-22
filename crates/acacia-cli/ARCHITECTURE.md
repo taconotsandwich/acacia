@@ -12,7 +12,8 @@ Package: none. Zone: tooling.
   reports, `--watch` and the global `--trace-out`.
 - Owns the commands no other crate holds: `check`, `doctor`, `pkg`, the
   node-file merge driver and `--watch`; serves the `Acacia.Project` routes
-  `check`, `doctor`, `build`, `clean` and `run` are the short forms of.
+  `check`, `doctor`, `build`, `clean`, `run`, `test` and `pkg` are the short
+  forms of, and the engine package routes, which have no command.
 - Holds no build, run, import, test, editor or MCP logic; `acacia-build`,
   `acacia-run`, `acacia-import-cli`, `acacia-test-runner`, `acacia-lightbake`,
   `acacia-editor-cli` and `acacia-editor-mcp` do, each behind a feature.
@@ -27,8 +28,8 @@ Package: none. Zone: tooling.
 | `doctor` | The doctor route and `cmd_doctor`: loads the project manifest and probes `cargo`, `rustc` and `git`, and reports the pinned .NET SDK version and whether it is provisioned (not provisioned is information: the first managed build downloads it) |
 | `build`, `run` | The build, clean and run routes with `BuildArguments`, `CleanArguments`, `RunArguments` and their verbs, over `acacia-build` and `acacia-run`; `default_native_target` |
 | `new_project` | `cmd_new`: creates through `acacia_launcher::project::create_project`, so the project joins the launcher's list |
-| `pkg` | The `acacia pkg` commands; `src/pkg/override_path.rs` prints the machine-local override file |
-| `project_test` | `acacia test`: `TestAction` (`--suite cargo\|engine`) over `TestRunner`; `src/project_test/output.rs` and `src/project_test/reports.rs` write human, JSON, JSON Lines and JUnit results |
+| `pkg` | The Packages routes and the `acacia pkg` commands that are their short forms (`src/pkg/route.rs`: arguments, handlers, verbs); `PackageEntry`, one package of `packages.lock`; `src/pkg/override_path.rs` finds the machine-local override file; `engine_packages` serves the engine package list and set enabled routes |
+| `project_test` | `acacia test`: `TestAction` (`--suite cargo\|engine`) over `TestRunner`; the test list and test run routes, with `TestArguments` (`src/project_test/arguments.rs`) shared by both and built from the flags; `src/project_test/output.rs` and `src/project_test/reports.rs` write human, JSON, JSON Lines and JUnit results; hidden `test build` is the editor's image build and no route |
 | `bake_lighting` | `BuildAction` and `cmd_bake_lighting` over `acacia-lightbake` |
 | `mcp` | `McpArgs` and `cmd_mcp`: the options of `acacia_editor_mcp::serve`, from flags or the `ACACIA_EDITOR_MCP_*` variables; the HTTP tokens come from the variables only |
 | `watch` | `Input`, `project_inputs` and `rerun_on_change` |
@@ -41,21 +42,18 @@ Package: none. Zone: tooling.
 - `CliError`: every command returns it; `main` prints `error: ...` and exits
   with its `exit_code`: 130 for cancelled work, 1 for any other failure.
 - `RouteCall`, `RouteReport`, `RouteReply`: a handler's input, outcome and job.
-- `Input`: a `File` a command reads (watched through its parent directory,
-  since editors save by replacing) or a `Tree`.
 
 ## Flow
 
 1. `main` (with `editor`) enables modifiable assemblies and installs
    `EnvOverrides`, parses `Cli`, then calls `init_process_logging` (`warn`, or
    `info` for `internal editor-host`; `editor` adds `console_tracing_layer`).
-2. `run_cli` dispatches. The build, clean and run routes call
-   `build_project_report_outcome`, `clean_products`, and `cmd_run` or
-   `cmd_run_server`; build and run fall back to the host's target. Without
+2. `run_cli` dispatches. Build and run fall back to the host's target; without
    `--import-cache-retry`, `build` and `import` follow the project's setting.
 3. `pkg install` reads `packages.lock`, or resolves `[packages]` against
    `DEFAULT_REGISTRY_URL` and writes it, then checks out each entry not under a
    local override. `add`, `remove` and `update` edit both files, then install.
+   `new` and `publish` act on a package folder and leave no job record.
 4. A route's verb passes its options as arguments to
    `routes::run_in_foreground`: it checks them against the `RouteSpec`, writes
    a running `Job`, calls the handler, writes the outcome (an oversized result
@@ -65,23 +63,25 @@ Package: none. Zone: tooling.
 
 1. The CLI owns no build validation: `build` is only `dep:acacia-build`, and
    the manifest names neither `acacia-core` nor `acacia-loader`.
-2. `check` and `doctor` write nothing but job records, and those only under a
-   project's `.acacia/editor/jobs`. `check` reports every failing input,
-   including unlinked or undecodable component data.
+2. `check` and `doctor` write nothing but job records, only under a project's
+   `.acacia/editor/jobs`. `check` reports every failing input.
 3. `--watch` re-executes its command line without the flag as a child in its
    own process group, restarting it when an input changes. It counts only
-   writes, waits for files to hold still for `QUIET`, and ignores hidden
-   entries and the `bin`, `obj`, `target` and `caches` a build writes.
+   writes, waits for `QUIET`, and ignores hidden entries and the `bin`, `obj`,
+   `target` and `caches` a build writes.
 4. `pkg` keeps `acacia.toml` formatting through `toml_edit`. Path dependencies
    and overrides never reach `packages.lock`. `remove` refuses a package another
    entry depends on. `publish` commits, tags `v<version>` and pushes; only the
    push may fail, with a warning.
 5. On Linux `build.rs` exports the binary's `acacia_*` symbols, where CoreCLR
-   in the editor's headless play backend finds its `acacia_ffi` entry points,
-   and sets the run path `$ORIGIN/../lib`, where a bundle keeps its libraries.
-6. A job's `value` is the `--json` report. The first Ctrl-C cancels the route's
-   work, whose job ends `Cancelled`; the second ends the process. A cancelled
-   build that leaves processes behind ends `Failed` and says so.
+   finds its `acacia_ffi` entry points, and sets the run path `$ORIGIN/../lib`.
+6. A job's `value` is the `--json` report (the `--format json` output of
+   `test`). The first Ctrl-C cancels the route's work, whose job ends
+   `Cancelled`; the second ends the process. A cancelled build that leaves
+   processes behind ends `Failed`. A cancelled test run keeps its report.
+   Package commands heed the flag between steps.
+7. A test route prints as it works only in the `format` a command line names
+   (`Command line only.`). `test build` shares the process's one Ctrl-C flag.
 
 ## Dependencies
 
@@ -90,7 +90,7 @@ Package: none. Zone: tooling.
   `acacia-pkg`, `acacia-node` (parse and merge), `acacia-asset`, `acacia-fs`
   (`watch`), `acacia-paths` (the generated folders `run --watch` ignores),
   `acacia-process-supervisor` (tracing, captured runs), `acacia-engine-identity`
-  (`--version`), `acacia-scripting-build` (the pinned .NET SDK lookup).
+  (`--version`), `acacia-scripting-build` (the .NET SDK lookup).
 - Behind features: `acacia-build`, `acacia-run`, `acacia-import-cli`,
   `acacia-editor-cli`, `acacia-editor-mcp`, `acacia-lightbake`, `acacia-test`,
   `acacia-test-runner`; `acacia-gpu-test-support`, `acacia-light3d` for tests.
@@ -113,8 +113,8 @@ Package: none. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: command parsing (`main`), feature families (`lib`), the route
-  table and its job records (`routes`), `build`, `bake_lighting`, `mcp` options.
+- `src/tests/`: command parsing, feature families (`lib`), the route table and
+  its job records (`routes`), `build`, `bake_lighting`, `mcp`.
 - `tests/integration/` is one binary: `command_output` (help, version, the
   routes' verbs and job records, Ctrl-C, trace, watch), `build_requests` (invalid
   build/host rejection), `editor_sessions` (`reviewed.rs` drives
@@ -126,9 +126,9 @@ Package: none. Zone: tooling.
   `linux_editor_hierarchy` (virtual KWin Wayland + EIS), `android_export`,
   `ios_export`, `linux_export`, `web_export` via `export_support`,
   `nostd_export`, `server_images`.
-- `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux x86_64,
-  `acacia-rendering`, ignored) launch products through `tests/product_harness/`.
-  `examples/network_workloads.rs` drives the network benchmark.
+- `tests/backend_conformance.rs` and `tests/net_impairment.rs` (ignored) launch
+  products through `tests/product_harness/`; `examples/network_workloads.rs`
+  drives the network benchmark.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
   `fast.cli-command-output`, `fast.cli-bake-lighting`,
   `fast.cli-import-workflows`, `fast.cli-managed-sdk`, `fast.cli-persistence`,
@@ -147,4 +147,4 @@ Package: none. Zone: tooling.
   `build` (and `build lighting`), `clean`, `run`, `test` (`list`, `run`, hidden
   `build`), `import`, `editor`, `mcp`.
 - Hidden `internal` commands: `merge-driver`, `prepare-sdk` (`build`, for
-  `Acacia.Sdk`), `editor` and `editor-host` (`acacia-editor-cli`).
+  `Acacia.Sdk`), `editor` and `editor-host`.

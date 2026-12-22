@@ -1,8 +1,9 @@
-use std::{path::PathBuf, time::Duration};
+use std::path::PathBuf;
 
 use acacia_test::{TestGpuAdapter, TestHost, TestPresentation};
-use acacia_test_runner::{TestRunRequest, TestRuntime, TestSuite, TestTarget};
+use acacia_test_runner::{TestRuntime, TestSuite, TestTarget};
 use clap::{Args, Subcommand, ValueEnum};
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Subcommand)]
 pub enum TestAction {
@@ -12,16 +13,6 @@ pub enum TestAction {
     List(ListArgs),
     /// Run selected tests in isolated sessions. Failures return a nonzero exit code.
     Run(RunArgs),
-}
-
-impl TestAction {
-    pub(super) fn build_timeout(&self) -> Duration {
-        match self {
-            Self::Build(args) => Duration::from_millis(args.build_timeout_ms),
-            Self::List(args) => Duration::from_secs(args.selection.build_timeout_secs),
-            Self::Run(args) => Duration::from_secs(args.selection.build_timeout_secs),
-        }
-    }
 }
 
 #[derive(Debug, Args)]
@@ -62,19 +53,8 @@ pub struct Selection {
     pub ids: Vec<String>,
 }
 
-impl Selection {
-    pub(super) fn into_request(self) -> TestRunRequest {
-        TestRunRequest {
-            suite: self.suite.unwrap_or(TestSuite::All),
-            filter: self.filter,
-            tags: self.tags,
-            ids: self.ids,
-            ..TestRunRequest::new(self.project)
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]
+#[serde(rename_all = "lowercase")]
 pub enum OutputFormat {
     Human,
     Json,

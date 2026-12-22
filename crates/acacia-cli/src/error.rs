@@ -121,6 +121,9 @@ pub enum CliError {
     #[error("this route needs a project")]
     ProjectRequired,
 
+    #[error("cannot rewrite the engine packages of acacia.toml: {0}")]
+    EnginePackagesManifest(String),
+
     #[cfg(feature = "build")]
     #[error("a clean takes either a build profile id, or any of a role, a target and a profile")]
     CleanSelection,
@@ -246,13 +249,6 @@ pub enum CliError {
     #[cfg(feature = "test")]
     #[error(transparent)]
     ProjectTest(Box<acacia_test::TestFailure>),
-
-    #[cfg(feature = "test")]
-    #[error("install test cancellation handler: {source}")]
-    TestCancellationHandler {
-        #[source]
-        source: ctrlc::Error,
-    },
 
     #[cfg(feature = "test")]
     #[error("watch parent build lifetime: {source}")]

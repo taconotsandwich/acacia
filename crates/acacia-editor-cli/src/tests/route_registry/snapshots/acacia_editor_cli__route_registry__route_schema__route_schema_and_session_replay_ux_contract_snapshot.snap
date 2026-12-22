@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 244,
-  "registeredRouteCount": 244,
+  "describedRouteCount": 254,
+  "registeredRouteCount": 254,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -4957,6 +4957,279 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "null",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Project.Test.List",
+      "arguments": [
+        {
+          "name": "suite",
+          "required": false,
+          "type": "string: cargo | engine"
+        },
+        {
+          "name": "filter",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "tags",
+          "required": false,
+          "type": "list<string>"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "type": "list<string>"
+        },
+        {
+          "name": "buildTimeoutSecs",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "format",
+          "required": false,
+          "type": "string: human | json | jsonl"
+        }
+      ],
+      "kind": "job",
+      "refresh": [],
+      "requirements": [],
+      "result": "list<TestDescriptor>",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Project.Test.Run",
+      "arguments": [
+        {
+          "name": "suite",
+          "required": false,
+          "type": "string: cargo | engine"
+        },
+        {
+          "name": "filter",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "tags",
+          "required": false,
+          "type": "list<string>"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "type": "list<string>"
+        },
+        {
+          "name": "buildTimeoutSecs",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "host",
+          "required": false,
+          "type": "string: app | editor | player"
+        },
+        {
+          "name": "target",
+          "required": false,
+          "type": "string: native | web | android | ios-simulator"
+        },
+        {
+          "name": "managedRuntime",
+          "required": false,
+          "type": "string: default | coreclr | nativeaot"
+        },
+        {
+          "name": "device",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "grantMicrophone",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "name": "presentation",
+          "required": false,
+          "type": "string: headless | offscreen | windowed"
+        },
+        {
+          "name": "gpuAdapter",
+          "required": false,
+          "type": "string: hardware | software"
+        },
+        {
+          "name": "artifactRoot",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "contracts",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "coverageReport",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "jsonReport",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "junitReport",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "updateBaselines",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "name": "format",
+          "required": false,
+          "type": "string: human | json | jsonl"
+        }
+      ],
+      "kind": "job",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { run_id: string, discovered: u64, results: list<TestResult>, artifact_root: string, contract_coverage?: ContractCoverage }",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Project.Packages.Install",
+      "arguments": [],
+      "kind": "job",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Project.Packages.Add",
+      "arguments": [
+        {
+          "name": "nameOrUrl",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "tag",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "branch",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "kind": "job",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { added: string, packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Project.Packages.Remove",
+      "arguments": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "job",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { removed: string }",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Project.Packages.Update",
+      "arguments": [
+        {
+          "name": "name",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "job",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { updated: string | null, packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Project.Packages.List",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { locked: bool, packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Project.Packages.OverridePath",
+      "arguments": [
+        {
+          "name": "create",
+          "required": false,
+          "type": "bool"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { path: string }",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Project.Packages.New",
+      "arguments": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [],
+      "result": "command result",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Project.Packages.Publish",
+      "arguments": [
+        {
+          "name": "package",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "version",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "job",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { name: string, version: string, pushed: bool }",
       "scope": "project"
     }
   ]

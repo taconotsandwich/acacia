@@ -282,6 +282,16 @@ internal static class RouteIds
     internal const string PROJECT_CHECK = "Acacia.Project.Check";
     internal const string PROJECT_DOCTOR = "Acacia.Project.Doctor";
     internal const string PROJECT_RUN = "Acacia.Project.Run";
+    internal const string PROJECT_TEST_LIST = "Acacia.Project.Test.List";
+    internal const string PROJECT_TEST_RUN = "Acacia.Project.Test.Run";
+    internal const string PROJECT_PACKAGES_INSTALL = "Acacia.Project.Packages.Install";
+    internal const string PROJECT_PACKAGES_ADD = "Acacia.Project.Packages.Add";
+    internal const string PROJECT_PACKAGES_REMOVE = "Acacia.Project.Packages.Remove";
+    internal const string PROJECT_PACKAGES_UPDATE = "Acacia.Project.Packages.Update";
+    internal const string PROJECT_PACKAGES_LIST = "Acacia.Project.Packages.List";
+    internal const string PROJECT_PACKAGES_OVERRIDE_PATH = "Acacia.Project.Packages.OverridePath";
+    internal const string PROJECT_PACKAGES_NEW = "Acacia.Project.Packages.New";
+    internal const string PROJECT_PACKAGES_PUBLISH = "Acacia.Project.Packages.Publish";
     internal const string EDITOR_SESSION_JOBS_CANCEL = "Acacia.Editor.Session.Jobs.Cancel";
     internal const string PROJECT_JOBS_READ_ARTIFACT = "Acacia.Project.Jobs.ReadArtifact";
     internal const string EDITOR_SESSION_STATUS = "Acacia.Editor.Session.Status";
