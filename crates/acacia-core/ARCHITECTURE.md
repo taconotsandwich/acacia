@@ -147,4 +147,4 @@ can tell an inspector how it ended. Animators report their tables as
 ## Entry points
 
 - `set_fresh_id_seed`: bare-metal boot entropy (`Host::boot` in `acacia-boot`).
-- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Fnv1a64` and the `random` mixing functions.
+- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), persistence (`SaveTask`, `PersistenceError`) and playback types. `hash` and `random` are engine-only: no script item names them.

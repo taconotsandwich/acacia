@@ -56,12 +56,9 @@ pub mod __private {
 }
 
 /// `Acacia.Engine.Mathematics`: glam's linear-algebra types, the geometry
-/// bounds, colors, rays, hashing and seeded random helpers, and [`Uuid`].
+/// bounds, colors and rays, and [`Uuid`].
 pub mod mathematics {
-    pub use acacia_core::script::{
-        Aabb2D, Aabb3D, BoundsInt, Color, Color32, Fnv1a64, Frustum, Plane, Ray, Rect, RectInt, split_mix64,
-        split_mix64_finalize, split_mix64_mix, unit_f32_from_u32,
-    };
+    pub use acacia_core::script::{Aabb2D, Aabb3D, BoundsInt, Color, Color32, Frustum, Plane, Ray, Rect, RectInt};
     pub use glam::{
         Affine2, Affine3A, BVec2, BVec3, BVec3A, BVec4, BVec4A, DAffine2, DAffine3, DMat2, DMat3, DMat4, DQuat, DVec2,
         DVec3, DVec4, EulerRot, I8Vec2, I8Vec3, I8Vec4, I16Vec2, I16Vec3, I16Vec4, I64Vec2, I64Vec3, I64Vec4, IVec2,

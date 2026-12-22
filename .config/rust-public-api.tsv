@@ -2073,8 +2073,6 @@ acacia-core	Acacia.Engine	const	Color	RED		script
 acacia-core	Acacia.Engine	const	Color	WHITE		script
 acacia-core	Acacia.Engine	const	Color	YELLOW		script
 acacia-core	Acacia.Engine	const	Entity	PLACEHOLDER		script
-acacia-core	Acacia.Engine	const	Fnv1a64	OFFSET_BASIS		script
-acacia-core	Acacia.Engine	const	Fnv1a64	PRIME		script
 acacia-core	Acacia.Engine	const	NodePose2D	IDENTITY		script
 acacia-core	Acacia.Engine	const	NodePose3D	IDENTITY		script
 acacia-core	Acacia.Engine	const	PlaybackHandle	INVALID		script
@@ -2181,10 +2179,6 @@ acacia-core	Acacia.Engine	field	SkinInfluence	weight0		script
 acacia-core	Acacia.Engine	field	SkinInfluence	weight1		script
 acacia-core	Acacia.Engine	field	SkinInfluence	weight2		script
 acacia-core	Acacia.Engine	field	SkinInfluence	weight3		script
-acacia-core	Acacia.Engine	fn		split_mix64	mods=core,random	script
-acacia-core	Acacia.Engine	fn		split_mix64_finalize	mods=core,random	script
-acacia-core	Acacia.Engine	fn		split_mix64_mix	mods=core,random	script
-acacia-core	Acacia.Engine	fn		unit_f32_from_u32	mods=core,random	script
 acacia-core	Acacia.Engine	method	Aabb2D	area	self	script
 acacia-core	Acacia.Engine	method	Aabb2D	center	self	script
 acacia-core	Acacia.Engine	method	Aabb2D	closest_point	self	script
@@ -2264,11 +2258,6 @@ acacia-core	Acacia.Engine	method	Entity	generation	self	script
 acacia-core	Acacia.Engine	method	Entity	index	self	script
 acacia-core	Acacia.Engine	method	Entity	new	assoc	script
 acacia-core	Acacia.Engine	method	FilterMode	as_str	self	script
-acacia-core	Acacia.Engine	method	Fnv1a64	finish	self	script
-acacia-core	Acacia.Engine	method	Fnv1a64	new	assoc	script
-acacia-core	Acacia.Engine	method	Fnv1a64	update	self	script
-acacia-core	Acacia.Engine	method	Fnv1a64	update_u32_le	self	script
-acacia-core	Acacia.Engine	method	Fnv1a64	update_u64_le	self	script
 acacia-core	Acacia.Engine	method	Frustum	contains_sphere	self	script
 acacia-core	Acacia.Engine	method	Frustum	from_view_proj	assoc	script
 acacia-core	Acacia.Engine	method	Frustum	intersects_aabb	self	script
@@ -2356,7 +2345,6 @@ acacia-core	Acacia.Engine	struct	ClockId			script
 acacia-core	Acacia.Engine	struct	Color		pub_fields=r,g,b,a	script
 acacia-core	Acacia.Engine	struct	Color32		pub_fields=r,g,b,a	script
 acacia-core	Acacia.Engine	struct	Entity			script
-acacia-core	Acacia.Engine	struct	Fnv1a64			script
 acacia-core	Acacia.Engine	struct	Frustum		pub_fields=planes	script
 acacia-core	Acacia.Engine	struct	NodePose2D		pub_fields=position,rotation,scale	script
 acacia-core	Acacia.Engine	struct	NodePose3D		pub_fields=position,rotation,scale	script
