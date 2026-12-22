@@ -43,6 +43,7 @@
     <Compile Include="EntityFrameCacheTests.cs" />
     <Compile Include="FfiMetricsTests.cs" />
     <Compile Include="InterfaceMisuseDiagnosticTests.cs" />
+    <Compile Include="LaunchValuesTests.cs" />
     <Compile Include="LifecycleAmbientStateTests.cs" />
     <Compile Include="ManagedHandleBindingFailureScript.cs" />
     <Compile Include="ManagedHandleCallbackFreeScript.cs" />
@@ -77,6 +78,7 @@
     <Compile Include="NativePluginFixture.cs" />
     <Compile Include="NativePluginPInvokeTests.cs" />
     <Compile Include="NativeTestFixtures.cs" />
+    <Compile Include="NativeTextTests.cs" />
     <Compile Include="NodeBatchApiTests.cs" />
     <Compile Include="NodeTests.cs" />
     <Compile Include="ParitySampleMode.cs" />

@@ -5,6 +5,7 @@ pub mod curve;
 pub mod data_asset;
 pub mod debug;
 pub mod entity_ext;
+pub mod launch_values;
 pub mod layer;
 pub mod node;
 pub mod node_asset;
