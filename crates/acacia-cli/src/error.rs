@@ -129,6 +129,9 @@ pub enum CliError {
     #[error("this route needs a project")]
     ProjectRequired,
 
+    #[error("the project has no running job '{job}' for a worker to do")]
+    WorkerJobMissing { job: acacia_editor_protocol::jobs::JobId },
+
     #[error("cannot rewrite the engine packages of acacia.toml: {0}")]
     EnginePackagesManifest(String),
 
@@ -258,8 +261,7 @@ pub enum CliError {
     #[error(transparent)]
     ProjectTest(Box<acacia_test::TestFailure>),
 
-    #[cfg(feature = "test")]
-    #[error("watch parent build lifetime: {source}")]
+    #[error("watch the process this work is for: {source}")]
     ParentLifetimeWatchSpawn {
         #[source]
         source: std::io::Error,

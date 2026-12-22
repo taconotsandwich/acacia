@@ -98,6 +98,7 @@ fn a_bake_route_without_a_scene_fails_and_a_cancelled_one_ends_cancelled() {
         Some(project.path()),
         json!({}),
         Arc::default(),
+        None,
     )
     .unwrap();
     assert!(matches!(reply.error, Some(CliError::LightingSceneRequired)));
@@ -109,6 +110,7 @@ fn a_bake_route_without_a_scene_fails_and_a_cancelled_one_ends_cancelled() {
         Some(project.path()),
         json!({"scene":"room.acacia"}),
         Arc::new(AtomicBool::new(true)),
+        None,
     )
     .unwrap();
     assert!(matches!(reply.error, Some(CliError::Cancelled)));
@@ -139,6 +141,7 @@ fn a_bake_route_records_the_files_it_wrote_and_the_warnings_it_raised() {
         Some(project.path()),
         json!({"scene":"scenes/room.acacia","profile":"fast.acaciadata"}),
         Arc::default(),
+        None,
     )
     .unwrap();
 

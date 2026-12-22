@@ -17,7 +17,7 @@ fn project() -> tempfile::TempDir {
 }
 
 fn call(api: &str, project: &Path, arguments: Value) -> RouteReply {
-    routes::run(api, Some(project), arguments, Arc::default()).unwrap()
+    routes::run(api, Some(project), arguments, Arc::default(), None).unwrap()
 }
 
 /// The product folders of a project that has built three products.
@@ -77,7 +77,7 @@ fn a_cancelled_clean_removes_nothing() {
     let project = project();
     let products = products(project.path());
     let cancelled = Arc::new(AtomicBool::new(true));
-    let reply = routes::run(api::PROJECT_CLEAN, Some(project.path()), json!({}), cancelled).unwrap();
+    let reply = routes::run(api::PROJECT_CLEAN, Some(project.path()), json!({}), cancelled, None).unwrap();
     assert!(matches!(reply.error, Some(CliError::Cancelled)));
     assert!(products.iter().all(|product| product.exists()));
 }
@@ -127,7 +127,7 @@ fn a_build_takes_only_the_direct_arguments() {
 #[test]
 fn build_and_clean_need_a_project() {
     for api in [api::PROJECT_BUILD, api::PROJECT_CLEAN] {
-        let reply = routes::run(api, None, json!({}), Arc::default()).unwrap();
+        let reply = routes::run(api, None, json!({}), Arc::default(), None).unwrap();
         assert!(matches!(reply.error, Some(CliError::ProjectRequired)), "{api}");
     }
 }

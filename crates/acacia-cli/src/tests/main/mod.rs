@@ -50,6 +50,32 @@ fn minimal_cli_commands_parse_without_optional_features() {
 }
 
 #[test]
+fn a_worker_job_goes_with_any_command_and_no_help_names_it() {
+    let cli = Cli::try_parse_from([
+        "acacia",
+        "--worker-job",
+        "session:4",
+        "internal",
+        "route",
+        "Acacia.Project.Check",
+        "--project",
+        "game",
+    ])
+    .unwrap();
+    assert_eq!(cli.worker_job.as_deref(), Some("session:4"));
+    assert!(matches!(
+        cli.command,
+        Commands::Internal { action: InternalAction::Route { api, project } }
+            if api == "Acacia.Project.Check" && project == std::path::Path::new("game")
+    ));
+    let cli = Cli::try_parse_from(["acacia", "check", "--worker-job", "session:4"]).unwrap();
+    assert_eq!(cli.worker_job.as_deref(), Some("session:4"));
+    assert_eq!(Cli::try_parse_from(["acacia", "check"]).unwrap().worker_job, None);
+    let help = <Cli as clap::CommandFactory>::command().render_long_help().to_string();
+    assert!(!help.contains("worker-job"), "{help}");
+}
+
+#[test]
 fn package_override_path_subcommand_parses() {
     let cli = Cli::try_parse_from(["acacia", "pkg", "override-path", "--create"])
         .expect("package override path should parse");

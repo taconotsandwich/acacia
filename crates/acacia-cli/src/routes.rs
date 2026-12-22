@@ -1,11 +1,13 @@
 //! The Project routes this process serves. A route runs here in the foreground,
 //! and leaves the record of its job in the project it acts on, where an editor
-//! or an agent reads it as it reads any other job.
+//! or an agent reads it as it reads any other job. In a worker of an editor that
+//! holds the project, the record is the one the editor made for the work.
 
 use std::{
-    path::Path,
+    io::{self, BufRead, Read},
+    path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Mutex, OnceLock, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
     time::Instant,
@@ -185,9 +187,46 @@ impl RouteReply {
     }
 }
 
+/// The editor's job this process does, when it is a worker.
+static WORKER_JOB: OnceLock<JobId> = OnceLock::new();
+
+/// Make this process a worker: its routes run here although an editor holds the
+/// project, and their outcome goes in the record of `job`, which that editor made.
+pub fn work_for(job: JobId) {
+    WORKER_JOB.get_or_init(|| job);
+}
+
 /// Run a route as this process's own work, which Ctrl-C cancels.
 pub fn run_in_foreground(api: &str, project: Option<&Path>, arguments: Value) -> Result<RouteReply, CliError> {
-    run(api, project, arguments, interruption()?)
+    run(api, project, arguments, interruption()?, WORKER_JOB.get())
+}
+
+/// Run a route for the process that holds the other end of standard input. The
+/// first line there is the route's arguments, and the end of it cancels the
+/// work, so the work never outlives that process.
+pub fn run_for_parent(api: &str, project: &Path) -> Result<(), CliError> {
+    let mut arguments = String::new();
+    io::stdin().lock().read_line(&mut arguments)?;
+    let arguments = serde_json::from_str(&arguments)?;
+    cancel_at_end_of(io::stdin(), interruption()?)?;
+    run_in_foreground(api, Some(project), arguments)?.finish(|_| Ok(()))
+}
+
+/// Set `cancelled` once `input` ends, which its writer holds open for as long as
+/// it wants the work of this process.
+pub(crate) fn cancel_at_end_of(
+    mut input: impl Read + Send + 'static,
+    cancelled: Arc<AtomicBool>,
+) -> Result<(), CliError> {
+    // The writer may outlive the work, so nothing joins this thread.
+    std::thread::Builder::new()
+        .name("acacia-parent-lifetime".into())
+        .spawn(move || {
+            let _ = io::copy(&mut input, &mut io::sink());
+            cancelled.store(true, Ordering::Release);
+        })
+        .map(|_| ())
+        .map_err(|source| CliError::ParentLifetimeWatchSpawn { source })
 }
 
 /// The flag Ctrl-C sets, for all the work of this process: a process takes one
@@ -210,13 +249,15 @@ pub(crate) fn interruption() -> Result<Arc<AtomicBool>, CliError> {
     Ok(Arc::clone(interrupted.insert(flag)))
 }
 
-/// Run a route until it ends, or until it heeds `cancellation`. A call the
-/// route's spec refuses fails here and leaves no job.
+/// Run a route until it ends, or until it heeds `cancellation`, as the work of
+/// `worker_job` or as a job of its own. A call the route's spec refuses fails
+/// here and leaves no job.
 pub fn run(
     api: &str,
     project: Option<&Path>,
     arguments: Value,
     cancellation: Arc<AtomicBool>,
+    worker_job: Option<&JobId>,
 ) -> Result<RouteReply, CliError> {
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
     let (Some(route), Some(spec)) = (ROUTES.iter().find(|route| route.api == api), route_spec(api)) else {
@@ -224,7 +265,11 @@ pub fn run(
     };
     validate_argument_types(spec, &agentic::request(api, arguments.clone())?.arguments)?;
 
-    let record = project.and_then(|project| JobRecord::start(project, api));
+    let record = match (worker_job, project) {
+        (Some(job), project) => Some(JobRecord::of_worker(project.ok_or(CliError::ProjectRequired)?, job)?),
+        (None, Some(project)) => JobRecord::start(project, api),
+        (None, None) => None,
+    };
     let call = RouteCall {
         project,
         arguments,
@@ -279,6 +324,8 @@ struct JobRecord {
     store: JobStore,
     job: Job,
     started: Instant,
+    /// The project of a job an editor holds, which may end it before its worker does.
+    editor_project: Option<PathBuf>,
 }
 
 impl JobRecord {
@@ -309,16 +356,38 @@ impl JobRecord {
                 duration_ms: None,
             },
             started: Instant::now(),
+            editor_project: None,
         };
         record.write();
         Some(record)
     }
 
+    /// The record of `job`, which the editor that holds `project` made for the
+    /// work of this process.
+    fn of_worker(project: &Path, job: &JobId) -> Result<Self, CliError> {
+        let recorded = JobStore::read(project, job.as_str())
+            .filter(|recorded| !recorded.status.is_terminal())
+            .ok_or_else(|| CliError::WorkerJobMissing { job: job.clone() })?;
+        Ok(Self {
+            store: JobStore::of_worker(project),
+            job: recorded,
+            started: Instant::now(),
+            editor_project: Some(project.to_owned()),
+        })
+    }
+
     fn finish(mut self, status: JobStatus, cancellation_requested: bool, message: String, result: Value) -> JobId {
+        if let Some(project) = &self.editor_project {
+            match JobStore::read(project, self.job.job_id.as_str()) {
+                Some(recorded) if !recorded.status.is_terminal() => self.job = recorded,
+                // The editor gave up on the job, and how it left it stands.
+                _ => return self.job.job_id,
+            }
+        }
         let id = self.job.job_id.as_str();
         let result = output::bounded(result, DEFAULT_RUN_MAX_BYTES, &mut |text| {
             self.store
-                .write_artifact(id, 1, text)
+                .add_artifact(id, text)
                 .inspect_err(|error| tracing::warn!(%error, job = id, "Cannot keep the whole of a job's result"))
                 .ok()
         });
@@ -327,7 +396,7 @@ impl JobRecord {
         }
         self.job.status = status;
         self.job.message = message;
-        self.job.cancellation_requested = cancellation_requested;
+        self.job.cancellation_requested |= cancellation_requested;
         self.job.result = Some(result);
         self.job.duration_ms = Some(duration_ms(self.started.elapsed()));
         self.write();

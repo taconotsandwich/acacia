@@ -9,7 +9,7 @@ Package: none. Zone: tooling.
 ## Responsibilities
 
 - Owns the command surface: names, flags, defaults, exit codes, `--json`
-  reports, `--watch` and the global `--trace-out`.
+  reports, `--watch`, the global `--trace-out` and the hidden `--worker-job`.
 - Owns the commands no other crate holds: `check`, `doctor`, `pkg`, the
   node-file merge driver and `--watch`; serves the `Acacia.Project` routes
   `check`, `doctor`, `build`, `clean`, `run`, `test`, `pkg`, `import`, `lighting
@@ -24,7 +24,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/main.rs` | The binary: `Cli`, `Commands`, `PkgAction`, `InternalAction`, and `run_cli`, which turns each command into one call on its owning crate |
-| `routes` | `ROUTES`, one entry per route served here with its handler; `run` and `run_in_foreground`, which run one and keep its job record in the project |
+| `routes` | `ROUTES`, one entry per route served here with its handler; `run` and `run_in_foreground`, which run one and keep its job record in the project; `work_for` and `run_for_parent` make the process a worker, which ends the record of the job an editor made and is cancelled when its stdin ends |
 | `check`, `validate_node` | The check route, `CheckArgs`, `cmd_check` and `NodeValidator`: a project (manifest, compiled packages and `.acacia` assets), a node directory, one node file or stdin (`-`), decoding components via `acacia_build::NodeComponentValidator` (or core descriptors without `build`), or a DLC catalog against its base |
 | `doctor` | The doctor route and `cmd_doctor`: loads the project manifest and probes `cargo`, `rustc` and `git`, and reports the pinned .NET SDK version and whether it is provisioned (not provisioned is information: the first managed build downloads it) |
 | `build`, `run` | The build, clean and run routes with `BuildArguments`, `CleanArguments`, `RunArguments` and their verbs, over `acacia-build` and `acacia-run`; `default_native_target` |
@@ -145,5 +145,5 @@ Package: none. Zone: tooling.
 - The `acacia` binary: `doctor`, `new`, `check`, `pkg` and its subcommands,
   `build` (and `build lighting`), `clean`, `run`, `test` (`list`, `run`, hidden
   `build`), `import`, `editor`, `mcp`.
-- Hidden `internal` commands: `merge-driver`, `prepare-sdk` (`build`, for
-  `Acacia.Sdk`), `editor` and `editor-host`.
+- Hidden `internal` commands: `route` (one route, for an editor), `merge-driver`,
+  `prepare-sdk` (`build`, for `Acacia.Sdk`), `editor` and `editor-host`.

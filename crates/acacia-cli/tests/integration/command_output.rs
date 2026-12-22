@@ -1,6 +1,7 @@
-use acacia_editor_protocol::jobs::JobStatus;
+use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore, new_session_id};
 use std::{
     fs,
+    io::Write as _,
     path::Path,
     process::{Command, Output, Stdio},
     time::{Duration, Instant},
@@ -286,6 +287,70 @@ fn check_reads_a_staged_file_from_stdin() {
             assert!(error.starts_with(&format!("{}: ", label.unwrap_or("-"))), "{error}");
         }
     }
+}
+
+#[test]
+fn a_worker_ends_the_job_its_parent_made_and_prints_no_result() {
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    write_project(project);
+    let session = new_session_id();
+    let store = JobStore::open(project, &session).unwrap();
+    let mut job = Job {
+        job_id: JobId::new(&session, 1),
+        label: "Check".into(),
+        status: JobStatus::Running,
+        progress_percent: 0,
+        message: "Checking".into(),
+        cancellation_requested: false,
+        result: None,
+        queued_at_ms: 1,
+        started_at_ms: Some(1),
+        duration_ms: None,
+    };
+    let worker = |job: &Job| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_acacia"))
+            .args(["--worker-job", job.job_id.as_str()])
+            .args(["internal", "route", "Acacia.Project.Check", "--project"])
+            .arg(project)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        writeln!(
+            stdin,
+            "{}",
+            serde_json::json!({"source":"invalid node","pathLabel":"staged"})
+        )
+        .unwrap();
+        let output = child.wait_with_output().unwrap();
+        drop(stdin);
+        finished(output, 1, &["internal", "route"])
+    };
+    store.write(&job).unwrap();
+    let (stdout, stderr) = worker(&job);
+    assert_eq!(stdout, "");
+    let ended = recorded_job(project).unwrap();
+    assert_eq!((ended.status, ended.label.as_str()), (JobStatus::Failed, "Check"));
+    let result = ended.result.unwrap();
+    assert_eq!(result["value"]["checked"], 1);
+    assert_eq!(
+        stderr,
+        format!("error: {}\n", result["error"]["message"].as_str().unwrap())
+    );
+
+    job.job_id = JobId::new(&session, 2);
+    let (stdout, stderr) = worker(&job);
+    assert_eq!(stdout, "");
+    assert_eq!(
+        stderr,
+        format!(
+            "error: the project has no running job '{}' for a worker to do\n",
+            job.job_id
+        )
+    );
 }
 
 #[test]

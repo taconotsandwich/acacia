@@ -166,7 +166,8 @@ fn session_ended(session: &Path) -> bool {
 #[derive(Debug)]
 pub struct JobStore {
     project: PathBuf,
-    _alive: FileLock,
+    /// The session's lock, which only the session itself holds.
+    _alive: Option<FileLock>,
 }
 
 impl JobStore {
@@ -179,8 +180,17 @@ impl JobStore {
         forget_old_sessions(&root);
         Ok(Self {
             project: project.to_owned(),
-            _alive: alive,
+            _alive: Some(alive),
         })
+    }
+
+    /// The store of a session another process holds, for a worker that does one
+    /// of its jobs. The session made its folder and stays the one it lives by.
+    pub fn of_worker(project: &Path) -> Self {
+        Self {
+            project: project.to_owned(),
+            _alive: None,
+        }
     }
 
     pub fn serves(&self, project: &Path) -> bool {
@@ -248,6 +258,14 @@ impl JobStore {
         let partial = path.with_extension("partial");
         fs::write(&partial, serde_json::to_vec(job)?)?;
         fs::rename(partial, path)
+    }
+
+    /// [`Self::write_artifact`] as the first part, from 1, that `job` has none of.
+    pub fn add_artifact(&self, job: &str, text: &str) -> io::Result<String> {
+        let part = (1..)
+            .find(|part| artifact_path(&self.project, &format!("{job}:{part}")).is_none_or(|path| !path.exists()))
+            .unwrap_or_default();
+        self.write_artifact(job, part, text)
     }
 
     /// Keep the whole of a result, answering with the artifact id that reads it.

@@ -152,6 +152,41 @@ fn a_second_store_cannot_hold_a_live_session() {
 }
 
 #[test]
+fn a_worker_writes_the_records_of_a_session_it_does_not_hold() {
+    let project = tempfile::tempdir().unwrap();
+    let session = new_session_id();
+    let store = JobStore::open(project.path(), &session).unwrap();
+    let running = job(&session, 1, JobStatus::Running);
+    let id = running.job_id.as_str();
+    store.write(&running).unwrap();
+    store.write_artifact(id, 1, "the session's").unwrap();
+
+    let worker = JobStore::of_worker(project.path());
+    assert_eq!(worker.add_artifact(id, "first").unwrap(), format!("{id}:2"));
+    assert_eq!(worker.add_artifact(id, "second").unwrap(), format!("{id}:3"));
+    let whole = page(project.path(), json!({"artifact":format!("{id}:1")})).unwrap();
+    assert_eq!(whole["text"], "the session's");
+    worker.write(&job(&session, 1, JobStatus::Succeeded)).unwrap();
+    drop(worker);
+    assert_eq!(JobStore::read(project.path(), id).unwrap().status, JobStatus::Succeeded);
+
+    let next = job(&session, 2, JobStatus::Running);
+    JobStore::of_worker(project.path()).write(&next).unwrap();
+    let next = next.job_id.as_str();
+    assert_eq!(JobStore::read(project.path(), next).unwrap().status, JobStatus::Running);
+    drop(store);
+    assert_eq!(
+        JobStore::read(project.path(), next).unwrap().status,
+        JobStatus::Interrupted
+    );
+    assert!(
+        JobStore::of_worker(project.path())
+            .add_artifact("nothing", "x")
+            .is_err()
+    );
+}
+
+#[test]
 fn a_job_id_cannot_name_a_path_outside_the_store() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(project.path().join("7.json"), "{}").unwrap();

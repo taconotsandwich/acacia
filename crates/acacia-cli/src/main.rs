@@ -18,11 +18,12 @@ use acacia_cli::import::ImportArguments;
 use acacia_cli::mcp::{McpArgs, cmd_mcp};
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::new_project::cmd_new;
-use acacia_cli::pkg;
 #[cfg(feature = "run")]
 use acacia_cli::run::{RunArguments, cmd_run};
+use acacia_cli::{pkg, routes};
 #[cfg(feature = "editor")]
 use acacia_editor_cli::{EditorAction, cmd_editor};
+use acacia_editor_protocol::jobs::JobId;
 use acacia_launcher::store::LauncherStore;
 #[cfg(any(feature = "build", feature = "import"))]
 use acacia_project::manifest::ImportCacheRetry;
@@ -33,6 +34,10 @@ struct Cli {
     /// Write a Chrome/Perfetto multi-process trace JSON file.
     #[arg(long, global = true, value_name = "PATH")]
     trace_out: Option<PathBuf>,
+
+    /// The job of the editor that holds the project whose work this process does.
+    #[arg(long, global = true, hide = true, value_name = "JOB")]
+    worker_job: Option<String>,
 
     #[command(subcommand)]
     command: Commands,
@@ -274,6 +279,13 @@ enum Commands {
 
 #[derive(Subcommand)]
 enum InternalAction {
+    /// Run a route for the parent process, which writes its arguments to stdin
+    /// as one line of JSON and closes stdin to cancel it.
+    Route {
+        api: String,
+        #[arg(long)]
+        project: PathBuf,
+    },
     #[cfg(feature = "editor")]
     Editor {
         #[arg(long)]
@@ -502,6 +514,9 @@ fn main() -> std::process::ExitCode {
         }
     };
 
+    if let Some(job) = cli.worker_job {
+        routes::work_for(JobId::from_text(job));
+    }
     match run_cli(cli.command) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
@@ -614,6 +629,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
         } => cmd_new(&LauncherStore::discover()?, &name, force, &template, no_git),
 
         Commands::Internal { action } => match action {
+            InternalAction::Route { api, project } => routes::run_for_parent(&api, &project),
             #[cfg(feature = "editor")]
             InternalAction::Editor { project, action } => {
                 acacia_editor_cli::cmd_internal_editor(project.as_deref(), action).map_err(Into::into)

@@ -26,6 +26,7 @@ fn a_project_without_scripts_answers_that_there_is_nothing_to_build() {
         Some(project.path()),
         json!({}),
         Arc::default(),
+        None,
     )
     .unwrap();
     assert!(reply.error.is_none(), "{:?}", reply.error);
@@ -48,6 +49,7 @@ fn a_script_build_that_is_cancelled_before_it_starts_ends_cancelled() {
         Some(project.path()),
         json!({}),
         Arc::new(AtomicBool::new(true)),
+        None,
     )
     .unwrap();
     assert!(matches!(reply.error, Some(crate::error::CliError::Cancelled)));
