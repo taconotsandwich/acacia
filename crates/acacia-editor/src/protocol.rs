@@ -2,7 +2,7 @@ use crate::{
     host::EditorHost,
     session::{EditorRefreshHint, EditorSession},
 };
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
+use acacia_editor_protocol::EditorHostResponse;
 
 #[path = "protocol/replay.rs"]
 mod replay;
@@ -15,13 +15,6 @@ pub use replay::{
     SessionReplayError, SessionReplayLog, SessionReplayMismatch, SessionReplayOptions, SessionReplayReport,
     record_session_line, replay_session_log,
 };
-
-pub fn session_error_json(message: &str) -> String {
-    acacia_editor_protocol::encode_response_or_fallback(&EditorHostResponse::error(
-        EditorHostErrorKind::InvalidArguments,
-        message,
-    ))
-}
 
 fn parse_refresh_hints(hints: &[String]) -> Vec<EditorRefreshHint> {
     hints

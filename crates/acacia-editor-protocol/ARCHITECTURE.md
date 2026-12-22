@@ -30,8 +30,9 @@ Package: none. Zone: runtime.
 - Defines how an editor reports its start to the launcher (`startup`): the steps
   and events, the editor's `StartupReport`, and the snapshot files it writes and
   the launcher reads in the directory `ACACIA_EDITOR_STARTUP_DIR` names.
-- Defines the single-instance launcher lock and control socket
-  (`launcher`) over `launcher.lock` and `launcher.sock`.
+- Defines the single-instance launcher lock and socket name (`launcher`)
+  over `launcher.lock` and `launcher.sock`. Serves the route socket transport
+  on Unix (`control`): NDJSON lines answered by a caller's handler.
 
 ## Layout
 
@@ -134,17 +135,16 @@ Package: none. Zone: runtime.
 - `src/tests/`: registry, undoable routes, envelope helpers, asset, build,
   callback, event, field path, viewport and agentic session types; the job
   store and the bounds of a result; who gets a project's editor lock and
-  what its record says; the launcher lock and control socket; the startup
-  files, snapshot updates and durations, and when the report writes.
-- `tests/integration/`: wire shapes, value accessors, route names,
-  kinds, groups, result types, similar-name hints, the fingerprint, the
-  registry contract, and source scans that keep route literals and wire
-  types here (`registry_architecture`, `wire_ownership`).
-- Steps: `breadth.acacia-editor-protocol`,
-  `replay.route-registry-contract`, `replay.route-registry-architecture`.
+  what its record says; the control transport; the launcher lock and
+  socket; the startup files, snapshot updates and durations, and when the
+  report writes.
+- `tests/integration/`: wire shapes, value accessors, route names, kinds,
+  groups, result types, similar-name hints, the fingerprint, the registry
+  contract, and source scans that keep route literals and wire types here.
+- Steps: `breadth.acacia-editor-protocol`, `replay.route-registry-contract`, `replay.route-registry-architecture`.
 
 ## Entry points
 
-- `route_specs`, `route_spec` and `api` for route lookups.
-- `decode_request`, `encode_response` and their pairs for the wire.
+- `route_specs`, `route_spec` and `api` for route lookups; `decode_request`,
+  `encode_response` and their pairs for the wire.
 - `ensure_editor_registry_with` at process start.

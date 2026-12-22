@@ -129,7 +129,7 @@ fn a_cancelled_queued_request_does_not_mutate_the_session() {
         api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD,
     ))
     .unwrap();
-    let response = crate::control::dispatch::dispatch_request(
+    let response = acacia_editor_protocol::control::dispatch::dispatch_request(
         &line,
         &std::sync::atomic::AtomicBool::new(false),
         Duration::from_millis(10),
@@ -188,4 +188,31 @@ fn a_plain_query_over_the_socket_is_rejected_while_the_session_thread_is_busy() 
     busy.join().unwrap();
     drop(server);
     thread.stop().unwrap();
+}
+
+#[test]
+fn the_socket_frames_real_editor_commands_and_malformed_lines() {
+    crate::initialize_editor_registry();
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("editor.sock");
+    let guard = acacia_editor_protocol::control::spawn(socket.clone(), |line, _stop| {
+        let host = acacia_editor::host::EditorHost::new();
+        let mut session = EditorSession::new();
+        acacia_editor::protocol::dispatch_session_line(&host, &mut session, line).json
+    })
+    .unwrap();
+    let mut stream = UnixStream::connect(&socket).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut call = |line: &str| {
+        writeln!(stream, "{line}").unwrap();
+        let mut reply = String::new();
+        BufReader::new(&stream).read_line(&mut reply).unwrap();
+        serde_json::from_str::<serde_json::Value>(reply.trim()).unwrap()
+    };
+
+    let snapshot = call(r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#);
+    assert!(snapshot["error"].is_null(), "unexpected error: {snapshot}");
+    assert!(!snapshot["value"].is_null(), "expected a headless snapshot");
+    assert_eq!(call("not json")["error"]["kind"], "InvalidArguments");
+    drop(guard);
 }

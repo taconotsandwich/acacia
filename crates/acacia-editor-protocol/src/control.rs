@@ -21,8 +21,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use acacia_editor::protocol::session_error_json;
-use acacia_editor_protocol::editor_lock::{EditorEndpoint, EditorPresence};
+use crate::editor_lock::{EditorEndpoint, EditorPresence};
+use crate::session_error_json;
 
 pub mod dispatch;
 
@@ -90,7 +90,7 @@ pub struct ControlGuard {
 impl ControlGuard {
     /// Name this endpoint, which answers for `session`, in the record of the
     /// editor `presence` stands for, for as long as the guard lives.
-    pub(crate) fn announce(&mut self, presence: EditorPresence, session: String) -> std::io::Result<()> {
+    pub fn announce(&mut self, presence: EditorPresence, session: String) -> std::io::Result<()> {
         let endpoint = EditorEndpoint {
             session,
             socket: std::path::absolute(&self.socket_path)?,
@@ -283,7 +283,7 @@ where
                 };
                 line.clear();
                 if let Some(mut reply) = reply {
-                    if reply.len() >= acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES {
+                    if reply.len() >= crate::agentic::MAX_MESSAGE_BYTES {
                         reply = session_error_json("Editor response exceeds 16 MiB; narrow the query or output limit");
                     }
                     reply.push('\n');
