@@ -1,27 +1,15 @@
 use std::{
     env,
     ffi::{OsStr, OsString},
-    fmt,
     path::Path,
     process::{self, Command},
 };
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum EnvVarError {
+    #[error("{name} must be a positive integer, got {value:?}")]
     InvalidPositiveUsize { name: String, value: OsString },
 }
-
-impl fmt::Display for EnvVarError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidPositiveUsize { name, value } => {
-                write!(f, "{name} must be a positive integer, got {value:?}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for EnvVarError {}
 
 pub fn positive_env_usize(name: &str, value: Option<&OsStr>, default: usize) -> Result<usize, EnvVarError> {
     let Some(value) = value else {

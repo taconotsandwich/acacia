@@ -1,44 +1,30 @@
-use std::{fmt, io, path::Path, process::ExitStatus};
+use std::{io, path::Path, process::ExitStatus};
 
 use cargo_metadata::{Metadata, MetadataCommand};
 
 use crate::process::{VERIFIER_HELPER_TIMEOUT, run_captured_command};
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum WorkspaceMetadataError {
-    Spawn { source: io::Error },
+    #[error("read Cargo workspace metadata: {source}")]
+    Spawn {
+        #[source]
+        source: io::Error,
+    },
+    #[error("read Cargo workspace metadata: cargo metadata failed with {status}: {stderr}")]
     NonZeroExit { status: ExitStatus, stderr: String },
-    InvalidUtf8 { source: std::str::Utf8Error },
+    #[error("read Cargo workspace metadata as UTF-8: {source}")]
+    InvalidUtf8 {
+        #[source]
+        source: std::str::Utf8Error,
+    },
+    #[error("read Cargo workspace metadata: output contained no JSON")]
     MissingJson,
-    Parse { source: cargo_metadata::Error },
-}
-
-impl fmt::Display for WorkspaceMetadataError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Spawn { source } => write!(f, "read Cargo workspace metadata: {source}"),
-            Self::NonZeroExit { status, stderr } => {
-                write!(
-                    f,
-                    "read Cargo workspace metadata: cargo metadata failed with {status}: {stderr}"
-                )
-            }
-            Self::InvalidUtf8 { source } => write!(f, "read Cargo workspace metadata as UTF-8: {source}"),
-            Self::MissingJson => f.write_str("read Cargo workspace metadata: output contained no JSON"),
-            Self::Parse { source } => write!(f, "read Cargo workspace metadata: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for WorkspaceMetadataError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Spawn { source } => Some(source),
-            Self::InvalidUtf8 { source } => Some(source),
-            Self::Parse { source } => Some(source),
-            Self::NonZeroExit { .. } | Self::MissingJson => None,
-        }
-    }
+    #[error("read Cargo workspace metadata: {source}")]
+    Parse {
+        #[source]
+        source: cargo_metadata::Error,
+    },
 }
 
 pub fn workspace_metadata(root: &Path) -> Result<Metadata, WorkspaceMetadataError> {

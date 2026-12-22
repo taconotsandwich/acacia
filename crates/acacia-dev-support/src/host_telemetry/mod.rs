@@ -19,22 +19,26 @@ mod unix;
 #[cfg(windows)]
 mod windows;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum HostTelemetryError {
     InstallSignalHandler {
         label: &'static str,
+        #[source]
         source: io::Error,
     },
     Spawn {
         command: String,
+        #[source]
         source: io::Error,
     },
     WaitChild {
         pid: Option<u32>,
+        #[source]
         source: io::Error,
     },
     ReadPath {
         path: &'static str,
+        #[source]
         source: io::Error,
     },
     NonZeroExit {
@@ -46,6 +50,7 @@ pub enum HostTelemetryError {
     },
     ParseInt {
         target: &'static str,
+        #[source]
         source: std::num::ParseIntError,
     },
     UnsupportedPlatform {
@@ -53,15 +58,18 @@ pub enum HostTelemetryError {
     },
     EncodePath {
         path: PathBuf,
+        #[source]
         source: std::ffi::NulError,
     },
     StatFs {
         api: &'static str,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
     SystemCall {
         api: &'static str,
+        #[source]
         source: io::Error,
     },
 }
@@ -83,22 +91,6 @@ impl fmt::Display for HostTelemetryError {
             Self::EncodePath { path, source } => write!(f, "encode disk path {}: {source}", path.display()),
             Self::StatFs { api, path, source } => write!(f, "{api} {}: {source}", path.display()),
             Self::SystemCall { api, source } => write!(f, "{api}: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for HostTelemetryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InstallSignalHandler { source, .. }
-            | Self::Spawn { source, .. }
-            | Self::WaitChild { source, .. }
-            | Self::ReadPath { source, .. }
-            | Self::StatFs { source, .. }
-            | Self::SystemCall { source, .. } => Some(source),
-            Self::ParseInt { source, .. } => Some(source),
-            Self::EncodePath { source, .. } => Some(source),
-            Self::NonZeroExit { .. } | Self::ParseOutput { .. } | Self::UnsupportedPlatform { .. } => None,
         }
     }
 }

@@ -1874,6 +1874,7 @@ dependencies = [
  "libc",
  "serde",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
  "wait-timeout",
  "windows-sys 0.61.2",

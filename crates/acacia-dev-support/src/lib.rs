@@ -31,78 +31,38 @@ pub use workspace_metadata::{WorkspaceMetadataError, workspace_metadata};
 /// only when a selector names it.
 pub const DEFAULT_ENGINE_PROFILE: &str = "core";
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum SimpleTaskError {
-    Args(ParseArgsError),
-    Run(Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    Args(#[from] ParseArgsError),
+    #[error("{0}")]
+    Run(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl fmt::Display for SimpleTaskError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Args(source) => fmt::Display::fmt(source, f),
-            Self::Run(source) => fmt::Display::fmt(source, f),
-        }
-    }
-}
-
-impl std::error::Error for SimpleTaskError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Args(source) => Some(source),
-            Self::Run(source) => Some(source.as_ref()),
-        }
-    }
-}
-
-impl From<ParseArgsError> for SimpleTaskError {
-    fn from(source: ParseArgsError) -> Self {
-        Self::Args(source)
-    }
-}
-
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum WorkspaceRootError {
-    CurrentDir { source: io::Error },
-    ReadManifest { path: PathBuf, source: io::Error },
+    #[error("{source}")]
+    CurrentDir {
+        #[source]
+        source: io::Error,
+    },
+    #[error("read {}: {source}", path.display())]
+    ReadManifest {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("could not find workspace Cargo.toml")]
     NotFound,
 }
 
-impl fmt::Display for WorkspaceRootError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::CurrentDir { source } => fmt::Display::fmt(source, f),
-            Self::ReadManifest { path, source } => write!(f, "read {}: {source}", path.display()),
-            Self::NotFound => f.write_str("could not find workspace Cargo.toml"),
-        }
-    }
-}
-
-impl std::error::Error for WorkspaceRootError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::CurrentDir { source } | Self::ReadManifest { source, .. } => Some(source),
-            Self::NotFound => None,
-        }
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ToolRequirementError {
+    #[error("PATH is not set")]
     PathUnset,
+    #[error("{tool} is required")]
     Missing { tool: String },
 }
-
-impl fmt::Display for ToolRequirementError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::PathUnset => f.write_str("PATH is not set"),
-            Self::Missing { tool } => write!(f, "{tool} is required"),
-        }
-    }
-}
-
-impl std::error::Error for ToolRequirementError {}
 
 /// A task binary's exit status, with a failure reported the one way every task
 /// does.

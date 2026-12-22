@@ -1,70 +1,34 @@
 use std::{
-    fmt, fs, io,
+    fs, io,
     path::{Path, PathBuf},
     process::{Command, ExitStatus},
 };
 
 pub const CBMC_VERSION: &str = "6.11.0";
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum KaniSetupError {
+    #[error("expected cargo-kani {expected_version} with CBMC {CBMC_VERSION}, found {actual:?}")]
     VersionMismatch { expected_version: String, actual: String },
-    CargoInstallListSpawn { source: io::Error },
+    #[error("cargo install --list: {source}")]
+    CargoInstallListSpawn {
+        #[source]
+        source: io::Error,
+    },
+    #[error("cargo install --list failed: {status}")]
     CargoInstallListNonZeroExit { status: ExitStatus },
+    #[error("kani-verifier {found} is installed, {pinned} is pinned")]
     WrapperVersionMismatch { found: String, pinned: String },
+    #[error("kani-verifier is not installed")]
     WrapperNotInstalled,
+    #[error("Kani is not set up: no home directory")]
     MissingHomeDir,
+    #[error("Kani is not set up: {} is missing", path.display())]
     MissingBundle { path: PathBuf },
+    #[error("Kani is not set up: {} is left over from an interrupted setup", tarball.display())]
     InterruptedSetup { tarball: PathBuf },
+    #[error("Kani is not set up: {} does not lead to Kani's Rust toolchain", path.display())]
     MissingToolchain { path: PathBuf },
-}
-
-impl fmt::Display for KaniSetupError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::VersionMismatch {
-                expected_version,
-                actual,
-            } => write!(
-                f,
-                "expected cargo-kani {expected_version} with CBMC {CBMC_VERSION}, found {actual:?}"
-            ),
-            Self::CargoInstallListSpawn { source } => write!(f, "cargo install --list: {source}"),
-            Self::CargoInstallListNonZeroExit { status } => write!(f, "cargo install --list failed: {status}"),
-            Self::WrapperVersionMismatch { found, pinned } => {
-                write!(f, "kani-verifier {found} is installed, {pinned} is pinned")
-            }
-            Self::WrapperNotInstalled => f.write_str("kani-verifier is not installed"),
-            Self::MissingHomeDir => f.write_str("Kani is not set up: no home directory"),
-            Self::MissingBundle { path } => write!(f, "Kani is not set up: {} is missing", path.display()),
-            Self::InterruptedSetup { tarball } => write!(
-                f,
-                "Kani is not set up: {} is left over from an interrupted setup",
-                tarball.display()
-            ),
-            Self::MissingToolchain { path } => write!(
-                f,
-                "Kani is not set up: {} does not lead to Kani's Rust toolchain",
-                path.display()
-            ),
-        }
-    }
-}
-
-impl std::error::Error for KaniSetupError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::CargoInstallListSpawn { source } => Some(source),
-            Self::VersionMismatch { .. }
-            | Self::CargoInstallListNonZeroExit { .. }
-            | Self::WrapperVersionMismatch { .. }
-            | Self::WrapperNotInstalled
-            | Self::MissingHomeDir
-            | Self::MissingBundle { .. }
-            | Self::InterruptedSetup { .. }
-            | Self::MissingToolchain { .. } => None,
-        }
-    }
 }
 
 /// Checks `cargo kani --version` output against the pinned plugin and the CBMC
