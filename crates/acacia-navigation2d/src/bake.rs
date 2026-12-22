@@ -1,7 +1,5 @@
 //! Polygon baking in the XY plane.
 
-use std::fmt;
-
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_navigation::agent_type::AgentType;
@@ -26,32 +24,21 @@ impl Default for NavMeshBakeSettings2D {
 }
 
 /// Why a [`NavMesh2D`](crate::nav_mesh::NavMesh2D) could not be built.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum BakeError2D {
     /// No polygon was given.
+    #[error("no walkable area")]
     NoWalkableArea,
     /// Polygon `index` is not convex and counter-clockwise, repeats a vertex,
     /// has an area index from [`MAX_AREAS`](acacia_navigation::area::MAX_AREAS)
     /// up, or runs an edge the same way as an earlier polygon.
-    InvalidPolygon {
-        index: usize,
-    },
+    #[error("polygon {index} is invalid")]
+    InvalidPolygon { index: usize },
+    #[error("invalid bake settings: {0}")]
     InvalidSettings(&'static str),
+    #[error("unknown agent type {0}")]
     UnknownAgentType(u32),
 }
-
-impl fmt::Display for BakeError2D {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoWalkableArea => f.write_str("no walkable area"),
-            Self::InvalidPolygon { index } => write!(f, "polygon {index} is invalid"),
-            Self::InvalidSettings(reason) => write!(f, "invalid bake settings: {reason}"),
-            Self::UnknownAgentType(id) => write!(f, "unknown agent type {id}"),
-        }
-    }
-}
-
-impl std::error::Error for BakeError2D {}
 
 #[derive(Clone, Debug, PartialEq)]
 struct Outline {
