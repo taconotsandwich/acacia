@@ -133,6 +133,26 @@ fn frame_timeout_finishes_async_cleanup_before_releasing_the_host() {
 }
 
 #[test]
+fn the_time_limit_counts_from_the_first_frame() {
+    let (_directory, mut session) = session(1000);
+    session.descriptor.options.timeout_ms = 50;
+    let mut host = Backend::default();
+    std::thread::sleep(Duration::from_millis(100));
+    pollster::block_on(session.start_managed(&mut host, None)).unwrap();
+    assert_eq!(
+        pollster::block_on(session.advance(&mut host)).status,
+        TestStatus::Running
+    );
+    std::thread::sleep(Duration::from_millis(100));
+    let progress = pollster::block_on(session.advance(&mut host));
+    assert_eq!(progress.status, TestStatus::Failed);
+    let failure = &progress.failures[0];
+    assert_eq!(failure.kind, FailureKind::Timeout);
+    assert_eq!(failure.message, "test exceeded its time budget of 50 ms");
+    assert_eq!((failure.frame, failure.fixed_tick), (Some(1), Some(0)));
+}
+
+#[test]
 fn cancellation_cannot_hide_cleanup_failure_or_wait_forever() {
     let (_directory, mut session) = session(1000);
     let mut host = Backend {

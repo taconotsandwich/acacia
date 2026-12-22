@@ -25,7 +25,7 @@ Package: none. Zone: tooling.
 | `target`, `request` | `TestTarget`, `ParseTestTargetError`, `TestRuntime`, `ParseTestRuntimeError`, `TestSuite`, `TestBuildRequest`, `TestImage`; `TestRunRequest` and its selection (`matches`) |
 | `nextest` | Exact-version `cargo-nextest` lookup (`tool`, `ACACIA_NEXTEST_PATH`), managed installation on a miss (`install`, version and digests from `.config/nextest.toml` and `.config/dev-tools.toml`), stable `cargo:<manifest>#<binary>#<case>` ids and JSON parsers (`protocol`), and Cargo script test discovery/execution with `--retries 0` and `--no-fail-fast` (`exec`, feature `build`) |
 | `build`, `import_worker` | `project_image`: prepares editor imports, runs host `dev` `[build.native.<id>]` steps once per image, builds `ProjectTestImage::App` for discovery/`App`, `ProjectTestImage::Editor` for `Editor`, and the packaged Player image for `Player`; `import_worker`: installed import worker lookup and `stage_import_worker` |
-| `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`), `run_image_case` for prebuilt device images |
+| `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`) and how long it waits for one (`src/runner/phase.rs`), `run_image_case` for prebuilt device images |
 | `worker` | `WorkerClient`: the line channel to one worker and the lease (native process, browser or device) it runs under |
 | `browser` | `BrowserLease`: a pinned Chrome for Testing on the web bundle, which `BrowserServer` serves with `acacia-web-bundle-server`; its routes under `/__acacia_test/` are the bridge between the worker's socket and the page, and the console capture |
 | `device` | `DeviceLease`: Android (`adb`) and iOS simulator (`xcrun simctl`) device selection, install, launch, port forwarding, cleanup and a per-device file lock (`src/device/lease.rs`) |
@@ -63,9 +63,8 @@ Package: none. Zone: tooling.
    `FailureKind::Capability`.
 4. The case uploads baselines, sends `TestSessionRequest::Start` (an Editor
    case on a native worker names the import worker installed beside the
-   running tool, found as `acacia build` finds it; a missing worker fails
-   only those cases), relays
-   progress as `TestEvent`s, retains evidence into
+   running tool, as `acacia build` finds it; a missing one fails only those
+   cases), relays progress as `TestEvent`s, retains evidence into
    `<artifact root>/<run id>/<index>`, then shuts the worker down.
 5. With a contract catalog, coverage is written to `coverage.json`; the
    report always goes to `results.json`.
@@ -87,13 +86,16 @@ Package: none. Zone: tooling.
    after the caller cancels.
 6. Coverage correlates authored covers claims with passing cases only;
    it does not qualify the catalog's evidence policies.
-7. A nextest override is strict. Other candidates must report the pin
+7. Starting a worker and loading the project has a fixed limit; a case's
+   `timeout_ms` counts from its first frame and the worker enforces it. The
+   runner gives up only on a frame that never ends, and its failure names
+   the phase, the last frame and the last fixed tick.
+8. A nextest override is strict. Other candidates must report the pin
    before they can be used. The installer checks the archive's SHA-256,
-   stages the executable under a per-host, per-version cache lock and
-   writes it with `acacia_process_supervisor::write_executable`, so no
-   concurrent spawn holds it open for writing (`ETXTBSY`). An atomic
-   rename publishes it; offline operation uses an existing exact-version
-   executable.
+   stages the executable under a per-host, per-version cache lock with
+   `write_executable`, so no concurrent spawn holds it open for writing
+   (`ETXTBSY`), and publishes it by rename; offline operation uses an
+   existing exact-version executable.
 
 ## Dependencies
 
@@ -120,15 +122,13 @@ Package: none. Zone: tooling.
 - `src/tests/`: discovery, execution, build budget, cancellation,
   evidence, coverage, import worker staging, browser server and device
   leases over fake `adb` and `xcrun` scripts in `src/device/fixtures/`.
-  `src/tests/nextest_tool.rs` checks archive selection with distinct
-  digests, installation over loopback HTTP, the version pin its fake
-  executable reports, and installs while other threads start processes.
+  `src/tests/nextest_tool.rs` checks archive selection, installation over
+  loopback HTTP, the version pin, and installs beside process starts.
 - `tests/integration/`, one binary: ignored project suites
   (`native_project`, `managed_project`, `managed_editor_project`,
   `player_project`, `managed_player_project`, `managed_web_project`,
   `audio_project`, `video_project`) that build and run real fixture
-  projects. Managed fixtures use the project SDK pin and local MSBuild
-  props so engine checkout exclusions cannot hide fixture sources.
+  projects. Managed fixtures bring their own SDK pin and MSBuild props.
   `examples/video_packaged.rs` prepares packaged video images.
 - Steps: `fast.test-framework-runner`, `fast.test-framework-runner-docs`;
   the project steps `editor.project-tests-native`,

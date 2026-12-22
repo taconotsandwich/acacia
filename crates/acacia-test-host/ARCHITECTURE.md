@@ -36,7 +36,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Key types
 
 - `TestSession`: one running case. `advance` steps the host once and
-  fails the case on `Timeout` past `max_frames` or `timeout_ms`; `finish`
+  fails the case on `Timeout` past `max_frames`, or past `timeout_ms`
+  counted from its first frame, so loading takes none of it; `finish`
   cancels a running case, captures, shuts the host down and validates
   evidence.
 - `Evidence`: an artifact root and its store. Captured images and

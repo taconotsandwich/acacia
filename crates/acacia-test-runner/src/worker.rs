@@ -11,6 +11,9 @@ use acacia_test::{
     TestSessionResponse, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope,
 };
 
+/// How long a worker may take to start and to load the project, whichever test it is started for.
+pub(crate) const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
+
 pub(crate) struct WorkerClient {
     channel: LineChannel,
     next_id: u64,
@@ -129,6 +132,10 @@ impl WorkerClient {
             retained?;
         }
         Ok(())
+    }
+
+    pub(crate) fn set_deadline(&mut self, deadline: Instant) {
+        self.channel.set_deadline(deadline);
     }
 
     pub(crate) fn begin_cleanup(&mut self) {
