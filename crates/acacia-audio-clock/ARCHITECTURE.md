@@ -77,6 +77,10 @@ bars, ticks and subscribed subdivisions since the last poll.
 5. Automation curves use absolute DSP samples, independent of voice and
    bus pauses; an empty curve yields no value so the target keeps its
    neutral one.
+6. `sample_for_beat` alone turns a beat into a sample, for quantization,
+   notices and deadlines alike. It floors, after taking off the rounding
+   error of the conversion, so under one tempo a beat on an exact sample
+   gets that sample.
 
 ## Dependencies
 
