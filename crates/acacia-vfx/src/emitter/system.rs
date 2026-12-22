@@ -140,14 +140,6 @@ pub fn sub_emitter_particle_count<C: ParticleSystemComponent>(system: &C) -> u32
     system.core().sub_live_count()
 }
 
-pub fn death_events<C: ParticleSystemComponent>(system: &C) -> &[<C::Events as ParticleEvents>::Death] {
-    &system.core().death_events
-}
-
-pub fn collision_events<C: ParticleSystemComponent>(system: &C) -> &[<C::Events as ParticleEvents>::Collision] {
-    &system.core().collision_events
-}
-
 pub fn live_particles<C: ParticleSystemComponent>(system: &C) -> impl ExactSizeIterator<Item = Particle<C::Vec>> + '_ {
     system.core().live_particles()
 }

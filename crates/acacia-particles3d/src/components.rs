@@ -13,7 +13,6 @@ use acacia_vfx::{
 
 use crate::events::ParticleEvents3D;
 use crate::view;
-use crate::{ParticleCollisionEvent3D, ParticleDeathEvent3D};
 
 /// A [`Particle`] of a 3D particle system.
 pub type Particle3D = Particle<Vec3>;
@@ -62,17 +61,17 @@ const GPU_3D: ParticleSystemDescriptor = ParticleSystemDescriptor {
 
 acacia_vfx::define_particle_system! {
     /// Simulates its particles on the CPU, in the 3D particle phases. Game
-    /// code can read and write its particles and receives its death and
-    /// collision events.
+    /// code can read and write its particles; its death and collision
+    /// events go to the event queue.
     CpuParticleSystem3D, Vec3, Quat, "3D", Cpu,
-    events = ParticleEvents3D, ParticleDeathEvent3D, ParticleCollisionEvent3D
+    events = ParticleEvents3D
 }
 
 acacia_vfx::define_particle_system! {
     /// Simulates its particles on the GPU, in the 3D particle phases. Its
     /// particles stay on the device.
     GpuParticleSystem3D, Vec3, Quat, "3D", Gpu,
-    events = ParticleEvents3D, ParticleDeathEvent3D, ParticleCollisionEvent3D
+    events = ParticleEvents3D
 }
 
 #[cfg(test)]

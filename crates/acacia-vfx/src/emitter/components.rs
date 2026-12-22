@@ -14,27 +14,12 @@
 /// `ParticleFinishedAction`, `ParticleParameterOverrides`, `ParticleParameters`,
 /// `ParticleParametersMut`, `EmitterCore`, `ParticleSystemState`,
 /// `ParticleBackend`, `ParticleStopBehavior`, `ParticleEmitParams`,
-/// `ParticleSystemComponent` and, for a CPU system, `Particle`,
-/// `ParticleDeathEvent` and `ParticleCollisionEvent`.
+/// `ParticleSystemComponent` and, for a CPU system, `Particle`.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! define_particle_system {
-    (@backend Cpu, $name:ident, $vec:ty, $death:ty, $collision:ty) => {
+    (@backend Cpu, $name:ident, $vec:ty) => {
         impl $name {
-            /// The death events of the most recent step (empty unless the
-            /// effect publishes death events or releases a sub-emitter on
-            /// death). Positions and velocities are in world space.
-            pub fn death_events(&self) -> &[$death] {
-                $crate::engine::component_kit::system::death_events(self)
-            }
-
-            /// The collision events of the most recent step (empty unless the
-            /// effect collides with the world and publishes collisions or
-            /// releases a sub-emitter on collision).
-            pub fn collision_events(&self) -> &[$collision] {
-                $crate::engine::component_kit::system::collision_events(self)
-            }
-
             /// Append every live particle, in world space, to `out` after
             /// clearing it.
             pub fn get_particles(&self, out: &mut Vec<Particle<$vec>>) {
@@ -73,11 +58,11 @@ macro_rules! define_particle_system {
             }
         }
     };
-    (@backend Gpu, $name:ident, $vec:ty, $death:ty, $collision:ty) => {};
+    (@backend Gpu, $name:ident, $vec:ty) => {};
     (
         $(#[$meta:meta])*
         $name:ident, $vec:ty, $rot:ty, $doc_dim:literal, $backend:ident,
-        events = $events:ty, $death:ty, $collision:ty
+        events = $events:ty
     ) => {
         impl<'de> serde::Deserialize<'de> for $name {
             fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -563,6 +548,6 @@ macro_rules! define_particle_system {
             }
         }
 
-        $crate::define_particle_system!(@backend $backend, $name, $vec, $death, $collision);
+        $crate::define_particle_system!(@backend $backend, $name, $vec);
     };
 }

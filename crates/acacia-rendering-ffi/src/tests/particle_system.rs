@@ -28,12 +28,12 @@ acacia_vfx::define_particle_events! {
 
 acacia_vfx::define_particle_system! {
     TestCpuSystem, Vec3, Quat, "3D", Cpu,
-    events = TestEvents, TestDeathEvent, TestCollisionEvent
+    events = TestEvents
 }
 
 acacia_vfx::define_particle_system! {
     TestGpuSystem, Vec3, Quat, "3D", Gpu,
-    events = TestEvents, TestDeathEvent, TestCollisionEvent
+    events = TestEvents
 }
 
 fn meta() -> ParticleSystemMeta {

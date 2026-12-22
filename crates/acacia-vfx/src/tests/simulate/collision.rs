@@ -226,7 +226,7 @@ fn response_runs_without_collision_events_enabled() {
     assert!(provider.queries() > 0, "response did not run the swept query");
     assert!(emitter.particles().velocities()[0].y > 0.0, "response was not applied");
     // No event opt-in, so nothing is published to the rest of the engine.
-    assert!(emitter.collision_events().is_empty());
+    assert!(emitter.core().collision_events.is_empty());
 }
 
 #[test]
@@ -240,7 +240,7 @@ fn events_without_response_leave_the_particle_untouched() {
     let provider = PlaneProvider::new(Vec3::Y);
     let emitter = drop_onto_plane(&effect, &provider);
 
-    assert_eq!(emitter.collision_events().len(), 1);
+    assert_eq!(emitter.core().collision_events.len(), 1);
     let velocity = emitter.particles().velocities()[0];
     let position = emitter.particles().positions()[0];
     assert!((velocity - Vec3::new(0.0, -2.0, 0.0)).length() < 1e-5);
@@ -264,7 +264,7 @@ fn response_and_events_share_one_query_per_particle() {
     let emitter = drop_onto_plane(&effect, &provider);
 
     assert_eq!(emitter.particle_count(), 7);
-    assert_eq!(emitter.collision_events().len(), 7);
+    assert_eq!(emitter.core().collision_events.len(), 7);
     assert_eq!(
         provider.queries(),
         7,

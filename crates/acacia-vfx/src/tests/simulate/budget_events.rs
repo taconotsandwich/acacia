@@ -95,7 +95,7 @@ fn death_events_emitted_one_per_killed_particle() {
         None,
     );
     assert_eq!(emitter.particle_count(), 10);
-    assert!(emitter.death_events().is_empty());
+    assert!(emitter.core().death_events.is_empty());
 
     // Step until all 10 have aged past their lifetime, collecting events.
     let mut total = 0;
@@ -134,7 +134,7 @@ fn death_events_not_captured_when_disabled() {
     emitter.set_max_particles(100);
     for _ in 0..20 {
         step_3d(&mut emitter, &effect, 0.02, Vec3::ZERO);
-        assert!(emitter.death_events().is_empty());
+        assert!(emitter.core().death_events.is_empty());
     }
     assert_eq!(emitter.particle_count(), 0);
 }
@@ -180,13 +180,13 @@ fn collision_events_are_captured_when_enabled_and_provider_hits() {
         Some(&provider),
     );
 
-    let events = emitter.collision_events();
+    let events = emitter.core().collision_events.clone();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].collided_node, Some(Entity::new(42, 1)));
 
     let drained = emitter.take_collision_events();
     assert_eq!(drained.len(), 1);
-    assert!(emitter.collision_events().is_empty());
+    assert!(emitter.core().collision_events.is_empty());
 }
 
 #[test]
@@ -211,7 +211,7 @@ fn collision_events_not_captured_when_disabled() {
         Some(&provider),
     );
 
-    assert!(emitter.collision_events().is_empty());
+    assert!(emitter.core().collision_events.is_empty());
 }
 
 // -----------------------------------------------------------------------

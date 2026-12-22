@@ -1,4 +1,4 @@
-use crate::test_support::events::{TestCollisionEvent, TestDeathEvent, TestEvents};
+use crate::test_support::events::TestEvents;
 use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
@@ -14,12 +14,12 @@ mod fixture_systems {
     use super::*;
     crate::define_particle_system! {
         TestCpuSystem, Vec3, Quat, "fixture", Cpu,
-        events = TestEvents, TestDeathEvent, TestCollisionEvent
+        events = TestEvents
     }
 
     crate::define_particle_system! {
         TestGpuSystem, Vec3, Quat, "fixture", Gpu,
-        events = TestEvents, TestDeathEvent, TestCollisionEvent
+        events = TestEvents
     }
 }
 pub(crate) use fixture_systems::{TestCpuSystem, TestGpuSystem};

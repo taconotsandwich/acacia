@@ -78,11 +78,9 @@ macro_rules! lock_emitter {
     }};
 }
 
-/// Pin what only a CPU particle system has: its events and particle access.
+/// Pin what only a CPU particle system has: particle access.
 macro_rules! lock_cpu_emitter {
     ($name:ty, $vec:ty) => {{
-        let _: fn(&$name) -> &[ParticleDeathEvent3D] = <$name>::death_events;
-        let _: fn(&$name) -> &[ParticleCollisionEvent3D] = <$name>::collision_events;
         let _: fn(&$name, &mut Vec<Particle<$vec>>) = <$name>::get_particles;
         let _: fn(&mut $name, &[Particle<$vec>]) -> u32 = <$name>::set_particles;
         let _: fn(&mut $name, Vec<Particle<$vec>>) -> u32 = <$name>::set_particles_from;

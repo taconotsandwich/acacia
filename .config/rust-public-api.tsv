@@ -6493,8 +6493,6 @@ acacia-particles2d	Acacia.Engine	field	ParticleDeathEvent2D	velocity		script
 acacia-particles2d	Acacia.Engine	field	ParticleSystemFinishedEvent2D	emitter		script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	auto_play	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	clear	self	script
-acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	collision_events	self	script
-acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	death_events	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	effect	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	emit	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	emit_with	self	script
@@ -6608,8 +6606,6 @@ acacia-particles3d	Acacia.Engine	field	ParticleDeathEvent3D	velocity		script
 acacia-particles3d	Acacia.Engine	field	ParticleSystemFinishedEvent3D	emitter		script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	auto_play	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	clear	self	script
-acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	collision_events	self	script
-acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	death_events	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	effect	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	emit	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	emit_with	self	script

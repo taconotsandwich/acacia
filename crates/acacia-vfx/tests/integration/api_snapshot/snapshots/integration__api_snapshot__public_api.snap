@@ -13,8 +13,6 @@ impl CpuParticleSystem2D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Cpu;
     pub fn auto_play(&self) -> bool {}
     pub fn clear(&mut self) {}
-    pub fn collision_events(&self) -> &[ParticleCollisionEvent2D] {}
-    pub fn death_events(&self) -> &[ParticleDeathEvent2D] {}
     pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
     pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec2>) {}
@@ -239,8 +237,6 @@ impl CpuParticleSystem3D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Cpu;
     pub fn auto_play(&self) -> bool {}
     pub fn clear(&mut self) {}
-    pub fn collision_events(&self) -> &[ParticleCollisionEvent3D] {}
-    pub fn death_events(&self) -> &[ParticleDeathEvent3D] {}
     pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
     pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec3>) {}

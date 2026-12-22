@@ -155,7 +155,7 @@ fn collision_trigger_releases_children_at_the_contact_point() {
         None,
         Some(provider),
     );
-    assert_eq!(emitter.collision_events().len(), 2);
+    assert_eq!(emitter.core().collision_events.len(), 2);
     release_children(&mut emitter, &parent, &[Some(&child)]);
 
     // Two hits x two particles per firing, all at the contact point.
@@ -297,8 +297,8 @@ fn an_effect_without_sub_emitters_captures_nothing() {
 
     assert_eq!(emitter.particle_count(), 2);
     assert!(emitter.birth_points().is_empty());
-    assert!(emitter.death_events().is_empty());
-    assert!(emitter.collision_events().is_empty());
+    assert!(emitter.core().death_events.is_empty());
+    assert!(emitter.core().collision_events.is_empty());
     release_children(&mut emitter, &parent, &[]);
     assert!(emitter.sub_emitter_states().is_empty());
 }
