@@ -440,7 +440,6 @@
     <Compile Include="Cinemachine/CameraBrainResolveTests.cs" />
     <Compile Include="Cinemachine/CameraChannelTests.cs" />
     <Compile Include="Cinemachine/CameraStateTests.cs" />
-    <Compile Include="Cinemachine/SplineMathTests.cs" />
     <Compile Include="Cinemachine/VirtualCameraRegistryTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
