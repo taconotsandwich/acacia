@@ -4,7 +4,7 @@
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use acacia_audio::{
-    AudioReflectSettings, AudioVoiceId, BusHdrInspection, BusId, GeometryDimension, HdrConfig, HdrReleaseMode,
+    AudioBusId, AudioReflectSettings, AudioVoiceId, BusHdrInspection, GeometryDimension, HdrConfig, HdrReleaseMode,
     ListenerReverbBusTarget, ListenerReverbZoneContribution, ListenerSpatialInspection, MixInspection,
     ReflectInspection, ReverbBusSlotInspection, RoomPortalInspection, RoomPortalRouteInspection, SpatialInspection,
     VoiceContributionInspection, VoicePathInspection,
@@ -16,7 +16,7 @@ use super::*;
 use crate::live::views::testing::{Game, Scripted, inspection, observation};
 use acacia_audio_session_editor::live::LiveStatus;
 
-const MASTER: BusId = BusId(0);
+const MASTER: AudioBusId = AudioBusId(0);
 /// Full-scale controls sit 12 dB over this window, so it holds 9 dB.
 const WINDOW: HdrConfig = HdrConfig {
     threshold_db: -12.0,
@@ -207,7 +207,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
             room_priority: Some(12),
             contributions: vec![ListenerReverbZoneContribution {
                 dimension: GeometryDimension::ThreeD,
-                bus: BusId(9),
+                bus: AudioBusId(9),
                 bus_name: "ReverbHall".to_owned(),
                 bus_slot: 0,
                 priority: 12,
@@ -222,7 +222,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
             }],
             bus_targets: vec![ListenerReverbBusTarget {
                 slot: 0,
-                bus: BusId(9),
+                bus: AudioBusId(9),
                 bus_name: "ReverbHall".to_owned(),
                 target_level: 0.4,
             }],
@@ -230,7 +230,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
         reverb_slots: vec![
             ReverbBusSlotInspection {
                 slot: 0,
-                bus: Some(BusId(9)),
+                bus: Some(AudioBusId(9)),
                 bus_name: Some("ReverbHall".to_owned()),
                 active: true,
                 retiring: false,
@@ -246,7 +246,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
             },
             ReverbBusSlotInspection {
                 slot: 1,
-                bus: Some(BusId(10)),
+                bus: Some(AudioBusId(10)),
                 bus_name: Some("Chamber".to_owned()),
                 active: false,
                 retiring: true,

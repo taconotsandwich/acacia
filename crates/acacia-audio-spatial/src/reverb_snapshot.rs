@@ -2,7 +2,7 @@ use std::collections::HashMap;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::sync::Arc;
 
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_core::Entity;
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +23,7 @@ pub const MAX_PARRY_STACK_DEPTH: u32 = 32;
 /// Evaluated per-listener, per-bus reverb send levels and transition times for one audio block.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ZoneMix {
-    pub buses: [Option<BusId>; MAX_REVERB_BUSES],
+    pub buses: [Option<AudioBusId>; MAX_REVERB_BUSES],
     pub levels: [[f64; MAX_REVERB_BUSES]; MAX_LISTENERS],
     pub fades: [Option<f32>; MAX_REVERB_BUSES],
 }
@@ -41,7 +41,7 @@ impl Default for ZoneMix {
 /// Numeric send parameters shared by soft regions and hard-containment rooms.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct RecordedAudioSendPayload {
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub layers: u32,
     pub listener_mask: u8,
     pub weight: f32,
@@ -107,7 +107,7 @@ pub struct RecordedAudioRoomSend3D {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RecordedAudioReverbZones {
-    pub buses: [Option<BusId>; MAX_REVERB_BUSES],
+    pub buses: [Option<AudioBusId>; MAX_REVERB_BUSES],
     #[cfg(feature = "dimension-2d")]
     pub soft_2d: Vec<RecordedAudioSoftSend2D>,
     #[cfg(feature = "dimension-2d")]
@@ -121,7 +121,7 @@ pub struct RecordedAudioReverbZones {
 impl RecordedAudioReverbZones {
     pub fn validate(&self) -> Result<(), AudioError> {
         #[cfg_attr(not(any(feature = "dimension-2d", feature = "dimension-3d")), allow(unused_mut))]
-        let mut active_buses: Vec<BusId> = Vec::new();
+        let mut active_buses: Vec<AudioBusId> = Vec::new();
         let _ = &mut active_buses;
         for (slot_idx, slot) in self.buses.iter().enumerate() {
             if let Some(bus) = slot
@@ -197,9 +197,9 @@ impl RecordedAudioReverbZones {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn collect_bus(
-    active: &mut Vec<BusId>,
-    slots: &[Option<BusId>; MAX_REVERB_BUSES],
-    bus: BusId,
+    active: &mut Vec<AudioBusId>,
+    slots: &[Option<AudioBusId>; MAX_REVERB_BUSES],
+    bus: AudioBusId,
 ) -> Result<(), AudioError> {
     if !slots.contains(&Some(bus)) {
         return Err(invalid_send("reverb send references an unmapped bus slot"));
@@ -291,7 +291,7 @@ pub(crate) struct NormalizedItem {
 /// Real-time-safe prepared audio reverb send snapshot evaluated per audio callback block.
 #[derive(Debug, Clone)]
 pub struct PreparedAudioReverbZones {
-    pub(crate) buses: [Option<BusId>; MAX_REVERB_BUSES],
+    pub(crate) buses: [Option<AudioBusId>; MAX_REVERB_BUSES],
     #[cfg(feature = "dimension-2d")]
     pub(crate) dim_2d: PreparedDimension<ZoneGeometry2D>,
     #[cfg(feature = "dimension-3d")]
@@ -324,11 +324,11 @@ pub fn compile_audio_reverb_zones(
     #[cfg(feature = "dimension-2d")] snapshot_2d: Option<&ZoneSnapshot2D>,
     #[cfg(feature = "dimension-3d")] snapshot_3d: Option<&ZoneSnapshot3D>,
     room_entities: &HashMap<Entity, &AudioRoom>,
-    mut resolve_bus: impl FnMut(&str) -> Option<BusId>,
+    mut resolve_bus: impl FnMut(&str) -> Option<AudioBusId>,
 ) -> Result<PreparedAudioReverbZones, AudioError> {
-    let mut bus_ids: Vec<BusId> = Vec::new();
+    let mut bus_ids: Vec<AudioBusId> = Vec::new();
     #[allow(unused_variables, unused_mut)]
-    let mut resolve_bus_checked = |send: &AudioReverbSend| -> Result<BusId, AudioError> {
+    let mut resolve_bus_checked = |send: &AudioReverbSend| -> Result<AudioBusId, AudioError> {
         send.validate_for_playback()?;
         let bus_id = resolve_bus(send.bus.value.trim()).ok_or_else(|| invalid_send("unknown audio bus name"))?;
         if !bus_ids.contains(&bus_id) {
@@ -372,9 +372,9 @@ pub fn compile_audio_reverb_zones(
 }
 
 pub(crate) fn assign_bus_slots(
-    previous: &[Option<BusId>; MAX_REVERB_BUSES],
-    active: &[BusId],
-) -> Result<[Option<BusId>; MAX_REVERB_BUSES], AudioError> {
+    previous: &[Option<AudioBusId>; MAX_REVERB_BUSES],
+    active: &[AudioBusId],
+) -> Result<[Option<AudioBusId>; MAX_REVERB_BUSES], AudioError> {
     if active.len() > MAX_REVERB_BUSES {
         return Err(invalid_send("at most eight reverb buses can be active"));
     }
@@ -413,7 +413,7 @@ fn collect_2d_rows(
     snap: &ZoneSnapshot2D,
     bindings: &AudioZoneBindings,
     room_entities: &HashMap<Entity, &AudioRoom>,
-    resolve_bus: &mut impl FnMut(&AudioReverbSend) -> Result<BusId, AudioError>,
+    resolve_bus: &mut impl FnMut(&AudioReverbSend) -> Result<AudioBusId, AudioError>,
 ) -> Result<(Vec<RecordedAudioSoftSend2D>, Vec<RecordedAudioRoomSend2D>), AudioError> {
     let mut soft_entries: Vec<(i32, Entity, RecordedAudioSoftSend2D)> = Vec::new();
     let mut room_entries: Vec<RawRoomRow2D<'_>> = Vec::new();
@@ -517,7 +517,7 @@ fn collect_3d_rows(
     snap: &ZoneSnapshot3D,
     bindings: &AudioZoneBindings,
     room_entities: &HashMap<Entity, &AudioRoom>,
-    resolve_bus: &mut impl FnMut(&AudioReverbSend) -> Result<BusId, AudioError>,
+    resolve_bus: &mut impl FnMut(&AudioReverbSend) -> Result<AudioBusId, AudioError>,
 ) -> Result<(Vec<RecordedAudioSoftSend3D>, Vec<RecordedAudioRoomSend3D>), AudioError> {
     let mut soft_entries: Vec<(i32, Entity, RecordedAudioSoftSend3D)> = Vec::new();
     let mut room_entries: Vec<RawRoomRow3D<'_>> = Vec::new();
@@ -722,7 +722,7 @@ impl PreparedAudioReverbZones {
         })
     }
 
-    pub fn buses(&self) -> &[Option<BusId>; MAX_REVERB_BUSES] {
+    pub fn buses(&self) -> &[Option<AudioBusId>; MAX_REVERB_BUSES] {
         &self.buses
     }
 

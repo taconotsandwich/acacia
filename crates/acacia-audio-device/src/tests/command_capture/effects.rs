@@ -321,7 +321,7 @@ fn command_capture_replay_tracks_bus_effect_edits_and_voice_effect_automation() 
         .unwrap();
     let bus = buses
         .add_effect(
-            BusId(0),
+            AudioBusId(0),
             &AudioEffectConfig::Delay {
                 time_ms: 1.0,
                 feedback: 0.3,

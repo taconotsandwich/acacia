@@ -37,7 +37,7 @@ fn attach(run: &Run, capacity: usize) -> Arc<OnsetShared> {
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             analyzer: Some(Box::new(analyzer)),
         })

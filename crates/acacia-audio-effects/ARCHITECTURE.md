@@ -92,7 +92,7 @@ mixer how long to keep a bus alive and how much to compensate.
 
 ## Dependencies
 
-- `acacia-audio-core` only (`AudioMemory`, `AudioError`, `BusId`, units
+- `acacia-audio-core` only (`AudioMemory`, `AudioError`, `AudioBusId`, units
   and resampling). External: `realfft` for convolution and the vocoder,
   `postcard` and `serde`, `thiserror`; `wasm-bindgen` on wasm32 for the
   browser clock.

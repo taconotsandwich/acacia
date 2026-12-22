@@ -21,7 +21,7 @@ pub struct RecordedEffect {
     pub parameters: Vec<f32>,
     pub controls: Vec<RecordedEffectParameter>,
     pub reload: bool,
-    pub sidechain: Option<acacia_audio_core::BusId>,
+    pub sidechain: Option<acacia_audio_core::AudioBusId>,
     pub snapshot: Option<Vec<u8>>,
 }
 #[derive(Serialize)]
@@ -30,7 +30,7 @@ pub struct BorrowedEffect<'a> {
     parameters: Parameters<'a>,
     controls: Controls<'a>,
     reload: bool,
-    sidechain: Option<acacia_audio_core::BusId>,
+    sidechain: Option<acacia_audio_core::AudioBusId>,
     snapshot: Option<snapshot::BorrowedSnapshot<'a>>,
 }
 

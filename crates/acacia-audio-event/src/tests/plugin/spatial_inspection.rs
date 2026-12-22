@@ -76,7 +76,7 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     assert_eq!(l0.room_priority, Some(5));
     // Layer 0b01 listener only receives Hall's room send, not HallVerb (layer 0b10).
     assert_eq!(l0.contributions.len(), 1);
-    assert_eq!(l0.contributions[0].bus, BusId(9));
+    assert_eq!(l0.contributions[0].bus, AudioBusId(9));
     assert!(l0.contributions[0].from_room);
     assert!((l0.contributions[0].contribution - 0.6).abs() < 1e-4);
 
@@ -98,7 +98,7 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     let verb_slot = spatial
         .reverb_slots
         .iter()
-        .find(|slot| slot.bus == Some(BusId(9)))
+        .find(|slot| slot.bus == Some(AudioBusId(9)))
         .expect("Verb bus slot active");
     assert!(verb_slot.active);
     assert!(!verb_slot.retiring);
@@ -124,7 +124,7 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     );
     let l0_both = &inspect_both.spatial.as_ref().unwrap().listeners[0];
     assert_eq!(l0_both.zone_layers, 0b11);
-    assert!(l0_both.contributions.iter().any(|c| c.bus == BusId(10)));
+    assert!(l0_both.contributions.iter().any(|c| c.bus == AudioBusId(10)));
 
     // Clear reverb sends on AudioState while audio voice drains -> slot retires instead of popping!
     AudioState::of_mut(app.world.resource_mut::<Audio>())
@@ -149,14 +149,14 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
 
     // Invalid bus / >8 overflow error recorded in issues is surfaced cleanly.
     let mut buses = [None; MAX_REVERB_BUSES];
-    buses[0] = Some(BusId(9));
+    buses[0] = Some(AudioBusId(9));
     let recorded = RecordedAudioReverbZones {
         buses,
         soft_3d: vec![acacia_audio_spatial::RecordedAudioSoftSend3D {
             priority: 0,
             geometry: PlacedZone3D::Global,
             send: RecordedAudioSendPayload {
-                bus: BusId(9),
+                bus: AudioBusId(9),
                 layers: 1,
                 listener_mask: 0xFF,
                 weight: 1.0,
@@ -168,5 +168,5 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
         ..Default::default()
     };
     let prepared_global = PreparedAudioReverbZones::from_recorded(recorded).unwrap();
-    assert_eq!(prepared_global.buses()[0], Some(BusId(9)));
+    assert_eq!(prepared_global.buses()[0], Some(AudioBusId(9)));
 }

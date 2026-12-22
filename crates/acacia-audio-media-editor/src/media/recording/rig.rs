@@ -13,8 +13,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip, AudioClipLoadType, AudioMixer,
-    AudioMixerSettings, AudioPcmFormat, AudioPlayOptions, BusId, engine::AudioState,
+    Audio, AudioBusId, AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip, AudioClipLoadType,
+    AudioMixer, AudioMixerSettings, AudioPcmFormat, AudioPlayOptions, engine::AudioState,
 };
 
 use super::take::{FinishedTake, discard};
@@ -118,7 +118,7 @@ fn load_clip(state: &AudioState, file: &Path) -> Result<AudioClip, String> {
 /// A clip playing on an engine with its bus going to a file.
 struct Take {
     app: App,
-    bus: BusId,
+    bus: AudioBusId,
     plan: TakePlan,
     pace: Pace,
 }

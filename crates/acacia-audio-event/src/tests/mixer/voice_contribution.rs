@@ -2,7 +2,7 @@ use super::bus_path;
 use crate::*;
 use acacia_audio_clock::Fade;
 
-use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_spatial::SpatialParams;
 
@@ -23,7 +23,7 @@ use glam::Vec3;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
-const MASTER: BusId = BusId(0);
+const MASTER: AudioBusId = AudioBusId(0);
 const BLOCK: usize = 480;
 /// The peak of a sine oscillator's own output.
 const OSCILLATOR: f32 = 0.5;
@@ -461,7 +461,7 @@ fn the_bus_path_climbs_from_the_voice_bus_to_master() {
     assert_eq!(reading.bus, stems);
     assert_eq!(reading.bus_path, ["Music/Stems", "Music", "Master"]);
     assert_eq!(mix.reading(duck_voice).bus_path, ["Duck", "Music", "Master"]);
-    assert_eq!(bus_path(&mix.mixer, BusId(99)), ["Master"]);
+    assert_eq!(bus_path(&mix.mixer, AudioBusId(99)), ["Master"]);
 }
 
 #[test]

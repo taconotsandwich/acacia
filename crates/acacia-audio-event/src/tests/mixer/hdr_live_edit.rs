@@ -1,8 +1,8 @@
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, schema::hdr::HdrConfig};
 
-const MUSIC: BusId = BusId(1);
+const MUSIC: AudioBusId = AudioBusId(1);
 
 #[test]
 fn hdr_live_edit_carries_the_window_on_the_wire() {

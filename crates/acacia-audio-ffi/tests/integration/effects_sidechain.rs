@@ -68,9 +68,12 @@ fn external_sidechain_controls_round_trip_both_owners_and_preserve_failed_output
     assert_eq!(
         routes,
         vec![
-            (acacia_audio::AudioEffectTargetKind::Bus(BusId(0)), Some(BusId(0))),
-            (acacia_audio::AudioEffectTargetKind::Bus(BusId(0)), None),
-            (acacia_audio::AudioEffectTargetKind::Voice(voice), Some(BusId(0))),
+            (
+                acacia_audio::AudioEffectTargetKind::Bus(AudioBusId(0)),
+                Some(AudioBusId(0))
+            ),
+            (acacia_audio::AudioEffectTargetKind::Bus(AudioBusId(0)), None),
+            (acacia_audio::AudioEffectTargetKind::Voice(voice), Some(AudioBusId(0))),
             (acacia_audio::AudioEffectTargetKind::Voice(voice), None),
         ]
     );

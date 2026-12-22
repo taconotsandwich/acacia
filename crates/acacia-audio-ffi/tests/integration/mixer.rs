@@ -94,7 +94,7 @@ fn bus_solo_roundtrips_and_failed_commands_do_not_change_the_mirror() {
         assert!(matches!(
             rx.recv().unwrap(),
             acacia_audio::AudioCommand::SetBusSolo {
-                bus_id: acacia_audio::BusId(1),
+                bus_id: acacia_audio::AudioBusId(1),
                 soloed: true
             }
         ));

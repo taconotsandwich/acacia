@@ -189,7 +189,7 @@ fn generated_bus_ids_match_the_runtime_mixer() {
         for (name, id) in &generated {
             assert_eq!(
                 mixer.find_bus(name),
-                Some(acacia_audio::BusId(*id)),
+                Some(acacia_audio::AudioBusId(*id)),
                 "generated constant {name} = {id} disagrees with the runtime mixer"
             );
         }

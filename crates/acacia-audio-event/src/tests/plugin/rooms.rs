@@ -16,7 +16,7 @@ use glam::{Quat, Vec2, Vec3};
 
 use super::*;
 use crate::AudioPlugin;
-use acacia_audio_core::{AudioClip, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioClip, AudioVoiceId};
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{Instrument, StealingMode};
@@ -452,7 +452,7 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
         let audio_audio = app.world.resource::<Audio>();
         let audio = AudioState::of(&audio_audio);
         let recorded = audio.reverb_sends().recorded();
-        assert_eq!(recorded.buses[0], Some(BusId(9)));
+        assert_eq!(recorded.buses[0], Some(AudioBusId(9)));
         assert_eq!(recorded.rooms_3d.len(), 1);
         assert_eq!(recorded.rooms_3d[0].priority, 7);
         let send = recorded.rooms_3d[0].send.as_ref().unwrap();
@@ -524,7 +524,7 @@ fn a_listener_in_a_room_sends_to_the_room_reverb_bus() {
                 &clip,
                 &AudioPlayOptions {
                     looping: true,
-                    bus: BusId(41),
+                    bus: AudioBusId(41),
                     placement: Some(AudioPlacement::At3D(HALL)),
                     ..Default::default()
                 },
@@ -867,7 +867,7 @@ fn room_and_soft_region_compose_without_double_counting_the_room_entity() {
     assert_eq!(recorded.rooms_3d.len(), 1);
     assert_eq!(recorded.soft_3d.len(), 1);
     let mix = sends.mix(&audio.listeners());
-    let slot = |id| mix.buses.iter().position(|bus| *bus == Some(BusId(id))).unwrap();
+    let slot = |id| mix.buses.iter().position(|bus| *bus == Some(AudioBusId(id))).unwrap();
     assert!((mix.levels[0][slot(9)] - 0.5).abs() < 1e-6);
     assert!((mix.levels[0][slot(10)] - 0.5).abs() < 1e-6);
 }
@@ -938,7 +938,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
         let audio_audio = app.world.resource::<Audio>();
         let audio = AudioState::of(&audio_audio);
         let mix = audio.reverb_sends().clone().mix(&audio.listeners());
-        let slot = mix.buses.iter().position(|bus| *bus == Some(BusId(9))).unwrap();
+        let slot = mix.buses.iter().position(|bus| *bus == Some(AudioBusId(9))).unwrap();
         assert!((mix.levels[0][slot] - 0.75).abs() < 1e-6);
     }
 

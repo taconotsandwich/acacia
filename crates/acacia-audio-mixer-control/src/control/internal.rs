@@ -2,7 +2,7 @@ use super::{AudioMixer, Sidechain};
 use crate::inspection::AudioBusInspection;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_clock::{AudioEffect, AudioScheduledTime, AudioSendTap, Fade};
-use acacia_audio_core::{AudioError, AudioEventId, AudioMemory, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioEventId, AudioMemory};
 use acacia_audio_dsp::processor::NativeEffectFactory;
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectProcessor};
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -26,7 +26,7 @@ pub trait AudioMixerInternal: Sized {
 
     fn inspect_buses(&self) -> Vec<AudioBusInspection>;
 
-    fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, AudioSendTap)>;
+    fn get_send(&self, source: AudioBusId, target: AudioBusId) -> Option<(f32, AudioSendTap)>;
 
     fn acquire_snapshot_event(
         &mut self,
@@ -64,10 +64,15 @@ pub trait AudioMixerInternal: Sized {
     fn reap_pcm(&mut self);
 
     /// Install, replace or clear the effect in one slot of a bus.
-    fn set_effect(&mut self, bus: BusId, slot: usize, config: Option<&AudioEffectConfig>) -> Result<(), AudioError>;
+    fn set_effect(
+        &mut self,
+        bus: AudioBusId,
+        slot: usize,
+        config: Option<&AudioEffectConfig>,
+    ) -> Result<(), AudioError>;
 
     /// Install a built-in effect in the first free slot of a bus.
-    fn add_effect(&mut self, bus: BusId, config: &AudioEffectConfig) -> Result<AudioEffect, AudioError>;
+    fn add_effect(&mut self, bus: AudioBusId, config: &AudioEffectConfig) -> Result<AudioEffect, AudioError>;
 
     /// Install a custom effect in the first free slot of a bus. `build`
     /// receives the block size, the output channel count and the sample rate
@@ -76,23 +81,29 @@ pub trait AudioMixerInternal: Sized {
     /// `AudioEffectKind::Custom`.
     fn add_custom_effect(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         build: impl FnOnce(usize, usize, u32) -> Box<dyn AudioEffectProcessor>,
     ) -> Result<AudioEffect, AudioError>;
 
     /// Install a registered native effect in the first free slot of a bus.
-    fn add_native_effect(&mut self, bus: BusId, factory: &NativeEffectFactory) -> Result<AudioEffect, AudioError>;
+    fn add_native_effect(&mut self, bus: AudioBusId, factory: &NativeEffectFactory) -> Result<AudioEffect, AudioError>;
 
     /// Replace the effect chain, sends and modulators of a bus with a preset.
-    fn apply_preset(&mut self, bus: BusId, preset: &AudioPreset) -> Result<(), AudioError>;
+    fn apply_preset(&mut self, bus: AudioBusId, preset: &AudioPreset) -> Result<(), AudioError>;
 
-    fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: AudioSendTap) -> Result<(), AudioError>;
+    fn set_send(
+        &mut self,
+        source: AudioBusId,
+        target: AudioBusId,
+        level: f32,
+        tap: AudioSendTap,
+    ) -> Result<(), AudioError>;
 
-    fn remove_send(&mut self, source: BusId, target: BusId, tap: AudioSendTap) -> Result<(), AudioError>;
+    fn remove_send(&mut self, source: AudioBusId, target: AudioBusId, tap: AudioSendTap) -> Result<(), AudioError>;
 
-    fn set_sidechain(&mut self, bus: BusId, key: BusId, settings: Sidechain) -> Result<(), AudioError>;
+    fn set_sidechain(&mut self, bus: AudioBusId, key: AudioBusId, settings: Sidechain) -> Result<(), AudioError>;
 
-    fn clear_sidechain(&mut self, bus: BusId) -> Result<(), AudioError>;
+    fn clear_sidechain(&mut self, bus: AudioBusId) -> Result<(), AudioError>;
 
     /// Install or clear a sample-rate bus modulator. Supports gain, insert
     /// parameters and sends. Pause (including a paused ancestor) freezes
@@ -100,7 +111,7 @@ pub trait AudioMixerInternal: Sized {
     /// phase.
     fn set_modulator(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         modulator: Option<Modulator>,
     ) -> Result<Option<AudioModulation>, AudioError>;
@@ -121,7 +132,7 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         AudioMixer::<H>::inspect_buses(self)
     }
 
-    fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, AudioSendTap)> {
+    fn get_send(&self, source: AudioBusId, target: AudioBusId) -> Option<(f32, AudioSendTap)> {
         AudioMixer::<H>::get_send(self, source, target)
     }
 
@@ -169,49 +180,60 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         AudioMixer::<H>::reap_pcm(self)
     }
 
-    fn set_effect(&mut self, bus: BusId, slot: usize, config: Option<&AudioEffectConfig>) -> Result<(), AudioError> {
+    fn set_effect(
+        &mut self,
+        bus: AudioBusId,
+        slot: usize,
+        config: Option<&AudioEffectConfig>,
+    ) -> Result<(), AudioError> {
         AudioMixer::<H>::set_effect(self, bus, slot, config)
     }
 
-    fn add_effect(&mut self, bus: BusId, config: &AudioEffectConfig) -> Result<AudioEffect, AudioError> {
+    fn add_effect(&mut self, bus: AudioBusId, config: &AudioEffectConfig) -> Result<AudioEffect, AudioError> {
         AudioMixer::<H>::add_effect(self, bus, config)
     }
 
     fn add_custom_effect(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         build: impl FnOnce(usize, usize, u32) -> Box<dyn AudioEffectProcessor>,
     ) -> Result<AudioEffect, AudioError> {
         AudioMixer::<H>::add_custom_effect(self, bus, build)
     }
 
-    fn add_native_effect(&mut self, bus: BusId, factory: &NativeEffectFactory) -> Result<AudioEffect, AudioError> {
+    fn add_native_effect(&mut self, bus: AudioBusId, factory: &NativeEffectFactory) -> Result<AudioEffect, AudioError> {
         AudioMixer::<H>::add_native_effect(self, bus, factory)
     }
 
-    fn apply_preset(&mut self, bus: BusId, preset: &AudioPreset) -> Result<(), AudioError> {
+    fn apply_preset(&mut self, bus: AudioBusId, preset: &AudioPreset) -> Result<(), AudioError> {
         AudioMixer::<H>::apply_preset(self, bus, preset)
     }
 
-    fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: AudioSendTap) -> Result<(), AudioError> {
+    fn set_send(
+        &mut self,
+        source: AudioBusId,
+        target: AudioBusId,
+        level: f32,
+        tap: AudioSendTap,
+    ) -> Result<(), AudioError> {
         AudioMixer::<H>::set_send(self, source, target, level, tap)
     }
 
-    fn remove_send(&mut self, source: BusId, target: BusId, tap: AudioSendTap) -> Result<(), AudioError> {
+    fn remove_send(&mut self, source: AudioBusId, target: AudioBusId, tap: AudioSendTap) -> Result<(), AudioError> {
         AudioMixer::<H>::remove_send(self, source, target, tap)
     }
 
-    fn set_sidechain(&mut self, bus: BusId, key: BusId, settings: Sidechain) -> Result<(), AudioError> {
+    fn set_sidechain(&mut self, bus: AudioBusId, key: AudioBusId, settings: Sidechain) -> Result<(), AudioError> {
         AudioMixer::<H>::set_sidechain(self, bus, key, settings)
     }
 
-    fn clear_sidechain(&mut self, bus: BusId) -> Result<(), AudioError> {
+    fn clear_sidechain(&mut self, bus: AudioBusId) -> Result<(), AudioError> {
         AudioMixer::<H>::clear_sidechain(self, bus)
     }
 
     fn set_modulator(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         modulator: Option<Modulator>,
     ) -> Result<Option<AudioModulation>, AudioError> {

@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::{AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
@@ -170,12 +170,12 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
             .unwrap();
     for command in [
         AudioCommand::SetBusVolume {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             volume: 0.5,
             fade: Fade::NONE,
         },
         AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 3,
             analyzer: Some(Box::new(tap)),
         },

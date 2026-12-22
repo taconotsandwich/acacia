@@ -1,6 +1,6 @@
 use crate::AudioState;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 fn source(invert: bool) -> ModulatorSource {
     ModulatorSource::Sidechain {
-        key_bus: BusId(9),
+        key_bus: AudioBusId(9),
         attack: 0.0,
         release: 0.0,
         floor_db: -20.0,
@@ -75,7 +75,7 @@ impl Harness {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    bus: BusId(9),
+                    bus: AudioBusId(9),
                     looping: true,
                     ..Default::default()
                 },
@@ -144,7 +144,7 @@ fn sidechain_volume_tracks_key_samples_with_fixed_latency_across_callback_sizes(
 fn downstream_self_keys_use_fixed_delay_without_render_order_dependence() {
     let render = |chunk| {
         let source = ModulatorSource::Sidechain {
-            key_bus: BusId(0),
+            key_bus: AudioBusId(0),
             attack: 0.0,
             release: 0.0,
             floor_db: -20.0,
@@ -210,7 +210,7 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
         for chunk in [1, 3, 64, 512] {
             let target = if send {
                 ModulationTarget::SendLevel {
-                    bus: BusId(0),
+                    bus: AudioBusId(0),
                     tap: AudioSendTap::PreFader,
                 }
             } else {
@@ -223,9 +223,9 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
             };
             let mut options = options(target, source(false));
             if send {
-                options.bus = BusId(41);
+                options.bus = AudioBusId(41);
                 options.preset.as_mut().unwrap().sends = vec![VoiceSend {
-                    bus: BusId(0),
+                    bus: AudioBusId(0),
                     tap: AudioSendTap::PreFader,
                     level: 0.5,
                 }];
@@ -259,7 +259,7 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
 fn sidechain_pitch_envelope_has_identical_audio_and_progress_across_callbacks() {
     let render = |chunk| {
         let source = ModulatorSource::Sidechain {
-            key_bus: BusId(9),
+            key_bus: AudioBusId(9),
             attack: 0.004,
             release: 0.02,
             floor_db: -40.0,
@@ -290,7 +290,7 @@ fn sidechain_pitch_envelope_has_identical_audio_and_progress_across_callbacks() 
 #[test]
 fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
     let source = ModulatorSource::Sidechain {
-        key_bus: BusId(9),
+        key_bus: AudioBusId(9),
         attack: 0.0,
         release: 0.1,
         floor_db: -20.0,
@@ -313,7 +313,7 @@ fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
             h.voice,
             0,
             Some(Modulator::volume(ModulatorSource::Sidechain {
-                key_bus: BusId(u32::MAX),
+                key_bus: AudioBusId(u32::MAX),
                 attack: 0.0,
                 release: 0.0,
                 floor_db: -20.0,
@@ -353,7 +353,7 @@ fn sidechain_level_mapping_validates_ranges_and_roundtrips() {
     ] {
         assert!(
             Modulator::volume(ModulatorSource::Sidechain {
-                key_bus: BusId(9),
+                key_bus: AudioBusId(9),
                 attack,
                 release,
                 floor_db,

@@ -140,7 +140,7 @@ fn start_stream_voice(
     speed: f32,
     audio_state: &AudioState,
 ) {
-    use acacia_audio::{AudioCommand, AudioVoiceId, BusId, Fade, VoiceStart};
+    use acacia_audio::{AudioBusId, AudioCommand, AudioVoiceId, Fade, VoiceStart};
 
     let Some(stream) = session.audio.stream.as_mut() else {
         return;
@@ -167,7 +167,7 @@ fn start_stream_voice(
             spatializer: None,
             listeners: Default::default(),
             monitor: None,
-            bus: BusId(settings.bus()),
+            bus: AudioBusId(settings.bus()),
             priority: settings.priority(),
             protected: false,
             virtualization: Default::default(),

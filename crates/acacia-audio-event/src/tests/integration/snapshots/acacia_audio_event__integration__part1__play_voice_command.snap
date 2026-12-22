@@ -122,7 +122,7 @@ PlayVoice {
             blend: Nearest,
         },
         monitor: None,
-        bus: BusId(
+        bus: AudioBusId(
             2,
         ),
         priority: 128,

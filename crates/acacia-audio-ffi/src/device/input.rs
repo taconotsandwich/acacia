@@ -18,7 +18,7 @@ use super::{FFI_ERROR_BOOL, status_from_audio_error};
 use crate::conversions::fade::resolve_fade;
 use crate::value;
 use acacia_audio_clock::AudioClock;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_device::Audio;
 use acacia_audio_io::{AudioInput, AudioInputMonitorOptions, AudioInputSession, AudioInputSessionId};
 use acacia_audio_mixer::input::types::AudioInputOptions;
@@ -381,7 +381,7 @@ pub unsafe extern "C" fn acacia_audio_input_monitor(
         };
         let options = AudioInputMonitorOptions {
             concurrency,
-            bus: BusId(bus),
+            bus: AudioBusId(bus),
             volume,
             priority,
             fade_in,

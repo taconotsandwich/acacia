@@ -16,7 +16,7 @@ use crate::ffi_types::FfiAudioEffectParameterInfo;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use crate::ffi_types::FfiAudioEffectHandle;
-use acacia_audio_core::{BusId, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_ecs::World;
@@ -63,7 +63,7 @@ fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_unto
                 .unwrap()
         } else {
             mixer
-                .add_custom_effect(BusId(0), |_, _, _| Box::new(TypedEffect::new()))
+                .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(TypedEffect::new()))
                 .unwrap()
         };
         let effect: FfiAudioEffectHandle = effect.into_ffi();

@@ -3,8 +3,8 @@ mod script_fixture;
 use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 use acacia_audio::engine::AudioState;
 use acacia_audio::{
-    Audio, AudioClock, AudioDevices, AudioEffectConfig, AudioEvents, AudioInput, AudioMixer, AudioMixerSettings,
-    AudioNotice, BeatClock, BusId, DspClock,
+    Audio, AudioBusId, AudioClock, AudioDevices, AudioEffectConfig, AudioEvents, AudioInput, AudioMixer,
+    AudioMixerSettings, AudioNotice, BeatClock, DspClock,
 };
 use acacia_audio_mixer::config::AudioMasterConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -65,7 +65,7 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
         1
     );
     assert_eq!(
-        app.world.resource::<AudioMixer>().bus(BusId(0)).unwrap().effects[0]
+        app.world.resource::<AudioMixer>().bus(AudioBusId(0)).unwrap().effects[0]
             .as_ref()
             .unwrap()
             .values[0]

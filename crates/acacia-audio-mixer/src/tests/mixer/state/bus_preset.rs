@@ -4,7 +4,7 @@ use crate::mixer::topology::{MAX_CONFIG_SENDS, MAX_DYNAMIC_SENDS};
 use crate::{AudioCommand, config::BusSend};
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::memory::buffer::DspBuffer;
-use acacia_audio_core::{AudioMemory, BusId};
+use acacia_audio_core::{AudioBusId, AudioMemory};
 use acacia_audio_voice::voice::modulation::MAX_MODULATORS;
 use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, VoiceSend};
 
@@ -40,13 +40,13 @@ fn a_bus_preset_replaces_sends_in_a_graph_past_its_dynamic_headroom() {
     assert!(slots > MAX_CONFIG_SENDS - MAX_DYNAMIC_SENDS, "{slots}");
     let mut sends = [None; MAX_VOICE_SENDS];
     sends[0] = Some(VoiceSend {
-        bus: BusId(100),
+        bus: AudioBusId(100),
         level: 0.25,
         tap: AudioSendTap::PostFader,
     });
     engine
         .apply_command(AudioCommand::SetBusPreset {
-            bus: BusId(120),
+            bus: AudioBusId(120),
             effects: Default::default(),
             sends,
             modulators: [None; MAX_MODULATORS],
@@ -54,7 +54,7 @@ fn a_bus_preset_replaces_sends_in_a_graph_past_its_dynamic_headroom() {
         })
         .unwrap();
     let layout = &engine.graph.layout;
-    let index = |id| layout.index(BusId(id)).unwrap() as u16;
+    let index = |id| layout.index(AudioBusId(id)).unwrap() as u16;
     let from_b20: Vec<BusSend> = layout
         .sends
         .iter()

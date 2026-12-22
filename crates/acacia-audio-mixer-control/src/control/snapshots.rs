@@ -95,7 +95,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub(super) fn snapshot_effect_value(&self, bus: BusId, slot: usize, index: usize, base: f32) -> f32 {
+    pub(super) fn snapshot_effect_value(&self, bus: AudioBusId, slot: usize, index: usize, base: f32) -> f32 {
         self.bus(bus)
             .and_then(|bus| {
                 self.snapshots
@@ -106,7 +106,7 @@ impl<H: ControlHost> AudioMixer<H> {
 
     pub(super) fn clamp_effect_value(
         &self,
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         index: usize,
         value: f32,
@@ -122,7 +122,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .ok_or_else(|| invalid("snapshot", "requires a float parameter"))
     }
 
-    fn snapshot_base_param(&self, bus: BusId, slot: usize, index: usize) -> Result<f32, AudioError> {
+    fn snapshot_base_param(&self, bus: AudioBusId, slot: usize, index: usize) -> Result<f32, AudioError> {
         self.bus(bus)
             .and_then(|bus| bus.effects.get(slot))
             .and_then(Option::as_ref)
@@ -130,7 +130,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .and_then(|value| value.float())
             .ok_or_else(|| invalid("snapshot", "unknown effect parameter"))
     }
-    fn snapshot_bus(&self, path: &str) -> Result<BusId, AudioError> {
+    fn snapshot_bus(&self, path: &str) -> Result<AudioBusId, AudioError> {
         self.find_bus(path).ok_or_else(|| AudioError::InvalidBus(path.into()))
     }
 }

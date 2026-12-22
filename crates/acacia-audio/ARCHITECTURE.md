@@ -54,7 +54,7 @@ All are defined in the sub-crates; the facade names them in one place.
   resources from `acacia-audio-device` and `acacia-audio-mixer-control`.
 - `AudioEvents`, `EventInstance`, `AudioInspection`, `ScopedAudioEdit`:
   the event runtime and inspection from `acacia-audio-event`.
-- `AudioClip`, `AudioError`, `AudioMemory`, `BusId`, `AudioVoiceId`: the
+- `AudioClip`, `AudioError`, `AudioMemory`, `AudioBusId`, `AudioVoiceId`: the
   shared vocabulary from `acacia-audio-core`.
 
 ## Flow

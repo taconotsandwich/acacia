@@ -1,5 +1,5 @@
 use super::support::{audio_world, make_audio_handle};
-use acacia_audio::{AudioMixer, AudioSnapshot, BusId, FadeShape};
+use acacia_audio::{AudioBusId, AudioMixer, AudioSnapshot, FadeShape};
 use acacia_audio_ffi::*;
 use acacia_core::AssetId;
 use acacia_loader::{Handle, UntypedHandle};
@@ -52,7 +52,7 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
     let acacia_audio::AudioCommand::SetBusSnapshot { bus, mix } = rx.recv().unwrap() else {
         panic!("snapshot ramp");
     };
-    assert_eq!(bus, BusId(0));
+    assert_eq!(bus, AudioBusId(0));
     let ramp = &mix.layers()[0].ramps[0];
     assert_eq!(ramp.duration_samples, 24_000);
     assert_eq!(ramp.shape, FadeShape::SCurve);

@@ -146,7 +146,7 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
     let mixer = app.world.resource::<AudioMixer>();
     assert_eq!(mixer.sample_rate(), runtime_config.sample_rate);
     assert_eq!(
-        mixer.bus(acacia_audio_core::BusId(0)).unwrap().volume,
+        mixer.bus(acacia_audio_core::AudioBusId(0)).unwrap().volume,
         acacia_audio_mixer::config::db_to_linear(runtime_config.master.volume_db)
     );
 }
@@ -175,7 +175,7 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
 
     let mixer = app.world.resource::<AudioMixer>();
     assert_eq!(
-        mixer.bus(acacia_audio_core::BusId(0)).unwrap().volume,
+        mixer.bus(acacia_audio_core::AudioBusId(0)).unwrap().volume,
         acacia_audio_mixer::config::db_to_linear(mutable_config.master.volume_db)
     );
 }

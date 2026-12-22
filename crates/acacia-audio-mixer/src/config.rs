@@ -21,7 +21,7 @@ pub fn db_to_linear(db: f32) -> f32 {
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SidechainDuck {
-    pub key_bus: acacia_audio_core::BusId,
+    pub key_bus: acacia_audio_core::AudioBusId,
     pub threshold_db: f32,
     pub ratio: f32,
     pub attack_ms: f32,

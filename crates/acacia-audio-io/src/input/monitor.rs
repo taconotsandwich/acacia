@@ -11,7 +11,7 @@
 
 use crate::AudioOutputFormat;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, AudioMemory, AudioVoiceId, BusId, ConcurrencyOptions};
+use acacia_audio_core::{AudioBusId, AudioError, AudioMemory, AudioVoiceId, ConcurrencyOptions};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_voice::drift::AudioInputDriftOptionsInternal;
 use acacia_audio_voice::drift::{AudioInputDriftOptions, AudioInputDriftStatus};
@@ -31,7 +31,7 @@ pub struct StreamPlay {
     pub ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
     pub retiring: Option<AudioVoiceId>,
     pub concurrency: ConcurrencyOptions,
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub volume: f32,
     pub priority: u8,
     pub fade_in: Fade,
@@ -57,7 +57,7 @@ pub trait MonitorHost {
 pub struct AudioInputMonitorOptions {
     pub concurrency: ConcurrencyOptions,
     /// The bus the voice plays on, with its effects and meters.
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub volume: f32,
     pub priority: u8,
     pub fade_in: Fade,
@@ -74,7 +74,7 @@ impl Default for AudioInputMonitorOptions {
     fn default() -> Self {
         Self {
             concurrency: Default::default(),
-            bus: BusId(0),
+            bus: AudioBusId(0),
             volume: 1.0,
             priority: 128,
             fade_in: Fade::NONE,

@@ -10,7 +10,7 @@ fn voice_id_copy_and_eq() {
 
 #[test]
 fn bus_id_copy_and_eq() {
-    let a = BusId(1);
+    let a = AudioBusId(1);
     let b = a;
     assert_eq!(a, b);
 }
@@ -27,10 +27,10 @@ fn voice_id_hash_map_lookup() {
 #[test]
 fn bus_id_hash_map_lookup() {
     let mut map = HashMap::new();
-    map.insert(BusId(0), "master");
-    map.insert(BusId(1), "sfx");
-    assert_eq!(map.get(&BusId(0)), Some(&"master"));
-    assert_eq!(map.get(&BusId(3)), None);
+    map.insert(AudioBusId(0), "master");
+    map.insert(AudioBusId(1), "sfx");
+    assert_eq!(map.get(&AudioBusId(0)), Some(&"master"));
+    assert_eq!(map.get(&AudioBusId(3)), None);
 }
 
 #[test]

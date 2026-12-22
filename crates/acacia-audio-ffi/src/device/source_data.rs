@@ -80,7 +80,7 @@ pub fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudioSource)
         obstruction: data.obstruction,
     };
     source.volume = data.volume;
-    source.bus = acacia_audio_core::BusId(data.bus_id);
+    source.bus = acacia_audio_core::AudioBusId(data.bus_id);
     source.playback_rate = data.playback_rate;
     source.time_stretch = source_time_stretch(data).expect("validated source processing options");
     source.pan = data.pan;

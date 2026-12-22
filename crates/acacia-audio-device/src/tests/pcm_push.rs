@@ -1,7 +1,7 @@
 use crate::AudioState;
 #[cfg(test)]
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_audio_pcm::AudioPcmFormat;
@@ -109,7 +109,7 @@ fn stopped_stream_cannot_write_or_restart_and_validation_does_not_queue() {
             ..options()
         },
         AudioPcmStreamOptions {
-            bus: BusId(999),
+            bus: AudioBusId(999),
             ..options()
         },
         AudioPcmStreamOptions {
@@ -218,14 +218,14 @@ fn pcm_stream_goes_by_bus_id_not_by_how_many_buses_stand() {
     let mut audio = AudioState::new(tx, &config);
     audio
         .play_pcm_stream(AudioPcmStreamOptions {
-            bus: acacia_audio_core::BusId(41),
+            bus: acacia_audio_core::AudioBusId(41),
             ..options()
         })
         .unwrap();
     // An id below the count that no bus holds is no bus either.
     assert!(matches!(
         audio.play_pcm_stream(AudioPcmStreamOptions {
-            bus: acacia_audio_core::BusId(1),
+            bus: acacia_audio_core::AudioBusId(1),
             ..options()
         }),
         Err(acacia_audio_core::AudioError::InvalidBus(_))

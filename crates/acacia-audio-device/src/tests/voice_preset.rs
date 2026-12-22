@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_clock::AudioSendTap;
 
-use acacia_audio_core::{AudioError, BusId, channels::AudioSpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, AudioError, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
@@ -19,7 +19,7 @@ fn preset(gain: f32) -> AudioPreset {
             bypass: false,
         }],
         sends: vec![VoiceSend {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             level: 0.5,
             tap: AudioSendTap::PostFader,
         }],
@@ -202,7 +202,10 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
     engine.render(&mut output, 4, 1, 1_000);
     assert_eq!(output, [1.0; 4]);
     assert_eq!(audio.effect_count(voice).unwrap(), 0);
-    assert_eq!(audio.send_level(voice, BusId(0), AudioSendTap::PostFader).unwrap(), 0.0);
+    assert_eq!(
+        audio.send_level(voice, AudioBusId(0), AudioSendTap::PostFader).unwrap(),
+        0.0
+    );
 }
 
 #[test]
@@ -236,7 +239,7 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
         preset(f32::NAN),
         AudioPreset {
             sends: vec![VoiceSend {
-                bus: BusId(999),
+                bus: AudioBusId(999),
                 level: 1.0,
                 tap: AudioSendTap::PreFader,
             }],

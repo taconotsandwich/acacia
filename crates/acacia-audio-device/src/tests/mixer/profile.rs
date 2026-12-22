@@ -22,7 +22,7 @@ fn voice(engine: &mut MixerEngine, id: u32, bus: u32) {
             clip_sample_rate: 1000,
             clip_channels: 1,
             start: VoiceStart {
-                bus: BusId(bus),
+                bus: AudioBusId(bus),
                 ..Default::default()
             },
         })
@@ -56,7 +56,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
         .apply_command(AudioCommand::SetVoiceSend {
             voice_id: AudioVoiceId(1),
             send: VoiceSend {
-                bus: BusId(2),
+                bus: AudioBusId(2),
                 level: 1.0,
                 tap: AudioSendTap::PostFader,
             },

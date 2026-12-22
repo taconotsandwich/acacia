@@ -12,7 +12,7 @@ fn component_default_has_playback_properties() {
     let e = AudioSource3D::default();
     assert!(e.sound_id.is_none());
     assert!(e.sound.is_none());
-    assert_eq!(e.bus, BusId(0));
+    assert_eq!(e.bus, AudioBusId(0));
     assert_eq!(e.volume, 1.0);
     assert_eq!(e.playback_rate, 1.0);
     assert_eq!(e.pan, 0.0);

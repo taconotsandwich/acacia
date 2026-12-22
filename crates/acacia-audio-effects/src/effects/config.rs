@@ -33,7 +33,7 @@ pub enum AudioEffectConfig {
         #[serde(default)]
         lookahead_ms: f32,
         #[serde(default)]
-        sidechain: Option<acacia_audio_core::BusId>,
+        sidechain: Option<acacia_audio_core::AudioBusId>,
         #[serde(
             default = "multiband_top_crossover_default",
             skip_serializing_if = "multiband_top_crossover_is_default"
@@ -291,7 +291,7 @@ pub enum AudioEffectConfig {
 }
 
 impl AudioEffectConfig {
-    pub const fn sidechain(&self) -> Option<acacia_audio_core::BusId> {
+    pub const fn sidechain(&self) -> Option<acacia_audio_core::AudioBusId> {
         match self {
             Self::MultibandDynamics { sidechain, .. } => *sidechain,
             _ => None,

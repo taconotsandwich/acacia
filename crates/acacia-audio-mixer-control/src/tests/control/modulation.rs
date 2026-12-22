@@ -11,8 +11,8 @@ use acacia_audio_voice::voice::modulation::{LfoWaveform, ModulationTarget, Modul
 struct Controls {
     mixer: AudioMixer<MixerHost>,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
-    music: BusId,
-    reverb: BusId,
+    music: AudioBusId,
+    reverb: AudioBusId,
 }
 
 fn controls() -> Controls {

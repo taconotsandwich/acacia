@@ -3,7 +3,7 @@ use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use std::sync::Arc;
 
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
 use glam::Vec3;
@@ -50,7 +50,7 @@ pub struct VoiceStart {
     pub spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
     pub listeners: acacia_audio_spatial::ListenerSelection,
     pub monitor: Option<acacia_audio_voice::voice::monitor::VoiceMonitor>,
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub priority: u8,
     pub protected: bool,
     pub virtualization: crate::event::VirtualSettings,
@@ -104,7 +104,7 @@ impl Default for VoiceStart {
             monitor: None,
             spatializer: None,
             listeners: Default::default(),
-            bus: BusId(0),
+            bus: AudioBusId(0),
             priority: 128,
             protected: false,
             virtualization: Default::default(),
@@ -341,12 +341,12 @@ pub enum AudioCommand {
         prepared: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     },
     SetBusModulator {
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
     },
     ControlBusModulator {
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         action: acacia_audio_voice::voice::modulation::ModulatorAction,
     },
@@ -411,12 +411,12 @@ pub enum AudioCommand {
         spatial: Option<PreparedSpatialParams>,
     },
     SetBusVolume {
-        bus: BusId,
+        bus: AudioBusId,
         volume: f32,
         fade: Fade,
     },
     SetBusSnapshot {
-        bus: BusId,
+        bus: AudioBusId,
         mix: crate::mixer::snapshot_ramp::SnapshotMix,
     },
     SetVoicePreset {
@@ -440,7 +440,7 @@ pub enum AudioCommand {
     SetEffectSidechain {
         target: acacia_audio_clock::AudioEffectTargetKind,
         slot: usize,
-        key: Option<BusId>,
+        key: Option<AudioBusId>,
     },
     MoveEffect {
         target: acacia_audio_clock::AudioEffectTargetKind,
@@ -470,7 +470,7 @@ pub enum AudioCommand {
         bypass: bool,
     },
     SetBusPreset {
-        bus: BusId,
+        bus: AudioBusId,
         effects: crate::effects::chain::EffectChain,
         sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
             acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
@@ -479,37 +479,37 @@ pub enum AudioCommand {
         retired_sends: acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_clock::AutomationCurve>,
     },
     SetBusEffect {
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         bypass: bool,
         effect: Option<crate::effects::chain::PreparedEffect>,
     },
     SetBusEffectParam {
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         index: usize,
         value: acacia_audio_effects::PreparedAudioEffectParameterValue,
     },
     SetBusEffectBypass {
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         bypass: bool,
     },
     /// Install or clear an analysis tap on the bus's post-fader output.
     /// The analyzer it replaces is reclaimed off the callback.
     SetBusAnalyzer {
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         analyzer: Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>,
     },
     SetBusSend {
-        source: BusId,
-        target: BusId,
+        source: AudioBusId,
+        target: AudioBusId,
         level: f32,
         tap: acacia_audio_clock::AudioSendTap,
     },
     SetBusSidechain {
-        bus: BusId,
+        bus: AudioBusId,
         sidechain: Option<crate::config::SidechainDuck>,
     },
     SetVcaVolume {
@@ -518,15 +518,15 @@ pub enum AudioCommand {
         fade: Fade,
     },
     SetBusMute {
-        bus_id: BusId,
+        bus_id: AudioBusId,
         muted: bool,
     },
     SetBusSolo {
-        bus_id: BusId,
+        bus_id: AudioBusId,
         soloed: bool,
     },
     SetBusPause {
-        bus_id: BusId,
+        bus_id: AudioBusId,
         paused: bool,
     },
     SetListener {

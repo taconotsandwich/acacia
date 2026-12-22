@@ -1,5 +1,5 @@
 use acacia_audio_clock::Fade;
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_spatial::Attenuation;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::Entity;
@@ -29,7 +29,7 @@ pub struct AudioPlayOptions {
     pub preset: Option<acacia_audio_voice::voice::preset::AudioPreset>,
     pub spatializer: Option<String>,
     pub listeners: acacia_audio_spatial::ListenerSelection,
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub volume: f32,
     /// Coupled source speed and pitch multiplier, clamped to 1/16..=4.
     /// Use `time_stretch` for independent tempo and transposition.
@@ -59,7 +59,7 @@ impl Default for AudioPlayOptions {
             concurrency: Default::default(),
             time_stretch: Default::default(),
             preset: None,
-            bus: BusId(0),
+            bus: AudioBusId(0),
             spatializer: None,
             listeners: Default::default(),
             volume: 1.0,

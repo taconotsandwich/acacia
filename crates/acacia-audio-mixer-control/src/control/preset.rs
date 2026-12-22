@@ -20,7 +20,7 @@ pub(super) struct PresetApplication {
 impl<H: ControlHost> AudioMixer<H> {
     pub(crate) fn apply_preset(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         preset: &acacia_audio_voice::voice::preset::AudioPreset,
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
@@ -81,7 +81,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn preset_load_state(&self, bus: BusId) -> Option<&EffectLoadState> {
+    pub fn preset_load_state(&self, bus: AudioBusId) -> Option<&EffectLoadState> {
         let bus = self.bus(bus)?;
         #[cfg(feature = "convolution")]
         {
@@ -94,11 +94,11 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    fn submit_preset(&mut self, bus: BusId, application: &mut PresetApplication) -> Result<(), AudioError> {
+    fn submit_preset(&mut self, bus: AudioBusId, application: &mut PresetApplication) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         let prepared = &mut application.prepared;
         let mut sends = [acacia_audio_voice::voice::routing::VoiceSend {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             level: 0.0,
             tap: acacia_audio_clock::AudioSendTap::PreFader,
         }; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS];

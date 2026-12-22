@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::AudioSourceKey;
 use acacia_audio_device::{Audio, AudioState};
@@ -109,7 +109,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
                     blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted,
                 },
                 play_on_start: true,
-                bus: BusId(1),
+                bus: AudioBusId(1),
                 volume: 0.3,
                 playback_rate: 1.5,
                 time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
@@ -134,7 +134,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         panic!("play command")
     };
     assert_eq!((start.volume, start.playback_rate, start.pan), (0.3, 1.5, -0.25));
-    assert_eq!(start.bus, BusId(1));
+    assert_eq!(start.bus, AudioBusId(1));
     assert!(start.looping);
     assert_eq!(
         start.listeners,
@@ -180,7 +180,7 @@ fn full_queue_retries_2d_start_without_duplicate_instances() {
             settings: AudioSourceSettings {
                 sound: Some(loaded()),
                 play_on_start: true,
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 ..Default::default()
             },
         },

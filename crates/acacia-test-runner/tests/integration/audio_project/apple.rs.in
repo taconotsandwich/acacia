@@ -1,7 +1,7 @@
 use super::{apple_capture::AppleCapture, evidence::failure};
 use acacia_audio::{
     AudioBackend, AudioClipData, AudioDevices, AudioInput, AudioInputPermission, AudioMixer,
-    AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, BusId, Fade,
+    AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, AudioBusId, Fade,
     AudioRenderState, AudioVoiceId, VoiceMonitor,
 };
 use acacia::script::ScriptCtx;
@@ -95,7 +95,7 @@ impl AppleOutputLifecycle {
         self.recording = Some(
             cx.resource_mut::<AudioMixer>()
                 .unwrap()
-                .start_recording(BusId(0), AudioRecordingOptions { max_frames: 16000 })
+                .start_recording(AudioBusId(0), AudioRecordingOptions { max_frames: 16000 })
                 .map_err(failure)?,
         );
         self.advance(Step::Recording);

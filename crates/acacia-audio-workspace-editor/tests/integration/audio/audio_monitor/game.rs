@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use acacia_audio::{
-    Audio, AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioLiveCaptureHost,
-    AudioLiveCaptureResource, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioVoiceId, BusId, Fade, HdrConfig,
+    Audio, AudioBusId, AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioLiveCaptureHost,
+    AudioLiveCaptureResource, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioVoiceId, Fade, HdrConfig,
     engine::AudioState,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
@@ -176,7 +176,7 @@ impl Game {
         });
     }
 
-    pub(in crate::audio_authoring) fn set_bus_hdr(&mut self, bus: BusId, config: Option<HdrConfig>) {
+    pub(in crate::audio_authoring) fn set_bus_hdr(&mut self, bus: AudioBusId, config: Option<HdrConfig>) {
         self.with_world(|world| {
             AudioState::of_mut(world.resource_mut::<Audio>())
                 .set_bus_hdr(bus, config)

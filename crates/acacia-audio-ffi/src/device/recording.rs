@@ -64,7 +64,7 @@ pub extern "C" fn acacia_audio_mixer_start_recording(bus: u32, max_frames: u32, 
     acacia_ffi_abi::guard(|| {
         pcm::register::<acacia_audio_device::AudioMixer, _>(
             out,
-            |source| source.start_recording(acacia_audio_core::BusId(bus), AudioRecordingOptions { max_frames }),
+            |source| source.start_recording(acacia_audio_core::AudioBusId(bus), AudioRecordingOptions { max_frames }),
             ManagedSubscriptions::insert_recording,
         )
     })

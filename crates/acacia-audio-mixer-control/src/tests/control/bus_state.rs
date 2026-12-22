@@ -6,7 +6,13 @@ use crate::fixture::MixerFixture;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
 
-fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>, BusId) {
+fn controls(
+    capacity: usize,
+) -> (
+    AudioMixer<MixerHost>,
+    crossbeam_channel::Receiver<AudioCommand>,
+    AudioBusId,
+) {
     let config = AudioMixerSettings {
         buses: vec![AudioBusConfig {
             name: "Music".into(),
@@ -29,7 +35,7 @@ fn bus_mute_solo_and_pause_are_sent_then_mirrored() {
     mixer.set_bus_paused(music, true).unwrap();
     let bus = mixer.bus(music).unwrap();
     assert!(bus.muted && bus.soloed && bus.paused);
-    assert!(!mixer.bus(BusId(0)).unwrap().paused);
+    assert!(!mixer.bus(AudioBusId(0)).unwrap().paused);
     assert!(matches!(
         receiver.try_recv(),
         Ok(AudioCommand::SetBusMute { bus_id, muted: true }) if bus_id == music
@@ -54,7 +60,7 @@ fn bus_mute_solo_and_pause_are_sent_then_mirrored() {
 #[test]
 fn bus_state_setters_refuse_unknown_buses_and_full_queues_without_mirroring() {
     let (mut mixer, receiver, music) = controls(1);
-    let unknown = BusId(99);
+    let unknown = AudioBusId(99);
     assert!(matches!(
         mixer.set_bus_muted(unknown, true),
         Err(AudioError::InvalidBus(_))
@@ -68,7 +74,7 @@ fn bus_state_setters_refuse_unknown_buses_and_full_queues_without_mirroring() {
         Err(AudioError::InvalidBus(_))
     ));
     assert!(receiver.is_empty());
-    mixer.set_bus_muted(BusId(0), true).unwrap();
+    mixer.set_bus_muted(AudioBusId(0), true).unwrap();
     assert!(matches!(
         mixer.set_bus_paused(music, true),
         Err(AudioError::CommandQueueFull)

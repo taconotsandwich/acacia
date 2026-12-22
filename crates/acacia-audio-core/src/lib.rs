@@ -51,7 +51,7 @@ pub struct AudioVoiceId(pub u32);
 pub struct AudioEventId(pub u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct BusId(pub u32);
+pub struct AudioBusId(pub u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct VcaId(pub u32);
@@ -62,9 +62,9 @@ impl fmt::Display for AudioVoiceId {
     }
 }
 
-impl fmt::Display for BusId {
+impl fmt::Display for AudioBusId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "BusId({})", self.0)
+        write!(f, "AudioBusId({})", self.0)
     }
 }
 

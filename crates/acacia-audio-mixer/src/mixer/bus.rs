@@ -5,7 +5,7 @@ use acacia_audio_analysis::{AnalyzerSlots, empty_slots};
 
 use acacia_audio_capture_api::FadeState;
 
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use std::sync::Arc;
@@ -13,10 +13,10 @@ use std::sync::Arc;
 #[derive(Debug)]
 pub struct Bus {
     pub sidechain_levels: super::sidechain::SidechainHistory,
-    pub id: BusId,
+    pub id: AudioBusId,
     pub name: String,
-    pub parent: Option<BusId>,
-    pub children: DspBuffer<BusId>,
+    pub parent: Option<AudioBusId>,
+    pub children: DspBuffer<AudioBusId>,
     pub volume: f32,
     pub fade: FadeState,
     pub gain_automation: acacia_audio_clock::AutomationCurve,
@@ -35,9 +35,9 @@ pub struct Bus {
 
 impl Bus {
     pub fn new(
-        id: BusId,
+        id: AudioBusId,
         name: &str,
-        parent: Option<BusId>,
+        parent: Option<AudioBusId>,
         buffer_size: usize,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
@@ -98,7 +98,7 @@ impl Bus {
 }
 
 impl acacia_audio_voice::voice::sidechain::SidechainBus for Bus {
-    fn id(&self) -> BusId {
+    fn id(&self) -> AudioBusId {
         self.id
     }
 

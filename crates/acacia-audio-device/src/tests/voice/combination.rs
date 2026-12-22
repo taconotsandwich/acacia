@@ -109,17 +109,17 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
             true,
             vec![],
             vec![
-                Modulator::send(BusId(0), tap, constant(0.25)).with_combination(Add),
-                Modulator::send(BusId(0), tap, constant(2.0)),
+                Modulator::send(AudioBusId(0), tap, constant(0.25)).with_combination(Add),
+                Modulator::send(AudioBusId(0), tap, constant(2.0)),
             ],
         );
-        h.audio.set_send(h.voice, BusId(0), 0.25, tap).unwrap();
+        h.audio.set_send(h.voice, AudioBusId(0), 0.25, tap).unwrap();
         let curve = h
             .audio
             .schedule_automation(
                 ClockAutomationTarget::VoiceSend {
                     voice: h.voice,
-                    bus: BusId(0),
+                    bus: AudioBusId(0),
                     tap,
                 },
                 &point(0.0),
@@ -132,7 +132,7 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
             .set_modulator(
                 h.voice,
                 0,
-                Some(Modulator::send(BusId(0), tap, constant(0.125)).with_combination(Replace)),
+                Some(Modulator::send(AudioBusId(0), tap, constant(0.125)).with_combination(Replace)),
             )
             .unwrap();
         assert!((h.sample() - 0.125).abs() < 1e-6);

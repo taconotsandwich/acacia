@@ -33,7 +33,7 @@ pub enum RecordedPreparedCommand<
         bypass: bool,
     },
     SetBusPreset {
-        bus: acacia_audio_core::BusId,
+        bus: acacia_audio_core::AudioBusId,
         effects: C,
         sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
             acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],

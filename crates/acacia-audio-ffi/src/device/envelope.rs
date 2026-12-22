@@ -5,7 +5,7 @@ use acacia_scripting_core::StatusCode;
 use super::{FFI_ERROR_BOOL, mixer};
 use crate::value;
 use acacia_audio_analysis::{EnvelopeMode, EnvelopeOptions};
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -24,7 +24,7 @@ pub extern "C" fn acacia_audio_mixer_start_envelope(
         };
         mixer::mutate(|mixer| {
             mixer.start_envelope(
-                BusId(bus),
+                AudioBusId(bus),
                 &EnvelopeOptions {
                     attack_ms,
                     release_ms,
@@ -39,14 +39,14 @@ pub extern "C" fn acacia_audio_mixer_start_envelope(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_envelope(bus: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.stop_envelope(BusId(bus))))
+    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.stop_envelope(AudioBusId(bus))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_envelope(bus: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        mixer::read(|mixer| mixer.reset_envelope(BusId(bus))).map_or_else(|error| error, |()| StatusCode::Ok)
+        mixer::read(|mixer| mixer.reset_envelope(AudioBusId(bus))).map_or_else(|error| error, |()| StatusCode::Ok)
     })
 }
 
@@ -54,7 +54,7 @@ pub extern "C" fn acacia_audio_mixer_reset_envelope(bus: u32) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_envelope_running(bus: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
-        mixer::read(|mixer| Ok(u8::from(mixer.envelope_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
+        mixer::read(|mixer| Ok(u8::from(mixer.envelope_running(AudioBusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
     })
 }
 
@@ -65,12 +65,14 @@ pub extern "C" fn acacia_audio_mixer_is_envelope_running(bus: u32) -> u8 {
 pub extern "C" fn acacia_audio_mixer_get_envelope(bus: u32, out: Out<'_, FfiAudioEnvelopeSnapshot>) -> i32 {
     acacia_ffi_abi::guard(|| {
         let reading = mixer::read(|mixer| {
-            Ok(mixer.envelope(BusId(bus)).map(|snapshot| FfiAudioEnvelopeSnapshot {
-                level: snapshot.level,
-                sample_rate: snapshot.sample_rate,
-                dsp_sample: snapshot.dsp_sample,
-                sequence: snapshot.sequence,
-            }))
+            Ok(mixer
+                .envelope(AudioBusId(bus))
+                .map(|snapshot| FfiAudioEnvelopeSnapshot {
+                    level: snapshot.level,
+                    sample_rate: snapshot.sample_rate,
+                    dsp_sample: snapshot.dsp_sample,
+                    sequence: snapshot.sequence,
+                }))
         });
         value::write_optional(out, reading)
     })

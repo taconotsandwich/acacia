@@ -148,7 +148,7 @@ fn voice_storage_refusal_precedes_every_start_path() {
                             ambisonic: None,
                             retiring: None,
                             concurrency: Default::default(),
-                            bus: acacia_audio_core::BusId(0),
+                            bus: acacia_audio_core::AudioBusId(0),
                             volume: 1.0,
                             priority: 128,
                             fade_in: Fade::NONE,

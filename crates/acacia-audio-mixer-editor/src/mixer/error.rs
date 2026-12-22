@@ -45,7 +45,7 @@ pub enum MixerPlanError {
     #[error("{0}")]
     Settings(#[from] SettingsError),
     #[error("{0}")]
-    BusId(#[from] AudioBusGenError),
+    AudioBusId(#[from] AudioBusGenError),
     #[error("{0}")]
     Toml(#[from] toml::de::Error),
     #[error("{0}")]

@@ -1299,6 +1299,7 @@ acacia-audio	Acacia.Engine	struct	Audio			script
 acacia-audio	Acacia.Engine	struct	AudioBankLease			script
 acacia-audio	Acacia.Engine	struct	AudioBankLoadOptions		pub_fields=codec,load_type,max_frames	script
 acacia-audio	Acacia.Engine	struct	AudioBanks			script
+acacia-audio	Acacia.Engine	struct	AudioBusId			script
 acacia-audio	Acacia.Engine	struct	AudioChannelMixMatrix			script
 acacia-audio	Acacia.Engine	struct	AudioClip		pub_fields=metadata,load_type,data,sample_rate,channels,frames,duration	script
 acacia-audio	Acacia.Engine	struct	AudioClipAnalysis			script

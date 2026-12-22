@@ -3,7 +3,7 @@ use crate::fixture::MixerFixture;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::{
-    AudioMemory, AudioSpeakerLayout, AudioVoiceId, BusId, PreparedMixMatrix, PreparedResampleHistory,
+    AudioBusId, AudioMemory, AudioSpeakerLayout, AudioVoiceId, PreparedMixMatrix, PreparedResampleHistory,
 };
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::{
@@ -123,7 +123,7 @@ impl AudioEffectProcessor for Sleep {
     }
 }
 
-pub const MASTER: BusId = BusId(0);
+pub const MASTER: AudioBusId = AudioBusId(0);
 
 pub fn config() -> AudioMixerSettings {
     AudioMixerSettings {

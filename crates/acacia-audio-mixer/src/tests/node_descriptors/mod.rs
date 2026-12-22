@@ -101,7 +101,7 @@ fn assert_full_round_trip<T>(
     );
     assert_eq!(settings.sound.as_ref().map(|sound| sound.id()), Some(sound_id));
     assert!(settings.instances.is_empty());
-    assert_eq!(settings.bus, BusId(7));
+    assert_eq!(settings.bus, AudioBusId(7));
     assert_eq!(settings.volume, 0.75);
     assert_eq!(settings.playback_rate, 1.25);
     assert_eq!(
@@ -144,7 +144,7 @@ where
     assert!(settings.sound_id.is_none());
     assert!(settings.sound.is_none());
     assert!(settings.instances.is_empty());
-    assert_eq!(settings.bus, BusId(0));
+    assert_eq!(settings.bus, AudioBusId(0));
     assert_eq!(settings.volume, 1.0);
     assert_eq!(settings.playback_rate, 1.0);
     assert_eq!(

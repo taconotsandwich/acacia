@@ -9,7 +9,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use super::status_from_audio_error;
 use crate::device::modulation;
 use crate::value;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_voice::voice::modulation::ModulatorOwner;
 
@@ -96,7 +96,8 @@ pub extern "C" fn acacia_audio_bus_set_modulator(
         };
         value::write(
             out,
-            crate::device::mixer::change(|mixer| mixer.set_modulator(BusId(bus), slot as usize, modulator)).map(encode),
+            crate::device::mixer::change(|mixer| mixer.set_modulator(AudioBusId(bus), slot as usize, modulator))
+                .map(encode),
         )
     })
 }
@@ -113,7 +114,7 @@ pub extern "C" fn acacia_audio_bus_get_modulator(
     acacia_ffi_abi::guard(|| {
         value::write(
             out,
-            crate::device::mixer::read(|mixer| mixer.modulator_handle(BusId(bus), slot as usize)).map(encode),
+            crate::device::mixer::read(|mixer| mixer.modulator_handle(AudioBusId(bus), slot as usize)).map(encode),
         )
     })
 }

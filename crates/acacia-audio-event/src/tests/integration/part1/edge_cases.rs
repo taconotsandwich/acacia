@@ -73,7 +73,7 @@ fn unsupported_format_rejection() {
 }
 
 // Test 19: bus_id_out_of_range_no_panic
-// SetBusMute with invalid BusId should not panic; also test ListenerState::default() is at origin.
+// SetBusMute with invalid AudioBusId should not panic; also test ListenerState::default() is at origin.
 #[test]
 fn bus_id_out_of_range_no_panic() {
     let config = default_config();
@@ -81,7 +81,7 @@ fn bus_id_out_of_range_no_panic() {
 
     mixer
         .apply_command(AudioCommand::SetBusMute {
-            bus_id: BusId(999),
+            bus_id: AudioBusId(999),
             muted: true,
         })
         .unwrap();

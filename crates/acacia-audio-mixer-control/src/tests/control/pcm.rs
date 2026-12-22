@@ -20,16 +20,16 @@ fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Recei
 fn removes(command: Result<AudioCommand, crossbeam_channel::TryRecvError>, slot: usize) -> bool {
     matches!(
         command,
-        Ok(AudioCommand::SetBusAnalyzer { bus: BusId(0), slot: sent, analyzer: None }) if sent == FIRST_SLOT + slot
+        Ok(AudioCommand::SetBusAnalyzer { bus: AudioBusId(0), slot: sent, analyzer: None }) if sent == FIRST_SLOT + slot
     )
 }
 
 #[test]
 fn reaping_removes_each_stopped_or_finished_subscription_once() {
     let (mut mixer, receiver) = controls(8);
-    let stopped = mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()).unwrap();
+    let stopped = mixer.subscribe_pcm(AudioBusId(0), AudioPcmOptions::default()).unwrap();
     let stopped_tap = receiver.try_recv().unwrap();
-    let finished = mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()).unwrap();
+    let finished = mixer.subscribe_pcm(AudioBusId(0), AudioPcmOptions::default()).unwrap();
     let finished_tap = receiver.try_recv().unwrap();
     mixer.reap_pcm();
     assert!(receiver.is_empty());
@@ -49,7 +49,7 @@ fn reaping_removes_each_stopped_or_finished_subscription_once() {
 #[test]
 fn reaping_into_a_full_queue_keeps_the_slot_for_the_next_reap() {
     let (mut mixer, receiver) = controls(1);
-    let subscription = mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()).unwrap();
+    let subscription = mixer.subscribe_pcm(AudioBusId(0), AudioPcmOptions::default()).unwrap();
     subscription.stop();
     mixer.reap_pcm();
     assert_eq!(receiver.len(), 1);

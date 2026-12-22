@@ -32,7 +32,7 @@ fn external_detector_matches_internal_dynamics_at_the_reported_key_delay() {
             .collect();
         let mut internal = effect(channels, 1000);
         let mut external = effect(channels, 1000);
-        assert!(external.set_sidechain(Some(acacia_audio_core::BusId(7))));
+        assert!(external.set_sidechain(Some(acacia_audio_core::AudioBusId(7))));
         assert_eq!(external.latency_frames(), internal.latency_frames() + 8);
         let mut expected = source.clone();
         internal.process(&mut expected, 256, channels, 1000, None);
@@ -60,7 +60,7 @@ fn external_detector_matches_internal_dynamics_at_the_reported_key_delay() {
         assert_eq!(&actual[8 * channels..], &expected[..248 * channels]);
 
         let mut direct = effect(channels, 1000);
-        direct.set_sidechain(Some(acacia_audio_core::BusId(7)));
+        direct.set_sidechain(Some(acacia_audio_core::AudioBusId(7)));
         let mut direct_output = source.clone();
         for (block, samples) in direct_output.chunks_mut(5 * channels).enumerate() {
             let start = block * 5 * channels;
@@ -78,7 +78,7 @@ fn detector_snapshot_preserves_the_key_filters_envelopes_and_delayed_program() {
     let source: Vec<f32> = (0..256).map(|frame| (frame as f32 * 0.7).sin() * 0.3).collect();
     let key: Vec<f32> = (0..256).map(|frame| if frame % 17 < 3 { 0.8 } else { 0.0 }).collect();
     let mut original = effect(1, 1000);
-    original.set_sidechain(Some(acacia_audio_core::BusId(7)));
+    original.set_sidechain(Some(acacia_audio_core::AudioBusId(7)));
     original.process(
         &mut source[..119].to_vec(),
         119,
@@ -90,7 +90,7 @@ fn detector_snapshot_preserves_the_key_filters_envelopes_and_delayed_program() {
     original.write_snapshot(&mut snapshot).unwrap();
     let mut restored = effect(1, 1000);
     restored.restore_snapshot(&snapshot).unwrap();
-    assert_eq!(restored.sidechain(), Some(acacia_audio_core::BusId(7)));
+    assert_eq!(restored.sidechain(), Some(acacia_audio_core::AudioBusId(7)));
     assert_eq!(restored.latency_frames(), original.latency_frames());
     let mut expected = source[119..].to_vec();
     let mut actual = expected.clone();
@@ -124,8 +124,8 @@ fn missing_external_key_is_silent_instead_of_using_the_program_as_detector() {
     let source: Vec<f32> = (0..256).map(|frame| (frame as f32 * 0.7).sin() * 0.8).collect();
     let mut missing = effect(1, 1000);
     let mut explicit = effect(1, 1000);
-    missing.set_sidechain(Some(acacia_audio_core::BusId(7)));
-    explicit.set_sidechain(Some(acacia_audio_core::BusId(7)));
+    missing.set_sidechain(Some(acacia_audio_core::AudioBusId(7)));
+    explicit.set_sidechain(Some(acacia_audio_core::AudioBusId(7)));
     let mut first = source.clone();
     let mut second = source;
     missing.process(&mut first, 256, 1, 1000, None);
@@ -159,7 +159,7 @@ fn external_key_only_compresses_the_selected_frequency_band_without_stereo_cance
         let mut dynamics = effect(2, RATE);
         dynamics.set_param(MultibandDynamics::MID_UPPER_RATIO, 1.0.into());
         dynamics.set_param(MultibandDynamics::HIGH_UPPER_RATIO, 1.0.into());
-        dynamics.set_sidechain(Some(acacia_audio_core::BusId(7)));
+        dynamics.set_sidechain(Some(acacia_audio_core::AudioBusId(7)));
         let mut output = source.clone();
         dynamics.process(
             &mut output,

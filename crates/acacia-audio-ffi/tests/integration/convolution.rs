@@ -1,6 +1,6 @@
 use acacia_audio::{
-    Audio, AudioClip, AudioCommand, AudioEffectConfig, AudioMixer, AudioMixerSettings, AudioPlayOptions,
-    AudioSpeakerLayout, BusId, engine::AudioState,
+    Audio, AudioBusId, AudioClip, AudioCommand, AudioEffectConfig, AudioMixer, AudioMixerSettings, AudioPlayOptions,
+    AudioSpeakerLayout, engine::AudioState,
 };
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::{acacia_audio_effect_get_load_state, acacia_audio_effect_set_impulse_response};
@@ -43,7 +43,7 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
                 gain_db: 0.0,
             };
             let handle = if bus {
-                world.resource_mut::<AudioMixer>().add_effect(BusId(0), &config)
+                world.resource_mut::<AudioMixer>().add_effect(AudioBusId(0), &config)
             } else {
                 AudioState::of_mut(world.resource_mut::<Audio>()).add_effect(voice, &config)
             }

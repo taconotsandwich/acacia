@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::BusId;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
@@ -71,7 +71,7 @@ fn command_launch_survives_source_release_and_retires_at_playback_end() {
     asset(&mut h, "sound", definition(Instrument::Single { clip: "tone".into() }));
     let source = begin(&mut h, launch("sound"));
     h.events.release(source).unwrap();
-    h.mixer.set_bus_volume(BusId(0), 1.0, Fade::NONE).unwrap();
+    h.mixer.set_bus_volume(AudioBusId(0), 1.0, Fade::NONE).unwrap();
     h.tick();
     assert!(h.events.instance(source).is_none());
     let sound = launched(&h, "sound");

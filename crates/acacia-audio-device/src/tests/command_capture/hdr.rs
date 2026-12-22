@@ -13,7 +13,7 @@ const WINDOW: HdrConfig = HdrConfig {
     release_seconds: 0.02,
     release_mode: HdrReleaseMode::Exponential,
 };
-const MASTER: BusId = BusId(0);
+const MASTER: AudioBusId = AudioBusId(0);
 
 fn voice(run: &mut Run, volume: f32) -> AudioVoiceId {
     run.audio

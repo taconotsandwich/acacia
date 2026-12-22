@@ -3,7 +3,7 @@ use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
     AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, LoudnessAnalyzer, LoudnessSnapshot,
 };
-use acacia_audio_core::{AudioClip, AudioSpeakerLayout, BusId, Speaker};
+use acacia_audio_core::{AudioBusId, AudioClip, AudioSpeakerLayout, Speaker};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 
 fn measure(layout: &AudioSpeakerLayout, samples: &[f32]) -> LoudnessSnapshot {
@@ -100,7 +100,7 @@ fn offline_clips_and_live_bus_taps_use_their_declared_layout() {
         let (sender, receiver) = crossbeam_channel::bounded(4);
         let audio = AudioState::new(sender, &config);
         let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-        mixer.start_loudness(BusId(0)).unwrap();
+        mixer.start_loudness(AudioBusId(0)).unwrap();
         let AudioCommand::SetBusAnalyzer {
             analyzer: Some(mut tap),
             ..
@@ -109,7 +109,7 @@ fn offline_clips_and_live_bus_taps_use_their_declared_layout() {
             panic!("expected the bus tap");
         };
         tap.analyze(&samples, channels, RATE, 0);
-        assert_eq!(mixer.loudness(BusId(0)).unwrap(), reference);
+        assert_eq!(mixer.loudness(AudioBusId(0)).unwrap(), reference);
 
         let frames = samples.len() / channels;
         let clip = AudioClip::buffered(samples.into(), RATE, channels as u16, frames as u64, 0.5)

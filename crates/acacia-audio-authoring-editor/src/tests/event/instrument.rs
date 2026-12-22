@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEffectParameterValue, AudioEffectPreset, AudioEvents, AudioSendTap, BusId, EffectDefinition, EventLayer,
+    AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEvents, AudioSendTap, EffectDefinition, EventLayer,
     EventState, Fade, FadeShape, Instrument, LayerCrossfade, Quantization, SelectionMode, VoiceSend,
 };
 
@@ -157,7 +157,7 @@ fn a_layered_instrument_starts_every_layer_with_its_settings() {
     voices.sort_by(|left, right| left.0.total_cmp(&right.0));
     assert_eq!(voices, [(0.5, 1.0), (1.0, 1.25)]);
     let sends = VoiceSend {
-        bus: BusId(3),
+        bus: AudioBusId(3),
         level: 0.5,
         tap: AudioSendTap::PreFader,
     };

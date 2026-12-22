@@ -7,7 +7,7 @@ use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
 use acacia_audio_analysis::{AudioAnalyzer, MAX_BUS_ANALYZERS};
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioVoiceId, BusId, RenderLimits};
+use acacia_audio_core::{AudioBusId, AudioVoiceId, RenderLimits};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
@@ -73,7 +73,7 @@ fn engine() -> MixerEngine {
     engine
 }
 
-fn install(engine: &mut MixerEngine, bus: BusId, slot: usize) -> Arc<Seen> {
+fn install(engine: &mut MixerEngine, bus: AudioBusId, slot: usize) -> Arc<Seen> {
     let seen = Arc::new(Seen::default());
     engine
         .apply_command(AudioCommand::SetBusAnalyzer {
@@ -85,7 +85,7 @@ fn install(engine: &mut MixerEngine, bus: BusId, slot: usize) -> Arc<Seen> {
     seen
 }
 
-fn play_ones(engine: &mut MixerEngine, bus: BusId) {
+fn play_ones(engine: &mut MixerEngine, bus: AudioBusId) {
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(1),
@@ -104,10 +104,10 @@ fn play_ones(engine: &mut MixerEngine, bus: BusId) {
 #[test]
 fn analyzers_see_the_post_fader_block_and_retire_without_callback_frees() {
     let mut engine = engine();
-    play_ones(&mut engine, BusId(1));
+    play_ones(&mut engine, AudioBusId(1));
     engine
         .apply_command(AudioCommand::SetBusVolume {
-            bus: BusId(1),
+            bus: AudioBusId(1),
             volume: 0.5,
             fade: Fade::NONE,
         })
@@ -118,7 +118,7 @@ fn analyzers_see_the_post_fader_block_and_retire_without_callback_frees() {
     let operations = measure_memory_operations(|| {
         engine
             .apply_command(AudioCommand::SetBusAnalyzer {
-                bus: BusId(1),
+                bus: AudioBusId(1),
                 slot: 0,
                 analyzer: Some(probe),
             })
@@ -126,7 +126,7 @@ fn analyzers_see_the_post_fader_block_and_retire_without_callback_frees() {
         engine.render(&mut output, 4, 1, 1000);
         engine
             .apply_command(AudioCommand::SetBusAnalyzer {
-                bus: BusId(1),
+                bus: AudioBusId(1),
                 slot: 0,
                 analyzer: None,
             })
@@ -148,8 +148,8 @@ fn analyzers_see_the_post_fader_block_and_retire_without_callback_frees() {
 #[test]
 fn every_slot_sees_every_block_and_the_clock_moves_with_it() {
     let mut engine = engine();
-    let first = install(&mut engine, BusId(1), 0);
-    let second = install(&mut engine, BusId(1), MAX_BUS_ANALYZERS - 1);
+    let first = install(&mut engine, AudioBusId(1), 0);
+    let second = install(&mut engine, AudioBusId(1), MAX_BUS_ANALYZERS - 1);
     let mut output = [0.0; 4];
     engine.render(&mut output, 4, 1, 1000);
     engine.advance_clock(4);
@@ -164,11 +164,11 @@ fn every_slot_sees_every_block_and_the_clock_moves_with_it() {
 #[test]
 fn a_paused_bus_feeds_its_analyzers_silence() {
     let mut engine = engine();
-    play_ones(&mut engine, BusId(1));
-    let seen = install(&mut engine, BusId(1), 1);
+    play_ones(&mut engine, AudioBusId(1));
+    let seen = install(&mut engine, AudioBusId(1), 1);
     engine
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: BusId(1),
+            bus_id: AudioBusId(1),
             paused: true,
         })
         .unwrap();
@@ -182,9 +182,9 @@ fn a_paused_bus_feeds_its_analyzers_silence() {
 #[test]
 fn an_unknown_bus_or_slot_retires_the_analyzer_at_once() {
     let mut engine = engine();
-    let seen = install(&mut engine, BusId(1), MAX_BUS_ANALYZERS);
+    let seen = install(&mut engine, AudioBusId(1), MAX_BUS_ANALYZERS);
     assert_eq!(engine.drain_reclaims(), 1);
-    install(&mut engine, BusId(9), 0);
+    install(&mut engine, AudioBusId(9), 0);
     assert_eq!(engine.drain_reclaims(), 1);
     let mut output = [0.0; 4];
     engine.render(&mut output, 4, 1, 1000);
@@ -195,8 +195,8 @@ fn an_unknown_bus_or_slot_retires_the_analyzer_at_once() {
 #[test]
 fn replacing_retires_the_old_analyzer_and_a_graph_reset_resets_in_place() {
     let mut engine = engine();
-    let first = install(&mut engine, BusId(1), 0);
-    let second = install(&mut engine, BusId(1), 0);
+    let first = install(&mut engine, AudioBusId(1), 0);
+    let second = install(&mut engine, AudioBusId(1), 0);
     assert_eq!(engine.drain_reclaims(), 1);
     engine.reset_runtime_generation();
     assert_eq!(first.resets.load(Ordering::Relaxed), 0);

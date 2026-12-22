@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
 
 use acacia_audio_clock::AudioEffectTargetKind;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId, channels::AudioSpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -151,7 +151,7 @@ fn live_pcm_voices_drain_effect_tails_after_the_producer_finishes() {
                 ambisonic: None,
                 retiring: None,
                 concurrency: Default::default(),
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 volume: 1.0,
                 priority: 128,
                 fade_in: Fade::NONE,

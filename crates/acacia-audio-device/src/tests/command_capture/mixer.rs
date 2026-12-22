@@ -52,7 +52,7 @@ fn play(run: &mut Run) -> AudioVoiceId {
         .play(
             &clip(),
             &AudioPlayOptions {
-                bus: BusId(41),
+                bus: AudioBusId(41),
                 looping: true,
                 ..Default::default()
             },
@@ -110,7 +110,7 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
     assert_eq!(mixer.latency_compensation().state, LatencyCompensationState::Disabled);
     run.audio
         .try_send(AudioCommand::SetBusEffectBypass {
-            bus: BusId(9),
+            bus: AudioBusId(9),
             slot: 0,
             bypass: false,
         })
@@ -154,7 +154,7 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
     mixer.set_latency_compensation(32).unwrap();
     let voice = play(&mut run);
     run.audio
-        .set_send(voice, BusId(9), 0.4, AudioSendTap::PostFader)
+        .set_send(voice, AudioBusId(9), 0.4, AudioSendTap::PostFader)
         .unwrap();
     run.render(96);
     assert!(run.samples[..64].iter().all(|sample| *sample == 0.0));
@@ -201,7 +201,7 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
 }
 
 #[cfg_attr(not(feature = "dimension-3d"), allow(unused_variables))]
-fn single_reverb_snapshot(bus: BusId, fade_seconds: f32, level: f32) -> PreparedAudioReverbZones {
+fn single_reverb_snapshot(bus: AudioBusId, fade_seconds: f32, level: f32) -> PreparedAudioReverbZones {
     let mut buses = [None; MAX_REVERB_BUSES];
     buses[0] = Some(bus);
     RecordedAudioReverbZones {
@@ -256,7 +256,7 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
         })
         .unwrap();
     run.audio
-        .set_send(voice, BusId(9), 0.1, AudioSendTap::PostFader)
+        .set_send(voice, AudioBusId(9), 0.1, AudioSendTap::PostFader)
         .unwrap();
     let mut revision = 1u64;
     let mut active_mask = 0xFFu8;
@@ -266,7 +266,7 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
         let mut soft_3d = Vec::new();
         for (index, slot) in buses.iter_mut().enumerate() {
             if mask & (1 << index) != 0 {
-                let bus = BusId(100 + index as u32);
+                let bus = AudioBusId(100 + index as u32);
                 *slot = Some(bus);
                 #[cfg(feature = "dimension-3d")]
                 soft_3d.push(RecordedAudioSoftSend3D {
@@ -310,7 +310,7 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
         publish_mask(&mut run, &mut revision, active_mask);
         run.render(3);
     }
-    let bus9 = single_reverb_snapshot(BusId(9), 0.002, 0.7);
+    let bus9 = single_reverb_snapshot(AudioBusId(9), 0.002, 0.7);
     run.audio.publish_reverb_sends(bus9, revision).unwrap();
     revision += 1;
     run.render(5);
@@ -339,7 +339,7 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
     let bus9_sends = sends_history
         .iter()
         .rev()
-        .find(|sends| sends.buses[0] == Some(BusId(9)))
+        .find(|sends| sends.buses[0] == Some(AudioBusId(9)))
         .unwrap();
     #[cfg(feature = "dimension-3d")]
     assert_eq!(bus9_sends.soft_3d[0].send.fade_seconds, 0.002);
@@ -361,7 +361,7 @@ fn command_capture_rejects_malformed_mixer_resource_recipes_before_render() {
     let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     mixer.set_latency_compensation(32).unwrap();
     run.audio
-        .publish_reverb_sends(single_reverb_snapshot(BusId(9), 0.05, 1.0), 1)
+        .publish_reverb_sends(single_reverb_snapshot(AudioBusId(9), 0.05, 1.0), 1)
         .unwrap();
     play(&mut run);
     run.render(67);

@@ -1,5 +1,5 @@
 use crate::AudioState;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::MixCommand;
 use acacia_audio_mixer::mixer::topology::GraphLayout;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
@@ -11,7 +11,7 @@ impl AudioState {
     /// Give a bus an HDR window, or take it away with `None`. The window keeps
     /// the reduction it holds, so a change while sounds play does not click. A
     /// runtime update rebuilds the bus graph and clears every window.
-    pub fn set_bus_hdr(&mut self, bus: BusId, config: Option<HdrConfig>) -> Result<(), AudioError> {
+    pub fn set_bus_hdr(&mut self, bus: AudioBusId, config: Option<HdrConfig>) -> Result<(), AudioError> {
         if let Some(config) = &config {
             config.validate()?;
         }
@@ -44,7 +44,7 @@ impl AudioState {
     }
 
     /// What each live voice last put into the mix, in voice order.
-    pub(crate) fn voice_contributions(&self) -> Vec<(AudioVoiceId, BusId, VoiceContribution)> {
+    pub(crate) fn voice_contributions(&self) -> Vec<(AudioVoiceId, AudioBusId, VoiceContribution)> {
         let mut voices: Vec<_> = self
             .voice_pool
             .virtual_voices

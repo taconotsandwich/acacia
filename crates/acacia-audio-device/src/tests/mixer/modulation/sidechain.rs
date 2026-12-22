@@ -1,6 +1,6 @@
 use super::*;
 
-fn source(key: BusId, min: f32) -> ModulatorSource {
+fn source(key: AudioBusId, min: f32) -> ModulatorSource {
     ModulatorSource::Sidechain {
         key_bus: key,
         attack: 0.0,
@@ -24,23 +24,23 @@ fn bus_modulation_sidechains_have_fixed_delay_regardless_of_bus_order_or_callbac
                 }
                 let mut h = Harness::new(config, 64);
                 assert_eq!(h.mixer.modulation_latency_frames(), 4);
-                h.play(BusId(9), &[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
-                let key = source(BusId(9), 0.0);
+                h.play(AudioBusId(9), &[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+                let key = source(AudioBusId(9), 0.0);
                 let definition = match target {
                     0 => Modulator::volume(key),
                     1 => {
                         let gain = h
                             .mixer
-                            .add_effect(BusId(1), &AudioEffectConfig::Gain { gain_db: 0.0 })
+                            .add_effect(AudioBusId(1), &AudioEffectConfig::Gain { gain_db: 0.0 })
                             .unwrap();
                         Modulator::effect_parameter(gain.slot, AudioEffectKind::Gain, 0, -20.0, key)
                     }
                     _ => {
-                        h.mixer.set_bus_muted(BusId(1), true).unwrap();
+                        h.mixer.set_bus_muted(AudioBusId(1), true).unwrap();
                         h.mixer
-                            .set_send(BusId(1), BusId(2), 0.5, AudioSendTap::PreFader)
+                            .set_send(AudioBusId(1), AudioBusId(2), 0.5, AudioSendTap::PreFader)
                             .unwrap();
-                        Modulator::send(BusId(2), AudioSendTap::PreFader, key)
+                        Modulator::send(AudioBusId(2), AudioSendTap::PreFader, key)
                     }
                 };
                 h.install(0, definition);
@@ -81,7 +81,7 @@ fn bus_modulation_sidechains_have_fixed_delay_regardless_of_bus_order_or_callbac
 fn bus_modulation_self_feedback_is_delayed_and_missing_keys_are_silent() {
     let render = |chunk| {
         let mut h = Harness::new(config(), 64);
-        h.install(0, Modulator::volume(source(BusId(1), 0.5)));
+        h.install(0, Modulator::volume(source(AudioBusId(1), 0.5)));
         let mut output = [0.0; 64];
         for block in output.chunks_mut(chunk) {
             h.render(block);
@@ -103,6 +103,6 @@ fn bus_modulation_self_feedback_is_delayed_and_missing_keys_are_silent() {
         assert_eq!(render(chunk), expected);
     }
     let mut h = Harness::new(config(), 64);
-    h.install(0, Modulator::volume(source(BusId(999), 0.5)));
+    h.install(0, Modulator::volume(source(AudioBusId(999), 0.5)));
     assert_eq!(h.samples::<8>(), [0.5; 8]);
 }

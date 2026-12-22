@@ -10,7 +10,7 @@ use acacia_audio_capture_api::{
 };
 use acacia_audio_clock::{AudioScheduledTime, Fade, FadeShape};
 use acacia_audio_core::{
-    AudioChannelMixMatrix, AudioError, AudioMemory, AudioSpeakerLayout, AudioVoiceId, BusId, PreparedMixMatrix,
+    AudioBusId, AudioChannelMixMatrix, AudioError, AudioMemory, AudioSpeakerLayout, AudioVoiceId, PreparedMixMatrix,
 };
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::mixer::MixerEngine;
@@ -198,7 +198,7 @@ fn a_bus_analyzer_running_at_the_checkpoint_comes_back_with_its_history() {
     let layout = AudioSpeakerLayout::for_channels(2).unwrap();
     let loudness = LoudnessAnalyzer::new(48_000, &layout, Some(&live.memory)).unwrap();
     live.send(AudioCommand::SetBusAnalyzer {
-        bus: BusId(0),
+        bus: AudioBusId(0),
         slot: 1,
         analyzer: Some(Box::new(loudness)),
     });
@@ -264,7 +264,7 @@ fn an_analyzer_command_for_a_slot_past_the_bus_slots_is_refused_up_front() {
     let mut live = Live::new();
     let capture = live.capture();
     live.send(AudioCommand::SetBusAnalyzer {
-        bus: BusId(0),
+        bus: AudioBusId(0),
         slot: 0,
         analyzer: None,
     });

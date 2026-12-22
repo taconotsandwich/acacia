@@ -152,7 +152,7 @@ fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_befor
     .unwrap();
     run.audio
         .try_send(AudioCommand::SetBusSnapshot {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             mix: mix.clone(),
         })
         .unwrap();
@@ -170,7 +170,7 @@ fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_befor
     disabled.disable();
     run.audio
         .try_send(AudioCommand::SetBusSnapshot {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             mix: disabled,
         })
         .unwrap();
@@ -193,7 +193,7 @@ fn command_capture_replay_rejects_invalid_musical_identity_and_snapshot_weights(
     play_at(&mut run, at.clone(), 1.0);
     run.audio
         .try_send(AudioCommand::SetBusSnapshot {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             mix: SnapshotMix::new(
                 std::iter::once_with(|| {
                     SnapshotLayer::new(

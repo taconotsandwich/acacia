@@ -9,14 +9,14 @@ use std::cmp::Reverse;
 
 use crate::{AudioMixer, AudioState};
 use acacia_audio_core::memory::{AudioMemoryCategory, MemoryReservation};
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::OutputCommand;
 use acacia_audio_mixer::{command::AudioCommand, schema::output::AudioObjectConfig};
 use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 
 #[derive(Default)]
 pub(crate) struct AudioObjects {
-    routing: Option<(AudioObjectConfig, BusId)>,
+    routing: Option<(AudioObjectConfig, AudioBusId)>,
     objects: Vec<AudioVoiceId>,
     /// Sorted by voice, with the fallback each was last given.
     folded: Vec<(AudioVoiceId, AudioSpatializer)>,
@@ -105,7 +105,7 @@ impl AudioState {
 
     /// Everything that may be an object on `bus`, best first. A voice without a
     /// position never reaches a spatializer and an ambisonic one has its own.
-    fn ranked_audio_objects(&self, bus: BusId) -> Vec<AudioVoiceId> {
+    fn ranked_audio_objects(&self, bus: AudioBusId) -> Vec<AudioVoiceId> {
         let mut ranked: Vec<_> = self
             .voice_pool
             .virtual_voices

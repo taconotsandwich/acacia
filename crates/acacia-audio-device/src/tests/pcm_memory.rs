@@ -1,5 +1,5 @@
 use crate::{AudioMixer, AudioState};
-use acacia_audio_core::{AudioError, AudioMemoryCategory, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioMemoryCategory};
 use acacia_audio_mixer::{AudioCommand, AudioMixerSettings};
 use acacia_audio_pcm::{AudioPcmOptions, AudioPcmSubscription};
 use std::sync::Arc;
@@ -11,7 +11,7 @@ fn start(
 ) -> Result<AudioPcmSubscription, AudioError> {
     match voice {
         Some(voice) => audio.subscribe_pcm(voice, AudioPcmOptions { capacity_frames: 16 }),
-        None => mixer.subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames: 16 }),
+        None => mixer.subscribe_pcm(AudioBusId(0), AudioPcmOptions { capacity_frames: 16 }),
     }
 }
 
@@ -47,7 +47,7 @@ fn live_pcm_admission_and_full_command_queue_leave_existing_subscription_intact(
             assert!(live > before);
             sender
                 .send(AudioCommand::SetBusAnalyzer {
-                    bus: BusId(0),
+                    bus: AudioBusId(0),
                     slot: 0,
                     analyzer: None,
                 })

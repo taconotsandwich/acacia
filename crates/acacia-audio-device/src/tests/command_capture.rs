@@ -144,7 +144,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
     assert!(matches!(rx.recv().unwrap(), AudioCommand::SetVoicePan { pan, .. } if pan.is_nan()));
     audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: acacia_audio_core::BusId(0),
+            bus: acacia_audio_core::AudioBusId(0),
             slot: 0,
             analyzer: None,
         })

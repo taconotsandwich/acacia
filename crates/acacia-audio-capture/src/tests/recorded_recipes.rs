@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use acacia_audio_capture_api::RecordedDecision;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioClipMetadata, AudioCodec, AudioError, AudioMemory, BusId};
+use acacia_audio_core::{AudioBusId, AudioClipMetadata, AudioCodec, AudioError, AudioMemory};
 use acacia_audio_mixer::TransitionLatePolicy;
 use acacia_audio_source_graph::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_source_graph::{GraphPin, MixerHost};
@@ -146,12 +146,12 @@ fn borrowed_clips_leave_out_their_samples_only_when_asked() {
 fn bus_preset(level: f32) -> RecordedPreparedCommand {
     let mut sends = [None; MAX_VOICE_SENDS];
     sends[0] = Some(VoiceSend {
-        bus: BusId(1),
+        bus: AudioBusId(1),
         level,
         tap: Default::default(),
     });
     RecordedPreparedCommand::SetBusPreset {
-        bus: BusId(0),
+        bus: AudioBusId(0),
         effects: Box::new(RecordedEffectChain {
             slots: std::array::from_fn(|_| None),
             order: Vec::new(),

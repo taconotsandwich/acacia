@@ -93,7 +93,7 @@ fn command_capture_replays_voice_and_bus_pcm_pressure_timestamps_and_retirement(
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let (voice, mut voice_pcm) = voice(&mut run, 11);
     let mut bus_pcm = mixer
-        .subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames: 19 })
+        .subscribe_pcm(AudioBusId(0), AudioPcmOptions { capacity_frames: 19 })
         .unwrap();
     let mut expected = [Vec::new(), Vec::new()];
     for frames in [37, 9, 23, 131] {
@@ -300,7 +300,7 @@ fn command_capture_replays_pcm_readers_closed_before_writing_or_by_format_change
         .unwrap();
         run.audio
             .try_send(AudioCommand::SetBusAnalyzer {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 slot: 3,
                 analyzer: Some(Box::new(tap)),
             })
@@ -349,7 +349,7 @@ fn command_capture_checkpoint_preserves_pcm_gaps_counters_and_closed_readers() {
         let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         let (_, mut voice) = voice(&mut run, 11);
         let mut bus = mixer
-            .subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames: 19 })
+            .subscribe_pcm(AudioBusId(0), AudioPcmOptions { capacity_frames: 19 })
             .unwrap();
         run.render(37);
         assert_eq!(

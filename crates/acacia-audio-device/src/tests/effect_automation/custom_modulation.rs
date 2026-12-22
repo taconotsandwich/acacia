@@ -18,7 +18,7 @@ fn custom(bus: bool) -> Harness {
     .unwrap();
     h.effect = if bus {
         h.mixer
-            .add_custom_effect(BusId(0), |_, _, _| Box::new(TypedEffect::new()))
+            .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(TypedEffect::new()))
     } else {
         h.audio
             .add_custom_effect(h.voice, |_, _, _| Box::new(TypedEffect::new()))
@@ -45,7 +45,7 @@ fn definition(index: usize) -> Modulator {
 
 fn install(h: &mut Harness, definition: Modulator) -> Result<Option<AudioModulation>, AudioError> {
     if h.target(0).is_bus() {
-        h.mixer.set_modulator(BusId(0), 0, Some(definition))
+        h.mixer.set_modulator(AudioBusId(0), 0, Some(definition))
     } else {
         h.audio.set_modulator(h.voice, 0, Some(definition))
     }
@@ -153,7 +153,7 @@ fn custom_modulation_clamps_to_processor_bounds_and_retires_with_its_effect() {
         .unwrap();
         h.effect = if bus {
             h.mixer
-                .add_custom_effect(BusId(0), |_, _, _| Box::new(TypedEffect::new()))
+                .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(TypedEffect::new()))
         } else {
             h.audio
                 .add_custom_effect(h.voice, |_, _, _| Box::new(TypedEffect::new()))

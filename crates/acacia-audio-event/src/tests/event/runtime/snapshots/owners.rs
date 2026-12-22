@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::Quantization;
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_event_model::Instrument;
 
 fn weights(output: &[f32], weight: impl Fn(usize) -> f32) {
@@ -155,7 +155,7 @@ fn snapshot_owners_retry_intensity_after_queue_backpressure_without_restarting_t
     let id = begin(&mut h, None);
     h.tick();
     level(&h.render(1), -12.0);
-    h.mixer.set_bus_volume(BusId(0), 1.0, Fade::NONE).unwrap();
+    h.mixer.set_bus_volume(AudioBusId(0), 1.0, Fade::NONE).unwrap();
     h.events.set_snapshot_intensity(id, 0.0, Fade::linear(0.01)).unwrap();
     h.tick();
     assert!(h.events.instance(id).unwrap().error().is_none());

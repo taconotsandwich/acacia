@@ -60,7 +60,7 @@ pub struct EffectControl {
     pub load_state: EffectLoadState,
     pub kind: AudioEffectKind,
     pub bypass: bool,
-    pub sidechain: Option<acacia_audio_core::BusId>,
+    pub sidechain: Option<acacia_audio_core::AudioBusId>,
     pub parameters: Arc<EffectParameters>,
     pub values: Vec<PreparedAudioEffectParameterValue>,
     pub(super) snapshot_values: Box<[Option<f32>]>,
@@ -69,7 +69,7 @@ pub struct EffectControl {
 }
 
 impl EffectControl {
-    pub(crate) fn update_sidechain(&mut self, key: Option<acacia_audio_core::BusId>, delay: usize) {
+    pub(crate) fn update_sidechain(&mut self, key: Option<acacia_audio_core::AudioBusId>, delay: usize) {
         let old_delay = if self.sidechain.is_some() { delay } else { 0 };
         let new_delay = if key.is_some() { delay } else { 0 };
         self.latency_frames = self.latency_frames.saturating_sub(old_delay).saturating_add(new_delay);
@@ -182,7 +182,7 @@ pub trait EffectControlInternal: Sized {
 
     fn from_effect(effect: &dyn AudioEffectProcessor, memory: &AudioMemory) -> Result<Self, AudioError>;
 
-    fn update_sidechain(&mut self, key: Option<acacia_audio_core::BusId>, delay: usize);
+    fn update_sidechain(&mut self, key: Option<acacia_audio_core::AudioBusId>, delay: usize);
 
     fn automation_bounds(&self, index: usize) -> Result<(f32, f32), AudioError>;
 
@@ -213,7 +213,7 @@ impl EffectControlInternal for EffectControl {
         EffectControl::from_effect(effect, memory)
     }
 
-    fn update_sidechain(&mut self, key: Option<acacia_audio_core::BusId>, delay: usize) {
+    fn update_sidechain(&mut self, key: Option<acacia_audio_core::AudioBusId>, delay: usize) {
         EffectControl::update_sidechain(self, key, delay)
     }
 

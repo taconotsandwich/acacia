@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::AudioAnalyzer;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_mixer::{config::AudioBusConfig, config::AudioMixerSettings};
@@ -43,7 +43,7 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
             let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
             mixer
                 .start_capture(
-                    BusId(0),
+                    AudioBusId(0),
                     &file.0,
                     &AudioCaptureOptions {
                         format,
@@ -51,7 +51,7 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
                     },
                 )
                 .unwrap();
-            let mut tap = take_analyzer(&receiver, BusId(0)).unwrap();
+            let mut tap = take_analyzer(&receiver, AudioBusId(0)).unwrap();
             let samples: Vec<f32> = (0..4)
                 .flat_map(|frame| {
                     (0..channels)
@@ -60,7 +60,7 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
                 .collect();
             let operations = measure_memory_operations(|| tap.analyze(&samples, channels, RATE, 0));
             assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-            let status = mixer.stop_capture(BusId(0)).unwrap().unwrap();
+            let status = mixer.stop_capture(AudioBusId(0)).unwrap().unwrap();
             assert_eq!(status.frames, 4);
             assert!(status.error.is_none(), "{status:?}");
             let bytes = std::fs::read(&file.0).unwrap();
@@ -108,7 +108,7 @@ fn controls() -> (AudioMixer, crossbeam_channel::Receiver<AudioCommand>) {
 
 fn take_analyzer(
     receiver: &crossbeam_channel::Receiver<AudioCommand>,
-    expected_bus: BusId,
+    expected_bus: AudioBusId,
 ) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
         AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => {
@@ -121,7 +121,7 @@ fn take_analyzer(
 }
 
 /// The mixer side started a capture and handed its tap to `engine`.
-fn tapped(receiver: &crossbeam_channel::Receiver<AudioCommand>, bus: BusId, engine: &mut MixerEngine) {
+fn tapped(receiver: &crossbeam_channel::Receiver<AudioCommand>, bus: AudioBusId, engine: &mut MixerEngine) {
     let analyzer = take_analyzer(receiver, bus).expect("a tap to install");
     engine
         .apply_command(AudioCommand::SetBusAnalyzer {
@@ -165,7 +165,7 @@ fn clip(frames: usize) -> Arc<[f32]> {
         .collect()
 }
 
-fn play(engine: &mut MixerEngine, bus: BusId, data: Arc<[f32]>) {
+fn play(engine: &mut MixerEngine, bus: AudioBusId, data: Arc<[f32]>) {
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(1),
@@ -182,7 +182,7 @@ fn play(engine: &mut MixerEngine, bus: BusId, data: Arc<[f32]>) {
 }
 
 /// Render one block and return what `bus` put out.
-fn render_block(engine: &mut MixerEngine, bus: BusId) -> Vec<f32> {
+fn render_block(engine: &mut MixerEngine, bus: AudioBusId) -> Vec<f32> {
     let mut output = vec![0.0; BLOCK * 2];
     engine.render(&mut output, BLOCK, 2, RATE);
     let index = engine
@@ -340,11 +340,11 @@ fn paused_and_finished_taps_do_not_allocate_or_accept_more_audio() {
 fn pausing_requires_an_active_capture_on_a_valid_bus() {
     let (mut mixer, receiver) = controls();
     assert!(matches!(
-        mixer.set_capture_paused(BusId(99), true),
+        mixer.set_capture_paused(AudioBusId(99), true),
         Err(AudioError::InvalidBus(_))
     ));
     assert!(matches!(
-        mixer.set_capture_paused(BusId(0), true),
+        mixer.set_capture_paused(AudioBusId(0), true),
         Err(AudioError::InvalidParameter { name: "capture", .. })
     ));
     assert!(receiver.is_empty());
@@ -440,10 +440,13 @@ fn unknown_buses_and_bad_options_are_refused_before_the_file_exists() {
     let bus = mixer.find_bus("Voice").unwrap();
     let file = Scratch::new("refused");
     assert!(matches!(
-        mixer.start_capture(BusId(99), &file.0, &float_options()),
+        mixer.start_capture(AudioBusId(99), &file.0, &float_options()),
         Err(AudioError::InvalidBus(_))
     ));
-    assert!(matches!(mixer.stop_capture(BusId(99)), Err(AudioError::InvalidBus(_))));
+    assert!(matches!(
+        mixer.stop_capture(AudioBusId(99)),
+        Err(AudioError::InvalidBus(_))
+    ));
     let options = AudioCaptureOptions {
         buffer_ms: 0,
         ..Default::default()

@@ -44,13 +44,16 @@ fn loaded(samples: &[f32], rate: u32) -> Handle<AudioClip> {
     handle
 }
 fn load_state(mixer: &AudioMixer<MixerHost>) -> &EffectLoadState {
-    &mixer.bus(BusId(0)).unwrap().effects[0].as_ref().unwrap().load_state
+    &mixer.bus(AudioBusId(0)).unwrap().effects[0]
+        .as_ref()
+        .unwrap()
+        .load_state
 }
 
 #[test]
 fn pending_impulse_storage_is_admitted_before_copying_and_released_on_cancellation() {
     let (mut mixer, receiver) = controls(8);
-    mixer.queue_impulse_response(BusId(0), 0, None);
+    mixer.queue_impulse_response(AudioBusId(0), 0, None);
     let memory = mixer.memory.clone();
     let baseline = memory.usage(None).reserved_bytes;
     let dsp = memory
@@ -67,7 +70,7 @@ fn pending_impulse_storage_is_admitted_before_copying_and_released_on_cancellati
             if requested == bytes && available == bytes - 1
     ));
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
-    mixer.queue_impulse_response(BusId(0), 0, Some(&config));
+    mixer.queue_impulse_response(AudioBusId(0), 0, Some(&config));
     let EffectLoadState::Failed(std::borrow::Cow::Owned(message)) = load_state(&mixer) else {
         panic!("retained load error");
     };
@@ -80,11 +83,11 @@ fn pending_impulse_storage_is_admitted_before_copying_and_released_on_cancellati
             dsp + bytes + error_bytes,
         )
         .unwrap();
-    mixer.queue_impulse_response(BusId(0), 0, Some(&config));
+    mixer.queue_impulse_response(AudioBusId(0), 0, Some(&config));
     assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
     assert_eq!(memory.usage(None).reserved_bytes, baseline + bytes);
     assert_eq!(mixer.pending_impulses.len(), 1);
-    mixer.queue_impulse_response(BusId(0), 0, None);
+    mixer.queue_impulse_response(AudioBusId(0), 0, None);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     assert!(receiver.is_empty());
 }
@@ -156,7 +159,7 @@ fn bank_impulse_is_retained_before_its_deferred_preparation() {
     let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
     mixer
         .add_effect(
-            BusId(0),
+            AudioBusId(0),
             &AudioEffectConfig::ConvolutionReverb {
                 ir: source.id().to_string(),
                 mix: 1.0,
@@ -239,9 +242,9 @@ fn missing_impulse_surfaces_an_effect_error_and_replacing_it_cancels_pending_wor
     mixer.update_impulse_responses(|_| Err(AudioError::Decode("missing room asset".into())));
     assert!(matches!(load_state(&mixer), EffectLoadState::Failed(message) if message.contains("missing room")));
     assert!(receiver.is_empty());
-    mixer.set_effect(BusId(0), 0, Some(&convolution())).unwrap();
+    mixer.set_effect(AudioBusId(0), 0, Some(&convolution())).unwrap();
     mixer
-        .set_effect(BusId(0), 0, Some(&AudioEffectConfig::Gain { gain_db: 0.0 }))
+        .set_effect(AudioBusId(0), 0, Some(&AudioEffectConfig::Gain { gain_db: 0.0 }))
         .unwrap();
     mixer.update_impulse_responses(|_| panic!("replaced IR must not be loaded"));
     assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
@@ -251,7 +254,7 @@ fn missing_impulse_surfaces_an_effect_error_and_replacing_it_cancels_pending_wor
 fn prepared_impulse_survives_queue_backpressure_and_keeps_parameter_edits() {
     let (mut mixer, receiver) = controls(1);
     mixer
-        .set_effect_param(mixer.effect_handle(BusId(0), 0).unwrap(), 0, 0.5)
+        .set_effect_param(mixer.effect_handle(AudioBusId(0), 0).unwrap(), 0, 0.5)
         .unwrap();
     let handle = loaded(&[1.0], 48_000);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
@@ -272,7 +275,7 @@ fn prepared_impulse_survives_queue_backpressure_and_keeps_parameter_edits() {
 fn completing_an_impulse_load_preserves_live_bypass() {
     let (mut mixer, receiver) = controls(8);
     mixer
-        .set_effect_bypass(mixer.effect_handle(BusId(0), 0).unwrap(), true)
+        .set_effect_bypass(mixer.effect_handle(AudioBusId(0), 0).unwrap(), true)
         .unwrap();
     let handle = loaded(&[0.25], 48_000);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
@@ -299,7 +302,7 @@ fn completing_an_impulse_load_preserves_live_bypass() {
 #[test]
 fn direct_impulse_assignment_respects_backpressure_and_cancels_pending_asset_load() {
     let (mut mixer, receiver) = controls(1);
-    let slot = mixer.effect_handle(BusId(0), 0).unwrap();
+    let slot = mixer.effect_handle(AudioBusId(0), 0).unwrap();
     mixer.set_effect_param(slot, 0, 1.0).unwrap();
     let clip = loaded(&[0.5, 0.25], 48_000).get().unwrap();
     assert!(matches!(
@@ -331,7 +334,7 @@ fn direct_impulse_assignment_respects_backpressure_and_cancels_pending_asset_loa
 #[test]
 fn direct_impulse_assignment_preserves_parameters_bypass_and_rejects_other_effects() {
     let (mut mixer, receiver) = controls(8);
-    let slot = mixer.effect_handle(BusId(0), 0).unwrap();
+    let slot = mixer.effect_handle(AudioBusId(0), 0).unwrap();
     mixer.set_effect_param(slot, 0, 0.25).unwrap();
     mixer.set_effect_bypass(slot, true).unwrap();
     let clip = loaded(&[1.0], 48_000).get().unwrap();
@@ -349,7 +352,7 @@ fn direct_impulse_assignment_preserves_parameters_bypass_and_rejects_other_effec
     assert!(bypass);
     assert_eq!(effect.effect().param(0).and_then(|value| value.float()), Some(0.25));
     let other = mixer
-        .add_effect(BusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
+        .add_effect(AudioBusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
     assert!(mixer.set_impulse_response(other, &clip).is_err());
     let bad = AudioClip::buffered(std::sync::Arc::from([1.0]), 0, 1, 1, 0.0);
@@ -431,7 +434,7 @@ fn impulse_conversion_matrix_is_reserved_during_pcm_admission_and_rolls_back() {
 #[test]
 fn impulse_conversion_refusal_preserves_the_installed_effect_and_allows_retry() {
     let (mut mixer, receiver) = controls(8);
-    let slot = mixer.effect_handle(BusId(0), 0).unwrap();
+    let slot = mixer.effect_handle(AudioBusId(0), 0).unwrap();
     mixer
         .set_impulse_response(slot, &loaded(&[0.25], 48_000).get().unwrap())
         .unwrap();

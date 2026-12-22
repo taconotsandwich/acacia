@@ -10,7 +10,7 @@ Package: `acacia-audio`. Zone: runtime.
 ## Responsibilities
 
 - Owns the value types every audio crate agrees on: `AudioVoiceId`,
-  `AudioEventId`, `BusId`, `VcaId`, `AudioClip`, `AudioCodec`,
+  `AudioEventId`, `AudioBusId`, `VcaId`, `AudioClip`, `AudioCodec`,
   `AudioSpeakerLayout`, `AudioRenderState`, `RenderLimits`,
   `ConcurrencyOptions`, `AudioError` and `GraphError`.
 - Owns `AudioMemory`, the per-runtime allocation budget, and the

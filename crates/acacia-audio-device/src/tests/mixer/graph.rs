@@ -1,7 +1,7 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioVoiceId, BusId, RenderLimits};
+use acacia_audio_core::{AudioBusId, AudioVoiceId, RenderLimits};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -61,7 +61,7 @@ fn nested_paths_route_children_before_parents_with_explicit_ids() {
         bus("Music/Ambient"),
     ]);
     let mut graph = graph(&config);
-    assert_eq!(graph.buses[2].parent, Some(BusId(42)));
+    assert_eq!(graph.buses[2].parent, Some(AudioBusId(42)));
     graph.buses[2].mix_buffer.fill(1.0);
     graph.process(4, 1, 1000, 0, None);
     for sample in graph.buses[0].mix_buffer.iter() {
@@ -193,20 +193,28 @@ fn vca_fade_advances_once_per_frame_across_all_member_buses() {
 #[test]
 fn live_send_and_sidechain_cycles_leave_previous_routing_intact() {
     let mut graph = graph(&config(vec![bus("A"), bus("B")]));
-    assert!(graph.layout.set_send(BusId(1), BusId(2), 1.0, AudioSendTap::PostFader));
+    assert!(
+        graph
+            .layout
+            .set_send(AudioBusId(1), AudioBusId(2), 1.0, AudioSendTap::PostFader)
+    );
     let order = graph.layout.order;
     let sends = graph.layout.sends.to_vec();
-    assert!(!graph.layout.set_send(BusId(2), BusId(1), 1.0, AudioSendTap::PostFader));
+    assert!(
+        !graph
+            .layout
+            .set_send(AudioBusId(2), AudioBusId(1), 1.0, AudioSendTap::PostFader)
+    );
     assert_eq!(graph.layout.order, order);
     assert_eq!(&*graph.layout.sends, sends.as_slice());
     let duck = acacia_audio_mixer::config::SidechainDuck {
-        key_bus: BusId(2),
+        key_bus: AudioBusId(2),
         threshold_db: -20.0,
         ratio: 4.0,
         attack_ms: 0.0,
         release_ms: 0.0,
     };
-    assert!(!graph.layout.set_sidechain(BusId(1), Some(duck)));
+    assert!(!graph.layout.set_sidechain(AudioBusId(1), Some(duck)));
     assert!(graph.layout.routes[1].sidechain.is_none());
 }
 
@@ -248,14 +256,14 @@ fn paused_ancestor_freezes_voice_position_and_resume_continues() {
             clip_sample_rate: 1000,
             clip_channels: 1,
             start: VoiceStart {
-                bus: BusId(2),
+                bus: AudioBusId(2),
                 ..Default::default()
             },
         })
         .unwrap();
     engine
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: BusId(1),
+            bus_id: AudioBusId(1),
             paused: true,
         })
         .unwrap();
@@ -265,7 +273,7 @@ fn paused_ancestor_freezes_voice_position_and_resume_continues() {
     assert_eq!(engine.active_voices.get(&AudioVoiceId(1)).unwrap().playback_position, 0);
     engine
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: BusId(1),
+            bus_id: AudioBusId(1),
             paused: false,
         })
         .unwrap();
@@ -280,18 +288,18 @@ fn control_mirror_changes_only_after_queue_accepts_command() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let state = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
-    mixer.set_bus_volume(BusId(1), 0.5, Fade::NONE).unwrap();
-    assert!(mixer.set_bus_volume(BusId(1), 0.25, Fade::NONE).is_err());
+    mixer.set_bus_volume(AudioBusId(1), 0.5, Fade::NONE).unwrap();
+    assert!(mixer.set_bus_volume(AudioBusId(1), 0.25, Fade::NONE).is_err());
     assert!(
         mixer
-            .set_send(BusId(1), BusId(2), 0.5, AudioSendTap::PostFader)
+            .set_send(AudioBusId(1), AudioBusId(2), 0.5, AudioSendTap::PostFader)
             .is_err()
     );
-    assert_eq!(mixer.bus(BusId(1)).unwrap().volume, 0.5);
+    assert_eq!(mixer.bus(AudioBusId(1)).unwrap().volume, 0.5);
     assert_eq!(mixer.sends().count(), 0);
     rx.try_recv().unwrap();
     mixer
-        .set_send(BusId(1), BusId(2), 0.5, AudioSendTap::PostFader)
+        .set_send(AudioBusId(1), AudioBusId(2), 0.5, AudioSendTap::PostFader)
         .unwrap();
     assert_eq!(mixer.sends().count(), 1);
 }
@@ -323,15 +331,15 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
         engine
             .apply_command(AudioCommand::SetBusEffect {
                 bypass: false,
-                bus: BusId(1),
+                bus: AudioBusId(1),
                 slot: 0,
                 effect: Some(replacement),
             })
             .unwrap();
         engine
             .apply_command(AudioCommand::SetBusSend {
-                source: BusId(1),
-                target: BusId(2),
+                source: AudioBusId(1),
+                target: AudioBusId(2),
                 level: 0.5,
                 tap: AudioSendTap::PostFader,
             })
@@ -340,7 +348,7 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
         engine
             .apply_command(AudioCommand::SetBusEffect {
                 bypass: false,
-                bus: BusId(1),
+                bus: AudioBusId(1),
                 slot: 0,
                 effect: None,
             })
@@ -363,21 +371,21 @@ fn bus_fade_commands_reach_the_fader_at_exact_sample_positions() {
             clip_sample_rate: 1000,
             clip_channels: 1,
             start: VoiceStart {
-                bus: BusId(1),
+                bus: AudioBusId(1),
                 ..Default::default()
             },
         })
         .unwrap();
     engine
         .apply_command(AudioCommand::SetBusVolume {
-            bus: BusId(1),
+            bus: AudioBusId(1),
             volume: 0.0,
             fade: Fade::NONE,
         })
         .unwrap();
     engine
         .apply_command(AudioCommand::SetBusVolume {
-            bus: BusId(1),
+            bus: AudioBusId(1),
             volume: 1.0,
             fade: Fade::s_curve(0.004),
         })

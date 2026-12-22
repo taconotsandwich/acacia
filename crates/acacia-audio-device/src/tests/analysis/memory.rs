@@ -2,7 +2,7 @@ use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
     AudioAnalyzer, EnvelopeAnalyzer, EnvelopeOptions, EnvelopeShared, LoudnessAnalyzer, LoudnessShared,
 };
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use std::sync::Arc;
 
@@ -52,17 +52,17 @@ fn fixed_analyzers_keep_shared_results_charged_after_reclamation() {
 
 fn start(mixer: &mut AudioMixer, loudness: bool) -> Result<(), AudioError> {
     if loudness {
-        mixer.start_loudness(BusId(0))
+        mixer.start_loudness(AudioBusId(0))
     } else {
-        mixer.start_envelope(BusId(0), &EnvelopeOptions::default())
+        mixer.start_envelope(AudioBusId(0), &EnvelopeOptions::default())
     }
 }
 
 fn running(mixer: &AudioMixer, loudness: bool) -> bool {
     if loudness {
-        mixer.loudness_running(BusId(0))
+        mixer.loudness_running(AudioBusId(0))
     } else {
-        mixer.envelope_running(BusId(0))
+        mixer.envelope_running(AudioBusId(0))
     }
 }
 
@@ -106,7 +106,7 @@ fn fixed_tap_admission_and_replacement_roll_back_without_disturbing_the_live_tap
             memory.set_limit(category, u64::MAX).unwrap();
             sender
                 .send(AudioCommand::SetBusAnalyzer {
-                    bus: BusId(0),
+                    bus: AudioBusId(0),
                     slot: 0,
                     analyzer: None,
                 })
@@ -116,9 +116,9 @@ fn fixed_tap_admission_and_replacement_roll_back_without_disturbing_the_live_tap
             assert_eq!(memory.usage(None).reserved_bytes, retained);
             drop(receiver.try_recv().unwrap());
             if loudness {
-                mixer.stop_loudness(BusId(0)).unwrap();
+                mixer.stop_loudness(AudioBusId(0)).unwrap();
             } else {
-                mixer.stop_envelope(BusId(0)).unwrap();
+                mixer.stop_envelope(AudioBusId(0)).unwrap();
             }
             assert!(!running(&mixer, loudness));
             assert_eq!(memory.usage(None).reserved_bytes, retained);

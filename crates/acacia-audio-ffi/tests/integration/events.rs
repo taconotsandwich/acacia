@@ -467,7 +467,7 @@ fn event_send_ffi_preserves_taps_and_applies_routes_to_initial_voice() {
         assert_eq!(
             start.sends[0],
             Some(VoiceSend {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 level: 0.25,
                 tap: AudioSendTap::PostFader
             })
@@ -475,7 +475,7 @@ fn event_send_ffi_preserves_taps_and_applies_routes_to_initial_voice() {
         assert_eq!(
             start.sends[1],
             Some(VoiceSend {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 level: 0.5,
                 tap: AudioSendTap::PreFader
             })

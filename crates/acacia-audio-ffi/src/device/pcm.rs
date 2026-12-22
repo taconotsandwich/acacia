@@ -6,7 +6,7 @@ use acacia_scripting_core::ffi::access::{write_resource_optional, write_world};
 
 use super::status_from_audio_error;
 use crate::value;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_device::AudioMixer;
 use acacia_audio_pcm::AudioPcmOptions;
 use acacia_audio_pcm::AudioPcmRead;
@@ -56,7 +56,7 @@ pub(super) fn encode_read(read: AudioPcmRead) -> FfiAudioPcmRead {
 pub extern "C" fn acacia_audio_mixer_subscribe_pcm(bus: u32, capacity_frames: u32, out: Out<'_, u64>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         subscribe_to::<AudioMixer>(out, |mixer| {
-            mixer.subscribe_pcm(BusId(bus), AudioPcmOptions { capacity_frames })
+            mixer.subscribe_pcm(AudioBusId(bus), AudioPcmOptions { capacity_frames })
         })
     })
 }

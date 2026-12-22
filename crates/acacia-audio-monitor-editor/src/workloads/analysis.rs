@@ -3,7 +3,7 @@
 use std::{hint::black_box, sync::Arc, time::Instant};
 
 use acacia_audio::{
-    AudioLiveEdit, AudioLiveEditResult, BusAnalysisInspection, BusId, LoudnessInspection, MAX_SPECTRUM_BANDS,
+    AudioBusId, AudioLiveEdit, AudioLiveEditResult, BusAnalysisInspection, LoudnessInspection, MAX_SPECTRUM_BANDS,
     MixInspection, SpectrumInspection,
 };
 
@@ -58,7 +58,7 @@ impl AnalysisWorkload {
         snapshot.mix = Some(MixInspection {
             voices: Vec::new(),
             analysis: vec![BusAnalysisInspection {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 loudness_running: true,
                 spectrum_running: true,
                 loudness: Some(LoudnessInspection {

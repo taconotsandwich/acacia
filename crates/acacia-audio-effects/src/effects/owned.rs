@@ -35,11 +35,11 @@ impl<T: AudioEffectProcessor> AudioEffectProcessor for OwnedEffect<T> {
         self.processor.process(buffer, frames, channels, rate, sidechain);
     }
 
-    fn sidechain(&self) -> Option<acacia_audio_core::BusId> {
+    fn sidechain(&self) -> Option<acacia_audio_core::AudioBusId> {
         self.processor.sidechain()
     }
 
-    fn set_sidechain(&mut self, key: Option<acacia_audio_core::BusId>) -> bool {
+    fn set_sidechain(&mut self, key: Option<acacia_audio_core::AudioBusId>) -> bool {
         self.processor.set_sidechain(key)
     }
 

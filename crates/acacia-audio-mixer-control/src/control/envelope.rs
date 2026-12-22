@@ -4,7 +4,7 @@ use acacia_audio_analysis::{EnvelopeAnalyzer, EnvelopeOptions, EnvelopeSnapshot}
 const SLOT: usize = 4 + acacia_audio_pcm::MAX_SUBSCRIPTIONS;
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn start_envelope(&mut self, bus: BusId, options: &EnvelopeOptions) -> Result<(), AudioError> {
+    pub fn start_envelope(&mut self, bus: AudioBusId, options: &EnvelopeOptions) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         let analyzer = EnvelopeAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
         let shared = analyzer.shared();
@@ -17,7 +17,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn stop_envelope(&mut self, bus: BusId) -> Result<(), AudioError> {
+    pub fn stop_envelope(&mut self, bus: AudioBusId) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         if self.buses[index].envelope.is_none() {
             return Ok(());
@@ -31,7 +31,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn reset_envelope(&self, bus: BusId) -> Result<(), AudioError> {
+    pub fn reset_envelope(&self, bus: AudioBusId) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         if let Some(shared) = &self.buses[index].envelope {
             shared.request_reset();
@@ -39,11 +39,11 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn envelope_running(&self, bus: BusId) -> bool {
+    pub fn envelope_running(&self, bus: AudioBusId) -> bool {
         self.bus(bus).is_some_and(|info| info.envelope.is_some())
     }
 
-    pub fn envelope(&self, bus: BusId) -> Option<EnvelopeSnapshot> {
+    pub fn envelope(&self, bus: AudioBusId) -> Option<EnvelopeSnapshot> {
         self.bus(bus)
             .and_then(|info| info.envelope.as_ref())
             .and_then(|shared| shared.read())

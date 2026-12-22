@@ -9,7 +9,7 @@ use super::topology::{GraphLayout, MAX_BUSES};
 use super::voice_table::{MAX_PHYSICAL_VOICES, VoiceTable};
 
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -268,7 +268,7 @@ impl LatencyCompensation {
             return 0;
         }
         let latency = self.compensated_voice_latency(voice);
-        let delay = |bus: BusId| {
+        let delay = |bus: AudioBusId| {
             let index = layout.index(bus).unwrap_or(0);
             (self.meter.budget as usize).saturating_sub(latency.saturating_add(self.path[index]))
         };

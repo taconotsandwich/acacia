@@ -4,7 +4,7 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::clock::automation::AutomationCurve;
 use acacia_audio_clock::clock::automation::AutomationPoint;
 use acacia_audio_clock::clock::automation::ClockAutomationTarget;
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
@@ -99,7 +99,7 @@ fn refused_automation_edits_keep_the_live_handle_and_cancel_reclaims_off_thread(
     let baseline = memory.usage(None).reserved_bytes;
     let points = [point(0, 0.0), point(10, 1.0)];
     let handle = mixer
-        .schedule_automation(ClockAutomationTarget::BusGain(BusId(0)), &points)
+        .schedule_automation(ClockAutomationTarget::BusGain(AudioBusId(0)), &points)
         .unwrap();
     let reserved = memory.usage(None).reserved_bytes;
     engine.apply_command(receiver.try_recv().unwrap()).unwrap();
@@ -130,7 +130,7 @@ fn replay_automation_validation_reads_borrowed_points_without_allocations() {
     let points = [point(0, 0.0), point(10, 1.0)];
     let operations = measure_memory_operations(|| {
         AutomationCurve::validate_points(&points).unwrap();
-        ClockAutomationTarget::BusGain(BusId(0))
+        ClockAutomationTarget::BusGain(AudioBusId(0))
             .validate_points(&points)
             .unwrap();
         assert!(

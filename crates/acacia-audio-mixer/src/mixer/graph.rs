@@ -25,7 +25,7 @@ use acacia_audio_voice::voice::sidechain::SidechainInputs;
 
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::buffer::DspBuffer;
-use acacia_audio_core::{AudioError, AudioMemory, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioMemory};
 
 #[cfg(feature = "test-support")]
 pub mod buffers;
@@ -167,7 +167,7 @@ impl BusGraph {
         }
     }
 
-    pub fn find_bus_mut(&mut self, id: BusId) -> Option<&mut Bus> {
+    pub fn find_bus_mut(&mut self, id: AudioBusId) -> Option<&mut Bus> {
         self.layout.index(id).map(|index| &mut self.buses[index])
     }
     pub fn recording_config(&self) -> &AudioMixerSettings {
@@ -179,7 +179,7 @@ impl BusGraph {
     /// reclaim.
     pub(crate) fn set_analyzer(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         analyzer: Option<Box<dyn AudioAnalyzer>>,
     ) -> Option<Box<dyn AudioAnalyzer>> {
@@ -189,7 +189,7 @@ impl BusGraph {
         }
     }
 
-    pub(crate) fn paused(&self, id: BusId) -> bool {
+    pub(crate) fn paused(&self, id: AudioBusId) -> bool {
         let mut index = self.layout.index(id).unwrap_or(0);
         loop {
             if self.buses[index].paused {

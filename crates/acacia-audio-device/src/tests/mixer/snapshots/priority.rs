@@ -96,7 +96,7 @@ fn snapshot_priority_replacement_rejection_and_reset_never_free_on_the_render_th
     assert_eq!(operations.deallocations, 0);
     close(h.engine.graph.buses[0].snapshot.gain_at(0), -12.0);
     let unknown = AudioCommand::SetBusSnapshot {
-        bus: BusId(u32::MAX),
+        bus: AudioBusId(u32::MAX),
         mix: h.engine.graph.buses[0].snapshot.clone(),
     };
     let memory = h.audio.memory();
@@ -117,7 +117,7 @@ fn snapshot_priority_replacement_rejection_and_reset_never_free_on_the_render_th
     )
     .unwrap();
     let invalid = AudioCommand::SetBusSnapshot {
-        bus: BusId(0),
+        bus: AudioBusId(0),
         mix: invalid,
     };
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -132,7 +132,7 @@ fn snapshot_priority_replacement_rejection_and_reset_never_free_on_the_render_th
         h.engine.render(&mut [0.0; 16], 16, 1, 1_000);
         h.engine
             .apply_command(AudioCommand::SetBusSnapshot {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 mix: Default::default(),
             })
             .unwrap();

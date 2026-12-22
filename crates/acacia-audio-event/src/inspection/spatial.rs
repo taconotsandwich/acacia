@@ -2,7 +2,7 @@
 //! fades, retiring slots, winning room membership, and active portal routes.
 
 use acacia_audio_clock::BeatClock;
-use acacia_audio_core::{AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
@@ -17,7 +17,7 @@ use crate::AudioEvents;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ListenerReverbZoneContribution {
     pub dimension: GeometryDimension,
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub bus_name: String,
     pub bus_slot: usize,
     pub priority: i32,
@@ -35,7 +35,7 @@ pub struct ListenerReverbZoneContribution {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ListenerReverbBusTarget {
     pub slot: usize,
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub bus_name: String,
     pub target_level: f32,
 }
@@ -58,7 +58,7 @@ pub struct ListenerSpatialInspection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReverbBusSlotInspection {
     pub slot: usize,
-    pub bus: Option<BusId>,
+    pub bus: Option<AudioBusId>,
     pub bus_name: Option<String>,
     pub active: bool,
     pub retiring: bool,
@@ -108,7 +108,7 @@ pub struct SpatialInspection {
     pub issues: Vec<String>,
 }
 
-fn bus_name_for(buses: &[AudioBusInspection], id: BusId) -> String {
+fn bus_name_for(buses: &[AudioBusInspection], id: AudioBusId) -> String {
     buses
         .iter()
         .find(|bus| bus.id == id)

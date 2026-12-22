@@ -2,7 +2,7 @@ use super::EventInstance;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
-use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory, BusId};
+use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::preset::EffectDefinitionInternal;
@@ -43,7 +43,7 @@ impl std::borrow::Borrow<AudioPlayOptions> for PreparedEventVoiceOptions {
 }
 
 pub(super) struct EventVoiceOptions {
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub volume: f32,
     pub playback_rate: f32,
     pub time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,

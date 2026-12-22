@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_spatial::MAX_REVERB_BUSES;
 use serde::{Deserialize, Serialize};
 
@@ -18,7 +18,7 @@ const NO_BUS: u32 = u32::MAX;
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct ReverbBusSlotTelemetry {
     pub slot: usize,
-    pub bus: Option<BusId>,
+    pub bus: Option<AudioBusId>,
     pub active: bool,
     pub retiring: bool,
     pub target_level: f32,
@@ -82,7 +82,7 @@ impl AtomicReverbSlot {
         let flags = self.flags.load(Ordering::Acquire);
         ReverbBusSlotTelemetry {
             slot,
-            bus: (raw_bus != NO_BUS).then_some(BusId(raw_bus)),
+            bus: (raw_bus != NO_BUS).then_some(AudioBusId(raw_bus)),
             active: (flags & FLAG_ACTIVE) != 0,
             retiring: (flags & FLAG_RETIRING) != 0,
             target_level: f32::from_bits(self.target_bits.load(Ordering::Acquire)),
@@ -126,7 +126,7 @@ impl ReverbSendTelemetry {
     /// Publish aggregated per-slot telemetry from the audio thread with zero allocations.
     pub(crate) fn publish<'a>(
         &self,
-        configured_buses: &[Option<BusId>; MAX_REVERB_BUSES],
+        configured_buses: &[Option<AudioBusId>; MAX_REVERB_BUSES],
         voices: impl Iterator<Item = &'a ReverbSends> + Clone,
     ) {
         for (index, slot_atomic) in self.slots.iter().enumerate() {

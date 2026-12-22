@@ -227,12 +227,12 @@ pub trait AudioEffectProcessor: Send + 'static {
     /// Optional bus used as the external detector. The mixer supplies its
     /// delayed PCM to `process`; processors must reserve the program delay
     /// during preparation and include it in `latency_frames`.
-    fn sidechain(&self) -> Option<acacia_audio_core::BusId> {
+    fn sidechain(&self) -> Option<acacia_audio_core::AudioBusId> {
         None
     }
     /// Configure a prepared external detector without allocation. Unsupported
     /// processors reject the route and leave their state unchanged.
-    fn set_sidechain(&mut self, _key: Option<acacia_audio_core::BusId>) -> bool {
+    fn set_sidechain(&mut self, _key: Option<acacia_audio_core::AudioBusId>) -> bool {
         false
     }
     fn reset(&mut self);

@@ -1,6 +1,6 @@
 use super::modulation::ModulatorState;
 use crate::voice::modulation::MAX_MODULATORS;
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 
 #[derive(Debug, Default)]
 pub struct SidechainInputs {
@@ -8,7 +8,7 @@ pub struct SidechainInputs {
 }
 
 pub trait SidechainBus {
-    fn id(&self) -> BusId;
+    fn id(&self) -> AudioBusId;
     fn sidechain_level(&self, sample: u64) -> f32;
 }
 

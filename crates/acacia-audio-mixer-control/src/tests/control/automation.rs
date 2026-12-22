@@ -7,7 +7,7 @@ use super::*;
 use crate::control::effect_control::EffectControlInternal;
 use crate::fixture::MixerFixture;
 use acacia_audio_clock::FadeShape;
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind, Limiter, MultibandDynamics};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_source_graph::MixerHost;
@@ -32,7 +32,7 @@ const LOOKAHEAD_REFUSAL: &str = "latency-changing lookahead requires a prepared 
 #[test]
 fn only_the_live_handle_reads_and_edits_its_curve() {
     let (mut mixer, receiver) = controls();
-    let target = ClockAutomationTarget::BusGain(BusId(0));
+    let target = ClockAutomationTarget::BusGain(AudioBusId(0));
     let first = mixer
         .schedule_automation(target, &[point(0, 1.0), point(480, 0.5)])
         .unwrap();
@@ -59,7 +59,7 @@ fn only_the_live_handle_reads_and_edits_its_curve() {
 #[test]
 fn cancelling_sends_an_empty_curve_and_retires_the_handle() {
     let (mut mixer, receiver) = controls();
-    let target = ClockAutomationTarget::BusGain(BusId(0));
+    let target = ClockAutomationTarget::BusGain(AudioBusId(0));
     let handle = mixer.schedule_automation(target, &[point(0, 0.5)]).unwrap();
     assert!(matches!(
         receiver.try_recv(),
@@ -82,13 +82,13 @@ fn latency_changing_lookahead_is_never_automated() {
     let (mut mixer, receiver) = controls();
     let limiter = mixer
         .add_effect(
-            BusId(0),
+            AudioBusId(0),
             &AudioEffectConfig::for_kind(AudioEffectKind::Limiter).unwrap(),
         )
         .unwrap();
     let multiband = mixer
         .add_effect(
-            BusId(0),
+            AudioBusId(0),
             &AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
         )
         .unwrap();
@@ -126,7 +126,7 @@ fn effect_control_reports_float_bounds_for_automation_except_lookahead() {
     let (mut mixer, _receiver) = controls();
     let limiter = mixer
         .add_effect(
-            BusId(0),
+            AudioBusId(0),
             &AudioEffectConfig::for_kind(AudioEffectKind::Limiter).unwrap(),
         )
         .unwrap();

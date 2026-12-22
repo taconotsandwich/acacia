@@ -3,7 +3,7 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::clock::deadline::{
     DeadlineUpdate, RecordedDeadlineUpdate, RecordedScheduledTime, ReplaySchedule,
 };
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::AudioCommand;
 use acacia_audio_mixer::mixer::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
 use serde::{Deserialize, Serialize};
@@ -98,7 +98,7 @@ pub enum RecordedTimedCommand<
         updates: U,
     },
     SetBusSnapshot {
-        bus: BusId,
+        bus: AudioBusId,
         mix: M,
     },
 }

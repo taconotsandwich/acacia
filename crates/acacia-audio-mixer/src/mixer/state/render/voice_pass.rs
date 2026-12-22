@@ -16,7 +16,7 @@ use acacia_audio_spatial::VoicePathsInternal;
 
 enum VoiceRenderResult {
     Rendered {
-        bus: BusId,
+        bus: AudioBusId,
         finished: Option<usize>,
         underrun_frames: u64,
     },

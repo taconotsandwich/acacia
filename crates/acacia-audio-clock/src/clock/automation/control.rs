@@ -1,7 +1,7 @@
 use crate::{AudioEffect, AudioEffectTargetKind, AudioSendTap, clock::automation::AutomationCurveInternal};
 
 use super::AutomationCurve;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -15,18 +15,18 @@ pub enum ClockAutomationTarget {
     /// analysis window and bounded lookahead, like live transposition edits.
     VoiceTransposition(AudioVoiceId),
     /// Multiplies bus gain, fades, snapshots and VCA gain.
-    BusGain(BusId),
+    BusGain(AudioBusId),
     /// Multiplies an existing voice send's base level before modulation.
     VoiceSend {
         voice: AudioVoiceId,
-        bus: BusId,
+        bus: AudioBusId,
         tap: AudioSendTap,
     },
     /// Multiplies an existing bus send's base level at the source bus's DSP
     /// sample. Downstream latency delays the gain change together with audio.
     BusSend {
-        source: BusId,
-        destination: BusId,
+        source: AudioBusId,
+        destination: AudioBusId,
         tap: AudioSendTap,
     },
     /// Overrides the current base or snapshot value; modulators combine
@@ -113,7 +113,8 @@ impl AutomationHandleInternal for AutomationHandle {
 pub trait ClockAutomationTargetInternal: Sized + Copy {
     fn voice(self) -> Result<AudioVoiceId, AudioError>;
 
-    fn voice_slot(self, send_slot: impl FnOnce(BusId, AudioSendTap) -> Option<usize>) -> Result<usize, AudioError>;
+    fn voice_slot(self, send_slot: impl FnOnce(AudioBusId, AudioSendTap) -> Option<usize>)
+    -> Result<usize, AudioError>;
 
     #[cfg(any(feature = "script-bridge", test, feature = "test-support"))]
     fn is_bus(self) -> bool;
@@ -138,7 +139,10 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
         }
     }
 
-    fn voice_slot(self, send_slot: impl FnOnce(BusId, AudioSendTap) -> Option<usize>) -> Result<usize, AudioError> {
+    fn voice_slot(
+        self,
+        send_slot: impl FnOnce(AudioBusId, AudioSendTap) -> Option<usize>,
+    ) -> Result<usize, AudioError> {
         match self {
             Self::VoiceGain(_) => Ok(0),
             Self::VoicePan(_) => Ok(1),

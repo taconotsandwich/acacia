@@ -12,7 +12,7 @@ mod tests {
     use super::*;
     use acacia_audio::{
         AudioCheckpointStatus, AudioClipData, AudioCommandCapture, AudioCommandCaptureOptions,
-        AudioMixer, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, BusId,
+        AudioMixer, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, AudioBusId,
     };
     use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
     use acacia_test::{acacia_test, TestFailure, TestHost, TestPresentation};
@@ -89,7 +89,7 @@ mod tests {
                     self.recording = Some(
                         cx.resource_mut::<AudioMixer>()
                             .unwrap()
-                            .start_recording(BusId(0), AudioRecordingOptions { max_frames: 16_000 })
+                            .start_recording(AudioBusId(0), AudioRecordingOptions { max_frames: 16_000 })
                             .map_err(failure)?,
                     );
                     test.capture_frame("playing", None)?;
@@ -215,7 +215,7 @@ mod tests {
                     self.recording = Some(
                         cx.resource_mut::<AudioMixer>()
                             .unwrap()
-                            .start_recording(BusId(0), AudioRecordingOptions { max_frames: 8192 })
+                            .start_recording(AudioBusId(0), AudioRecordingOptions { max_frames: 8192 })
                             .map_err(failure)?,
                     );
                     self.stage = 10;

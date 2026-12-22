@@ -21,7 +21,7 @@ use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 
 use acacia_audio_capture_api::FadeState;
 
-use acacia_audio_core::{AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 use acacia_audio_voice::voice::stream::StreamingVoiceSource;
 mod checkpoint;
@@ -87,7 +87,7 @@ pub struct ActiveVoice {
     pub playback_position: u64,
     pub resample_phase: f64,
     pub resample_history: acacia_audio_core::resample::ResampleHistory,
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub priority: u8,
     pub protected: bool,
     pub virtualization: crate::event::VirtualSettings,
@@ -168,7 +168,7 @@ pub struct MixerEngine {
     pub transitions: Box<[Option<Box<crate::command::VoiceTransition>>]>,
     pub graph: Box<BusGraph>,
     pub compensation: Option<Box<super::compensation::LatencyCompensation>>,
-    pub master_id: BusId,
+    pub master_id: AudioBusId,
     pub listeners: ListenerSet,
     pub master_volume: f32,
     pub speed_of_sound: f32,
@@ -222,7 +222,7 @@ impl MixerEngine {
         let mix_layout = crate::state::prepared_layout::PreparedLayout::from_config(config, memory)?;
         let limits = RenderLimits::new(config.buffer_size as usize, mix_layout.channels());
         let render_scratch = RenderScratch::new(limits, memory)?;
-        let master_id = BusId(0);
+        let master_id = AudioBusId(0);
         let graph = BusGraph::from_config(config, &limits, memory)?;
         let physical_voices = config.physical_voices as usize;
         let virtual_voices = (config.virtual_voices as usize)
@@ -265,7 +265,7 @@ impl MixerEngine {
         Ok(state)
     }
 
-    pub fn find_bus_mut(&mut self, id: BusId) -> Option<&mut Bus> {
+    pub fn find_bus_mut(&mut self, id: AudioBusId) -> Option<&mut Bus> {
         self.graph.find_bus_mut(id)
     }
 

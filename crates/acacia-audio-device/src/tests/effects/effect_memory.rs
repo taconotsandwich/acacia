@@ -75,7 +75,7 @@ fn effect_recipe_refuses_before_construction_and_releases_partial_chain() {
 #[test]
 fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
     use crate::{AudioMixer, AudioState};
-    use acacia_audio_core::BusId;
+    use acacia_audio_core::AudioBusId;
     use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
     use acacia_audio_voice::voice::preset::AudioPreset;
     let config = AudioMixerSettings {
@@ -110,7 +110,7 @@ fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
         Err(AudioError::MemoryBudget { .. })
     ));
     assert!(matches!(
-        mixer.add_effect(BusId(0), &gain()),
+        mixer.add_effect(AudioBusId(0), &gain()),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert!(matches!(
@@ -118,7 +118,7 @@ fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(state.effect_count(voice).unwrap(), 0);
-    assert_eq!(mixer.effect_count(BusId(0)).unwrap(), 0);
+    assert_eq!(mixer.effect_count(AudioBusId(0)).unwrap(), 0);
     assert!(rx.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     memory.set_limit(None, u64::MAX).unwrap();

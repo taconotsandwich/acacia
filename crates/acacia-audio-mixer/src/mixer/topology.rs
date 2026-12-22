@@ -4,7 +4,7 @@ use crate::config::{BusSend, SidechainDuck};
 use acacia_audio_clock::AudioSendTap;
 
 use acacia_audio_core::memory::buffer::DspBuffer;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 
 pub mod config;
 pub mod preset;
@@ -15,7 +15,7 @@ pub const MAX_CONFIG_SENDS: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BusRoute {
-    pub id: BusId,
+    pub id: AudioBusId,
     pub parent: Option<u16>,
     pub vca: Option<u16>,
     pub sidechain: Option<SidechainDuck>,
@@ -33,7 +33,7 @@ where
     R: DerefMut<Target = [BusRoute]>,
     S: DerefMut<Target = [Option<BusSend>]>,
 {
-    pub fn index(&self, id: BusId) -> Option<usize> {
+    pub fn index(&self, id: AudioBusId) -> Option<usize> {
         self.routes.iter().position(|r| r.id == id)
     }
     pub fn restore_recorded(
@@ -66,7 +66,7 @@ where
             return Err(invalid("invalid recorded sidechain"));
         }
         let mut routes = [BusRoute {
-            id: BusId(0),
+            id: AudioBusId(0),
             parent: None,
             vca: None,
             sidechain: None,
@@ -134,7 +134,7 @@ where
         true
     }
 
-    pub fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: AudioSendTap) -> bool {
+    pub fn set_send(&mut self, source: AudioBusId, target: AudioBusId, level: f32, tap: AudioSendTap) -> bool {
         if !level.is_finite() || level < 0.0 {
             return false;
         }
@@ -168,7 +168,7 @@ where
         }
     }
 
-    pub fn set_sidechain(&mut self, bus: BusId, duck: Option<SidechainDuck>) -> bool {
+    pub fn set_sidechain(&mut self, bus: AudioBusId, duck: Option<SidechainDuck>) -> bool {
         let Some(index) = self.index(bus) else {
             return false;
         };
@@ -201,7 +201,7 @@ pub trait GraphRoutingInternal {
     fn routes(&self) -> &[BusRoute];
     fn sends(&self) -> &[Option<BusSend>];
     fn copy(&self, memory: &acacia_audio_core::AudioMemory) -> Result<GraphLayout, AudioError>;
-    fn send_index(&self, source: BusId, target: BusId, tap: AudioSendTap) -> Option<usize>;
+    fn send_index(&self, source: AudioBusId, target: AudioBusId, tap: AudioSendTap) -> Option<usize>;
 }
 impl<R, S> GraphRoutingInternal for GraphLayout<R, S>
 where
@@ -223,7 +223,7 @@ where
         })
     }
 
-    fn send_index(&self, source: BusId, target: BusId, tap: AudioSendTap) -> Option<usize> {
+    fn send_index(&self, source: AudioBusId, target: AudioBusId, tap: AudioSendTap) -> Option<usize> {
         let source = self.index(source)? as u16;
         let target = self.index(target)? as u16;
         self.sends

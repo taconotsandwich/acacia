@@ -21,7 +21,7 @@ fn play(engine: &mut MixerEngine, id: u32, bus: u32, value: f32) {
             clip_sample_rate: 1000,
             clip_channels: 1,
             start: VoiceStart {
-                bus: BusId(bus),
+                bus: AudioBusId(bus),
                 ..Default::default()
             },
         })
@@ -31,7 +31,7 @@ fn play(engine: &mut MixerEngine, id: u32, bus: u32, value: f32) {
 fn solo(engine: &mut MixerEngine, bus: u32, soloed: bool) {
     engine
         .apply_command(AudioCommand::SetBusSolo {
-            bus_id: BusId(bus),
+            bus_id: AudioBusId(bus),
             soloed,
         })
         .unwrap();
@@ -79,14 +79,14 @@ fn additive_solo_keeps_subtrees_sends_and_return_inputs_without_leaking_shared_p
     render(&mut engine, 0.10);
     engine
         .apply_command(AudioCommand::SetBusMute {
-            bus_id: BusId(4),
+            bus_id: AudioBusId(4),
             muted: true,
         })
         .unwrap();
     render(&mut engine, 0.0);
     engine
         .apply_command(AudioCommand::SetBusMute {
-            bus_id: BusId(4),
+            bus_id: AudioBusId(4),
             muted: false,
         })
         .unwrap();
@@ -109,7 +109,7 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
             .apply_command(AudioCommand::SetVoiceSend {
                 voice_id: AudioVoiceId(id),
                 send: acacia_audio_voice::voice::routing::VoiceSend {
-                    bus: BusId(3),
+                    bus: AudioBusId(3),
                     level: 0.5,
                     tap: AudioSendTap::PostFader,
                 },
@@ -125,7 +125,7 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
         .apply_command(AudioCommand::SetVoiceSend {
             voice_id: AudioVoiceId(2),
             send: acacia_audio_voice::voice::routing::VoiceSend {
-                bus: BusId(3),
+                bus: AudioBusId(3),
                 level: 0.0,
                 tap: AudioSendTap::PostFader,
             },
@@ -136,8 +136,8 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
     solo(&mut engine, 1, true);
     engine
         .apply_command(AudioCommand::SetBusSend {
-            source: BusId(1),
-            target: BusId(2),
+            source: AudioBusId(1),
+            target: AudioBusId(2),
             level: 0.5,
             tap: AudioSendTap::PostFader,
         })

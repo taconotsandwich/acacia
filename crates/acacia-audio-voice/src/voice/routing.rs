@@ -1,11 +1,11 @@
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 
 pub const MAX_VOICE_SENDS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct VoiceSend {
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub level: f32,
     #[serde(default)]
     pub tap: AudioSendTap,
@@ -35,7 +35,7 @@ pub fn update_send(sends: &mut [Option<VoiceSend>; MAX_VOICE_SENDS], send: Voice
     Ok(())
 }
 
-pub fn send_slot(sends: &[Option<VoiceSend>], bus: BusId, tap: AudioSendTap) -> Option<usize> {
+pub fn send_slot(sends: &[Option<VoiceSend>], bus: AudioBusId, tap: AudioSendTap) -> Option<usize> {
     sends
         .iter()
         .position(|send| send.is_some_and(|send| send.bus == bus && send.tap == tap))

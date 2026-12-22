@@ -141,7 +141,7 @@ pub struct WindowPoint {
 
 struct ViewMix {
     app: App,
-    bus: acacia_audio::BusId,
+    bus: acacia_audio::AudioBusId,
     voice: acacia_audio::AudioVoiceId,
 }
 

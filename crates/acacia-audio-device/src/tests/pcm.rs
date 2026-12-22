@@ -1,6 +1,6 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId, RenderLimits};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, RenderLimits};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{AudioCommand, AudioMixerSettings, VoiceStart};
 use acacia_audio_pcm::AudioPcmOptions;
@@ -23,10 +23,10 @@ fn controls(capacity: usize) -> (AudioMixer, crossbeam_channel::Receiver<AudioCo
 fn bus_subscribers_observe_post_fader_pcm_independently_without_callback_allocations() {
     let (mut mixer, receiver) = controls(16);
     let mut first = mixer
-        .subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames: 4 })
+        .subscribe_pcm(AudioBusId(0), AudioPcmOptions { capacity_frames: 4 })
         .unwrap();
     let mut second = mixer
-        .subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames: 16 })
+        .subscribe_pcm(AudioBusId(0), AudioPcmOptions { capacity_frames: 16 })
         .unwrap();
     let config = AudioMixerSettings {
         sample_rate: 1000,
@@ -47,7 +47,7 @@ fn bus_subscribers_observe_post_fader_pcm_independently_without_callback_allocat
         .unwrap();
     engine
         .apply_command(AudioCommand::SetBusVolume {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             volume: 0.25,
             fade: Fade::NONE,
         })
@@ -89,15 +89,15 @@ fn invalid_subscriptions_and_full_queues_preserve_slots_and_reaping_retries() {
     for capacity_frames in [0, 1_048_577] {
         assert!(
             mixer
-                .subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames })
+                .subscribe_pcm(AudioBusId(0), AudioPcmOptions { capacity_frames })
                 .is_err()
         );
     }
-    assert!(mixer.subscribe_pcm(BusId(99), AudioPcmOptions::default()).is_err());
+    assert!(mixer.subscribe_pcm(AudioBusId(99), AudioPcmOptions::default()).is_err());
     assert!(receiver.is_empty());
-    let first = mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()).unwrap();
+    let first = mixer.subscribe_pcm(AudioBusId(0), AudioPcmOptions::default()).unwrap();
     assert!(matches!(
-        mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()),
+        mixer.subscribe_pcm(AudioBusId(0), AudioPcmOptions::default()),
         Err(AudioError::CommandQueueFull)
     ));
     first.stop();
@@ -116,15 +116,15 @@ fn invalid_subscriptions_and_full_queues_preserve_slots_and_reaping_retries() {
     let mut subscriptions = Vec::new();
     let mut producers = Vec::new();
     for slot in 3..11 {
-        subscriptions.push(mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()).unwrap());
+        subscriptions.push(mixer.subscribe_pcm(AudioBusId(0), AudioPcmOptions::default()).unwrap());
         let command = receiver.try_recv().unwrap();
         assert!(matches!(&command, AudioCommand::SetBusAnalyzer { slot: sent, .. } if *sent == slot));
         // Retain the producer so these remain live rather than finished slots.
         producers.push(command);
     }
-    assert!(mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()).is_err());
+    assert!(mixer.subscribe_pcm(AudioBusId(0), AudioPcmOptions::default()).is_err());
     subscriptions[3].stop();
-    let _replacement = mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()).unwrap();
+    let _replacement = mixer.subscribe_pcm(AudioBusId(0), AudioPcmOptions::default()).unwrap();
     assert!(matches!(
         receiver.try_recv().unwrap(),
         AudioCommand::SetBusAnalyzer { slot: 6, .. }

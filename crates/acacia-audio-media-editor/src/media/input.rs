@@ -10,9 +10,9 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use acacia_audio::{
-    AudioCaptureFormat, AudioDeviceInfo, AudioFileRecordingOptions, AudioFileRecordingStatus, AudioInputMonitorOptions,
-    AudioInputOptions, AudioInputPermission, AudioInputProcessingMode, AudioInputProcessingOptions,
-    AudioInputProcessingState, BusId,
+    AudioBusId, AudioCaptureFormat, AudioDeviceInfo, AudioFileRecordingOptions, AudioFileRecordingStatus,
+    AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission, AudioInputProcessingMode,
+    AudioInputProcessingOptions, AudioInputProcessingState,
 };
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window};
 
@@ -75,7 +75,7 @@ impl InputForm {
         })
     }
 
-    fn monitor(&self, buses: &[(BusId, String)]) -> Result<AudioInputMonitorOptions, String> {
+    fn monitor(&self, buses: &[(AudioBusId, String)]) -> Result<AudioInputMonitorOptions, String> {
         let defaults = AudioInputMonitorOptions::default();
         let bus = match &self.bus {
             None => defaults.bus,
@@ -106,7 +106,7 @@ impl InputForm {
         self.device = next(inputs.iter().map(|input| &input.id), self.device.as_ref());
     }
 
-    fn next_bus(&mut self, buses: &[(BusId, String)]) {
+    fn next_bus(&mut self, buses: &[(AudioBusId, String)]) {
         self.bus = next(buses.iter().map(|(_, path)| path), self.bus.as_ref());
     }
 }

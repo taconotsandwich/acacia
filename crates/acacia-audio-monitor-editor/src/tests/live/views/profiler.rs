@@ -5,8 +5,8 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioBank, AudioBankInfo, AudioEffectConfig, AudioEventId, AudioEventInspection, AudioEventsInspection,
-    AudioInspection, AudioVoiceId, BusId, CpuCost, EventState,
+    AudioBank, AudioBankInfo, AudioBusId, AudioEffectConfig, AudioEventId, AudioEventInspection, AudioEventsInspection,
+    AudioInspection, AudioVoiceId, CpuCost, EventState,
 };
 
 use super::*;
@@ -47,7 +47,7 @@ fn what_it_shows_is_what_the_game_reported() {
     }
     let bus = game
         .mixer
-        .add_effect(BusId(0), &AudioEffectConfig::Gain { gain_db: -6.0 })
+        .add_effect(AudioBusId(0), &AudioEffectConfig::Gain { gain_db: -6.0 })
         .unwrap();
     let mut view = ProfilerView::default();
     game.drive(&mut client, "a look at the busy game", |client| {

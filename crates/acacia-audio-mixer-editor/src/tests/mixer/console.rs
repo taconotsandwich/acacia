@@ -8,8 +8,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlayOptions, AudioPlugin,
-    AudioSpeakerLayout, BusId, engine::AudioState,
+    Audio, AudioBusId, AudioClip, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlayOptions,
+    AudioPlugin, AudioSpeakerLayout, engine::AudioState,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -55,7 +55,7 @@ impl Game {
         let frames = samples.len();
         let clip = AudioClip::buffered(samples.into(), 1_000, 1, frames as u64, frames as f64 / 1_000.0);
         let options = AudioPlayOptions {
-            bus: BusId(1),
+            bus: AudioBusId(1),
             volume: 1.0,
             looping: true,
             ..Default::default()

@@ -1,6 +1,6 @@
 use super::evidence::{cleanup, describe, failure};
 use acacia_audio::{
-    AudioCaptureFormat, AudioCaptureOptions, AudioClip, AudioMixer, Audio, engine::AudioState, BusId,
+    AudioCaptureFormat, AudioCaptureOptions, AudioClip, AudioMixer, Audio, engine::AudioState, AudioBusId,
     AudioChannelMixMatrix, AudioPlayOptions, AudioVoiceId,
 };
 use acacia::script::ScriptCtx;
@@ -129,7 +129,7 @@ impl ScriptTest for OfflineRecording {
         cx.resource_mut::<AudioMixer>()
             .ok_or_else(|| failure("missing AudioMixer"))?
             .start_capture(
-                BusId(0),
+                AudioBusId(0),
                 path,
                 &AudioCaptureOptions {
                     format: AudioCaptureFormat::Float32,
@@ -155,7 +155,7 @@ impl ScriptTest for OfflineRecording {
         }
         cx.resource_mut::<AudioMixer>()
             .unwrap()
-            .set_capture_paused(BusId(0), true)
+            .set_capture_paused(AudioBusId(0), true)
             .map_err(failure)?;
         cx.resource::<Audio>()
             .unwrap()
@@ -163,7 +163,7 @@ impl ScriptTest for OfflineRecording {
             .map_err(failure)?;
         cx.resource_mut::<AudioMixer>()
             .unwrap()
-            .set_capture_paused(BusId(0), false)
+            .set_capture_paused(AudioBusId(0), false)
             .map_err(failure)?;
         expected.extend(
             cx.resource::<Audio>()
@@ -174,7 +174,7 @@ impl ScriptTest for OfflineRecording {
         let status = cx
             .resource_mut::<AudioMixer>()
             .unwrap()
-            .stop_capture(BusId(0))
+            .stop_capture(AudioBusId(0))
             .map_err(failure)?
             .ok_or_else(|| failure("capture disappeared"))?;
         acacia_test::engine::observe_value(

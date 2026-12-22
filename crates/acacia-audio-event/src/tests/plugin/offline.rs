@@ -111,7 +111,7 @@ fn an_update_forgets_a_voice_that_its_late_command_drain_stopped() {
 #[cfg(feature = "wav")]
 #[test]
 fn an_offline_render_is_captured_to_a_file() {
-    use acacia_audio_core::BusId;
+    use acacia_audio_core::AudioBusId;
     use acacia_audio_device::AudioMixer;
     use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
     use acacia_audio_pcm::AudioCaptureFormat;
@@ -125,7 +125,7 @@ fn an_offline_render_is_captured_to_a_file() {
     };
     app.world
         .resource_mut::<AudioMixer>()
-        .start_capture(BusId(0), &path, &options)
+        .start_capture(AudioBusId(0), &path, &options)
         .unwrap();
 
     let mut expected = Vec::new();
@@ -135,7 +135,7 @@ fn an_offline_render_is_captured_to_a_file() {
     let status = app
         .world
         .resource_mut::<AudioMixer>()
-        .stop_capture(BusId(0))
+        .stop_capture(AudioBusId(0))
         .unwrap()
         .expect("the capture that ran");
     assert_eq!((status.frames, status.dropped_frames), (3000, 0));

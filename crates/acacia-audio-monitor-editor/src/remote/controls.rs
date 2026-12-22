@@ -3,8 +3,8 @@
 //! handle in it is taken from there, so none is ever kept.
 
 use acacia_audio::{
-    AudioEffect, AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioInspection, AudioLiveEdit,
-    AudioSendTap, AudioVoiceId, BusId, Fade, HdrConfig, VcaId,
+    AudioBusId, AudioEffect, AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioInspection,
+    AudioLiveEdit, AudioSendTap, AudioVoiceId, Fade, HdrConfig, VcaId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -32,11 +32,11 @@ pub struct Control {
 
 #[derive(Clone, Debug)]
 enum What {
-    Bus(BusId),
+    Bus(AudioBusId),
     Vca(VcaId),
     Send {
-        source: BusId,
-        target: BusId,
+        source: AudioBusId,
+        target: AudioBusId,
         tap: AudioSendTap,
     },
     Effect {
@@ -44,7 +44,7 @@ enum What {
         index: usize,
         shape: AudioEffectParameterShape,
     },
-    Window(BusId),
+    Window(AudioBusId),
     Output(String),
     EventParameter {
         event: AudioEventId,
@@ -157,7 +157,7 @@ fn parsed<T: std::str::FromStr>(text: &str) -> Result<T, RemoteMixError> {
     })
 }
 
-fn window_edit(bus: BusId, text: &str) -> Result<AudioLiveEdit, RemoteMixError> {
+fn window_edit(bus: AudioBusId, text: &str) -> Result<AudioLiveEdit, RemoteMixError> {
     let words: Vec<&str> = text.split_whitespace().collect();
     let window = match words.as_slice() {
         ["off"] => None,

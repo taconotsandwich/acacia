@@ -6,7 +6,7 @@ use acacia_audio_mixer::config::AudioConfigInternal;
 use std::sync::{Arc, Mutex};
 
 use crate::AudioMixer;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_io::output::AudioOutputFormat;
 use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::schema::output::SecondaryOutputConfig;
@@ -57,7 +57,7 @@ pub enum Sink {
 
 pub struct SecondaryOutput {
     config: SecondaryOutputConfig,
-    bus: BusId,
+    bus: AudioBusId,
     #[cfg(feature = "test-support")]
     pub shared: Arc<SecondaryShared>,
     #[cfg(not(feature = "test-support"))]
@@ -86,7 +86,7 @@ impl SecondaryOutput {
         &self.config.name
     }
 
-    pub fn bus(&self) -> BusId {
+    pub fn bus(&self) -> AudioBusId {
         self.bus
     }
 

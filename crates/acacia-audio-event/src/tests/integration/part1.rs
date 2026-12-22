@@ -3,7 +3,7 @@ use crate::MixerEngine;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::{AudioClip, AudioClipData, AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioClip, AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -60,7 +60,7 @@ fn mixer_builds_from_default_config() {
     assert_eq!(names, vec!["Music", "SFX", "Voice", "UI"]);
 
     for bus in &mixer.graph.buses[1..] {
-        assert_eq!(bus.parent, Some(BusId(0)));
+        assert_eq!(bus.parent, Some(AudioBusId(0)));
     }
 }
 
@@ -68,7 +68,7 @@ fn mixer_builds_from_default_config() {
 fn command_pipeline_mute_unmute_bus() {
     let config = default_config();
     let mut mixer = MixerEngine::new_from_config(&config);
-    let sfx_id = BusId(2);
+    let sfx_id = AudioBusId(2);
 
     mixer
         .apply_command(AudioCommand::SetBusMute {
@@ -270,7 +270,7 @@ fn command_queue_bounded_drain() {
     let mut queue: Vec<AudioCommand> = Vec::with_capacity(512);
     for i in 0..512u32 {
         queue.push(AudioCommand::SetBusMute {
-            bus_id: BusId(i % 4),
+            bus_id: AudioBusId(i % 4),
             muted: i % 2 == 0,
         });
     }
@@ -508,7 +508,7 @@ fn play_voice_command_snapshot() {
             spatializer: None,
             listeners: Default::default(),
             monitor: None,
-            bus: BusId(2),
+            bus: AudioBusId(2),
             priority: 128,
             protected: false,
             virtualization: Default::default(),

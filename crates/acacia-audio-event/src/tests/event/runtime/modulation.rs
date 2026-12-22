@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
@@ -118,13 +118,13 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
     let mut definition = event(vec![
         gain(0.5),
         Modulator::send(
-            acacia_audio_core::BusId(42),
+            acacia_audio_core::AudioBusId(42),
             acacia_audio_clock::AudioSendTap::PreFader,
             gain(0.25).source,
         ),
         Modulator::playback_rate(envelope(0.01, 0.2).source),
         Modulator::volume(ModulatorSource::Sidechain {
-            key_bus: BusId(42),
+            key_bus: AudioBusId(42),
             attack: 0.01,
             release: 0.2,
             floor_db: -60.0,
@@ -135,7 +135,7 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
         }),
     ]);
     definition.sends = vec![acacia_audio_voice::voice::routing::VoiceSend {
-        bus: acacia_audio_core::BusId(42),
+        bus: acacia_audio_core::AudioBusId(42),
         level: 0.5,
         tap: acacia_audio_clock::AudioSendTap::PreFader,
     }];

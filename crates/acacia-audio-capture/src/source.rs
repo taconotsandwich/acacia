@@ -45,7 +45,7 @@ pub struct RecordedVoiceStart<
     pub sends:
         [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub listeners: acacia_audio_spatial::ListenerSelection,
-    pub bus: acacia_audio_core::BusId,
+    pub bus: acacia_audio_core::AudioBusId,
     pub priority: u8,
     pub protected: bool,
     #[serde(
