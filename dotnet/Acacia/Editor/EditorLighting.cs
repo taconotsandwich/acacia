@@ -8,10 +8,7 @@ public static class EditorLighting
     public static ulong BakeScene(string? profilePath = null) =>
         profilePath is null
             ? EditorApi.Invoke<ulong>(Routes.PROJECT_LIGHTING_BAKE)
-            : EditorApi.Invoke<ulong>(
-                Routes.PROJECT_LIGHTING_BAKE,
-                EditorApi.Arg("profile", profilePath)
-            );
+            : EditorApi.Invoke<ulong>(Routes.PROJECT_LIGHTING_BAKE, EditorApi.Arg("profile", profilePath));
 
     public static void Cancel(ulong jobId) =>
         EditorApi.Invoke(Routes.EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB, EditorApi.Arg("id", jobId));

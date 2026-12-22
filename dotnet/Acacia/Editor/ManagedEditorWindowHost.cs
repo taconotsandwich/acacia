@@ -40,9 +40,7 @@ internal sealed partial class ManagedEditorWindowHost
                 Routes.EDITOR_WINDOW_WINDOW_REGISTRY_CLOSE => Close(request),
                 Routes.EDITOR_WINDOW_WINDOWS_CLOSE => CloseInstance(request),
                 Routes.EDITOR_WINDOW_WINDOWS_REPAINT => Repaint(request),
-                Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(
-                    GetOpenWindows()
-                ),
+                Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(GetOpenWindows()),
                 _ => EditorHostResponse.Failure(
                     EditorHostErrorKind.MissingRoute,
                     $"Editor window host does not handle route '{request.Api}'."

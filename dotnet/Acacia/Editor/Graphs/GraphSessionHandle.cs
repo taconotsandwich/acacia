@@ -128,10 +128,7 @@ public readonly record struct GraphSessionHandle
 
     public GraphViewState FrameSelection() =>
         GraphJson.DecodeViewState(
-            GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_FRAME_SELECTION,
-                EditorApi.Arg("session", Id.ToString())
-            )
+            GraphEditor.InvokeJson(Routes.EDITOR_SESSION_GRAPH_FRAME_SELECTION, EditorApi.Arg("session", Id.ToString()))
         );
 
     public GraphEditorSnapshot RevealNode(GraphId graph, NodeId node) =>
