@@ -132,78 +132,37 @@ pub struct UIDynamicPlanarFrame<'a> {
 }
 
 /// Why paint did not take a frame.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum UIDynamicSourceError {
     /// No source is registered under this identity. Either it was never
     /// attached, or the element it belonged to has been unmounted.
+    #[error("no dynamic image source is registered under this id")]
     Unregistered,
     /// A frame with no pixels in it.
+    #[error("a dynamic frame must have a non-zero width and height")]
     ZeroSized,
     /// The pixel count disagrees with the dimensions and the source's format.
-    PixelCountMismatch {
-        expected: usize,
-        found: usize,
-    },
+    #[error("a dynamic frame of these dimensions holds {expected} bytes, but {found} were given")]
+    PixelCountMismatch { expected: usize, found: usize },
+    #[error("the frame payload differs from its registered format")]
     FormatMismatch,
-    InvalidPlane {
-        plane: &'static str,
-    },
+    #[error("the {plane} plane cannot supply its declared rows")]
+    InvalidPlane { plane: &'static str },
+    #[error("the frame has a non-finite color or sample transform")]
     NonFiniteTransform,
     /// A texture made on another device than the one paint draws with.
+    #[error("the frame's texture belongs to another device")]
     ForeignDevice,
     /// A texture paint cannot sample as an image: only sRGB-encoded eight-bit
     /// color decodes to what the image shader blends.
+    #[error("a {0:?} texture cannot be sampled as an image")]
     UnsupportedFormat(acacia_rhi::TextureFormat),
     /// A texture whose size disagrees with the frame's dimensions.
-    SizeMismatch {
-        declared: [u32; 2],
-        found: [u32; 2],
-    },
+    #[error("a frame declared as {}x{} has a {}x{} texture", .declared[0], .declared[1], .found[0], .found[1])]
+    SizeMismatch { declared: [u32; 2], found: [u32; 2] },
     /// The device refused the texture or the upload.
-    Gpu(acacia_gpu::GpuError),
-}
-
-impl std::fmt::Display for UIDynamicSourceError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Unregistered => write!(f, "no dynamic image source is registered under this id"),
-            Self::ZeroSized => write!(f, "a dynamic frame must have a non-zero width and height"),
-            Self::PixelCountMismatch { expected, found } => write!(
-                f,
-                "a dynamic frame of these dimensions holds {expected} bytes, but {found} were given"
-            ),
-            Self::Gpu(error) => write!(f, "the device refused the dynamic frame: {error}"),
-            Self::FormatMismatch => {
-                write!(f, "the frame payload differs from its registered format")
-            }
-            Self::InvalidPlane { plane } => {
-                write!(f, "the {plane} plane cannot supply its declared rows")
-            }
-            Self::NonFiniteTransform => {
-                write!(f, "the frame has a non-finite color or sample transform")
-            }
-            Self::ForeignDevice => {
-                write!(f, "the frame's texture belongs to another device")
-            }
-            Self::UnsupportedFormat(format) => {
-                write!(f, "a {format:?} texture cannot be sampled as an image")
-            }
-            Self::SizeMismatch { declared, found } => write!(
-                f,
-                "a frame declared as {}x{} has a {}x{} texture",
-                declared[0], declared[1], found[0], found[1]
-            ),
-        }
-    }
-}
-
-impl std::error::Error for UIDynamicSourceError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Gpu(error) => Some(error),
-            _ => None,
-        }
-    }
+    #[error("the device refused the dynamic frame: {0}")]
+    Gpu(#[source] acacia_gpu::GpuError),
 }
 
 /// Every dynamic image source this world has live.

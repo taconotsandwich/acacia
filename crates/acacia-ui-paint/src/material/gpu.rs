@@ -150,31 +150,18 @@ pub fn prepare_ui_materials(
 }
 
 /// Error returned when recording a UI shader material pass.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum UIMaterialPassError {
-    CreatePipeline { label: String, source: GpuError },
-    UploadUniform(GpuError),
-    CreateBindGroup(GpuError),
-}
-
-impl std::fmt::Display for UIMaterialPassError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CreatePipeline { label, source } => write!(f, "create UI material pipeline '{label}': {source}"),
-            Self::UploadUniform(source) => write!(f, "upload UI material uniform: {source}"),
-            Self::CreateBindGroup(source) => write!(f, "create UI material group(0) bind group: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for UIMaterialPassError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::CreatePipeline { source, .. } | Self::UploadUniform(source) | Self::CreateBindGroup(source) => {
-                Some(source)
-            }
-        }
-    }
+    #[error("create UI material pipeline '{label}': {source}")]
+    CreatePipeline {
+        label: String,
+        #[source]
+        source: GpuError,
+    },
+    #[error("upload UI material uniform: {0}")]
+    UploadUniform(#[source] GpuError),
+    #[error("create UI material group(0) bind group: {0}")]
+    CreateBindGroup(#[source] GpuError),
 }
 
 /// Records one [`UIEffectPass::Shader`] draw pass onto `ctx`.
