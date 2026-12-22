@@ -30,59 +30,48 @@ const CANCEL_POLL: Duration = Duration::from_millis(10);
 pub const MAX_LINE_FRAME_BYTES: usize = 16 * 1024 * 1024;
 
 /// A single failure encountered while tearing down a [`LineChannel`] and its contained child process.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum LineChannelCleanupError {
-    SocketShutdown { source: Arc<std::io::Error> },
-    ReadChildExitStatus { source: Arc<std::io::Error> },
-    TerminateContainment { source: Arc<std::io::Error> },
-    KillChild { source: Arc<std::io::Error> },
+    #[error("shut down process socket: {source}")]
+    SocketShutdown {
+        #[source]
+        source: Arc<std::io::Error>,
+    },
+    #[error("read child exit status: {source}")]
+    ReadChildExitStatus {
+        #[source]
+        source: Arc<std::io::Error>,
+    },
+    #[error("terminate process containment: {source}")]
+    TerminateContainment {
+        #[source]
+        source: Arc<std::io::Error>,
+    },
+    #[error("kill process: {source}")]
+    KillChild {
+        #[source]
+        source: Arc<std::io::Error>,
+    },
+    #[error("process did not exit after termination")]
     ChildExitTimeout,
-    ReapChild { source: Arc<std::io::Error> },
+    #[error("reap process: {source}")]
+    ReapChild {
+        #[source]
+        source: Arc<std::io::Error>,
+    },
+    #[error("spawned child could not be reaped after termination")]
     SpawnedChildReapTimeout,
+    #[error("process containment remained populated after termination")]
     ContainmentRemainedPopulated,
-    VerifyContainment { source: Arc<std::io::Error> },
+    #[error("verify process containment: {source}")]
+    VerifyContainment {
+        #[source]
+        source: Arc<std::io::Error>,
+    },
+    #[error("process transport worker remained blocked after cleanup")]
     TransportWorkerBlocked,
+    #[error("process transport worker panicked")]
     TransportWorkerPanicked,
-}
-
-impl fmt::Display for LineChannelCleanupError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::SocketShutdown { source } => write!(formatter, "shut down process socket: {source}"),
-            Self::ReadChildExitStatus { source } => write!(formatter, "read child exit status: {source}"),
-            Self::TerminateContainment { source } => write!(formatter, "terminate process containment: {source}"),
-            Self::KillChild { source } => write!(formatter, "kill process: {source}"),
-            Self::ChildExitTimeout => formatter.write_str("process did not exit after termination"),
-            Self::ReapChild { source } => write!(formatter, "reap process: {source}"),
-            Self::SpawnedChildReapTimeout => formatter.write_str("spawned child could not be reaped after termination"),
-            Self::ContainmentRemainedPopulated => {
-                formatter.write_str("process containment remained populated after termination")
-            }
-            Self::VerifyContainment { source } => write!(formatter, "verify process containment: {source}"),
-            Self::TransportWorkerBlocked => {
-                formatter.write_str("process transport worker remained blocked after cleanup")
-            }
-            Self::TransportWorkerPanicked => formatter.write_str("process transport worker panicked"),
-        }
-    }
-}
-
-impl std::error::Error for LineChannelCleanupError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::SocketShutdown { source }
-            | Self::ReadChildExitStatus { source }
-            | Self::TerminateContainment { source }
-            | Self::KillChild { source }
-            | Self::ReapChild { source }
-            | Self::VerifyContainment { source } => Some(source.as_ref()),
-            Self::ChildExitTimeout
-            | Self::SpawnedChildReapTimeout
-            | Self::ContainmentRemainedPopulated
-            | Self::TransportWorkerBlocked
-            | Self::TransportWorkerPanicked => None,
-        }
-    }
 }
 
 fn write_cleanup_errors(formatter: &mut fmt::Formatter<'_>, errors: &[LineChannelCleanupError]) -> fmt::Result {

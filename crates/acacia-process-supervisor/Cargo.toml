@@ -18,6 +18,7 @@ trace = [
 acacia-file-lock = { path = "../acacia-file-lock" }
 serde.workspace = true
 serde_json = { workspace = true, optional = true }
+thiserror.workspace = true
 tracing = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true, optional = true }
 

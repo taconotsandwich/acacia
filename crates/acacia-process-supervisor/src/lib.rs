@@ -141,9 +141,11 @@ impl fmt::Display for ProcessSpawnStage {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("process {stage} failed: {source}; cleanup-complete={cleanup_complete}")]
 pub struct ProcessSpawnError {
     stage: ProcessSpawnStage,
+    #[source]
     source: std::io::Error,
     cleanup_complete: bool,
 }
@@ -170,22 +172,6 @@ impl ProcessSpawnError {
     #[must_use]
     pub fn into_source(self) -> std::io::Error {
         self.source
-    }
-}
-
-impl fmt::Display for ProcessSpawnError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "process {} failed: {}; cleanup-complete={}",
-            self.stage, self.source, self.cleanup_complete
-        )
-    }
-}
-
-impl std::error::Error for ProcessSpawnError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(&self.source)
     }
 }
 

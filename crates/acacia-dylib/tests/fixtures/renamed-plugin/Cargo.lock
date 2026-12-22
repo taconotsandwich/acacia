@@ -120,6 +120,7 @@ dependencies = [
  "acacia-file-lock",
  "rustix",
  "serde",
+ "thiserror",
  "windows-sys",
 ]
 
