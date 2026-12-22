@@ -37,8 +37,8 @@ public readonly struct VideoSnapshot
         Volume = native.AudioVolume;
         IsMuted = native.AudioMuted != 0;
         AudioEnabled = native.AudioEnabled != 0;
-        AudioBus = native.AudioBus;
-        AudioPriority = native.AudioPriority;
+        AudioBus = new AudioBusId(native.AudioBus);
+        AudioPriority = new AudioPriority(native.AudioPriority);
         Width = native.Width;
         Height = native.Height;
         Backend = native.Backend;
@@ -104,11 +104,11 @@ public readonly struct VideoSnapshot
     /// <summary>Whether the surface routes audio to the mixer at all.</summary>
     public bool AudioEnabled { get; }
 
-    /// <summary>The mixer bus the voice plays on; zero is the master bus.</summary>
-    public uint AudioBus { get; }
+    /// <summary>The mixer bus the voice plays on.</summary>
+    public AudioBusId AudioBus { get; }
 
     /// <summary>What the voice is worth when the mixer runs out of them.</summary>
-    public byte AudioPriority { get; }
+    public AudioPriority AudioPriority { get; }
 
     public uint Width { get; }
 

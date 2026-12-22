@@ -152,14 +152,20 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
     let mut surface = state.surface(id.token()).expect("the document holds it");
     surface.set_volume(0.25);
     surface.set_muted(true);
-    surface.set_audio_bus(2);
-    surface.set_audio_priority(10);
+    #[cfg(feature = "audio")]
+    {
+        surface.set_audio_bus(acacia_audio::AudioBusId(2));
+        surface.set_audio_priority(acacia_audio::AudioPriority(10));
+    }
 
     let settings = surface.audio();
     assert_eq!(settings.volume(), 0.25);
     assert!(settings.muted());
-    assert_eq!(settings.bus(), 2);
-    assert_eq!(settings.priority(), 10);
+    #[cfg(feature = "audio")]
+    {
+        assert_eq!(settings.bus(), acacia_audio::AudioBusId(2));
+        assert_eq!(settings.priority(), acacia_audio::AudioPriority(10));
+    }
     assert_eq!(
         surface.get_snapshot().audio,
         settings,

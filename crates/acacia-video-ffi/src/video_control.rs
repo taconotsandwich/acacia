@@ -166,9 +166,9 @@ pub extern "C" fn acacia_video_read_snapshot(
                 error_retryable: u8::from(error.is_some_and(VideoPlaybackError::is_retryable)),
                 audio_muted: u8::from(snapshot.audio.muted()),
                 audio_enabled: u8::from(snapshot.audio.enabled()),
-                audio_priority: snapshot.audio.priority(),
+                audio_priority: snapshot.audio.priority().0,
                 audio_volume: snapshot.audio.volume(),
-                audio_bus: snapshot.audio.bus(),
+                audio_bus: snapshot.audio.bus().0,
                 fit: FfiVideoFit(acacia_video::engine::video_fit_code(snapshot.presentation.fit())),
                 align_x: snapshot.presentation.alignment()[0],
                 align_y: snapshot.presentation.alignment()[1],
@@ -309,22 +309,22 @@ pub extern "C" fn acacia_video_set_audio_enabled(surface: u64, enabled: u8) -> S
     acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_enabled(enabled != 0)))
 }
 
-/// Set the mixer bus the surface's voice plays on; zero is the master bus.
+/// Set the mixer bus the surface's voice plays on, by its `AudioBusId` value.
 ///
 /// A bus is chosen when a voice starts, so this restarts a running one on the
 /// next update.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_bus(bus)))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_bus(bus.into())))
 }
 
-/// Set what the surface's voice is worth when the mixer runs out of them.
-/// Restarts a running voice the way the bus does.
+/// Set what the surface's voice is worth when the mixer runs out of them, by
+/// its `AudioPriority` value. Restarts a running voice the way the bus does.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_priority(priority)))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_priority(priority.into())))
 }
 
 /// Set how the surface scales its picture into the box it was laid out in.

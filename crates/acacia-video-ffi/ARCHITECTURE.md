@@ -49,8 +49,9 @@ Package: `acacia-video`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-video` without default features, `acacia-ffi-abi`,
-  `acacia-scripting-core`.
+- `acacia-video` without default features but with `audio`, which holds
+  the typed bus and priority the audio routing exports set;
+  `acacia-ffi-abi`, `acacia-scripting-core`.
 - Dependent: `acacia-runtime`, through its `acacia-video` feature.
 
 ## Testing

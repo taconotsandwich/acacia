@@ -7,8 +7,11 @@ fn the_defaults_are_what_the_routing_used_to_hardcode() {
     let settings = VideoAudioSettings::default();
 
     assert_eq!(settings.volume(), 1.0);
-    assert_eq!(settings.bus(), 0);
-    assert_eq!(settings.priority(), 200);
+    #[cfg(feature = "audio")]
+    {
+        assert_eq!(settings.bus(), acacia_audio::AudioBusId(0));
+        assert_eq!(settings.priority(), acacia_audio::AudioPriority(200));
+    }
     assert!(!settings.muted());
     assert!(settings.enabled());
     assert_eq!(settings.mixer_volume(), Some(1.0));

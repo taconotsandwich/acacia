@@ -37,6 +37,7 @@ pub use acacia_audio_core::AudioCue;
 pub use acacia_audio_core::AudioInputPermission;
 pub use acacia_audio_core::AudioMemory;
 pub use acacia_audio_core::AudioMemoryCategory;
+pub use acacia_audio_core::AudioPriority;
 pub use acacia_audio_core::AudioRenderState;
 pub use acacia_audio_core::AudioSampleLoop;
 pub use acacia_audio_core::AudioVoiceId;

@@ -1052,6 +1052,7 @@ files = [
   "Audio/AudioAttenuationMode.cs",
   "Audio/AudioAttenuationPoint.cs",
   "Audio/AudioBusId.cs",
+  "Audio/AudioPriority.cs",
   "Audio/AudioClipLoadType.cs",
   "Audio/AudioFade.cs",
   "Audio/AudioLoopRegion.cs",

@@ -200,8 +200,8 @@ pub(crate) struct AudioRouting {
     /// of them restarts it; the gain can be changed on a voice already
     /// playing. All three are meaningful only while `voice` is `Some`, and
     /// starting one writes all three, so a stop leaves them where they were.
-    pub(crate) bus: u32,
-    pub(crate) priority: u8,
+    pub(crate) bus: acacia_audio::AudioBusId,
+    pub(crate) priority: acacia_audio::AudioPriority,
     pub(crate) volume: f32,
 }
 
@@ -220,8 +220,8 @@ impl AudioRouting {
             paused: false,
             pending_seek: None,
             natural_end: false,
-            bus: 0,
-            priority: 200,
+            bus: acacia_audio::AudioBusId(0),
+            priority: acacia_audio::AudioPriority(200),
             volume: 1.0,
         }
     }

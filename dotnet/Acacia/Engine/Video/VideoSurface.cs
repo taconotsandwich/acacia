@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Acacia.Engine.Audio;
 #nullable enable
 
 namespace Acacia.Engine.Video;
@@ -132,18 +133,18 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
         );
 
     /// <summary>
-    /// Set the mixer bus the voice plays on; zero is the master bus. A bus is
-    /// chosen when a voice starts, so this restarts a running one.
+    /// Set the mixer bus the voice plays on. A bus is chosen when a voice
+    /// starts, so this restarts a running one.
     /// </summary>
-    public void SetAudioBus(uint bus) =>
-        Command(NativeMethods.acacia_video_set_audio_bus(Id, bus), "Video set audio bus failed");
+    public void SetAudioBus(AudioBusId bus) =>
+        Command(NativeMethods.acacia_video_set_audio_bus(Id, bus.Value), "Video set audio bus failed");
 
     /// <summary>
     /// Set what the voice is worth when the mixer runs out of them. Restarts a
     /// running voice the way the bus does.
     /// </summary>
-    public void SetAudioPriority(byte priority) =>
-        Command(NativeMethods.acacia_video_set_audio_priority(Id, priority), "Video set audio priority failed");
+    public void SetAudioPriority(AudioPriority priority) =>
+        Command(NativeMethods.acacia_video_set_audio_priority(Id, priority.Value), "Video set audio priority failed");
 
     /// <summary>
     /// Set how the picture is scaled into the box the layout gave this surface.

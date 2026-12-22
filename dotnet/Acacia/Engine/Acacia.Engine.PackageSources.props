@@ -1011,6 +1011,7 @@
     <Compile Include="Audio/AudioAttenuationMode.cs" />
     <Compile Include="Audio/AudioAttenuationPoint.cs" />
     <Compile Include="Audio/AudioBusId.cs" />
+    <Compile Include="Audio/AudioPriority.cs" />
     <Compile Include="Audio/AudioClipLoadType.cs" />
     <Compile Include="Audio/AudioFade.cs" />
     <Compile Include="Audio/AudioLoopRegion.cs" />
