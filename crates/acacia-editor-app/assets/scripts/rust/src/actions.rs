@@ -1,19 +1,30 @@
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
 use acacia_ui_api::UIActionId;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ShellActionError {
+    #[error("{0}")]
     CommandRejected(String),
+    #[error("{0}")]
     RouteRejected(String),
+    #[error("The editor services are unavailable.")]
     ServicesUnavailable,
+    #[error("Editor viewport services are unavailable")]
     ViewportServicesUnavailable,
+    #[error("{0}")]
     ContextMenuMessage(String),
+    #[error("{0}")]
     TimelineRestoreMessage(String),
+    #[error("{0}")]
     ActionRefused(String),
-    ExtensionService(Box<acacia_editor_host::editor_services::ExtensionServiceError>),
-    ViewportViewMode(acacia_editor_host::viewport_input::ViewportViewModeError),
-    GameView(acacia_editor::presentation::game_view::GameViewError),
-    PanelAction(Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    ExtensionService(#[source] Box<acacia_editor_host::editor_services::ExtensionServiceError>),
+    #[error("{0}")]
+    ViewportViewMode(#[source] acacia_editor_host::viewport_input::ViewportViewModeError),
+    #[error("{0}")]
+    GameView(#[source] acacia_editor::presentation::game_view::GameViewError),
+    #[error("{0}")]
+    PanelAction(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl ShellActionError {
@@ -23,42 +34,6 @@ impl ShellActionError {
 
     pub fn refused(reason: impl Into<String>) -> Self {
         Self::ActionRefused(reason.into())
-    }
-}
-
-impl std::fmt::Display for ShellActionError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CommandRejected(message)
-            | Self::RouteRejected(message)
-            | Self::ContextMenuMessage(message)
-            | Self::TimelineRestoreMessage(message)
-            | Self::ActionRefused(message) => f.write_str(message),
-            Self::ServicesUnavailable => f.write_str("The editor services are unavailable."),
-            Self::ViewportServicesUnavailable => f.write_str("Editor viewport services are unavailable"),
-            Self::ExtensionService(source) => write!(f, "{source}"),
-            Self::ViewportViewMode(source) => write!(f, "{source}"),
-            Self::GameView(source) => write!(f, "{source}"),
-            Self::PanelAction(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for ShellActionError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ExtensionService(source) => Some(source.as_ref()),
-            Self::ViewportViewMode(source) => Some(source),
-            Self::GameView(source) => Some(source),
-            Self::PanelAction(source) => Some(source.as_ref()),
-            Self::CommandRejected(_)
-            | Self::RouteRejected(_)
-            | Self::ServicesUnavailable
-            | Self::ViewportServicesUnavailable
-            | Self::ContextMenuMessage(_)
-            | Self::TimelineRestoreMessage(_)
-            | Self::ActionRefused(_) => None,
-        }
     }
 }
 
