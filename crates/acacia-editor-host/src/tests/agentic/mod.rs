@@ -246,6 +246,63 @@ fn socket_edits_share_unsaved_live_state_and_keep_headless_state_separate() {
     headless.stop().unwrap();
 }
 
+#[test]
+fn headed_and_headless_sockets_reject_plain_routes_and_name_run() {
+    use crate::session_thread::SessionThread;
+    use std::{
+        io::{BufRead, BufReader, Write},
+        os::unix::net::UnixStream,
+    };
+    fn exchange(stream: &mut UnixStream, request: EditorHostRequest) -> EditorHostResponse {
+        writeln!(stream, "{}", acacia_editor_protocol::encode_request(&request).unwrap()).unwrap();
+        let mut line = String::new();
+        BufReader::new(stream).read_line(&mut line).unwrap();
+        acacia_editor_protocol::decode_response(&line).unwrap()
+    }
+    let temp = tempfile::tempdir().unwrap();
+    for (label, headless) in [("headed", false), ("headless", true)] {
+        crate::initialize_editor_registry();
+        let owner = SessionThread::spawn_services(move || {
+            let mut state = EditorState::default();
+            state.new_world("assets/worlds/main.acacia");
+            let services = EditorServices::headless(EditorSession::from_state(state))?;
+            services.agentic_board.set_headless(headless);
+            Ok(services)
+        })
+        .unwrap();
+        let handle = owner.handle();
+        let path = temp.path().join(format!("{label}.sock"));
+        let control = handle.start_control(path.clone()).unwrap();
+        let mut stream = UnixStream::connect(&path).unwrap();
+        stream
+            .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+            .unwrap();
+        let before = handle.read().snapshot.nodes.len();
+        for request in [
+            EditorHostRequest::new(routes::api::HEADLESS_SNAPSHOT),
+            EditorHostRequest::new(routes::api::WORLD_WORLD_NODES_CREATE_NODE).with_argument(
+                "options",
+                EditorHostValue::from_json(json!({ "name": "Rejected", "dimension": "general" })),
+            ),
+        ] {
+            let response = exchange(&mut stream, request);
+            assert!(!response.is_success(), "{label}: {response:?}");
+            let error = response.error.expect("plain route must return an error");
+            assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{label}: {error:?}");
+            assert!(
+                error.message.contains(routes::api::AGENTIC_RUN),
+                "{label}: {}",
+                error.message
+            );
+            assert!(error.message.contains("run"), "{label}: {}", error.message);
+        }
+        assert_eq!(handle.read().snapshot.nodes.len(), before, "{label}");
+        drop(stream);
+        drop(control);
+        owner.stop().unwrap();
+    }
+}
+
 fn finish(services: &Rc<EditorServices>, submitted: Value) -> Value {
     let id = submitted["jobId"].as_str().unwrap();
     for _ in 0..20 {

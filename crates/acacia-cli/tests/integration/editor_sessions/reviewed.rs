@@ -580,6 +580,34 @@ fn socket_request(stream: &mut UnixStream, reader: &mut BufReader<UnixStream>, r
     serde_json::from_str(&line).expect("parse socket control response")
 }
 
+fn socket_run(stream: &mut UnixStream, reader: &mut BufReader<UnixStream>, request: &Value) -> Value {
+    let submitted = socket_request(
+        stream,
+        reader,
+        &json!({
+            "api": "agentic.run",
+            "arguments": { "operation": request["api"], "args": request["arguments"] },
+        }),
+    );
+    assert!(submitted["error"].is_null(), "socket run error: {submitted}");
+    let mut job = submitted["value"].clone();
+    let job_id = job["jobId"].clone();
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while matches!(job["status"].as_str(), Some("queued" | "running")) {
+        assert!(std::time::Instant::now() < deadline, "socket run timed out: {job}");
+        std::thread::sleep(Duration::from_millis(5));
+        let observed = socket_request(
+            stream,
+            reader,
+            &json!({ "api": "agentic.observe", "arguments": { "jobId": job_id } }),
+        );
+        assert!(observed["error"].is_null(), "socket observe error: {observed}");
+        job = observed["value"]["job"].clone();
+    }
+    assert_eq!(job["status"], "succeeded", "socket run failed: {job}");
+    job["result"]["value"].clone()
+}
+
 fn project_protocol(response: &Value) -> ProtocolProjection {
     assert!(response["error"].is_null(), "snapshot error: {response}");
     assert_eq!(response["message"], "", "{response}");
@@ -719,25 +747,29 @@ fn direct_control_and_ndjson_process_match_reviewed_sequence() {
     let mut ndjson = NdjsonChild::spawn(ndjson_temp.path());
 
     let snapshot_req = json!({ "api": SNAPSHOT_API, "arguments": {} });
-    let direct_initial = project_protocol(&socket_request(&mut direct_stream, &mut direct_reader, &snapshot_req));
+    let direct_initial: ProtocolProjection =
+        serde_json::from_value(socket_run(&mut direct_stream, &mut direct_reader, &snapshot_req))
+            .expect("decode direct protocol projection");
     let ndjson_initial = project_protocol(&ndjson.request(&snapshot_req));
     let expected_initial = expected_protocol_initial();
     assert_eq!(direct_initial, expected_initial);
     assert_eq!(ndjson_initial, expected_initial);
 
     let requests = reviewed_sequence();
-    let direct_responses: Vec<Value> = requests
+    let direct_values: Vec<Value> = requests
         .iter()
-        .map(|req| socket_request(&mut direct_stream, &mut direct_reader, req))
+        .map(|req| socket_run(&mut direct_stream, &mut direct_reader, req))
         .collect();
     let ndjson_responses: Vec<Value> = requests.iter().map(|req| ndjson.request(req)).collect();
 
     let expected_responses = expected_sequence_responses();
-    assert_eq!(direct_responses, expected_responses);
+    let expected_values: Vec<Value> = expected_responses.iter().map(|resp| resp["value"].clone()).collect();
+    assert_eq!(direct_values, expected_values);
     assert_eq!(ndjson_responses, expected_responses);
-    assert_eq!(direct_responses, ndjson_responses);
 
-    let direct_final = project_protocol(&socket_request(&mut direct_stream, &mut direct_reader, &snapshot_req));
+    let direct_final: ProtocolProjection =
+        serde_json::from_value(socket_run(&mut direct_stream, &mut direct_reader, &snapshot_req))
+            .expect("decode direct protocol projection");
     let ndjson_final = project_protocol(&ndjson.request(&snapshot_req));
     let expected_edited = expected_protocol_edited();
     assert_eq!(direct_final, expected_edited);

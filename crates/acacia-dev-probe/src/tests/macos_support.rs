@@ -233,10 +233,7 @@ fn wait_for_live_editor(socket: &Path, timeout: Duration) {
     let started = Instant::now();
     while started.elapsed() < timeout {
         if socket.exists()
-            && let Ok(value) = live_request(
-                socket,
-                &serde_json::json!({ "api": "Acacia.Editor.Headless.DescribeRoutes", "arguments": {} }),
-            )
+            && let Ok(value) = live_request(socket, &serde_json::json!({ "api": "agentic.list", "arguments": {} }))
             && value["error"].is_null()
         {
             return;
@@ -249,14 +246,45 @@ fn wait_for_live_editor(socket: &Path, timeout: Duration) {
     );
 }
 
-fn live_value(socket: &Path, request: serde_json::Value) -> serde_json::Value {
-    let response = live_request(socket, &request)
-        .unwrap_or_else(|err| panic!("live request failed to send {request}: {err}"));
-    assert!(
-        response["error"].is_null(),
-        "live request returned error for {request}: {response}"
+fn live_run(socket: &Path, operation: &str, arguments: serde_json::Value) -> Result<serde_json::Value, String> {
+    let submitted = live_request(
+        socket,
+        &serde_json::json!({
+            "api": "agentic.run",
+            "arguments": { "operation": operation, "args": arguments }
+        }),
+    )?;
+    if !submitted["error"].is_null() {
+        return Err(format!("live run {operation} failed: {submitted}"));
+    }
+    let mut job = submitted["value"].clone();
+    let job_id = job["jobId"].clone();
+    let started = Instant::now();
+    while matches!(job["status"].as_str(), Some("queued" | "running")) {
+        if started.elapsed() >= Duration::from_secs(30) {
+            return Err(format!("live run {operation} timed out: {job}"));
+        }
+        std::thread::sleep(Duration::from_millis(10));
+        let observed = live_request(
+            socket,
+            &serde_json::json!({ "api": "agentic.observe", "arguments": { "jobId": job_id } }),
+        )?;
+        if !observed["error"].is_null() {
+            return Err(format!("live observe {operation} failed: {observed}"));
+        }
+        job = observed["value"]["job"].clone();
+    }
+    Ok(job)
+}
+
+fn live_value(socket: &Path, operation: &str, arguments: serde_json::Value) -> serde_json::Value {
+    let job = live_run(socket, operation, arguments)
+        .unwrap_or_else(|err| panic!("live request failed for {operation}: {err}"));
+    assert_eq!(
+        job["status"], "succeeded",
+        "live request returned error for {operation}: {job}"
     );
-    response["value"].clone()
+    job["result"]["value"].clone()
 }
 
 fn live_request(socket: &Path, request: &serde_json::Value) -> Result<serde_json::Value, String> {

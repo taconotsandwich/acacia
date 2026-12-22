@@ -121,14 +121,41 @@ fn control_request(socket: &Path, api: &str, arguments: Value) -> Value {
     serde_json::from_str(&line).unwrap_or_else(|error| panic!("invalid JSON response {line:?}: {error}"))
 }
 
-fn control_success(socket: &Path, api: &str, arguments: Value) -> Value {
-    let reply = control_request(socket, api, arguments);
-    assert!(reply["error"].is_null(), "editor request {api} failed: {reply}");
-    reply
+fn control_call(socket: &Path, operation: &str, arguments: Value) -> Result<Value, String> {
+    let submitted = control_request(
+        socket,
+        "agentic.run",
+        json!({ "operation": operation, "args": arguments }),
+    );
+    if !submitted["error"].is_null() {
+        return Err(format!("editor request {operation} failed: {submitted}"));
+    }
+    let mut job = submitted["value"].clone();
+    let job_id = job["jobId"].clone();
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while matches!(job["status"].as_str(), Some("queued" | "running")) {
+        if std::time::Instant::now() >= deadline {
+            return Err(format!("editor request {operation} timed out: {job}"));
+        }
+        std::thread::sleep(Duration::from_millis(10));
+        let observed = control_request(socket, "agentic.observe", json!({ "jobId": job_id }));
+        if !observed["error"].is_null() {
+            return Err(format!("observe {operation} failed: {observed}"));
+        }
+        job = observed["value"]["job"].clone();
+    }
+    if job["status"] != "succeeded" {
+        return Err(format!("editor request {operation} failed: {job}"));
+    }
+    Ok(job["result"]["value"].clone())
+}
+
+fn control_success(socket: &Path, operation: &str, arguments: Value) -> Value {
+    control_call(socket, operation, arguments).unwrap_or_else(|error| panic!("{error}"))
 }
 
 fn snapshot(socket: &Path) -> Value {
-    control_success(socket, "Acacia.Editor.Headless.Snapshot", json!({}))["value"].clone()
+    control_success(socket, "Acacia.Editor.Headless.Snapshot", json!({}))
 }
 
 fn startup_ready(dir: &Path) -> bool {
@@ -198,8 +225,8 @@ impl RunningEditor {
         });
 
         wait_until(BOOT_TIMEOUT, POLL_INTERVAL, || {
-            let reply = control_request(&socket, "Acacia.Editor.Headless.Snapshot", json!({}));
-            reply["error"].is_null() && reply["value"]["nodes"].as_array().is_some_and(|nodes| nodes.len() == 4)
+            control_call(&socket, "Acacia.Editor.Headless.Snapshot", json!({}))
+                .is_ok_and(|value| value["nodes"].as_array().is_some_and(|nodes| nodes.len() == 4))
         });
 
         Self {
@@ -284,10 +311,10 @@ fn dragging_child_before_parent_promotes_it_to_ordered_root() {
         &editor.socket,
         "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
         json!({}),
-    )["value"]
-        .as_array()
-        .unwrap()
-        .clone();
+    )
+    .as_array()
+    .unwrap()
+    .clone();
     let since_seq = baseline_entries
         .iter()
         .filter_map(|entry| entry["sequence"].as_u64())
@@ -331,14 +358,14 @@ fn dragging_child_before_parent_promotes_it_to_ordered_root() {
     assert_eq!(after["undoLabel"], "Move Camera");
 
     let selected = control_success(&editor.socket, "Acacia.Editor.World.Selection.Nodes", json!({}));
-    assert_eq!(selected["value"], json!([CAMERA_ID]));
+    assert_eq!(selected, json!([CAMERA_ID]));
 
     let world_children = control_success(
         &editor.socket,
         "Acacia.Editor.World.WorldNodes.GetChildren",
         json!({ "node": WORLD_ROOT_ID }),
     );
-    let world_children = world_children["value"].as_array().unwrap();
+    let world_children = world_children.as_array().unwrap();
     assert_eq!(world_children.len(), 1);
     assert_eq!(world_children[0]["node"], WORLD_CHILD_ID);
     assert_eq!(world_children[0]["siblingIndex"], 1);
@@ -347,10 +374,10 @@ fn dragging_child_before_parent_promotes_it_to_ordered_root() {
         &editor.socket,
         "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
         json!({ "since": since_seq }),
-    )["value"]
-        .as_array()
-        .unwrap()
-        .clone();
+    )
+    .as_array()
+    .unwrap()
+    .clone();
     assert!(
         !entries
             .iter()
@@ -398,10 +425,10 @@ fn mixed_dimension_hierarchy_drop_is_rejected_atomically() {
         &editor.socket,
         "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
         json!({}),
-    )["value"]
-        .as_array()
-        .unwrap()
-        .clone();
+    )
+    .as_array()
+    .unwrap()
+    .clone();
     let since_seq = baseline_entries
         .iter()
         .filter_map(|entry| entry["sequence"].as_u64())
@@ -419,13 +446,13 @@ fn mixed_dimension_hierarchy_drop_is_rejected_atomically() {
             &editor.socket,
             "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
             json!({ "since": since_seq }),
-        )["value"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|entry| matches!(entry["level"].as_str(), Some("Warn" | "Error")))
-            .cloned()
-            .collect();
+        )
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| matches!(entry["level"].as_str(), Some("Warn" | "Error")))
+        .cloned()
+        .collect();
         if entries.len() >= 2 {
             appended = entries;
             true
@@ -478,8 +505,7 @@ fn mixed_dimension_hierarchy_drop_is_rejected_atomically() {
         &editor.socket,
         "Acacia.Editor.World.WorldNodes.GetTransform2D",
         json!({ "node": SPRITE_ID }),
-    )["value"]
-        .clone();
+    );
     assert_eq!(transform_2d["position"], json!([32.0, 16.0]));
 
     let after_disk = fs::read(editor.project.join(WORLD_PATH)).unwrap();

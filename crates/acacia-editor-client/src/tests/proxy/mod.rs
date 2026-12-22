@@ -55,7 +55,7 @@ async fn a_dead_connection_reconnects_and_retries_the_request_once() {
 
     let mut proxy = EditorClient::new(socket);
     let response = proxy
-        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+        .request(&EditorHostRequest::new(api::AGENTIC_LIST))
         .await
         .expect("the retry on a fresh connection must succeed");
 
@@ -77,7 +77,7 @@ async fn a_second_failure_surfaces_the_error_instead_of_retrying_again() {
 
     let mut proxy = EditorClient::new(socket);
     let error = proxy
-        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+        .request(&EditorHostRequest::new(api::AGENTIC_LIST))
         .await
         .unwrap_err();
 
@@ -93,7 +93,7 @@ async fn a_missing_socket_fails_without_a_retry_and_names_the_path() {
     let mut proxy = EditorClient::new(socket.clone());
 
     let error = proxy
-        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+        .request(&EditorHostRequest::new(api::AGENTIC_LIST))
         .await
         .unwrap_err();
 
@@ -105,13 +105,7 @@ async fn a_missing_socket_fails_without_a_retry_and_names_the_path() {
 
 #[tokio::test]
 async fn unacknowledged_mutations_are_not_replayed() {
-    for route in [
-        api::WORLD_SELECTION_SET,
-        api::WORLD_WORLD_NODES_CREATE_NODE,
-        api::GAME_VIEW_SEND_INPUT,
-        "unknown.extension.command",
-        "agentic.run",
-    ] {
+    for route in [api::AGENTIC_RUN, api::AGENTIC_STOP] {
         let dir = tempfile::tempdir().unwrap();
         let (socket, listener) = stub_socket(&dir);
         let shell = tokio::spawn(serve(listener, vec![None, Some(success_line("next request"))]));
@@ -125,12 +119,37 @@ async fn unacknowledged_mutations_are_not_replayed() {
             "{error}"
         );
         let response = proxy
-            .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+            .request(&EditorHostRequest::new(api::AGENTIC_LIST))
             .await
             .expect("the next request must use a fresh connection");
         assert_eq!(response.message, "next request");
         shell.await.unwrap();
     }
+}
+
+#[tokio::test]
+async fn request_rejects_plain_routes_without_sending_and_names_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let (socket, listener) = stub_socket(&dir);
+    let mut proxy = EditorClient::new(socket);
+    for route in [api::HEADLESS_SNAPSHOT, "unknown.extension.command"] {
+        let error = proxy
+            .request(&EditorHostRequest::new(route))
+            .await
+            .expect_err("plain routes must be rejected before connecting");
+        assert!(
+            matches!(&error, EditorClientError::UnsupportedSocketVerb { api } if api == route),
+            "{error}"
+        );
+        assert!(error.to_string().contains(api::AGENTIC_RUN), "{error}");
+        assert!(error.to_string().contains("run"), "{error}");
+    }
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(50), listener.accept())
+            .await
+            .is_err(),
+        "rejected plain routes must never contact the socket"
+    );
 }
 
 #[tokio::test]
@@ -144,7 +163,7 @@ async fn waiting_reconnects_by_job_id_and_returns_retained_failures_without_even
             let mut line = String::new();
             conn.read_line(&mut line).await.unwrap();
             let request: Value = serde_json::from_str(&line).unwrap();
-            assert_eq!(request["api"], "agentic.observe");
+            assert_eq!(request["api"], api::AGENTIC_OBSERVE);
             assert_eq!(request["arguments"]["jobId"], "session:1");
             let job = json!({"jobId":"session:1","status":status,"cancellationRequested":false,"result":{"error":{"code":"fixture","message":"Expected"}}});
             let reply = json!({"value":{"events":[],"cursor":"session:2","gap":false,"job":job},"error":null,"message":"","refreshHints":[]});
@@ -176,7 +195,7 @@ async fn a_wait_ends_at_every_terminal_status() {
         // No event to report, so only the status can end this wait early.
         let response = tokio::time::timeout(
             std::time::Duration::from_secs(3),
-            client.invoke("agentic.observe", json!({"jobId":"session:1","waitMs":30000})),
+            client.invoke(api::AGENTIC_OBSERVE, json!({"jobId":"session:1","waitMs":30000})),
         )
         .await
         .unwrap_or_else(|_| panic!("a {status} job left the wait running"))
@@ -193,7 +212,7 @@ async fn malformed_mutation_replies_are_not_replayed() {
     let shell = tokio::spawn(serve(listener, vec![Some("invalid JSON\n".to_string())]));
     let mut proxy = EditorClient::new(socket);
     let error = proxy
-        .request(&EditorHostRequest::new(api::WORLD_WORLD_NODES_CREATE_NODE))
+        .request(&EditorHostRequest::new(api::AGENTIC_RUN))
         .await
         .unwrap_err();
     assert!(
@@ -221,7 +240,7 @@ async fn a_socket_another_user_serves_gets_no_request() {
     proxy.user = acacia_paths::runtime::current_user().wrapping_add(1);
 
     let error = proxy
-        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+        .request(&EditorHostRequest::new(api::AGENTIC_LIST))
         .await
         .unwrap_err();
 
@@ -246,14 +265,17 @@ async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
             let mut conn = BufReader::new(stream);
             let mut line = String::new();
             conn.read_line(&mut line).await.unwrap();
-            assert_eq!(serde_json::from_str::<Value>(&line).unwrap()["api"], "agentic.session");
+            assert_eq!(
+                serde_json::from_str::<Value>(&line).unwrap()["api"],
+                api::AGENTIC_SESSION
+            );
             let reply = json!({"value":{"session":session,"mode":"live","project":project},"error":null,"message":"","refreshHints":[]});
             conn.get_mut().write_all(format!("{reply}\n").as_bytes()).await.unwrap();
             if session == "first" {
                 line.clear();
                 conn.read_line(&mut line).await.unwrap();
                 let request: EditorHostRequest = serde_json::from_str(&line).unwrap();
-                assert_eq!(request.api, "agentic.run");
+                assert_eq!(request.api, api::AGENTIC_RUN);
                 let target = request.target.unwrap();
                 assert_eq!(target.session, "first");
                 assert_eq!(target.mode, "live");
@@ -271,11 +293,11 @@ async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
         },
     );
     let error = client
-        .invoke("agentic.run", json!({"operation":"fixture.edit"}))
+        .invoke(api::AGENTIC_RUN, json!({"operation":"fixture.edit"}))
         .await
         .unwrap_err();
     assert!(matches!(error, EditorClientError::UncertainMutation { .. }), "{error}");
-    let error = client.fork().invoke("agentic.list", json!({})).await.unwrap_err();
+    let error = client.fork().invoke(api::AGENTIC_LIST, json!({})).await.unwrap_err();
     assert!(matches!(error, EditorClientError::SessionChanged), "{error}");
     server.await.unwrap();
 }

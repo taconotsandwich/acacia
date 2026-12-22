@@ -38,6 +38,9 @@ pub enum EditorClientError {
         api: String,
         source: Box<EditorClientError>,
     },
+    UnsupportedSocketVerb {
+        api: String,
+    },
     Write(std::io::Error),
     Read(std::io::Error),
     NoRequestBytesAccepted,
@@ -98,6 +101,11 @@ impl fmt::Display for EditorClientError {
                     "{source}; execution of '{api}' is uncertain; request was not replayed"
                 )
             }
+            Self::UnsupportedSocketVerb { api } => write!(
+                f,
+                "'{api}' is not accepted on the editor socket; call it through '{}'",
+                acacia_editor_protocol::routes::api::AGENTIC_RUN
+            ),
             Self::Write(source) | Self::Read(source) => write!(f, "{source}"),
             Self::NoRequestBytesAccepted => write!(f, "editor accepted no request bytes"),
             Self::ConnectionClosed => write!(f, "editor closed the control connection"),

@@ -17,17 +17,43 @@ fn the_socket_changes_the_running_session_and_cleans_up_on_drop() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("editor.sock");
-    let thread = SessionThread::spawn(EditorSession::new).unwrap();
+    let thread =
+        SessionThread::spawn_services(|| EditorServices::headless(EditorSession::new()).map_err(Into::into)).unwrap();
     let handle = thread.handle();
     let server = handle.start_control(path.clone()).unwrap();
     let mut stream = UnixStream::connect(&path).unwrap();
     stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     let before = handle.version();
-    let response = exchange(&mut stream, EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD));
-    assert!(response.is_success(), "{response:?}");
+    let submitted = exchange(
+        &mut stream,
+        acacia_editor_protocol::agentic::request(
+            api::AGENTIC_RUN,
+            serde_json::json!({ "operation": api::SCRIPTING_LOCK_SCRIPT_RELOAD }),
+        )
+        .unwrap(),
+    );
+    assert!(submitted.is_success(), "{submitted:?}");
+    let id = serde_json::to_value(submitted.value).unwrap()["jobId"].clone();
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        let observed = exchange(
+            &mut stream,
+            acacia_editor_protocol::agentic::request(api::AGENTIC_OBSERVE, serde_json::json!({ "jobId": id })).unwrap(),
+        );
+        assert!(observed.is_success(), "{observed:?}");
+        let job = serde_json::to_value(observed.value).unwrap()["job"].clone();
+        if job["status"] == "succeeded" {
+            break;
+        }
+        assert!(matches!(job["status"].as_str(), Some("queued" | "running")), "{job}");
+        assert!(std::time::Instant::now() < deadline, "{job}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
     assert!(handle.version() > before);
     let request = EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE);
-    assert_eq!(exchange(&mut stream, request.clone()), handle.dispatch(request));
+    let state = handle.dispatch(request);
+    assert!(state.is_success(), "{state:?}");
+    assert_eq!(serde_json::to_value(state.value).unwrap()["locked"], true);
     drop(server);
     assert!(!path.exists());
     thread.stop().unwrap();
@@ -72,7 +98,7 @@ fn a_cancelled_queued_request_does_not_mutate_the_session() {
 }
 
 #[test]
-fn a_query_over_the_socket_answers_while_the_session_thread_is_busy() {
+fn a_plain_query_over_the_socket_is_rejected_while_the_session_thread_is_busy() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("editor.sock");
@@ -95,10 +121,15 @@ fn a_query_over_the_socket_answers_while_the_session_thread_is_busy() {
     stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
 
     let request = EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE);
-    let answered = exchange(&mut stream, request.clone());
+    let rejected = exchange(&mut stream, request.clone());
+    assert!(!rejected.is_success(), "{rejected:?}");
+    let error = rejected.error.expect("plain socket query must fail");
+    assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments);
+    assert!(error.message.contains(api::AGENTIC_RUN), "{}", error.message);
+    assert!(error.message.contains("run"), "{}", error.message);
 
-    assert!(answered.is_success(), "{answered:?}");
-    assert_eq!(answered, handle.dispatch(request));
+    let in_process = handle.dispatch(request);
+    assert!(in_process.is_success(), "{in_process:?}");
     release.send(()).unwrap();
     busy.join().unwrap();
     drop(server);

@@ -1,23 +1,21 @@
 use super::*;
 use crate::control::{ControlGuard, dispatch::QueuedRequest};
-use acacia_editor_protocol::routes::{RouteBinding, RouteKind, route_spec};
 use std::{path::PathBuf, time::Duration};
 
 impl SessionHandle {
-    /// Serve the canonical editor protocol against this running session.
+    /// Serve the editor socket verbs against this running session.
     ///
-    /// A host query is answered from the published snapshot on the connection's
-    /// own thread, as [`Self::dispatch`] answers it, so it never waits behind a
-    /// command the session thread is busy with, and so are observing and
-    /// cancelling invocations. Everything else, live queries such as a rendered
-    /// frame included, runs on the session thread.
+    /// Observation, session identity, and direct `run` calls (`jobs.cancel`,
+    /// `jobs.artifact`, `session.status`) answer from the board on the
+    /// connection's own thread, so they never wait behind a busy session
+    /// thread. Plain routes are rejected and must go through `run`.
     pub fn start_control(&self, path: PathBuf) -> std::io::Result<ControlGuard> {
         let handle = self.clone();
         let mut control = crate::control::spawn(path, move |line, stop| {
             if let Some(board) = &handle.board {
                 board.touch();
             }
-            if let Some(reply) = handle.answer_snapshot_query(line) {
+            if let Some(reply) = handle.preflight_control(line) {
                 return reply;
             }
             crate::control::dispatch::dispatch_request(line, stop, Duration::from_secs(10), |request| {
@@ -39,18 +37,22 @@ impl SessionHandle {
         Ok(control)
     }
 
-    /// The reply to `line` from the published snapshot, when it is a request
-    /// for a host-bound query.
-    fn answer_snapshot_query(&self, line: &str) -> Option<String> {
+    /// Answer an off-thread verb request, or reject any non-verb route before
+    /// it reaches the session thread.
+    fn preflight_control(&self, line: &str) -> Option<String> {
         let request = acacia_editor_protocol::decode_request(line).ok()?;
-        if let Some(response) = self.answer_off_thread(&request) {
+        if acacia_editor_protocol::routes::agentic_route(&request.api).is_none() {
+            let response = EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' is not accepted on the editor socket; call it through '{}'",
+                    request.api,
+                    acacia_editor_protocol::routes::api::AGENTIC_RUN
+                ),
+            );
             return Some(acacia_editor_protocol::encode_response_or_fallback(&response));
         }
-        let spec = route_spec(&request.api)?;
-        if spec.kind != RouteKind::Query || !matches!(spec.binding, RouteBinding::Host(_)) {
-            return None;
-        }
-        let response = self.queries.dispatch(&request)?;
+        let response = self.answer_off_thread(&request)?;
         Some(acacia_editor_protocol::encode_response_or_fallback(&response))
     }
 
