@@ -102,6 +102,22 @@ public class CollectionsBvhTreeTests
             Assert.True(hits[0].Distance <= hits[1].Distance);
             Assert.True(hits[1].Distance <= hits[2].Distance);
 
+            // A span too short for every hit takes the nearest and still learns the total.
+            Span<RayHit<long>> nearest = stackalloc RayHit<long>[1];
+            Assert.Equal(3, tree.Raycast(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, nearest));
+            Assert.Equal(1L, nearest[0].Value);
+
+            // A list is cleared and grown to hold every hit.
+            var hitList = new List<RayHit<long>> { new(99L, 0f) };
+            Assert.Equal(3, tree.Raycast(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, hitList));
+            Assert.Equal([1L, 2L, 3L], hitList.Select(hit => hit.Value));
+
+            var overlapList = new List<long> { 99L };
+            Aabb3D everything = Aabb3D.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(10f));
+            Assert.Equal(3, tree.QueryAabb(everything, overlapList));
+            Assert.Equal([1L, 2L, 3L], overlapList.Order());
+            Assert.Equal(3, tree.QueryAabb(everything, Span<long>.Empty));
+
             // Insert grows the tree and triggers a native rebuild.
             BvhHandle h = tree.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(9f, 0f, 0f), new Vector3(0.5f)), 4L);
             Assert.Equal(4, tree.Count);

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using RayQuery = (Acacia.Engine.Vec3 Origin, Acacia.Engine.Vec3 Direction, float MaxDistance);
 
 namespace Acacia.Engine.Collections;
 
@@ -99,74 +100,73 @@ public sealed class BvhTree3D<T> : IDisposable
         });
 
     /// <summary>
-    /// Find elements whose AABBs overlap <paramref name="query"/>. Writes up to
-    /// <c>results.Length</c> values into <paramref name="results"/> and returns the number written.
+    /// Find the elements whose AABBs overlap <paramref name="query"/>. Writes as many as fit into
+    /// <paramref name="results"/> and returns the total match count, which exceeds
+    /// <c>results.Length</c> when some did not fit.
     /// </summary>
     public int QueryAabb(Aabb3D query, Span<T> results)
     {
-        FfiAabb3D ffiQuery = query.AsFfi();
-        return ValueMarshal.QueryIds(
+        FfiAabb3D state = query.AsFfi();
+        return NativeQuery.IntoSpan<FfiAabb3D, ulong, T>(
             _handle,
             nameof(BvhTree3D<T>),
-            in ffiQuery,
+            in state,
             results,
-            static (ulong raw, in FfiAabb3D box, IntPtr p, int len) =>
-                NativeMethods.acacia_collections_bvh_tree3d_query_aabb(raw, box, p, len)
+            RunAabb,
+            ValueMarshal.UnpackValue<T>
         );
     }
 
     /// <summary>
-    /// Cast a ray through the tree and write hits ordered by ascending entry distance.
-    /// Returns the number written (capped at <c>results.Length</c>).
+    /// Clear <paramref name="results"/> and fill it with every element whose AABB overlaps
+    /// <paramref name="query"/>. Returns the match count.
+    /// </summary>
+    public int QueryAabb(Aabb3D query, List<T> results)
+    {
+        FfiAabb3D state = query.AsFfi();
+        return NativeQuery.IntoList<FfiAabb3D, ulong, T>(
+            _handle,
+            nameof(BvhTree3D<T>),
+            in state,
+            results,
+            RunAabb,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
+    /// <summary>
+    /// Cast a ray through the tree. Writes as many hits as fit into <paramref name="results"/>, by
+    /// ascending entry distance, and returns the total hit count, which exceeds
+    /// <c>results.Length</c> when some did not fit.
     /// </summary>
     public int Raycast(Vector3 origin, Vector3 direction, float maxDistance, Span<RayHit<T>> results)
     {
-        ulong raw = _handle.Acquire(nameof(BvhTree3D<T>), out bool retained);
-        try
-        {
-            RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
-            RuntimeReferenceGuards.RequireNonZero(direction, nameof(direction));
-            maxDistance = RuntimeReferenceGuards.RequirePositive(maxDistance, nameof(maxDistance));
-            if (results.IsEmpty)
-                return 0;
+        RayQuery state = RayState(origin, direction, maxDistance);
+        return NativeQuery.IntoSpan<RayQuery, FfiRayHit, RayHit<T>>(
+            _handle,
+            nameof(BvhTree3D<T>),
+            in state,
+            results,
+            RunRaycast,
+            ToHit
+        );
+    }
 
-            unsafe
-            {
-                Vec3 ffiOrigin = new()
-                {
-                    X = origin.X,
-                    Y = origin.Y,
-                    Z = origin.Z,
-                };
-                Vec3 ffiDir = new()
-                {
-                    X = direction.X,
-                    Y = direction.Y,
-                    Z = direction.Z,
-                };
-                int cap = results.Length;
-                Span<FfiRayHit> scratch = cap <= 32 ? stackalloc FfiRayHit[cap] : new FfiRayHit[cap];
-                fixed (FfiRayHit* p = scratch)
-                {
-                    int written = NativeMethods.acacia_collections_bvh_tree3d_raycast(
-                        raw,
-                        ffiOrigin,
-                        ffiDir,
-                        maxDistance,
-                        (IntPtr)p,
-                        cap
-                    );
-                    for (int i = 0; i < written; i++)
-                        results[i] = new RayHit<T>(ValueMarshal.UnpackValue<T>(scratch[i].Value), scratch[i].Distance);
-                    return written;
-                }
-            }
-        }
-        finally
-        {
-            if (retained)
-                _handle.DangerousRelease();
-        }
+    /// <summary>
+    /// Clear <paramref name="results"/> and fill it with every hit of the ray, by ascending entry
+    /// distance. Returns the hit count.
+    /// </summary>
+    public int Raycast(Vector3 origin, Vector3 direction, float maxDistance, List<RayHit<T>> results)
+    {
+        RayQuery state = RayState(origin, direction, maxDistance);
+        return NativeQuery.IntoList<RayQuery, FfiRayHit, RayHit<T>>(
+            _handle,
+            nameof(BvhTree3D<T>),
+            in state,
+            results,
+            RunRaycast,
+            ToHit
+        );
     }
 
     /// <summary>Rebuild the BVH from the current live element set.</summary>
@@ -185,4 +185,27 @@ public sealed class BvhTree3D<T> : IDisposable
 
     /// <summary>Release the native handle.</summary>
     public void Dispose() => _handle.Dispose();
+
+    private static RayQuery RayState(Vector3 origin, Vector3 direction, float maxDistance)
+    {
+        RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
+        RuntimeReferenceGuards.RequireNonZero(direction, nameof(direction));
+        maxDistance = RuntimeReferenceGuards.RequirePositive(maxDistance, nameof(maxDistance));
+        return (origin.AsFfi(), direction.AsFfi(), maxDistance);
+    }
+
+    private static int RunAabb(ulong raw, in FfiAabb3D query, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_bvh_tree3d_query_aabb(raw, query, buffer, capacity);
+
+    private static int RunRaycast(ulong raw, in RayQuery ray, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_bvh_tree3d_raycast(
+            raw,
+            ray.Origin,
+            ray.Direction,
+            ray.MaxDistance,
+            buffer,
+            capacity
+        );
+
+    private static RayHit<T> ToHit(FfiRayHit hit) => new(ValueMarshal.UnpackValue<T>(hit.Value), hit.Distance);
 }

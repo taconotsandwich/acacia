@@ -85,116 +85,81 @@ public sealed class KdTree3D<T> : IDisposable
             RuntimeReferenceGuards.RequireFinite(query, nameof(query));
             unsafe
             {
-                Vec3 ffiQuery = new()
-                {
-                    X = query.X,
-                    Y = query.Y,
-                    Z = query.Z,
-                };
                 FfiNearestResult3D ffi;
-                byte ok = NativeMethods.acacia_collections_kd_tree3d_nearest(raw, ffiQuery, (IntPtr)(&ffi));
-                if (ok == 0)
-                    return (NearestResult3D<T>?)null;
-
-                return new NearestResult3D<T>(
-                    ValueMarshal.UnpackValue<T>(ffi.Value),
-                    new Vector3(ffi.Position.X, ffi.Position.Y, ffi.Position.Z),
-                    ffi.DistanceSq
-                );
+                byte ok = NativeMethods.acacia_collections_kd_tree3d_nearest(raw, query.AsFfi(), (IntPtr)(&ffi));
+                return ok == 0 ? (NearestResult3D<T>?)null : ToResult(ffi);
             }
         });
 
     /// <summary>
     /// Find the <paramref name="k"/> nearest points to <paramref name="query"/>, ordered by ascending
-    /// squared distance. Writes up to <c>min(k, results.Length)</c> results and returns the count.
+    /// squared distance. Writes as many as fit into <paramref name="results"/> and returns how many
+    /// there are, <c>Math.Min(k, Count)</c>, which exceeds <c>results.Length</c> when some did not fit.
     /// </summary>
     public int KNearest(Vector3 query, int k, Span<NearestResult3D<T>> results)
     {
-        ulong raw = _handle.Acquire(nameof(KdTree3D<T>), out bool retained);
-        try
-        {
-            RuntimeReferenceGuards.RequireFinite(query, nameof(query));
-            if (k < 0)
-                throw new ArgumentOutOfRangeException(nameof(k), k, $"{nameof(k)} must be non-negative.");
-            if (k == 0 || results.IsEmpty)
-                return 0;
-
-            unsafe
-            {
-                Vec3 ffiQuery = new()
-                {
-                    X = query.X,
-                    Y = query.Y,
-                    Z = query.Z,
-                };
-                int cap = Math.Min(k, results.Length);
-                Span<FfiNearestResult3D> scratch =
-                    cap <= 32 ? stackalloc FfiNearestResult3D[cap] : new FfiNearestResult3D[cap];
-                fixed (FfiNearestResult3D* p = scratch)
-                {
-                    int written = NativeMethods.acacia_collections_kd_tree3d_k_nearest(
-                        raw,
-                        ffiQuery,
-                        k,
-                        (IntPtr)p,
-                        cap
-                    );
-                    UnpackResults(scratch[..written], results[..written]);
-                    return written;
-                }
-            }
-        }
-        finally
-        {
-            if (retained)
-                _handle.DangerousRelease();
-        }
+        (Vec3 Query, int K) state = KNearestState(query, k);
+        return NativeQuery.IntoSpan<(Vec3 Query, int K), FfiNearestResult3D, NearestResult3D<T>>(
+            _handle,
+            nameof(KdTree3D<T>),
+            in state,
+            results,
+            RunKNearest,
+            ToResult
+        );
     }
 
     /// <summary>
-    /// Find every point within <paramref name="radius"/> of <paramref name="query"/>. Writes up to
-    /// <c>results.Length</c> results and returns the count (truncated if the buffer is smaller than the match set).
+    /// Clear <paramref name="results"/> and fill it with the <paramref name="k"/> nearest points to
+    /// <paramref name="query"/>, ordered by ascending squared distance. Returns how many there are,
+    /// <c>Math.Min(k, Count)</c>.
+    /// </summary>
+    public int KNearest(Vector3 query, int k, List<NearestResult3D<T>> results)
+    {
+        (Vec3 Query, int K) state = KNearestState(query, k);
+        return NativeQuery.IntoList<(Vec3 Query, int K), FfiNearestResult3D, NearestResult3D<T>>(
+            _handle,
+            nameof(KdTree3D<T>),
+            in state,
+            results,
+            RunKNearest,
+            ToResult
+        );
+    }
+
+    /// <summary>
+    /// Find every point within <paramref name="radius"/> of <paramref name="query"/>, unordered.
+    /// Writes as many as fit into <paramref name="results"/> and returns the total match count,
+    /// which exceeds <c>results.Length</c> when some did not fit.
     /// </summary>
     public int WithinRadius(Vector3 query, float radius, Span<NearestResult3D<T>> results)
     {
-        ulong raw = _handle.Acquire(nameof(KdTree3D<T>), out bool retained);
-        try
-        {
-            RuntimeReferenceGuards.RequireFinite(query, nameof(query));
-            radius = RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
-            if (results.IsEmpty)
-                return 0;
+        (Vec3 Query, float Radius) state = WithinRadiusState(query, radius);
+        return NativeQuery.IntoSpan<(Vec3 Query, float Radius), FfiNearestResult3D, NearestResult3D<T>>(
+            _handle,
+            nameof(KdTree3D<T>),
+            in state,
+            results,
+            RunWithinRadius,
+            ToResult
+        );
+    }
 
-            unsafe
-            {
-                Vec3 ffiQuery = new()
-                {
-                    X = query.X,
-                    Y = query.Y,
-                    Z = query.Z,
-                };
-                int cap = results.Length;
-                Span<FfiNearestResult3D> scratch =
-                    cap <= 32 ? stackalloc FfiNearestResult3D[cap] : new FfiNearestResult3D[cap];
-                fixed (FfiNearestResult3D* p = scratch)
-                {
-                    int written = NativeMethods.acacia_collections_kd_tree3d_within_radius(
-                        raw,
-                        ffiQuery,
-                        radius,
-                        (IntPtr)p,
-                        cap
-                    );
-                    UnpackResults(scratch[..written], results[..written]);
-                    return written;
-                }
-            }
-        }
-        finally
-        {
-            if (retained)
-                _handle.DangerousRelease();
-        }
+    /// <summary>
+    /// Clear <paramref name="results"/> and fill it with every point within <paramref name="radius"/>
+    /// of <paramref name="query"/>, unordered. Returns the match count.
+    /// </summary>
+    public int WithinRadius(Vector3 query, float radius, List<NearestResult3D<T>> results)
+    {
+        (Vec3 Query, float Radius) state = WithinRadiusState(query, radius);
+        return NativeQuery.IntoList<(Vec3 Query, float Radius), FfiNearestResult3D, NearestResult3D<T>>(
+            _handle,
+            nameof(KdTree3D<T>),
+            in state,
+            results,
+            RunWithinRadius,
+            ToResult
+        );
     }
 
     /// <summary>Number of points in the tree.</summary>
@@ -204,16 +169,26 @@ public sealed class KdTree3D<T> : IDisposable
     /// <summary>Release the native handle.</summary>
     public void Dispose() => _handle.Dispose();
 
-    private static void UnpackResults(ReadOnlySpan<FfiNearestResult3D> source, Span<NearestResult3D<T>> destination)
+    private static (Vec3 Query, int K) KNearestState(Vector3 query, int k)
     {
-        for (int i = 0; i < source.Length; i++)
-        {
-            FfiNearestResult3D r = source[i];
-            destination[i] = new NearestResult3D<T>(
-                ValueMarshal.UnpackValue<T>(r.Value),
-                new Vector3(r.Position.X, r.Position.Y, r.Position.Z),
-                r.DistanceSq
-            );
-        }
+        RuntimeReferenceGuards.RequireFinite(query, nameof(query));
+        if (k < 0)
+            throw new ArgumentOutOfRangeException(nameof(k), k, $"{nameof(k)} must be non-negative.");
+        return (query.AsFfi(), k);
     }
+
+    private static (Vec3 Query, float Radius) WithinRadiusState(Vector3 query, float radius)
+    {
+        RuntimeReferenceGuards.RequireFinite(query, nameof(query));
+        return (query.AsFfi(), RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius)));
+    }
+
+    private static int RunKNearest(ulong raw, in (Vec3 Query, int K) state, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_kd_tree3d_k_nearest(raw, state.Query, state.K, buffer, capacity);
+
+    private static int RunWithinRadius(ulong raw, in (Vec3 Query, float Radius) state, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_kd_tree3d_within_radius(raw, state.Query, state.Radius, buffer, capacity);
+
+    private static NearestResult3D<T> ToResult(FfiNearestResult3D result) =>
+        new(ValueMarshal.UnpackValue<T>(result.Value), result.Position.FromFfi(), result.DistanceSq);
 }

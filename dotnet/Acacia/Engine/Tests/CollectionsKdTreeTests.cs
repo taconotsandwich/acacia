@@ -96,6 +96,22 @@ public class CollectionsKdTreeTests
             Span<NearestResult3D<long>> radBuf = stackalloc NearestResult3D<long>[8];
             int rCount = tree.WithinRadius(new Vector3(0f, 0f, 0f), 2.5f, radBuf);
             Assert.Equal(3, rCount);
+
+            // A span too short for the k nearest takes the closest and still learns how many there are.
+            Span<NearestResult3D<long>> one = stackalloc NearestResult3D<long>[1];
+            Assert.Equal(3, tree.KNearest(Vector3.Zero, 3, one));
+            Assert.Equal(1L, one[0].Value);
+            Assert.Equal(5, tree.KNearest(Vector3.Zero, int.MaxValue, Span<NearestResult3D<long>>.Empty));
+
+            // A list is cleared and grown to hold every result.
+            var kList = new List<NearestResult3D<long>> { new(99L, Vector3.Zero, 0f) };
+            Assert.Equal(5, tree.KNearest(Vector3.Zero, 10, kList));
+            Assert.Equal([1L, 2L, 3L, 4L, 5L], kList.Select(r => r.Value));
+
+            var radiusList = new List<NearestResult3D<long>>();
+            Assert.Equal(3, tree.WithinRadius(Vector3.Zero, 2.5f, radiusList));
+            Assert.Equal([1L, 2L, 3L], radiusList.Select(r => r.Value).Order());
+            Assert.Equal(3, tree.WithinRadius(Vector3.Zero, 2.5f, one));
         }
         finally
         {

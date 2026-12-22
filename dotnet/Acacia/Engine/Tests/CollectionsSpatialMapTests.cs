@@ -197,6 +197,19 @@ public class CollectionsSpatialMapTests
             Assert.Equal(1, n);
             Assert.Equal(1L, hits[0]);
 
+            // A span too short for every match fills up and still learns the total.
+            Aabb3D everything = Aabb3D.FromMinMax(new Vector3(-10f), new Vector3(10f));
+            Span<long> two = stackalloc long[2];
+            Assert.Equal(3, map.QueryAabb(everything, two));
+            Assert.Equal(3, map.QuerySphere(Vector3.Zero, 10f, two));
+
+            // A list is cleared and grown to hold every match.
+            var all = new List<long> { 99L };
+            Assert.Equal(3, map.QueryAabb(everything, all));
+            Assert.Equal([1L, 2L, 3L], all.Order());
+            Assert.Equal(1, map.QuerySphere(new Vector3(5f), 0.25f, all));
+            Assert.Equal([2L], all);
+
             Assert.True(map.Remove(h2));
             Assert.Equal(2, map.Count);
         }

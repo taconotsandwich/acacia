@@ -2006,7 +2006,9 @@ acacia-collections	Acacia.Engine	method	BvhTree3D	len	self	script
 acacia-collections	Acacia.Engine	method	BvhTree3D	query_aabb	self	script
 acacia-collections	Acacia.Engine	method	BvhTree3D	query_aabb_into	self	script
 acacia-collections	Acacia.Engine	method	BvhTree3D	query_sphere	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	query_sphere_into	self	script
 acacia-collections	Acacia.Engine	method	BvhTree3D	raycast	self	script
+acacia-collections	Acacia.Engine	method	BvhTree3D	raycast_into	self	script
 acacia-collections	Acacia.Engine	method	BvhTree3D	rebuild	self	script
 acacia-collections	Acacia.Engine	method	BvhTree3D	remove	self|fallible	script
 acacia-collections	Acacia.Engine	method	BvhTree3D	update	self	script
@@ -2014,6 +2016,7 @@ acacia-collections	Acacia.Engine	method	KdTree3D	build	assoc	script
 acacia-collections	Acacia.Engine	method	KdTree3D	empty	assoc	script
 acacia-collections	Acacia.Engine	method	KdTree3D	is_empty	self	script
 acacia-collections	Acacia.Engine	method	KdTree3D	k_nearest	self	script
+acacia-collections	Acacia.Engine	method	KdTree3D	k_nearest_into	self	script
 acacia-collections	Acacia.Engine	method	KdTree3D	len	self	script
 acacia-collections	Acacia.Engine	method	KdTree3D	nearest	self|fallible	script
 acacia-collections	Acacia.Engine	method	KdTree3D	within_radius	self	script
@@ -2038,6 +2041,7 @@ acacia-collections	Acacia.Engine	method	SpatialMap3D	new	assoc	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	query_aabb	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	query_aabb_into	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	query_frustum	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap3D	query_frustum_into	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	query_sphere	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	query_sphere_into	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap3D	rebuild	self	script

@@ -145,7 +145,7 @@ params = [
     { name = "out_buf", type = "*mut u64" },
     { name = "buf_len", type = "i32" },
 ]
-doc = "Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len)."
+doc = "Find all elements whose AABBs overlap the query AABB. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
 
 [[functions]]
 name = "acacia_collections_spatial_map3d_query_sphere"
@@ -157,7 +157,7 @@ params = [
     { name = "out_buf", type = "*mut u64" },
     { name = "buf_len", type = "i32" },
 ]
-doc = "Find all elements whose AABBs overlap a sphere. Returns the number written (capped at buf_len)."
+doc = "Find all elements whose AABBs overlap a sphere. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
 
 # --- KdTree3D functions --------------------------------------------------------
 
@@ -207,7 +207,7 @@ params = [
     { name = "out_buf", type = "*mut NearestResult3D" },
     { name = "buf_len", type = "i32" },
 ]
-doc = "Find the k nearest points to query, ordered by ascending squared distance. Returns the number written (capped at min(k, buf_len))."
+doc = "Find the k nearest points to query, ordered by ascending squared distance. Writes up to buf_len results and returns min(k, len), which exceeds buf_len when some did not fit."
 
 [[functions]]
 name = "acacia_collections_kd_tree3d_within_radius"
@@ -219,7 +219,7 @@ params = [
     { name = "out_buf", type = "*mut NearestResult3D" },
     { name = "buf_len", type = "i32" },
 ]
-doc = "Find all points within radius of query. Returns the number written (capped at buf_len)."
+doc = "Find all points within radius of query. Writes up to buf_len results and returns the total match count, which exceeds buf_len when some did not fit."
 
 # --- BvhTree3D functions -------------------------------------------------------
 
@@ -305,7 +305,7 @@ params = [
     { name = "out_buf", type = "*mut u64" },
     { name = "buf_len", type = "i32" },
 ]
-doc = "Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len)."
+doc = "Find all elements whose AABBs overlap the query AABB. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
 
 [[functions]]
 name = "acacia_collections_bvh_tree3d_raycast"
@@ -318,4 +318,4 @@ params = [
     { name = "out_buf", type = "*mut RayHit" },
     { name = "buf_len", type = "i32" },
 ]
-doc = "Cast a ray through the BvhTree3D and return hit elements ordered by ascending entry distance. Returns the number written (capped at buf_len)."
+doc = "Cast a ray through the BvhTree3D and return hit elements ordered by ascending entry distance. Writes up to buf_len hits and returns the total hit count, which exceeds buf_len when some did not fit."

@@ -35,12 +35,14 @@ Package: `acacia-collections`. Zone: runtime.
 
 - `SpatialMap3D<T>`: a slot table indexed by the `u32` a `SpatialHandle`
   holds, and an octant table. `insert`, `insert_batch`, `remove`,
-  `update`, `clear`, `rebuild`, and `query_aabb_into`, which fills a
-  caller buffer.
+  `update`, `clear`, `rebuild`.
 - `KdTree3D<T>`: an arena of nodes with sentinel child links; `build` and
-  `empty`; `within_radius_into` fills a caller buffer.
+  `empty`.
 - `BvhTree3D<T>`: a slot table with a free list over a `parry3d` `Bvh`;
   `build`, `insert`, `insert_batch`, `remove`, `update`, `rebuild`.
+- Every multi-result query comes in two forms: one returns an iterator, and
+  its `_into` twin appends to a caller `Vec` and returns how many it
+  appended, so a hot path reuses one buffer.
 - `NearestResult3D` and `RayHit`: a borrowed value with its squared
   distance or ray entry distance.
 
@@ -63,7 +65,8 @@ Package: `acacia-collections`. Zone: runtime.
    stale tree.
 5. `k_nearest` orders by ascending squared distance and `raycast` by
    ascending entry distance; `within_radius` and the overlap queries are
-   unordered.
+   unordered. `k_nearest` caps `k` at the point count, so a huge `k`
+   allocates no more than the tree holds.
 6. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc` when
    `std` is off.
 

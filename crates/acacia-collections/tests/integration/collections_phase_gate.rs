@@ -204,7 +204,7 @@ fn integration_kd_tree_k_nearest_brute_force_parity() {
         bf.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
         let bf_top: Vec<(usize, f32)> = bf.into_iter().take(k).collect();
 
-        let got = tree.k_nearest(*q, k);
+        let got: Vec<_> = tree.k_nearest(*q, k).collect();
         assert_eq!(got.len(), k, "k_nearest returned wrong length");
 
         // Compare by distance. Ties on equal distance are allowed to differ in
@@ -339,7 +339,7 @@ fn failure_kd_tree_nearest_on_empty_returns_none() {
 #[test]
 fn failure_kd_tree_k_nearest_with_zero_returns_empty() {
     let tree = KdTree3D::build([(Vec3::ZERO, 0u32), (Vec3::X, 1), (Vec3::Y, 2), (Vec3::Z, 3)]);
-    assert!(tree.k_nearest(Vec3::ZERO, 0).is_empty());
+    assert!(tree.k_nearest(Vec3::ZERO, 0).next().is_none());
 }
 
 /// Failure mode: SpatialMap3D query with a zero-volume AABB

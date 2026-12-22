@@ -39,7 +39,9 @@ Package: `acacia-collections`. Zone: runtime.
 2. Non-finite bounds, inverted boxes, negative or non-finite radii, a zero
    leaf size and null or misaligned buffers are refused through
    `set_last_error` or `report`, never passed to the containers.
-3. Query results go into caller buffers and return the count written.
+3. A query writes as many results as fit in the caller's buffer and
+   returns the total match count, so the managed side can tell a full
+   buffer from a truncated one and size a list to fit every match.
 
 ## Dependencies
 

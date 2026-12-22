@@ -118,7 +118,7 @@ fn spatial_map_insert_query_remove_round_trip() {
 }
 
 #[test]
-fn spatial_map_query_truncates_to_buffer_capacity() {
+fn spatial_map_query_fills_the_buffer_and_counts_every_match() {
     acacia_collections_ffi::register();
     // SAFETY: `map` is a live handle from `spatial_map_new`, disposed once at
     // the end; `buf` is a live local of the stated length.
@@ -134,11 +134,17 @@ fn spatial_map_query_truncates_to_buffer_capacity() {
                 Out::from(&mut handle)
             ));
         }
-        // Buffer can only hold 3 results; the query should write at most 3.
-        let mut buf = [0u64; 3];
+        // The buffer holds 3 of the 6 matches: the query fills it and still
+        // counts all 6, so the caller sees that 3 did not fit.
+        let mut buf = [u64::MAX; 4];
         let big_query = ffi_aabb(Vec3::splat(-100.0), Vec3::splat(100.0));
-        let n = acacia_collections_spatial_map3d_query_aabb(map, big_query, buf.as_mut_ptr(), buf.len() as i32);
-        assert_eq!(n, 3);
+        let n = acacia_collections_spatial_map3d_query_aabb(map, big_query, buf.as_mut_ptr(), 3);
+        assert_eq!(n, 6);
+        assert!(buf[..3].iter().all(|value| *value < 6));
+        assert_eq!(buf[3], u64::MAX, "nothing is written past the length given");
+        // A null buffer of length 0 only counts.
+        let count = acacia_collections_spatial_map3d_query_aabb(map, big_query, std::ptr::null_mut(), 0);
+        assert_eq!(count, 6);
         acacia_collections_spatial_map3d_dispose(map);
     }
 }
@@ -187,6 +193,15 @@ fn kd_tree_build_nearest_k_nearest_round_trip() {
         // Distances are non-decreasing.
         assert!(knear_buf[0].distance_sq <= knear_buf[1].distance_sq);
         assert!(knear_buf[1].distance_sq <= knear_buf[2].distance_sq);
+
+        // Two of the three nearest fit; the count is still three, and a `k`
+        // past the tree counts every point.
+        let mut short = [blank_nearest(); 2];
+        let count = acacia_collections_kd_tree3d_k_nearest(tree, Vec3::ZERO, 3, short.as_mut_ptr(), 2);
+        assert_eq!(count, 3);
+        assert_eq!(short[0].value, 10);
+        let every = acacia_collections_kd_tree3d_k_nearest(tree, Vec3::ZERO, i32::MAX, std::ptr::null_mut(), 0);
+        assert_eq!(every, 5);
 
         acacia_collections_kd_tree3d_dispose(tree);
     }
@@ -272,6 +287,23 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
         for w in hits[..nhits as usize].windows(2) {
             assert!(w[0].distance <= w[1].distance);
         }
+
+        // Room for the nearest hit only: it is the one written, and the
+        // count still names all three.
+        let mut nearest = [FfiRayHit {
+            value: 0,
+            distance: 0.0,
+        }];
+        let count = acacia_collections_bvh_tree3d_raycast(
+            tree,
+            Vec3::new(-5.0, 0.0, 0.5),
+            Vec3::X,
+            100.0,
+            nearest.as_mut_ptr(),
+            1,
+        );
+        assert_eq!(count, 3);
+        assert_eq!(nearest[0].value, 1);
 
         acacia_collections_bvh_tree3d_dispose(tree);
     }

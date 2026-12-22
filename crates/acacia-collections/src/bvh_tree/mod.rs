@@ -180,10 +180,33 @@ impl<T: Clone> BvhTree3D<T> {
         out.len() - before
     }
 
+    /// Append sphere-query results to `out`. Returns the number of results
+    /// appended by this call.
+    pub fn query_sphere_into<'a>(&'a self, center: Vec3, radius: f32, out: &mut Vec<&'a T>) -> usize {
+        let before = out.len();
+        out.extend(query::collect_sphere_smallvec(self, center, radius));
+        out.len() - before
+    }
+
     /// Cast a ray through the BVH and return all elements whose AABBs the ray
     /// intersects, ordered by ascending entry distance.
     pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> impl Iterator<Item = RayHit<'_, T>> {
-        query::collect_raycast(self, origin, direction, max_distance).into_iter()
+        query::raycast_hits(self, origin, direction, max_distance)
+    }
+
+    /// Append every element whose AABB the ray intersects to `out`, ordered
+    /// by ascending entry distance, keeping what `out` already holds. Returns
+    /// the number of hits appended by this call.
+    pub fn raycast_into<'a>(
+        &'a self,
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        out: &mut Vec<RayHit<'a, T>>,
+    ) -> usize {
+        let before = out.len();
+        out.extend(query::raycast_hits(self, origin, direction, max_distance));
+        out.len() - before
     }
 
     // ----- internal helpers shared with the query module -------------------

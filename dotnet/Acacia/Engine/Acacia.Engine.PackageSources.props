@@ -1185,6 +1185,7 @@
     <Compile Include="Collections/RingBuffer.cs" />
     <Compile Include="Collections/SpatialMap3D.cs" />
     <Compile Include="Collections/NativeCollectionHandle.cs" />
+    <Compile Include="Collections/NativeQuery.cs" />
     <Compile Include="Collections/ValueMarshal.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;'))))">

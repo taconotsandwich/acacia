@@ -13,13 +13,13 @@ fn small_tree() -> KdTree3D<u32> {
 #[test]
 fn k_zero_returns_empty() {
     let tree = small_tree();
-    assert!(tree.k_nearest(Vec3::ZERO, 0).is_empty());
+    assert!(tree.k_nearest(Vec3::ZERO, 0).next().is_none());
 }
 
 #[test]
 fn k_nearest_orders_ascending() {
     let tree = small_tree();
-    let r = tree.k_nearest(Vec3::ZERO, 3);
+    let r: Vec<_> = tree.k_nearest(Vec3::ZERO, 3).collect();
     assert_eq!(r.len(), 3);
     let d: Vec<f32> = r.iter().map(|x| x.distance_sq).collect();
     assert!(d[0] <= d[1] && d[1] <= d[2]);
@@ -123,7 +123,7 @@ fn k_nearest_matches_brute_force_on_random_points() {
         bf.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let bf_top: Vec<f32> = bf.into_iter().take(k).collect();
 
-        let got = tree.k_nearest(*q, k);
+        let got: Vec<_> = tree.k_nearest(*q, k).collect();
         assert_eq!(got.len(), k);
         let got_d: Vec<f32> = got.iter().map(|r| r.distance_sq).collect();
         for i in 0..k {

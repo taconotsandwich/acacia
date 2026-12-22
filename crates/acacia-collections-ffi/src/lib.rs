@@ -55,10 +55,13 @@ pub(crate) fn validate_non_negative_radius(radius: f32) -> bool {
     true
 }
 
-/// Writes `items` into the front of `out` until either runs out and returns
-/// how many it wrote.
+/// Writes `items` into the front of `out` until it is full and returns how
+/// many items there are in all, clamped to `i32::MAX`: a count above
+/// `out.len()` tells the caller that some did not fit.
 pub(crate) fn fill<T>(out: &mut [MaybeUninit<T>], items: impl IntoIterator<Item = T>) -> i32 {
-    write_iter(out, items).min(i32::MAX as usize) as i32
+    let mut items = items.into_iter();
+    let written = write_iter(out, items.by_ref());
+    written.saturating_add(items.count()).min(i32::MAX as usize) as i32
 }
 
 mod spatial_map;

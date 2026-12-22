@@ -82,12 +82,22 @@ impl<T: Clone> KdTree3D<T> {
         query::nearest(self, query)
     }
 
-    /// Find the `k` nearest points, ordered by ascending squared distance.
+    /// Iterate over the `k` nearest points, ordered by ascending squared
+    /// distance.
     ///
-    /// Returns fewer than `k` results if the tree has fewer than `k` points.
-    /// Returns an empty result when `k == 0`.
-    pub fn k_nearest(&self, query: Vec3, k: usize) -> Vec<NearestResult3D<'_, T>> {
+    /// Yields fewer than `k` results if the tree has fewer than `k` points,
+    /// and none when `k == 0`.
+    pub fn k_nearest(&self, query: Vec3, k: usize) -> impl Iterator<Item = NearestResult3D<'_, T>> {
         query::k_nearest(self, query, k)
+    }
+
+    /// Append the `k` nearest points to `out`, ordered by ascending squared
+    /// distance, keeping what `out` already holds. Returns the number of
+    /// results appended by this call.
+    pub fn k_nearest_into<'a>(&'a self, query: Vec3, k: usize, out: &mut Vec<NearestResult3D<'a, T>>) -> usize {
+        let before = out.len();
+        out.extend(query::k_nearest(self, query, k));
+        out.len() - before
     }
 
     /// Iterate over all points within `radius` of `query`, unordered.

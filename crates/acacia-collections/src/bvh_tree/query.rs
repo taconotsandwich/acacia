@@ -101,16 +101,27 @@ pub(super) fn collect_sphere_smallvec<'a, T: Clone>(
     out
 }
 
-/// Raycast: drive parry's traversal manually, prune by node AABB ray-hit,
-/// then for each live leaf compute the slab-method entry distance against
-/// **our** AABB (so we never depend on parry's leaf AABB rounding). Sort the
-/// hit list by ascending distance to satisfy the raycast-ordering property.
-pub(super) fn collect_raycast<'a, T: Clone>(
+/// Every element the ray hits, by ascending entry distance.
+pub(super) fn raycast_hits<'a, T: Clone>(
     tree: &'a BvhTree3D<T>,
     origin: Vec3,
     direction: Vec3,
     max_distance: f32,
-) -> Vec<RayHit<'a, T>> {
+) -> impl Iterator<Item = RayHit<'a, T>> + 'a {
+    let hits = sorted_ray_hits(tree, origin, direction, max_distance);
+    hits.into_iter().filter_map(move |(d, idx)| {
+        tree.leaf_slot(idx)
+            .and_then(|s| s.value.as_ref())
+            .map(|v| RayHit { value: v, distance: d })
+    })
+}
+
+/// Every hit leaf as `(entry distance, leaf key)`, by ascending distance.
+///
+/// Drives parry's traversal manually, pruning by node AABB ray-hit, then for
+/// each live leaf computes the slab-method entry distance against **our**
+/// AABB (so we never depend on parry's leaf AABB rounding).
+fn sorted_ray_hits<T: Clone>(tree: &BvhTree3D<T>, origin: Vec3, direction: Vec3, max_distance: f32) -> Vec<(f32, u32)> {
     // Zero-length direction: empty result.
     if tree.is_empty() || direction.length_squared() == 0.0 || max_distance <= 0.0 {
         return Vec::new();
@@ -143,13 +154,7 @@ pub(super) fn collect_raycast<'a, T: Clone>(
     });
 
     hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(core::cmp::Ordering::Equal));
-    hits.into_iter()
-        .filter_map(|(d, idx)| {
-            tree.leaf_slot(idx)
-                .and_then(|s| s.value.as_ref())
-                .map(|v| RayHit { value: v, distance: d })
-        })
-        .collect()
+    hits
 }
 
 #[cfg(test)]

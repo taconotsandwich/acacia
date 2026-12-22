@@ -20234,7 +20234,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
+    /// <summary>Find all elements whose AABBs overlap the query AABB. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map3d_query_aabb")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_collections_spatial_map3d_query_aabb_native(ulong map, FfiAabb3D query, IntPtr out_buf, int buf_len);
@@ -20258,7 +20258,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Find all elements whose AABBs overlap a sphere. Returns the number written (capped at buf_len).</summary>
+    /// <summary>Find all elements whose AABBs overlap a sphere. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map3d_query_sphere")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_collections_spatial_map3d_query_sphere_native(ulong map, Vec3 center, float radius, IntPtr out_buf, int buf_len);
@@ -20379,7 +20379,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Find the k nearest points to query, ordered by ascending squared distance. Returns the number written (capped at min(k, buf_len)).</summary>
+    /// <summary>Find the k nearest points to query, ordered by ascending squared distance. Writes up to buf_len results and returns min(k, len), which exceeds buf_len when some did not fit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree3d_k_nearest")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_collections_kd_tree3d_k_nearest_native(ulong tree, Vec3 query, int k, IntPtr out_buf, int buf_len);
@@ -20403,7 +20403,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Find all points within radius of query. Returns the number written (capped at buf_len).</summary>
+    /// <summary>Find all points within radius of query. Writes up to buf_len results and returns the total match count, which exceeds buf_len when some did not fit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree3d_within_radius")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_collections_kd_tree3d_within_radius_native(ulong tree, Vec3 query, float radius, IntPtr out_buf, int buf_len);
@@ -20623,7 +20623,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
+    /// <summary>Find all elements whose AABBs overlap the query AABB. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree3d_query_aabb")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_collections_bvh_tree3d_query_aabb_native(ulong tree, FfiAabb3D query, IntPtr out_buf, int buf_len);
@@ -20647,7 +20647,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Cast a ray through the BvhTree3D and return hit elements ordered by ascending entry distance. Returns the number written (capped at buf_len).</summary>
+    /// <summary>Cast a ray through the BvhTree3D and return hit elements ordered by ascending entry distance. Writes up to buf_len hits and returns the total hit count, which exceeds buf_len when some did not fit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree3d_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_collections_bvh_tree3d_raycast_native(ulong tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len);

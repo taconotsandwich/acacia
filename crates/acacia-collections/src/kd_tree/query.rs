@@ -49,27 +49,31 @@ fn nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, best: &mut Opt
     }
 }
 
-pub(super) fn k_nearest<'a, T>(tree: &'a KdTree3D<T>, query: Vec3, k: usize) -> Vec<NearestResult3D<'a, T>> {
-    if k == 0 || tree.root == NIL {
-        return Vec::new();
+pub(super) fn k_nearest<'a, T>(
+    tree: &'a KdTree3D<T>,
+    query: Vec3,
+    k: usize,
+) -> impl Iterator<Item = NearestResult3D<'a, T>> + 'a {
+    // The heap never holds more than the tree, so a huge `k` from a script
+    // costs no more than `k == len`.
+    let k = k.min(tree.nodes.len());
+    let mut sorted = Vec::new();
+    if k > 0 && tree.root != NIL {
+        // Max-heap keyed by squared distance: the root holds the *farthest*
+        // of the current best k, so once the heap is full a new candidate can
+        // be rejected by comparing against the root only.
+        let mut heap: BoundedMaxHeap = BoundedMaxHeap::new(k);
+        k_nearest_recursive(&tree.nodes, tree.root, query, &mut heap);
+        sorted = heap.into_sorted_ascending();
     }
-    // Max-heap keyed by squared distance: the root holds the *farthest* of
-    // the current best k, so once the heap is full a new candidate can be
-    // rejected by comparing against the root only.
-    let mut heap: BoundedMaxHeap = BoundedMaxHeap::new(k);
-    k_nearest_recursive(&tree.nodes, tree.root, query, &mut heap);
-
-    let mut sorted = heap.into_sorted_ascending();
-    let mut out: Vec<NearestResult3D<'a, T>> = Vec::with_capacity(sorted.len());
-    for (idx, d2) in sorted.drain(..) {
+    sorted.into_iter().map(move |(idx, d2)| {
         let node = &tree.nodes[idx as usize];
-        out.push(NearestResult3D {
+        NearestResult3D {
             value: &node.value,
             position: node.position,
             distance_sq: d2,
-        });
-    }
-    out
+        }
+    })
 }
 
 fn k_nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, heap: &mut BoundedMaxHeap) {

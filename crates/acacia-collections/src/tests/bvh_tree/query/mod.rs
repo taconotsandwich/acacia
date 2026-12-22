@@ -37,6 +37,35 @@ fn raycast_respects_max_distance() {
 }
 
 #[test]
+fn raycast_into_appends_hits_by_distance() {
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
+    tree.insert(cube_at(Vec3::new(8.0, -0.5, -0.5), 1.0), 2);
+    tree.insert(cube_at(Vec3::new(3.0, -0.5, -0.5), 1.0), 1);
+    tree.insert(cube_at(Vec3::new(3.0, 10.0, -0.5), 1.0), 3);
+    let first = tree.raycast(Vec3::ZERO, Vec3::X, 100.0).next().expect("a hit");
+    let mut out = vec![first];
+    let n = tree.raycast_into(Vec3::ZERO, Vec3::X, 100.0, &mut out);
+    assert_eq!(n, 2);
+    assert_eq!(out.iter().map(|h| *h.value).collect::<Vec<_>>(), vec![1, 1, 2]);
+    assert_eq!(out.iter().map(|h| h.distance).collect::<Vec<_>>(), vec![3.0, 3.0, 8.0]);
+    assert_eq!(tree.raycast_into(Vec3::ZERO, Vec3::ZERO, 100.0, &mut out), 0);
+    assert_eq!(out.len(), 3);
+}
+
+#[test]
+fn query_sphere_into_appends_and_refuses_a_negative_radius() {
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
+    tree.insert(cube_at(Vec3::ZERO, 1.0), 5);
+    tree.insert(cube_at(Vec3::splat(20.0), 1.0), 6);
+    let sentinel = 999u32;
+    let mut out: Vec<&u32> = vec![&sentinel];
+    assert_eq!(tree.query_sphere_into(Vec3::splat(0.5), 0.25, &mut out), 1);
+    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![999, 5]);
+    assert_eq!(tree.query_sphere_into(Vec3::splat(0.5), -1.0, &mut out), 0);
+    assert_eq!(out.len(), 2);
+}
+
+#[test]
 fn query_aabb_into_appends() {
     let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let aabb = cube_at(Vec3::ZERO, 1.0);

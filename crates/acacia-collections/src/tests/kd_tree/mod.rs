@@ -6,7 +6,7 @@ fn empty_tree_has_zero_len() {
     assert_eq!(tree.len(), 0);
     assert!(tree.is_empty());
     assert!(tree.nearest(Vec3::ZERO).is_none());
-    assert!(tree.k_nearest(Vec3::ZERO, 5).is_empty());
+    assert!(tree.k_nearest(Vec3::ZERO, 5).next().is_none());
     let mut out = Vec::new();
     let n = tree.within_radius_into(Vec3::ZERO, 100.0, &mut out);
     assert_eq!(n, 0);
@@ -42,7 +42,7 @@ fn within_radius_recurses_both_sides_of_split() {
 #[test]
 fn k_nearest_replaces_in_bounded_heap() {
     let tree = KdTree3D::build((0..10).map(|i| (Vec3::new(i as f32, 0.0, 0.0), i as u32)));
-    let got = tree.k_nearest(Vec3::new(5.0, 0.0, 0.0), 3);
+    let got: Vec<_> = tree.k_nearest(Vec3::new(5.0, 0.0, 0.0), 3).collect();
     assert_eq!(got.len(), 3);
     let mut vals: Vec<u32> = got.iter().map(|r| *r.value).collect();
     vals.sort();
@@ -72,7 +72,7 @@ fn single_point_nearest_returns_it() {
 fn single_point_k_nearest_one() {
     let p = Vec3::new(5.0, 0.0, 0.0);
     let tree = KdTree3D::build([(p, 7u32)]);
-    let r = tree.k_nearest(Vec3::ZERO, 1);
+    let r: Vec<_> = tree.k_nearest(Vec3::ZERO, 1).collect();
     assert_eq!(r.len(), 1);
     assert_eq!(*r[0].value, 7);
 }
@@ -81,6 +81,25 @@ fn single_point_k_nearest_one() {
 fn single_point_k_nearest_more_than_len() {
     let p = Vec3::new(5.0, 0.0, 0.0);
     let tree = KdTree3D::build([(p, 7u32)]);
-    let r = tree.k_nearest(Vec3::ZERO, 3);
+    let r: Vec<_> = tree.k_nearest(Vec3::ZERO, 3).collect();
     assert_eq!(r.len(), 1);
+}
+
+#[test]
+fn k_nearest_into_appends_by_distance() {
+    let tree = KdTree3D::build((0..10).map(|i| (Vec3::new(i as f32, 0.0, 0.0), i as u32)));
+    let first = tree.nearest(Vec3::new(9.0, 0.0, 0.0)).expect("a point");
+    let mut out = vec![first];
+    let n = tree.k_nearest_into(Vec3::new(5.2, 0.0, 0.0), 3, &mut out);
+    assert_eq!(n, 3);
+    assert_eq!(out.iter().map(|r| *r.value).collect::<Vec<_>>(), vec![9, 5, 6, 4]);
+    assert_eq!(tree.k_nearest_into(Vec3::ZERO, 0, &mut out), 0);
+    assert_eq!(out.len(), 4);
+}
+
+#[test]
+fn k_nearest_past_the_tree_yields_every_point() {
+    let tree = KdTree3D::build((0..4).map(|i| (Vec3::new(i as f32, 0.0, 0.0), i as u32)));
+    let values: Vec<u32> = tree.k_nearest(Vec3::ZERO, usize::MAX).map(|r| *r.value).collect();
+    assert_eq!(values, vec![0, 1, 2, 3]);
 }

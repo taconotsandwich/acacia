@@ -176,6 +176,14 @@ impl<T: Clone> SpatialMap3D<T> {
         query::collect_sphere(&self.inner, center, radius, out);
         out.len() - before
     }
+
+    /// Append frustum-query results to `out`. Returns the number of results
+    /// appended by this call.
+    pub fn query_frustum_into<'a>(&'a self, frustum: &Frustum, out: &mut Vec<&'a T>) -> usize {
+        let before = out.len();
+        query::collect_frustum(&self.inner, frustum, out);
+        out.len() - before
+    }
 }
 
 #[cfg(test)]

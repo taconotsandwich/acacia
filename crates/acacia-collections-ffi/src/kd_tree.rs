@@ -117,9 +117,11 @@ pub extern "C" fn acacia_collections_kd_tree3d_nearest(
 }
 
 /// Find the `k` nearest points to `query`, ordered by ascending squared
-/// distance. Writes up to `min(k, buf_len)` results to `out_buf` and returns
-/// the number written. Returns `0` with the last error set when `buf_len` or
-/// `k` is negative or `out_buf` is null or misaligned while `buf_len > 0`.
+/// distance. Writes up to `buf_len` of them to `out_buf` and returns how many
+/// there are, `min(k, len)`, which exceeds `buf_len` when some did not fit.
+/// Returns `0` when `tree` is not live, and `0` with the last error set when
+/// `buf_len` or `k` is negative, `out_buf` is null or misaligned while
+/// `buf_len > 0`, or `query` is not finite.
 ///
 /// # Safety
 ///
@@ -147,27 +149,23 @@ pub unsafe extern "C" fn acacia_collections_kd_tree3d_k_nearest(
             set_last_error("k must be non-negative");
             return 0;
         }
-        if out.is_empty() || k == 0 {
-            return 0;
-        }
         TREES
             .with_mut(tree, |tree| {
                 if !vec3_is_finite(query) {
                     set_last_error("kd-tree query must contain only finite values");
                     return 0;
                 }
-                let results = tree.k_nearest(query, (k as usize).min(out.len()));
-                fill(out, results.into_iter().map(nearest_to_ffi))
+                fill(out, tree.k_nearest(query, k as usize).map(nearest_to_ffi))
             })
             .unwrap_or(0)
     })
 }
 
 /// Find all points within `radius` of `query`. Writes up to `buf_len` results
-/// to `out_buf` and returns the number written. Returns `0` when `tree` is
-/// not live or the buffer is empty, and `0` with the last error set when
-/// `buf_len` is negative or `out_buf` is null or misaligned while
-/// `buf_len > 0`.
+/// to `out_buf` and returns the total match count, which exceeds `buf_len`
+/// when some did not fit. Returns `0` when `tree` is not live, and `0` with
+/// the last error set when `buf_len` is negative, `out_buf` is null or
+/// misaligned while `buf_len > 0`, or the query or radius is invalid.
 ///
 /// # Safety
 ///
@@ -191,9 +189,6 @@ pub unsafe extern "C" fn acacia_collections_kd_tree3d_within_radius(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         TREES
             .with_mut(tree, |tree| {
                 if !vec3_is_finite(query) {

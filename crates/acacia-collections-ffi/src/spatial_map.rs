@@ -160,10 +160,10 @@ pub extern "C" fn acacia_collections_spatial_map3d_len(map: u64) -> i32 {
 }
 
 /// Find all elements whose AABBs overlap `query`. Writes up to `buf_len`
-/// values to `out_buf`; returns the number written. Returns `0` when `map`
-/// is not live or the buffer is empty, and `0` with the last error set when
-/// `buf_len` is negative or `out_buf` is null or misaligned while
-/// `buf_len > 0`.
+/// values to `out_buf` and returns the total match count, which exceeds
+/// `buf_len` when some did not fit. Returns `0` when `map` is not live, and
+/// `0` with the last error set when `buf_len` is negative, `out_buf` is null
+/// or misaligned while `buf_len > 0`, or `query` is invalid.
 ///
 /// # Safety
 ///
@@ -185,9 +185,6 @@ pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_aabb(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         MAPS.with_mut(map, |map| {
             if !validate_aabb(query) {
                 return 0;
@@ -199,10 +196,10 @@ pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_aabb(
 }
 
 /// Find all elements whose AABBs overlap a sphere. Writes up to `buf_len`
-/// values to `out_buf`; returns the number written. Returns `0` when `map`
-/// is not live or the buffer is empty, and `0` with the last error set when
-/// `buf_len` is negative or `out_buf` is null or misaligned while
-/// `buf_len > 0`.
+/// values to `out_buf` and returns the total match count, which exceeds
+/// `buf_len` when some did not fit. Returns `0` when `map` is not live, and
+/// `0` with the last error set when `buf_len` is negative, `out_buf` is null
+/// or misaligned while `buf_len > 0`, or the sphere is invalid.
 ///
 /// # Safety
 ///
@@ -225,9 +222,6 @@ pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_sphere(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         MAPS.with_mut(map, |map| {
             if !vec3_is_finite(center) {
                 set_last_error("sphere center must contain only finite values");

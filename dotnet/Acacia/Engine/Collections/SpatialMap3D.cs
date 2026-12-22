@@ -103,47 +103,72 @@ public sealed class SpatialMap3D<T> : IDisposable
         });
 
     /// <summary>
-    /// Find elements whose AABBs overlap <paramref name="query"/>. Writes up to
-    /// <c>results.Length</c> values into <paramref name="results"/> and returns the number written.
-    /// Results are truncated (not all matches reported) when the buffer is smaller than the match set.
+    /// Find the elements whose AABBs overlap <paramref name="query"/>. Writes as many as fit into
+    /// <paramref name="results"/> and returns the total match count, which exceeds
+    /// <c>results.Length</c> when some did not fit.
     /// </summary>
     public int QueryAabb(Aabb3D query, Span<T> results)
     {
-        FfiAabb3D ffiQuery = query.AsFfi();
-        return ValueMarshal.QueryIds(
-            _handle,
-            nameof(SpatialMap3D<T>),
-            in ffiQuery,
-            results,
-            static (ulong raw, in FfiAabb3D box, IntPtr p, int len) =>
-                NativeMethods.acacia_collections_spatial_map3d_query_aabb(raw, box, p, len)
-        );
-    }
-
-    /// <summary>
-    /// Find elements whose AABBs overlap the sphere defined by <paramref name="center"/>
-    /// and <paramref name="radius"/>. Returns the number written into <paramref name="results"/>.
-    /// </summary>
-    public int QuerySphere(Vector3 center, float radius, Span<T> results)
-    {
-        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
-        radius = RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
-        var state = (
-            Center: new Vec3
-            {
-                X = center.X,
-                Y = center.Y,
-                Z = center.Z,
-            },
-            Radius: radius
-        );
-        return ValueMarshal.QueryIds(
+        FfiAabb3D state = query.AsFfi();
+        return NativeQuery.IntoSpan<FfiAabb3D, ulong, T>(
             _handle,
             nameof(SpatialMap3D<T>),
             in state,
             results,
-            static (ulong raw, in (Vec3 Center, float Radius) q, IntPtr p, int len) =>
-                NativeMethods.acacia_collections_spatial_map3d_query_sphere(raw, q.Center, q.Radius, p, len)
+            RunAabb,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
+    /// <summary>
+    /// Clear <paramref name="results"/> and fill it with every element whose AABB overlaps
+    /// <paramref name="query"/>. Returns the match count.
+    /// </summary>
+    public int QueryAabb(Aabb3D query, List<T> results)
+    {
+        FfiAabb3D state = query.AsFfi();
+        return NativeQuery.IntoList<FfiAabb3D, ulong, T>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            in state,
+            results,
+            RunAabb,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
+    /// <summary>
+    /// Find the elements whose AABBs overlap the sphere at <paramref name="center"/> with
+    /// <paramref name="radius"/>. Writes as many as fit into <paramref name="results"/> and returns
+    /// the total match count, which exceeds <c>results.Length</c> when some did not fit.
+    /// </summary>
+    public int QuerySphere(Vector3 center, float radius, Span<T> results)
+    {
+        (Vec3 Center, float Radius) state = SphereState(center, radius);
+        return NativeQuery.IntoSpan<(Vec3 Center, float Radius), ulong, T>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            in state,
+            results,
+            RunSphere,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
+    /// <summary>
+    /// Clear <paramref name="results"/> and fill it with every element whose AABB overlaps the
+    /// sphere at <paramref name="center"/> with <paramref name="radius"/>. Returns the match count.
+    /// </summary>
+    public int QuerySphere(Vector3 center, float radius, List<T> results)
+    {
+        (Vec3 Center, float Radius) state = SphereState(center, radius);
+        return NativeQuery.IntoList<(Vec3 Center, float Radius), ulong, T>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            in state,
+            results,
+            RunSphere,
+            ValueMarshal.UnpackValue<T>
         );
     }
 
@@ -167,4 +192,16 @@ public sealed class SpatialMap3D<T> : IDisposable
 
     /// <summary>Release the native handle.</summary>
     public void Dispose() => _handle.Dispose();
+
+    private static int RunAabb(ulong raw, in FfiAabb3D query, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_spatial_map3d_query_aabb(raw, query, buffer, capacity);
+
+    private static (Vec3 Center, float Radius) SphereState(Vector3 center, float radius)
+    {
+        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
+        return (center.AsFfi(), RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius)));
+    }
+
+    private static int RunSphere(ulong raw, in (Vec3 Center, float Radius) query, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_spatial_map3d_query_sphere(raw, query.Center, query.Radius, buffer, capacity);
 }

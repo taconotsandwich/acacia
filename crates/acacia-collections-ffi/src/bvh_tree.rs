@@ -178,10 +178,10 @@ pub extern "C" fn acacia_collections_bvh_tree3d_rebuild(tree: u64) {
 }
 
 /// Find all elements whose AABBs overlap `query`. Writes up to `buf_len`
-/// values to `out_buf`; returns the number written. Returns `0` when `tree`
-/// is not live or the buffer is empty, and `0` with the last error set when
-/// `buf_len` is negative or `out_buf` is null or misaligned while
-/// `buf_len > 0`.
+/// values to `out_buf` and returns the total match count, which exceeds
+/// `buf_len` when some did not fit. Returns `0` when `tree` is not live, and
+/// `0` with the last error set when `buf_len` is negative, `out_buf` is null
+/// or misaligned while `buf_len > 0`, or `query` is invalid.
 ///
 /// # Safety
 ///
@@ -203,9 +203,6 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_query_aabb(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         TREES
             .with_mut(tree, |tree| {
                 if !validate_aabb(query) {
@@ -218,10 +215,11 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_query_aabb(
 }
 
 /// Cast a ray through the BVH. Writes up to `buf_len` hits to `out_buf`,
-/// ordered by ascending entry distance. Returns the number written. Returns
-/// `0` when `tree` is not live or the buffer is empty, and `0` with the last
-/// error set when `buf_len` is negative or `out_buf` is null or misaligned
-/// while `buf_len > 0`.
+/// ordered by ascending entry distance, and returns the total hit count,
+/// which exceeds `buf_len` when some did not fit. Returns `0` when `tree` is
+/// not live, and `0` with the last error set when `buf_len` is negative,
+/// `out_buf` is null or misaligned while `buf_len > 0`, or the ray is
+/// invalid.
 ///
 /// # Safety
 ///
@@ -245,9 +243,6 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_raycast(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         TREES
             .with_mut(tree, |tree| {
                 if !vec3_is_finite(origin) {

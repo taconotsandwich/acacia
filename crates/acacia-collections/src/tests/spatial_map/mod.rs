@@ -190,6 +190,18 @@ fn box_frustum(r: f32) -> Frustum {
 }
 
 #[test]
+fn query_frustum_into_is_append_mode() {
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
+    map.insert(cube_at(Vec3::splat(-0.5), 1.0), 3);
+    map.insert(cube_at(Vec3::splat(50.0), 1.0), 4);
+    let sentinel = 999u32;
+    let mut out: Vec<&u32> = vec![&sentinel];
+    let n = map.query_frustum_into(&box_frustum(2.0), &mut out);
+    assert_eq!(n, 1);
+    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![999, 3]);
+}
+
+#[test]
 fn insert_batch_inserts_all() {
     let mut map: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
     map.insert_batch((0..5u32).map(|i| (cube_at(Vec3::splat(i as f32), 0.5), i)));
