@@ -19,6 +19,10 @@ use acacia_editor_protocol::{
 };
 use serde_json::{Value, json};
 
+#[cfg(feature = "build")]
+use crate::build;
+#[cfg(feature = "run")]
+use crate::run;
 use crate::{check, doctor, error::CliError};
 
 struct HostedRoute {
@@ -36,6 +40,21 @@ static ROUTES: &[HostedRoute] = &[
         api: api::PROJECT_DOCTOR,
         run: doctor::run,
     },
+    #[cfg(feature = "build")]
+    HostedRoute {
+        api: api::PROJECT_BUILD,
+        run: build::run_build,
+    },
+    #[cfg(feature = "build")]
+    HostedRoute {
+        api: api::PROJECT_CLEAN,
+        run: build::run_clean,
+    },
+    #[cfg(feature = "run")]
+    HostedRoute {
+        api: api::PROJECT_RUN,
+        run: run::run,
+    },
 ];
 
 /// One call of a route, its arguments of the types the route's spec declares.
@@ -50,6 +69,11 @@ pub struct RouteCall<'a> {
 impl RouteCall<'_> {
     pub fn is_cancelled(&self) -> bool {
         self.cancellation.load(Ordering::Acquire)
+    }
+
+    /// The project of a route that acts on nothing else.
+    pub fn required_project(&self) -> Result<&Path, CliError> {
+        self.project.ok_or(CliError::ProjectRequired)
     }
 }
 

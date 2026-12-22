@@ -1,20 +1,16 @@
 use std::{
     path::Path,
     process::{Child, Command},
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 
-use acacia_asset::RuntimeRole;
-use acacia_build::{BuildProfile, TargetPlatform, cmd_build};
+use acacia_build::{BuildProfile, TargetPlatform};
 use acacia_process_supervisor::ProcessContainment;
 use wait_timeout::ChildExt;
 
 use crate::error::RunError;
-use crate::run::RunInspectConfig;
+use crate::run::{CANCELLATION_POLL, RunInspectConfig, build_client, check_cancellation};
 
 pub(super) fn run_desktop(
     project: &Path,
@@ -22,6 +18,7 @@ pub(super) fn run_desktop(
     target: TargetPlatform,
     smoke: Option<Duration>,
     inspect: Option<&RunInspectConfig>,
+    cancellation: &Arc<AtomicBool>,
 ) -> Result<(), RunError> {
     if !target.is_native_host() {
         return Err(RunError::DesktopHostMismatch {
@@ -30,15 +27,11 @@ pub(super) fn run_desktop(
             host_arch: std::env::consts::ARCH,
         });
     }
-    let paths = cmd_build(project, profile, target, RuntimeRole::Client)?;
+    let paths = build_client(project, profile, target, cancellation)?;
     let executable = paths
         .bundle_executable()
         .ok_or(RunError::UnsupportedTarget { target })?;
-    let canceled = Arc::new(AtomicBool::new(false));
-    let signal = Arc::clone(&canceled);
-    ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))
-        .map_err(|source| RunError::InterruptHandler { source })?;
-    run_executable(&executable, smoke, inspect, &|| canceled.load(Ordering::Relaxed))
+    run_executable(&executable, smoke, inspect, cancellation)
 }
 
 struct RunningPlayer {
@@ -58,7 +51,7 @@ fn run_executable(
     executable: &Path,
     smoke: Option<Duration>,
     inspect: Option<&RunInspectConfig>,
-    canceled: &dyn Fn() -> bool,
+    cancellation: &AtomicBool,
 ) -> Result<(), RunError> {
     if !executable.is_file() {
         return Err(RunError::PlayerNotFound {
@@ -78,9 +71,7 @@ fn run_executable(
     let mut player = RunningPlayer { child, containment };
     let deadline = smoke.map(|duration| Instant::now() + duration);
     loop {
-        if canceled() {
-            return Err(RunError::PlayerInterrupted);
-        }
+        check_cancellation(cancellation)?;
         if let Some(status) = player.child.try_wait()? {
             return if smoke.is_some() {
                 Err(RunError::PlayerSmokeExitedEarly { status })
@@ -90,10 +81,10 @@ fn run_executable(
                 Err(RunError::PlayerNonZeroExit { status })
             };
         }
-        let wait = deadline.map_or(Duration::from_millis(100), |deadline| {
+        let wait = deadline.map_or(CANCELLATION_POLL, |deadline| {
             deadline
                 .saturating_duration_since(Instant::now())
-                .min(Duration::from_millis(100))
+                .min(CANCELLATION_POLL)
         });
         if wait.is_zero() {
             return Ok(());

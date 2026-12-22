@@ -4,10 +4,24 @@ use std::{
     time::{Duration, Instant},
 };
 
+use acacia_editor_protocol::jobs::{Job, JobId, JobStore};
 use sha2::{Digest, Sha256};
 
 pub(super) fn acacia_bin() -> &'static str {
     env!("CARGO_BIN_EXE_acacia")
+}
+
+/// Where a project keeps its job records.
+pub(super) const JOB_RECORDS: &str = ".acacia/editor/jobs";
+
+/// The job record the one command run in `project` left.
+pub(super) fn recorded_job(project: &Path) -> Option<Job> {
+    let sessions = fs::read_dir(project.join(JOB_RECORDS))
+        .ok()?
+        .map(|session| session.unwrap().file_name().into_string().unwrap())
+        .collect::<Vec<_>>();
+    assert!(sessions.len() <= 1, "{sessions:?}");
+    JobStore::read(project, JobId::new(sessions.first()?, 1).as_str())
 }
 
 pub(super) fn decode_hex(encoded: &str) -> Vec<u8> {

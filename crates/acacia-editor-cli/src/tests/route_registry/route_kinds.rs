@@ -12,7 +12,7 @@ use acacia_editor_protocol::routes::{
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 227;
+const TOTAL_ROUTES: usize = 228;
 /// Routes reachable on the host surface (`Host` plus `Override` bindings).
 const HOST_BOUND_ROUTES: usize = 212;
 /// Routes reachable on the live surface (`Live` plus `Override` bindings).
@@ -22,7 +22,7 @@ const LIVE_ONLY_ROUTES: usize = 13;
 /// Routes bound on both surfaces at once (`Override` bindings).
 const OVERRIDE_ROUTES: usize = 3;
 /// Routes only the `acacia` command line serves (`Cli` bindings).
-const CLI_ONLY_ROUTES: usize = 2;
+const CLI_ONLY_ROUTES: usize = 3;
 
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 53;
@@ -34,10 +34,10 @@ const HOST_JOB: usize = 4;
 const TOTAL_QUERY: usize = 57;
 const TOTAL_COMMAND: usize = 76;
 const TOTAL_COMMAND_VALUE: usize = 89;
-const TOTAL_JOB: usize = 5;
+const TOTAL_JOB: usize = 6;
 
 /// Every route per scope.
-const PROJECT_ROUTES: usize = 10;
+const PROJECT_ROUTES: usize = 11;
 const LAUNCHER_ROUTES: usize = 7;
 const SESSION_ROUTES: usize = 199;
 const WINDOW_ROUTES: usize = 11;
@@ -75,7 +75,7 @@ const GROUP_LENGTHS: [(&str, usize); 26] = [
     ("graph", 30),
     ("jobs", 3),
     ("live", 13),
-    ("project", 2),
+    ("project", 3),
 ];
 
 fn count_kind(kind: RouteKind, mut keep: impl FnMut(&RouteSpec) -> bool) -> usize {

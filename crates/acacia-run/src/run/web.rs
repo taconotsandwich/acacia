@@ -3,16 +3,14 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
+use std::sync::{Arc, atomic::AtomicBool};
 use std::time::{Duration, Instant};
 
-use acacia_asset::RuntimeRole;
-use acacia_build::cmd_build;
 use acacia_build::{BuildProfile, TargetPlatform};
 
 use super::web_relay::{PrefixedStream, WebInspectRelay};
 use crate::error::RunError;
-use crate::run::RunInspectConfig;
+use crate::run::{RunInspectConfig, build_client, check_cancellation};
 
 const MAX_HTTP_HEADER_BYTES: usize = 16 * 1024;
 
@@ -23,8 +21,9 @@ pub(super) fn run_web(
     port: Option<u16>,
     open_browser: bool,
     inspect: Option<RunInspectConfig>,
+    cancellation: &Arc<AtomicBool>,
 ) -> Result<(), RunError> {
-    let bundle_dir = cmd_build(project_dir, profile, TargetPlatform::Web, RuntimeRole::Client)?.bundle_entry();
+    let bundle_dir = build_client(project_dir, profile, TargetPlatform::Web, cancellation)?.bundle_entry();
     if !bundle_dir.join("index.html").is_file() {
         return Err(RunError::WebBundleNotFound { dir: bundle_dir });
     }
@@ -53,46 +52,41 @@ pub(super) fn run_web(
         launch_default_browser(&url)?;
     }
 
-    let result = serve(listener, &bundle_dir, smoke, relay.as_ref());
+    let result = serve(listener, &bundle_dir, smoke, relay.as_ref(), cancellation);
     if let Some(relay) = relay {
         relay.shutdown();
     }
     result
 }
 
+/// Serve `root` until the smoke duration is over or the run is cancelled.
 fn serve(
     listener: TcpListener,
     root: &Path,
     smoke: Option<Duration>,
     relay: Option<&Arc<WebInspectRelay>>,
+    cancellation: &AtomicBool,
 ) -> Result<(), RunError> {
-    match smoke {
-        Some(duration) => {
-            listener.set_nonblocking(true)?;
-            let deadline = Instant::now() + duration;
-            while Instant::now() < deadline {
-                match listener.accept() {
-                    Ok((stream, _)) => {
-                        // BSD-derived hosts hand the accepted socket the
-                        // listener's non-blocking flag, and serving a
-                        // connection reads it as an ordinary blocking stream.
-                        stream.set_nonblocking(false)?;
-                        log_connection_error(serve_connection_with_relay(stream, root, relay));
-                    }
-                    Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
-                        std::thread::sleep(Duration::from_millis(10));
-                    }
-                    Err(err) => return Err(err.into()),
-                }
-            }
+    listener.set_nonblocking(true)?;
+    let started = Instant::now();
+    loop {
+        check_cancellation(cancellation)?;
+        if let Some(duration) = smoke.filter(|duration| started.elapsed() >= *duration) {
             eprintln!("Web smoke server completed after {}s", duration.as_secs());
-            Ok(())
+            return Ok(());
         }
-        None => {
-            for stream in listener.incoming() {
-                log_connection_error(serve_connection_with_relay(stream?, root, relay));
+        match listener.accept() {
+            Ok((stream, _)) => {
+                // BSD-derived hosts hand the accepted socket the listener's
+                // non-blocking flag, and serving a connection reads it as an
+                // ordinary blocking stream.
+                stream.set_nonblocking(false)?;
+                log_connection_error(serve_connection_with_relay(stream, root, relay));
             }
-            Ok(())
+            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(err) => return Err(err.into()),
         }
     }
 }

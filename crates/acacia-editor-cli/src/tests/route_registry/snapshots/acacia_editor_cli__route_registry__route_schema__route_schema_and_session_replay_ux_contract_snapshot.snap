@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 227,
-  "registeredRouteCount": 227,
+  "describedRouteCount": 228,
+  "registeredRouteCount": 228,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -1033,6 +1033,31 @@ expression: value
           "name": "options",
           "required": false,
           "type": "object | null"
+        },
+        {
+          "name": "host",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "managedMode",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "sizeReport",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "name": "sizeReference",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "importCacheRetry",
+          "required": false,
+          "type": "string"
         }
       ],
       "kind": "job",
@@ -5147,7 +5172,22 @@ expression: value
       "arguments": [
         {
           "name": "id",
-          "required": true,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "role",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "target",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "profile",
+          "required": false,
           "type": "string"
         }
       ],
@@ -5422,6 +5462,54 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object { ready: bool, duration_ms: f64, host: object { os: string, architecture: string }, checks: list<object { name: string, required: bool, available: bool, detail: string, duration_ms: f64 }> }",
+      "scope": "project",
+      "surfaces": [
+        "cli"
+      ]
+    },
+    {
+      "api": "Acacia.Project.Run",
+      "arguments": [
+        {
+          "name": "profile",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "target",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "role",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "smokeSeconds",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "webPort",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "noOpen",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "name": "inspect",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "job",
+      "refresh": [],
+      "requirements": [],
+      "result": "null",
       "scope": "project",
       "surfaces": [
         "cli"

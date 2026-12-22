@@ -1,25 +1,25 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Arc, atomic::AtomicBool};
 use std::time::Duration;
 
-use acacia_asset::RuntimeRole;
 use acacia_build::bundle::{GRADLE_WRAPPER, resolve_android_sdk, sanitize_identifier};
-use acacia_build::cmd_build;
 use acacia_build::{BuildProfile, TargetPlatform};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::RunError;
-use crate::run::RunInspectConfig;
+use crate::run::{RunInspectConfig, build_client, check_cancellation, keep_running};
 
 pub(super) fn run_android(
     project_dir: &Path,
     profile: BuildProfile,
     smoke: Option<Duration>,
     inspect: Option<&RunInspectConfig>,
+    cancellation: &Arc<AtomicBool>,
 ) -> Result<(), RunError> {
     // 1. Build: emits the Gradle project, native `.so`, packed data, and the
     //    asset-extraction manifest. Android is a client target, so never a server build.
-    let paths = cmd_build(project_dir, profile, TargetPlatform::Android, RuntimeRole::Client)?;
+    let paths = build_client(project_dir, profile, TargetPlatform::Android, cancellation)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();
@@ -33,6 +33,7 @@ pub(super) fn run_android(
     // 3. Assemble the debug APK. The project's Gradle wrapper drives AGP.
     let apk = assemble_debug_apk(&gradle_project)?;
     eprintln!("assembled APK: {}", apk.display());
+    check_cancellation(cancellation)?;
 
     // 4. Deploy to the connected device/emulator and launch the NativeActivity.
     let adb = resolve_adb()?;
@@ -60,7 +61,7 @@ pub(super) fn run_android(
 
     eprintln!("launched {app_id}/android.app.NativeActivity");
     if let Some(duration) = smoke {
-        android_smoke(&adb, serial.as_deref(), &app_id, duration)?;
+        android_smoke(&adb, serial.as_deref(), &app_id, duration, cancellation)?;
     } else {
         eprintln!("  tail logs with: adb logcat -s acacia");
     }
@@ -294,9 +295,10 @@ pub(super) fn android_smoke(
     serial: Option<&str>,
     app_id: &str,
     duration: Duration,
+    cancellation: &AtomicBool,
 ) -> Result<(), RunError> {
     eprintln!("smoke: waiting {}s for Android app survival...", duration.as_secs());
-    std::thread::sleep(duration);
+    keep_running(duration, cancellation)?;
 
     let alive = adb_pidof(adb, serial, app_id)?;
     let logs = adb_logcat_dump(adb, serial).unwrap_or_else(|err| format!("logcat unavailable: {err}"));

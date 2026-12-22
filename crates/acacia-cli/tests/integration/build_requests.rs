@@ -7,8 +7,9 @@ use std::{
 };
 
 use acacia_build::{BuildProfile, PlatformError, TargetPlatform};
+use acacia_editor_protocol::jobs::JobStatus;
 
-use super::cli_support::{acacia_bin, sha256_hex};
+use super::cli_support::{JOB_RECORDS, acacia_bin, recorded_job, sha256_hex};
 
 const CLI_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -179,7 +180,17 @@ fn assert_rejected_before_output(
         "failed request must not create builds directory at {}",
         project_dir.join("builds").display()
     );
-    let after = snapshot_tree(project_dir);
+    let job = recorded_job(project_dir).expect("a failed build leaves its job record");
+    assert_eq!(job.status, JobStatus::Failed);
+    assert_eq!(
+        format!(
+            "error: {}\n",
+            job.result.expect("a result")["error"]["message"].as_str().unwrap()
+        ),
+        expected_stderr
+    );
+    let mut after = snapshot_tree(project_dir);
+    after.retain(|path, _| !path.starts_with(JOB_RECORDS));
     assert_eq!(&after, before, "failed build modified project files");
 }
 

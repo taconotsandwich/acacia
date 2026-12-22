@@ -5011,7 +5011,6 @@ dependencies = [
  "acacia-inspection",
  "acacia-process-supervisor",
  "acacia-project",
- "ctrlc",
  "tempfile",
  "thiserror 2.0.21",
  "tungstenite",

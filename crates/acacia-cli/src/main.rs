@@ -6,14 +6,10 @@ use clap::{Parser, Subcommand};
 use acacia_asset::ImportRole;
 #[cfg(feature = "build")]
 use acacia_asset::RuntimeRole;
-#[cfg(any(feature = "build", feature = "run"))]
-use acacia_build::TargetPlatform;
-#[cfg(feature = "build")]
-use acacia_build::{
-    BuildOptions, ManagedHostMode, SizeReportOptions, build_project_report_outcome, cmd_build_with_options,
-};
 #[cfg(feature = "lighting")]
 use acacia_cli::bake_lighting::BuildAction;
+#[cfg(feature = "build")]
+use acacia_cli::build::{BuildArguments, CleanArguments, cmd_build, cmd_clean};
 use acacia_cli::check::{CheckArgs, cmd_check};
 use acacia_cli::error::CliError;
 #[cfg(feature = "acacia-agent")]
@@ -21,14 +17,14 @@ use acacia_cli::mcp::{McpArgs, cmd_mcp};
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
+#[cfg(feature = "run")]
+use acacia_cli::run::{RunArguments, cmd_run};
 #[cfg(feature = "editor")]
 use acacia_editor_cli::{EditorAction, cmd_editor};
 #[cfg(feature = "import")]
 use acacia_import_cli::{cmd_import, cmd_import_report, cmd_import_source};
 #[cfg(any(feature = "build", feature = "import"))]
 use acacia_project::manifest::ImportCacheRetry;
-#[cfg(feature = "run")]
-use acacia_run::{cmd_run, cmd_run_server};
 
 #[derive(Parser)]
 #[command(name = "acacia", bin_name = "acacia", about = "Acacia game engine CLI", version = acacia_engine_identity::ENGINE_DESCRIPTION)]
@@ -460,22 +456,6 @@ enum PkgAction {
     },
 }
 
-#[cfg(any(feature = "build", feature = "run"))]
-fn default_native_target() -> Result<TargetPlatform, CliError> {
-    if let Some(target) = TargetPlatform::detect_native_host() {
-        return Ok(target);
-    }
-
-    let os_target = TargetPlatform::detect_host();
-    Err(CliError::UnsupportedHostArchitecture {
-        target: os_target,
-        expected_arch: os_target
-            .fixed_architecture()
-            .expect("detected host platforms have a fixed architecture"),
-        host_arch: std::env::consts::ARCH,
-    })
-}
-
 fn default_log_filter(command: &Commands) -> &'static str {
     #[cfg(feature = "editor")]
     if matches!(
@@ -564,36 +544,20 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             import_cache_retry,
             json,
         } => {
-            let profile = profile.parse()?;
-            let target = match target {
-                Some(t) => t.parse()?,
-                None if role.is_server() => default_native_target()?,
-                None => TargetPlatform::detect_host(),
-            };
-            let managed_mode = managed_mode.map(|value| value.parse::<ManagedHostMode>()).transpose()?;
-            let build_options = BuildOptions {
-                size_report: size_report.then_some(SizeReportOptions {
-                    reference_bytes: size_reference,
-                }),
+            let arguments = BuildArguments {
+                profile: Some(profile),
+                target,
+                role: Some(role),
+                host,
                 managed_mode,
-                bundle_dir: output_path,
+                output_path,
                 startup_node_asset,
                 aot,
-                host,
+                size_report: Some(size_report),
+                size_reference,
                 import_cache_retry,
-                overrides: acacia_build::EnvOverrides::read(|name| std::env::var_os(name)),
-                ..Default::default()
             };
-            if json {
-                let (report, outcome) = build_project_report_outcome(&project, profile, target, role, build_options);
-                let rendered = serde_json::to_string_pretty(&report)?;
-                println!("{rendered}");
-                outcome.map(|_| ()).map_err(Into::into)
-            } else {
-                cmd_build_with_options(&project, profile, target, role, build_options)
-                    .map(|_| ())
-                    .map_err(Into::into)
-            }
+            cmd_build(&project, arguments, json)
         }
 
         #[cfg(feature = "build")]
@@ -603,15 +567,13 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             target,
             profile,
         } => {
-            let selector = acacia_build::CleanSelector {
+            let arguments = CleanArguments {
+                id: None,
                 role,
-                target: target.map(|target| target.parse()).transpose()?,
-                profile: profile.map(|profile| profile.parse()).transpose()?,
+                target,
+                profile,
             };
-            for path in acacia_build::clean_products(&project, &selector).map_err(acacia_build::BuildError::from)? {
-                println!("removed {}", path.display());
-            }
-            Ok(())
+            cmd_clean(&project, arguments)
         }
 
         #[cfg(feature = "run")]
@@ -631,48 +593,16 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             no_open,
             inspect,
         } => {
-            let profile = match profile.parse() {
-                Ok(p) => p,
-                Err(e) => {
-                    eprintln!("error: {e}");
-                    std::process::exit(1);
-                }
+            let arguments = RunArguments {
+                profile: Some(profile),
+                target,
+                role: Some(role),
+                smoke_seconds,
+                web_port,
+                no_open: Some(no_open),
+                inspect,
             };
-            let target = match target {
-                Some(target) => match target.parse() {
-                    Ok(target) => target,
-                    Err(e) => {
-                        eprintln!("error: {e}");
-                        std::process::exit(1);
-                    }
-                },
-                None => match default_native_target() {
-                    Ok(target) => target,
-                    Err(error) => {
-                        eprintln!("error: {error}");
-                        std::process::exit(1);
-                    }
-                },
-            };
-            if role.is_server() {
-                if smoke_seconds.is_some() {
-                    Err(CliError::ServerSmokeUnsupported)
-                } else {
-                    let overrides = acacia_build::EnvOverrides::read(|name| std::env::var_os(name));
-                    cmd_run_server(&project, profile, target, overrides, inspect.as_deref()).map_err(Into::into)
-                }
-            } else {
-                cmd_run(
-                    &project,
-                    profile,
-                    target,
-                    smoke_seconds,
-                    web_port,
-                    !no_open,
-                    inspect.as_deref(),
-                )
-                .map_err(Into::into)
-            }
+            cmd_run(&project, arguments)
         }
 
         Commands::New {

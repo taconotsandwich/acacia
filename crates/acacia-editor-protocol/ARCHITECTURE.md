@@ -47,7 +47,7 @@ Package: none. Zone: runtime.
 | `jobs` | `Job`, `JobId`, `JobStatus`, `JobStore`: a session's job records and result artifacts under `.acacia/editor/jobs/<session>/`; `new_session_id`, `duration_ms`; `jobs::output` cuts a result to its byte limit and spills the whole to an artifact |
 | `callback` | Two-phase byte exchange helpers for managed editor callbacks |
 | `editor_lock` | `EditorLock`, `EditorPresence`, `EditorRecord`, `EditorEndpoint`, `HostMode`, `find_editor`, `ensure_closed`, `EditorLockError` |
-| `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types; `build` holds the profiles (`BuildProfileId::new` names target, configuration and role), `DirectBuildRequest`, `PlayerBuildCall` and the `BuildReport` with its output and executable paths |
+| `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types; `build` holds the profiles (`BuildProfileId::new` names target, configuration and role, `build_profile_parts` reads them back), `DirectBuildRequest`, `PlayerBuildCall` and the `BuildReport` with its output and executable paths |
 | `launcher` | `LAUNCHER_LOCK_FILE`, `LAUNCHER_SOCKET_FILE`, `LauncherLock`, `try_acquire_lock`, `LauncherControlGuard`, `send_focus` |
 | `startup` | `STARTUP_DIR_ENV`, `StartupStep`, `StartupEvent`, `StartupProgress`, `StartupFiles`, `unix_now_ms`; `startup::report` holds `StartupReport`, `startup::snapshot` holds `StartupSnapshot`, `StartupVerdict` and `StepDuration` |
 
@@ -79,8 +79,8 @@ Package: none. Zone: runtime.
   `find_editor` answers who holds a project's lock (`OpenEditor`).
 - `StartupFiles`: one project's startup directory: `current.json` (the
   latest start) and `last.json` (the last start that reached Ready).
-- `StartupReport`: applies each `StartupEvent` of the editor's start to
-  a `StartupSnapshot` and writes it; `disabled` reports nothing.
+- `StartupReport`: applies each `StartupEvent` of the editor's start to a
+  `StartupSnapshot` and writes it; `disabled` reports nothing.
 
 ## Invariants and decisions
 
@@ -94,8 +94,9 @@ Package: none. Zone: runtime.
    so a client can tell when the routes it holds differ from the host's.
 3. Every route has exactly one scope. Only Session queries and undoable
    Session routes may join an atomic batch, whose rollback is one undo.
-4. A job route an editor serves answers with a job id, or null when the work
-   ended first; the command line answers with the result of the ended work.
+4. An editor answers a job route with a job id, or null when the work ended
+   first, and refuses its command-line-only arguments. The command line answers
+   with the result of the ended work.
 5. Wire types are defined only here. Requests and responses reject
    unknown fields, and refuse non-finite numbers rather than write null.
 6. The registry is installed at most once; `ensure_editor_registry_with`
@@ -114,8 +115,7 @@ Package: none. Zone: runtime.
 9. The holder writes its record right after it takes the lock, whole
    (written beside itself and renamed), and names its endpoint only while
    its socket answers: after the bind, and until just before it closes.
-10. The lock is a file inside the project, so every path to a project
-    reaches the same lock.
+10. The lock is a file in the project, so every path to it finds the same lock.
 
 ## Dependencies
 

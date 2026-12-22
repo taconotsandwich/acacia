@@ -1,6 +1,7 @@
 use acacia_editor_protocol::routes::{RouteBinding, RouteScope, route_specs};
 
 use super::*;
+use crate::tests::read_back;
 
 /// A project whose one node file is not one.
 fn project() -> tempfile::TempDir {
@@ -36,7 +37,8 @@ fn the_table_serves_each_command_line_route_and_only_project_routes() {
             route.api
         );
     }
-    for spec in route_specs().filter(|spec| spec.binding == RouteBinding::Cli) {
+    let left_out = if cfg!(feature = "run") { "" } else { api::PROJECT_RUN };
+    for spec in route_specs().filter(|spec| spec.binding == RouteBinding::Cli && spec.api != left_out) {
         assert!(
             ROUTES.iter().any(|route| route.api == spec.api),
             "nothing serves {}",
@@ -56,7 +58,7 @@ fn a_route_records_its_job_with_the_report_it_replies_with() {
     assert!(matches!(error, CliError::ValidationIssues { .. }), "{error}");
     assert_eq!(job.status, JobStatus::Failed);
     assert!(!job.cancellation_requested);
-    assert_eq!(result["value"], reply.value.unwrap());
+    assert_eq!(result["value"], read_back(&reply.value.unwrap()));
     assert_eq!(result["value"]["checked"], 2);
     assert_eq!(result["error"], json!({"code":"failed","message":error.to_string()}));
     assert_eq!(job.started_at_ms, Some(job.queued_at_ms));
@@ -67,7 +69,7 @@ fn a_route_records_its_job_with_the_report_it_replies_with() {
     assert!(reply.error.is_none());
     let job = recorded(root, &reply);
     assert_eq!(job.status, JobStatus::Succeeded);
-    assert_eq!(job.result.unwrap(), json!({"value":reply.value.unwrap()}));
+    assert_eq!(job.result.unwrap(), json!({"value":read_back(&reply.value.unwrap())}));
 
     let reply = call(api::PROJECT_DOCTOR, Some(root), json!({})).unwrap();
     let job = recorded(root, &reply);
@@ -75,7 +77,7 @@ fn a_route_records_its_job_with_the_report_it_replies_with() {
     let value = reply.value.unwrap();
     assert_eq!(value["ready"], ready);
     assert_eq!(value["checks"][0]["name"], "project");
-    assert_eq!(job.result.unwrap()["value"], value);
+    assert_eq!(job.result.unwrap()["value"], read_back(&value));
     assert_eq!(job.status, if ready { JobStatus::Succeeded } else { JobStatus::Failed });
 }
 
@@ -143,7 +145,7 @@ fn a_result_too_large_for_a_record_is_kept_whole_as_an_artifact() {
     .unwrap();
     assert_eq!(page["nextOffset"], Value::Null);
     let whole: Value = serde_json::from_str(page["text"].as_str().unwrap()).unwrap();
-    assert_eq!(whole["value"], reply.value.unwrap());
+    assert_eq!(whole["value"], read_back(&reply.value.unwrap()));
 }
 
 #[test]

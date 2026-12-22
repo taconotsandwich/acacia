@@ -1,6 +1,7 @@
 pub mod api {
     pub const PROJECT_CHECK: &str = "Acacia.Project.Check";
     pub const PROJECT_DOCTOR: &str = "Acacia.Project.Doctor";
+    pub const PROJECT_RUN: &str = "Acacia.Project.Run";
 }
 
 use crate::routes::{RouteArgument, RouteBinding, RouteKind, RouteScope, RouteSpec};
@@ -69,6 +70,65 @@ pub static ROUTES: &[RouteSpec] = &[
         ),
         refresh: &[],
         notes: &["The job fails when a required tool is missing."],
+        binding: RouteBinding::Cli,
+    },
+    RouteSpec {
+        constant: "PROJECT_RUN",
+        api: api::PROJECT_RUN,
+        kind: RouteKind::Job,
+        scope: RouteScope::Project,
+        requirements: &[],
+        description: "Build a project's player or server and run it until it ends.",
+        arguments: &[
+            RouteArgument {
+                name: "profile",
+                ty: "string",
+                required: false,
+                description: "Build profile: 'dev' (default) or 'release'.",
+            },
+            RouteArgument {
+                name: "target",
+                ty: "string",
+                required: false,
+                description: "Target platform (e.g. linux, android, web); defaults to the host platform.",
+            },
+            RouteArgument {
+                name: "role",
+                ty: "string",
+                required: false,
+                description: "Player role: 'client' (default) or 'server'.",
+            },
+            RouteArgument {
+                name: "smokeSeconds",
+                ty: "integer",
+                required: false,
+                description: "Stop the player after this many seconds, and fail when it ended before them.",
+            },
+            RouteArgument {
+                name: "webPort",
+                ty: "integer",
+                required: false,
+                description: "Local port a Web run serves on.",
+            },
+            RouteArgument {
+                name: "noOpen",
+                ty: "bool",
+                required: false,
+                description: "Do not open the default browser on a Web run.",
+            },
+            RouteArgument {
+                name: "inspect",
+                ty: "string",
+                required: false,
+                description: "Address the remote inspection listens on, such as 127.0.0.1:0.",
+            },
+        ],
+        result: "null",
+        refresh: &[],
+        notes: &[
+            "The job runs as long as the player does; cancelling it stops the player.",
+            "A server run takes no smokeSeconds.",
+        ],
         binding: RouteBinding::Cli,
     },
 ];

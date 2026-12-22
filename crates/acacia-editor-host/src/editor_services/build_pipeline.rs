@@ -1,12 +1,11 @@
 use super::EditorServices;
 use crate::builds::{PlayerBuild, PlayerBuildReport};
-use acacia_asset::RuntimeRole;
 use acacia_editor::{host::command_response, project::PlayerBuildOptions, session::EditorJobId};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
     build::{
-        BuildConfiguration, BuildProfile, BuildProfileId, BuildReport, BuildRequest, BuildResultKind, BuildSelection,
-        BuildTarget,
+        BuildProfile, BuildProfileId, BuildReport, BuildRequest, BuildResultKind, BuildSelection, BuildTarget,
+        build_profile_parts,
     },
     routes::job_start_value,
 };
@@ -197,18 +196,9 @@ fn invalid(message: impl Into<String>) -> (EditorHostErrorKind, String) {
 fn resolve_profile(selection: BuildSelection) -> Result<(PlayerBuild, BuildProfile), String> {
     let (token, configuration, role, supplied) = match selection {
         BuildSelection::Id(id) => {
-            let (id, role) = match id.0.strip_suffix("-server") {
-                Some(client_id) => (client_id, RuntimeRole::Server),
-                None => (id.0.as_str(), RuntimeRole::Client),
-            };
-            let (token, configuration) = if let Some(token) = id.strip_suffix("-dev") {
-                (token.to_owned(), BuildConfiguration::Debug)
-            } else if let Some(token) = id.strip_suffix("-release") {
-                (token.to_owned(), BuildConfiguration::Release)
-            } else {
-                return Err("Build profile ids must end in -dev or -release.".into());
-            };
-            (token, configuration, role, None)
+            let (token, configuration, role) =
+                build_profile_parts(&id).ok_or("Build profile ids must end in -dev or -release.")?;
+            (token.to_owned(), configuration, role, None)
         }
         BuildSelection::Profile(profile) => (
             profile.target.token().to_owned(),

@@ -14,17 +14,19 @@ Package: none. Zone: tooling.
   dedicated server executable.
 - Owns the `--smoke-seconds` check (the app must still be alive when the
   time is up) and the `--inspect` plumbing for each target.
-- Builds nothing itself: every run starts with `cmd_build` or
-  `cmd_build_with_options` and finds its output through the `BuildPaths`
-  they return, never by rebuilding a path.
+- Builds nothing itself: every run starts with `cmd_build_with_options` and
+  finds its output through the `BuildPaths` it returns, never by rebuilding
+  a path.
+- Ends early once its caller sets the cancellation flag it was given; it
+  installs no signal handler of its own.
 - Holds no unsafe code (`#![forbid(unsafe_code)]`).
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `run` | `cmd_run` dispatch by `TargetPlatform`, `cmd_run_server`, `RunInspectConfig`, smoke duration validation |
-| `desktop` | Finds the packaged executable in the build's bundle directory, spawns it from its own directory under `ProcessContainment`, polls until exit, the smoke deadline or Ctrl-C |
+| `run` | `RunOptions`, `cmd_run` dispatch by `TargetPlatform`, `cmd_run_server`, `RunInspectConfig`, smoke duration validation, the cancellable build and waits |
+| `desktop` | Finds the packaged executable in the build's bundle directory, spawns it from its own directory under `ProcessContainment`, polls until exit, the smoke deadline or cancellation |
 | `android` | Assembles the debug APK with the emitted Gradle project's wrapper, picks a ready `adb` device, installs, launches the `NativeActivity`, checks liveness with `pidof` |
 | `ios` | Builds the emitted Xcode project with `xcodebuild` for `iphonesimulator`, boots a simulator, installs and launches with `simctl` (macOS only) |
 | `web` | A small HTTP static server over the Web bundle: `GET` and `HEAD`, content types, path traversal refused, WebSocket upgrades routed to the relay |
@@ -33,6 +35,8 @@ Package: none. Zone: tooling.
 
 ## Key types
 
+- `RunOptions`: the smoke duration, Web port, browser, inspect address and
+  cancellation flag of a client run.
 - `RunInspectConfig`: the `--inspect` listen address from
   `parse_inspect_arg` and an `InspectToken`, read from
   `ENV_INSPECT_TOKEN` or generated. Desktop and server players receive
@@ -50,8 +54,8 @@ Package: none. Zone: tooling.
 
 ## Flow
 
-`acacia-cli` parses `acacia run` and calls `cmd_run`, or `cmd_run_server`
-with `--role server`. `cmd_run` resolves the smoke duration and inspect
+`acacia-cli`'s run route calls `cmd_run`, or `cmd_run_server` for the
+server role. `cmd_run` resolves the smoke duration and inspect
 config, rejects `--web-port` and `--no-open` off the Web target, and
 dispatches: Android, iOS Simulator and Web by name, any target that
 `supports_server_build` to the desktop runner, anything else is an error.
@@ -60,7 +64,8 @@ deploys and launches. With a smoke duration it waits, checks the app is
 still alive and stops it; Android and iOS print the device log tail, and
 the Web server simply stops serving. `cmd_run_server` builds with
 `RuntimeRole::Server` and runs the returned `BuildPaths`'
-`linked_executable` to completion.
+`linked_executable` to completion. The cancellation flag stops the build,
+then the launched product, and the run ends with `RunError::Interrupted`.
 
 ## Invariants and decisions
 
@@ -73,6 +78,9 @@ the Web server simply stops serving. `cmd_run_server` builds with
    its `ProcessContainment` and kills the child on drop.
 4. The Web server binds `127.0.0.1` only and serves only canonical files
    inside the bundle directory.
+5. A cancelled server gets `SERVER_SHUTDOWN` to end by itself, since a
+   terminal's Ctrl-C reaches it too, and is then killed. An app launched on a
+   device or simulator is left running.
 
 ## Dependencies
 
@@ -96,7 +104,7 @@ the Web server simply stops serving. `cmd_run_server` builds with
 
 - `src/tests/`: `run` covers smoke validation, server host checks and the
   `simctl` device parser; `src/tests/desktop.rs` runs shell-script players
-  for exit propagation and the smoke deadline; `src/tests/run/web`
+  for exit propagation, the smoke deadline and cancellation; `src/tests/run/web`
   covers path resolution, content types, `GET` and `HEAD`, browser
   launch commands, and a relay round trip between a fake player and TCP
   and WebSocket clients.
@@ -104,4 +112,4 @@ the Web server simply stops serving. `cmd_run_server` builds with
 
 ## Entry points
 
-- `cmd_run` and `cmd_run_server`, called by `acacia-cli` for `acacia run`.
+- `cmd_run` and `cmd_run_server`, called by `acacia-cli`'s run route.

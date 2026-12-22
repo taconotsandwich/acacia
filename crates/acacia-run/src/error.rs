@@ -85,11 +85,8 @@ pub enum RunError {
         host_arch: &'static str,
     },
 
-    #[error("cannot install run interrupt handler: {source}")]
-    InterruptHandler {
-        #[source]
-        source: ctrlc::Error,
-    },
+    #[error("run interrupted")]
+    Interrupted,
 
     #[error("packaged player not found: {}", .path.display())]
     PlayerNotFound { path: PathBuf },
@@ -99,9 +96,6 @@ pub enum RunError {
 
     #[error(transparent)]
     PlayerSpawn(#[from] acacia_process_supervisor::ProcessSpawnError),
-
-    #[error("player run interrupted")]
-    PlayerInterrupted,
 
     #[error("player exited before the smoke duration elapsed: {status}")]
     PlayerSmokeExitedEarly { status: ExitStatus },
