@@ -23,6 +23,8 @@ pub fn retain_managed_pinvoke_exports() {
     }
     #[cfg(all(feature = "test-fixtures", feature = "acacia-rendering"))]
     retain_ffi_symbol(crate::test_world::acacia_test_world_assemble_renderers as *const () as usize);
+    #[cfg(all(feature = "test-fixtures", any(feature = "dimension-2d", feature = "dimension-3d")))]
+    retain_ffi_symbol(crate::test_world::acacia_test_world_load_zone_profile as *const () as usize);
 
     // The bulk of the FFI surface is described by the acacia-bindgen API
     // descriptors; retention for it is generated into
