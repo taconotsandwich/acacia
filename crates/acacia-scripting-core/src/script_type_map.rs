@@ -15,46 +15,28 @@ fn next_dispatch_revision() -> u64 {
 }
 
 /// Error returned when registering a network contract on a script type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum NetworkContractError {
+    #[error("network contract ID cannot be zero")]
     ZeroId,
+    #[error("network contract is already assigned to another script")]
     DuplicateId,
+    #[error("script must be registered before its network contract")]
     ScriptNotRegistered,
 }
-
-impl core::fmt::Display for NetworkContractError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::ZeroId => f.write_str("network contract ID cannot be zero"),
-            Self::DuplicateId => f.write_str("network contract is already assigned to another script"),
-            Self::ScriptNotRegistered => f.write_str("script must be registered before its network contract"),
-        }
-    }
-}
-
-impl core::error::Error for NetworkContractError {}
 
 /// Error returned when registering a script RPC method.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ScriptRpcRegistrationError {
+    #[error("invalid script RPC metadata")]
     InvalidMetadata,
+    #[error("script type must be registered before its RPC methods")]
     ScriptNotRegistered,
+    #[error("conflicting script RPC method")]
     ConflictingMethod,
+    #[error("script RPC method capacity exceeded")]
     CapacityExceeded,
 }
-
-impl core::fmt::Display for ScriptRpcRegistrationError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::InvalidMetadata => f.write_str("invalid script RPC metadata"),
-            Self::ScriptNotRegistered => f.write_str("script type must be registered before its RPC methods"),
-            Self::ConflictingMethod => f.write_str("conflicting script RPC method"),
-            Self::CapacityExceeded => f.write_str("script RPC method capacity exceeded"),
-        }
-    }
-}
-
-impl core::error::Error for ScriptRpcRegistrationError {}
 
 /// Metadata for a registered script type.
 #[derive(Clone, Debug, PartialEq)]

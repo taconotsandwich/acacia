@@ -333,6 +333,7 @@ dependencies = [
  "glam",
  "linkme",
  "serde",
+ "thiserror",
  "xxhash-rust",
 ]
 

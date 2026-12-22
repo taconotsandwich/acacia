@@ -693,6 +693,7 @@ dependencies = [
  "glam",
  "linkme",
  "serde",
+ "thiserror 2.0.21",
  "xxhash-rust",
 ]
 

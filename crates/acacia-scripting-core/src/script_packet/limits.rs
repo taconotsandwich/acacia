@@ -88,24 +88,13 @@ impl fmt::Display for LimitKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("{kind} limit exceeded: {actual} is greater than {maximum}")]
 pub struct LimitError {
     pub kind: LimitKind,
     pub actual: usize,
     pub maximum: usize,
 }
-
-impl fmt::Display for LimitError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} limit exceeded: {} is greater than {}",
-            self.kind, self.actual, self.maximum
-        )
-    }
-}
-
-impl std::error::Error for LimitError {}
 
 pub fn ensure_limit(kind: LimitKind, actual: usize) -> Result<(), LimitError> {
     let maximum = kind.maximum();

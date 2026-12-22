@@ -291,9 +291,11 @@ fn rust_sources(root: &Path) -> Result<Vec<PathBuf>, DomainFfiScanError> {
 }
 
 /// A source path the export scan could not read.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("could not scan {} for FFI exports: {error}", .path.display())]
 pub struct DomainFfiScanError {
     path: PathBuf,
+    #[source]
     error: io::Error,
 }
 
@@ -307,23 +309,6 @@ impl DomainFfiScanError {
 
     pub fn path(&self) -> &Path {
         &self.path
-    }
-}
-
-impl fmt::Display for DomainFfiScanError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "could not scan {} for FFI exports: {}",
-            self.path.display(),
-            self.error
-        )
-    }
-}
-
-impl std::error::Error for DomainFfiScanError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(&self.error)
     }
 }
 

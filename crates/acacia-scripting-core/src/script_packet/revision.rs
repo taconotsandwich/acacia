@@ -241,27 +241,13 @@ fn claim_cell(counter: &Cell<u64>) -> Result<Revision, RevisionExhausted> {
     Ok(next)
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("revisions and identifiers must be nonzero")]
 pub struct ZeroRevision;
 
-impl fmt::Display for ZeroRevision {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("revisions and identifiers must be nonzero")
-    }
-}
-
-impl std::error::Error for ZeroRevision {}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("the monotonic revision or identifier space is exhausted")]
 pub struct RevisionExhausted;
-
-impl fmt::Display for RevisionExhausted {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("the monotonic revision or identifier space is exhausted")
-    }
-}
-
-impl std::error::Error for RevisionExhausted {}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RevisionReservation {
