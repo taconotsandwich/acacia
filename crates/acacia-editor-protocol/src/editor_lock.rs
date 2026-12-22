@@ -8,7 +8,7 @@ use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
-use std::{error, fmt, io, thread};
+use std::{fmt, io, thread};
 
 use acacia_file_lock::{FileLock, TryLockError};
 use serde::{Deserialize, Serialize};
@@ -154,38 +154,18 @@ pub fn ensure_closed(project: &Path) -> Result<(), EditorLockError> {
 }
 
 /// Why an editor could not have a project to itself.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EditorLockError {
     /// Another editor holds it.
+    #[error("project '{}' is already open in {editor}", .project.display())]
     AlreadyOpen { project: PathBuf, editor: OpenEditor },
     /// The lock or the record could not be read or written.
-    IO { project: PathBuf, error: io::Error },
-}
-
-impl fmt::Display for EditorLockError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::AlreadyOpen { project, editor } => {
-                write!(formatter, "project '{}' is already open in {editor}", project.display())
-            }
-            Self::IO { project, error } => {
-                write!(
-                    formatter,
-                    "could not use the editor lock of project '{}': {error}",
-                    project.display()
-                )
-            }
-        }
-    }
-}
-
-impl error::Error for EditorLockError {
-    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
-        match self {
-            Self::AlreadyOpen { .. } => None,
-            Self::IO { error, .. } => Some(error),
-        }
-    }
+    #[error("could not use the editor lock of project '{}': {error}", .project.display())]
+    IO {
+        project: PathBuf,
+        #[source]
+        error: io::Error,
+    },
 }
 
 /// The lock of one project, held by this editor. Dropping it removes the

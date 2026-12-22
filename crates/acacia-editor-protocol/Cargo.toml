@@ -15,6 +15,7 @@ acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+thiserror = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
 

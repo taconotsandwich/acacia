@@ -347,7 +347,8 @@ pub fn session_error_json(message: &str) -> String {
 }
 
 /// One or more provider or callback failure messages collected together.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{}", .failures.join("\n"))]
 pub struct JoinedFailuresError {
     pub failures: Vec<String>,
 }
@@ -357,14 +358,6 @@ impl JoinedFailuresError {
         &self.failures
     }
 }
-
-impl std::fmt::Display for JoinedFailuresError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.failures.join("\n"))
-    }
-}
-
-impl std::error::Error for JoinedFailuresError {}
 
 /// Collects non-empty provider or callback failure messages into a single error.
 pub fn join_failures(failures: Vec<String>) -> Result<(), JoinedFailuresError> {
