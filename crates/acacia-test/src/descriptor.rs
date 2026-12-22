@@ -1,49 +1,24 @@
-use std::fmt;
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum TestOptionsError {
+    #[error("{field} must be finite and between 0.00001 and 0.1 seconds")]
     InvalidDelta { field: &'static str, value: f32 },
+    #[error("max_frames and timeout_ms must be greater than zero")]
     ZeroBudget { max_frames: u64, timeout_ms: u64 },
 }
 
-impl fmt::Display for TestOptionsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidDelta { field, .. } => {
-                write!(f, "{field} must be finite and between 0.00001 and 0.1 seconds")
-            }
-            Self::ZeroBudget { .. } => f.write_str("max_frames and timeout_ms must be greater than zero"),
-        }
-    }
-}
-
-impl std::error::Error for TestOptionsError {}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum TestDescriptorError {
+    #[error("a test requires a nonempty id and name")]
     EmptyIdentity,
-    InvalidOptions { id: String, source: TestOptionsError },
-}
-
-impl fmt::Display for TestDescriptorError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EmptyIdentity => f.write_str("a test requires a nonempty id and name"),
-            Self::InvalidOptions { id, source } => write!(f, "{id}: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for TestDescriptorError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidOptions { source, .. } => Some(source),
-            Self::EmptyIdentity => None,
-        }
-    }
+    #[error("{id}: {source}")]
+    InvalidOptions {
+        id: String,
+        #[source]
+        source: TestOptionsError,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

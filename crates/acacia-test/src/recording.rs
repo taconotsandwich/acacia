@@ -1,61 +1,30 @@
-use std::fmt;
-
 use serde::{Deserialize, Serialize};
 
 use crate::TestCommand;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum InputRecordingError {
-    InvalidClock {
-        frame_delta: f32,
-        fixed_delta: f32,
-    },
+    #[error("input recording requires positive resolved frame/fixed clock deltas in a live engine frame")]
+    InvalidClock { frame_delta: f32, fixed_delta: f32 },
+    #[error("input recording duration must be positive")]
     ZeroDuration,
+    #[error("recorded input offsets must be ordered and precede the final application frame")]
     OutOfOrderOrOutOfRange {
         frame: u64,
         previous_frame: u64,
         duration_frames: u64,
     },
+    #[error("recordings contain only valid input commands")]
     InvalidCommand,
+    #[error("input recording clock does not match the live frame/fixed clock")]
     ClockMismatch {
         recording_frame_delta: f32,
         recording_fixed_delta: f32,
         live_frame_delta: f32,
         live_fixed_delta: f32,
     },
-    Json(Box<dyn std::error::Error + Send + Sync>),
-}
-
-impl fmt::Display for InputRecordingError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidClock { .. } => f.write_str(
-                "input recording requires positive resolved frame/fixed clock deltas in a live engine frame",
-            ),
-            Self::ZeroDuration => f.write_str("input recording duration must be positive"),
-            Self::OutOfOrderOrOutOfRange { .. } => {
-                f.write_str("recorded input offsets must be ordered and precede the final application frame")
-            }
-            Self::InvalidCommand => f.write_str("recordings contain only valid input commands"),
-            Self::ClockMismatch { .. } => {
-                f.write_str("input recording clock does not match the live frame/fixed clock")
-            }
-            Self::Json(source) => fmt::Display::fmt(source, f),
-        }
-    }
-}
-
-impl std::error::Error for InputRecordingError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Json(source) => Some(source.as_ref()),
-            Self::InvalidClock { .. }
-            | Self::ZeroDuration
-            | Self::OutOfOrderOrOutOfRange { .. }
-            | Self::InvalidCommand
-            | Self::ClockMismatch { .. } => None,
-        }
-    }
+    #[error("{0}")]
+    Json(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl InputRecordingError {

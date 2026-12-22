@@ -1,22 +1,11 @@
-use std::fmt;
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 pub enum SnapshotToleranceError {
+    #[error("snapshot tolerances must be finite and nonnegative")]
     InvalidTolerance { absolute: f64, relative: f64 },
 }
-
-impl fmt::Display for SnapshotToleranceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidTolerance { .. } => f.write_str("snapshot tolerances must be finite and nonnegative"),
-        }
-    }
-}
-
-impl std::error::Error for SnapshotToleranceError {}
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]

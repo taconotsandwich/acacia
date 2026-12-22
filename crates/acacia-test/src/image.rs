@@ -1,23 +1,10 @@
-use std::fmt;
-
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 pub enum ImageToleranceError {
+    #[error("changed pixel ratio must be finite and between zero and one")]
     InvalidChangedPixelRatio { ratio: f64 },
 }
-
-impl fmt::Display for ImageToleranceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidChangedPixelRatio { .. } => {
-                f.write_str("changed pixel ratio must be finite and between zero and one")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ImageToleranceError {}
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
