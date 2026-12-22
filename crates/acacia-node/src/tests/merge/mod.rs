@@ -2,6 +2,8 @@ use crate::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use super::*;
 
+mod text;
+
 type NodeSpec<'a> = (Uuid, &'a str, &'a [(&'a str, &'a str)]);
 
 fn make_tree(name: &str, nodes: &[NodeSpec<'_>]) -> String {

@@ -52,6 +52,16 @@ fn float_cleanup_writes_f32_noise_in_its_shortest_form() {
 }
 
 #[test]
+fn float_cleanup_keeps_text_in_any_script() {
+    assert_eq!(
+        clean_f32_floats_in_toml(
+            "name = \"château 城 🏰\"\nliteral = 'é'\nmulti = \"\"\"ü\"\"\"\nvalue = 0.30000001192092896 # größer\n"
+        ),
+        "name = \"château 城 🏰\"\nliteral = 'é'\nmulti = \"\"\"ü\"\"\"\nvalue = 0.3 # größer\n"
+    );
+}
+
+#[test]
 fn float_cleanup_leaves_digits_inside_bare_keys() {
     let input = "a_0.30000001192092896 = 1\nb0.30000001192092896 = 2\n";
     assert_eq!(clean_f32_floats_in_toml(input), input);
