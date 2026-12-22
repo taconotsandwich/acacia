@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
@@ -81,7 +82,7 @@ public sealed class ZoneQueryRuntimeTests
             using var batch = ZoneOverrideRegistry.BeginRegistration("zone-query-csharp-tests");
             using var parity = batch.Register<ParityZoneOverride>();
             batch.Commit();
-            using var dynamicParity = ZoneOverrideRegistry.Bind("acacia.tests.ParityOverride");
+            using var dynamicParity = ZoneDeclarations.Bind("acacia.tests.ParityOverride");
 
             ZoneRuntime.Install();
             ZoneRuntime.Prepare();

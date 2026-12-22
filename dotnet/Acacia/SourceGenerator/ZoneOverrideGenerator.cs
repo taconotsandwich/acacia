@@ -15,6 +15,7 @@ namespace Acacia.SourceGenerator
         private const int ZoneManifestSchema = 0;
         private const string ZoneNamespace = "global::Acacia.Engine.Zones.";
         private const string EngineNamespace = "global::Acacia.Engine.";
+        private const string CompilerServicesNamespace = "global::Acacia.Engine.CompilerServices.";
         private static readonly DiagnosticDescriptor InvalidDeclaration = new DiagnosticDescriptor(
             "ACACIA_ZONE001",
             "Invalid zone schema",
@@ -257,8 +258,8 @@ namespace Acacia.SourceGenerator
                 .Append(EngineNamespace)
                 .Append("SettingBlock EncodeFields() {\n")
                 .Append("using var type = ")
-                .Append(ZoneNamespace)
-                .Append("ZoneOverrideRegistry.Bind(Schema.TypeName);\n")
+                .Append(CompilerServicesNamespace)
+                .Append("ZoneDeclarations.Bind(Schema.TypeName);\n")
                 .Append("var block = new ")
                 .Append(EngineNamespace)
                 .Append("SettingBlock(type.Schema);\n");

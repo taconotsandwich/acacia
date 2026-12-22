@@ -83,7 +83,7 @@ public sealed partial class ZoneOverrideRuntimeTests
             Assert.Equal(ParitySampleMode.Soft, got.Mode.Value);
             Assert.False(got.Distance.Overrides);
 
-            using var dynamicBinding = ZoneOverrideRegistry.Bind("acacia.tests.ParityOverride");
+            using var dynamicBinding = ZoneDeclarations.Bind("acacia.tests.ParityOverride");
             var dynamicBlock = Assert.IsType<SettingBlock>(profile.Get(dynamicBinding));
             Assert.Equal(new SettingValue.F32(4.5f), dynamicBlock.Get("distance").Value);
             var block = new SettingBlock(dynamicBinding.Schema);
