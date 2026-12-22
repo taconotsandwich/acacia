@@ -138,6 +138,33 @@ params = [
 doc = "Emit count particles on the next step with per-particle overrides."
 
 [[functions]]
+name = "acacia_particle_system2d_get_clock"
+package = "acacia-particles2d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write the name of the clock that drives the system."
+
+[[functions]]
+name = "acacia_particle_system2d_set_clock"
+package = "acacia-particles2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Drive the system by the named clock."
+
+[[functions]]
 name = "acacia_particle_system2d_set_parameter"
 package = "acacia-particles2d"
 ffi_mode = "command_write"

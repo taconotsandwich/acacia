@@ -22,6 +22,10 @@ public class ParticleApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.MaxParticles = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.SimulationSpeed = -1f);
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.SimulationSpeed = float.NaN);
+        Assert.Throws<ArgumentNullException>(() => particles.Clock = null!);
+        Assert.Throws<ArgumentException>(() => particles.Clock = "");
+        Assert.Throws<ArgumentException>(() => particles.Clock = " game");
+        Assert.Throws<ArgumentException>(() => particles.Clock = new string('c', 65));
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.Stop((ParticleStopBehavior)9));
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.Simulate(-1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.Simulate(float.PositiveInfinity));
@@ -49,6 +53,10 @@ public class ParticleApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.MaxParticles = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.SimulationSpeed = -1f);
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.SimulationSpeed = float.NaN);
+        Assert.Throws<ArgumentNullException>(() => particles.Clock = null!);
+        Assert.Throws<ArgumentException>(() => particles.Clock = "");
+        Assert.Throws<ArgumentException>(() => particles.Clock = " game");
+        Assert.Throws<ArgumentException>(() => particles.Clock = new string('c', 65));
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.Stop((ParticleStopBehavior)9));
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.Simulate(-1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.Simulate(float.PositiveInfinity));

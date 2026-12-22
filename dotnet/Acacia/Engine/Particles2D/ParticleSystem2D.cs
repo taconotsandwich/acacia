@@ -123,6 +123,17 @@ public abstract partial class ParticleSystem2D : Component2D
         set => Native.SortingOrder = value;
     }
 
+    /// <summary>The name of the clock that drives the system (<c>"game"</c> by default).</summary>
+    /// <remarks>
+    /// The system advances by that clock's scaled frame time, multiplied by
+    /// <see cref="SimulationSpeed"/>.
+    /// </remarks>
+    public string Clock
+    {
+        get => Native.Clock;
+        set => Native.Clock = value;
+    }
+
     /// <summary>What happens to the node once the system finishes.</summary>
     public ParticleFinishedAction FinishedAction
     {

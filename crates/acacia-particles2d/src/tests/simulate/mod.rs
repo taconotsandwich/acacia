@@ -240,7 +240,6 @@ fn simulate_2d_keeps_emitters_seen_by_each_camera_at_the_nearest_views_lod() {
 #[test]
 fn simulate_2d_respects_game_real_and_custom_clocks() {
     use acacia_core::ClockId;
-    use acacia_vfx::engine::component_kit::ParticleSystemComponent;
 
     let effect_id = AssetId::new();
     let effect = point_effect(RATE, 10.0);

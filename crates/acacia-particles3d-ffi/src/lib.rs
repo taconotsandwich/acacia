@@ -12,12 +12,12 @@ mod component_probe;
 mod particle_system;
 pub use particle_system::{
     acacia_particle_system3d_clear, acacia_particle_system3d_clear_parameters, acacia_particle_system3d_emit,
-    acacia_particle_system3d_emit_with, acacia_particle_system3d_get, acacia_particle_system3d_get_parameter,
-    acacia_particle_system3d_get_particles, acacia_particle_system3d_get_status,
-    acacia_particle_system3d_has_parameter, acacia_particle_system3d_pause, acacia_particle_system3d_play,
-    acacia_particle_system3d_reset_parameter, acacia_particle_system3d_restart, acacia_particle_system3d_set,
-    acacia_particle_system3d_set_parameter, acacia_particle_system3d_set_particles, acacia_particle_system3d_simulate,
-    acacia_particle_system3d_stop,
+    acacia_particle_system3d_emit_with, acacia_particle_system3d_get, acacia_particle_system3d_get_clock,
+    acacia_particle_system3d_get_parameter, acacia_particle_system3d_get_particles,
+    acacia_particle_system3d_get_status, acacia_particle_system3d_has_parameter, acacia_particle_system3d_pause,
+    acacia_particle_system3d_play, acacia_particle_system3d_reset_parameter, acacia_particle_system3d_restart,
+    acacia_particle_system3d_set, acacia_particle_system3d_set_clock, acacia_particle_system3d_set_parameter,
+    acacia_particle_system3d_set_particles, acacia_particle_system3d_simulate, acacia_particle_system3d_stop,
 };
 
 pub fn register() {
@@ -35,6 +35,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_particle_system3d_emit,
         acacia_particle_system3d_emit_with,
         acacia_particle_system3d_get,
+        acacia_particle_system3d_get_clock,
         acacia_particle_system3d_get_parameter,
         acacia_particle_system3d_get_particles,
         acacia_particle_system3d_get_status,
@@ -44,6 +45,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_particle_system3d_reset_parameter,
         acacia_particle_system3d_restart,
         acacia_particle_system3d_set,
+        acacia_particle_system3d_set_clock,
         acacia_particle_system3d_set_parameter,
         acacia_particle_system3d_set_particles,
         acacia_particle_system3d_simulate,

@@ -54,6 +54,8 @@ internal abstract class ParticleSystemNative
     internal abstract StatusCode NativeHasParameter(nint name, int length, nint has);
     internal abstract StatusCode NativeResetParameter(nint name, int length, nint removed);
     internal abstract StatusCode NativeClearParameters();
+    internal abstract StatusCode NativeGetClock(nint buffer, int capacity, nint length);
+    internal abstract StatusCode NativeSetClock(nint name, int length);
     internal abstract StatusCode NativeGetParticles(nint destination, int capacity, nint live);
     internal abstract StatusCode NativeSetParticles(nint particles, int count, nint written);
 
@@ -154,6 +156,22 @@ internal abstract class ParticleSystemNative
             data.FinishedAction = (byte)value;
             Write(data);
         }
+    }
+
+    internal string Clock
+    {
+        get =>
+            ClockNameCodec.ReadClockName(
+                (buffer, capacity, length) => NativeGetClock(buffer, capacity, length),
+                Check
+            );
+        set =>
+            ClockNameCodec.WriteClockName(
+                value,
+                allowEmpty: false,
+                (name, length) => NativeSetClock(name, length),
+                Check
+            );
     }
 
     // -- Runtime state -----------------------------------------------------

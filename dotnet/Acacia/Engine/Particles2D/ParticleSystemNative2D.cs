@@ -56,6 +56,12 @@ internal sealed class ParticleSystemNative2D : ParticleSystemNative
     internal override StatusCode NativeClearParameters() =>
         NativeMethods.acacia_particle_system2d_clear_parameters(Entity, Backend);
 
+    internal override StatusCode NativeGetClock(nint buffer, int capacity, nint length) =>
+        NativeMethods.acacia_particle_system2d_get_clock(Entity, Backend, buffer, capacity, length);
+
+    internal override StatusCode NativeSetClock(nint name, int length) =>
+        NativeMethods.acacia_particle_system2d_set_clock(Entity, Backend, name, length);
+
     internal override StatusCode NativeGetParticles(nint destination, int capacity, nint live) =>
         NativeMethods.acacia_particle_system2d_get_particles(Entity, Backend, destination, capacity, live);
 

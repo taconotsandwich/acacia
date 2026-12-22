@@ -135,7 +135,7 @@ macro_rules! define_particle_system {
             )]
             parameter_overrides: ParticleParameterOverrides,
 
-            /// Clock domain driving this emitter (`"game"` by default).
+            /// The clock that drives this emitter.
             #[serde(default = "default_clock")]
             clock: $crate::engine::component_kit::ClockId,
 
@@ -361,6 +361,24 @@ macro_rules! define_particle_system {
 
             pub fn with_sorting_order(mut self, sorting_order: i32) -> Self {
                 self.sorting_order = sorting_order;
+                self
+            }
+
+            /// The clock that drives this emitter ([`ClockId::GAME`] by
+            /// default). The emitter advances by that clock's scaled frame
+            /// time, multiplied by [`simulation_speed`](Self::simulation_speed).
+            ///
+            /// [`ClockId::GAME`]: $crate::engine::component_kit::ClockId::GAME
+            pub fn clock(&self) -> $crate::engine::component_kit::ClockId {
+                self.clock
+            }
+
+            pub fn set_clock(&mut self, clock: $crate::engine::component_kit::ClockId) {
+                self.clock = clock;
+            }
+
+            pub fn with_clock(mut self, clock: $crate::engine::component_kit::ClockId) -> Self {
+                self.clock = clock;
                 self
             }
 

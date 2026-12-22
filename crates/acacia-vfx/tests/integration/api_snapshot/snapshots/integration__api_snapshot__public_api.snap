@@ -13,6 +13,7 @@ impl CpuParticleSystem2D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Cpu;
     pub fn auto_play(&self) -> bool {}
     pub fn clear(&mut self) {}
+    pub fn clock(&self) -> acacia_vfx::engine::component_kit::ClockId {}
     pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
     pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec2>) {}
@@ -44,6 +45,7 @@ impl CpuParticleSystem2D {
     pub fn seed(&self) -> u64 {}
     pub fn seed_mode(&self) -> ParticleSeedMode {}
     pub fn set_auto_play(&mut self, auto_play: bool) {}
+    pub fn set_clock(&mut self, clock: acacia_vfx::engine::component_kit::ClockId) {}
     pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
     pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
     pub fn set_max_particles(&mut self, max_particles: u32) {}
@@ -72,6 +74,10 @@ impl CpuParticleSystem2D {
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
     pub fn with_auto_play(mut self, auto_play: bool) -> Self {}
+    pub fn with_clock(
+        mut self,
+        clock: acacia_vfx::engine::component_kit::ClockId,
+    ) -> Self {}
     pub fn with_effect(mut self, effect: AssetRef<ParticleEffect>) -> Self {}
     pub fn with_finished_action(
         mut self,
@@ -95,6 +101,7 @@ impl GpuParticleSystem2D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Gpu;
     pub fn auto_play(&self) -> bool {}
     pub fn clear(&mut self) {}
+    pub fn clock(&self) -> acacia_vfx::engine::component_kit::ClockId {}
     pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
     pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec2>) {}
@@ -124,6 +131,7 @@ impl GpuParticleSystem2D {
     pub fn seed(&self) -> u64 {}
     pub fn seed_mode(&self) -> ParticleSeedMode {}
     pub fn set_auto_play(&mut self, auto_play: bool) {}
+    pub fn set_clock(&mut self, clock: acacia_vfx::engine::component_kit::ClockId) {}
     pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
     pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
     pub fn set_max_particles(&mut self, max_particles: u32) {}
@@ -146,6 +154,10 @@ impl GpuParticleSystem2D {
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
     pub fn with_auto_play(mut self, auto_play: bool) -> Self {}
+    pub fn with_clock(
+        mut self,
+        clock: acacia_vfx::engine::component_kit::ClockId,
+    ) -> Self {}
     pub fn with_effect(mut self, effect: AssetRef<ParticleEffect>) -> Self {}
     pub fn with_finished_action(
         mut self,
@@ -237,6 +249,7 @@ impl CpuParticleSystem3D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Cpu;
     pub fn auto_play(&self) -> bool {}
     pub fn clear(&mut self) {}
+    pub fn clock(&self) -> acacia_vfx::engine::component_kit::ClockId {}
     pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
     pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec3>) {}
@@ -268,6 +281,7 @@ impl CpuParticleSystem3D {
     pub fn seed(&self) -> u64 {}
     pub fn seed_mode(&self) -> ParticleSeedMode {}
     pub fn set_auto_play(&mut self, auto_play: bool) {}
+    pub fn set_clock(&mut self, clock: acacia_vfx::engine::component_kit::ClockId) {}
     pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
     pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
     pub fn set_max_particles(&mut self, max_particles: u32) {}
@@ -296,6 +310,10 @@ impl CpuParticleSystem3D {
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
     pub fn with_auto_play(mut self, auto_play: bool) -> Self {}
+    pub fn with_clock(
+        mut self,
+        clock: acacia_vfx::engine::component_kit::ClockId,
+    ) -> Self {}
     pub fn with_effect(mut self, effect: AssetRef<ParticleEffect>) -> Self {}
     pub fn with_finished_action(
         mut self,
@@ -319,6 +337,7 @@ impl GpuParticleSystem3D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Gpu;
     pub fn auto_play(&self) -> bool {}
     pub fn clear(&mut self) {}
+    pub fn clock(&self) -> acacia_vfx::engine::component_kit::ClockId {}
     pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
     pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec3>) {}
@@ -348,6 +367,7 @@ impl GpuParticleSystem3D {
     pub fn seed(&self) -> u64 {}
     pub fn seed_mode(&self) -> ParticleSeedMode {}
     pub fn set_auto_play(&mut self, auto_play: bool) {}
+    pub fn set_clock(&mut self, clock: acacia_vfx::engine::component_kit::ClockId) {}
     pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
     pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
     pub fn set_max_particles(&mut self, max_particles: u32) {}
@@ -370,6 +390,10 @@ impl GpuParticleSystem3D {
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
     pub fn with_auto_play(mut self, auto_play: bool) -> Self {}
+    pub fn with_clock(
+        mut self,
+        clock: acacia_vfx::engine::component_kit::ClockId,
+    ) -> Self {}
     pub fn with_effect(mut self, effect: AssetRef<ParticleEffect>) -> Self {}
     pub fn with_finished_action(
         mut self,

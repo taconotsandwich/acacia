@@ -4,6 +4,7 @@ use acacia_core::{AssetRef, Color, Entity};
 use acacia_ffi_abi::{ArgError, In, Out, out_slice, required, slice, utf8, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, write_component_or_report};
+use acacia_scripting_core::ffi::clock::{parse_clock_id, write_clock_name};
 use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticle, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem,
     FfiParticleSystemStatus, StatusCode, report,
@@ -204,6 +205,47 @@ pub fn particle_system_get_status<Cpu: ParticleSystemComponent, Gpu: ParticleSys
             emitting: u8::from(system::is_emitting(system)),
             alive: u8::from(system::state(system) != ParticleSystemState::Stopped),
         });
+        StatusCode::Ok
+    })
+}
+
+/// # Safety
+///
+/// `out_ptr` points to `out_cap` writable bytes when the name is not empty.
+pub unsafe fn particle_system_get_clock<Cpu: ParticleSystemComponent, Gpu: ParticleSystemComponent>(
+    meta: &ParticleSystemMeta,
+    entity: FfiEntity,
+    backend: u8,
+    out_ptr: *mut u8,
+    out_cap: i32,
+    out_len: Out<'_, u32>,
+) -> StatusCode {
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
+    }
+    dispatch_system!(meta, read_component_or_report, Cpu, Gpu, entity, backend, |system| {
+        // SAFETY: the caller guarantees `out_ptr` holds `out_cap` writable bytes.
+        unsafe { write_clock_name(Some(system.clock()), out_ptr, out_cap, out_len) }
+    })
+}
+
+/// # Safety
+///
+/// `name_ptr` points to `name_len` readable bytes.
+pub unsafe fn particle_system_set_clock<Cpu: ParticleSystemComponent, Gpu: ParticleSystemComponent>(
+    meta: &ParticleSystemMeta,
+    entity: FfiEntity,
+    backend: u8,
+    name_ptr: *const u8,
+    name_len: i32,
+) -> StatusCode {
+    // SAFETY: the caller guarantees `name_ptr` holds `name_len` readable bytes.
+    let clock = match unsafe { parse_clock_id(name_ptr, name_len) } {
+        Ok(clock) => clock,
+        Err(status) => return status,
+    };
+    dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
+        system.set_clock(clock);
         StatusCode::Ok
     })
 }

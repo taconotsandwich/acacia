@@ -42,9 +42,16 @@ const SUITE: ParticleSystemTestSuite = ParticleSystemTestSuite {
     has_parameter: acacia_particle_system2d_has_parameter,
     reset_parameter: acacia_particle_system2d_reset_parameter,
     clear_parameters: acacia_particle_system2d_clear_parameters,
+    get_clock: acacia_particle_system2d_get_clock,
+    set_clock: acacia_particle_system2d_set_clock,
     get_particles: acacia_particle_system2d_get_particles,
     set_particles: acacia_particle_system2d_set_particles,
 };
+
+#[test]
+fn the_clock_crosses_by_name() {
+    kit::the_clock_crosses_by_name::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
 
 #[test]
 fn authored_fields_round_trip() {

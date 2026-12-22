@@ -7,8 +7,8 @@ Package: `acacia-particles3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports authored-field reads and writes, playback, emission, effect
-  parameters and particle access. Each export names the component by a
+- Exports authored-field reads and writes, the driving clock by name,
+  playback, emission, effect parameters and particle access. Each export names the component by a
   `backend` byte: `1` CPU, `2` GPU.
 - Holds no logic of its own: every export instantiates a generic in
   `acacia_rendering_ffi::particle_system` with the two 3D types and a
@@ -20,12 +20,12 @@ Package: `acacia-particles3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `particle_system` | The eighteen exports and their `META` |
+| `particle_system` | The twenty exports and their `META` |
 | `component_probe` | `exists`: component kinds `31` (CPU) and `66` (GPU) |
 
 ## Key types
 
-- `DOMAIN_FFI_EXPORTS`: the `particles3d` table, eighteen exports.
+- `DOMAIN_FFI_EXPORTS`: the `particles3d` table, twenty exports.
 
 ## Invariants and decisions
 

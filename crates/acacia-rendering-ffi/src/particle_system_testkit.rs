@@ -54,6 +54,8 @@ pub struct ParticleSystemTestSuite {
     pub has_parameter: unsafe extern "C" fn(FfiEntity, u8, *const u8, i32, Out<'_, FfiBool>) -> StatusCode,
     pub reset_parameter: unsafe extern "C" fn(FfiEntity, u8, *const u8, i32, Out<'_, FfiBool>) -> StatusCode,
     pub clear_parameters: extern "C" fn(FfiEntity, u8) -> StatusCode,
+    pub get_clock: unsafe extern "C" fn(FfiEntity, u8, *mut u8, i32, Out<'_, u32>) -> StatusCode,
+    pub set_clock: unsafe extern "C" fn(FfiEntity, u8, *const u8, i32) -> StatusCode,
     pub get_particles: unsafe extern "C" fn(FfiEntity, u8, *mut FfiParticle, i32, Out<'_, i32>) -> StatusCode,
     pub set_particles: unsafe extern "C" fn(FfiEntity, u8, *const FfiParticle, i32, Out<'_, i32>) -> StatusCode,
 }
@@ -537,6 +539,57 @@ where
             let system = world.get_component::<Cpu>(Entity::from(entity)).expect("system");
             assert!(system.parameter_overrides().is_empty());
         });
+    })
+    .expect("no world is bound");
+}
+
+fn clock_name(suite: &ParticleSystemTestSuite, entity: FfiEntity, kind: u8) -> String {
+    let mut buffer = [0u8; 64];
+    let mut len = u32::MAX;
+    // SAFETY: `buffer` is 64 writable bytes.
+    let code = unsafe { (suite.get_clock)(entity, kind, buffer.as_mut_ptr(), 64, Out::from(&mut len)) };
+    assert_eq!(code, StatusCode::Ok);
+    String::from_utf8(buffer[..len as usize].to_vec()).expect("UTF-8 clock name")
+}
+
+pub fn the_clock_crosses_by_name<Cpu, Gpu>(suite: &ParticleSystemTestSuite)
+where
+    Cpu: ParticleSystemComponent + Default,
+    Gpu: ParticleSystemComponent + Default,
+{
+    let mut world = setup_world::<Cpu, Gpu>(suite);
+    enter_world(&mut world, |_| {
+        for kind in [CPU, GPU] {
+            let entity = create_system::<Cpu, Gpu>(kind);
+            assert_eq!(clock_name(suite, entity, kind), "game");
+            let name = "cutscene";
+            // SAFETY: `name` is 8 readable bytes.
+            let code = unsafe { (suite.set_clock)(entity, kind, name.as_ptr(), 8) };
+            assert_eq!(code, StatusCode::Ok);
+            assert_eq!(clock_name(suite, entity, kind), "cutscene");
+            read_world(|world| {
+                let id = Entity::from(entity);
+                let clock = match kind {
+                    CPU => world.get_component::<Cpu>(id).expect("system").clock(),
+                    _ => world.get_component::<Gpu>(id).expect("system").clock(),
+                };
+                assert_eq!(clock.as_str(), "cutscene");
+            });
+
+            // SAFETY: `name` is 8 readable bytes; a length of 0 reads none.
+            let code = unsafe { (suite.set_clock)(entity, kind, name.as_ptr(), 0) };
+            assert_eq!(code, StatusCode::InvalidArgument);
+            // SAFETY: a null name with length 0 reads nothing.
+            let code = unsafe { (suite.set_clock)(entity, kind, std::ptr::null(), 0) };
+            assert_eq!(code, StatusCode::InvalidArgument);
+            let mut small = [0u8; 4];
+            let mut len = 0u32;
+            // SAFETY: `small` is 4 writable bytes.
+            let code = unsafe { (suite.get_clock)(entity, kind, small.as_mut_ptr(), 4, Out::from(&mut len)) };
+            assert_eq!(code, StatusCode::InvalidArgument);
+            assert_eq!(len, 8);
+            assert_eq!(clock_name(suite, entity, kind), "cutscene");
+        }
     })
     .expect("no world is bound");
 }

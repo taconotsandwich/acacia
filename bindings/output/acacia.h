@@ -4564,6 +4564,8 @@ acacia_status_code acacia_particle_system2d_clear(acacia_entity entity, uint8_t 
 acacia_status_code acacia_particle_system2d_simulate(acacia_entity entity, uint8_t backend, float seconds, uint8_t restart);
 acacia_status_code acacia_particle_system2d_emit(acacia_entity entity, uint8_t backend, uint32_t count);
 acacia_status_code acacia_particle_system2d_emit_with(acacia_entity entity, uint8_t backend, uint32_t count, const acacia_particle_emit_params* params);
+acacia_status_code acacia_particle_system2d_get_clock(acacia_entity entity, uint8_t backend, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
+acacia_status_code acacia_particle_system2d_set_clock(acacia_entity entity, uint8_t backend, const uint8_t* name_ptr, int32_t name_len);
 acacia_status_code acacia_particle_system2d_set_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, const acacia_particle_parameter_value* value);
 acacia_status_code acacia_particle_system2d_get_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, acacia_particle_parameter_value* out);
 acacia_status_code acacia_particle_system2d_has_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, uint8_t* out_has);
@@ -4582,6 +4584,8 @@ acacia_status_code acacia_particle_system3d_clear(acacia_entity entity, uint8_t 
 acacia_status_code acacia_particle_system3d_simulate(acacia_entity entity, uint8_t backend, float seconds, uint8_t restart);
 acacia_status_code acacia_particle_system3d_emit(acacia_entity entity, uint8_t backend, uint32_t count);
 acacia_status_code acacia_particle_system3d_emit_with(acacia_entity entity, uint8_t backend, uint32_t count, const acacia_particle_emit_params* params);
+acacia_status_code acacia_particle_system3d_get_clock(acacia_entity entity, uint8_t backend, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
+acacia_status_code acacia_particle_system3d_set_clock(acacia_entity entity, uint8_t backend, const uint8_t* name_ptr, int32_t name_len);
 acacia_status_code acacia_particle_system3d_set_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, const acacia_particle_parameter_value* value);
 acacia_status_code acacia_particle_system3d_get_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, acacia_particle_parameter_value* out);
 acacia_status_code acacia_particle_system3d_has_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, uint8_t* out_has);
