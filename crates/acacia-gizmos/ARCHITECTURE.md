@@ -57,10 +57,10 @@ Package: `acacia-rendering`. Zone: runtime.
 1. Systems, scripts (through `acacia-gizmos-ffi`) and editor tools draw
    into `Gizmos2D` and `Gizmos3D` during the frame.
 2. `PreRender`, after `PropagateTransforms`: `collect_gizmos_system`
-   (`COLLECT_GIZMOS_SET`) clears `GizmoRenderFrame`, then, if gizmos are
-   enabled, collects both resources and every active `GizmoRenderer2D`
-   and `GizmoRenderer3D` at its global transform, filtered by the
-   `GizmoConfig`.
+   (`COLLECT_GIZMOS_SET`) clears `GizmoRenderFrame`, then, if the build
+   draws and gizmos are enabled, collects both resources and every
+   active `GizmoRenderer2D` and `GizmoRenderer3D` at its global
+   transform, filtered by the `GizmoConfig`.
 3. Render: `acacia-render` draws the frame's segments, triangles and
    markers per camera, by layer mask and depth mode.
 4. `PostRender`: `advance_gizmos_system` (`ADVANCE_GIZMOS_SET`) clears
@@ -85,11 +85,19 @@ Package: `acacia-rendering`. Zone: runtime.
 3. The base style and identity matrix are never popped, so scopes can
    only restore what they pushed.
 4. `GizmosPlugin` is idempotent and, with `server`, installs nothing.
-5. The crate forbids `unsafe` code.
-6. The transform gizmo and the handles take their pixel sizes (lengths,
+5. Gizmos draw in the editor (`authoring`) and in development builds
+   (`debug_assertions`), and nothing in a release player
+   (`BUILD_DRAWS_GIZMOS`). The API is the same in every build: a
+   release player installs the same resources and systems, the recorder
+   behind `Gizmos2D` and `Gizmos3D` drops every call before tessellating,
+   and collection leaves the frame empty. The host sets the recorder's
+   flag when it creates the resource, so plugin code built another way
+   follows it.
+6. The crate forbids `unsafe` code.
+7. The transform gizmo and the handles take their pixel sizes (lengths,
    line widths, markers and hit radii) in logical pixels and draw them
    at `GizmoCameraView::scale_factor` viewport pixels each.
-7. `TransformGizmoPalette::default()` holds the editor theme's viewport
+8. `TransformGizmoPalette::default()` holds the editor theme's viewport
    colors, so handles drawn outside the editor viewport match its gizmo.
    A hovered part moves `hover_white_mix` of the way toward white in
    oklab; a hovered or dragged axis or ring is one logical pixel wider.
@@ -112,13 +120,17 @@ Package: `acacia-rendering`. Zone: runtime.
   their dimension features.
 - `server`: `GizmosPlugin` does nothing; forwarded by `acacia-render`
   and `acacia-runtime`.
+- `authoring`: gizmos draw even when the build is compiled for release;
+  turned on by `acacia-runtime`'s `editor-host`, `acacia-rendering-editor`
+  and `acacia-navigation-core-editor`.
 
 ## Testing
 
 - `src/tests/` mirrors the modules: codec round trips and rejection,
   record sizes and flag packing, scopes, timed expiry, group filtering,
   `GizmoConfig` writes and their refusals, retained assets, tessellation,
-  the plugin, projection and hit tests, the transform gizmo and handles.
+  the plugin and its release configuration, projection and hit tests, the
+  transform gizmo and handles.
 - Steps: `breadth.acacia-gizmos`.
 
 ## Entry points

@@ -119,8 +119,8 @@ Package: `acacia-rendering`. Zone: tooling.
 - `acacia-render` (`authoring`, `profiler-gpu`), `acacia-runtime`,
   `acacia-gpu` (`editor-backend`), `acacia-app`, `acacia-asset`,
   `acacia-project`, `acacia-editor-protocol`; `host`: `acacia-editor`,
-  `acacia-editor-host`, `acacia-editor-theme`, `acacia-gizmos`,
-  `acacia-window`; `runtime`: `acacia-editor-runtime`, `acacia-editor-play`;
+  `acacia-editor-host`, `acacia-editor-theme`, `acacia-gizmos`
+  (`authoring`), `acacia-window`; `runtime`: `acacia-editor-runtime`, `acacia-editor-play`;
   either: `acacia-editor-shaders`, `acacia-shader`, `acacia-node`; `graph`:
   `acacia-graph`, `acacia-graph-editor`, `acacia-editor-rs`,
   `acacia-script-rs`, `acacia-script-host`, `acacia-shader` (`graph-authoring`).

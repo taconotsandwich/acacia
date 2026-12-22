@@ -128,6 +128,7 @@ editor-host = [
     "acacia-animation3d?/authoring",
     "acacia-audio?/authoring",
     "acacia-behavior?/inspection",
+    "acacia-gizmos?/authoring",
     "acacia-light2d?/authoring",
     "acacia-navigation2d?/authoring",
     "acacia-navigation3d?/authoring",

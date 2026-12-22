@@ -122,3 +122,109 @@ fn plugin_install_is_idempotent() {
     }
 }
 
+#[cfg(not(feature = "server"))]
+#[test]
+fn development_and_editor_builds_draw_gizmos() {
+    // Tests build with `debug_assertions`, the development configuration.
+    assert!(crate::Gizmos3D::new().recorder.draws);
+    assert!(crate::Gizmos2D::new().recorder.draws);
+}
+
+#[cfg(not(feature = "server"))]
+#[test]
+fn a_release_configuration_draws_nothing() {
+    use acacia_core::Color;
+    use acacia_ecs::{Phase, Resource};
+    use glam::{Vec2, Vec3};
+
+    use crate::{GizmoConfig, GizmoRenderFrame, Gizmos2D, Gizmos3D};
+
+    #[derive(Default)]
+    struct Observed(Option<bool>);
+    impl Resource for Observed {}
+
+    let mut app = App::new();
+    crate::plugin::install(&mut app, false);
+    app.add_resource(Observed::default());
+
+    assert!(
+        app.world
+            .get_resource::<GizmoConfig>()
+            .expect("GizmoConfig")
+            .is_enabled()
+    );
+    {
+        let g3 = app.world.get_resource_mut::<Gizmos3D>().expect("Gizmos3D");
+        g3.line(Vec3::ZERO, Vec3::X, Color::RED);
+        g3.with_duration(5.0).wire_sphere(Vec3::ZERO, 1.0, Color::WHITE);
+        assert!(g3.recorder.is_empty(), "a release build records no 3D call");
+    }
+    {
+        let g2 = app.world.get_resource_mut::<Gizmos2D>().expect("Gizmos2D");
+        g2.circle(Vec2::ZERO, 2.0, Color::GREEN);
+        assert!(g2.recorder.is_empty(), "a release build records no 2D call");
+    }
+    #[cfg(feature = "dimension-3d")]
+    {
+        use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
+
+        use crate::{GizmoAsset3D, GizmoRenderer3D};
+
+        app.world.register_component::<Transform3D>("Transform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
+        let mut asset = GizmoAsset3D::new();
+        asset.line(Vec3::ZERO, Vec3::X, Color::YELLOW);
+        let entity = app.world.spawn();
+        app.world.add_component(entity, Transform3D::identity());
+        app.world.add_component(entity, Transform3D::identity().to_world());
+        app.world.add_component(
+            entity,
+            GizmoRenderer3D {
+                asset,
+                ..Default::default()
+            },
+        );
+    }
+    app.add_exclusive_system(Phase::Render, |world| {
+        let empty = world.get_resource::<GizmoRenderFrame>().map(|frame| frame.is_empty());
+        world.get_resource_mut::<Observed>().unwrap().0 = empty;
+    });
+
+    app.schedule.run_once(&mut app.world);
+    let observed = app.world.get_resource::<Observed>().unwrap().0;
+    assert_eq!(
+        observed,
+        Some(true),
+        "a release build collects no gizmo, retained ones included"
+    );
+}
+
+#[cfg(not(feature = "server"))]
+#[test]
+fn a_release_configuration_collects_nothing_the_resources_hold() {
+    use acacia_core::Color;
+    use acacia_ecs::{Phase, Resource};
+    use glam::Vec3;
+
+    use crate::{GizmoRenderFrame, Gizmos3D};
+
+    #[derive(Default)]
+    struct Observed(Option<bool>);
+    impl Resource for Observed {}
+
+    // The C ABI can insert the gizmo resources before the plugin runs; the
+    // plugin keeps them, and collection still leaves the frame empty.
+    let mut app = App::new();
+    let mut early = Gizmos3D::new();
+    early.line(Vec3::ZERO, Vec3::X, Color::RED);
+    app.add_resource(early);
+    crate::plugin::install(&mut app, false);
+    app.add_resource(Observed::default());
+    app.add_exclusive_system(Phase::Render, |world| {
+        let empty = world.get_resource::<GizmoRenderFrame>().map(|frame| frame.is_empty());
+        world.get_resource_mut::<Observed>().unwrap().0 = empty;
+    });
+
+    app.schedule.run_once(&mut app.world);
+    assert_eq!(app.world.get_resource::<Observed>().unwrap().0, Some(true));
+}

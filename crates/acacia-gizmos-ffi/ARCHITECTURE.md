@@ -44,6 +44,8 @@ Package: `acacia-rendering`. Zone: runtime.
    (`-1` or a valid raw tag) and then runs the same
    `engine::check_set_group_style` as `GizmoConfig::set_group_style`:
    finite positive width scale, opacity in `0..=1`.
+4. A release player draws nothing: a submitted stream is still decoded
+   and validated, and the recorder it replays onto drops every call.
 
 ## Dependencies
 
