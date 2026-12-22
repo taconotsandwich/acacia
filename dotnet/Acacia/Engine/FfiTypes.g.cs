@@ -2775,10 +2775,6 @@ internal struct FfiVideoSnapshot
     public byte AudioPriority;
     public float AudioVolume;
     public uint AudioBus;
-    public VideoFit Fit;
-    public float AlignX;
-    public float AlignY;
-    public byte PosterWhenStopped;
     public uint AbiVersion;
     public ulong AudioUnderrunFrames;
 }

@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::mem::MaybeUninit;
 
 use crate::ffi_types::{
-    FfiVideoBackend, FfiVideoErrorCategory, FfiVideoFit, FfiVideoPlaybackState, FfiVideoReadiness, FfiVideoSnapshot,
+    FfiVideoBackend, FfiVideoErrorCategory, FfiVideoPlaybackState, FfiVideoReadiness, FfiVideoSnapshot,
 };
 use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -14,7 +14,7 @@ use acacia_video::{VideoPlaybackError, VideoState, VideoSurface, VideoSurfaceId,
 use super::video_abi::{VIDEO_ABI_VERSION, require_video_abi};
 
 const _: () = {
-    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 88);
+    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 72);
     assert!(std::mem::align_of::<FfiVideoSnapshot>() == 8);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, surface) == 0);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, position) == 8);
@@ -32,26 +32,17 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_category) == 46);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_backend) == 47);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, error_retryable) == 48);
-    // The mixer settings, appended so that everything above keeps the offset it
-    // already had. Three of them fit padding the record already carried.
+    // The mixer settings: three bytes in the space after `error_retryable`,
+    // then the two four-byte fields.
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_muted) == 49);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_enabled) == 50);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_priority) == 51);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_volume) == 52);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_bus) == 56);
-    // The presentation, appended after them for the same reason. The record had
-    // no padding left by then, so these three take fresh space rather than
-    // filling any.
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, fit) == 60);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, align_x) == 64);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, align_y) == 68);
-    // Whether a stop shows the poster, appended after the alignment because the
-    // record had no padding left to fill. The record is 8-aligned, so that byte
-    // sits at 72; the ABI version fills the four bytes it would have wasted, and
-    // the underrun count starts at 80 where a u64 has to.
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, poster_when_stopped) == 72);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, abi_version) == 76);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_underrun_frames) == 80);
+    // The record is 8-aligned: the ABI version fills the four bytes before the
+    // underrun count, which starts at 64 where a u64 has to.
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, abi_version) == 60);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_underrun_frames) == 64);
 };
 
 thread_local! {
@@ -169,10 +160,6 @@ pub extern "C" fn acacia_video_read_snapshot(
                 audio_priority: snapshot.audio.priority().0,
                 audio_volume: snapshot.audio.volume(),
                 audio_bus: snapshot.audio.bus().0,
-                fit: FfiVideoFit(acacia_video::engine::video_fit_code(snapshot.presentation.fit())),
-                align_x: snapshot.presentation.alignment()[0],
-                align_y: snapshot.presentation.alignment()[1],
-                poster_when_stopped: u8::from(snapshot.presentation.poster_when_stopped()),
                 abi_version: VIDEO_ABI_VERSION,
                 audio_underrun_frames: snapshot.audio_underrun_frames,
             };
@@ -325,103 +312,6 @@ pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCo
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_priority(priority.into())))
-}
-
-/// Set how the surface scales its picture into the box it was laid out in.
-///
-/// Takes a `VideoFit` code; one naming no fit is refused rather than rounded to
-/// a fit nobody asked for.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_video_set_fit(surface: u64, fit: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let Some(fit) = acacia_video::engine::video_fit_from_code(fit) else {
-            set_last_error("video fit code names no fit");
-            return StatusCode::InvalidArgument;
-        };
-        with_surface(surface, |mut surface| surface.set_fit(fit))
-    })
-}
-
-/// Set where the picture sits on each axis when the fit leaves slack, from zero
-/// at the left and top edge to one at the right and bottom.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_video_set_alignment(surface: u64, x: f32, y: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_alignment(x, y)))
-}
-
-/// Set whether stopping returns the surface to its poster rather than leaving a
-/// picture on it.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_video_set_poster_when_stopped(surface: u64, poster_when_stopped: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        with_surface(surface, |mut surface| {
-            surface.set_poster_when_stopped(poster_when_stopped != 0);
-        })
-    })
-}
-
-/// Show `path` whenever the surface has no picture.
-///
-/// An empty path shows whatever the element's own style says, which is how a
-/// poster is taken away: a still is one value rather than a value and a flag.
-///
-/// # Safety
-///
-/// `path` is null, naming no still, or points to `path_len` readable bytes.
-///
-/// A negative `path_len` is refused with the last error set, and so is text
-/// that is not UTF-8; a null `path` names no still whatever its length.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_video_set_poster(surface: u64, path: *const u8, path_len: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `path` as `path_len` readable bytes, or null for no still.
-        let poster = match poster_path(unsafe { utf8(path, path_len) }) {
-            Ok(poster) => poster,
-            Err(status) => return status,
-        };
-        with_surface(surface, |mut surface| surface.set_poster(poster))
-    })
-}
-
-/// Show `path` instead when the surface's source failed. An empty path falls
-/// back to the ordinary poster.
-///
-/// # Safety
-///
-/// `path` is null, naming no still, or points to `path_len` readable bytes.
-///
-/// A negative `path_len` is refused with the last error set, and so is text
-/// that is not UTF-8; a null `path` names no still whatever its length.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_video_set_error_poster(surface: u64, path: *const u8, path_len: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `path` as `path_len` readable bytes, or null for no still.
-        let poster = match poster_path(unsafe { utf8(path, path_len) }) {
-            Ok(poster) => poster,
-            Err(status) => return status,
-        };
-        with_surface(surface, |mut surface| surface.set_error_poster(poster))
-    })
-}
-
-/// A poster path from the caller's `path` read, or `None` where it named no
-/// still.
-///
-/// A null pointer and an empty string both mean none, so a caller with nothing
-/// to point at need not invent a pointer to point with. A null pointer means
-/// none whatever length came with it; a negative length or text that is not
-/// UTF-8 is refused.
-fn poster_path(read: Result<&str, ArgError>) -> Result<Option<String>, StatusCode> {
-    match read {
-        Ok("") | Err(ArgError::Null { .. }) => Ok(None),
-        Ok(path) => Ok(Some(path.to_owned())),
-        Err(err) => Err(report("path", err)),
-    }
 }
 
 /// Play `src` on the surface instead of the source its markup names.

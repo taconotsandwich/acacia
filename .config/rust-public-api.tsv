@@ -9621,7 +9621,6 @@ acacia-vfx	Acacia.Engine	variant	ParticleSystemState	Stopped	unit	script
 acacia-video	Acacia.Engine	const	VideoSurfaceToken	NONE		script
 acacia-video	Acacia.Engine	data_enum	VideoEventKind			script
 acacia-video	Acacia.Engine	enum	VideoErrorCategory			script
-acacia-video	Acacia.Engine	enum	VideoFit			script
 acacia-video	Acacia.Engine	enum	VideoPlaybackState			script
 acacia-video	Acacia.Engine	enum	VideoReadiness			script
 acacia-video	Acacia.Engine	field	VideoEvent	generation		script
@@ -9636,7 +9635,6 @@ acacia-video	Acacia.Engine	field	VideoSnapshot	height		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	last_error		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	looping		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	position		script
-acacia-video	Acacia.Engine	field	VideoSnapshot	presentation		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	readiness		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	speed		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	state		script
@@ -9663,39 +9661,23 @@ acacia-video	Acacia.Engine	method	VideoErrorCategory	as_str	self	script
 acacia-video	Acacia.Engine	method	VideoErrorCategory	is_retryable	self	script
 acacia-video	Acacia.Engine	method	VideoEvent	entity	self	script
 acacia-video	Acacia.Engine	method	VideoEvent	token	self	script
-acacia-video	Acacia.Engine	method	VideoFit	from_name	assoc|fallible	script
 acacia-video	Acacia.Engine	method	VideoPlaybackError	category	self	script
 acacia-video	Acacia.Engine	method	VideoPlaybackError	is_retryable	self	script
 acacia-video	Acacia.Engine	method	VideoPlaybackError	message	self	script
 acacia-video	Acacia.Engine	method	VideoPlaybackError	presentation	assoc	script
 acacia-video	Acacia.Engine	method	VideoPlaybackError	source	assoc	script
-acacia-video	Acacia.Engine	method	VideoPresentation	alignment	self	script
-acacia-video	Acacia.Engine	method	VideoPresentation	fit	self	script
-acacia-video	Acacia.Engine	method	VideoPresentation	fit_transform	self	script
-acacia-video	Acacia.Engine	method	VideoPresentation	poster_when_stopped	self	script
-acacia-video	Acacia.Engine	method	VideoPresentation	set_alignment	self	script
-acacia-video	Acacia.Engine	method	VideoPresentation	set_fit	self	script
-acacia-video	Acacia.Engine	method	VideoPresentation	set_poster_when_stopped	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	audio	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	clear_source	self	script
-acacia-video	Acacia.Engine	method	VideoSurface	error_poster	self|fallible	script
 acacia-video	Acacia.Engine	method	VideoSurface	get_snapshot	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	id	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	pause	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	play	self	script
-acacia-video	Acacia.Engine	method	VideoSurface	poster	self|fallible	script
-acacia-video	Acacia.Engine	method	VideoSurface	presentation	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	seek	self	script
-acacia-video	Acacia.Engine	method	VideoSurface	set_alignment	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	set_audio_bus	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	set_audio_enabled	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	set_audio_priority	self	script
-acacia-video	Acacia.Engine	method	VideoSurface	set_error_poster	self	script
-acacia-video	Acacia.Engine	method	VideoSurface	set_fit	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	set_looping	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	set_muted	self	script
-acacia-video	Acacia.Engine	method	VideoSurface	set_poster	self	script
-acacia-video	Acacia.Engine	method	VideoSurface	set_poster_when_stopped	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	set_source	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	set_speed	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	set_volume	self	script
@@ -9712,7 +9694,6 @@ acacia-video	Acacia.Engine	struct	VideoAudioSettings			script
 acacia-video	Acacia.Engine	struct	VideoClip			script
 acacia-video	Acacia.Engine	struct	VideoEvent		pub_fields=surface,generation,kind	script
 acacia-video	Acacia.Engine	struct	VideoPlaybackError			script
-acacia-video	Acacia.Engine	struct	VideoPresentation			script
 acacia-video	Acacia.Engine	struct	VideoSnapshot			script
 acacia-video	Acacia.Engine	struct	VideoSurface			script
 acacia-video	Acacia.Engine	struct	VideoSurfaceId			script
@@ -9734,10 +9715,6 @@ acacia-video	Acacia.Engine	variant	VideoEventKind	SourceReplaced	unit	script
 acacia-video	Acacia.Engine	variant	VideoEventKind	Stalled	unit	script
 acacia-video	Acacia.Engine	variant	VideoEventKind	Started	unit	script
 acacia-video	Acacia.Engine	variant	VideoEventKind	Stopped	unit	script
-acacia-video	Acacia.Engine	variant	VideoFit	Contain	unit	script
-acacia-video	Acacia.Engine	variant	VideoFit	Cover	unit	script
-acacia-video	Acacia.Engine	variant	VideoFit	Native	unit	script
-acacia-video	Acacia.Engine	variant	VideoFit	Stretch	unit	script
 acacia-video	Acacia.Engine	variant	VideoPlaybackState	Paused	unit	script
 acacia-video	Acacia.Engine	variant	VideoPlaybackState	Playing	unit	script
 acacia-video	Acacia.Engine	variant	VideoPlaybackState	Stopped	unit	script

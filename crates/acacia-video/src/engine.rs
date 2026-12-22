@@ -11,7 +11,6 @@ use crate::decode::{VideoAudioMetadata, VideoError, VideoFrame};
 use crate::error::{VideoErrorCategory, VideoPlaybackError};
 use crate::events::VideoEventKind;
 use crate::format::{VideoCodec, VideoContainer};
-use crate::presentation::VideoFit;
 use crate::session::{VideoPlaybackState, VideoReadiness};
 use crate::snapshot::VideoSnapshot;
 use crate::source::VideoSource;
@@ -69,16 +68,6 @@ pub fn video_playback_error_backend(error: &VideoPlaybackError) -> Option<Backen
 /// Stable ABI code for `kind`.
 pub fn video_event_kind_code(kind: &VideoEventKind) -> u8 {
     kind.code_internal()
-}
-
-/// Stable ABI code for `fit`.
-pub fn video_fit_code(fit: VideoFit) -> u8 {
-    fit.code_internal()
-}
-
-/// Decode a [`VideoFit`] from its stable ABI code.
-pub fn video_fit_from_code(code: u8) -> Option<VideoFit> {
-    VideoFit::from_code_internal(code)
 }
 
 /// Stable ABI code for `state`.

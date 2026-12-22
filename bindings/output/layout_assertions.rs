@@ -1506,7 +1506,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiUIEvent, detail_kind) == 162);
     assert!(std::mem::offset_of!(FfiFfiUIEvent, collection_key_kind) == 163);
     assert!(std::mem::offset_of!(FfiFfiUIEvent, reserved) == 164);
-    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 88);
+    assert!(std::mem::size_of::<FfiVideoSnapshot>() == 72);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, surface) == 0);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, position) == 8);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, duration) == 16);
@@ -1528,12 +1528,8 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_priority) == 51);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_volume) == 52);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_bus) == 56);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, fit) == 60);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, align_x) == 64);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, align_y) == 68);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, poster_when_stopped) == 72);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, abi_version) == 76);
-    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_underrun_frames) == 80);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, abi_version) == 60);
+    assert!(std::mem::offset_of!(FfiVideoSnapshot, audio_underrun_frames) == 64);
     assert!(std::mem::size_of::<FfiWindowDescriptor>() == 20);
     assert!(std::mem::offset_of!(FfiWindowDescriptor, width) == 0);
     assert!(std::mem::offset_of!(FfiWindowDescriptor, height) == 4);

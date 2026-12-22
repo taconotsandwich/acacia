@@ -47,18 +47,6 @@ rust_module = "video"
 public = true
 variants = ["Stopped", "Playing", "Paused"]
 
-# Mirrors `acacia_video::VideoFit`. The names are `object-fit`'s, and the order
-# matches `VideoFit::code`.
-[[types]]
-name = "VideoFit"
-namespace = "Acacia.Engine.Video"
-kind = "enum"
-repr = "u8"
-generate_ffi = true
-rust_module = "video"
-public = true
-variants = ["Contain", "Cover", "Stretch", "Native"]
-
 # Everything a game can ask about one surface, read at a single instant --
 # `acacia_video::VideoSnapshot` flattened for the ABI. Reading the fields one
 # call at a time can pair a position from before a seek with a state from after
@@ -90,29 +78,15 @@ fields = [
     { name = "error_category", type = "VideoErrorCategory" },
     { name = "error_backend", type = "VideoBackend" },
     { name = "error_retryable", type = "u8" },
-    # What the surface asks of the mixer. Appended rather than grouped with
-    # `has_audio`, so every offset already asserted stays put: the three bytes
-    # land in tail padding the record already had, and the two wider fields
-    # follow.
+    # What the surface asks of the mixer: three bytes in the space after
+    # `error_retryable`, then the two four-byte fields.
     { name = "audio_muted", type = "u8" },
     { name = "audio_enabled", type = "u8" },
     { name = "audio_priority", type = "u8" },
     { name = "audio_volume", type = "f32" },
     { name = "audio_bus", type = "u32" },
-    # How the picture is placed in the box. Appended for the same reason the
-    # audio settings were: the record was 64 bytes with nothing after
-    # `audio_bus`, so these three take fresh space and move no offset already
-    # asserted.
-    { name = "fit", type = "VideoFit" },
-    { name = "align_x", type = "f32" },
-    { name = "align_y", type = "f32" },
-    # Whether a stop returns the surface to its poster. A byte appended after
-    # the two floats above, which the record had no room for without growing --
-    # so it grows at the end, where nothing already asserted can move. The
-    # record is 8-aligned, so it sits at 72 and the two fields after it fill the
-    # padding that byte would otherwise have left: the ABI version at 76 and the
-    # underrun count at 80, where a u64 has to start anyway.
-    { name = "poster_when_stopped", type = "u8" },
+    # The ABI version fills the four bytes before the underrun count, which
+    # starts at 64 where a u64 has to.
     { name = "abi_version", type = "u32" },
     { name = "audio_underrun_frames", type = "u64" },
 ]
@@ -283,59 +257,6 @@ params = [
     { name = "priority", type = "u8" },
 ]
 doc = "Set what the surface's voice is worth when the mixer runs out of them. Restarts a running voice."
-
-# Presentation belongs to the box rather than to the clip, so like the audio
-# settings it applies to a surface with no session and survives a source change.
-# It is read by the next frame drawn rather than by the next tick, since nothing
-# in the session consults it.
-
-[[functions]]
-name = "acacia_video_set_fit"
-returns = "StatusCode"
-params = [
-    { name = "surface", type = "u64" },
-    { name = "fit", type = "u8" },
-]
-doc = "Set how the surface scales its picture into the box, as a `VideoFit` code; an unknown code is rejected."
-
-[[functions]]
-name = "acacia_video_set_alignment"
-returns = "StatusCode"
-params = [
-    { name = "surface", type = "u64" },
-    { name = "x", type = "f32" },
-    { name = "y", type = "f32" },
-]
-doc = "Set where the picture sits on each axis when the fit leaves slack, from zero at the left and top edge to one at the right and bottom."
-
-[[functions]]
-name = "acacia_video_set_poster_when_stopped"
-returns = "StatusCode"
-params = [
-    { name = "surface", type = "u64" },
-    { name = "poster_when_stopped", type = "u8" },
-]
-doc = "Set whether stopping returns the surface to its poster rather than leaving a picture on it."
-
-[[functions]]
-name = "acacia_video_set_poster"
-returns = "StatusCode"
-params = [
-    { name = "surface", type = "u64" },
-    { name = "path", type = "*const u8" },
-    { name = "path_len", type = "i32" },
-]
-doc = "Show this still whenever the surface has no picture. An empty path shows whatever the element's own style says."
-
-[[functions]]
-name = "acacia_video_set_error_poster"
-returns = "StatusCode"
-params = [
-    { name = "surface", type = "u64" },
-    { name = "path", type = "*const u8" },
-    { name = "path_len", type = "i32" },
-]
-doc = "Show this still instead when the surface's source failed. An empty path falls back to the ordinary poster."
 
 [[functions]]
 name = "acacia_video_set_source"

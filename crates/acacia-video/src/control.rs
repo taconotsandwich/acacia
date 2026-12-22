@@ -27,17 +27,10 @@
 //! the same reason they outlive a source change, so a surface a game turned
 //! down does not come back at full volume on the next clip.
 //!
-//! [`set_fit`] and [`set_alignment`] behave the same way and for the same
-//! reason: how a picture is placed in its box belongs to the box, which the
-//! surface has and the clip does not. They are read by the next frame drawn
-//! rather than by the next tick, since nothing in the session consults them.
-//!
-//! [`set_poster`], [`set_error_poster`], and [`set_poster_when_stopped`] are
-//! the same again, and answer the other half of that question: what the element
-//! shows when there is no picture on it. One rule covers every such moment -- a
-//! surface with no picture shows its poster -- so the still an author names for
-//! a clip that is still loading is the one a cleared source, a failed source,
-//! and a stopped surface fall back to as well.
+//! How the picture sits in its box and what the element shows without one are
+//! not here: the element's markup (`poster`, `error-poster`,
+//! `poster-when-stopped`) and its CSS (`object-fit`, `object-position`) own
+//! them.
 //!
 //! [`play`]: VideoSurface::play
 //! [`pause`]: VideoSurface::pause
@@ -53,17 +46,11 @@
 //! [`set_audio_enabled`]: VideoSurface::set_audio_enabled
 //! [`set_audio_bus`]: VideoSurface::set_audio_bus
 //! [`set_audio_priority`]: VideoSurface::set_audio_priority
-//! [`set_fit`]: VideoSurface::set_fit
-//! [`set_alignment`]: VideoSurface::set_alignment
-//! [`set_poster`]: VideoSurface::set_poster
-//! [`set_error_poster`]: VideoSurface::set_error_poster
-//! [`set_poster_when_stopped`]: VideoSurface::set_poster_when_stopped
 
 use acacia_core::Entity;
 
 use crate::audio_settings::VideoAudioSettings;
 use crate::instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
-use crate::presentation::{VideoFit, VideoPresentation};
 use crate::session::PlaybackSession;
 use crate::snapshot::VideoSnapshot;
 
@@ -269,67 +256,6 @@ impl VideoSurface<'_> {
     #[cfg(feature = "audio")]
     pub fn set_audio_priority(&mut self, priority: acacia_audio::AudioPriority) {
         self.state.audio_settings_mut(&self.id).set_priority(priority);
-    }
-
-    /// How this surface's picture is placed in its box, read together.
-    ///
-    /// Also on [`VideoSnapshot::presentation`], which is where a game reading
-    /// the rest of the surface should take it from.
-    pub fn presentation(&self) -> VideoPresentation {
-        self.state.presentation(&self.id)
-    }
-
-    /// How the picture is scaled into the box the layout gave it.
-    ///
-    /// Read by the next frame drawn rather than by the next tick, because
-    /// nothing in the session consults it -- the presenter turns this and the
-    /// laid-out box into the transform the shader samples with.
-    pub fn set_fit(&mut self, fit: VideoFit) {
-        self.state.presentation_mut(&self.id).set_fit(fit);
-    }
-
-    /// Where the picture sits on each axis when the fit leaves slack, from zero
-    /// at the left and top edge to one at the right and bottom.
-    pub fn set_alignment(&mut self, x: f32, y: f32) {
-        self.state.presentation_mut(&self.id).set_alignment(x, y);
-    }
-
-    /// Whether stopping returns this surface to its poster instead of leaving a
-    /// picture on it.
-    pub fn set_poster_when_stopped(&mut self, poster_when_stopped: bool) {
-        self.state
-            .presentation_mut(&self.id)
-            .set_poster_when_stopped(poster_when_stopped);
-    }
-
-    /// The still shown whenever this surface has no picture.
-    pub fn poster(&self) -> Option<&str> {
-        self.state.poster(&self.id)
-    }
-
-    /// Show this still whenever the surface has no picture -- while a source
-    /// loads, before one is named, and after a stop that asks for it -- or
-    /// `None` to show whatever the element's own style says.
-    ///
-    /// The path names an image the way a `background-image` does, and is drawn
-    /// the way one is: a fit applies to the picture and not to the poster, which
-    /// fills the box. A poster cut to the element's shape is therefore worth
-    /// more here than a fit would be.
-    pub fn set_poster(&mut self, poster: Option<String>) {
-        self.state.set_poster(&self.id, poster);
-    }
-
-    /// The still shown when this surface's source failed, which is
-    /// [`Self::poster`] unless a different one was named for the failure.
-    pub fn error_poster(&self) -> Option<&str> {
-        self.state.error_poster(&self.id)
-    }
-
-    /// Show this still instead when the source failed. Unset, a failure shows
-    /// the ordinary poster, so a surface wanting one image for both needs only
-    /// [`Self::set_poster`].
-    pub fn set_error_poster(&mut self, poster: Option<String>) {
-        self.state.set_error_poster(&self.id, poster);
     }
 
     fn session(&mut self) -> Option<&mut PlaybackSession> {

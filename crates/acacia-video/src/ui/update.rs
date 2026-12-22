@@ -69,26 +69,6 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
             // still one a game can bind to and hand a source to.
             state.observe(&id);
 
-            // Presentation posters are applied before anything about the source is
-            // decided, because they belong to the box rather than to the clip.
-            if previous.as_ref().is_none_or(|was| was.poster != markup.poster) {
-                state.set_poster(&id, markup.poster.clone());
-            }
-            if previous
-                .as_ref()
-                .is_none_or(|was| was.error_poster != markup.error_poster)
-            {
-                state.set_error_poster(&id, markup.error_poster.clone());
-            }
-            if previous
-                .as_ref()
-                .is_none_or(|was| was.poster_when_stopped != markup.poster_when_stopped)
-            {
-                state
-                    .presentation_mut(&id)
-                    .set_poster_when_stopped(markup.poster_when_stopped.unwrap_or(false));
-            }
-
             // A source handed over through the API replaces the markup's, and
             // holds until the author names a different one. The same rule the
             // transport follows below, for the same reason: markup that has not
@@ -123,7 +103,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                     &id,
                     Showing::Nothing,
                     visible,
-                    state,
+                    &authored,
                     &mut scratch,
                 );
                 continue;
@@ -148,7 +128,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                             &id,
                             Showing::Failed,
                             visible,
-                            state,
+                            &authored,
                             &mut scratch,
                         );
                         continue;
@@ -210,7 +190,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                             &id,
                             Showing::Failed,
                             visible,
-                            state,
+                            &authored,
                             &mut scratch,
                         );
                         continue;
@@ -300,7 +280,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                         &id,
                         Showing::Nothing,
                         visible,
-                        state,
+                        &authored,
                         &mut scratch,
                     );
                 }
@@ -308,15 +288,12 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                     // A stopped surface still holds a picture; whether it shows
                     // one is the only thing this asks.
                     let showing = match picture_format {
-                        Some(format)
-                            if !(transport == VideoPlaybackState::Stopped
-                                && state.presentation(&id).poster_when_stopped()) =>
-                        {
+                        Some(format) if !(transport == VideoPlaybackState::Stopped && authored.poster_when_stopped) => {
                             Showing::Picture(format)
                         }
                         _ => Showing::Nothing,
                     };
-                    show(world, elements, element, &id, showing, visible, state, &mut scratch);
+                    show(world, elements, element, &id, showing, visible, &authored, &mut scratch);
                 }
                 VideoReadiness::Failed => {
                     // The same path `load_clip` would have read, so the retry
@@ -342,7 +319,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                         &id,
                         Showing::Failed,
                         visible,
-                        state,
+                        &authored,
                         &mut scratch,
                     );
                 }

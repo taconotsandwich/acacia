@@ -178,7 +178,7 @@ public class VideoApiTests
     [Fact]
     public void FfiVideoSnapshot_LayoutIsStable()
     {
-        Assert.Equal(88, Marshal.SizeOf<FfiVideoSnapshot>());
+        Assert.Equal(72, Marshal.SizeOf<FfiVideoSnapshot>());
         Assert.Equal(0, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Surface)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Position)).ToInt32());
         Assert.Equal(16, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Duration)).ToInt32());
@@ -196,29 +196,18 @@ public class VideoApiTests
         Assert.Equal(47, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorBackend)).ToInt32());
         Assert.Equal(48, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.ErrorRetryable)).ToInt32());
 
-        // The audio settings were appended rather than grouped with HasAudio, so
-        // every offset above is the one it was before they existed. The three
-        // bytes land in tail padding the 56-byte record already carried.
+        // The audio settings: three bytes after ErrorRetryable, then the two
+        // four-byte fields.
         Assert.Equal(49, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioMuted)).ToInt32());
         Assert.Equal(50, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioEnabled)).ToInt32());
         Assert.Equal(51, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioPriority)).ToInt32());
         Assert.Equal(52, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioVolume)).ToInt32());
         Assert.Equal(56, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioBus)).ToInt32());
 
-        // The presentation was appended after them for the same reason. The
-        // 64-byte record had no padding left, so these three take fresh space.
-        Assert.Equal(60, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.Fit)).ToInt32());
-        Assert.Equal(64, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AlignX)).ToInt32());
-        Assert.Equal(68, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AlignY)).ToInt32());
-
-        // And the stop behaviour after those, for the third time and the same
-        // reason: the record had no room for a byte anywhere an offset already
-        // asserted would have stayed put. The record is 8-aligned, so one byte
-        // leaves room for the aligned ABI version, and the underrun counter
-        // starts at 80 where a ulong has to.
-        Assert.Equal(72, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.PosterWhenStopped)).ToInt32());
-        Assert.Equal(76, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AbiVersion)).ToInt32());
-        Assert.Equal(80, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioUnderrunFrames)).ToInt32());
+        // The record is 8-aligned: the ABI version fills the four bytes before
+        // the underrun counter, which starts at 64 where a ulong has to.
+        Assert.Equal(60, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AbiVersion)).ToInt32());
+        Assert.Equal(64, Marshal.OffsetOf<FfiVideoSnapshot>(nameof(FfiVideoSnapshot.AudioUnderrunFrames)).ToInt32());
     }
 
     [Fact]
@@ -251,11 +240,6 @@ public class VideoApiTests
         Assert.Equal((byte)0, (byte)VideoPlaybackState.Stopped);
         Assert.Equal((byte)1, (byte)VideoPlaybackState.Playing);
         Assert.Equal((byte)2, (byte)VideoPlaybackState.Paused);
-
-        Assert.Equal((byte)0, (byte)VideoFit.Contain);
-        Assert.Equal((byte)1, (byte)VideoFit.Cover);
-        Assert.Equal((byte)2, (byte)VideoFit.Stretch);
-        Assert.Equal((byte)3, (byte)VideoFit.Native);
     }
 
     /// <summary>
@@ -284,18 +268,6 @@ public class VideoApiTests
         Assert.Throws<InvalidOperationException>(() => surface.SetAudioEnabled(false));
         Assert.Throws<InvalidOperationException>(() => surface.SetAudioBus(AudioBusId.Music));
         Assert.Throws<InvalidOperationException>(() => surface.SetAudioPriority(new AudioPriority(10)));
-
-        // The presentation belongs to the surface the same way, and answers the
-        // same for one that is not there.
-        Assert.Throws<InvalidOperationException>(() => surface.SetFit(VideoFit.Cover));
-        Assert.Throws<InvalidOperationException>(() => surface.SetAlignment(0f, 1f));
-        Assert.Throws<InvalidOperationException>(() => surface.SetPosterWhenStopped(true));
-        Assert.Throws<InvalidOperationException>(() => surface.SetPoster("ui/loading.png"));
-        Assert.Throws<InvalidOperationException>(() => surface.SetErrorPoster("ui/broken.png"));
-
-        // Naming no still is a call like any other, so it reaches the export and
-        // fails there rather than being answered locally.
-        Assert.Throws<InvalidOperationException>(() => surface.SetPoster(null));
     }
 
     [Fact]

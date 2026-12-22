@@ -18,7 +18,6 @@ public readonly struct VideoSnapshot
         EnumGuards.ThrowIfUndefined(native.Readiness, nameof(Readiness));
         EnumGuards.ThrowIfUndefined(native.State, nameof(State));
         EnumGuards.ThrowIfUndefined(native.Backend, nameof(Backend));
-        EnumGuards.ThrowIfUndefined(native.Fit, nameof(Fit));
     }
 
     internal VideoSnapshot(in FfiVideoSnapshot native, VideoPlaybackError? error)
@@ -42,10 +41,6 @@ public readonly struct VideoSnapshot
         Width = native.Width;
         Height = native.Height;
         Backend = native.Backend;
-        Fit = native.Fit;
-        AlignmentX = native.AlignX;
-        AlignmentY = native.AlignY;
-        PosterWhenStopped = native.PosterWhenStopped != 0;
         Error = error;
     }
 
@@ -119,31 +114,6 @@ public readonly struct VideoSnapshot
     /// build. <see cref="VideoBackend.Unknown"/> when nothing is loaded.
     /// </summary>
     internal VideoBackend Backend { get; }
-
-    /// <summary>
-    /// How the picture is scaled into the box the layout gave it. Belongs to
-    /// the surface rather than to the clip, so it reads the same across a
-    /// source change.
-    /// </summary>
-    public VideoFit Fit { get; }
-
-    /// <summary>
-    /// Where the picture sits horizontally when the fit leaves slack, from zero
-    /// at the left edge to one at the right.
-    /// </summary>
-    public float AlignmentX { get; }
-
-    /// <summary>
-    /// Where the picture sits vertically when the fit leaves slack, from zero
-    /// at the top edge to one at the bottom.
-    /// </summary>
-    public float AlignmentY { get; }
-
-    /// <summary>
-    /// Whether stopping returns the surface to its poster rather than leaving a
-    /// picture on it.
-    /// </summary>
-    public bool PosterWhenStopped { get; }
 
     /// <summary>
     /// Why the surface has no picture, when it failed. This outlives the

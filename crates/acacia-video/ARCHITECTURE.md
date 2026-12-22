@@ -26,7 +26,7 @@ Package: `acacia-video`. Zone: runtime.
 | `decode::av1`, `decode::container` | `Av1Backend` over rav1d (`native` wraps its dav1d API); `Demuxer` over Symphonia, a bounded Matroska header reader, MP4 `av1C` recovery, OBU helpers |
 | `session`, `stream`, `worker` | `PlaybackSession` (transport, `PlaybackClock`, hot reload); `StreamState`, one decode worker thread per surface; reaping detached workers |
 | `audio_route`, `audio_stream`, `audio_settings` | The mixer voice and Opus soundtrack worker (`audio`); per-surface `VideoAudioSettings` |
-| `instance`, `control`, `snapshot`, `presentation`, `filesystem` | `VideoState`, `VideoSurfaceId`, `VideoSurfaceToken`; the typed `VideoSurface` control; `VideoSnapshot`; `VideoPresentation`; `FilesystemSources`, `VideoFilesystemSettings` |
+| `instance`, `control`, `snapshot`, `filesystem` | `VideoState`, `VideoSurfaceId`, `VideoSurfaceToken`; the typed `VideoSurface` control; `VideoSnapshot`; `FilesystemSources`, `VideoFilesystemSettings` |
 | `events`, `error` | `VideoEvent`, `VideoEventQueue`, `flush_video_events`; `VideoPlaybackError`, `VideoErrorCategory`, `VideoPresentationError` |
 | `ui`, `authoring` | `VideoUIExtension` and `video_ui_bind_pump` (`ui`); `video_authoring_fragment` |
 | `contract`, `workloads` | The media contract, docs only; benchmark workloads (`benchmarks`, tests) |
@@ -64,12 +64,11 @@ the backends passed to `install_backends`, in that order, then
 `Av1Backend`. `BackendRegistry::open` skips what the policy disallows
 (recorded as `Unsupported::Disabled`), asks each `DecodeBackend::probe`
 with a `DecodeRequest` built from the clip's metadata, and keeps the
-first whose `open` succeeds. `acacia-video-vulkan` serves Linux and
-Windows on the renderer's native Vulkan device, and
-`acacia-video-videotoolbox` arm64 macOS, iOS and visionOS;
-`BackendId::WebCodecs` has no implementation. `acacia-runtime` installs
-Vulkan Video on Linux and Windows or VideoToolbox on macOS. A device or clip the
-hardware backend declines falls through to rav1d.
+first whose `open` succeeds. `acacia-runtime` installs
+`acacia-video-vulkan` on Linux and Windows (on the renderer's native
+Vulkan device) and `acacia-video-videotoolbox` on macOS (it serves arm64
+macOS, iOS and visionOS); `BackendId::WebCodecs` has no implementation.
+A device or clip the hardware backend declines falls through to rav1d.
 
 ## Invariants and decisions
 
@@ -101,6 +100,7 @@ hardware backend declines falls through to rav1d.
    capability and artifact versions equal to `VIDEO_MANAGED_ABI_VERSION`.
 10. On Linux `decode::av1::native` hides rav1d's `dav1d_*` symbols, so an
     FFmpeg in the same process resolves its own libdav1d.
+11. Markup and CSS alone place the picture and pick its posters.
 
 ## Dependencies
 

@@ -42,7 +42,6 @@ pub mod filesystem;
 pub mod format;
 pub mod instance;
 pub mod plugin;
-pub mod presentation;
 pub mod session;
 pub mod snapshot;
 pub mod source;
@@ -85,7 +84,6 @@ pub use filesystem::{FilesystemSources, VideoFilesystemSettings};
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
 pub use instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
 pub use plugin::VideoPlugin;
-pub use presentation::{VideoFit, VideoPresentation};
 #[cfg(feature = "audio")]
 pub use session::AudioRoute;
 pub use session::clock::{ClockSource, ClockStep, Motion, PlaybackClock};

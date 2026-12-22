@@ -21,7 +21,7 @@ fn legacy_video_attributes_are_rejected() {
 }
 
 /// CSS `object-fit` and `object-position` reach a surface with no source, and
-/// programmatic overrides persist across reloads whose CSS has not changed.
+/// survive a reload whose CSS has not changed.
 #[test]
 fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
     use acacia_ui_api::UIObjectFit;
@@ -33,58 +33,39 @@ fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
     let (mut world, entity) = world_with_video(markup);
     acacia_ui_mount::ui_extension_system(&mut world);
 
-    let id = VideoSurfaceId::authored(entity, "intro");
-    let style = {
-        let store = world.resource::<UIDocumentStore>();
-        let canvas = store.get(entity).unwrap();
-        canvas
-            .image_style(&world, canvas.element_handle(&world, "intro").unwrap())
-            .unwrap()
-    };
-    let layout = world.resource::<VideoState>().presentation(&id).image_layout(style);
-    assert_eq!(layout.fit, UIObjectFit::Cover);
-    assert_eq!(
-        layout.position,
-        [
-            UIBackgroundPositionAxis::Start(UIImageLength::Px(0.0)),
-            UIBackgroundPositionAxis::Start(UIImageLength::Px(0.0)),
-        ]
-    );
+    let expected = [
+        UIBackgroundPositionAxis::Start(UIImageLength::Px(0.0)),
+        UIBackgroundPositionAxis::Start(UIImageLength::Px(0.0)),
+    ];
+    let style = video_image_style(&world, entity, "intro");
+    assert_eq!(style.fit, UIObjectFit::Cover);
+    assert_eq!(style.position, expected);
 
-    world
-        .resource_mut::<VideoState>()
-        .surface(id.token())
-        .expect("the document holds it")
-        .set_fit(VideoFit::Native);
     reload_document(&mut world, entity, markup);
     acacia_ui_mount::ui_extension_system(&mut world);
 
-    let style = {
-        let store = world.resource::<UIDocumentStore>();
-        let canvas = store.get(entity).unwrap();
-        canvas
-            .image_style(&world, canvas.element_handle(&world, "intro").unwrap())
-            .unwrap()
-    };
-    assert_eq!(
-        world
-            .resource::<VideoState>()
-            .presentation(&id)
-            .image_layout(style)
-            .fit,
-        UIObjectFit::None
-    );
+    let style = video_image_style(&world, entity, "intro");
+    assert_eq!(style.fit, UIObjectFit::Cover);
+    assert_eq!(style.position, expected);
 }
 
-/// Changing or removing CSS `object-fit` reverts the non-overridden fit back to
-/// CSS defaults.
+/// The fit and position the presenter samples with: the element's own CSS.
+fn video_image_style(world: &World, entity: acacia_core::Entity, id: &str) -> acacia_ui_paint::UIObjectImageLayout {
+    let store = world.resource::<UIDocumentStore>();
+    let canvas = store.get(entity).unwrap();
+    canvas
+        .image_style(world, canvas.element_handle(world, id).unwrap())
+        .unwrap()
+}
+
+/// Changing or removing CSS `object-fit` takes the surface back to the CSS
+/// default.
 #[test]
 fn css_fit_reverts_when_rule_is_removed() {
     use acacia_ui_api::UIObjectFit;
     let markup = "<style>video { object-fit: cover; }</style><div><video id=\"intro\"/></div>";
     let (mut world, entity) = world_with_video(markup);
     acacia_ui_mount::ui_extension_system(&mut world);
-    let id = VideoSurfaceId::authored(entity, "intro");
 
     reload_document(
         &mut world,
@@ -92,37 +73,12 @@ fn css_fit_reverts_when_rule_is_removed() {
         "<style>video { object-fit: none; }</style><div><video id=\"intro\"/></div>",
     );
     acacia_ui_mount::ui_extension_system(&mut world);
-    let style = {
-        let store = world.resource::<UIDocumentStore>();
-        let canvas = store.get(entity).unwrap();
-        canvas
-            .image_style(&world, canvas.element_handle(&world, "intro").unwrap())
-            .unwrap()
-    };
-    assert_eq!(
-        world
-            .resource::<VideoState>()
-            .presentation(&id)
-            .image_layout(style)
-            .fit,
-        UIObjectFit::None
-    );
+    assert_eq!(video_image_style(&world, entity, "intro").fit, UIObjectFit::None);
 
     reload_document(&mut world, entity, "<div><video id=\"intro\"/></div>");
     acacia_ui_mount::ui_extension_system(&mut world);
-    let style = {
-        let store = world.resource::<UIDocumentStore>();
-        let canvas = store.get(entity).unwrap();
-        canvas
-            .image_style(&world, canvas.element_handle(&world, "intro").unwrap())
-            .unwrap()
-    };
     assert_eq!(
-        world
-            .resource::<VideoState>()
-            .presentation(&id)
-            .image_layout(style)
-            .fit,
+        video_image_style(&world, entity, "intro").fit,
         UIObjectFit::Fill,
         "a removed CSS rule returns to the default"
     );
@@ -263,22 +219,14 @@ fn a_stopped_surface_shows_its_poster_only_when_asked() {
         "a stop leaves a picture on the surface by default"
     );
 
-    world
-        .resource_mut::<VideoState>()
-        .surface_by_element(entity, "clip")
-        .expect("surface")
-        .set_poster_when_stopped(true);
+    set_video_value(&mut world, entity, "poster-when-stopped", "true");
     acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         content(&world, entity),
         Some(UIImageSource::Asset("project://ui/loading.png".to_owned()))
     );
 
-    world
-        .resource_mut::<VideoState>()
-        .surface_by_element(entity, "clip")
-        .expect("surface")
-        .set_poster_when_stopped(false);
+    set_video_value(&mut world, entity, "poster-when-stopped", "false");
     acacia_ui_mount::ui_extension_system(&mut world);
     assert!(
         content(&world, entity).is_some_and(|value| matches!(value, UIImageSource::Dynamic(_))),
@@ -311,16 +259,10 @@ fn a_poster_path_is_passed_to_the_catalog_without_css_escaping() {
     let (mut world, entity) = world_with_video(markup);
     acacia_ui_mount::ui_extension_system(&mut world);
 
-    let state = world.resource::<VideoState>();
-    assert_eq!(
-        state.poster(&VideoSurfaceId::authored(entity, "clip")),
-        Some("say \"hi\".png"),
-        "the catalog key stays literal"
-    );
-    drop(state);
     assert_eq!(
         content(&world, entity),
-        Some(UIImageSource::Asset("say \"hi\".png".to_owned()))
+        Some(UIImageSource::Asset("say \"hi\".png".to_owned())),
+        "the catalog key stays literal"
     );
 }
 
@@ -363,42 +305,20 @@ fn the_element_keeps_the_background_its_author_wrote() {
 }
 
 #[test]
-fn css_fitting_reaches_video_and_explicit_controls_override_one_field() {
+fn css_scale_down_and_end_offsets_reach_video() {
     use acacia_ui_api::UIObjectFit;
     use acacia_ui_paint::{UIBackgroundPositionAxis, UIImageLength};
     let (mut world, entity) = world_with_video(
         "<style>video { object-fit: scale-down; object-position: right 12px bottom 8px; }</style><video id=\"clip\"/>"
     );
     acacia_ui_mount::ui_extension_system(&mut world);
-    let id = VideoSurfaceId::authored(entity, "clip");
-    let style = {
-        let store = world.resource::<UIDocumentStore>();
-        let canvas = store.get(entity).unwrap();
-        canvas
-            .image_style(&world, canvas.element_handle(&world, "clip").unwrap())
-            .unwrap()
-    };
+    let style = video_image_style(&world, entity, "clip");
     assert_eq!(style.fit, UIObjectFit::ScaleDown);
     assert_eq!(
         style.position,
         [
             UIBackgroundPositionAxis::End(UIImageLength::Px(12.0)),
             UIBackgroundPositionAxis::End(UIImageLength::Px(8.0)),
-        ]
-    );
-    let state = world.resource_mut::<VideoState>();
-    assert_eq!(state.presentation(&id).image_layout(style), style);
-    state.surface(id.token()).unwrap().set_fit(VideoFit::Cover);
-    let layout = state.presentation(&id).image_layout(style);
-    assert_eq!(layout.fit, UIObjectFit::Cover);
-    assert_eq!(layout.position, style.position);
-    state.surface(id.token()).unwrap().set_alignment(0.0, 0.5);
-    let layout = state.presentation(&id).image_layout(style);
-    assert_eq!(
-        layout.position,
-        [
-            UIBackgroundPositionAxis::Offset(UIImageLength::Percent(0.0)),
-            UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
         ]
     );
 }

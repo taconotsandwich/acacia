@@ -51,10 +51,7 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
         };
         let coded_transform = compose(
             frame.geometry.sample_transform(coded),
-            state
-                .presentation(id)
-                .image_layout(style)
-                .sample_transform(display, box_size),
+            style.sample_transform(display, box_size),
         );
         let (upload_width, upload_height, transform) = match &frame.payload {
             FramePayload::Yuv420Planar(_) => (frame.width, frame.height, coded_transform),

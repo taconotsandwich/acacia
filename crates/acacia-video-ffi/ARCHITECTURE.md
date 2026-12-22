@@ -9,7 +9,7 @@ Package: `acacia-video`. Zone: runtime.
 ## Responsibilities
 
 - Exports token lookup, the one-instant snapshot read, transport, audio
-  routing, presentation, posters and source overrides. Every command goes
+  routing and source overrides. Every command goes
   through the typed `VideoSurface` control of `VideoState`; the crate
   holds no playback state of its own.
 - Video lifecycle events reach C# through the engine event queue, which
@@ -27,7 +27,7 @@ Package: `acacia-video`. Zone: runtime.
 
 - `FfiVideoSnapshot`: `VideoSnapshot` flattened into one fixed-layout
   record, with `FfiVideoReadiness`, `FfiVideoPlaybackState`,
-  `FfiVideoBackend`, `FfiVideoErrorCategory` and `FfiVideoFit` codes.
+  `FfiVideoBackend` and `FfiVideoErrorCategory` codes.
 - `DOMAIN_FFI_EXPORTS`: the export table `domain_ffi_exports!` builds.
 
 ## Invariants and decisions
@@ -43,9 +43,9 @@ Package: `acacia-video`. Zone: runtime.
 3. The snapshot checks the caller's ABI version against
    `VIDEO_MANAGED_ABI_VERSION` before touching the output, and a compile-time
    block in `src/video_control.rs` holds every field offset and the
-   88-byte size. Fields are only ever appended.
-4. Out-of-range codes and malformed text are refused: an unknown fit
-   code, an empty source, a negative length or invalid UTF-8.
+   72-byte size.
+4. Out-of-range codes and malformed text are refused: an empty source,
+   a negative length or invalid UTF-8.
 
 ## Dependencies
 
