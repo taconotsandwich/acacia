@@ -242,7 +242,7 @@ fn editor_profile_tomls_resolve_through_catalog() {
     let editor_core = resolve_editor_build_profile(&root, "editor-core").unwrap();
     assert_eq!(
         editor_core.packages.requested(),
-        &[EDITOR_CORE_PACKAGE.to_string()]
+        &[EDITOR_CORE_PACKAGE.to_string(), "acacia-agent".to_string()]
     );
     assert!(editor_core.packages.contains(REQUIRED_ENGINE_PACKAGE));
     assert!(editor_core.packages.contains(EDITOR_CORE_PACKAGE));
