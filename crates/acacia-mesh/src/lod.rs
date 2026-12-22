@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::fmt;
 
 use crate::Mesh;
 
@@ -46,7 +45,8 @@ impl Default for LodGenConfig {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{reason}")]
 pub struct LodGenError {
     reason: String,
 }
@@ -56,14 +56,6 @@ impl LodGenError {
         Self { reason: reason.into() }
     }
 }
-
-impl fmt::Display for LodGenError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.reason.fmt(formatter)
-    }
-}
-
-impl std::error::Error for LodGenError {}
 
 /// Generate decimated LOD levels for `base` using meshopt's simplifier.
 ///
