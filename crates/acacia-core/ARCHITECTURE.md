@@ -10,9 +10,10 @@ Package: `acacia-core`. Zone: runtime.
 
 - Owns value types that cross crate boundaries: identities (`AssetId`, `AssetRef`, `Entity`, `EntityId`,
   `ClockId`), bounds and poses (`Rect`, `Aabb3D`, `RectInt`, `BoundsInt`, `Frustum`, `NodePose2D`,
-  `NodePose3D`), `Color` and `Color32`, and the enums several domains share, so they agree on one
-  definition: `BodyType` serves the physics crates, `acacia-navigation2d` and `acacia-bindgen`;
-  `ShaderBackend` serves `acacia-build`, `acacia-shader-aot` and `acacia-editor-shaders`.
+  `NodePose3D`), solid shapes (`Sphere`, `Capsule`, `OrientedBox`, `Triangle`, `Circle`), `Color` and
+  `Color32`, and the enums several domains share, so they agree on one definition: `BodyType` serves the
+  physics crates, `acacia-navigation2d` and `acacia-bindgen`; `ShaderBackend` serves `acacia-build`,
+  `acacia-shader-aot` and `acacia-editor-shaders`.
 - Owns the scalar helpers games call (`acacia_math`), the twin of C# `AcaciaMath`.
 - Owns deterministic primitives whose output is stored or compared across
   machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`), the seeded `Random` stream and value
@@ -33,6 +34,8 @@ Package: `acacia-core`. Zone: runtime.
 | `asset_state` | `AssetState`, a runtime handle's residency and loading state |
 | `acacia_math` | Scalar helpers, in radians: clamped `lerp`, `inverse_lerp` and `remap`, `smooth_step`, `smooth_damp`, the angle helpers, `ping_pong`, `approximately`. What `glam::FloatExt` or `f32` already does has no copy |
 | `rect`, `aabb3d`, `rect_int`, `bounds_int`, `frustum`, `ray` | Float and integer bounds; `Frustum`, `Plane` and `Ray`. `Rect` is the one 2D float bound: origin and size, empty when a side is negative. `Plane` holds `normal.dot(p) + d = 0`, the convention of its C# twin `System.Numerics.Plane` |
+| `sphere`, `capsule`, `oriented_box`, `triangle`, `circle` | Solid shapes with containment and closest points; `Triangle` also has its normal and area, `OrientedBox` its corners |
+| `geometry` | `Geometry2D` (closest point on a segment, polygon signed area and winding, even-odd containment, convex hull) and `Geometry3D` (closest points on and between segments); `acacia-terrain` winds shape outlines with it |
 | `node_pose`, `skin` | `NodePose2D` and `NodePose3D`; `SkinInfluence` (four joints and weights) |
 | `color` | `Color` (sRGB floats with clamped linear conversion, HSV, `lerp`), `Color32` (bytes, `#RRGGBBAA` hex), the conversions between them, signed `f32`/`f64` sRGB transfer functions and Oklab conversions (`libm`) |
 | `clock` | `ClockId`, a validated clock name of at most `MAX_CLOCK_NAME_LEN` bytes |
@@ -140,4 +143,4 @@ into `Started` and `Ended` events.
 ## Entry points
 
 - `set_fresh_id_seed`: bare-metal boot entropy (`Host::boot` in `acacia-boot`).
-- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Random` and `Noise`. `hash` and `random` are engine-only: no script item names them.
+- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Random`, `Noise`, the solid shapes and `Geometry2D` and `Geometry3D`. `hash` and `random` are engine-only: no script item names them.

@@ -46,6 +46,7 @@
     <Compile Include="EngineAccessProbeScript.cs" />
     <Compile Include="EntityFrameCacheTests.cs" />
     <Compile Include="FfiMetricsTests.cs" />
+    <Compile Include="GeometryTests.cs" />
     <Compile Include="InterfaceMisuseDiagnosticTests.cs" />
     <Compile Include="LaunchValuesTests.cs" />
     <Compile Include="LifecycleAmbientStateTests.cs" />
@@ -166,6 +167,7 @@
     <Compile Include="SerializationGoldenTests.Tags.cs" />
     <Compile Include="SerializationGoldenTests.TreeHelpers.cs" />
     <Compile Include="SerializationGoldenTests.cs" />
+    <Compile Include="ShapeTests.cs" />
     <Compile Include="SourceGeneratorTests.AggregateInheritance.cs" />
     <Compile Include="SourceGeneratorTests.ClosedGenericAggregate.cs" />
     <Compile Include="SourceGeneratorTests.ComponentEditors.cs" />

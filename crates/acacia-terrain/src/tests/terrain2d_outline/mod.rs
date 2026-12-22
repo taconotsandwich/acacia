@@ -1,5 +1,6 @@
 use super::*;
 use crate::terrain2d::{ShapePoint, ShapeTangentMode};
+use acacia_core::Geometry2D;
 use glam::Vec2;
 
 const EPSILON: f32 = 1e-4;
@@ -212,10 +213,10 @@ fn clockwise_outline_is_made_counterclockwise() {
     let mut outline = Vec::new();
 
     compute(&clockwise_square, false, 16, &mut outline);
-    assert!(!is_clockwise(&outline));
+    assert!(!Geometry2D::is_polygon_clockwise(&outline));
     let counterclockwise = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]].map(Vec2::from);
     assert_eq!(outline, counterclockwise.to_vec());
-    assert!(is_clockwise(&[
+    assert!(Geometry2D::is_polygon_clockwise(&[
         counterclockwise[0],
         counterclockwise[3],
         counterclockwise[2],
@@ -227,9 +228,9 @@ fn clockwise_outline_is_made_counterclockwise() {
     let blob = clockwise_blob();
     let mut raw = Vec::new();
     flatten(&blob, false, 8, &mut raw);
-    assert!(is_clockwise(&raw));
+    assert!(Geometry2D::is_polygon_clockwise(&raw));
     compute(&blob, false, 8, &mut outline);
-    assert!(!is_clockwise(&outline));
+    assert!(!Geometry2D::is_polygon_clockwise(&outline));
     let mut expected = vec![raw[0]];
     expected.extend(raw[1..].iter().rev());
     assert_outline(&outline, &expected);

@@ -1,4 +1,5 @@
 use crate::routes::Terrain2DRoute;
+use acacia_core::Geometry2D;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_terrain::terrain2d::{ShapePoint, outline};
 use glam::Vec2;
@@ -58,7 +59,7 @@ fn query(route: Terrain2DRoute, request: &EditorHostRequest) -> Result<Value, St
             if vertices.iter().any(|point| !point.is_finite()) {
                 return Err("shape outline coordinates must be finite".into());
             }
-            Ok(json!(outline::is_clockwise(&vertices)))
+            Ok(json!(Geometry2D::is_polygon_clockwise(&vertices)))
         }
         _ => Err("not a shape outline query".into()),
     }

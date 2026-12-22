@@ -18,6 +18,8 @@ pub mod asset_id;
 mod asset_resolution;
 pub mod asset_state;
 mod bounds_int;
+mod capsule;
+mod circle;
 pub mod clock;
 pub mod color;
 pub mod compression;
@@ -25,11 +27,13 @@ pub mod cursor;
 pub mod dependency_graph;
 pub mod entity;
 mod frustum;
+mod geometry;
 pub mod graph;
 pub mod graphics;
 pub mod hash;
 mod node_pose;
 mod noise;
+mod oriented_box;
 pub mod persistence;
 pub mod physics;
 pub mod playback;
@@ -42,6 +46,8 @@ mod seeded_random;
 mod setting;
 mod skin;
 pub mod slot_map;
+mod sphere;
+mod triangle;
 
 pub use aabb3d::Aabb3D;
 pub use acacia_reflect::component;
@@ -53,6 +59,8 @@ pub use asset_id::{Asset, AssetId, AssetIdParseError, AssetRef, AssetTypeId, Res
 pub use asset_resolution::{AssetReferenceResolution, resolve_asset_reference};
 pub use asset_state::AssetState;
 pub use bounds_int::BoundsInt;
+pub use capsule::Capsule;
+pub use circle::Circle;
 pub use clock::{ClockId, ClockIdError};
 pub use color::{Color, Color32};
 pub use compression::PackCompression;
@@ -60,6 +68,7 @@ pub use cursor::CursorLockMode;
 pub use dependency_graph::{DependencyGraph, DependencyGraphError};
 pub use entity::{ArchetypeId, Entity, EntityId, EntityMeta};
 pub use frustum::{Frustum, Plane};
+pub use geometry::{Geometry2D, Geometry3D};
 pub use graph::{DiagnosticSeverity, PortCapacity, PortDirection, VariableScope};
 pub use graphics::{
     CompareFunction, DevicePreference, FilterMode, FrontFace, GizmoPivotMode, GizmoTool, GraphicsBackendPreference,
@@ -69,6 +78,7 @@ pub use graphics::{
 pub use hash::{Fnv1a64, fnv1a32, fnv1a64};
 pub use node_pose::{NodePose2D, NodePose3D};
 pub use noise::Noise;
+pub use oriented_box::OrientedBox;
 pub use persistence::{
     AutoSaveConfig, MAX_SLOT_NAME_LEN, OptionsChangedHandle, PersistenceError, PersistenceFieldSchema,
     PersistenceTypeSchema, RawAutoSaveConfig, SaveDocument, SaveMetadata, SavePayload, SaveReadResult, SaveSlotInfo,
@@ -86,6 +96,8 @@ pub use setting::{
 };
 pub use skin::SkinInfluence;
 pub use slot_map::SlotTable;
+pub use sphere::Sphere;
+pub use triangle::Triangle;
 
 pub use __private::set_fresh_id_seed;
 

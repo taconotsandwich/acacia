@@ -8,6 +8,7 @@
 
 use std::borrow::Cow;
 
+use acacia_core::Geometry2D;
 use acacia_curve::engine::CubicSegment;
 use glam::Vec2;
 
@@ -129,25 +130,6 @@ pub fn split(start: ShapePoint, end: ShapePoint, t: f32) -> (ShapePoint, ShapePo
     (new_start, inserted, new_end)
 }
 
-/// Whether a closed outline winds clockwise (negative signed area).
-pub fn is_clockwise(outline: &[Vec2]) -> bool {
-    signed_area(outline) < 0.0
-}
-
-/// Signed shoelace area of a closed outline: positive when counterclockwise.
-pub fn signed_area(outline: &[Vec2]) -> f32 {
-    let Some(&last) = outline.last() else {
-        return 0.0;
-    };
-    let mut previous = last;
-    let mut twice = 0.0;
-    for &point in outline {
-        twice += previous.perp_dot(point);
-        previous = point;
-    }
-    twice * 0.5
-}
-
 /// The points in counterclockwise order for a closed shape: when the
 /// flattened outline winds clockwise, the chain is reversed (keeping the
 /// first point first) and each point's tangents swap sides, which traces the
@@ -158,7 +140,7 @@ pub(crate) fn normalize_winding(points: &[ShapePoint], open_ended: bool, detail:
     }
     let mut outline = Vec::new();
     flatten(points, open_ended, detail, &mut outline);
-    if !is_clockwise(&outline) {
+    if !Geometry2D::is_polygon_clockwise(&outline) {
         return Cow::Borrowed(points);
     }
     let mut reversed = Vec::with_capacity(points.len());
