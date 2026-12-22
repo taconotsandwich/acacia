@@ -2235,6 +2235,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_joint3d_remove();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_joint3d_set();
+        fn acacia_launch_values_get();
+        fn acacia_launch_values_publish();
+        fn acacia_launch_values_test_world_install();
         fn acacia_layer_get_by_name();
         fn acacia_layer_get_name();
         #[cfg(feature = "acacia-lighting2d")]
@@ -6397,6 +6400,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_joint3d_remove as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_joint3d_set as *const () as usize);
+    black_box(acacia_launch_values_get as *const () as usize);
+    black_box(acacia_launch_values_publish as *const () as usize);
+    black_box(acacia_launch_values_test_world_install as *const () as usize);
     black_box(acacia_layer_get_by_name as *const () as usize);
     black_box(acacia_layer_get_name as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]

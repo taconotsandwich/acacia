@@ -12,7 +12,7 @@ Package: `acacia-core`. Zone: runtime.
   disable transitions and application signals.
 - Exports the core C ABI: script registration, attach, fields and packet
   exchange; nodes, node assets, assets, data assets, zones, curves,
-  layers, debug logging and profiler scopes and counters.
+  layers, launch values, debug logging and profiler scopes and counters.
 - Fires script teardown, clone and activity callbacks from ECS observers;
   gives domain `-ffi` crates hook registries and a deferred domain command
   buffer without depending on them (cycle). `acacia-script-cs` hosts .NET.
@@ -29,6 +29,7 @@ Package: `acacia-core`. Zone: runtime.
 | `domain_commands` | Thread-local buffer of type-erased `DomainCommand`s applied after dispatch |
 | `node_persistence` | Installs `ManagedScriptFieldReaders`, which node saving uses to read managed script fields |
 | `script_spawn` | Queues node asset and node file spawns with placement |
+| `test_fixtures` | `acacia_launch_values_test_world_install`, a world with or without `LaunchValues` for the C# tests |
 | `test_support` | `Slot` and `property` helpers behind `test-support` |
 
 ## Key types
@@ -101,6 +102,7 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
     ids through `acacia_scripting_core::requested_assets::register`, and
     package matchers handle the shared material request.
 14. `acacia_node_load` uses the shared `load_registered_node_file`.
+15. No launch value export puts a value, which can be a secret, in an error.
 
 ## Dependencies
 

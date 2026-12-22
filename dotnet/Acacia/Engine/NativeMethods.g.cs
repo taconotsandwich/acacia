@@ -26698,6 +26698,72 @@ internal static partial class NativeMethods
     }
 
 #endif
+    /// <summary>Get the value of a launch key. Returns its UTF-8 byte length, writing it only when the buffer holds all of it, -1 when the key has no value, or i32::MIN when the call fails.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_launch_values_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_launch_values_get_native(IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_launch_values_get(IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_launch_values_get_native(key_ptr, key_len, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_launch_values_get_native(key_ptr, key_len, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_launch_values_get", __ffiStart);
+        }
+    }
+
+    /// <summary>Set a launch value and queue it for the host to print.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_launch_values_publish")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_launch_values_publish_native(IntPtr key_ptr, int key_len, IntPtr value_ptr, int value_len);
+
+    internal static StatusCode acacia_launch_values_publish(IntPtr key_ptr, int key_len, IntPtr value_ptr, int value_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_launch_values_publish_native(key_ptr, key_len, value_ptr, value_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_launch_values_publish_native(key_ptr, key_len, value_ptr, value_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_launch_values_publish", __ffiStart);
+        }
+    }
+
+    /// <summary>Bind a world with or without launch values as the calling thread's script world. Intended only for managed integration tests.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_launch_values_test_world_install")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_launch_values_test_world_install_native(byte with_values);
+
+    internal static ulong acacia_launch_values_test_world_install(byte with_values)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_launch_values_test_world_install_native(with_values);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_launch_values_test_world_install_native(with_values);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_launch_values_test_world_install", __ffiStart);
+        }
+    }
+
     /// <summary>Get a layer index by name. Returns -1 if not found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_layer_get_by_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

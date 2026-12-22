@@ -152,6 +152,7 @@
     <Compile Include="InspectorNameAttribute.cs" />
     <Compile Include="InspectorOrderAttribute.cs" />
     <Compile Include="InvalidEntityException.cs" />
+    <Compile Include="LaunchValues.cs" />
     <Compile Include="LayerNameLookup.cs" />
     <Compile Include="Rendering/RenderLayerMask.cs" />
     <Compile Include="Physics/PhysicsLayerMask.cs" />
@@ -187,6 +188,7 @@
     <Compile Include="NativeMethods.cs" />
     <Compile Include="NativeMethods.g.cs" />
     <Compile Include="NativePluginSignatures.cs" />
+    <Compile Include="NativeText.cs" />
     <Compile Include="Node.Hierarchy.cs" />
     <Compile Include="Node2D.cs" />
     <Compile Include="Node3D.cs" />

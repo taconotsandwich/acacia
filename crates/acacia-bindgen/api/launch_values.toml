@@ -1,0 +1,29 @@
+ffi_group = "Other"
+
+[[functions]]
+name = "acacia_launch_values_get"
+returns = "i32"
+params = [
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Get the value of a launch key. Returns its UTF-8 byte length, writing it only when the buffer holds all of it, -1 when the key has no value, or i32::MIN when the call fails."
+
+[[functions]]
+name = "acacia_launch_values_publish"
+returns = "StatusCode"
+params = [
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "value_ptr", type = "*const u8" },
+    { name = "value_len", type = "i32" },
+]
+doc = "Set a launch value and queue it for the host to print."
+
+[[functions]]
+name = "acacia_launch_values_test_world_install"
+returns = "u64"
+params = [{ name = "with_values", type = "bool" }]
+doc = "Bind a world with or without launch values as the calling thread's script world. Intended only for managed integration tests."

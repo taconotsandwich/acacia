@@ -428,34 +428,12 @@ public static partial class Assets
     {
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(id.Value, new Span<byte>(idBytes, 16));
+        IntPtr idAddress = (IntPtr)idBytes;
 
-        int len = reader((IntPtr)idBytes, IntPtr.Zero, 0);
-        if (len == -1)
-            return null;
-        if (len < 0)
-            throw new InvalidOperationException(
-                NativeErrors.Describe($"Asset catalog string lookup failed for '{id}'.")
-            );
-        if (len == 0)
-            return string.Empty;
-
-        byte[] bytes = new byte[len];
-        fixed (byte* ptr = bytes)
-        {
-            int required = reader((IntPtr)idBytes, (IntPtr)ptr, bytes.Length);
-            if (required == -1)
-                return null;
-            if (required < 0)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"Asset catalog string lookup failed for '{id}'.")
-                );
-            if (required != bytes.Length)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"Asset catalog string buffer contract was violated for '{id}'.")
-                );
-        }
-
-        return RuntimeReferenceGuards.GetUtf8String(bytes);
+        return NativeText.ReadOptional(
+            (buffer, length) => reader(idAddress, buffer, length),
+            $"Asset catalog string lookup failed for '{id}'"
+        );
     }
 
     private delegate int AssetIdCountReader(IntPtr assetIdPtr);

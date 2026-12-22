@@ -8,6 +8,7 @@ pub mod package_hooks;
 pub mod plugin;
 pub mod script_spawn;
 pub mod systems;
+pub mod test_fixtures;
 #[cfg(feature = "test-support")]
 pub mod test_support;
 
