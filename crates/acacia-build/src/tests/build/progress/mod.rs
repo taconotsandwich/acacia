@@ -28,6 +28,47 @@ fn progress_reports_component_boundaries_and_optional_measurement() {
 }
 
 #[test]
+fn a_canceled_build_starts_no_further_stage() {
+    let cancellation = Arc::new(AtomicBool::new(false));
+    let mut output = Vec::new();
+    let mut progress = BuildProgress::new(&mut output, PLAYER_BUILD_STAGE_COUNT);
+    progress.cancellation = Some(Arc::clone(&cancellation));
+
+    let imported = progress
+        .run(BuildStage::ImportAssets, || {
+            cancellation.store(true, Ordering::Release);
+            Ok("import service")
+        })
+        .unwrap();
+    assert_eq!(imported, "import service");
+    let error = progress
+        .run(BuildStage::MergePackageAssets, || -> Result<(), BuildError> {
+            panic!("a canceled build started another stage")
+        })
+        .unwrap_err();
+    assert!(error.is_canceled());
+    assert!(
+        error.to_string().starts_with("merge package assets: canceled"),
+        "{error}"
+    );
+    let stages: Vec<_> = progress.into_stages().into_iter().map(|stage| stage.stage).collect();
+    assert_eq!(stages, ["import_assets"]);
+}
+
+#[test]
+fn a_canceled_stage_is_not_reported_as_failed() {
+    let mut output = Vec::new();
+    BuildProgress::new(&mut output, PLAYER_BUILD_STAGE_COUNT)
+        .run(BuildStage::CompileRuntime, || {
+            check_cancellation("compile", Some(&Arc::new(AtomicBool::new(true))))
+        })
+        .unwrap_err();
+    let output = String::from_utf8(output).unwrap();
+    assert!(output.contains("runtime: canceled after"), "{output}");
+    assert!(!output.contains("failed"), "{output}");
+}
+
+#[test]
 fn failed_stage_is_named_and_does_not_advance_progress() {
     let mut output = Vec::new();
     let error = {

@@ -296,6 +296,78 @@ fn generated_no_std_crate_has_no_build_script() {
     assert!(!host_dir.join("build.rs").exists());
 }
 
+#[cfg(unix)]
+#[test]
+fn the_host_build_stops_on_the_builds_flag_and_names_its_own_failures() {
+    use std::process::Command;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        "[project]\nname = 'host-build'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+
+    run_host_build(&ctx, &mut Command::new("true")).unwrap();
+    let failed = run_host_build(&ctx, Command::new("sh").args(["-c", "exit 7"])).unwrap_err();
+    assert!(
+        matches!(
+            failed,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::NoStdHostCargoBuildNonZeroExit { status } if status.code() == Some(7)
+                )
+        ),
+        "unexpected error: {failed:?}"
+    );
+    let missing = run_host_build(&ctx, &mut Command::new(dir.path().join("no-such-cargo"))).unwrap_err();
+    assert!(
+        matches!(
+            missing,
+            BuildError::Host(ref inner)
+                if matches!(inner.as_ref(), crate::error::HostBuildError::NoStdHostCargoBuildSpawn(_))
+        ),
+        "unexpected error: {missing:?}"
+    );
+
+    let canceled = Arc::new(AtomicBool::new(false));
+    let finished = Arc::new(AtomicBool::new(false));
+    ctx.process_cancellation = Some(Arc::clone(&canceled));
+    let started = dir.path().join("started");
+    let watcher = std::thread::spawn({
+        let (started, finished) = (started.clone(), Arc::clone(&finished));
+        move || {
+            while !started.exists() && !finished.load(Ordering::Acquire) {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            canceled.store(true, Ordering::Release);
+        }
+    });
+    let result = run_host_build(
+        &ctx,
+        Command::new("sh")
+            .args(["-c", "printf ready > \"$0\"; sleep 30 & wait"])
+            .arg(&started),
+    );
+    finished.store(true, Ordering::Release);
+    watcher.join().unwrap();
+    assert!(started.exists(), "the host build did not start: {result:?}");
+    assert!(result.unwrap_err().is_canceled());
+}
+
 #[test]
 fn host_command_configures_runtime_build_env_only_for_desktop_shell() {
     let dir = tempfile::tempdir().unwrap();

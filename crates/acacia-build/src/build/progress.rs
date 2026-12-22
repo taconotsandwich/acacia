@@ -1,4 +1,8 @@
 use std::io::Write;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use std::time::Instant;
 
 use acacia_editor_protocol::build::BuildStageTiming;
@@ -95,14 +99,26 @@ pub(super) struct BuildProgress<W> {
     completed: usize,
     total: usize,
     stages: Vec<BuildStageTiming>,
+    cancellation: Option<Arc<AtomicBool>>,
+}
+
+/// The canceled process error of a build whose flag is set.
+pub(super) fn check_cancellation(description: &str, cancellation: Option<&Arc<AtomicBool>>) -> Result<(), BuildError> {
+    acacia_process_supervisor::check_cancellation(description, None, &|| {
+        cancellation.is_some_and(|flag| flag.load(Ordering::Acquire))
+    })
+    .map_err(Into::into)
 }
 
 impl BuildProgress<std::io::Stderr> {
-    pub(super) fn stderr(measure_bundle: bool) -> Self {
-        Self::new(
-            std::io::stderr(),
-            PLAYER_BUILD_STAGE_COUNT + usize::from(measure_bundle),
-        )
+    pub(super) fn stderr(measure_bundle: bool, cancellation: Option<Arc<AtomicBool>>) -> Self {
+        Self {
+            cancellation,
+            ..Self::new(
+                std::io::stderr(),
+                PLAYER_BUILD_STAGE_COUNT + usize::from(measure_bundle),
+            )
+        }
     }
 }
 
@@ -113,6 +129,7 @@ impl<W: Write> BuildProgress<W> {
             completed: 0,
             total,
             stages: Vec::with_capacity(total),
+            cancellation: None,
         }
     }
 
@@ -120,11 +137,13 @@ impl<W: Write> BuildProgress<W> {
         self.stages
     }
 
+    /// Runs one stage and times it. A canceled build starts no further stage.
     pub(super) fn run<T>(
         &mut self,
         stage: BuildStage,
         operation: impl FnOnce() -> Result<T, BuildError>,
     ) -> Result<T, BuildError> {
+        check_cancellation(stage.action(), self.cancellation.as_ref())?;
         let index = self.completed + 1;
         let _ = writeln!(
             self.output,
@@ -165,9 +184,10 @@ impl<W: Write> BuildProgress<W> {
             Err(error) => {
                 let _ = writeln!(
                     self.output,
-                    "[build {index}/{}] {}: failed after {:.1?}",
+                    "[build {index}/{}] {}: {} after {:.1?}",
                     self.total,
                     stage.component(),
+                    if error.is_canceled() { "canceled" } else { "failed" },
                     elapsed
                 );
                 Err(error)

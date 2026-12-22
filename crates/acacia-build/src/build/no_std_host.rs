@@ -5,6 +5,7 @@ use acacia_engine_packages::{
     CargoFeatureContext, EnginePackageDomain, EnginePackageKind, ResolvedEnginePackages,
     cargo_feature_entries_for_package, package_spec,
 };
+use acacia_process_supervisor::ProcessRunErrorKind;
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -194,18 +195,12 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Bui
         target_args.map(|args| args[1]),
         &mut command,
     )?;
-    let status = command
-        .status()
-        .map_err(crate::error::HostBuildError::NoStdHostCargoBuildSpawn)?;
-    if !status.success() {
-        let error = crate::error::HostBuildError::NoStdHostCargoBuildNonZeroExit { status }.into();
-        return Err(match spec.plugins.first() {
-            Some(plugin) => {
-                super::native_plugins::explain_engine_checkout(&ctx.engine_source_root, &plugin.crate_dir, error)
-            }
-            None => error,
-        });
-    }
+    run_host_build(ctx, &mut command).map_err(|error| match spec.plugins.first() {
+        Some(plugin) => {
+            super::native_plugins::explain_engine_checkout(&ctx.engine_source_root, &plugin.crate_dir, error)
+        }
+        None => error,
+    })?;
 
     let snapshot_dir = ctx.paths.runtime_dir();
     match shape {
@@ -220,6 +215,24 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Bui
     write_runtime_build_receipt(ctx, "acacia-runtime-host", "build", cargo_features.as_deref())?;
     eprintln!("  runtime compiled to {}", snapshot_dir.display());
     Ok(snapshot_dir)
+}
+
+/// Runs the host's cargo build under the build's cancellation and deadline,
+/// and prints what cargo reported when it fails.
+fn run_host_build(ctx: &BuildContext, command: &mut std::process::Command) -> Result<(), BuildError> {
+    let output = ctx
+        .run_command(command, "no_std host cargo build")
+        .map_err(|error| match error {
+            BuildError::Process(error) if error.kind == ProcessRunErrorKind::Spawn => {
+                crate::error::HostBuildError::NoStdHostCargoBuildSpawn(std::io::Error::other(error)).into()
+            }
+            error => error,
+        })?;
+    if !output.status.success() {
+        eprint!("{}", String::from_utf8_lossy(&output.stderr));
+        return Err(crate::error::HostBuildError::NoStdHostCargoBuildNonZeroExit { status: output.status }.into());
+    }
+    Ok(())
 }
 
 fn profile_pinned_triple(target: TargetPlatform, profile_target: Option<&str>) -> Option<&str> {
