@@ -3,16 +3,14 @@ use std::{
     io::{BufRead, BufReader, Write},
     os::unix::net::UnixStream,
     path::Path,
-    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     time::Duration,
 };
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use wait_timeout::ChildExt;
 
 use super::super::support::{copy_dir_recursive, fixture_root};
-use super::{Session, prepare_pinned_dotnet_sdk, run, success};
+use super::{Session, run, success};
 
 const PROJECT_NAME: &str = "editor-authoring";
 const WORLD_ID: &str = "81000000-0000-4000-8000-000000000001";
@@ -504,73 +502,6 @@ fn saving_and_reopening_preserves_reviewed_disk_bytes_and_semantics() {
     assert_transform_3d(&camera_xform, [0.0, 2.0, -6.0]);
 }
 
-struct NdjsonChild {
-    child: Child,
-    stdin: Option<ChildStdin>,
-    stdout: BufReader<ChildStdout>,
-}
-
-impl NdjsonChild {
-    fn spawn(project: &Path) -> Self {
-        prepare_pinned_dotnet_sdk();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_acacia"))
-            .current_dir(project)
-            .args([
-                "internal",
-                "editor",
-                "--project",
-                &project.display().to_string(),
-                "session",
-            ])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("spawn internal editor NDJSON session");
-        let stdin = child.stdin.take().expect("NDJSON stdin");
-        let stdout = BufReader::new(child.stdout.take().expect("NDJSON stdout"));
-        Self {
-            child,
-            stdin: Some(stdin),
-            stdout,
-        }
-    }
-
-    fn request(&mut self, request: &Value) -> Value {
-        let stdin = self.stdin.as_mut().expect("NDJSON stdin active");
-        writeln!(stdin, "{request}").expect("write NDJSON request");
-        stdin.flush().expect("flush NDJSON request");
-        let mut line = String::new();
-        let bytes = self.stdout.read_line(&mut line).expect("read NDJSON response");
-        assert!(bytes > 0, "NDJSON session closed stdout unexpectedly");
-        serde_json::from_str(&line).expect("parse NDJSON response")
-    }
-
-    fn finish(mut self) {
-        drop(self.stdin.take());
-        let status = self
-            .child
-            .wait_timeout(Duration::from_secs(30))
-            .expect("wait on NDJSON child")
-            .unwrap_or_else(|| {
-                let _ = self.child.kill();
-                let _ = self.child.wait();
-                panic!("NDJSON session did not exit cleanly");
-            });
-        assert!(status.success(), "NDJSON session failed: {status}");
-    }
-}
-
-impl Drop for NdjsonChild {
-    fn drop(&mut self) {
-        drop(self.stdin.take());
-        if self.child.try_wait().ok().flatten().is_none() {
-            let _ = self.child.kill();
-            let _ = self.child.wait();
-        }
-    }
-}
-
 fn socket_request(stream: &mut UnixStream, reader: &mut BufReader<UnixStream>, request: &Value) -> Value {
     writeln!(stream, "{request}").expect("write socket control request");
     stream.flush().expect("flush socket control request");
@@ -606,13 +537,6 @@ fn socket_run(stream: &mut UnixStream, reader: &mut BufReader<UnixStream>, reque
     }
     assert_eq!(job["status"], "succeeded", "socket run failed: {job}");
     job["result"]["value"].clone()
-}
-
-fn project_protocol(response: &Value) -> ProtocolProjection {
-    assert!(response["error"].is_null(), "snapshot error: {response}");
-    assert_eq!(response["message"], "", "{response}");
-    assert_eq!(response["refreshHints"], json!([]), "{response}");
-    serde_json::from_value(response["value"].clone()).expect("decode protocol projection")
 }
 
 fn reviewed_sequence() -> Vec<Value> {
@@ -729,12 +653,12 @@ fn expected_protocol_edited() -> ProtocolProjection {
 }
 
 #[test]
-fn direct_control_and_ndjson_process_match_reviewed_sequence() {
+fn direct_control_and_run_match_reviewed_sequence() {
     let direct_temp = copy_authoring_project();
-    let ndjson_temp = copy_authoring_project();
+    let run_temp = copy_authoring_project();
     assert_eq!(
         fs::read(direct_temp.path().join(WORLD_PATH)).unwrap(),
-        fs::read(ndjson_temp.path().join(WORLD_PATH)).unwrap()
+        fs::read(run_temp.path().join(WORLD_PATH)).unwrap()
     );
 
     let direct_session = start_session(direct_temp.path());
@@ -744,77 +668,99 @@ fn direct_control_and_ndjson_process_match_reviewed_sequence() {
         .expect("set socket timeout");
     let mut direct_reader = BufReader::new(direct_stream.try_clone().expect("clone stream"));
 
-    let mut ndjson = NdjsonChild::spawn(ndjson_temp.path());
+    let run_session = start_session(run_temp.path());
 
     let snapshot_req = json!({ "api": SNAPSHOT_API, "arguments": {} });
     let direct_initial: ProtocolProjection =
         serde_json::from_value(socket_run(&mut direct_stream, &mut direct_reader, &snapshot_req))
             .expect("decode direct protocol projection");
-    let ndjson_initial = project_protocol(&ndjson.request(&snapshot_req));
+    let run_initial: ProtocolProjection =
+        serde_json::from_value(headless_snapshot(&run_session)).expect("decode protocol projection");
     let expected_initial = expected_protocol_initial();
     assert_eq!(direct_initial, expected_initial);
-    assert_eq!(ndjson_initial, expected_initial);
+    assert_eq!(run_initial, expected_initial);
 
     let requests = reviewed_sequence();
     let direct_values: Vec<Value> = requests
         .iter()
         .map(|req| socket_run(&mut direct_stream, &mut direct_reader, req))
         .collect();
-    let ndjson_responses: Vec<Value> = requests.iter().map(|req| ndjson.request(req)).collect();
+    let run_values: Vec<Value> = requests
+        .iter()
+        .map(|req| {
+            headless_run(
+                &run_session,
+                req["api"].as_str().expect("request api"),
+                Some(req["arguments"].clone()),
+            )
+        })
+        .collect();
 
     let expected_responses = expected_sequence_responses();
     let expected_values: Vec<Value> = expected_responses.iter().map(|resp| resp["value"].clone()).collect();
     assert_eq!(direct_values, expected_values);
-    assert_eq!(ndjson_responses, expected_responses);
+    assert_eq!(run_values, expected_values);
+    assert_eq!(direct_values, run_values);
 
     let direct_final: ProtocolProjection =
         serde_json::from_value(socket_run(&mut direct_stream, &mut direct_reader, &snapshot_req))
             .expect("decode direct protocol projection");
-    let ndjson_final = project_protocol(&ndjson.request(&snapshot_req));
+    let run_final: ProtocolProjection =
+        serde_json::from_value(headless_snapshot(&run_session)).expect("decode protocol projection");
     let expected_edited = expected_protocol_edited();
     assert_eq!(direct_final, expected_edited);
-    assert_eq!(ndjson_final, expected_edited);
-    assert_eq!(direct_final, ndjson_final);
+    assert_eq!(run_final, expected_edited);
+    assert_eq!(direct_final, run_final);
 
     drop(direct_reader);
     drop(direct_stream);
     drop(direct_session);
-    ndjson.finish();
+    drop(run_session);
 }
 
 #[test]
-fn malformed_ndjson_rename_leaves_every_editor_projection_unchanged() {
+fn malformed_run_rename_leaves_every_editor_projection_unchanged() {
     let temp = copy_authoring_project();
-    let world_file = temp.path().join(WORLD_PATH);
+    let project = temp.path();
+    let world_file = project.join(WORLD_PATH);
     let disk_before = fs::read(&world_file).unwrap();
 
-    let mut ndjson = NdjsonChild::spawn(temp.path());
-    let snapshot_req = json!({ "api": SNAPSHOT_API, "arguments": {} });
-    let before = project_protocol(&ndjson.request(&snapshot_req));
+    let session = start_session(project);
+    let before: ProtocolProjection =
+        serde_json::from_value(headless_snapshot(&session)).expect("decode protocol projection");
     assert_eq!(before, expected_protocol_initial());
 
-    let malformed_req = json!({
-        "api": RENAME_API,
-        "arguments": { "node": CAMERA_ID },
-    });
-    let response = ndjson.request(&malformed_req);
+    let malformed_args = json!({ "node": CAMERA_ID }).to_string();
+    let output = run(
+        project,
+        &[
+            "editor",
+            "headless",
+            "--session",
+            &session.id,
+            "run",
+            RENAME_API,
+            "--args",
+            &malformed_args,
+        ],
+    );
+    assert!(!output.status.success(), "malformed rename unexpectedly succeeded");
+    let response: Value = serde_json::from_slice(&output.stdout).expect("parse run error response");
     assert_eq!(
         response,
         json!({
-            "value": null,
             "error": {
-                "kind": "InvalidArguments",
+                "code": "invalid_arguments",
                 "message": format!("Route '{RENAME_API}' requires argument 'name'."),
             },
-            "message": "",
-            "refreshHints": [],
         })
     );
 
-    let after = project_protocol(&ndjson.request(&snapshot_req));
+    let after: ProtocolProjection =
+        serde_json::from_value(headless_snapshot(&session)).expect("decode protocol projection");
     assert_eq!(after, before);
 
-    ndjson.finish();
+    drop(session);
     let disk_after = fs::read(&world_file).unwrap();
     assert_eq!(disk_after, disk_before);
 }

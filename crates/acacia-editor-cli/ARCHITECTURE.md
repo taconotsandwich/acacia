@@ -1,8 +1,8 @@
 # acacia-editor-cli
 
 The `acacia editor` and internal editor commands: agentic access to a
-live or headless editor over its control socket, the stateful NDJSON
-session and replay, and the headless host process those commands start.
+live or headless editor over its control socket, session replay, and the
+headless host process those commands start.
 
 Package: `acacia-editor`. Zone: tooling.
 
@@ -13,9 +13,8 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-editor-client`.
 - Starts, finds and serves persistent headless sessions: `session.start`,
   detached runs and `serve_headless`.
-- Runs the internal `session` (NDJSON on stdin and stdout) and `replay`
-  verbs against one editor session on its own thread
-  (`InternalEditorAction`).
+- Runs the internal `replay` verb against one editor session on its own
+  thread (`InternalEditorAction`).
 - Links the route-serving package editor crates per engine package, so
   their routes reach the editor registry.
 - Writes `dotnet/Acacia/Editor/EditorRoutes.g.cs` from the registered

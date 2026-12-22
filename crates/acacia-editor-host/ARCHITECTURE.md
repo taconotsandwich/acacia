@@ -146,5 +146,5 @@ Package: `acacia-editor`. Zone: tooling.
 - `SessionThread::spawn_services` with `EditorServices`: `prepare_editor` and
   `EditorServices::new` in the windowed editor, `EditorServices::headless`
   (subscribed to `logs::console_tracing_layer`) in the headless host.
-- `SessionThread::spawn` for a bare session (internal session, replay);
+- `SessionThread::spawn` for a bare session (internal replay);
   `control::spawn` for the live control socket.
