@@ -33,6 +33,8 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
 pub const LINKED_PACKAGES: &[&str] = &[
     #[cfg(feature = "editor-package-acacia-editor")]
     "acacia-editor",
+    #[cfg(feature = "editor-package-acacia-agent")]
+    "acacia-agent",
     #[cfg(feature = "editor-package-acacia-input")]
     "acacia-input",
     #[cfg(feature = "editor-package-acacia-rendering")]

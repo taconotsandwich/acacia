@@ -16,6 +16,7 @@ default = [
     "acacia-core",
     "scripting",
     "scripting-rs",
+    "acacia-agent",
     "acacia-input",
     "acacia-rendering",
     "acacia-compute",
@@ -155,6 +156,7 @@ acacia-water = [
     "dep:acacia-water-shader-aot",
 ]
 acacia-physics = ["acacia-core"]
+acacia-agent = ["acacia-core"]
 
 [dependencies]
 acacia-shader = { path = "../acacia-shader", optional = true }

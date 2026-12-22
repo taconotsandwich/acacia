@@ -150,6 +150,7 @@ import-worker-fixtures = [
 ]
 default = [
     "editor-package-acacia-editor",
+    "editor-package-acacia-agent",
     "editor-package-acacia-input",
     "editor-package-acacia-rendering",
     "editor-package-acacia-compute",
@@ -534,6 +535,11 @@ editor-package-acacia-physics = [
     "acacia-editor-manifest/editor-package-acacia-physics",
     "acacia-import/acacia-physics",
     "acacia-editor-shaders/acacia-physics",
+]
+editor-package-acacia-agent = [
+    "acacia-editor-manifest/editor-package-acacia-agent",
+    "acacia-import/acacia-agent",
+    "acacia-editor-shaders/acacia-agent",
 ]
 
 [target.'cfg(target_os = "linux")'.dependencies]

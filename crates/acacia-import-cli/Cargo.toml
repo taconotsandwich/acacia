@@ -12,6 +12,7 @@ default = [
     "acacia-core",
     "scripting",
     "scripting-rs",
+    "acacia-agent",
     "acacia-input",
     "acacia-rendering",
     "acacia-compute",
@@ -232,6 +233,10 @@ acacia-navigation = [
 acacia-physics = [
     "acacia-core",
     "acacia-import/acacia-physics",
+]
+acacia-agent = [
+    "acacia-core",
+    "acacia-import/acacia-agent",
 ]
 
 [dependencies]
