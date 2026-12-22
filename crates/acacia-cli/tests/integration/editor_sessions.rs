@@ -4,7 +4,7 @@ use std::{
     fs,
     io::{BufRead, BufReader, Write},
     os::unix::net::UnixListener,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Output, Stdio},
     sync::{Arc, Mutex},
     time::Duration,
@@ -13,6 +13,7 @@ use wait_timeout::ChildExt;
 
 #[cfg(all(feature = "acacia-agent", feature = "acacia-navigation3d"))]
 mod agent_tasks;
+mod any_route;
 #[cfg(feature = "build")]
 mod project_routes;
 mod reviewed;

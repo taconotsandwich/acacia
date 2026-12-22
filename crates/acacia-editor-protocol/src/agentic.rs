@@ -323,6 +323,18 @@ pub struct RunArguments {
 }
 
 impl RunArguments {
+    /// The text budget of the result, once it is known to be in bounds.
+    pub fn bounded_max_bytes(&self) -> Result<usize, RouteError> {
+        let max_bytes = self.max_bytes.unwrap_or(DEFAULT_RUN_MAX_BYTES);
+        if !(MIN_RUN_MAX_BYTES..=MAX_RUN_MAX_BYTES).contains(&max_bytes) {
+            return Err(RouteError::new(
+                "invalid_arguments",
+                format!("maxBytes must be {MIN_RUN_MAX_BYTES}–{MAX_RUN_MAX_BYTES}"),
+            ));
+        }
+        Ok(max_bytes)
+    }
+
     pub fn calls(self) -> Result<Vec<AgenticCall>, RouteError> {
         let calls = match (self.operation, self.args, self.batch) {
             (Some(operation), args, None) => vec![AgenticCall {

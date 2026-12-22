@@ -4,7 +4,10 @@ use serde_json::json;
 
 use acacia_scripting_tools::RouteError;
 
-use super::{AgenticCall, Caller, ListArguments, MAX_MESSAGE_BYTES, RunArguments, SessionRegistration};
+use super::{
+    AgenticCall, Caller, DEFAULT_RUN_MAX_BYTES, ListArguments, MAX_MESSAGE_BYTES, MAX_RUN_MAX_BYTES, MIN_RUN_MAX_BYTES,
+    RunArguments, SessionRegistration,
+};
 
 #[test]
 fn message_byte_limit_is_sixteen_mebibytes() {
@@ -159,4 +162,22 @@ fn list_tools_narrows_by_query_and_pages() {
     assert!(list(json!({"operation": "Alpha.Two", "schema": true})).unwrap()["tools"][0]["inputSchema"].is_object());
     assert_eq!(list(json!({"operation": "Nope"})).unwrap_err().message, "Nope");
     assert_eq!(list(json!({"limit": 0})).unwrap_err().code, "invalid_arguments");
+}
+
+#[test]
+fn the_text_budget_of_a_run_is_in_bounds() {
+    let budget = |max_bytes| {
+        RunArguments {
+            max_bytes,
+            ..Default::default()
+        }
+        .bounded_max_bytes()
+    };
+    assert_eq!(budget(None), Ok(DEFAULT_RUN_MAX_BYTES));
+    for bytes in [MIN_RUN_MAX_BYTES, MAX_RUN_MAX_BYTES] {
+        assert_eq!(budget(Some(bytes)), Ok(bytes));
+    }
+    for bytes in [MIN_RUN_MAX_BYTES - 1, MAX_RUN_MAX_BYTES + 1] {
+        assert_eq!(budget(Some(bytes)).unwrap_err().code, "invalid_arguments");
+    }
 }

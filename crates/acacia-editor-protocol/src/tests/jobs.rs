@@ -1,4 +1,4 @@
-use super::{Job, JobId, JobStatus, JobStore, duration_ms, new_session_id};
+use super::{Job, JobId, JobStatus, JobStore, duration_ms, new_session_id, run_label};
 use serde_json::{Value, json};
 use std::{
     fs::{self, FileTimes},
@@ -355,4 +355,32 @@ fn a_result_over_the_limit_is_not_kept() {
     let limit = 64 * 1024 * 1024;
     assert!(store.write_artifact(&id, 0, &"a".repeat(limit)).is_ok());
     assert!(store.write_artifact(&id, 1, &"a".repeat(limit + 1)).is_err());
+}
+
+#[test]
+fn a_run_is_called_after_its_first_operation() {
+    assert_eq!(run_label(["Game.Paint"].into_iter()), "Game.Paint");
+    assert_eq!(
+        run_label(["Game.Paint", "Game.Fill"].into_iter()),
+        "Game.Paint and 1 more"
+    );
+    assert_eq!(
+        run_label(["Game.Paint", "Game.Fill", "Game.Paint"].into_iter()),
+        "Game.Paint and 2 more"
+    );
+    assert_eq!(run_label([].into_iter()), "");
+}
+
+#[test]
+fn an_answer_that_belongs_to_no_run_is_a_job_that_is_over() {
+    let job = Job::already_over("Game.Paint", json!([1]));
+    assert_eq!((job.job_id.as_str(), job.label.as_str()), ("Game.Paint", "Game.Paint"));
+    assert_eq!((job.status, job.progress_percent), (JobStatus::Succeeded, 100));
+    assert_eq!(job.message, "Completed Game.Paint.");
+    assert_eq!(job.result, Some(json!({"value":[1]})));
+    assert_eq!(
+        (job.started_at_ms, job.duration_ms),
+        (Some(job.queued_at_ms), Some(0.0))
+    );
+    assert!(!job.cancellation_requested);
 }

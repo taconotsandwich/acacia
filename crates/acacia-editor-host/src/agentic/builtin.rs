@@ -5,7 +5,6 @@ use super::*;
 use acacia_editor_protocol::{
     EditorHostValue,
     routes::{BuiltinRoute, Route, RouteSpec},
-    startup::unix_now_ms,
 };
 
 /// The built-in tool named `api`, when any thread can answer it.
@@ -65,7 +64,7 @@ impl Question {
                 Ok(match route {
                     BuiltinRoute::JobsCancel => value,
                     BuiltinRoute::JobsReadArtifact | BuiltinRoute::Status | BuiltinRoute::Close => {
-                        already_over(spec.api, value)
+                        json!(Job::already_over(spec.api, value))
                     }
                 })
             }
@@ -109,21 +108,4 @@ fn answer(
 
 pub(super) fn open_project(snapshot: &EditorPanelSnapshot) -> Option<PathBuf> {
     (!snapshot.project_path.is_empty()).then(|| PathBuf::from(&snapshot.project_path))
-}
-
-/// The answer of a tool that belongs to no run: nothing to wait for or observe.
-fn already_over(id: &str, value: Value) -> Value {
-    let now_ms = unix_now_ms();
-    json!(Job {
-        job_id: JobId::from_text(id),
-        label: id.to_owned(),
-        status: JobStatus::Succeeded,
-        progress_percent: 100,
-        message: format!("Completed {id}."),
-        cancellation_requested: false,
-        result: Some(json!({"value":value})),
-        queued_at_ms: now_ms,
-        started_at_ms: Some(now_ms),
-        duration_ms: Some(0.0),
-    })
 }

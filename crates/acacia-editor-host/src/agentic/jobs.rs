@@ -1,19 +1,15 @@
 use super::*;
 use acacia_editor::session::{EditorJobId, EditorJobSnapshot, EditorJobStatus, RunJobSnapshot};
-use acacia_editor_protocol::jobs::{duration_ms, output};
+use acacia_editor_protocol::{
+    jobs::{duration_ms, output, output::StepResults, run_label},
+    startup::unix_now_ms,
+};
 use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome};
 use std::{
     collections::{BTreeMap, VecDeque},
     path::PathBuf,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
-
-fn unix_time_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
-}
 
 /// How long a cancelled invocation gets to settle before the session stops
 /// waiting for it.
@@ -65,13 +61,10 @@ struct Run {
     /// The step lasts as long as the job does.
     following: Option<EditorJobId>,
     following_cancelled: bool,
-    results: Vec<Value>,
+    results: StepResults,
     batch: bool,
     atomic: bool,
     expect_revision: Option<u64>,
-    max_bytes: usize,
-    retained_bytes: usize,
-    text_bytes: usize,
     status: JobStatus,
     cancel: bool,
     cancelled_at: Option<Instant>,
@@ -98,19 +91,16 @@ impl Run {
             pending: None,
             following: None,
             following_cancelled: false,
-            results: Vec::new(),
+            results: StepResults::new(DEFAULT_RUN_MAX_BYTES),
             batch: false,
             atomic: false,
             expect_revision: None,
-            max_bytes: DEFAULT_RUN_MAX_BYTES,
-            retained_bytes: 0,
-            text_bytes: 0,
             status: JobStatus::Queued,
             cancel: false,
             cancelled_at: None,
             abandon: false,
             result: None,
-            queued_at_ms: unix_time_ms(),
+            queued_at_ms: unix_now_ms(),
             started_at_ms: None,
             started_instant: None,
             duration_ms: None,
@@ -120,7 +110,7 @@ impl Run {
     fn start(&mut self) {
         if self.started_instant.is_none() {
             self.started_instant = Some(Instant::now());
-            self.started_at_ms = Some(unix_time_ms());
+            self.started_at_ms = Some(unix_now_ms());
             self.message = format!("Running {}.", self.label);
         }
         self.status = JobStatus::Running;
@@ -135,9 +125,9 @@ impl Run {
     /// answer whether that moved the run's progress or message. An adopted run
     /// is that job, so it waits, starts and ends when the job does.
     fn show_followed(&mut self, job: &EditorJobSnapshot) -> bool {
-        let steps = self.results.len() + self.calls.len() + 1;
+        let steps = self.results.count() + self.calls.len() + 1;
         let before = (self.progress_percent, self.message.clone());
-        self.progress_percent = ((100 * self.results.len() + usize::from(job.progress_percent)) / steps) as u8;
+        self.progress_percent = ((100 * self.results.count() + usize::from(job.progress_percent)) / steps) as u8;
         self.say(&job.message);
         let moved = before != (self.progress_percent, self.message.clone());
         if self.adopted {
@@ -208,7 +198,7 @@ impl Jobs {
     }
 
     fn retained_bytes(&self) -> usize {
-        self.runs.values().map(|run| run.retained_bytes).sum()
+        self.runs.values().map(|run| run.results.retained_bytes()).sum()
     }
     pub(crate) fn pending(&self) -> bool {
         self.runs.values().any(|run| !run.terminal())
@@ -245,9 +235,7 @@ impl Jobs {
     /// those dropped.
     fn trim(&mut self, reserve: usize) -> Result<Vec<Run>, RouteError> {
         let mut forgotten = Vec::new();
-        while self.runs.len() + reserve > MAX_JOBS
-            || self.runs.values().map(|run| run.retained_bytes).sum::<usize>() > MAX_RETAINED_BYTES
-        {
+        while self.runs.len() + reserve > MAX_JOBS || self.retained_bytes() > MAX_RETAINED_BYTES {
             let Some(key) = self.runs.iter().find_map(|(key, run)| run.terminal().then_some(*key)) else {
                 return Err(RouteError::new(
                     "busy",
@@ -271,15 +259,6 @@ fn forget(services: &EditorServices, runs: Vec<Run>) {
     }
 }
 
-/// What `calls` do, as the board and the Tasks panel name them.
-fn label(calls: &VecDeque<Call>) -> String {
-    let first = calls.front().map_or("", |call| &call.call.operation);
-    match calls.len() {
-        0 | 1 => first.to_owned(),
-        more => format!("{first} and {} more", more - 1),
-    }
-}
-
 pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Value, RouteError> {
     if !services.accepting_agentic() {
         return Err(RouteError::new(
@@ -287,13 +266,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
             "The session is stopping or reloading; wait for its pending work to settle",
         ));
     }
-    let max_bytes = args.max_bytes.unwrap_or(DEFAULT_RUN_MAX_BYTES);
-    if !(MIN_RUN_MAX_BYTES..=MAX_RUN_MAX_BYTES).contains(&max_bytes) {
-        return Err(RouteError::new(
-            "invalid_arguments",
-            format!("maxBytes must be {MIN_RUN_MAX_BYTES}–{MAX_RUN_MAX_BYTES}"),
-        ));
-    }
+    let max_bytes = args.bounded_max_bytes()?;
     let atomic = args.atomic;
     let expect_revision = args.expect_revision;
     let access = Access::of(&args);
@@ -353,12 +326,13 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     jobs.next += 1;
     let sequence = jobs.next;
     let id = JobId::new(services.agentic_board.events().id(), sequence).to_string();
+    let label = run_label(calls.iter().map(|call| call.call.operation.as_str()));
     let mut run = Run {
+        results: StepResults::new(max_bytes),
         batch,
         atomic,
         expect_revision,
-        max_bytes,
-        ..Run::new(id, label(&calls), services.project_root())
+        ..Run::new(id, label, services.project_root())
     };
     run.calls = calls;
     services.session().borrow_mut().add_run_job(run.shown());
@@ -541,26 +515,18 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
     // accumulate an unbounded set of image or JSON payloads while awaiting.
     let other_bytes = services.agentic_jobs.borrow().retained_bytes();
     let available = (MAX_RETAINED_BYTES - OUTCOME_RESERVE)
-        .saturating_sub(other_bytes + run.retained_bytes)
-        .min(MAX_RESULT_BYTES.saturating_sub(run.retained_bytes))
+        .saturating_sub(other_bytes + run.results.retained_bytes())
+        .min(MAX_RESULT_BYTES.saturating_sub(run.results.retained_bytes()))
         .max(256);
-    let part = run.results.len() as u64 + 1;
-    let value = output::bounded_to(
-        value,
-        run.max_bytes.saturating_sub(run.text_bytes).max(128),
-        available,
-        &mut |text| {
-            services
-                .agentic_board
-                .spill(&run.id, part, text, run.project.as_deref())
-        },
-    );
-    run.text_bytes += output::text_bytes(&value);
-    run.retained_bytes += value.to_string().len();
-    run.results.push(value);
+    let part = run.results.count() as u64 + 1;
+    run.results.push(value, available, &mut |text| {
+        services
+            .agentic_board
+            .spill(&run.id, part, text, run.project.as_deref())
+    });
     services.agentic_board.events().push(
         "operation.completed",
-        json!({"jobId":run.id,"step":run.results.len(),"success":error.is_none()}),
+        json!({"jobId":run.id,"step":run.results.count(),"success":error.is_none()}),
     );
     if error.is_some() || run.calls.is_empty() || run.cancel {
         let abandoned = error.as_ref().is_some_and(|error| error.code == "abandoned");
@@ -588,19 +554,10 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
                 }
             }
         }
-        let value = if run.batch {
-            output::batch(
-                json!({"results":std::mem::take(&mut run.results),"stoppedOnError":error.is_some()}),
-                run.max_bytes,
-                // Part 0 is the batch as a whole; its steps count from 1.
-                &mut |text| services.agentic_board.spill(&run.id, 0, text, run.project.as_deref()),
-            )
-        } else {
-            run.results.pop().unwrap_or(Value::Null)
-        };
-        // Individual outcomes are already bounded, including images.
-        run.retained_bytes = value.to_string().len();
-        run.result = Some(value);
+        // Part 0 is the batch as a whole; its steps count from 1.
+        run.result = Some(run.results.take(run.batch, error.is_some(), &mut |text| {
+            services.agentic_board.spill(&run.id, 0, text, run.project.as_deref())
+        }));
         if in_open_project && abandoned {
             services
                 .session()
@@ -614,8 +571,8 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
                 ));
         }
     } else {
-        let total = run.results.len() + run.calls.len();
-        run.progress_percent = (100 * run.results.len() / total) as u8;
+        let total = run.results.count() + run.calls.len();
+        run.progress_percent = (100 * run.results.count() / total) as u8;
         if let Some(next) = run.calls.front() {
             run.message = format!("Running {}.", next.call.operation);
         }

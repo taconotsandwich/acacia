@@ -7,7 +7,7 @@ use acacia_editor_protocol::{
     routes::api,
 };
 
-fn command(directory: &Path) -> Command {
+pub(super) fn command(directory: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_acacia"));
     command.current_dir(directory);
     command
@@ -23,18 +23,18 @@ fn start<'a>(project: &'a Path, command: &mut Command) -> Session<'a> {
     }
 }
 
-fn text(bytes: &[u8]) -> &str {
+pub(super) fn text(bytes: &[u8]) -> &str {
     std::str::from_utf8(bytes).unwrap()
 }
 
 /// How many sessions left job records in `project`: one for its editor, and one
 /// for each command that ran a route itself.
-fn recording_sessions(project: &Path) -> usize {
+pub(super) fn recording_sessions(project: &Path) -> usize {
     fs::read_dir(project.join(JOB_RECORDS)).map_or(0, Iterator::count)
 }
 
 /// The job a command left to the open editor, as the editor recorded it.
-fn job_in_editor(project: &Path, output: &Output) -> Job {
+pub(super) fn job_in_editor(project: &Path, output: &Output) -> Job {
     let told = text(&output.stderr);
     let id = told
         .lines()

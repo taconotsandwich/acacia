@@ -132,11 +132,32 @@ pub enum CliError {
     #[error("{message}")]
     RouteFailed { message: String },
 
+    #[error("job '{job}' is done, and its result was too large to keep")]
+    ResultLost { job: acacia_editor_protocol::jobs::JobId },
+
     #[error("the acacia command line serves no route '{api}'")]
     RouteNotServed { api: String },
 
+    #[cfg(feature = "build")]
     #[error(transparent)]
     RouteArguments(#[from] acacia_editor_protocol::routes::RouteArgumentError),
+
+    #[error("the arguments of a run take at most {} MiB", acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES >> 20)]
+    ArgumentsTooLarge,
+
+    #[error("cannot read the arguments in {}: {source}", .path.display())]
+    ArgumentsFile {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error("cannot enter project '{}': {source}", .path.display())]
+    ProjectFolder {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
 
     #[error("this route needs a project")]
     ProjectRequired,

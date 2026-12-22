@@ -12,18 +12,16 @@ use std::{
         Arc, Mutex, OnceLock, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
-    time::Instant,
 };
 
 use acacia_editor_protocol::{
-    EditorHostRequest,
-    agentic::{self, DEFAULT_RUN_MAX_BYTES, MAX_RUN_MAX_BYTES, RunArguments},
-    jobs::{Job, JobId, JobStatus, JobStore, duration_ms, new_session_id, output},
-    routes::{LauncherRoute, Route, RouteSpec, api, route_spec, validate_argument_types},
-    startup::unix_now_ms,
+    agentic::{MAX_RUN_MAX_BYTES, RunArguments},
+    jobs::{Job, JobId, JobStatus, JobStore, output},
+    routes::{RouteSpec, api, route_specs},
 };
 use acacia_launcher::store::LauncherStore;
-use serde_json::{Value, json};
+use acacia_scripting_tools::RouteScope;
+use serde_json::Value;
 
 #[cfg(feature = "lighting")]
 use crate::bake_lighting;
@@ -38,6 +36,10 @@ use crate::run;
 #[cfg(feature = "editor")]
 use crate::scripts;
 use crate::{check, doctor, engine_packages, error::CliError, pkg, router};
+use hosted_run::HostedRun;
+
+mod hosted_run;
+mod job_record;
 
 struct HostedRoute {
     api: &'static str,
@@ -46,6 +48,10 @@ struct HostedRoute {
 
 /// Every Project route this process serves, one entry each.
 static ROUTES: &[HostedRoute] = &[
+    HostedRoute {
+        api: api::PROJECT_JOBS_READ_ARTIFACT,
+        run: read_artifact,
+    },
     HostedRoute {
         api: api::PROJECT_CHECK,
         run: check::run,
@@ -150,6 +156,11 @@ pub(crate) fn load_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
 }
 
+/// Every route a run in this process or in the launcher app can reach.
+pub(crate) fn served() -> impl Iterator<Item = &'static RouteSpec> {
+    route_specs().filter(|spec| spec.scope == RouteScope::Launcher || ROUTES.iter().any(|route| route.api == spec.api))
+}
+
 /// One call of a route, its arguments of the types the route's spec declares.
 pub struct RouteCall<'a> {
     /// The project the route acts on, when it is called on one.
@@ -200,17 +211,28 @@ pub struct RouteReply {
 impl RouteReply {
     /// How a call ended whose `job` another process ran.
     fn of_job_elsewhere(job: Job) -> Self {
-        let mut result = job.result.unwrap_or_default();
+        let mut result = output::with_images(job.result.unwrap_or_default());
+        let steps = result["results"].as_array();
         let error = match job.status {
+            JobStatus::Succeeded if result["truncated"] == true => Some(CliError::ResultLost {
+                job: job.job_id.clone(),
+            }),
             JobStatus::Succeeded => None,
             JobStatus::Cancelled => Some(CliError::Cancelled),
-            _ => Some(CliError::RouteFailed {
-                message: result["error"]["message"].as_str().unwrap_or(&job.message).to_owned(),
-            }),
+            _ => {
+                let last = steps.map_or(Some(&result), |steps| steps.last());
+                let message = last.and_then(|last| last["error"]["message"].as_str());
+                Some(CliError::RouteFailed {
+                    message: message.unwrap_or(&job.message).to_owned(),
+                })
+            }
         };
         Self {
             job_id: Some(job.job_id),
-            value: result.get_mut("value").map(Value::take),
+            value: match steps {
+                Some(_) => Some(result),
+                None => result.get_mut("value").map(Value::take),
+            },
             error,
             elsewhere: true,
         }
@@ -248,20 +270,30 @@ pub fn run_in_foreground_with(
     arguments: Value,
     elsewhere: Value,
 ) -> Result<RouteReply, CliError> {
+    run_all_in_foreground(project, None, &call_of(api, arguments), call_of(api, elsewhere))
+}
+
+/// Do `run` to its end where it belongs, which is told of it as `elsewhere`
+/// unless that is this process. Ctrl-C cancels it there. Launcher routes act on
+/// `launcher`.
+pub(crate) fn run_all_in_foreground(
+    project: Option<&Path>,
+    launcher: Option<&LauncherStore>,
+    run: &RunArguments,
+    elsewhere: RunArguments,
+) -> Result<RouteReply, CliError> {
     let cancellation = interruption()?;
     let worker_job = WORKER_JOB.get();
     if worker_job.is_none() {
-        let call = RunArguments {
-            operation: Some(api.to_owned()),
-            args: Some(elsewhere),
+        let elsewhere = RunArguments {
             max_bytes: Some(MAX_RUN_MAX_BYTES),
-            ..Default::default()
+            ..elsewhere
         };
-        if let Some(job) = router::run_elsewhere(project, &call, &cancellation)? {
+        if let Some(job) = router::run_elsewhere(project, &elsewhere, &cancellation)? {
             return Ok(RouteReply::of_job_elsewhere(job));
         }
     }
-    run(api, project, arguments, cancellation, worker_job)
+    HostedRun::of(run, launcher)?.run(project, &cancellation, worker_job)
 }
 
 /// `path`, typed for the working directory of this process, for a worker of the
@@ -325,9 +357,9 @@ pub(crate) fn interruption() -> Result<Arc<AtomicBool>, CliError> {
     Ok(Arc::clone(interrupted.insert(flag)))
 }
 
-/// Run a route in this process until it ends, or until it heeds `cancellation`,
-/// as the work of `worker_job` or as a job of its own. A call the route's spec
-/// refuses fails here and leaves no job.
+/// Run a Project route in this process until it ends, or until it heeds
+/// `cancellation`, as the work of `worker_job` or as a job of its own. A call
+/// the route's spec refuses fails here and leaves no job.
 pub fn run(
     api: &str,
     project: Option<&Path>,
@@ -335,191 +367,23 @@ pub fn run(
     cancellation: Arc<AtomicBool>,
     worker_job: Option<&JobId>,
 ) -> Result<RouteReply, CliError> {
-    load_registry();
-    let (Some(spec), Some(work)) = (route_spec(api), Work::of(api)) else {
-        return Err(CliError::RouteNotServed { api: api.into() });
-    };
-    let request = agentic::request(api, arguments.clone())?;
-    validate_argument_types(spec, &request.arguments)?;
+    HostedRun::of(&call_of(api, arguments), None)?.run(project, &cancellation, worker_job)
+}
 
-    let record = match (worker_job, &work, project) {
-        (Some(job), _, project) => Some(JobRecord::of_worker(project.ok_or(CliError::ProjectRequired)?, job)?),
-        (None, Work::Project(_), Some(project)) => JobRecord::start(project, api),
-        (None, ..) => None,
-    };
-    let call = RouteCall {
-        project,
-        arguments,
-        cancellation,
-    };
-    let outcome = work.run(&request, &call);
-    let cancelled = call.is_cancelled();
-    let (status, result) = match &outcome {
-        Ok(RouteReport { value, failure: None }) => (JobStatus::Succeeded, json!({"value":value})),
-        Ok(RouteReport {
-            value,
-            failure: Some(error),
-        }) if matches!(error, CliError::Cancelled) => (
-            JobStatus::Cancelled,
-            json!({"value":value,"error":{"code":"cancelled","message":error.to_string()}}),
-        ),
-        Ok(RouteReport {
-            value,
-            failure: Some(error),
-        }) => (
-            JobStatus::Failed,
-            json!({"value":value,"error":{"code":"failed","message":error.to_string()}}),
-        ),
-        Err(error) if cancelled => (
-            JobStatus::Cancelled,
-            json!({"error":{"code":"cancelled","message":error.to_string()}}),
-        ),
-        Err(error) => (
-            JobStatus::Failed,
-            json!({"error":{"code":"failed","message":error.to_string()}}),
-        ),
-    };
-    let message = match &outcome {
-        Ok(RouteReport { failure: None, .. }) => format!("Completed {api}."),
-        Ok(RouteReport {
-            failure: Some(error), ..
-        })
-        | Err(error) => output::job_message(&error.to_string()),
-    };
-    let job_id = record.map(|record| record.finish(status, cancelled, message, result));
-    let (value, error) = match outcome {
-        Ok(report) => (Some(report.value), report.failure),
-        Err(_) if cancelled => (None, Some(CliError::Cancelled)),
-        Err(error) => (None, Some(error)),
-    };
-    Ok(RouteReply {
-        job_id,
-        value,
-        error,
-        elsewhere: false,
+fn call_of(api: &str, arguments: Value) -> RunArguments {
+    RunArguments {
+        operation: Some(api.to_owned()),
+        args: Some(arguments),
+        ..Default::default()
+    }
+}
+
+/// One page of a result too large to hand back whole.
+fn read_artifact(call: &RouteCall) -> Result<RouteReport, CliError> {
+    Ok(RouteReport {
+        value: JobStore::read_artifact(call.project, call.arguments.clone())?,
+        failure: None,
     })
-}
-
-/// What this process does for a route.
-enum Work {
-    Project(&'static HostedRoute),
-    Launcher(LauncherRoute),
-}
-
-impl Work {
-    fn of(api: &str) -> Option<Self> {
-        match route_spec(api).map(|spec: &RouteSpec| spec.route) {
-            Some(Route::Launcher(route)) => Some(Self::Launcher(route)),
-            _ => ROUTES.iter().find(|route| route.api == api).map(Self::Project),
-        }
-    }
-
-    fn run(&self, request: &EditorHostRequest, call: &RouteCall) -> Result<RouteReport, CliError> {
-        let route = match self {
-            Self::Project(route) => return (route.run)(call),
-            Self::Launcher(route) => *route,
-        };
-        let response =
-            acacia_launcher::routes::dispatch(&LauncherStore::discover()?, route, request, &call.cancellation);
-        Ok(RouteReport {
-            value: serde_json::to_value(response.value)?,
-            failure: response
-                .error
-                .map(|error| CliError::RouteFailed { message: error.message }),
-        })
-    }
-}
-
-/// The record of the one job of this call. Losing it costs a later reader the
-/// answer, and no more, so the work carries on whatever the disk says.
-struct JobRecord {
-    store: JobStore,
-    job: Job,
-    started: Instant,
-    /// The project of a job an editor holds, which may end it before its worker does.
-    editor_project: Option<PathBuf>,
-}
-
-impl JobRecord {
-    /// A folder without a manifest is no project, and is left as it is.
-    fn start(project: &Path, api: &str) -> Option<Self> {
-        if !project.join("acacia.toml").is_file() {
-            return None;
-        }
-        let session = new_session_id();
-        let store = JobStore::open(project, &session)
-            .inspect_err(|error| {
-                tracing::warn!(%error, project = %project.display(), "Cannot keep job records in the project");
-            })
-            .ok()?;
-        let now = unix_now_ms();
-        let record = Self {
-            store,
-            job: Job {
-                job_id: JobId::new(&session, 1),
-                label: api.to_owned(),
-                status: JobStatus::Running,
-                progress_percent: 0,
-                message: format!("Running {api}."),
-                cancellation_requested: false,
-                result: None,
-                queued_at_ms: now,
-                started_at_ms: Some(now),
-                duration_ms: None,
-            },
-            started: Instant::now(),
-            editor_project: None,
-        };
-        record.write();
-        Some(record)
-    }
-
-    /// The record of `job`, which the editor that holds `project` made for the
-    /// work of this process.
-    fn of_worker(project: &Path, job: &JobId) -> Result<Self, CliError> {
-        let recorded = JobStore::read(project, job.as_str())
-            .filter(|recorded| !recorded.status.is_terminal())
-            .ok_or_else(|| CliError::WorkerJobMissing { job: job.clone() })?;
-        Ok(Self {
-            store: JobStore::of_worker(project),
-            job: recorded,
-            started: Instant::now(),
-            editor_project: Some(project.to_owned()),
-        })
-    }
-
-    fn finish(mut self, status: JobStatus, cancellation_requested: bool, message: String, result: Value) -> JobId {
-        if let Some(project) = &self.editor_project {
-            match JobStore::read(project, self.job.job_id.as_str()) {
-                Some(recorded) if !recorded.status.is_terminal() => self.job = recorded,
-                // The editor gave up on the job, and how it left it stands.
-                _ => return self.job.job_id,
-            }
-        }
-        let id = self.job.job_id.as_str();
-        let result = output::bounded(result, DEFAULT_RUN_MAX_BYTES, &mut |text| {
-            self.store
-                .add_artifact(id, text)
-                .inspect_err(|error| tracing::warn!(%error, job = id, "Cannot keep the whole of a job's result"))
-                .ok()
-        });
-        if status == JobStatus::Succeeded {
-            self.job.progress_percent = 100;
-        }
-        self.job.status = status;
-        self.job.message = message;
-        self.job.cancellation_requested |= cancellation_requested;
-        self.job.result = Some(result);
-        self.job.duration_ms = Some(duration_ms(self.started.elapsed()));
-        self.write();
-        self.job.job_id
-    }
-
-    fn write(&self) {
-        if let Err(error) = self.store.write(&self.job) {
-            tracing::warn!(%error, job = %self.job.job_id, "Cannot record a job");
-        }
-    }
 }
 
 #[cfg(test)]

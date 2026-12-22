@@ -1,3 +1,5 @@
+use acacia_editor_protocol::routes::api;
+
 use super::*;
 
 #[cfg(feature = "build")]
@@ -151,46 +153,91 @@ fn bake_lighting_runs_under_build_with_its_scene_project_and_profile() {
     assert!(matches!(cli.command, Commands::Build { action: None, .. }));
 }
 
+/// The game flags `acacia run` reads from `args`.
+#[cfg(feature = "run")]
+fn game(args: &[&str]) -> Result<GameArgs, clap::Error> {
+    match Cli::try_parse_from([&["acacia", "run"], args].concat())?.command {
+        Commands::Run { call, game, .. } => {
+            assert!(!call.is_given(), "{args:?} run a route");
+            Ok(game)
+        }
+        _ => panic!("{args:?} are not a run"),
+    }
+}
+
 #[cfg(feature = "run")]
 #[test]
 fn run_watches_on_request_and_never_during_a_smoke_run() {
-    let cli = Cli::try_parse_from(["acacia", "run", "--watch"]).expect("run --watch should parse");
-    assert!(matches!(cli.command, Commands::Run { watch: true, .. }));
-    let cli = Cli::try_parse_from(["acacia", "run"]).expect("run should parse");
-    assert!(matches!(cli.command, Commands::Run { watch: false, .. }));
-    assert!(Cli::try_parse_from(["acacia", "run", "--watch", "--smoke-seconds", "1"]).is_err());
+    assert!(game(&["--watch"]).unwrap().watch);
+    assert!(!game(&[]).unwrap().watch);
+    assert!(game(&["--watch", "--smoke-seconds", "1"]).is_err());
 }
 
 #[cfg(feature = "run")]
 #[test]
 fn run_parses_optional_inspect_address() {
-    let default_inspect = Cli::try_parse_from(["acacia", "run", "--inspect", "--target", "web"])
-        .expect("run --inspect --target web should parse");
-    assert!(matches!(
-        default_inspect.command,
-        Commands::Run {
-            inspect: Some(ref addr),
-            target: Some(ref target),
+    let args = game(&["--inspect", "--target", "web"]).unwrap();
+    assert_eq!(args.inspect.as_deref(), Some("127.0.0.1:0"));
+    assert_eq!(args.target.as_deref(), Some("web"));
+    let args = game(&["--inspect", "127.0.0.1:9100"]).unwrap();
+    assert_eq!(args.inspect.as_deref(), Some("127.0.0.1:9100"));
+    let args = game(&["--inspect=127.0.0.1:9200"]).unwrap();
+    assert_eq!(args.inspect.as_deref(), Some("127.0.0.1:9200"));
+    assert_eq!(game(&[]).unwrap().inspect, None);
+}
+
+#[test]
+fn run_takes_a_route_or_a_batch_with_flags_of_their_own() {
+    let call = |args: &[&str]| match Cli::try_parse_from([&["acacia", "run"], args].concat()) {
+        Ok(Cli {
+            command: Commands::Run { project, call, .. },
             ..
-        } if addr == "127.0.0.1:0" && target == "web"
-    ));
+        }) => Ok((project, call)),
+        Ok(_) => panic!("{args:?} are not a run"),
+        Err(error) => Err(error.kind()),
+    };
+    let (project, one) = call(&[api::PROJECT_CHECK, "--args", "{}", "--project", "game", "--atomic"]).unwrap();
+    assert!(one.is_given() && one.atomic);
+    assert_eq!(project, std::path::Path::new("game"));
+    assert_eq!(one.route.as_deref(), Some(api::PROJECT_CHECK));
+    assert_eq!(one.args.as_deref(), Some("{}"));
+    let (_, batch) = call(&["--batch", "[]", "--expect-revision", "3"]).unwrap();
+    assert!(batch.is_given());
+    assert_eq!((batch.batch.as_deref(), batch.expect_revision), (Some("[]"), Some(3)));
 
-    let explicit = Cli::try_parse_from(["acacia", "run", "--inspect", "127.0.0.1:9100"])
-        .expect("run --inspect <addr:port> should parse");
-    assert!(matches!(
-        explicit.command,
-        Commands::Run { inspect: Some(ref addr), .. } if addr == "127.0.0.1:9100"
-    ));
+    use clap::error::ErrorKind::{ArgumentConflict, MissingRequiredArgument};
+    for (args, kind) in [
+        (&[api::PROJECT_CHECK, "--batch", "[]"][..], ArgumentConflict),
+        (&["--args", "{}"], MissingRequiredArgument),
+        (&["--batch", "[]", "--args", "{}"], ArgumentConflict),
+        (&["--atomic"], MissingRequiredArgument),
+        (&["--expect-revision", "3"], MissingRequiredArgument),
+    ] {
+        assert_eq!(call(args).unwrap_err(), kind, "{args:?}");
+    }
+    if cfg!(not(feature = "run")) {
+        assert_eq!(call(&[]).unwrap_err(), MissingRequiredArgument);
+    }
+}
 
-    let equals = Cli::try_parse_from(["acacia", "run", "--inspect=127.0.0.1:9200"])
-        .expect("run --inspect=<addr:port> should parse");
-    assert!(matches!(
-        equals.command,
-        Commands::Run { inspect: Some(ref addr), .. } if addr == "127.0.0.1:9200"
-    ));
-
-    let none = Cli::try_parse_from(["acacia", "run"]).expect("run without --inspect should parse");
-    assert!(matches!(none.command, Commands::Run { inspect: None, .. }));
+#[cfg(feature = "run")]
+#[test]
+fn run_refuses_a_game_flag_with_a_route() {
+    for flag in [
+        &["--profile", "dev"][..],
+        &["--target", "web"],
+        &["--role", "client"],
+        &["--smoke-seconds", "1"],
+        &["--web-port", "0"],
+        &["--no-open"],
+        &["--watch"],
+        &["--inspect=127.0.0.1:0"],
+    ] {
+        for call in [&[api::PROJECT_RUN][..], &["--batch", "[]"]] {
+            let error = game(&[flag, call].concat()).err().unwrap();
+            assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict, "{flag:?}");
+        }
+    }
 }
 
 #[cfg(feature = "import")]
@@ -252,23 +299,10 @@ fn build_role_selects_the_client_or_the_dedicated_server() {
 #[test]
 #[cfg(all(feature = "build", feature = "run"))]
 fn run_keeps_client_default_and_accepts_the_server_role() {
-    let cli = Cli::try_parse_from(["acacia", "run"]).unwrap();
-    match cli.command {
-        Commands::Run { target, role, .. } => {
-            assert_eq!(target, None);
-            assert_eq!(role, RuntimeRole::Client);
-        }
-        _ => panic!("expected run command"),
-    }
-
-    let cli = Cli::try_parse_from(["acacia", "run", "--role", "server"]).unwrap();
-    match cli.command {
-        Commands::Run { target, role, .. } => {
-            assert_eq!(target, None);
-            assert_eq!(role, RuntimeRole::Server);
-        }
-        _ => panic!("expected run command"),
-    }
+    let args = game(&[]).unwrap();
+    assert_eq!((args.target, args.role), (None, RuntimeRole::Client));
+    let args = game(&["--role", "server"]).unwrap();
+    assert_eq!((args.target, args.role), (None, RuntimeRole::Server));
 }
 
 #[test]

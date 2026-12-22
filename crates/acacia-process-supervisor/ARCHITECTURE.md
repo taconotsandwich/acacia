@@ -12,6 +12,8 @@ Package: none. Zone: runtime.
 - Owns process-tree containment on Unix and Windows, the bounded run of
   one command, the line-framed channel used by worker processes, file
   lock waits under the same deadline, and trace file propagation.
+- Lets a program whose standard output is its answer keep it from
+  everything else that prints in the process or in its children.
 - Reports whether cleanup finished on every failure, so callers never
   assume a tree is gone when it is not.
 - Holds no engine knowledge: it is a utility leaf whose only workspace
@@ -26,6 +28,7 @@ Package: none. Zone: runtime.
 | `command` | `run_captured`, `check_cancellation`, `lock_file`, `lock_file_shared`, `ProcessRunError` and `ProcessRunErrorKind` |
 | `capture` | `BoundedPipeCapture`, `BoundedPipeOutput`, `PipeCaptureError`: reader threads capped at `MAX_CAPTURE_BYTES_PER_STREAM`, `display_output` previews |
 | `line_channel` | `LineChannel`, `LineChannelError`, `LineChannelCleanup`, `LineChannelCleanupError`: request and answer frames over a child's standard streams, a TCP socket or any reader and writer, capped at `MAX_LINE_FRAME_BYTES`; `tcp` and `transport` hold the socket and worker thread halves |
+| `standard_streams` (Unix) | `take_stdout`: standard output as a file of the caller's own, while file descriptor 1 goes to standard error |
 | `trace_env` | `TRACE_OUT_ENV`, `TRACE_EPOCH_NS_ENV`, `propagate_trace_env` |
 | `trace` (`trace`) | `init_process_logging`, `TraceConfig`, `TraceGuard`, `TraceWriterLayer`, `finalize_trace` |
 
@@ -106,8 +109,9 @@ abort the whole tree, reap the root and finish the readers.
   sockets and streams, liveness, filter resolution, and the Unix and
   Windows containment halves (`unix.rs`, `windows.rs`) with helper child
   processes.
-- `tests/integration/` checks containment against real process trees
-  and, in `trace.rs`, stderr logging, `RUST_LOG` overrides, unfiltered
+- `tests/integration/` checks containment against real process trees,
+  what still reaches standard output once it is taken
+  (`standard_streams.rs`) and, in `trace.rs`, stderr logging, `RUST_LOG` overrides, unfiltered
   extra layers, and a trace merged from a root and supervised children.
 - `src/tests/capture.rs` injects queued output and read failures;
   `src/tests/trace_lifecycle.rs` checks root-guard finalization and

@@ -11,10 +11,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_editor_client::{EditorClient, EditorClientError, ask_open_editor};
+use acacia_editor_client::{EditorClient, EditorClientError, ObserveWait, ask_open_editor};
 use acacia_editor_protocol::{
     EditorHostResponse,
-    agentic::{Access, RunArguments, refusal_of, route_descriptor},
+    agentic::{Access, ObserveArguments, RunArguments, refusal_of, response, route_descriptor},
     editor_lock::find_editor,
     jobs::{Job, JobStore},
     routes::{LauncherRoute, Route, api, closest_routes_hint, route_spec},
@@ -24,6 +24,9 @@ use acacia_scripting_tools::{RouteError, RouteScope};
 use serde_json::{Value, json};
 
 use crate::{error::CliError, routes};
+pub use listing::list;
+
+mod listing;
 
 /// How long one look at a job elsewhere waits for news of it, so how late a
 /// Ctrl-C can reach that job.
@@ -213,11 +216,12 @@ fn no_editor(project: Option<&Path>, run: &RunArguments) -> RouteError {
         .chain(batch)
         .find(|operation| Place::of(operation) == Place::Editor)
         .unwrap_or_default();
-    let nobody = match project {
-        Some(project) => format!("no editor has project '{}' open", project.display()),
-        None => "no project was given".to_owned(),
-    };
-    let start = format!("Start one with {}", api::LAUNCHER_EDITOR_START);
+    no_editor_for(project, operation)
+}
+
+fn no_editor_for(project: Option<&Path>, operation: &str) -> RouteError {
+    let nobody = nobody(project);
+    let start = how_to_start();
     match route_spec(operation) {
         Some(spec) => RouteError::new(
             "wrong_scope",
@@ -236,6 +240,53 @@ fn no_editor(project: Option<&Path>, run: &RunArguments) -> RouteError {
     }
 }
 
+fn nobody(project: Option<&Path>) -> String {
+    match project {
+        Some(project) => format!("no editor has project '{}' open", project.display()),
+        None => "no project was given".to_owned(),
+    }
+}
+
+fn how_to_start() -> String {
+    format!("Start one with {}", api::LAUNCHER_EDITOR_START)
+}
+
+/// One look at the events of the editor that has `project` open and at the job
+/// `args` name, waiting for news as long as they ask. A job is read from its
+/// record when no editor is there to ask.
+pub async fn observe(project: Option<&Path>, args: &ObserveArguments) -> Result<Value, CliError> {
+    if let Some(project) = project
+        && let Some((_, response)) = ask_open_editor(project, api::AGENTIC_OBSERVE, serde_json::to_value(args)?).await?
+    {
+        return answer_of(response);
+    }
+    let Some(id) = &args.job_id else {
+        return Err(RouteError::new(
+            "wrong_scope",
+            format!(
+                "An editor tells the events of its session, and {}. {}.",
+                nobody(project),
+                how_to_start()
+            ),
+        )
+        .into());
+    };
+    args.bounded_limit()?;
+    let mut args = args.clone();
+    let wait = ObserveWait::take_from(&mut args)?;
+    loop {
+        let job = project
+            .and_then(|project| JobStore::read(project, id))
+            .ok_or_else(|| RouteError::new("missing_job", "The project keeps no record of that job"))?;
+        let page = response(Ok(
+            json!({"events":[],"cursor":args.cursor,"gap":false,"hasMore":false,"job":job}),
+        ));
+        if wait.ends_with(&mut args, &page).await? {
+            return answer_of(page);
+        }
+    }
+}
+
 /// Have the process `run` belongs to do it, and follow its job to the end, which
 /// setting `cancellation` asks for early. `None` when this process is to run it.
 pub fn run_elsewhere(
@@ -246,20 +297,34 @@ pub fn run_elsewhere(
     acacia_editor_client::block_on(async {
         match send(project, run).await? {
             Sent::Here => Ok(None),
-            Sent::Answered(host, response) => follow(host, response, project, cancellation).await.map(Some),
+            Sent::Answered(host, response) => {
+                let job: Job = serde_json::from_value(answer_of(response)?)?;
+                // The answer to a cancel is the job it stopped, not one of its own.
+                if cancelled_by(run) == Some(job.job_id.as_str()) {
+                    return Ok(Some(Job::already_over(api::EDITOR_SESSION_JOBS_CANCEL, json!(job))));
+                }
+                follow(host, job, project, cancellation).await.map(Some)
+            }
         }
     })?
 }
 
-/// Tell the progress of the job `host` answered `response` for on standard
-/// error, and answer the job with the whole of its result once it is over.
+/// The job `run` cancels, when that is what it does.
+fn cancelled_by(run: &RunArguments) -> Option<&str> {
+    run.operation
+        .as_deref()
+        .filter(|operation| *operation == api::EDITOR_SESSION_JOBS_CANCEL)?;
+    run.args.as_ref()?["jobId"].as_str()
+}
+
+/// Tell the progress of the `job` that `host` runs on standard error, and answer
+/// the job with the whole of its result once it is over.
 async fn follow(
     mut host: Box<EditorClient>,
-    response: EditorHostResponse,
+    mut job: Job,
     project: Option<&Path>,
     cancellation: &AtomicBool,
 ) -> Result<Job, CliError> {
-    let mut job: Job = serde_json::from_value(answer_of(response)?)?;
     let id = job.job_id.clone();
     if !job.status.is_terminal() {
         eprintln!("The open editor runs this as job {id}");
@@ -297,10 +362,15 @@ async fn follow(
         cursor = page["cursor"].take();
         job = serde_json::from_value(page["job"].take())?;
     }
-    if job.result.as_ref().is_some_and(|result| result["truncated"] == true)
-        && let Some(whole) = project.and_then(|project| JobStore::result(project, id.as_str()))
+    if let Some(result) = &mut job.result
+        && result["truncated"] == true
+        && let Some(mut whole) = project.and_then(|project| JobStore::result(project, id.as_str()))
     {
-        job.result = Some(whole);
+        // What is kept whole is the text, which refers to the images beside it.
+        if let Some(images) = result.get_mut("images") {
+            whole["images"] = images.take();
+        }
+        *result = whole;
     }
     Ok(job)
 }

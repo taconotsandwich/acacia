@@ -18,6 +18,7 @@ use acacia_cli::import::ImportArguments;
 use acacia_cli::mcp::{McpArgs, cmd_mcp};
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::new_project::cmd_new;
+use acacia_cli::route_commands::{ListArgs, RouteCallArgs, StreamArgs, cmd_list, cmd_run_routes, cmd_stream};
 #[cfg(feature = "run")]
 use acacia_cli::run::{RunArguments, cmd_run};
 use acacia_cli::{pkg, routes};
@@ -47,6 +48,60 @@ struct Cli {
 
     #[command(subcommand)]
     command: Commands,
+}
+
+/// How to build, start and end the project's game.
+#[cfg(feature = "run")]
+#[derive(clap::Args)]
+#[group(id = "game", multiple = true, conflicts_with = "route_call")]
+struct GameArgs {
+    /// Build profile: dev or release (size-tuned; knobs in [build.release]).
+    #[arg(long, default_value = "dev")]
+    profile: String,
+
+    /// Target platform. Defaults to the native host.
+    #[arg(long)]
+    target: Option<String>,
+
+    /// Product role: client, or server for the dedicated server.
+    #[arg(long, default_value = "client", value_parser = parse_runtime_role)]
+    role: RuntimeRole,
+
+    /// After launch, wait this many seconds, assert the app is still alive,
+    /// then terminate it. Intended for verifier smoke runs.
+    #[arg(long)]
+    smoke_seconds: Option<u64>,
+
+    /// Local port for Web Build & Run. Omit or pass 0 for an available port.
+    #[arg(long)]
+    web_port: Option<u16>,
+
+    /// Serve a Web target without opening the default browser.
+    #[arg(long, default_value_t = false)]
+    no_open: bool,
+
+    /// Build and launch again whenever the project changes, until Ctrl-C.
+    #[arg(long, conflicts_with = "smoke_seconds")]
+    watch: bool,
+
+    /// Expose the remote inspection endpoint (defaults to 127.0.0.1:0).
+    #[arg(long, value_name = "ADDR:PORT", num_args = 0..=1, default_missing_value = "127.0.0.1:0")]
+    inspect: Option<String>,
+}
+
+#[cfg(feature = "run")]
+impl From<GameArgs> for RunArguments {
+    fn from(args: GameArgs) -> Self {
+        Self {
+            profile: Some(args.profile),
+            target: args.target,
+            role: Some(args.role),
+            smoke_seconds: args.smoke_seconds,
+            web_port: args.web_port,
+            no_open: Some(args.no_open),
+            inspect: args.inspect,
+        }
+    }
 }
 
 #[derive(Subcommand)]
@@ -156,51 +211,33 @@ enum Commands {
         profile: Option<String>,
     },
 
-    /// Build and run an Acacia project.
+    /// Build and run an Acacia project, or run any route by name.
     ///
-    /// Desktop launches the packaged application. Android installs an APK
+    /// Without a route, desktop launches the packaged application. Android installs an APK
     /// over adb and launches its NativeActivity. iOS Simulator builds the generated Xcode project,
     /// installs the `.app`, and launches it via `simctl`. Web serves the bundle
     /// on localhost and opens it in the default browser.
-    #[cfg(feature = "run")]
+    ///
+    /// With a route, or a batch of them, the editor that has the project open runs it, or this
+    /// process when the route needs no editor. The result goes to standard output as JSON.
     Run {
         /// Path to the project directory.
         #[arg(long, default_value = ".")]
         project: PathBuf,
 
-        /// Build profile: dev or release (size-tuned; knobs in [build.release]).
-        #[arg(long, default_value = "dev")]
-        profile: String,
+        #[command(flatten)]
+        call: RouteCallArgs,
 
-        /// Target platform. Defaults to the native host.
-        #[arg(long)]
-        target: Option<String>,
-
-        /// Product role: client, or server for the dedicated server.
-        #[arg(long, default_value = "client", value_parser = parse_runtime_role)]
-        role: RuntimeRole,
-
-        /// After launch, wait this many seconds, assert the app is still alive,
-        /// then terminate it. Intended for verifier smoke runs.
-        #[arg(long)]
-        smoke_seconds: Option<u64>,
-
-        /// Local port for Web Build & Run. Omit or pass 0 for an available port.
-        #[arg(long)]
-        web_port: Option<u16>,
-
-        /// Serve a Web target without opening the default browser.
-        #[arg(long, default_value_t = false)]
-        no_open: bool,
-
-        /// Build and launch again whenever the project changes, until Ctrl-C.
-        #[arg(long, conflicts_with = "smoke_seconds")]
-        watch: bool,
-
-        /// Expose the remote inspection endpoint (defaults to 127.0.0.1:0).
-        #[arg(long, value_name = "ADDR:PORT", num_args = 0..=1, default_missing_value = "127.0.0.1:0")]
-        inspect: Option<String>,
+        #[cfg(feature = "run")]
+        #[command(flatten)]
+        game: GameArgs,
     },
+
+    /// List the routes that `acacia run` takes, as a page of JSON.
+    List(ListArgs),
+
+    /// Print the events of the open editor, one JSON object a line.
+    Stream(StreamArgs),
 
     /// Create a new Acacia project.
     New {
@@ -604,34 +641,24 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             cmd_clean(&project, arguments)
         }
 
-        #[cfg(feature = "run")]
-        Commands::Run {
-            watch: true, project, ..
-        } => acacia_cli::watch::rerun_on_change(&acacia_cli::watch::project_inputs(&project)),
+        Commands::Run { project, call, .. } if call.is_given() => {
+            cmd_run_routes(&LauncherStore::discover()?, &project, call)
+        }
 
         #[cfg(feature = "run")]
-        Commands::Run {
-            watch: false,
-            project,
-            profile,
-            target,
-            role,
-            smoke_seconds,
-            web_port,
-            no_open,
-            inspect,
-        } => {
-            let arguments = RunArguments {
-                profile: Some(profile),
-                target,
-                role: Some(role),
-                smoke_seconds,
-                web_port,
-                no_open: Some(no_open),
-                inspect,
-            };
-            cmd_run(&project, arguments)
+        Commands::Run { project, game, .. } if game.watch => {
+            acacia_cli::watch::rerun_on_change(&acacia_cli::watch::project_inputs(&project))
         }
+
+        #[cfg(feature = "run")]
+        Commands::Run { project, game, .. } => cmd_run(&project, game.into()),
+
+        #[cfg(not(feature = "run"))]
+        Commands::Run { .. } => unreachable!("clap asks for a route in a build that runs no game"),
+
+        Commands::List(args) => cmd_list(args),
+
+        Commands::Stream(args) => cmd_stream(args),
 
         Commands::New {
             name,

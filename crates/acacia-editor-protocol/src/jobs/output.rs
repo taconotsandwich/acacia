@@ -23,7 +23,7 @@ pub fn bounded(value: Value, max_bytes: usize, spill: Spill) -> Value {
 }
 
 /// [`bounded`], with images and text together held to `total_bytes`.
-pub fn bounded_to(mut value: Value, max_bytes: usize, total_bytes: usize, spill: Spill) -> Value {
+fn bounded_to(mut value: Value, max_bytes: usize, total_bytes: usize, spill: Spill) -> Value {
     let mut images = Vec::new();
     let mut remaining = total_bytes.saturating_sub(256).min(MAX_MESSAGE_BYTES / 2 - 4096);
     take_images(&mut value, &mut images, &mut remaining);
@@ -54,7 +54,7 @@ pub fn bounded_to(mut value: Value, max_bytes: usize, total_bytes: usize, spill:
 }
 
 /// What `value` counts against a text budget: all of it but its images.
-pub fn text_bytes(value: &Value) -> usize {
+fn text_bytes(value: &Value) -> usize {
     let mut text = value.clone();
     if let Some(object) = text.as_object_mut() {
         object.remove("images");
@@ -62,10 +62,107 @@ pub fn text_bytes(value: &Value) -> usize {
     text.to_string().len()
 }
 
+/// `result` with each image back where [`bounded`] took it from.
+pub fn with_images(mut result: Value) -> Value {
+    let images = result.as_object_mut().and_then(|result| result.remove("images"));
+    let images = images.as_ref().and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+    match result.get_mut("results").and_then(Value::as_array_mut) {
+        // Each step refers to images of its own. Those a cut batch keeps for
+        // all of them belong there.
+        Some(steps) => {
+            for step in steps {
+                if let Some(own) = step.get_mut("images") {
+                    put_images(own, images);
+                }
+                *step = with_images(step.take());
+            }
+        }
+        None => put_images(&mut result, images),
+    }
+    result
+}
+
+fn put_images(value: &mut Value, images: &[Value]) {
+    match value {
+        Value::Object(object) => {
+            let image = object
+                .get("imageIndex")
+                .and_then(Value::as_u64)
+                .and_then(|index| images.get(usize::try_from(index).ok()?)?.get("pngBase64"));
+            if let Some(image) = image {
+                object.remove("imageIndex");
+                object.insert("pngBase64".into(), image.clone());
+            }
+            for value in object.values_mut() {
+                put_images(value, images);
+            }
+        }
+        Value::Array(values) => {
+            for value in values {
+                put_images(value, images);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// What the steps of a run have come to so far, held to the text budget of the run.
+pub struct StepResults {
+    results: Vec<Value>,
+    max_bytes: usize,
+    text_bytes: usize,
+    retained_bytes: usize,
+}
+
+impl StepResults {
+    pub fn new(max_bytes: usize) -> Self {
+        Self {
+            results: Vec::new(),
+            max_bytes,
+            text_bytes: 0,
+            retained_bytes: 0,
+        }
+    }
+
+    /// How many steps are over.
+    pub fn count(&self) -> usize {
+        self.results.len()
+    }
+
+    /// The memory the results take.
+    pub fn retained_bytes(&self) -> usize {
+        self.retained_bytes
+    }
+
+    /// Keep the `result` of the next step, cut to what is left of the budget
+    /// and to `total_bytes` with its images.
+    pub fn push(&mut self, result: Value, total_bytes: usize, spill: Spill) {
+        let max_bytes = self.max_bytes.saturating_sub(self.text_bytes).max(128);
+        let result = bounded_to(result, max_bytes, total_bytes.min(MAX_MESSAGE_BYTES - 4096), spill);
+        self.text_bytes += text_bytes(&result);
+        self.retained_bytes += result.to_string().len();
+        self.results.push(result);
+    }
+
+    /// Hand over the result of the run: that of its only step, or for a `batch`
+    /// those of all its steps and whether the last one failed.
+    pub fn take(&mut self, is_batch: bool, stopped_on_error: bool, spill: Spill) -> Value {
+        let mut results = std::mem::take(&mut self.results);
+        let result = if is_batch {
+            let whole = json!({"results":results,"stoppedOnError":stopped_on_error});
+            batch(whole, self.max_bytes, spill)
+        } else {
+            results.pop().unwrap_or_default()
+        };
+        self.retained_bytes = result.to_string().len();
+        result
+    }
+}
+
 /// The results of a batch, whose steps already have their own image references.
 /// They stay intact when the combined text fits; if it does not, one preview and
 /// its images stand for them all.
-pub fn batch(value: Value, max_bytes: usize, spill: Spill) -> Value {
+fn batch(value: Value, max_bytes: usize, spill: Spill) -> Value {
     let mut text = value.clone();
     let mut images = Vec::new();
     let mut remaining = MAX_MESSAGE_BYTES / 2 - 4096;

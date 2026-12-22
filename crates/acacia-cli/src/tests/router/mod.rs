@@ -18,7 +18,7 @@ const SESSION: &str = "0d8f5f2e-6c1b-4f0a-9a55-3f4a1c2b7e90";
 /// The id of [`job`].
 const JOB: &str = "0d8f5f2e-6c1b-4f0a-9a55-3f4a1c2b7e90:7";
 
-fn project() -> tempfile::TempDir {
+pub(super) fn project() -> tempfile::TempDir {
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
     tempfile::tempdir().unwrap()
 }
@@ -56,7 +56,7 @@ fn refused(sent: Result<Option<Job>, CliError>) -> RouteError {
 /// An editor of `project`, on a thread, that answers each request but the
 /// question which session it is with what `answer` makes of it. A `None` closes
 /// the editor. Answers what `body` does, and the requests.
-fn with_editor<T>(
+pub(super) fn with_editor<T>(
     project: &Path,
     mut answer: impl FnMut(&Value) -> Option<EditorHostResponse> + Send,
     body: impl FnOnce() -> T,
@@ -110,7 +110,7 @@ fn with_editor<T>(
     (done, requests.into_inner().unwrap())
 }
 
-fn value(value: Value) -> EditorHostResponse {
+pub(super) fn value(value: Value) -> EditorHostResponse {
     EditorHostResponse::success(Some(EditorHostValue::from_json(value)))
 }
 
@@ -372,6 +372,109 @@ fn a_result_cut_short_on_the_way_is_read_whole_from_its_record() {
         || follow_job(project, &AtomicBool::default()).unwrap(),
     );
     assert_eq!(followed.result, Some(whole));
+}
+
+#[test]
+fn the_images_of_a_result_cut_short_come_with_the_whole_of_its_text() {
+    let project = project();
+    let project = project.path();
+    let store = JobStore::open(project, SESSION).unwrap();
+    let artifact = store
+        .add_artifact(JOB, &json!({"value":{"imageIndex":0,"log":"long"}}).to_string())
+        .unwrap();
+    let images = json!([{"pngBase64":"AAAA"}]);
+    let cut = |images: &Value| {
+        let result = json!({"truncated":true,"artifact":artifact,"preview":"{","images":images});
+        job(JobStatus::Succeeded, Some(result))
+    };
+    store.write(&cut(&images)).unwrap();
+    let (followed, _) = with_editor(
+        project,
+        |_| Some(value(json!(cut(&images)))),
+        || follow_job(project, &AtomicBool::default()).unwrap(),
+    );
+    assert_eq!(
+        followed.result,
+        Some(json!({"value":{"imageIndex":0,"log":"long"},"images":images}))
+    );
+}
+
+#[test]
+fn a_cancel_is_answered_with_the_job_it_stopped() {
+    let project = project();
+    let project = project.path();
+    let stopped = job(JobStatus::Running, None);
+    let cancel = RunArguments {
+        args: Some(json!({"jobId":JOB})),
+        ..one(api::EDITOR_SESSION_JOBS_CANCEL)
+    };
+    let (answer, requests) = with_editor(
+        project,
+        |_| Some(value(json!(stopped))),
+        || run_elsewhere(Some(project), &cancel, &AtomicBool::default()),
+    );
+    let answer = answer.unwrap().unwrap();
+    assert_eq!(answer.status, JobStatus::Succeeded);
+    assert_eq!(answer.result, Some(json!({"value":stopped})));
+    assert_eq!(requests.len(), 1, "the job it stopped was followed");
+}
+
+fn look(project: Option<&Path>, args: &ObserveArguments) -> Result<Value, CliError> {
+    acacia_editor_client::block_on(observe(project, args)).unwrap()
+}
+
+#[test]
+fn the_open_editor_is_the_one_that_is_observed() {
+    let project = project();
+    let project = project.path();
+    let told = page(&job(JobStatus::Running, None), "News");
+    let args = ObserveArguments {
+        job_id: Some(JOB.into()),
+        topic: Some("job.progress".into()),
+        ..Default::default()
+    };
+    let (seen, requests) = with_editor(project, |_| Some(told.clone()), || look(Some(project), &args).unwrap());
+    assert_eq!(seen, serde_json::to_value(&told.value).unwrap());
+    assert_eq!(requests[0]["api"], api::AGENTIC_OBSERVE);
+    assert_eq!(requests[0]["arguments"]["topic"], "job.progress");
+}
+
+#[test]
+fn without_an_editor_a_job_is_read_from_its_record() {
+    let project = project();
+    let project = project.path();
+    let store = JobStore::open(project, SESSION).unwrap();
+    store.write(&job(JobStatus::Running, None)).unwrap();
+    let args = |job: &str, wait_ms| ObserveArguments {
+        job_id: Some(job.into()),
+        wait_ms: Some(wait_ms),
+        ..Default::default()
+    };
+    let page = look(Some(project), &args(JOB, 0)).unwrap();
+    assert_eq!(page["job"], json!(job(JobStatus::Running, None)));
+    assert_eq!(page["events"], json!([]));
+
+    let done = job(JobStatus::Succeeded, Some(json!({"value":1})));
+    let page = std::thread::scope(|scope| {
+        let observed = scope.spawn(|| look(Some(project), &args(JOB, 30_000)).unwrap());
+        store.write(&done).unwrap();
+        observed.join().unwrap()
+    });
+    assert_eq!(page["job"], json!(done), "the wait ends with the job");
+
+    for (project, id) in [(Some(project), "0d8f5f2e-6c1b-4f0a-9a55-3f4a1c2b7e90:8"), (None, JOB)] {
+        match look(project, &args(id, 0)) {
+            Err(CliError::RouteRefused(refusal)) => assert_eq!(refusal.code, "missing_job"),
+            other => panic!("{id} was found: {other:?}"),
+        }
+    }
+    match look(Some(project), &ObserveArguments::default()) {
+        Err(CliError::RouteRefused(refusal)) => {
+            assert_eq!(refusal.code, "wrong_scope");
+            assert!(refusal.message.contains(api::LAUNCHER_EDITOR_START), "{refusal}");
+        }
+        other => panic!("nobody has events to tell: {other:?}"),
+    }
 }
 
 #[test]

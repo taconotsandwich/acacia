@@ -1,6 +1,10 @@
-use acacia_editor_protocol::routes::{Route, route_specs};
+use std::time::Instant;
 
-use super::*;
+use acacia_editor_protocol::{agentic::DEFAULT_RUN_MAX_BYTES, jobs::new_session_id, routes::route_spec};
+use acacia_scripting_tools::AgenticCall;
+use serde_json::json;
+
+use super::{job_record::JobRecord, *};
 use crate::tests::read_back;
 
 mod families;
@@ -28,7 +32,7 @@ fn recorded(project: &Path, reply: &RouteReply) -> Job {
 
 #[test]
 fn the_table_serves_each_command_line_route_and_only_project_routes() {
-    acacia_editor_protocol::ensure_editor_registry_with(|_| {});
+    load_registry();
     for route in ROUTES {
         let spec = route_spec(route.api).unwrap_or_else(|| panic!("{} has no spec", route.api));
         assert_eq!(spec.scope.as_str(), "project", "{}", route.api);
@@ -40,11 +44,15 @@ fn the_table_serves_each_command_line_route_and_only_project_routes() {
         );
     }
     let behind_feature = |api: &str| match api {
+        api::PROJECT_BUILD | api::PROJECT_CLEAN => !cfg!(feature = "build"),
+        api::PROJECT_IMPORT => !cfg!(feature = "import"),
+        api::PROJECT_LIGHTING_BAKE => !cfg!(feature = "lighting"),
+        api::PROJECT_SCRIPTS_CREATE | api::PROJECT_SCRIPTS_BUILD => !cfg!(feature = "editor"),
         api::PROJECT_RUN => !cfg!(feature = "run"),
         api::PROJECT_TEST_LIST | api::PROJECT_TEST_RUN => !cfg!(feature = "test"),
         _ => false,
     };
-    for spec in route_specs().filter(|spec| matches!(spec.route, Route::Project(_)) && !behind_feature(spec.api)) {
+    for spec in route_specs().filter(|spec| spec.scope == RouteScope::Project && !behind_feature(spec.api)) {
         assert!(
             ROUTES.iter().any(|route| route.api == spec.api),
             "nothing serves {}",
@@ -95,7 +103,11 @@ fn a_route_records_its_job_with_the_report_it_replies_with() {
 #[test]
 fn a_cancelled_route_ends_its_job_cancelled() {
     let project = project();
-    for route in ROUTES {
+    load_registry();
+    for route in ROUTES
+        .iter()
+        .filter(|route| route.api != api::PROJECT_JOBS_READ_ARTIFACT)
+    {
         let arguments = route_spec(route.api)
             .unwrap()
             .arguments
@@ -172,6 +184,190 @@ fn a_result_too_large_for_a_record_is_kept_whole_as_an_artifact() {
     assert_eq!(page["nextOffset"], Value::Null);
     let whole: Value = serde_json::from_str(page["text"].as_str().unwrap()).unwrap();
     assert_eq!(whole["value"], read_back(&reply.value.unwrap()));
+}
+
+fn batch(calls: &[(&str, Value)]) -> HostedRun {
+    let batch = calls
+        .iter()
+        .map(|(operation, args)| AgenticCall {
+            operation: (*operation).to_owned(),
+            args: args.clone(),
+        })
+        .collect();
+    let run = RunArguments {
+        batch: Some(batch),
+        ..Default::default()
+    };
+    HostedRun::of(&run, None).unwrap()
+}
+
+#[test]
+fn a_batch_is_one_job_that_stops_at_the_first_step_to_fail() {
+    let project = project();
+    let root = project.path();
+    let source = |text: &str| (api::PROJECT_CHECK, json!({"source":text}));
+    let run = batch(&[
+        (api::PROJECT_ENGINE_PACKAGES_LIST, json!({})),
+        source("broken"),
+        source("never"),
+    ]);
+    let reply = run.run(Some(root), &Arc::default(), None).unwrap();
+    let value = reply.value.as_ref().unwrap();
+    let steps = value["results"].as_array().unwrap();
+    assert_eq!(steps.len(), 2, "{value}");
+    assert_eq!(value["stoppedOnError"], true);
+    assert!(steps[0]["value"].is_array() || steps[0]["value"].is_object(), "{value}");
+    assert!(steps[0].get("error").is_none());
+    assert_eq!(steps[1]["value"]["checked"], 1);
+    assert_eq!(steps[1]["error"]["code"], "failed");
+    assert!(matches!(reply.error, Some(CliError::ValidationIssues { .. })));
+
+    let job = recorded(root, &reply);
+    assert_eq!(job.label, format!("{} and 2 more", api::PROJECT_ENGINE_PACKAGES_LIST));
+    assert_eq!(job.status, JobStatus::Failed);
+    assert_eq!(job.progress_percent, 33);
+    assert_eq!(job.message, steps[1]["error"]["message"]);
+    assert_eq!(job.result.unwrap(), read_back(value));
+}
+
+#[test]
+fn a_batch_starts_no_step_once_it_is_cancelled() {
+    let project = project();
+    let root = project.path();
+    let run = batch(&[(api::PROJECT_CHECK, json!({})), (api::PROJECT_CHECK, json!({}))]);
+    let reply = run.run(Some(root), &Arc::new(AtomicBool::new(true)), None).unwrap();
+    assert!(matches!(reply.error, Some(CliError::Cancelled)));
+    assert_eq!(reply.value.as_ref().unwrap()["results"].as_array().unwrap().len(), 1);
+    assert_eq!(recorded(root, &reply).status, JobStatus::Cancelled);
+
+    // Work that heeds nothing ends, and the step after it does not start.
+    let session = new_session_id();
+    let store = JobStore::open(root, &session).unwrap();
+    let artifact = store.add_artifact(&format!("{session}:1"), "kept").unwrap();
+    let read = (api::PROJECT_JOBS_READ_ARTIFACT, json!({"artifact":artifact}));
+    let reply = batch(&[read.clone(), read])
+        .run(Some(root), &Arc::new(AtomicBool::new(true)), None)
+        .unwrap();
+    assert!(matches!(reply.error, Some(CliError::Cancelled)));
+    let steps = &reply.value.as_ref().unwrap()["results"];
+    assert_eq!(steps[0]["value"]["text"], "kept");
+    assert_eq!(steps[1]["error"]["code"], "cancelled");
+    assert!(reply.job_id.is_none(), "a read of a result is no job");
+}
+
+#[test]
+fn a_refused_step_keeps_the_whole_batch_from_starting() {
+    let project = project();
+    for (operation, args) in [
+        (api::PROJECT_CHECK, json!({"path":7})),
+        (api::EDITOR_SESSION_STATUS, json!({})),
+    ] {
+        let calls = json!([{"operation":api::PROJECT_CHECK},{"operation":operation,"args":args}]);
+        let run = RunArguments {
+            batch: serde_json::from_value(calls).unwrap(),
+            ..Default::default()
+        };
+        assert!(HostedRun::of(&run, None).is_err(), "{operation}");
+    }
+    assert!(!project.path().join(".acacia").exists());
+}
+
+#[test]
+fn a_launcher_route_acts_on_the_launcher_it_is_given() {
+    let home = tempfile::tempdir().unwrap();
+    let launcher = LauncherStore::at(home.path().join("launcher"));
+    let project = project();
+    let path = project.path().canonicalize().unwrap();
+    let register = call_of(api::LAUNCHER_PROJECTS_REGISTER, json!({"path":path}));
+    let list = call_of(api::LAUNCHER_PROJECTS_LIST, json!({}));
+    let [_, listed] = [&register, &list].map(|run| {
+        let run = HostedRun::of(run, Some(&launcher)).unwrap();
+        let reply = run.run(None, &Arc::default(), None).unwrap();
+        assert!(reply.error.is_none() && reply.job_id.is_none(), "{reply:?}");
+        reply.value.unwrap()
+    });
+    let paths: Vec<_> = listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|project| &project["path"])
+        .collect();
+    assert_eq!(paths, [&json!(path)]);
+
+    let refused = HostedRun::of(&register, None).err();
+    assert!(
+        matches!(&refused, Some(CliError::RouteNotServed { api }) if api == api::LAUNCHER_PROJECTS_REGISTER),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn the_artifact_of_a_result_is_read_without_an_editor() {
+    let project = project();
+    let root = project.path();
+    let session = new_session_id();
+    let store = JobStore::open(root, &session).unwrap();
+    let artifact = store.add_artifact(&format!("{session}:1"), "the whole of it").unwrap();
+    let reply = call(
+        api::PROJECT_JOBS_READ_ARTIFACT,
+        Some(root),
+        json!({"artifact":artifact}),
+    )
+    .unwrap();
+    assert_eq!(reply.value.unwrap()["text"], "the whole of it");
+    assert!(reply.error.is_none() && reply.job_id.is_none());
+
+    let reply = call(
+        api::PROJECT_JOBS_READ_ARTIFACT,
+        Some(root),
+        json!({"artifact":format!("{session}/9.json")}),
+    )
+    .unwrap();
+    assert!(
+        matches!(&reply.error, Some(CliError::RouteRefused(refusal)) if refusal.code == "missing_artifact"),
+        "{reply:?}"
+    );
+}
+
+fn job_elsewhere(status: JobStatus, result: Value) -> RouteReply {
+    RouteReply::of_job_elsewhere(Job {
+        status,
+        result: Some(result),
+        message: "It ended.".into(),
+        ..editor_job(&new_session_id(), 1)
+    })
+}
+
+#[test]
+fn a_job_elsewhere_is_answered_as_one_here_is() {
+    let reply = job_elsewhere(JobStatus::Succeeded, json!({"value":{"checked":2}}));
+    assert_eq!(reply.value, Some(json!({"checked":2})));
+    assert!(reply.error.is_none() && reply.elsewhere);
+
+    let image = json!({"value":{"imageIndex":0},"images":[{"pngBase64":"AAAA"}]});
+    let reply = job_elsewhere(JobStatus::Succeeded, image);
+    assert_eq!(reply.value, Some(json!({"pngBase64":"AAAA"})));
+
+    let failed = json!({"value":{"checked":2},"error":{"code":"failed","message":"broken"}});
+    let reply = job_elsewhere(JobStatus::Failed, failed.clone());
+    assert_eq!(reply.value, Some(json!({"checked":2})));
+    assert!(matches!(&reply.error, Some(CliError::RouteFailed { message }) if message == "broken"));
+
+    let steps = json!({"results":[{"value":1},failed],"stoppedOnError":true});
+    let reply = job_elsewhere(JobStatus::Failed, steps.clone());
+    assert_eq!(reply.value, Some(steps));
+    assert!(matches!(&reply.error, Some(CliError::RouteFailed { message }) if message == "broken"));
+
+    let reply = job_elsewhere(
+        JobStatus::Cancelled,
+        json!({"error":{"code":"cancelled","message":"stopped"}}),
+    );
+    assert!(reply.value.is_none() && matches!(reply.error, Some(CliError::Cancelled)));
+    let reply = job_elsewhere(JobStatus::Interrupted, Value::Null);
+    assert!(matches!(&reply.error, Some(CliError::RouteFailed { message }) if message == "It ended."));
+
+    let reply = job_elsewhere(JobStatus::Succeeded, json!({"truncated":true,"preview":"{"}));
+    assert!(reply.value.is_none() && matches!(reply.error, Some(CliError::ResultLost { .. })));
 }
 
 /// The record an editor made for the work of a worker.
@@ -291,14 +487,15 @@ fn a_worker_leaves_a_job_the_editor_ended_as_it_is() {
     let store = JobStore::open(root, &session).unwrap();
     let job = editor_job(&session, 1);
     store.write(&job).unwrap();
-    let record = JobRecord::of_worker(root, &job.job_id).unwrap();
+    let mut record = JobRecord::of_worker(root, &job.job_id).unwrap();
     let abandoned = Job {
         status: JobStatus::Cancelled,
         message: "The editor stopped waiting.".into(),
         ..job
     };
     store.write(&abandoned).unwrap();
-    record.finish(JobStatus::Succeeded, false, "done".into(), json!({"value":1}));
+    record.step_ended(json!({"value":1}));
+    record.finish(JobStatus::Succeeded, false, "done", false);
     assert_eq!(JobStore::read(root, abandoned.job_id.as_str()).unwrap(), abandoned);
 }
 
