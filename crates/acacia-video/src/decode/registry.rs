@@ -328,7 +328,7 @@ impl fmt::Debug for BackendRegistry {
 }
 
 /// Why a backend list is not a usable registry.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RegistryError {
     /// Nothing to degrade to.
     NoTerminalBackend,
@@ -361,10 +361,8 @@ impl fmt::Display for RegistryError {
     }
 }
 
-impl std::error::Error for RegistryError {}
-
 /// Why no decoder could be produced.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SelectionError {
     /// Every backend the policy allowed declined, each for the reason given.
     NoBackend(Vec<Declined>),
@@ -388,8 +386,6 @@ impl fmt::Display for SelectionError {
         }
     }
 }
-
-impl std::error::Error for SelectionError {}
 
 impl From<SelectionError> for VideoError {
     fn from(error: SelectionError) -> Self {
@@ -514,7 +510,7 @@ impl BackendRegistry {
 /// for reproducing a device-specific report.
 pub const VIDEO_BACKEND_ENV: &str = "ACACIA_VIDEO_BACKEND";
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub struct ForcedBackendParseError {
     pub value: String,
 }
@@ -531,8 +527,6 @@ impl fmt::Display for ForcedBackendParseError {
         Ok(())
     }
 }
-
-impl std::error::Error for ForcedBackendParseError {}
 
 /// Parse a backend name, taking the environment's absent value as no override.
 ///
