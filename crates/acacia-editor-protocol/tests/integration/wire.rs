@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 #[test]
 fn request_uses_the_sole_unversioned_plain_json_shape() {
-    let request = EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+    let request = EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.CreateNode").with_argument(
         "options",
         EditorHostValue::from_json(json!({ "name": "Probe", "dimension": "3d" })),
     );
@@ -14,7 +14,7 @@ fn request_uses_the_sole_unversioned_plain_json_shape() {
     assert_eq!(
         serde_json::from_str::<Value>(&encoded).unwrap(),
         json!({
-            "api": "Acacia.Editor.World.WorldNodes.CreateNode",
+            "api": "Acacia.Editor.Session.WorldNodes.CreateNode",
             "arguments": { "options": { "name": "Probe", "dimension": "3d" } },
         })
     );

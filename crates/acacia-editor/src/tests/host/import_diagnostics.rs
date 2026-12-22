@@ -35,7 +35,7 @@ fn headless_snapshot_projects_asset_import_diagnostic_scope() {
     assert!(session.report_import_failure(&failure));
     let mut host = EditorFixture::with_session(session);
 
-    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Snapshot"));
 
     assert!(response.is_success());
     let value = response.value.unwrap();

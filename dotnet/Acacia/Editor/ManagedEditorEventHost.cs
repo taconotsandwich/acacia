@@ -34,8 +34,8 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         {
             response = request.Api switch
             {
-                EditorRoutes.EDITOR_EVENTS_SUBSCRIBE => Subscribe(request),
-                EditorRoutes.EDITOR_EVENTS_UNSUBSCRIBE => Unsubscribe(request),
+                Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE => Subscribe(request),
+                Routes.EDITOR_WINDOW_EVENTS_UNSUBSCRIBE => Unsubscribe(request),
                 _ => EditorHostResponse.Success(),
             };
         }
@@ -50,7 +50,7 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
             return true;
         }
 
-        return request.Api is EditorRoutes.EDITOR_EVENTS_SUBSCRIBE or EditorRoutes.EDITOR_EVENTS_UNSUBSCRIBE;
+        return request.Api is Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE or Routes.EDITOR_WINDOW_EVENTS_UNSUBSCRIBE;
     }
 
     /// <summary>Drop every subscription and refuse new ones.</summary>

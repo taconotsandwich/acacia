@@ -69,16 +69,16 @@ fn invoke<T: DeserializeOwned>(route: &str, arguments: Value) -> Result<T, Build
 
 impl BuildPipeline {
     pub fn build(id: &BuildProfileId, options: Option<&BuildOptions>) -> Result<BuildReport, BuildPipelineError> {
-        invoke(api::BUILD_BUILD_PLAYER, json!({"id": id, "options": options}))
+        invoke(api::PROJECT_BUILD, json!({"id": id, "options": options}))
     }
     pub fn build_profile(
         profile: &BuildProfile,
         options: Option<&BuildOptions>,
     ) -> Result<BuildReport, BuildPipelineError> {
-        invoke(api::BUILD_BUILD_PLAYER, json!({"profile": profile, "options": options}))
+        invoke(api::PROJECT_BUILD, json!({"profile": profile, "options": options}))
     }
     pub fn clean(id: &BuildProfileId) -> Result<(), BuildPipelineError> {
-        invoke(api::BUILD_BUILD_PIPELINE_CLEAN, json!({"id": id}))
+        invoke(api::PROJECT_CLEAN, json!({"id": id}))
     }
 }
 

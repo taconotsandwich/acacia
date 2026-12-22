@@ -313,7 +313,7 @@ fn a_catalog_asset_carries_the_dependencies_its_import_found() {
     use crate::editor::Editor;
 
     let editor = Editor::new(|route, arguments| match route {
-        api::ASSETS_EDITOR_ASSETS_GET_DEPENDENCIES if arguments["id"] == "event-birds" => {
+        api::EDITOR_SESSION_ASSETS_GET_DEPENDENCIES if arguments["id"] == "event-birds" => {
             Ok(json!({ "directDependencies": ["chirp", "wind"] }))
         }
         _ => Err(format!("No route '{route}' in this editor")),

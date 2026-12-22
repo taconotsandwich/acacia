@@ -3,9 +3,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use acacia_editor_protocol::routes::api::{
-    EDITOR_APPLICATION_PLAY_INSPECT, EDITOR_APPLICATION_PLAY_INSPECTION_SESSION,
-};
+use acacia_editor_protocol::routes::api::{EDITOR_SESSION_PLAY_INSPECT, EDITOR_SESSION_PLAY_SESSION};
 use acacia_editor_rs::ui::{UICollectionField, UICollectionKey, UICollectionRecord};
 use acacia_editor_rs::{
     EditorContext, EditorGui, EditorWindow, EditorWindowError, EditorWindows, WindowHandle, editor_window,
@@ -170,9 +168,7 @@ impl ZoneQueryDebuggerWindow {
         } else {
             serde_json::to_vec(&self.request).unwrap_or_default()
         };
-        let session_reply = context
-            .invoke(EDITOR_APPLICATION_PLAY_INSPECTION_SESSION, json!({}))
-            .ok();
+        let session_reply = context.invoke(EDITOR_SESSION_PLAY_SESSION, json!({})).ok();
         let session_id = session_reply
             .as_ref()
             .and_then(|v| v.get("session"))
@@ -182,7 +178,7 @@ impl ZoneQueryDebuggerWindow {
             Some(session) => {
                 let query_b64 = encode_base64(&query_bytes);
                 match context.invoke(
-                    EDITOR_APPLICATION_PLAY_INSPECT,
+                    EDITOR_SESSION_PLAY_INSPECT,
                     json!({
                         "session": session,
                         "domain": ZONE_INSPECTION_DOMAIN,

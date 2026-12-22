@@ -43,12 +43,14 @@ fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
     })
     .unwrap();
     let handle = thread.handle();
-    assert!(!invoke(api::SCRIPTING_LOCK_SCRIPT_RELOAD).is_success());
+    assert!(!invoke(api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD).is_success());
     let response = handle
-        .with_services(|_| invoke(api::SCRIPTING_LOCK_SCRIPT_RELOAD))
+        .with_services(|_| invoke(api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD))
         .unwrap();
     assert!(response.is_success(), "{response:?}");
-    let response = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
+    let response = handle.dispatch(EditorHostRequest::new(
+        api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE,
+    ));
     let acacia_editor_protocol::EditorHostValue::Object(fields) = response.value.unwrap() else {
         panic!("reload state must be an object")
     };
@@ -57,16 +59,16 @@ fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
         .with_services(|_| {
             let detached = {
                 let _detached = DetachedHostScope::enter();
-                invoke(api::SCRIPTING_SCRIPT_RELOAD_STATE)
+                invoke(api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE)
             };
-            (detached, invoke(api::SCRIPTING_SCRIPT_RELOAD_STATE))
+            (detached, invoke(api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE))
         })
         .unwrap();
     assert!(!detached.is_success(), "{detached:?}");
     assert!(restored.is_success(), "{restored:?}");
-    assert!(!invoke(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD).is_success());
+    assert!(!invoke(api::EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD).is_success());
     thread.stop().unwrap();
-    assert!(!invoke(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD).is_success());
+    assert!(!invoke(api::EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD).is_success());
 }
 
 #[test]

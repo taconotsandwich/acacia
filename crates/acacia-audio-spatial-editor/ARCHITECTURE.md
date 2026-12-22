@@ -14,7 +14,7 @@ Package: `acacia-audio`. Zone: tooling.
   `acacia.audio.audioreflectsettings` documents, the reflection settings
   document check, and the `AudioRoom` and `AudioPortal` diagnostics.
 - Reads and writes the open world only through editor routes
-  (`INSPECTION_INSPECTOR_INSPECT`, `INSPECTION_INSPECTOR_SET_VALUE` and the
+  (`EDITOR_SESSION_INSPECTOR_INSPECT`, `EDITOR_SESSION_INSPECTOR_SET_VALUE` and the
   world node routes), never through the world itself. The World View guide
   only reads the World View's own world.
 - Holds no document machinery: the deck, panel host, checks and asset
@@ -44,7 +44,7 @@ Package: `acacia-audio`. Zone: tooling.
   writes, and how a ray becomes that value (distance, cone angle, point,
   or a `acacia-zone-editor` zone handle).
 - `Selected`, `Attached`, `WorldNode`: the node the tool works on and the
-  components it holds, as `INSPECTION_INSPECTOR_INSPECT` returns them.
+  components it holds, as `EDITOR_SESSION_INSPECTOR_INSPECT` returns them.
 - `SpatialDiagnostic`, `SpatialDiagnosticKind`,
   `SpatialDiagnosticSeverity`, `SpatialRoomDimension`,
   `SpatialDiagnosticsError`: the public result and error of

@@ -291,7 +291,10 @@ fn live_state_route_is_inactive_and_captures_nothing_outside_play() {
     let (_temp, mut session, backend, _, _) = live_session();
     let host = EditorHost::new();
 
-    let response = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_LIVE_STATE));
+    let response = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_LIVE_STATE),
+    );
     assert!(response.is_success(), "{response:?}");
     let EditorHostValue::Object(fields) = response.value.unwrap() else {
         panic!("expected object");
@@ -386,11 +389,14 @@ fn live_state_prefers_hierarchy_selection_then_first_and_honors_pin() {
 
     let pin = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_SET_DEBUG_TARGET)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET)
             .with_argument("entity", EditorHostValue::String(first.to_string())),
     );
     assert!(pin.is_success(), "{pin:?}");
-    let live_response = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_LIVE_STATE));
+    let live_response = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_LIVE_STATE),
+    );
     assert!(live_response.is_success(), "{live_response:?}");
     let EditorHostValue::Object(fields) = live_response.value.unwrap() else {
         panic!("expected object");
@@ -403,7 +409,8 @@ fn live_state_prefers_hierarchy_selection_then_first_and_honors_pin() {
 
     let unpin = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_SET_DEBUG_TARGET).with_argument("entity", EditorHostValue::Null),
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET)
+            .with_argument("entity", EditorHostValue::Null),
     );
     assert!(unpin.is_success(), "{unpin:?}");
     let live = session.graphs_mut().graph_live_state();
@@ -412,7 +419,7 @@ fn live_state_prefers_hierarchy_selection_then_first_and_honors_pin() {
 
     let invalid = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_SET_DEBUG_TARGET)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET)
             .with_argument("entity", EditorHostValue::String("not-a-uuid".to_owned())),
     );
     assert_eq!(invalid.error.unwrap().kind, EditorHostErrorKind::Validation);

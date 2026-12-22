@@ -43,7 +43,7 @@ fn get_transform_3d_world_space_composes_the_parent_chain() {
     ] {
         let response = EditorHost::new().dispatch(
             &mut session,
-            EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform3D")
+            EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.GetTransform3D")
                 .with_argument("node", "child".into())
                 .with_argument("worldSpace", world_space.into()),
         );

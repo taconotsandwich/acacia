@@ -6,7 +6,7 @@ impl EditorState {
     /// Every serialized-reference field value the expanded node graph holds,
     /// grouped by node and component.
     ///
-    /// `Inspection.Inspector.GetValue` reads one path out of this. Resolving a
+    /// `Session.Inspector.GetValue` reads one path out of this. Resolving a
     /// reference field needs the field-map layouts and reference schema the
     /// state owns, so the snapshot carries the resolved values instead of the
     /// metadata, and the query is answered without an editor session.

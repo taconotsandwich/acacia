@@ -91,7 +91,7 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
     assert_eq!(handle.read().snapshot.active_tool.as_str(), "move");
     assert_ne!(owner, std::thread::current().id());
     assert_eq!(handle.with_session(|_| std::thread::current().id()), Some(owner));
-    let undo = handle.dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO));
+    let undo = handle.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_UNDO_UNDO));
     assert!(undo.is_success(), "{undo:?}");
     assert_eq!(handle.read().snapshot.active_tool.as_str(), "select");
     assert!(handle.command(|session| session.new_world(None)).unwrap().is_success());
@@ -106,7 +106,7 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
     );
     assert!(
         handle
-            .dispatch(EditorHostRequest::new(api::WORLD_SELECTION_CLEAR))
+            .dispatch(EditorHostRequest::new(api::EDITOR_SESSION_SELECTION_CLEAR))
             .is_success()
     );
     assert_eq!(
@@ -115,7 +115,7 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
     );
     let panel = acacia_editor::panels::PROFILER;
     let selected = handle.dispatch(
-        EditorHostRequest::new(api::DOCK_SELECT_PANEL)
+        EditorHostRequest::new(api::EDITOR_WINDOW_DOCK_SELECT_PANEL)
             .with_argument("panel", EditorHostValue::String(panel.to_owned())),
     );
     assert!(selected.is_success(), "{selected:?}");
@@ -126,7 +126,7 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
     thread.stop().unwrap();
     assert_eq!(handle.with_services(|_| ()), None);
     assert_eq!(
-        handle.dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO)),
+        handle.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_UNDO_REDO)),
         SessionHandle::closed().response
     );
 }

@@ -50,7 +50,7 @@ fn route(package: &'static str, operation: &'static str) -> PackageRoute {
 #[test]
 fn a_live_handler_answers_its_package_and_leaves_the_rest_to_the_session() {
     crate::initialize_editor_registry();
-    let request = EditorHostRequest::new("Acacia.Editor.Test.Live");
+    let request = EditorHostRequest::new("Acacia.Editor.Session.Test.Live");
     let live = dispatch_live(&NoServices, route(PACKAGE, "Live"), &request).unwrap();
     assert_eq!(live.value, Some("live".into()));
     assert!(dispatch_live(&NoServices, route(PACKAGE, "SessionOnly"), &request).is_none());

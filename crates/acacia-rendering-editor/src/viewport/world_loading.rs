@@ -113,7 +113,7 @@ impl ViewportRenderer {
         let result = load_node_file_into_world_with_sources(&mut self.app.world, canonical)
             .map_err(|err| ViewportError::WorldLoad(Box::new(err)))?;
         // Remember which entity came from which authoring node so a viewport pick
-        // can resolve back to the id `World.Selection.Set` matches against.
+        // can resolve back to the id `Session.Selection.Set` matches against.
         for (node_id, entity) in &result.source_entities {
             self.entity_to_node.insert(*entity, node_id.to_string());
         }

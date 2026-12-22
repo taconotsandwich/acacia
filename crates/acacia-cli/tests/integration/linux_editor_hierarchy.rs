@@ -151,7 +151,7 @@ fn control_success(socket: &Path, operation: &str, arguments: Value) -> Value {
 }
 
 fn snapshot(socket: &Path) -> Value {
-    control_success(socket, "Acacia.Editor.Headless.Snapshot", json!({}))
+    control_success(socket, "Acacia.Editor.Session.Snapshot", json!({}))
 }
 
 fn startup_ready(dir: &Path) -> bool {
@@ -221,7 +221,7 @@ impl RunningEditor {
         });
 
         wait_until(BOOT_TIMEOUT, POLL_INTERVAL, || {
-            control_call(&socket, "Acacia.Editor.Headless.Snapshot", json!({}))
+            control_call(&socket, "Acacia.Editor.Session.Snapshot", json!({}))
                 .is_ok_and(|value| value["nodes"].as_array().is_some_and(|nodes| nodes.len() == 4))
         });
 
@@ -303,14 +303,10 @@ fn dragging_child_before_parent_promotes_it_to_ordered_root() {
     assert_eq!(before["isWorldDirty"], false);
     assert_eq!(before["canUndo"], false);
 
-    let baseline_entries = control_success(
-        &editor.socket,
-        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
-        json!({}),
-    )
-    .as_array()
-    .unwrap()
-    .clone();
+    let baseline_entries = control_success(&editor.socket, "Acacia.Editor.Session.Console.GetEntries", json!({}))
+        .as_array()
+        .unwrap()
+        .clone();
     let since_seq = baseline_entries
         .iter()
         .filter_map(|entry| entry["sequence"].as_u64())
@@ -353,12 +349,12 @@ fn dragging_child_before_parent_promotes_it_to_ordered_root() {
     assert_eq!(after["canRedo"], false);
     assert_eq!(after["undoLabel"], "Move Camera");
 
-    let selected = control_success(&editor.socket, "Acacia.Editor.World.Selection.Nodes", json!({}));
+    let selected = control_success(&editor.socket, "Acacia.Editor.Session.Selection.Nodes", json!({}));
     assert_eq!(selected, json!([CAMERA_ID]));
 
     let world_children = control_success(
         &editor.socket,
-        "Acacia.Editor.World.WorldNodes.GetChildren",
+        "Acacia.Editor.Session.WorldNodes.GetChildren",
         json!({ "node": WORLD_ROOT_ID }),
     );
     let world_children = world_children.as_array().unwrap();
@@ -368,7 +364,7 @@ fn dragging_child_before_parent_promotes_it_to_ordered_root() {
 
     let entries = control_success(
         &editor.socket,
-        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+        "Acacia.Editor.Session.Console.GetEntries",
         json!({ "since": since_seq }),
     )
     .as_array()
@@ -383,7 +379,7 @@ fn dragging_child_before_parent_promotes_it_to_ordered_root() {
 
     control_success(
         &editor.socket,
-        "Acacia.Editor.World.WorldDocument.Save",
+        "Acacia.Editor.Session.WorldDocument.Save",
         json!({ "id": WORLD_PATH }),
     );
     let saved = fs::read_to_string(editor.project.join(WORLD_PATH)).unwrap();
@@ -407,7 +403,7 @@ fn mixed_dimension_hierarchy_drop_is_rejected_atomically() {
 
     control_success(
         &editor.socket,
-        "Acacia.Editor.World.Selection.Set",
+        "Acacia.Editor.Session.Selection.Set",
         json!({ "node": SPRITE_ID }),
     );
     let before = snapshot(&editor.socket);
@@ -417,14 +413,10 @@ fn mixed_dimension_hierarchy_drop_is_rejected_atomically() {
     assert_eq!(before["undoLabel"], "Select node Sprite");
     assert_eq!(before["isWorldDirty"], false);
 
-    let baseline_entries = control_success(
-        &editor.socket,
-        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
-        json!({}),
-    )
-    .as_array()
-    .unwrap()
-    .clone();
+    let baseline_entries = control_success(&editor.socket, "Acacia.Editor.Session.Console.GetEntries", json!({}))
+        .as_array()
+        .unwrap()
+        .clone();
     let since_seq = baseline_entries
         .iter()
         .filter_map(|entry| entry["sequence"].as_u64())
@@ -440,7 +432,7 @@ fn mixed_dimension_hierarchy_drop_is_rejected_atomically() {
     wait_until(Duration::from_secs(10), POLL_INTERVAL, || {
         let entries: Vec<Value> = control_success(
             &editor.socket,
-            "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+            "Acacia.Editor.Session.Console.GetEntries",
             json!({ "since": since_seq }),
         )
         .as_array()
@@ -499,7 +491,7 @@ fn mixed_dimension_hierarchy_drop_is_rejected_atomically() {
 
     let transform_2d = control_success(
         &editor.socket,
-        "Acacia.Editor.World.WorldNodes.GetTransform2D",
+        "Acacia.Editor.Session.WorldNodes.GetTransform2D",
         json!({ "node": SPRITE_ID }),
     );
     assert_eq!(transform_2d["position"], json!([32.0, 16.0]));

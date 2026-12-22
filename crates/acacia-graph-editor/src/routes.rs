@@ -3,8 +3,8 @@ const TRANSACTION_NOTE: &str = "Authored changes are validated and committed thr
 acacia_editor_protocol::route_group! {
     pub enum GraphRoute;
     pub static ROUTES;
-    AUTHORING_SHADER_GRAPH_COMPILE => ShaderGraphCompile {
-        api: "Acacia.Editor.Authoring.ShaderGraph.Compile",
+    EDITOR_SESSION_SHADER_GRAPH_COMPILE => ShaderGraphCompile {
+        api: "Acacia.Editor.Session.ShaderGraph.Compile",
         kind: Query,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "ShaderGraphCompile" })),
@@ -18,8 +18,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Errors on an unknown node kind, a missing referenced node, a cycle, or no output node."],
     }
-    AUTHORING_GRAPH_CREATE_FROM_TEMPLATE => CreateFromTemplate {
-        api: "Acacia.Editor.Authoring.Graph.CreateFromTemplate",
+    EDITOR_SESSION_GRAPH_CREATE_FROM_TEMPLATE => CreateFromTemplate {
+        api: "Acacia.Editor.Session.Graph.CreateFromTemplate",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "CreateFromTemplate" })),
@@ -33,8 +33,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::Inspector, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: ["The created file is authored Graph source, never a runtime asset.", "Templates come from the editors of the project's enabled packages and its own editor code."],
     }
-    AUTHORING_GRAPH_OPEN => Open {
-        api: "Acacia.Editor.Authoring.Graph.Open",
+    EDITOR_SESSION_GRAPH_OPEN => Open {
+        api: "Acacia.Editor.Session.Graph.Open",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "Open" })),
@@ -47,8 +47,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::Inspector],
         notes: ["Compiled runtime assets cannot be opened through this route."],
     }
-    AUTHORING_GRAPH_OPEN_NEW => OpenNew {
-        api: "Acacia.Editor.Authoring.Graph.OpenNew",
+    EDITOR_SESSION_GRAPH_OPEN_NEW => OpenNew {
+        api: "Acacia.Editor.Session.Graph.OpenNew",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -74,8 +74,8 @@ acacia_editor_protocol::route_group! {
         ],
         notes: ["Keeps any already-open Graph sessions alive alongside the new session."],
     }
-    AUTHORING_GRAPH_LIST_SESSIONS => ListSessions {
-        api: "Acacia.Editor.Authoring.Graph.ListSessions",
+    EDITOR_SESSION_GRAPH_LIST_SESSIONS => ListSessions {
+        api: "Acacia.Editor.Session.Graph.ListSessions",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -95,8 +95,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Reading this route never changes authoring or runtime state."],
     }
-    AUTHORING_GRAPH_SET_ACTIVE_SESSION => SetActiveSession {
-        api: "Acacia.Editor.Authoring.Graph.SetActiveSession",
+    EDITOR_SESSION_GRAPH_SET_ACTIVE_SESSION => SetActiveSession {
+        api: "Acacia.Editor.Session.Graph.SetActiveSession",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -121,8 +121,8 @@ acacia_editor_protocol::route_group! {
         ],
         notes: ["Changing the active session never modifies any authored Graph."],
     }
-    AUTHORING_GRAPH_EMBED_IN_WINDOW => EmbedInWindow {
-        api: "Acacia.Editor.Authoring.Graph.EmbedInWindow",
+    EDITOR_SESSION_GRAPH_EMBED_IN_WINDOW => EmbedInWindow {
+        api: "Acacia.Editor.Session.Graph.EmbedInWindow",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -148,8 +148,8 @@ acacia_editor_protocol::route_group! {
         ],
         notes: ["Window embedding is transient editor state and never modifies the authored Graph."],
     }
-    AUTHORING_GRAPH_RELOAD => Reload {
-        api: "Acacia.Editor.Authoring.Graph.Reload",
+    EDITOR_SESSION_GRAPH_RELOAD => Reload {
+        api: "Acacia.Editor.Session.Graph.Reload",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "Reload" })),
@@ -162,8 +162,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::Inspector],
         notes: ["Transient viewport and valid stable-ID selection state are preserved."],
     }
-    AUTHORING_GRAPH_CLOSE => Close {
-        api: "Acacia.Editor.Authoring.Graph.Close",
+    EDITOR_SESSION_GRAPH_CLOSE => Close {
+        api: "Acacia.Editor.Session.Graph.Close",
         kind: Command,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "Close" })),
@@ -176,8 +176,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::Inspector],
         notes: ["This closes editor-owned authoring state only."],
     }
-    AUTHORING_GRAPH_SNAPSHOT => Snapshot {
-        api: "Acacia.Editor.Authoring.Graph.Snapshot",
+    EDITOR_SESSION_GRAPH_SNAPSHOT => Snapshot {
+        api: "Acacia.Editor.Session.Graph.Snapshot",
         kind: Query,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "Snapshot" })),
@@ -190,8 +190,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Reading this route never changes authoring or runtime state."],
     }
-    AUTHORING_GRAPH_SELECT => Select {
-        api: "Acacia.Editor.Authoring.Graph.Select",
+    EDITOR_SESSION_GRAPH_SELECT => Select {
+        api: "Acacia.Editor.Session.Graph.Select",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "Select" })),
@@ -207,8 +207,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::Inspector],
         notes: ["Selection is transient view state and never serializes the Graph."],
     }
-    AUTHORING_GRAPH_CREATE_NODE => CreateNode {
-        api: "Acacia.Editor.Authoring.Graph.CreateNode",
+    EDITOR_SESSION_GRAPH_CREATE_NODE => CreateNode {
+        api: "Acacia.Editor.Session.Graph.CreateNode",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "CreateNode" })),
@@ -223,8 +223,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE],
     }
-    AUTHORING_GRAPH_MOVE_NODE => MoveNode {
-        api: "Acacia.Editor.Authoring.Graph.MoveNode",
+    EDITOR_SESSION_GRAPH_MOVE_NODE => MoveNode {
+        api: "Acacia.Editor.Session.Graph.MoveNode",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "MoveNode" })),
@@ -239,8 +239,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE, "Interactive drag previews stay local; pointer release calls this route once."],
     }
-    AUTHORING_GRAPH_DELETE_SELECTION => DeleteSelection {
-        api: "Acacia.Editor.Authoring.Graph.DeleteSelection",
+    EDITOR_SESSION_GRAPH_DELETE_SELECTION => DeleteSelection {
+        api: "Acacia.Editor.Session.Graph.DeleteSelection",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "DeleteSelection" })),
@@ -253,8 +253,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE],
     }
-    AUTHORING_GRAPH_CONNECT_PORTS => ConnectPorts {
-        api: "Acacia.Editor.Authoring.Graph.ConnectPorts",
+    EDITOR_SESSION_GRAPH_CONNECT_PORTS => ConnectPorts {
+        api: "Acacia.Editor.Session.Graph.ConnectPorts",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "ConnectPorts" })),
@@ -269,8 +269,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE],
     }
-    AUTHORING_GRAPH_DISCONNECT_EDGE => DisconnectEdge {
-        api: "Acacia.Editor.Authoring.Graph.DisconnectEdge",
+    EDITOR_SESSION_GRAPH_DISCONNECT_EDGE => DisconnectEdge {
+        api: "Acacia.Editor.Session.Graph.DisconnectEdge",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "DisconnectEdge" })),
@@ -284,8 +284,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE],
     }
-    AUTHORING_GRAPH_SET_NODE_PROPERTY => SetNodeProperty {
-        api: "Acacia.Editor.Authoring.Graph.SetNodeProperty",
+    EDITOR_SESSION_GRAPH_SET_NODE_PROPERTY => SetNodeProperty {
+        api: "Acacia.Editor.Session.Graph.SetNodeProperty",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "SetNodeProperty" })),
@@ -301,8 +301,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets, acacia_editor_protocol::routes::RefreshTarget::Graph, acacia_editor_protocol::routes::RefreshTarget::History],
         notes: [TRANSACTION_NOTE, "Structured properties require a dedicated typed editor control."],
     }
-    AUTHORING_GRAPH_SET_VIEWPORT => SetViewport {
-        api: "Acacia.Editor.Authoring.Graph.SetViewport",
+    EDITOR_SESSION_GRAPH_SET_VIEWPORT => SetViewport {
+        api: "Acacia.Editor.Session.Graph.SetViewport",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "SetViewport" })),
@@ -317,8 +317,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph],
         notes: ["Viewport state never serializes the authored Graph."],
     }
-    AUTHORING_GRAPH_FIND_DOCUMENT => FindDocument {
-        api: "Acacia.Editor.Authoring.Graph.FindDocument",
+    EDITOR_SESSION_GRAPH_FIND_DOCUMENT => FindDocument {
+        api: "Acacia.Editor.Session.Graph.FindDocument",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "FindDocument" })),
@@ -331,8 +331,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Reads the project's sources, so a published snapshot cannot answer it."],
     }
-    AUTHORING_GRAPH_REVEAL_NODE => RevealNode {
-        api: "Acacia.Editor.Authoring.Graph.RevealNode",
+    EDITOR_SESSION_GRAPH_REVEAL_NODE => RevealNode {
+        api: "Acacia.Editor.Session.Graph.RevealNode",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "RevealNode" })),
@@ -346,8 +346,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph],
         notes: ["Navigating changes transient editor view state only."],
     }
-    AUTHORING_GRAPH_FRAME_SELECTION => FrameSelection {
-        api: "Acacia.Editor.Authoring.Graph.FrameSelection",
+    EDITOR_SESSION_GRAPH_FRAME_SELECTION => FrameSelection {
+        api: "Acacia.Editor.Session.Graph.FrameSelection",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-graph", operation: "FrameSelection" })),
@@ -360,8 +360,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph],
         notes: ["Framing changes transient editor view state only."],
     }
-    AUTHORING_GRAPH_LIVE_STATE => LiveState {
-        api: "Acacia.Editor.Authoring.Graph.LiveState",
+    EDITOR_SESSION_GRAPH_LIVE_STATE => LiveState {
+        api: "Acacia.Editor.Session.Graph.LiveState",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -384,8 +384,8 @@ acacia_editor_protocol::route_group! {
             "Returns inactive state outside Play/remote inspection or when no live adapter is registered.",
         ],
     }
-    AUTHORING_GRAPH_SET_DEBUG_TARGET => SetDebugTarget {
-        api: "Acacia.Editor.Authoring.Graph.SetDebugTarget",
+    EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET => SetDebugTarget {
+        api: "Acacia.Editor.Session.Graph.SetDebugTarget",
         kind: Command,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -406,8 +406,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph],
         notes: ["Debug target selection is transient view state and never serializes the authored Graph."],
     }
-    AUTHORING_GRAPH_ADD_VARIABLE => AddVariable {
-        api: "Acacia.Editor.Authoring.Graph.AddVariable",
+    EDITOR_SESSION_GRAPH_ADD_VARIABLE => AddVariable {
+        api: "Acacia.Editor.Session.Graph.AddVariable",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -437,8 +437,8 @@ acacia_editor_protocol::route_group! {
         ],
         notes: [TRANSACTION_NOTE],
     }
-    AUTHORING_GRAPH_RENAME_VARIABLE => RenameVariable {
-        api: "Acacia.Editor.Authoring.Graph.RenameVariable",
+    EDITOR_SESSION_GRAPH_RENAME_VARIABLE => RenameVariable {
+        api: "Acacia.Editor.Session.Graph.RenameVariable",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -467,8 +467,8 @@ acacia_editor_protocol::route_group! {
         ],
         notes: [TRANSACTION_NOTE],
     }
-    AUTHORING_GRAPH_SET_VARIABLE_DEFAULT => SetVariableDefault {
-        api: "Acacia.Editor.Authoring.Graph.SetVariableDefault",
+    EDITOR_SESSION_GRAPH_SET_VARIABLE_DEFAULT => SetVariableDefault {
+        api: "Acacia.Editor.Session.Graph.SetVariableDefault",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -498,8 +498,8 @@ acacia_editor_protocol::route_group! {
         ],
         notes: [TRANSACTION_NOTE],
     }
-    AUTHORING_GRAPH_REMOVE_VARIABLE => RemoveVariable {
-        api: "Acacia.Editor.Authoring.Graph.RemoveVariable",
+    EDITOR_SESSION_GRAPH_REMOVE_VARIABLE => RemoveVariable {
+        api: "Acacia.Editor.Session.Graph.RemoveVariable",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -527,8 +527,8 @@ acacia_editor_protocol::route_group! {
         ],
         notes: [TRANSACTION_NOTE],
     }
-    AUTHORING_GRAPH_CONTEXT_ACTIONS => ContextActions {
-        api: "Acacia.Editor.Authoring.Graph.ContextActions",
+    EDITOR_SESSION_GRAPH_CONTEXT_ACTIONS => ContextActions {
+        api: "Acacia.Editor.Session.Graph.ContextActions",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -551,8 +551,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Reading this route never modifies the authored Graph."],
     }
-    AUTHORING_GRAPH_EXECUTE_CONTEXT_ACTION => ExecuteContextAction {
-        api: "Acacia.Editor.Authoring.Graph.ExecuteContextAction",
+    EDITOR_SESSION_GRAPH_EXECUTE_CONTEXT_ACTION => ExecuteContextAction {
+        api: "Acacia.Editor.Session.Graph.ExecuteContextAction",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -581,8 +581,8 @@ acacia_editor_protocol::route_group! {
         ],
         notes: [TRANSACTION_NOTE],
     }
-    AUTHORING_GRAPH_SEARCH_ENTRIES => SearchEntries {
-        api: "Acacia.Editor.Authoring.Graph.SearchEntries",
+    EDITOR_SESSION_GRAPH_SEARCH_ENTRIES => SearchEntries {
+        api: "Acacia.Editor.Session.Graph.SearchEntries",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(
@@ -605,8 +605,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Reading this route never modifies the authored Graph."],
     }
-    AUTHORING_GRAPH_NODE_PREVIEWS => NodePreviews {
-        api: "Acacia.Editor.Authoring.Graph.NodePreviews",
+    EDITOR_SESSION_GRAPH_NODE_PREVIEWS => NodePreviews {
+        api: "Acacia.Editor.Session.Graph.NodePreviews",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(

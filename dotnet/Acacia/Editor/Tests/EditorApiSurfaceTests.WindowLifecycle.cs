@@ -6,8 +6,8 @@ namespace Acacia.Editor.Tests;
 public sealed partial class EditorApiSurfaceTests
 {
     [Theory]
-    [InlineData("Acacia.Editor.Windows.EditorWindow.Unknown")]
-    [InlineData(EditorRoutes.EDITOR_APPLICATION_SESSION)]
+    [InlineData("Acacia.Editor.Window.Windows.Unknown")]
+    [InlineData(Routes.EDITOR_SESSION_APPLICATION_SUMMARY)]
     public void WindowHost_RefusesRoutesItDoesNotOwn(string api)
     {
         var host = new ManagedEditorWindowHost();

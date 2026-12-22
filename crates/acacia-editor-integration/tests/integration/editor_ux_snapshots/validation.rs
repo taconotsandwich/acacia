@@ -22,7 +22,7 @@ fn validation_failure_ux_contract_snapshot() {
     let mut mismatch_log = SessionReplayLog::new();
     mismatch_log.push(
         0,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
+        r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#,
         r#"{"value":"tampered","error":null,"message":"","refreshHints":[]}"#,
     );
     let mismatch_host = EditorHost::new();

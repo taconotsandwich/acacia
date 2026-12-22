@@ -225,7 +225,7 @@ fn reconcile_source_assets(
     // are registered in a deterministic order instead of whatever order the
     // filesystem hands back - the registration order here is what every
     // downstream asset listing (editor UI, `GetAssets`, `Search`,
-    // `Headless.Snapshot`) ultimately reflects.
+    // `Session.Snapshot`) ultimately reflects.
     let discovered = collect_source_asset_files(&assets_dir, service)?;
     let mut changed = false;
     for absolute in discovered {

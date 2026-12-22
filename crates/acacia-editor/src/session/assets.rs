@@ -293,7 +293,7 @@ impl EditorSession {
     /// Resolve a normalized project-relative asset `folder` (no `assets/`
     /// prefix) to an absolute filesystem path under the open project's `assets/`
     /// directory. Rejects empty folders, missing projects, and `.`/`..`
-    /// segments, mirroring the headless `EditorAssets.CreateFolder` route.
+    /// segments, mirroring the headless `Session.Assets.CreateFolder` route.
     fn resolve_asset_folder_path(&self, folder: &str) -> Result<PathBuf, EditorCommandResult> {
         if folder.is_empty() {
             return Err(EditorCommandResult::failed(

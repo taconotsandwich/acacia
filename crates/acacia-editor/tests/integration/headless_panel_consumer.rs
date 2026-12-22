@@ -441,7 +441,7 @@ fn route_actions_drive_hint_scoped_panel_projections() {
     let new_world = consumer.dispatch(
         &mut session,
         request(
-            api::WORLD_WORLD_DOCUMENT_NEW,
+            api::EDITOR_SESSION_WORLD_DOCUMENT_NEW,
             [("path", "assets/worlds/headless.acacia".into())],
         ),
     );
@@ -460,7 +460,7 @@ fn route_actions_drive_hint_scoped_panel_projections() {
     let create = consumer.dispatch(
         &mut session,
         request(
-            api::WORLD_WORLD_NODES_CREATE_NODE,
+            api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,
             [(
                 "options",
                 object([("name", "Draft Node".into()), ("dimension", "3d".into())]),
@@ -480,7 +480,7 @@ fn route_actions_drive_hint_scoped_panel_projections() {
 
     let select = consumer.dispatch(
         &mut session,
-        request(api::WORLD_SELECTION_SET, [("node", node_id.clone().into())]),
+        request(api::EDITOR_SESSION_SELECTION_SET, [("node", node_id.clone().into())]),
     );
     assert_success(&select.response);
     assert_eq!(select.updated, WORLD_INSPECTOR_CONSOLE_PANELS);
@@ -490,7 +490,7 @@ fn route_actions_drive_hint_scoped_panel_projections() {
     let rename = consumer.dispatch(
         &mut session,
         request(
-            api::WORLD_WORLD_NODES_RENAME,
+            api::EDITOR_SESSION_WORLD_NODES_RENAME,
             [("node", node_id.clone().into()), ("name", "Final Node".into())],
         ),
     );
@@ -512,7 +512,7 @@ fn route_actions_drive_hint_scoped_panel_projections() {
 
     let verify = consumer.dispatch(
         &mut session,
-        request(api::WORLD_WORLD_NODES_GET_NODE, [("node", node_id.into())]),
+        request(api::EDITOR_SESSION_WORLD_NODES_GET_NODE, [("node", node_id.into())]),
     );
     assert!(verify.hints.is_empty());
     assert!(verify.updated.is_empty());

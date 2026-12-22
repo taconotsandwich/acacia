@@ -73,9 +73,9 @@ public abstract class EditorWindow
     internal void AssetOpened(string assetId, string path) => OnAssetOpened(assetId, path);
 
     public void Repaint() =>
-        EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT, EditorApi.Arg("window", this));
+        EditorApi.Invoke(Routes.EDITOR_WINDOW_WINDOWS_REPAINT, EditorApi.Arg("window", this));
 
-    public void Close() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE, EditorApi.Arg("window", this));
+    public void Close() => EditorApi.Invoke(Routes.EDITOR_WINDOW_WINDOWS_CLOSE, EditorApi.Arg("window", this));
 
     protected virtual string SaveChangesMessage => "Save your changes before closing?";
 

@@ -61,7 +61,7 @@ public sealed class ManagedAssetPostprocessorsTests
         Assert.True(
             events.TryDispatch(
                 new EditorHostRequest(
-                    EditorRoutes.EDITOR_EVENTS_SUBSCRIBE,
+                    Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE,
                     new Dictionary<string, object?> { ["kind"] = EditorEventKind.AssetsChanged, ["handler"] = handler },
                     ExpectedResultType: null
                 ),

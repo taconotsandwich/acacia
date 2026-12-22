@@ -217,13 +217,13 @@ fn profiler_routes_switch_targets_and_inspect_play_and_remote() {
     host.session
         .connect_remote_inspection_transport("127.0.0.1:45123", MockRemoteTransport(Arc::clone(&remote_world)));
 
-    let target = host.dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_TARGET));
+    let target = host.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_TARGET));
     assert_eq!(target.value.unwrap().as_str(), Some("EditorViewport"));
 
     host.session.enter_play_mode().unwrap();
     assert_eq!(host.session.profiler_target(), ProfilerTarget::PlayMode);
 
-    let play_snap = host.dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_GET_SNAPSHOT));
+    let play_snap = host.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_GET_SNAPSHOT));
     assert!(play_snap.is_success(), "{play_snap:?}");
     let snap_obj = obj(play_snap.value.as_ref().unwrap());
     assert_eq!(snap_obj["target"].as_str(), Some("PlayMode"));
@@ -243,7 +243,7 @@ fn profiler_routes_switch_targets_and_inspect_play_and_remote() {
         ("ringBufferCapacity", 500_u64.into()),
     ]);
     let set_cfg =
-        host.dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_CONFIG).with_argument("value", cfg));
+        host.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_CONFIG).with_argument("value", cfg));
     assert!(set_cfg.is_success(), "{set_cfg:?}");
     let cfg_val = set_cfg.value.unwrap();
     let cfg_obj = obj(&cfg_val);
@@ -252,26 +252,25 @@ fn profiler_routes_switch_targets_and_inspect_play_and_remote() {
     assert_eq!(cfg_obj["gpuProfiling"].as_bool(), Some(true));
 
     assert!(
-        host.dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_PAUSE))
+        host.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_PAUSE))
             .is_success()
     );
     let paused_cfg = host
-        .dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_CONFIG))
+        .dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_CONFIG))
         .value
         .unwrap();
     assert_eq!(obj(&paused_cfg)["enabled"].as_bool(), Some(false));
     assert!(
-        host.dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_RESUME))
+        host.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_RESUME))
             .is_success()
     );
 
-    let switch_remote = host.dispatch(
-        EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_TARGET).with_argument("value", "Remote".into()),
-    );
+    let switch_remote = host
+        .dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_TARGET).with_argument("value", "Remote".into()));
     assert_eq!(switch_remote.value.unwrap().as_str(), Some("Remote"));
 
     let frame = host.dispatch(
-        EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_GET_FRAME).with_argument("frameId", 202_u64.into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_GET_FRAME).with_argument("frameId", 202_u64.into()),
     );
     assert!(frame.is_success(), "{frame:?}");
     let frame_val = frame.value.unwrap();
@@ -279,29 +278,29 @@ fn profiler_routes_switch_targets_and_inspect_play_and_remote() {
 
     let range = object([("startFrame", 201_u64.into()), ("endFrame", 202_u64.into())]);
     let frames = host.dispatch(
-        EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_GET_FRAMES).with_argument("range", range.clone()),
+        EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_GET_FRAMES).with_argument("range", range.clone()),
     );
     let frames_val = frames.value.unwrap();
     assert_eq!(list(&frames_val).len(), 2);
 
     let trace = host.dispatch(
-        EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_EXPORT_CHROME_TRACE).with_argument("range", range),
+        EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_EXPORT_CHROME_TRACE).with_argument("range", range),
     );
     let trace_str = trace.value.unwrap().as_str().unwrap().to_owned();
     assert!(trace_str.contains("sys_201"));
     assert!(!trace_str.contains("sys_203"));
 
     assert!(
-        host.dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_CLEAR))
+        host.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_CLEAR))
             .is_success()
     );
     let after_clear = host.dispatch(
-        EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_GET_FRAME).with_argument("frameId", 202_u64.into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_GET_FRAME).with_argument("frameId", 202_u64.into()),
     );
     assert!(!after_clear.is_success());
 
     host.session.disconnect_remote_inspection();
-    let disconnected = host.dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_GET_SNAPSHOT));
+    let disconnected = host.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_GET_SNAPSHOT));
     assert!(!disconnected.is_success());
     let _ = EditorHostValue::Null;
 }
@@ -335,18 +334,17 @@ fn default_remote_connector_shares_live_tcp_session_across_profiler_and_play_rou
     assert!(host.session.is_remote_inspection_connected());
     assert_eq!(host.session.remote_inspection_session(), Some(session_id));
 
-    let switch = host.dispatch(
-        EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_TARGET).with_argument("value", "Remote".into()),
-    );
+    let switch = host
+        .dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_TARGET).with_argument("value", "Remote".into()));
     assert_eq!(switch.value.unwrap().as_str(), Some("Remote"));
 
-    let snap = host.dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_GET_SNAPSHOT));
+    let snap = host.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_GET_SNAPSHOT));
     assert!(snap.is_success(), "{snap:?}");
     let snap_obj = obj(snap.value.as_ref().unwrap());
     assert_eq!(snap_obj["target"].as_str(), Some("Remote"));
     assert_eq!(obj(&snap_obj["selectedFrame"])["frameNumber"].as_u64(), Some(501));
 
-    let shared_session = host.dispatch(EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION));
+    let shared_session = host.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_PLAY_SESSION));
     assert_eq!(
         obj(shared_session.value.as_ref().unwrap())["session"].as_str(),
         Some(session_id.to_string().as_str())

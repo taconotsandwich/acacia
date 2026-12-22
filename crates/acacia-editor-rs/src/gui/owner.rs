@@ -72,7 +72,7 @@ impl GuiOwner {
             Self::Surface(surface) => {
                 if matches!(surface.target, GuiTarget::Inspector { .. }) {
                     surface.context.invoke(
-                        acacia_editor_protocol::routes::api::EDITOR_APPLICATION_REPAINT_ALL,
+                        acacia_editor_protocol::routes::api::EDITOR_WINDOW_APPLICATION_REPAINT_ALL,
                         serde_json::json!({}),
                     )?;
                 }

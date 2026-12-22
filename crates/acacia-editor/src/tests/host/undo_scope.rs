@@ -1,8 +1,8 @@
 use super::*;
 use base64::Engine as _;
 
-const UNDO: &str = "Acacia.Editor.Undo.EditorUndo.Undo";
-const REDO: &str = "Acacia.Editor.Undo.EditorUndo.Redo";
+const UNDO: &str = "Acacia.Editor.Session.Undo.Undo";
+const REDO: &str = "Acacia.Editor.Session.Undo.Redo";
 
 fn open_project() -> (tempfile::TempDir, std::path::PathBuf, EditorFixture) {
     let temp = tempfile::tempdir().unwrap();
@@ -13,8 +13,7 @@ fn open_project() -> (tempfile::TempDir, std::path::PathBuf, EditorFixture) {
 
 fn begin(host: &mut EditorFixture, label: &str) -> u64 {
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.BeginOperationScope")
-            .with_argument("label", label.into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Undo.BeginOperationScope").with_argument("label", label.into()),
     );
     assert!(response.is_success(), "begin '{label}' failed: {response:?}");
     response
@@ -25,14 +24,14 @@ fn begin(host: &mut EditorFixture, label: &str) -> u64 {
 
 fn end(host: &mut EditorFixture, id: u64) -> EditorHostResponse {
     host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.EndOperationScope")
+        EditorHostRequest::new("Acacia.Editor.Session.Undo.EndOperationScope")
             .with_argument("id", EditorHostValue::U64(id)),
     )
 }
 
 fn write_bytes(host: &mut EditorFixture, path: &str, bytes: &[u8], undo_label: &str) {
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.WriteBytes")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.WriteBytes")
             .with_argument("path", path.into())
             .with_argument("bytes", base64::engine::general_purpose::STANDARD.encode(bytes).into())
             .with_argument("undoLabel", undo_label.into()),
@@ -41,7 +40,7 @@ fn write_bytes(host: &mut EditorFixture, path: &str, bytes: &[u8], undo_label: &
 }
 
 fn next_undo_label(host: &mut EditorFixture) -> Option<String> {
-    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.NextUndoLabel"));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.NextUndoLabel"));
     assert!(response.is_success(), "label query failed: {response:?}");
     response.value.and_then(|value| value.as_str().map(str::to_string))
 }
@@ -163,8 +162,8 @@ fn undo_and_redo_are_refused_while_a_scope_is_open() {
     assert!(host.dispatch(EditorHostRequest::new(UNDO)).is_success());
 
     let scope = begin(&mut host, "Open");
-    assert!(!query_bool(&mut host, "Acacia.Editor.Undo.EditorUndo.CanUndo"));
-    assert!(!query_bool(&mut host, "Acacia.Editor.Undo.EditorUndo.CanRedo"));
+    assert!(!query_bool(&mut host, "Acacia.Editor.Session.Undo.CanUndo"));
+    assert!(!query_bool(&mut host, "Acacia.Editor.Session.Undo.CanRedo"));
     let undo = error_message(&host.dispatch(EditorHostRequest::new(UNDO)));
     assert!(undo.contains("refused") && undo.contains("'Open'"), "{undo}");
     let redo = error_message(&host.dispatch(EditorHostRequest::new(REDO)));
@@ -172,7 +171,7 @@ fn undo_and_redo_are_refused_while_a_scope_is_open() {
     assert_eq!(std::fs::read(&cells).unwrap(), b"first");
 
     assert!(end(&mut host, scope).is_success());
-    assert!(query_bool(&mut host, "Acacia.Editor.Undo.EditorUndo.CanRedo"));
+    assert!(query_bool(&mut host, "Acacia.Editor.Session.Undo.CanRedo"));
     assert!(host.dispatch(EditorHostRequest::new(REDO)).is_success());
     assert_eq!(std::fs::read(&cells).unwrap(), b"second");
 }

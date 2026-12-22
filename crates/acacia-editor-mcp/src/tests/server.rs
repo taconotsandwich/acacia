@@ -44,7 +44,7 @@ async fn invalid_tool_arguments_are_rejected_while_the_editor_is_busy() {
                 .call_tool(
                     tool_call(
                         "run",
-                        json!({ "operation": api::WORLD_SELECTION_SET, "args": { "node": "n1" } }),
+                        json!({ "operation": api::EDITOR_SESSION_SELECTION_SET, "args": { "node": "n1" } }),
                     ),
                     context,
                 )
@@ -125,13 +125,13 @@ async fn a_call_does_not_wait_for_another_call_in_flight() {
         let mut held = BufReader::new(held);
         assert_eq!(
             read_request(&mut held).await["arguments"]["operation"],
-            api::WORLD_SELECTION_SET
+            api::EDITOR_SESSION_SELECTION_SET
         );
         let (other, _) = listener.accept().await.unwrap();
         let mut other = BufReader::new(other);
         assert_eq!(
             read_request(&mut other).await["arguments"]["operation"],
-            api::HEADLESS_SNAPSHOT
+            api::EDITOR_SESSION_SNAPSHOT
         );
         reply(&mut other, json!("second")).await;
         reply(&mut held, json!("first")).await;
@@ -146,7 +146,7 @@ async fn a_call_does_not_wait_for_another_call_in_flight() {
     let edit = server.call_tool(
         tool_call(
             "run",
-            json!({ "operation": api::WORLD_SELECTION_SET, "args": { "node": "n1" } }),
+            json!({ "operation": api::EDITOR_SESSION_SELECTION_SET, "args": { "node": "n1" } }),
         ),
         context(1),
     );
@@ -155,7 +155,7 @@ async fn a_call_does_not_wait_for_another_call_in_flight() {
         tokio::task::yield_now().await;
         server
             .call_tool(
-                tool_call("run", json!({ "operation": api::HEADLESS_SNAPSHOT })),
+                tool_call("run", json!({ "operation": api::EDITOR_SESSION_SNAPSHOT })),
                 context(2),
             )
             .await

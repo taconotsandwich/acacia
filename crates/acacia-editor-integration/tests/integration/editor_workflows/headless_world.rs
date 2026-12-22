@@ -8,7 +8,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     let mut host = EditorFixture::new();
 
     let created = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.CreateProject")
+        EditorHostRequest::new("Acacia.Launcher.Projects.Create")
             .with_argument("path", project_dir.display().to_string().into()),
     );
     assert!(created.is_success());
@@ -17,7 +17,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
 
     let root_id = host.session.snapshot().nodes[0].id.clone();
     let created_child = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.CreateNode").with_argument(
             "options",
             object_value([
                 ("name", "Headless Child".into()),
@@ -43,7 +43,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
         .to_string();
 
     let children = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetChildren")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.GetChildren")
             .with_argument("node", root_id.clone().into()),
     );
     let EditorHostValue::List(children) = children.value.unwrap() else {
@@ -58,7 +58,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     assert_eq!(child_names, ["Camera", "Directional Light", "Headless Child"]);
 
     let transform = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform3D")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.GetTransform3D")
             .with_argument("node", child_id.clone().into()),
     );
     assert_eq!(
@@ -67,7 +67,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     );
 
     let edited = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform3D")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.SetTransform3D")
             .with_argument("node", child_id.clone().into())
             .with_argument(
                 "transform",
@@ -81,13 +81,14 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     assert!(edited.is_success());
 
     let deactivated = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetEnabled")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.SetEnabled")
             .with_argument("node", child_id.clone().into())
             .with_argument("enabled", false.into()),
     );
     assert!(deactivated.is_success());
     let child_node = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetNode").with_argument("node", child_id.clone().into()),
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.GetNode")
+            .with_argument("node", child_id.clone().into()),
     );
     assert!(!bool_object_field(child_node.value.as_ref().unwrap(), "isActive"));
 
@@ -96,13 +97,13 @@ fn headless_host_world_asset_and_console_routes_workflow() {
         ("displayName", "Headless Emitter".into()),
     ]);
     let attached = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachComponent")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.AttachComponent")
             .with_argument("node", child_id.clone().into())
             .with_argument("componentType", component_type.clone()),
     );
     assert!(attached.is_success());
     let inspector_edit = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
             .with_argument("node", child_id.clone().into())
             .with_argument("componentType", component_type.clone())
             .with_argument("path", "gain".into())
@@ -116,7 +117,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     );
     assert!(inspector_edit.is_success());
     let inspector_value = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValue")
             .with_argument("node", child_id.clone().into())
             .with_argument("componentType", component_type)
             .with_argument("path", "gain".into()),
@@ -127,16 +128,15 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     assert_eq!(f64_object_field(&fields["value"], "float"), 0.5);
 
     let folder = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateFolder")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.CreateFolder")
             .with_argument("parent", "".into())
             .with_argument("name", "headless".into()),
     );
     assert!(folder.is_success());
     assert!(project_dir.join("assets/headless").is_dir());
 
-    let folders = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetFolders").with_argument("path", "".into()),
-    );
+    let folders = host
+        .dispatch(EditorHostRequest::new("Acacia.Editor.Session.Assets.GetFolders").with_argument("path", "".into()));
     let EditorHostValue::List(folders) = folders.value.unwrap() else {
         panic!("expected folder list");
     };
@@ -146,16 +146,14 @@ fn headless_host_world_asset_and_console_routes_workflow() {
             .any(|folder| string_object_field(folder, "path") == "headless")
     );
 
-    let snapshot = host.dispatch(EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"));
+    let snapshot = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Snapshot"));
     assert!(snapshot.is_success());
     assert_eq!(
         string_object_field(snapshot.value.as_ref().unwrap(), "projectName"),
         "headless-project"
     );
 
-    let commands = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Diagnostics.EditorConsole.GetCommands",
-    ));
+    let commands = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Console.GetCommands"));
     let EditorHostValue::List(commands) = commands.value.unwrap() else {
         panic!("expected console command list");
     };
@@ -166,29 +164,27 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     );
 
     let help = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.Execute")
-            .with_argument("commandLine", "help".into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Console.Execute").with_argument("commandLine", "help".into()),
     );
     assert!(bool_object_field(help.value.as_ref().unwrap(), "success"));
 
     let clear_on_play = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay")
-            .with_argument("enabled", true.into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Console.SetClearOnPlay").with_argument("enabled", true.into()),
     );
     assert!(clear_on_play.is_success());
-    let enter_play = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.EnterPlayMode"));
+    let enter_play = host.dispatch(EditorHostRequest::new(
+        "Acacia.Editor.Session.Application.EnterPlayMode",
+    ));
     let error = enter_play.error.expect("headless play requires a backend");
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert_eq!(error.message, "No play backend is installed.");
-    let entries = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
-    ));
+    let entries = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Console.GetEntries"));
     assert!(matches!(
         entries.value.as_ref().unwrap(),
         EditorHostValue::List(entries) if !entries.is_empty()
     ));
 
-    let saved = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.SaveAll"));
+    let saved = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Application.SaveAll"));
     assert!(saved.is_success());
     let (reopened, _) = EditorSession::open_project(&project_dir, None).unwrap();
     let reopened_snapshot = reopened.snapshot();

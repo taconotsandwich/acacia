@@ -1,6 +1,6 @@
 use super::*;
 
-const ACTIVE_TOOL: &str = "Acacia.Editor.Viewports.Viewport.ActiveTool";
+const ACTIVE_TOOL: &str = "Acacia.Editor.Window.Viewport.ActiveTool";
 
 fn request() -> EditorHostRequest {
     EditorHostRequest::new(ACTIVE_TOOL).with_argument("id", "world".into())

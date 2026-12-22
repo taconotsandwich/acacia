@@ -1,7 +1,7 @@
 route_group! {
     pub enum JobsRoute;
     pub static ROUTES;
-    SESSION_JOBS_RUN_NEXT => SessionJobsRunNext {
+    EDITOR_SESSION_JOBS_RUN_NEXT => SessionJobsRunNext {
         api: "Acacia.Editor.Session.Jobs.RunNext",
         kind: Command,
         scope: Session,
@@ -14,7 +14,7 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Jobs],
         notes: [],
     }
-    SESSION_JOBS_RUN => SessionJobsRun {
+    EDITOR_SESSION_JOBS_RUN => SessionJobsRun {
         api: "Acacia.Editor.Session.Jobs.Run",
         kind: Command,
         scope: Session,
@@ -28,7 +28,7 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Jobs],
         notes: [],
     }
-    SESSION_JOBS_LIST => SessionJobsList {
+    EDITOR_SESSION_JOBS_LIST => SessionJobsList {
         api: "Acacia.Editor.Session.Jobs.List",
         kind: Query,
         scope: Session,

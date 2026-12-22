@@ -4,7 +4,7 @@ struct Stats;
 #[overlay(id = "fixture.stats", title = "Stats", default_display = true)]
 impl EditorOverlay for Stats {
     fn visible(&self) -> bool {
-        EditorContext::current().and_then(|context| context.invoke("Acacia.Editor.World.Selection.Nodes", json!({})))
+        EditorContext::current().and_then(|context| context.invoke("Acacia.Editor.Session.Selection.Nodes", json!({})))
             .ok().and_then(|value| value.as_array().map(|nodes| !nodes.is_empty())).unwrap_or(false)
     }
     fn create_panel_content(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {

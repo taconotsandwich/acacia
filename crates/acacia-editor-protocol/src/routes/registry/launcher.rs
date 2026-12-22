@@ -1,8 +1,8 @@
 route_group! {
     pub enum LauncherRoute;
     pub static ROUTES;
-    LAUNCHER_LAUNCHER_RECENT_PROJECTS => LauncherLauncherRecentProjects {
-        api: "Acacia.Editor.Launcher.Launcher.RecentProjects",
+    LAUNCHER_PROJECTS_LIST => LauncherLauncherRecentProjects {
+        api: "Acacia.Launcher.Projects.List",
         kind: Query,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherRecentProjects)),
@@ -14,8 +14,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    LAUNCHER_LAUNCHER_SETTINGS => LauncherLauncherSettings {
-        api: "Acacia.Editor.Launcher.Launcher.Settings",
+    LAUNCHER_SETTINGS_GET => LauncherLauncherSettings {
+        api: "Acacia.Launcher.Settings.Get",
         kind: Query,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherSettings)),
@@ -27,8 +27,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    LAUNCHER_LAUNCHER_VALIDATE_PROJECT_PATH => LauncherLauncherValidateProjectPath {
-        api: "Acacia.Editor.Launcher.Launcher.ValidateProjectPath",
+    LAUNCHER_PROJECTS_CHECK => LauncherLauncherValidateProjectPath {
+        api: "Acacia.Launcher.Projects.Check",
         kind: Query,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherValidateProjectPath)),
@@ -41,8 +41,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    LAUNCHER_LAUNCHER_OPEN_PROJECT => LauncherLauncherOpenProject {
-        api: "Acacia.Editor.Launcher.Launcher.OpenProject",
+    LAUNCHER_EDITOR_START => LauncherLauncherOpenProject {
+        api: "Acacia.Launcher.Editor.Start",
         kind: CommandValue,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherOpenProject)),
@@ -55,8 +55,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Project, crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Assets],
         notes: ["The CLI --project option runs this route before the requested editor action."],
     }
-    LAUNCHER_LAUNCHER_CREATE_PROJECT => LauncherLauncherCreateProject {
-        api: "Acacia.Editor.Launcher.Launcher.CreateProject",
+    LAUNCHER_PROJECTS_CREATE => LauncherLauncherCreateProject {
+        api: "Acacia.Launcher.Projects.Create",
         kind: CommandValue,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherCreateProject)),
@@ -70,8 +70,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Project, crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Assets],
         notes: ["Either path or options is required."],
     }
-    LAUNCHER_LAUNCHER_REGISTER_EXISTING_PROJECT => LauncherLauncherRegisterExistingProject {
-        api: "Acacia.Editor.Launcher.Launcher.RegisterExistingProject",
+    LAUNCHER_PROJECTS_REGISTER => LauncherLauncherRegisterExistingProject {
+        api: "Acacia.Launcher.Projects.Register",
         kind: CommandValue,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherRegisterExistingProject)),
@@ -84,8 +84,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    LAUNCHER_LAUNCHER_REMOVE_RECENT_PROJECT => LauncherLauncherRemoveRecentProject {
-        api: "Acacia.Editor.Launcher.Launcher.RemoveRecentProject",
+    LAUNCHER_PROJECTS_REMOVE => LauncherLauncherRemoveRecentProject {
+        api: "Acacia.Launcher.Projects.Remove",
         kind: Command,
         scope: Launcher,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherRemoveRecentProject)),

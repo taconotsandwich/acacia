@@ -60,45 +60,45 @@ impl<D: RequestDispatcher> WorldAuthoringDriver for WorldDriver<D> {
 
     fn create_project(&mut self, path: &Path) -> Result<(), Self::Error> {
         self.command(
-            "Acacia.Editor.Launcher.Launcher.CreateProject",
+            "Acacia.Launcher.Projects.Create",
             [("path", path.display().to_string().into())],
         )
     }
 
     fn create_top_level_general_node(&mut self, name: &str) -> Result<String, Self::Error> {
         let options = object([("name", name.into()), ("dimension", "general".into())]);
-        self.value("Acacia.Editor.World.WorldNodes.CreateNode", [("options", options)])?
+        self.value("Acacia.Editor.Session.WorldNodes.CreateNode", [("options", options)])?
             .and_then(|value| value.as_str().map(str::to_string))
             .ok_or_else(|| "CreateNode did not return a node id".to_string())
     }
 
     fn select_node(&mut self, node_id: &str) -> Result<(), Self::Error> {
-        self.command("Acacia.Editor.World.Selection.Set", [("node", node_id.into())])
+        self.command("Acacia.Editor.Session.Selection.Set", [("node", node_id.into())])
     }
 
     fn rename_node(&mut self, node_id: &str, name: &str) -> Result<(), Self::Error> {
         self.command(
-            "Acacia.Editor.World.WorldNodes.Rename",
+            "Acacia.Editor.Session.WorldNodes.Rename",
             [("node", node_id.into()), ("name", name.into())],
         )
     }
 
     fn set_node_enabled(&mut self, node_id: &str, enabled: bool) -> Result<(), Self::Error> {
         self.command(
-            "Acacia.Editor.World.WorldNodes.SetEnabled",
+            "Acacia.Editor.Session.WorldNodes.SetEnabled",
             [("node", node_id.into()), ("enabled", enabled.into())],
         )
     }
 
     fn node(&mut self, node_id: &str) -> Result<ObservedNode, Self::Error> {
         let value = self
-            .value("Acacia.Editor.World.WorldNodes.GetNode", [("node", node_id.into())])?
+            .value("Acacia.Editor.Session.WorldNodes.GetNode", [("node", node_id.into())])?
             .ok_or_else(|| "GetNode returned no value".to_string())?;
         observed_node(value)
     }
 
     fn active_node(&mut self) -> Result<Option<String>, Self::Error> {
-        match self.value("Acacia.Editor.World.Selection.Active", [])? {
+        match self.value("Acacia.Editor.Session.Selection.Active", [])? {
             Some(EditorHostValue::Null) | None => Ok(None),
             Some(EditorHostValue::String(node)) => Ok(Some(node)),
             Some(other) => Err(format!("Selection.Active returned {other:?}")),
@@ -106,7 +106,7 @@ impl<D: RequestDispatcher> WorldAuthoringDriver for WorldDriver<D> {
     }
 
     fn selected_nodes(&mut self) -> Result<Vec<String>, Self::Error> {
-        let Some(EditorHostValue::List(nodes)) = self.value("Acacia.Editor.World.Selection.Nodes", [])? else {
+        let Some(EditorHostValue::List(nodes)) = self.value("Acacia.Editor.Session.Selection.Nodes", [])? else {
             return Err("Selection.Nodes did not return a list".to_string());
         };
         nodes

@@ -16,7 +16,7 @@ fn every_query_in_a_burst_answers_while_a_slow_command_is_held() {
         let thread = spawn_session(&temp);
         let handle = thread.handle();
 
-        let (slow, release) = hold_the_session_thread(&handle, api::SCRIPTING_LOCK_SCRIPT_RELOAD);
+        let (slow, release) = hold_the_session_thread(&handle, api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD);
         let bursts: Vec<JoinHandle<usize>> = (0..BURST_THREADS)
             .map(|_| {
                 let handle = handle.clone();
@@ -44,7 +44,9 @@ fn every_query_in_a_burst_answers_while_a_slow_command_is_held() {
             held.reply.response
         );
         assert_eq!(held.reply.hints, vec![EditorRefreshHint::Project]);
-        let after = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
+        let after = handle.dispatch(EditorHostRequest::new(
+            api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE,
+        ));
         assert_eq!(
             locked_flag(&after),
             Some(true),
@@ -69,8 +71,8 @@ fn a_mutating_route_issued_during_a_slow_command_is_queued_and_answers_after_it(
     let thread = spawn_session(&temp);
     let handle = thread.handle();
 
-    let (slow, release) = hold_the_session_thread(&handle, api::SCRIPTING_LOCK_SCRIPT_RELOAD);
-    let second = queue_mutating_route(&handle, api::SCRIPTING_UNLOCK_SCRIPT_RELOAD);
+    let (slow, release) = hold_the_session_thread(&handle, api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD);
+    let second = queue_mutating_route(&handle, api::EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD);
     assert!(matches!(second.try_recv(), Err(mpsc::TryRecvError::Empty)));
     release.now();
 
@@ -107,7 +109,7 @@ fn stopping_while_a_command_is_held_joins_after_it_and_leaves_queries_answering(
     let thread = spawn_session(&temp);
     let handle = thread.handle();
 
-    let (slow, release) = hold_the_session_thread(&handle, api::SCRIPTING_LOCK_SCRIPT_RELOAD);
+    let (slow, release) = hold_the_session_thread(&handle, api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD);
     let (stopping, stopped) = mpsc::channel::<()>();
     let stopper = std::thread::spawn({
         let released = release.flag();
@@ -140,13 +142,17 @@ fn stopping_while_a_command_is_held_joins_after_it_and_leaves_queries_answering(
     );
     assert!(joined_after_release, "stop joined before the held command was released");
 
-    let query = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
+    let query = handle.dispatch(EditorHostRequest::new(
+        api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE,
+    ));
     assert_eq!(
         locked_flag(&query),
         Some(true),
         "the snapshot the held command published did not outlive the thread"
     );
-    let later = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD));
+    let later = handle.dispatch(EditorHostRequest::new(
+        api::EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD,
+    ));
     assert_eq!(
         later,
         SessionHandle::closed().response,

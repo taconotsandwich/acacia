@@ -200,10 +200,9 @@ pub fn command(
             acacia_editor_protocol::EditorHostValue::Bool(false),
         ),
     ]);
-    let request =
-        acacia_editor_protocol::EditorHostRequest::new(acacia_editor_protocol::routes::api::BUILD_BUILD_PLAYER)
-            .with_argument("id", id.into())
-            .with_argument("options", acacia_editor_protocol::EditorHostValue::Object(options));
+    let request = acacia_editor_protocol::EditorHostRequest::new(acacia_editor_protocol::routes::api::PROJECT_BUILD)
+        .with_argument("id", id.into())
+        .with_argument("options", acacia_editor_protocol::EditorHostValue::Object(options));
     let response = session.dispatch(request);
     if let Some(error) = response.error {
         return Some(Err(ShellActionError::RouteRejected(error.message)));

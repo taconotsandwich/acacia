@@ -9,7 +9,7 @@ fn host_routes_world_node_rename_by_node_id() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.Rename")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.Rename")
             .with_argument("node", root_id.clone().into())
             .with_argument("name", "Player".into()),
     );
@@ -38,7 +38,7 @@ fn host_routes_world_node_reparent_by_node_id() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.Reparent")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.Reparent")
             .with_argument("node", second_child.clone().into())
             .with_argument("newParent", first_child.clone().into()),
     );
@@ -60,7 +60,7 @@ fn host_reparent_requires_node_argument() {
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let mut host = EditorFixture::with_session(session);
 
-    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.WorldNodes.Reparent"));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.Reparent"));
 
     assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
@@ -79,7 +79,7 @@ fn host_create_node_dimension_general_at_top_level() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.CreateNode").with_argument(
             "options",
             object([("name", "Manager".into()), ("dimension", "general".into())]),
         ),
@@ -90,7 +90,8 @@ fn host_create_node_dimension_general_at_top_level() {
 
     // GetNode reflects the new node id at top level.
     let fetched = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetNode").with_argument("node", node_id.clone().into()),
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.GetNode")
+            .with_argument("node", node_id.clone().into()),
     );
     assert!(fetched.is_success());
     let fetched_value = fetched.value.unwrap();
@@ -127,7 +128,7 @@ fn host_create_node_dimension_2d_at_top_level() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.CreateNode").with_argument(
             "options",
             object([("name", "Sprite Root".into()), ("dimension", "2d".into())]),
         ),

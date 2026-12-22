@@ -11,7 +11,7 @@ fn session_log_records_and_replays_exact_responses() {
     let outcome = record_session_line(
         &host,
         &mut session,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
+        r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#,
         0,
         &mut log,
     );
@@ -57,7 +57,7 @@ fn session_replay_detects_response_mismatches() {
     let mut log = SessionReplayLog::new();
     log.push(
         0,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
+        r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#,
         r#"{"value":"tampered","error":null,"message":"","refreshHints":[]}"#,
     );
 
@@ -71,8 +71,8 @@ fn session_replay_detects_response_mismatches() {
 #[test]
 fn session_replay_enforces_step_and_payload_limits() {
     let mut log = SessionReplayLog::new();
-    log.push(0, r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#, "{}");
-    log.push(1, r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#, "{}");
+    log.push(0, r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#, "{}");
+    log.push(1, r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#, "{}");
 
     let too_few_steps = SessionReplayOptions {
         max_steps: 1,
@@ -154,8 +154,8 @@ fn session_replay_parser_requires_the_exact_record_shapes() {
 #[test]
 fn session_replay_rejects_out_of_order_steps() {
     let mut log = SessionReplayLog::new();
-    log.push(0, r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#, "{}");
-    log.push(9, r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#, "{}");
+    log.push(0, r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#, "{}");
+    log.push(9, r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#, "{}");
 
     assert!(log.to_json_lines().is_err());
 
@@ -173,7 +173,7 @@ fn non_strict_session_replay_still_reports_mismatches() {
     let mut log = SessionReplayLog::new();
     log.push(
         0,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
+        r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#,
         r#"{"value":"tampered","error":null,"message":"","refreshHints":[]}"#,
     );
 

@@ -12,7 +12,7 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_inspection::InspectionUnavailable;
 use acacia_ui_editor::live_debugger::model::UILiveDebuggerModel;
-use acacia_ui_editor::routes::api::UI_LIVE_DEBUGGER_INSPECT;
+use acacia_ui_editor::routes::api::EDITOR_SESSION_LIVE_DEBUGGER_INSPECT;
 use acacia_ui_editor::session::{UIInspecting, UIInspectionSession};
 use acacia_ui_mount::inspection::{UICanvasInspection, UIInspectionQuery};
 use serde_json::Value;
@@ -42,14 +42,14 @@ fn setup_ui_project(project_dir: &std::path::Path) -> EditorSession {
     std::fs::create_dir_all(project_dir.join("assets/ui")).unwrap();
     let pkg = host.dispatch(
         &mut session,
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-ui".into()])),
     );
     assert!(pkg.is_success(), "{pkg:?}");
     std::fs::write(project_dir.join("assets/ui/hud.html"), HUD_HTML).unwrap();
     let refresh = host.dispatch(
         &mut session,
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.Refresh").with_argument(
             "options",
             EditorHostValue::from_json(serde_json::json!({ "mode": "ImportStale" })),
         ),
@@ -121,7 +121,7 @@ fn capture_over_backend<B: PlayModeBackend + Send + 'static>(
 
     let route_reply = host.dispatch(
         &mut session,
-        EditorHostRequest::new(UI_LIVE_DEBUGGER_INSPECT).with_argument("elementId", "badge-btn".into()),
+        EditorHostRequest::new(EDITOR_SESSION_LIVE_DEBUGGER_INSPECT).with_argument("elementId", "badge-btn".into()),
     );
     assert!(route_reply.is_success(), "{route_reply:?}");
     let route_json = serde_json::to_value(route_reply.value.unwrap()).unwrap();

@@ -24,10 +24,10 @@ fn playing(audio: &Audio) -> Editor {
     });
     let session = PlaySessionId::fresh().to_string();
     Editor::new(move |route, _| match route {
-        api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!("Playing")),
-        api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION => Ok(json!({ "session": session })),
-        api::EDITOR_APPLICATION_PLAY_INSPECT => Ok(inspection.clone()),
-        api::EDITOR_APPLICATION_PLAY_INSPECTION_COMMAND => Err("The game has gone".into()),
+        api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => Ok(json!("Playing")),
+        api::EDITOR_SESSION_PLAY_SESSION => Ok(json!({ "session": session })),
+        api::EDITOR_SESSION_PLAY_INSPECT => Ok(inspection.clone()),
+        api::EDITOR_SESSION_PLAY_COMMAND => Err("The game has gone".into()),
         _ => Err(format!("No route '{route}' in this editor")),
     })
 }

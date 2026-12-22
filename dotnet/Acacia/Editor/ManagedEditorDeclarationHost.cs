@@ -75,33 +75,33 @@ internal sealed partial class ManagedEditorDeclarationHost
         {
             response = request.Api switch
             {
-                EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER => RegisterCommand(request),
-                EditorRoutes.WINDOWS_EDITOR_COMMANDS_EXECUTE => ExecuteCommand(request),
-                EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_COMMANDS => EditorHostResponse.Success(Commands()),
-                EditorRoutes.WINDOWS_EDITOR_COMMANDS_SEARCH => EditorHostResponse.Success(
+                Routes.EDITOR_WINDOW_COMMANDS_REGISTER => RegisterCommand(request),
+                Routes.EDITOR_WINDOW_COMMANDS_EXECUTE => ExecuteCommand(request),
+                Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS => EditorHostResponse.Success(Commands()),
+                Routes.EDITOR_WINDOW_COMMANDS_SEARCH => EditorHostResponse.Success(
                     SearchCommands(RequiredString(request, "query"))
                 ),
-                EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_MENU_ITEM => RegisterMenuItem(request),
-                EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_MENU_ITEMS => EditorHostResponse.Success(
+                Routes.EDITOR_WINDOW_COMMANDS_REGISTER_MENU_ITEM => RegisterMenuItem(request),
+                Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS => EditorHostResponse.Success(
                     MenuItems()
                 ),
-                EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_SHORTCUT => RegisterShortcut(request),
-                EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_SHORTCUTS => EditorHostResponse.Success(
+                Routes.EDITOR_WINDOW_COMMANDS_REGISTER_SHORTCUT => RegisterShortcut(request),
+                Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS => EditorHostResponse.Success(
                     Shortcuts()
                 ),
-                EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_REGISTER => RegisterCreateEntry(request),
-                EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_GET_NODE_ENTRIES => EditorHostResponse.Success(
+                Routes.EDITOR_WINDOW_CREATE_MENU_REGISTER => RegisterCreateEntry(request),
+                Routes.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES => EditorHostResponse.Success(
                     CreateEntries()
                 ),
-                EditorRoutes.AUTHORING_EDITOR_TOOLS_REGISTER => RegisterTool(request),
-                EditorRoutes.AUTHORING_EDITOR_TOOLS_GET_REGISTERED_TOOLS => EditorHostResponse.Success(Tools()),
-                EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_REGISTER => RegisterAssetAction(request),
-                EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_EXECUTE => ExecuteAssetAction(request),
-                EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS => EditorHostResponse.Success(
+                Routes.EDITOR_WINDOW_TOOLS_REGISTER => RegisterTool(request),
+                Routes.EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS => EditorHostResponse.Success(Tools()),
+                Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_REGISTER => RegisterAssetAction(request),
+                Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE => ExecuteAssetAction(request),
+                Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS => EditorHostResponse.Success(
                     AssetActions()
                 ),
-                EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER => RegisterPreviewProvider(request),
-                EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS =>
+                Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER => RegisterPreviewProvider(request),
+                Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS =>
                     EditorHostResponse.Success(PreviewProviders()),
                 _ => null,
             } ?? EditorHostResponse.Success();
@@ -118,23 +118,23 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
 
         return request.Api
-            is EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER
-                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_EXECUTE
-                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_COMMANDS
-                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_SEARCH
-                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_MENU_ITEM
-                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_MENU_ITEMS
-                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_SHORTCUT
-                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_SHORTCUTS
-                or EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_REGISTER
-                or EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_GET_NODE_ENTRIES
-                or EditorRoutes.AUTHORING_EDITOR_TOOLS_REGISTER
-                or EditorRoutes.AUTHORING_EDITOR_TOOLS_GET_REGISTERED_TOOLS
-                or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_REGISTER
-                or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_EXECUTE
-                or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
-                or EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER
-                or EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS;
+            is Routes.EDITOR_WINDOW_COMMANDS_REGISTER
+                or Routes.EDITOR_WINDOW_COMMANDS_EXECUTE
+                or Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS
+                or Routes.EDITOR_WINDOW_COMMANDS_SEARCH
+                or Routes.EDITOR_WINDOW_COMMANDS_REGISTER_MENU_ITEM
+                or Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS
+                or Routes.EDITOR_WINDOW_COMMANDS_REGISTER_SHORTCUT
+                or Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS
+                or Routes.EDITOR_WINDOW_CREATE_MENU_REGISTER
+                or Routes.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES
+                or Routes.EDITOR_WINDOW_TOOLS_REGISTER
+                or Routes.EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS
+                or Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_REGISTER
+                or Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE
+                or Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
+                or Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER
+                or Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS;
     }
 
     private EditorHostResponse RegisterCommand(EditorHostRequest request)

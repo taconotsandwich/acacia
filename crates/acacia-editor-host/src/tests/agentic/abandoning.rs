@@ -78,7 +78,7 @@ fn an_invocation_that_ignores_cancellation_is_abandoned_after_its_grace() {
     invoke(
         &services,
         "run",
-        json!({"operation":"jobs.cancel","args":{"jobId":submitted["jobId"]}}),
+        json!({"operation":"Acacia.Editor.Session.Jobs.Cancel","args":{"jobId":submitted["jobId"]}}),
     );
     let job = settled(&services, &submitted);
     assert_eq!(job["status"], "abandoned", "{job}");

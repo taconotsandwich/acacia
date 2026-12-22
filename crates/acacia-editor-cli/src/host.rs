@@ -38,7 +38,7 @@ pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliEr
             if let Some(project) = project {
                 let response = acacia_editor::host::EditorHost.dispatch(
                     &mut session,
-                    EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
+                    EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
                         .with_argument("path", project.display().to_string().into()),
                 );
                 if let Some(error) = response.error {

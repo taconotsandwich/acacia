@@ -287,7 +287,7 @@ impl PointEditor {
             .thread
             .handle()
             .dispatch(acacia_editor_protocol::EditorHostRequest::new(
-                "Acacia.Editor.Undo.EditorUndo.Clear",
+                "Acacia.Editor.Session.Undo.Clear",
             ));
         assert!(result.is_success(), "{result:?}");
     }

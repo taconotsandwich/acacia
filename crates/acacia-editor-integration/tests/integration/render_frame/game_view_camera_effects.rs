@@ -71,7 +71,7 @@ fn release_ready_baseline(session: &mut EditorSession, deadline: Instant) -> u64
 fn edit_camera_component(session: &mut EditorSession, component: &str, field: &str, value: &str) {
     let response = acacia_editor::host::EditorHost::new().dispatch(
         session,
-        EditorHostRequest::new("Acacia.Editor.World.WorldInspector.SetComponentField")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldInspector.SetComponentField")
             .with_argument("node", fixture::CAMERA.into())
             .with_argument("component", component.into())
             .with_argument("field", field.into())

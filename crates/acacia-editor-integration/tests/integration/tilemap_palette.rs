@@ -51,7 +51,7 @@ public static class PaletteFixture {
 fn write(session: &mut EditorSession, path: &str, bytes: &[u8]) -> String {
     let response = EditorHost.dispatch(
         session,
-        EditorHostRequest::new(api::ASSETS_EDITOR_ASSETS_WRITE_BYTES)
+        EditorHostRequest::new(api::EDITOR_SESSION_ASSETS_WRITE_BYTES)
             .with_argument("path", path.into())
             .with_argument("bytes", BASE64.encode(bytes).into())
             .with_argument("undoLabel", "Palette fixture".into()),
@@ -73,7 +73,7 @@ fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core:
         EditorSession::create_project(project.path().join("project"), Some("sample-core".into())).unwrap();
     let response = EditorHost.dispatch(
         &mut session,
-        EditorHostRequest::new(api::PACKAGES_ENGINE_PACKAGES_SET_ENABLED).with_argument(
+        EditorHostRequest::new(api::PROJECT_ENGINE_PACKAGES_SET_ENABLED).with_argument(
             "enabled",
             acacia_editor_protocol::EditorHostValue::List(vec!["acacia-tilemap3d".into(), "acacia-ui".into()]),
         ),
@@ -107,7 +107,7 @@ fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core:
     }
     let tileset = write(&mut session, "assets/palette-tiles.acaciadata", tileset.as_bytes());
     let request: EditorHostRequest = serde_json::from_value(json!({
-        "api": api::INSPECTION_INSPECTOR_SET_VALUE,
+        "api": api::EDITOR_SESSION_INSPECTOR_SET_VALUE,
         "arguments": {"node": node, "componentType": {"stableId": "acacia.tilemap.Tilemap3D", "displayName": "Tilemap 3D"}, "path": "Tileset", "value": {"kind": "Value", "value": {"asset": tileset}}}
     })).unwrap();
     assert!(EditorHost.dispatch(&mut session, request).is_success());
@@ -173,7 +173,7 @@ fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core:
     assert!(
         thread
             .handle()
-            .dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR))
+            .dispatch(EditorHostRequest::new(api::EDITOR_SESSION_UNDO_CLEAR))
             .is_success()
     );
     ([project, build], app, thread, entity)
@@ -181,7 +181,7 @@ fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core:
 
 fn brush(thread: &SessionThread) -> Value {
     let response = thread.handle().dispatch(EditorHostRequest::new(
-        acacia_tilemap3d_editor::routes::api::TILEMAP3D_BRUSH_GET_STATE,
+        acacia_tilemap3d_editor::routes::api::EDITOR_SESSION_TILEMAP3D_BRUSH_GET_STATE,
     ));
     assert!(response.is_success(), "{response:?}");
     serde_json::to_value(response.value.unwrap()).unwrap()

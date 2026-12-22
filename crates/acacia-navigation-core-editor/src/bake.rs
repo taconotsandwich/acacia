@@ -1,4 +1,4 @@
-//! Bakes the triangle geometry an `Authoring.Navigation.Bake` request carries
+//! Bakes the triangle geometry an `Session.Navigation.Bake` request carries
 //! into a navmesh in Play, for the play child of a project with either
 //! navigation package.
 

@@ -40,9 +40,9 @@ mod window_tests {
     #[test]
     fn monitor_windows_and_shown_write_update_bindings_and_propagate_errors() {
         let editor = Editor::new(|route, _| match route {
-            api::SETTINGS_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
-            api::ASSETS_EDITOR_ASSETS_SEARCH => Ok(json!({ "assets": [] })),
-            api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
+            api::EDITOR_SESSION_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
+            api::EDITOR_SESSION_ASSETS_SEARCH => Ok(json!({ "assets": [] })),
+            api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
             _ => Err(format!("No route '{route}'")),
         })
         .with_file(MIXER_SETTINGS_PATH, "type = \"AudioMixerSettingsAsset\"\n")

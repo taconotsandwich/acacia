@@ -13,8 +13,8 @@ public sealed partial class EditorApiSurfaceTests
         const string renamedName = "Parity Renamed";
         var created = new NodeRef("parity-node");
         var host = new RecordingHost();
-        host.ReturnValues["Acacia.Editor.World.WorldNodes.CreateNode"] = created;
-        host.ReturnValues["Acacia.Editor.World.WorldNodes.GetNode"] = new WorldNodeInfo(
+        host.ReturnValues["Acacia.Editor.Session.WorldNodes.CreateNode"] = created;
+        host.ReturnValues["Acacia.Editor.Session.WorldNodes.GetNode"] = new WorldNodeInfo(
             created,
             renamedName,
             Parent: null,
@@ -22,8 +22,8 @@ public sealed partial class EditorApiSurfaceTests
             IsActive: false,
             Children: Array.Empty<NodeRef>()
         );
-        host.ReturnValues["Acacia.Editor.World.Selection.Active"] = created;
-        host.ReturnValues["Acacia.Editor.World.Selection.Nodes"] = new[] { created };
+        host.ReturnValues["Acacia.Editor.Session.Selection.Active"] = created;
+        host.ReturnValues["Acacia.Editor.Session.Selection.Nodes"] = new[] { created };
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
@@ -41,14 +41,14 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(new[] { created }, Selection.Nodes);
         }
 
-        var select = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.World.Selection.Set");
+        var select = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Session.Selection.Set");
         Assert.Equal(created, select.Arguments["node"]);
 
-        var rename = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.World.WorldNodes.Rename");
+        var rename = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Session.WorldNodes.Rename");
         Assert.Equal(created, rename.Arguments["node"]);
         Assert.Equal(renamedName, rename.Arguments["name"]);
 
-        var disable = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.World.WorldNodes.SetEnabled");
+        var disable = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Session.WorldNodes.SetEnabled");
         Assert.Equal(created, disable.Arguments["node"]);
         Assert.Equal(false, disable.Arguments["enabled"]);
     }

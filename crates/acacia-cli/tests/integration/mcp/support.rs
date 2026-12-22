@@ -94,7 +94,7 @@ async fn serve_connection(
             .filter(|_| request["api"] == "observe")
         {
             json!({"events":[],"cursor":"fixture:3","gap":false,"job":{"jobId":request["arguments"]["jobId"],"status":status,"cancellationRequested":false,"result":{"error":{"code":"fixture","message":"Expected failure"}}}})
-        } else if request["arguments"]["operation"] == api::VIEWPORT_RENDER_FRAME {
+        } else if request["arguments"]["operation"] == api::EDITOR_SESSION_VIEWPORT_RENDER_FRAME {
             json!({ "width": 1, "height": 1, "pngBase64": PNG })
         } else {
             json!({ "request": request, "connection": connection })

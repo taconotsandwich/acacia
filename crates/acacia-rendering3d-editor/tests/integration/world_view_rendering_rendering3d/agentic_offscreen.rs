@@ -18,7 +18,10 @@ fn a_headless_session_lists_and_draws_its_frames_with_no_window() {
     })
     .unwrap();
     let services = owner.handle();
-    for operation in [api::VIEWPORT_RENDER_FRAME, api::GAME_VIEW_RENDER_FRAME] {
+    for operation in [
+        api::EDITOR_SESSION_VIEWPORT_RENDER_FRAME,
+        api::EDITOR_SESSION_GAME_VIEW_RENDER_FRAME,
+    ] {
         let listed = services.dispatch(request("list", json!({"operation":operation})).unwrap());
         assert!(listed.is_success(), "{listed:?}");
 

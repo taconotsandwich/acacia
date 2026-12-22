@@ -88,7 +88,7 @@ public static class EditorEvents
         if (handler is not null)
         {
             EditorApi.Invoke(
-                EditorRoutes.EDITOR_EVENTS_SUBSCRIBE,
+                Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE,
                 EditorApi.Arg("kind", kind),
                 EditorApi.Arg("handler", handler)
             );
@@ -100,7 +100,7 @@ public static class EditorEvents
         if (handler is not null)
         {
             EditorApi.Invoke(
-                EditorRoutes.EDITOR_EVENTS_UNSUBSCRIBE,
+                Routes.EDITOR_WINDOW_EVENTS_UNSUBSCRIBE,
                 EditorApi.Arg("kind", kind),
                 EditorApi.Arg("handler", handler)
             );

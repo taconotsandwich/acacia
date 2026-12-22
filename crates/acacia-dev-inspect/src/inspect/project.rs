@@ -18,20 +18,20 @@ pub(super) fn inspect_project(project: &Path) -> Result<(), String> {
 
     let enter = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::EDITOR_APPLICATION_ENTER_PLAY_MODE),
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE),
     );
     fail_if_error("enter play mode", &enter)?;
 
     let result = (|| {
         let step = host.dispatch(
             &mut session,
-            EditorHostRequest::new(api::EDITOR_APPLICATION_STEP_FRAME).with_argument("frames", 1_u64.into()),
+            EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_STEP_FRAME).with_argument("frames", 1_u64.into()),
         );
         fail_if_error("step frame", &step)?;
 
         let snapshot = host.dispatch(
             &mut session,
-            EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_STATE_SNAPSHOT),
+            EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_PLAY_STATE_SNAPSHOT),
         );
         fail_if_error("read play snapshot", &snapshot)?;
         validate_snapshot(snapshot.value.as_ref(), project)
@@ -39,12 +39,12 @@ pub(super) fn inspect_project(project: &Path) -> Result<(), String> {
 
     let exit = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::EDITOR_APPLICATION_EXIT_PLAY_MODE),
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_EXIT_PLAY_MODE),
     );
     fail_if_error("exit play mode", &exit)?;
     let state = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_MODE_STATE),
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE),
     );
     fail_if_error("read final play state", &state)?;
     if state.value.as_ref().and_then(EditorHostValue::as_str) != Some("Edit") {

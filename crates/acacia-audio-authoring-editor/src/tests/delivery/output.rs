@@ -391,8 +391,8 @@ fn clearing_the_objects_edits_them_out_of_the_mixer_settings() {
     let objects = "audio_objects = [{ bus = \"Stems\", max_objects = 8, fallback = \"Panning\" }]\n";
     let (header, tables) = MIXER.split_once('\n').unwrap();
     let editor = Editor::new(|route, _| match route {
-        api::SETTINGS_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
-        api::SETTINGS_SETTINGS_PAGE_EDIT_FIELDS => Ok(json!(null)),
+        api::EDITOR_SESSION_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
+        api::EDITOR_SESSION_SETTINGS_PAGE_EDIT_FIELDS => Ok(json!(null)),
         _ => Err(format!("No route '{route}' in this editor")),
     })
     .with_file(MIXER_SETTINGS_PATH, &format!("{header}\n{objects}{tables}"))
@@ -406,7 +406,7 @@ fn clearing_the_objects_edits_them_out_of_the_mixer_settings() {
         .unwrap();
     });
     let edits: Vec<_> = editor
-        .asked(api::SETTINGS_SETTINGS_PAGE_EDIT_FIELDS)
+        .asked(api::EDITOR_SESSION_SETTINGS_PAGE_EDIT_FIELDS)
         .into_iter()
         .map(|arguments| (arguments["undoLabel"].clone(), arguments["edits"].clone()))
         .collect();

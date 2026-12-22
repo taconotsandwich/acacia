@@ -1,4 +1,4 @@
-//! Answers `Authoring.Navigation.Bake`: a bare session bakes before it
+//! Answers `Session.Navigation.Bake`: a bare session bakes before it
 //! answers, and a running editor bakes as a job in a play child of its own.
 
 use acacia_editor::host::package_routes::{LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler, no_query};

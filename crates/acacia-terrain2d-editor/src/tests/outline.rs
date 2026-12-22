@@ -20,14 +20,14 @@ fn shape_queries_reject_invalid_points_and_segments() {
         let mut point = json!(valid);
         point[field] = value;
         let query = request(
-            api::AUTHORING_SHAPE_OUTLINE_COMPUTE,
+            api::EDITOR_SESSION_SHAPE_OUTLINE_COMPUTE,
             json!({"points": [point, valid], "openEnded": true, "detail": 16}),
         );
         let response = answer(Terrain2DRoute::ShapeOutlineCompute, &query);
         assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
     }
     let query = request(
-        api::AUTHORING_SHAPE_OUTLINE_EVALUATE,
+        api::EDITOR_SESSION_SHAPE_OUTLINE_EVALUATE,
         json!({"points": [valid, valid], "openEnded": true, "segment": 1, "t": 0.5}),
     );
     let response = answer(Terrain2DRoute::ShapeOutlineEvaluate, &query);
@@ -45,7 +45,7 @@ fn shape_queries_clamp_detail_and_preserve_empty_outline_semantics() {
     let end = ShapePoint::linear(Vec2::X);
     for detail in [-10, 1000] {
         let query = request(
-            api::AUTHORING_SHAPE_OUTLINE_COMPUTE,
+            api::EDITOR_SESSION_SHAPE_OUTLINE_COMPUTE,
             json!({"points": [start, end], "openEnded": true, "detail": detail}),
         );
         let response = answer(Terrain2DRoute::ShapeOutlineCompute, &query);
@@ -55,7 +55,7 @@ fn shape_queries_clamp_detail_and_preserve_empty_outline_semantics() {
         assert_eq!(response.value, Some(EditorHostValue::from_json(json!(expected))));
     }
     let query = request(
-        api::AUTHORING_SHAPE_OUTLINE_COMPUTE,
+        api::EDITOR_SESSION_SHAPE_OUTLINE_COMPUTE,
         json!({"points": [start, end], "openEnded": false, "detail": 16}),
     );
     assert_eq!(

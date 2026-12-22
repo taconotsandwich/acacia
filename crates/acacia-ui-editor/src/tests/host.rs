@@ -18,7 +18,7 @@ impl EditorFixture {
 }
 fn enable_ui_package(host: &mut EditorFixture) {
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-ui".into()])),
     );
     assert!(response.is_success(), "enabling UI package failed: {response:?}");
@@ -33,8 +33,7 @@ fn host_ui_authoring_requires_ui_package() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
-            .with_argument("name", "hud".into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.CreateUIDocument").with_argument("name", "hud".into()),
     );
 
     let error = response.error.expect("UI authoring must be rejected");
@@ -53,8 +52,7 @@ fn host_routes_ui_document_element_field_edit() {
     enable_ui_package(&mut host);
 
     let created = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
-            .with_argument("name", "hud".into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.CreateUIDocument").with_argument("name", "hud".into()),
     );
     assert!(created.is_success());
     let document_path = created.value.unwrap().as_str().unwrap().to_string();
@@ -69,7 +67,7 @@ fn host_routes_ui_document_element_field_edit() {
         .clone();
 
     let edited = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetElementField")
+        EditorHostRequest::new("Acacia.Editor.Session.UIDocuments.SetElementField")
             .with_argument("asset", asset_id.clone().into())
             .with_argument("element", "title".into())
             .with_argument("field", "text".into())
@@ -80,7 +78,7 @@ fn host_routes_ui_document_element_field_edit() {
     assert!(markup.contains(">Health</label>"));
 
     let readonly_id = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetElementField")
+        EditorHostRequest::new("Acacia.Editor.Session.UIDocuments.SetElementField")
             .with_argument("asset", asset_id.into())
             .with_argument("element", "title".into())
             .with_argument("field", "attr:acacia-id".into())
@@ -99,8 +97,7 @@ fn host_routes_ui_document_stylesheet_field_edit() {
     enable_ui_package(&mut host);
 
     let created = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
-            .with_argument("name", "hud".into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.CreateUIDocument").with_argument("name", "hud".into()),
     );
     assert!(created.is_success());
     let document_path = created.value.unwrap().as_str().unwrap().to_string();
@@ -123,7 +120,7 @@ fn host_routes_ui_document_stylesheet_field_edit() {
         .clone();
 
     let edited = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetStylesheetField")
+        EditorHostRequest::new("Acacia.Editor.Session.UIDocuments.SetStylesheetField")
             .with_argument("asset", asset_id.into())
             .with_argument("href", "theme.css".into())
             .with_argument("field", "decl:0:0".into())
@@ -160,7 +157,7 @@ fn host_routes_css_asset_stylesheet_field_edit() {
         .clone();
 
     let edited = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.CssAssets.SetStylesheetField")
+        EditorHostRequest::new("Acacia.Editor.Session.CssAssets.SetStylesheetField")
             .with_argument("asset", asset_id.into())
             .with_argument("field", "decl:0:0".into())
             .with_argument("value", "#fff".into()),
@@ -183,8 +180,7 @@ fn host_routes_ui_document_style_property_edit() {
     enable_ui_package(&mut host);
 
     let created = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
-            .with_argument("name", "hud".into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.CreateUIDocument").with_argument("name", "hud".into()),
     );
     assert!(created.is_success());
     let document_path = created.value.unwrap().as_str().unwrap().to_string();
@@ -199,7 +195,7 @@ fn host_routes_ui_document_style_property_edit() {
         .clone();
 
     let edited = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
+        EditorHostRequest::new("Acacia.Editor.Session.UIDocuments.SetStyleProperty")
             .with_argument("asset", asset_id.into())
             .with_argument("element", "panel-root".into())
             .with_argument("property", "padding".into())
@@ -221,8 +217,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
     enable_ui_package(&mut host);
 
     let created = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
-            .with_argument("name", "hud".into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.CreateUIDocument").with_argument("name", "hud".into()),
     );
     assert!(created.is_success());
     let document_path = created.value.unwrap().as_str().unwrap().to_string();
@@ -237,7 +232,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
         .clone();
 
     let inserted = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
+        EditorHostRequest::new("Acacia.Editor.Session.UIDocuments.InsertElementTemplate")
             .with_argument("asset", asset_id.clone().into())
             .with_argument("parent", "panel-root".into())
             .with_argument("template", "button".into()),
@@ -250,7 +245,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
     assert!(markup.contains(".acacia-ui-button"));
 
     let inserted_image = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
+        EditorHostRequest::new("Acacia.Editor.Session.UIDocuments.InsertElementTemplate")
             .with_argument("asset", asset_id.clone().into())
             .with_argument("parent", "panel-root".into())
             .with_argument("template", "image".into()),
@@ -262,9 +257,9 @@ fn host_routes_ui_document_template_insert_and_undo() {
     assert!(markup.contains("class=\"acacia-ui-image\""));
     assert!(markup.contains(".acacia-ui-image"));
 
-    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Undo"));
     assert!(undone.is_success());
-    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Undo"));
     assert!(undone.is_success());
     let undone_markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
     assert!(!undone_markup.contains("acacia-id=\"button-2\""));
@@ -298,7 +293,7 @@ fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
         .clone();
 
     let prepared = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds")
+        EditorHostRequest::new("Acacia.Editor.Session.UIDocuments.PrepareAuthoringIds")
             .with_argument("asset", asset_id.into()),
     );
     assert!(prepared.is_success());
@@ -307,7 +302,7 @@ fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
     assert!(markup.contains("<span acacia-id=\"span\">Play</span>"));
     assert!(markup.contains("url(\"play.png\")"));
 
-    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Undo"));
     assert!(undone.is_success());
     let undone_markup = std::fs::read_to_string(&document_path).unwrap();
     assert!(!undone_markup.contains("acacia-id"));

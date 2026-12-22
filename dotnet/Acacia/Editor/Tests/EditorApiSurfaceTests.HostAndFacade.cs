@@ -83,10 +83,10 @@ public sealed partial class EditorApiSurfaceTests
     {
         var transport = new RecordingTransport();
         var component = new ComponentTypeRef("acacia.audio.AudioEmitter", "Audio Emitter");
-        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetComponentSchemas"] = InspectorSchemaListJson();
-        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetValue"] = PropertyValueJson("float", "0.75");
-        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.Inspect"] = InspectorContextJson();
-        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.SetValue"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.GetComponentSchemas"] = InspectorSchemaListJson();
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.GetValue"] = PropertyValueJson("float", "0.75");
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.Inspect"] = InspectorContextJson();
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.SetValue"] = HostSuccessNull();
 
         using (EditorApi.InstallNativeHost(transport))
         {
@@ -111,7 +111,7 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         var setRequest = Assert.Single(transport.RequestJsons, requestJson =>
-            RequestApi(requestJson) == "Acacia.Editor.Inspection.Inspector.SetValue"
+            RequestApi(requestJson) == "Acacia.Editor.Session.Inspector.SetValue"
         );
         using var document = JsonDocument.Parse(setRequest);
         var arguments = document.RootElement.GetProperty("arguments");
@@ -129,7 +129,7 @@ public sealed partial class EditorApiSurfaceTests
     {
         var transport = new RecordingTransport();
         var component = new ComponentTypeRef("acacia.terrain2d.Terrain2D", "Terrain 2D");
-        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetValue"] = """
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.GetValue"] = """
             {
               "value": {
                 "kind": "Array",
@@ -148,7 +148,7 @@ public sealed partial class EditorApiSurfaceTests
               "refreshHints": []
             }
             """;
-        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.SetValue"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.SetValue"] = HostSuccessNull();
         var items = new List<PropertyValue>
         {
             PropertyValue.Table(
@@ -176,7 +176,7 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Single(points.Items!);
         var setRequest = Assert.Single(transport.RequestJsons, requestJson =>
-            RequestApi(requestJson) == "Acacia.Editor.Inspection.Inspector.SetValue"
+            RequestApi(requestJson) == "Acacia.Editor.Session.Inspector.SetValue"
         );
         using var document = JsonDocument.Parse(setRequest);
         var sent = document.RootElement.GetProperty("arguments").GetProperty("value");
@@ -274,8 +274,8 @@ public sealed partial class EditorApiSurfaceTests
     public void NativeEditorHost_MapsWorldNodeReferencesAcrossCalls()
     {
         var transport = new RecordingTransport();
-        transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.GetRootNodes"] = HostSuccessWorldNodes();
-        transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.Rename"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldNodes.GetRootNodes"] = HostSuccessWorldNodes();
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldNodes.Rename"] = HostSuccessNull();
 
         using (EditorApi.InstallNativeHost(transport))
         {
@@ -285,7 +285,7 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         var renameRequest = Assert.Single(transport.RequestJsons, requestJson =>
-            RequestApi(requestJson) == "Acacia.Editor.World.WorldNodes.Rename"
+            RequestApi(requestJson) == "Acacia.Editor.Session.WorldNodes.Rename"
         );
         using var document = JsonDocument.Parse(renameRequest);
         var arguments = document.RootElement.GetProperty("arguments");
@@ -297,22 +297,22 @@ public sealed partial class EditorApiSurfaceTests
     public void NativeEditorHost_MapsWorldDocumentValuesAndArguments()
     {
         var transport = new RecordingTransport();
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Current"] = HostSuccessWorldDocument(
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldDocument.Current"] = HostSuccessWorldDocument(
             "assets/worlds/main.acacia",
             "main"
         );
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Open"] = HostSuccessWorldDocument(
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldDocument.Open"] = HostSuccessWorldDocument(
             "assets/worlds/alt.acacia",
             "alt"
         );
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Path"] = HostSuccessString(
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldDocument.Path"] = HostSuccessString(
             "assets/worlds/alt.acacia"
         );
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Name"] = HostSuccessString("alt");
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.IsDirty"] = HostSuccessBool(true);
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Roots"] = HostSuccessStringList("root", "camera");
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.SaveAs"] = HostSuccessNull();
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Close"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldDocument.Name"] = HostSuccessString("alt");
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldDocument.IsDirty"] = HostSuccessBool(true);
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldDocument.Roots"] = HostSuccessStringList("root", "camera");
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldDocument.SaveAs"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldDocument.Close"] = HostSuccessNull();
 
         using (EditorApi.InstallNativeHost(transport))
         {
@@ -332,7 +332,7 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         var openRequest = Assert.Single(transport.RequestJsons, requestJson =>
-            RequestApi(requestJson) == "Acacia.Editor.World.WorldDocument.Open"
+            RequestApi(requestJson) == "Acacia.Editor.Session.WorldDocument.Open"
         );
         using (var document = JsonDocument.Parse(openRequest))
         {
@@ -342,7 +342,7 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         var saveAsRequest = Assert.Single(transport.RequestJsons, requestJson =>
-            RequestApi(requestJson) == "Acacia.Editor.World.WorldDocument.SaveAs"
+            RequestApi(requestJson) == "Acacia.Editor.Session.WorldDocument.SaveAs"
         );
         using (var document = JsonDocument.Parse(saveAsRequest))
         {
@@ -394,7 +394,7 @@ public sealed partial class EditorApiSurfaceTests
             {
                 Assert.Equal(PlayModeState.Edit, EditorApplication.PlayModeState);
                 EditorApi.Invoke(
-                    EditorRoutes.LAUNCHER_LAUNCHER_CREATE_PROJECT,
+                    Routes.LAUNCHER_PROJECTS_CREATE,
                     EditorApi.Arg(
                         "options",
                         new Acacia.Editor.Launcher.NewProjectOptions(projectName, projectLocation, "sample-core")

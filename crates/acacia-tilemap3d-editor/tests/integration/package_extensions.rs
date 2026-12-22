@@ -14,7 +14,7 @@ const TOOL: &str = "acacia.tilemap3d.paint";
 
 fn set_enabled(session: &mut EditorSession, enabled: &[&str]) {
     let request = serde_json::from_value(json!({
-        "api": "Acacia.Editor.Packages.EnginePackages.SetEnabled",
+        "api": "Acacia.Project.EnginePackages.SetEnabled",
         "arguments": {"enabled": enabled},
     }))
     .unwrap();

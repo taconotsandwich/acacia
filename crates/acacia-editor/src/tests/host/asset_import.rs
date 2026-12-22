@@ -31,8 +31,8 @@ impl Project {
 
     fn import(&mut self, paths: &[&str], force: Option<bool>) -> EditorHostResponse {
         let paths = paths.iter().map(|path| (*path).into()).collect();
-        let mut request = EditorHostRequest::new(api::ASSETS_EDITOR_ASSETS_IMPORT)
-            .with_argument("paths", EditorHostValue::List(paths));
+        let mut request =
+            EditorHostRequest::new(api::PROJECT_IMPORT).with_argument("paths", EditorHostValue::List(paths));
         if let Some(force) = force {
             request = request.with_argument("force", force.into());
         }

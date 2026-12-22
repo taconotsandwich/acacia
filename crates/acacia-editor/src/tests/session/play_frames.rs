@@ -363,7 +363,7 @@ fn a_frame_rendered_in_play_is_drawn_at_the_size_play_presents_at() {
     let render = |session: &mut EditorSession| {
         let response = EditorHost::new().dispatch(
             session,
-            EditorHostRequest::new("Acacia.Editor.EditorApplication.RenderFrame")
+            EditorHostRequest::new("Acacia.Editor.Session.Application.RenderFrame")
                 .with_argument("path", output.to_str().unwrap().into()),
         );
         assert!(response.error.is_none(), "{:?}", response.error);

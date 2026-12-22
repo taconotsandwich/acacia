@@ -1,8 +1,8 @@
 route_group! {
     pub enum InspectionRoute;
     pub static ROUTES;
-    INSPECTION_INSPECTOR_INSPECT => InspectionInspectorInspect {
-        api: "Acacia.Editor.Inspection.Inspector.Inspect",
+    EDITOR_SESSION_INSPECTOR_INSPECT => InspectionInspectorInspect {
+        api: "Acacia.Editor.Session.Inspector.Inspect",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorInspect)),
@@ -16,8 +16,8 @@ route_group! {
         refresh: [],
         notes: ["Exactly one of node or nodes is required, and every supplied node id must be a non-empty string."],
     }
-    INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS => InspectionInspectorGetComponentSchemas {
-        api: "Acacia.Editor.Inspection.Inspector.GetComponentSchemas",
+    EDITOR_SESSION_INSPECTOR_GET_COMPONENT_SCHEMAS => InspectionInspectorGetComponentSchemas {
+        api: "Acacia.Editor.Session.Inspector.GetComponentSchemas",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorGetComponentSchemas)),
@@ -30,8 +30,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    INSPECTION_INSPECTOR_GET_ATTACHABLE_COMPONENTS => InspectionInspectorGetAttachableComponents {
-        api: "Acacia.Editor.Inspection.Inspector.GetAttachableComponents",
+    EDITOR_SESSION_INSPECTOR_GET_ATTACHABLE_COMPONENTS => InspectionInspectorGetAttachableComponents {
+        api: "Acacia.Editor.Session.Inspector.GetAttachableComponents",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorGetAttachableComponents)),
@@ -44,8 +44,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    INSPECTION_INSPECTOR_ATTACH_COMPONENT => InspectionInspectorAttachComponent {
-        api: "Acacia.Editor.Inspection.Inspector.AttachComponent",
+    EDITOR_SESSION_INSPECTOR_ATTACH_COMPONENT => InspectionInspectorAttachComponent {
+        api: "Acacia.Editor.Session.Inspector.AttachComponent",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorAttachComponent)),
@@ -59,8 +59,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: [],
     }
-    INSPECTION_INSPECTOR_REMOVE_COMPONENT => InspectionInspectorRemoveComponent {
-        api: "Acacia.Editor.Inspection.Inspector.RemoveComponent",
+    EDITOR_SESSION_INSPECTOR_REMOVE_COMPONENT => InspectionInspectorRemoveComponent {
+        api: "Acacia.Editor.Session.Inspector.RemoveComponent",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorRemoveComponent)),
@@ -74,8 +74,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: [],
     }
-    INSPECTION_INSPECTOR_GET_ATTACHABLE_SCRIPTS => InspectionInspectorGetAttachableScripts {
-        api: "Acacia.Editor.Inspection.Inspector.GetAttachableScripts",
+    EDITOR_SESSION_INSPECTOR_GET_ATTACHABLE_SCRIPTS => InspectionInspectorGetAttachableScripts {
+        api: "Acacia.Editor.Session.Inspector.GetAttachableScripts",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorGetAttachableScripts)),
@@ -88,8 +88,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    INSPECTION_INSPECTOR_ATTACH_SCRIPT => InspectionInspectorAttachScript {
-        api: "Acacia.Editor.Inspection.Inspector.AttachScript",
+    EDITOR_SESSION_INSPECTOR_ATTACH_SCRIPT => InspectionInspectorAttachScript {
+        api: "Acacia.Editor.Session.Inspector.AttachScript",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorAttachScript)),
@@ -103,8 +103,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: ["The runtime instantiates and ticks the script on play; the script must be compiled (BuildScripts) to run."],
     }
-    INSPECTION_INSPECTOR_DETACH_SCRIPT => InspectionInspectorDetachScript {
-        api: "Acacia.Editor.Inspection.Inspector.DetachScript",
+    EDITOR_SESSION_INSPECTOR_DETACH_SCRIPT => InspectionInspectorDetachScript {
+        api: "Acacia.Editor.Session.Inspector.DetachScript",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorDetachScript)),
@@ -118,8 +118,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: [],
     }
-    INSPECTION_INSPECTOR_SET_SECTION_ENABLED => InspectionInspectorSetSectionEnabled {
-        api: "Acacia.Editor.Inspection.Inspector.SetSectionEnabled",
+    EDITOR_SESSION_INSPECTOR_SET_SECTION_ENABLED => InspectionInspectorSetSectionEnabled {
+        api: "Acacia.Editor.Session.Inspector.SetSectionEnabled",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorSetSectionEnabled)),
@@ -134,8 +134,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: [],
     }
-    INSPECTION_INSPECTOR_GET_VALUE => InspectionInspectorGetValue {
-        api: "Acacia.Editor.Inspection.Inspector.GetValue",
+    EDITOR_SESSION_INSPECTOR_GET_VALUE => InspectionInspectorGetValue {
+        api: "Acacia.Editor.Session.Inspector.GetValue",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorGetValue)),
@@ -150,8 +150,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    INSPECTION_INSPECTOR_SET_VALUE => InspectionInspectorSetValue {
-        api: "Acacia.Editor.Inspection.Inspector.SetValue",
+    EDITOR_SESSION_INSPECTOR_SET_VALUE => InspectionInspectorSetValue {
+        api: "Acacia.Editor.Session.Inspector.SetValue",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorSetValue)),
@@ -168,8 +168,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: ["Exactly one of node or nodes is required, and every supplied node id must be a non-empty string."],
     }
-    INSPECTION_INSPECTOR_ARRAY_EDIT => InspectionInspectorArrayEdit {
-        api: "Acacia.Editor.Inspection.Inspector.ArrayEdit",
+    EDITOR_SESSION_INSPECTOR_ARRAY_EDIT => InspectionInspectorArrayEdit {
+        api: "Acacia.Editor.Session.Inspector.ArrayEdit",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorArrayEdit)),
@@ -188,8 +188,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: ["Errors when the path does not point to an array, an index is out of bounds, or the node is a node instance."],
     }
-    INSPECTION_INSPECTOR_RESET_COMPONENT => InspectionInspectorResetComponent {
-        api: "Acacia.Editor.Inspection.Inspector.ResetComponent",
+    EDITOR_SESSION_INSPECTOR_RESET_COMPONENT => InspectionInspectorResetComponent {
+        api: "Acacia.Editor.Session.Inspector.ResetComponent",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorResetComponent)),
@@ -203,8 +203,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: [],
     }
-    INSPECTION_INSPECTOR_REVERT_PROPERTY => InspectionInspectorRevertProperty {
-        api: "Acacia.Editor.Inspection.Inspector.RevertProperty",
+    EDITOR_SESSION_INSPECTOR_REVERT_PROPERTY => InspectionInspectorRevertProperty {
+        api: "Acacia.Editor.Session.Inspector.RevertProperty",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorRevertProperty)),
@@ -219,8 +219,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: [],
     }
-    INSPECTION_INSPECTOR_REVERT_ALL => InspectionInspectorRevertAll {
-        api: "Acacia.Editor.Inspection.Inspector.RevertAll",
+    EDITOR_SESSION_INSPECTOR_REVERT_ALL => InspectionInspectorRevertAll {
+        api: "Acacia.Editor.Session.Inspector.RevertAll",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorRevertAll)),
@@ -233,8 +233,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: [],
     }
-    SETTINGS_SETTINGS_PAGE_VALUE => SettingsSettingsPageValue {
-        api: "Acacia.Editor.Settings.SettingsPage.Value",
+    EDITOR_SESSION_SETTINGS_PAGE_VALUE => SettingsSettingsPageValue {
+        api: "Acacia.Editor.Session.SettingsPage.Value",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::SettingsSettingsPageValue)),
@@ -248,8 +248,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::History],
         notes: ["A set is validated against the category's schema, saved to the category's settings file and undoable."],
     }
-    SETTINGS_SETTINGS_PAGE_GET_REVISION => SettingsSettingsPageGetRevision {
-        api: "Acacia.Editor.Settings.SettingsPage.GetRevision",
+    EDITOR_SESSION_SETTINGS_PAGE_GET_REVISION => SettingsSettingsPageGetRevision {
+        api: "Acacia.Editor.Session.SettingsPage.GetRevision",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::SettingsSettingsPageGetRevision)),
@@ -262,8 +262,8 @@ route_group! {
         refresh: [],
         notes: ["Pass it to EditFields so the edits are refused once the file changed."],
     }
-    SETTINGS_SETTINGS_PAGE_EDIT_FIELDS => SettingsSettingsPageEditFields {
-        api: "Acacia.Editor.Settings.SettingsPage.EditFields",
+    EDITOR_SESSION_SETTINGS_PAGE_EDIT_FIELDS => SettingsSettingsPageEditFields {
+        api: "Acacia.Editor.Session.SettingsPage.EditFields",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::SettingsSettingsPageEditFields)),

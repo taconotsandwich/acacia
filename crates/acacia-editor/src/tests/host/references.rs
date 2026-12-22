@@ -94,7 +94,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
 
     let schemas = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetComponentSchemas")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetComponentSchemas")
             .with_argument("node", node_id.clone().into()),
     );
     let EditorHostValue::List(schemas) = schemas.value.unwrap() else {
@@ -125,7 +125,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
         ("displayName", "Owner".into()),
     ]);
     let value = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", owner_ref.clone())
             .with_argument("path", "target".into()),
@@ -140,7 +140,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     assert_eq!(string_field(&value, "typeName"), "Game.ITarget");
 
     let ambiguous = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", owner_ref.clone())
             .with_argument("path", "target".into())
@@ -156,7 +156,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     assert!(error.message.contains("referenceId is a RID"));
 
     let invalid_type = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", owner_ref.clone())
             .with_argument("path", "target".into())
@@ -171,7 +171,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     assert!(host.session.snapshot().nodes[0].refs.is_empty());
 
     let created = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", owner_ref.clone())
             .with_argument("path", "target".into())
@@ -193,7 +193,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     assert_eq!(entry.dynamic()["Label"], [2, 0, 0, 0, 7, 8]);
 
     let value = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", owner_ref.clone())
             .with_argument("path", "target".into()),
@@ -204,7 +204,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
 
     for (path, expected_rid) in [("targets[0]", 2_u64), ("aggregate_targets[0].Holder.Target", 3_u64)] {
         let edited = host.dispatch(
-            EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
                 .with_argument("node", node_id.clone().into())
                 .with_argument("componentType", owner_ref.clone())
                 .with_argument("path", path.into())
@@ -215,7 +215,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
         );
         assert!(edited.is_success(), "{path}: {:?}", edited.error);
         let value = host.dispatch(
-            EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValue")
                 .with_argument("node", node_id.clone().into())
                 .with_argument("componentType", owner_ref.clone())
                 .with_argument("path", path.into()),
@@ -231,7 +231,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     );
 
     let cleared = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
             .with_argument("node", node_id.into())
             .with_argument("componentType", owner_ref)
             .with_argument("path", "target".into())

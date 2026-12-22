@@ -63,7 +63,7 @@ fn an_existing_session_with_the_ipc_play_backend_moves_to_its_owner_thread() {
     let handle = thread.handle();
     let after = handle.with_session(|session| session.play_status()).unwrap();
     assert_eq!(after, before);
-    let response = handle.dispatch(EditorHostRequest::new(api::HEADLESS_SNAPSHOT));
+    let response = handle.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_SNAPSHOT));
     assert!(response.error.is_none(), "snapshot: {response:?}");
     thread.stop().unwrap();
 }
@@ -91,12 +91,12 @@ fn session_persists_state_across_requests_and_saves_to_disk() {
         &driver,
         &[
             &format!(
-                r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
+                r#"{{"api":"Acacia.Launcher.Editor.Start","arguments":{{"path":"{}"}}}}"#,
                 project.display()
             ),
-            r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"SessionTestNode","dimension":"3d"}}}"#,
-            r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
-            r#"{"api":"Acacia.Editor.EditorApplication.SaveCurrentWorld","arguments":{}}"#,
+            r#"{"api":"Acacia.Editor.Session.WorldNodes.CreateNode","arguments":{"options":{"name":"SessionTestNode","dimension":"3d"}}}"#,
+            r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#,
+            r#"{"api":"Acacia.Editor.Session.Application.SaveCurrentWorld","arguments":{}}"#,
         ],
     );
 
@@ -127,7 +127,7 @@ fn session_survives_malformed_lines_and_keeps_going() {
         &[
             "not json at all",
             r#"{"arguments":{}}"#,
-            r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
+            r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#,
         ],
     );
 
@@ -145,7 +145,7 @@ fn session_log_records_replayable_requests_and_responses() {
     let mut output = Vec::new();
     run_session_with_log(
         &driver,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#.as_bytes(),
+        r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#.as_bytes(),
         &mut output,
         Some(&mut log),
     )
@@ -156,7 +156,7 @@ fn session_log_records_replayable_requests_and_responses() {
     assert_eq!(log.entries[0].step, 0);
     assert_eq!(
         log.entries[0].request,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#
+        r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#
     );
     assert_eq!(String::from_utf8(output).unwrap().trim(), log.entries[0].response);
 
@@ -180,14 +180,14 @@ fn session_log_records_replayable_requests_and_responses() {
 /// when the log is re-driven against a fresh threaded session.
 #[test]
 fn a_logged_session_replays_clean_against_a_fresh_session_thread() {
-    const RELOAD_STATE: &str = r#"{"api":"Acacia.Editor.Scripting.ScriptReloadState","arguments":{}}"#;
+    const RELOAD_STATE: &str = r#"{"api":"Acacia.Editor.Session.Scripting.ScriptReloadState","arguments":{}}"#;
     let requests = [
         RELOAD_STATE,
-        r#"{"api":"Acacia.Editor.Scripting.LockScriptReload","arguments":{}}"#,
+        r#"{"api":"Acacia.Editor.Session.Scripting.LockScriptReload","arguments":{}}"#,
         "not a request at all",
         RELOAD_STATE,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
-        r#"{"api":"Acacia.Editor.Scripting.UnlockScriptReload","arguments":{}}"#,
+        r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#,
+        r#"{"api":"Acacia.Editor.Session.Scripting.UnlockScriptReload","arguments":{}}"#,
         RELOAD_STATE,
     ];
 
@@ -248,7 +248,7 @@ fn agent_session_lists_new_subsystem_components_as_attachable() {
     let responses = run_lines(
         &driver,
         &[
-            r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"AttachProbe","dimension":"3d"}}}"#,
+            r#"{"api":"Acacia.Editor.Session.WorldNodes.CreateNode","arguments":{"options":{"name":"AttachProbe","dimension":"3d"}}}"#,
         ],
     );
     assert!(responses[0]["error"].is_null(), "create node: {}", responses[0]);
@@ -259,7 +259,7 @@ fn agent_session_lists_new_subsystem_components_as_attachable() {
     let attach = run_lines(
         &driver,
         &[&format!(
-            r#"{{"api":"Acacia.Editor.Inspection.Inspector.GetAttachableComponents","arguments":{{"node":"{node_id}"}}}}"#
+            r#"{{"api":"Acacia.Editor.Session.Inspector.GetAttachableComponents","arguments":{{"node":"{node_id}"}}}}"#
         )],
     );
     assert!(attach[0]["error"].is_null(), "attachable: {}", attach[0]);

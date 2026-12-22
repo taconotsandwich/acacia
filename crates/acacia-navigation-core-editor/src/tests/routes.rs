@@ -8,7 +8,7 @@ use acacia_editor_protocol::{
 #[test]
 fn navigation_bake_describes_the_real_package_alternatives() {
     crate::initialize_editor_registry();
-    let spec = route_spec(api::AUTHORING_NAVIGATION_BAKE).unwrap();
+    let spec = route_spec(api::EDITOR_SESSION_NAVIGATION_BAKE).unwrap();
     let [
         RouteRequirement::RuntimeBackend,
         RouteRequirement::AnyEnginePackage(packages),
@@ -40,7 +40,7 @@ fn navigation_bake_describes_the_real_package_alternatives() {
 #[test]
 fn navigation_bake_answers_like_every_job_route() {
     crate::initialize_editor_registry();
-    let spec = route_spec(api::AUTHORING_NAVIGATION_BAKE).unwrap();
+    let spec = route_spec(api::EDITOR_SESSION_NAVIGATION_BAKE).unwrap();
     assert_eq!(spec.kind, RouteKind::Job);
     assert!(
         spec.result.starts_with("object { jobId: u64 | null, message: string"),

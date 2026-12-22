@@ -41,18 +41,18 @@ fn asset_reply(reply: Value) -> Option<AssetInfo> {
 
 /// The asset `id`, or `None` when the project has no such asset.
 pub fn asset(id: &str) -> Result<Option<AssetInfo>, DocumentError> {
-    invoke(api::ASSETS_EDITOR_ASSETS_GET_ASSET, json!({ "id": id })).map(asset_reply)
+    invoke(api::EDITOR_SESSION_ASSETS_GET_ASSET, json!({ "id": id })).map(asset_reply)
 }
 
 /// The asset imported from the project-relative `path`, if there is one.
 pub fn asset_at_path(path: &str) -> Result<Option<AssetInfo>, DocumentError> {
-    invoke(api::ASSETS_EDITOR_ASSETS_GET_ASSET_AT_PATH, json!({ "path": path })).map(asset_reply)
+    invoke(api::EDITOR_SESSION_ASSETS_GET_ASSET_AT_PATH, json!({ "path": path })).map(asset_reply)
 }
 
 /// The assets anywhere under the project folder `folder`.
 pub fn assets_under(folder: &str) -> Result<Vec<AssetInfo>, DocumentError> {
     let reply = invoke(
-        api::ASSETS_EDITOR_ASSETS_SEARCH,
+        api::EDITOR_SESSION_ASSETS_SEARCH,
         json!({ "query": { "folder": folder } }),
     )?;
     Ok(reply["assets"]
@@ -63,7 +63,7 @@ pub fn assets_under(folder: &str) -> Result<Vec<AssetInfo>, DocumentError> {
 
 /// The whole source of the asset `id`.
 pub fn read_bytes(id: &str) -> Result<Vec<u8>, DocumentError> {
-    let route = api::ASSETS_EDITOR_ASSETS_READ_BYTES;
+    let route = api::EDITOR_SESSION_ASSETS_READ_BYTES;
     let encoded = text_reply(route, invoke(route, json!({ "id": id }))?)?;
     BASE64
         .decode(encoded)
@@ -74,7 +74,7 @@ pub fn read_bytes(id: &str) -> Result<Vec<u8>, DocumentError> {
 /// it, as one undo step labelled `label`. A failed import leaves the file as
 /// it was. Returns the asset's id.
 pub fn write_bytes(path: &str, bytes: &[u8], label: &str) -> Result<String, DocumentError> {
-    let route = api::ASSETS_EDITOR_ASSETS_WRITE_BYTES;
+    let route = api::EDITOR_SESSION_ASSETS_WRITE_BYTES;
     let reply = invoke(
         route,
         json!({ "path": path, "bytes": BASE64.encode(bytes), "undoLabel": label }),
@@ -84,13 +84,13 @@ pub fn write_bytes(path: &str, bytes: &[u8], label: &str) -> Result<String, Docu
 
 /// The revision of the asset's source file: the digest of its bytes.
 pub fn source_revision(id: &str) -> Result<String, DocumentError> {
-    let route = api::ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION;
+    let route = api::EDITOR_SESSION_ASSETS_GET_SOURCE_REVISION;
     text_reply(route, invoke(route, json!({ "id": id }))?)
 }
 
 /// The revision of the settings file of `category`.
 pub fn settings_revision(category: &str) -> Result<String, DocumentError> {
-    let route = api::SETTINGS_SETTINGS_PAGE_GET_REVISION;
+    let route = api::EDITOR_SESSION_SETTINGS_PAGE_GET_REVISION;
     text_reply(route, invoke(route, json!({ "category": category }))?)
 }
 
@@ -134,18 +134,18 @@ impl FieldEdit {
 pub fn edit_settings(category: &str, revision: &str, label: &str, edits: &[FieldEdit]) -> Result<(), DocumentError> {
     let edits: Vec<Value> = edits.iter().map(FieldEdit::to_route).collect();
     invoke(
-        api::SETTINGS_SETTINGS_PAGE_EDIT_FIELDS,
+        api::EDITOR_SESSION_SETTINGS_PAGE_EDIT_FIELDS,
         json!({ "category": category, "revision": revision, "undoLabel": label, "edits": edits }),
     )
     .map(|_| ())
 }
 
 pub fn undo() -> Result<(), DocumentError> {
-    invoke(api::UNDO_EDITOR_UNDO_UNDO, json!({})).map(|_| ())
+    invoke(api::EDITOR_SESSION_UNDO_UNDO, json!({})).map(|_| ())
 }
 
 pub fn redo() -> Result<(), DocumentError> {
-    invoke(api::UNDO_EDITOR_UNDO_REDO, json!({})).map(|_| ())
+    invoke(api::EDITOR_SESSION_UNDO_REDO, json!({})).map(|_| ())
 }
 
 /// Everything recorded between [`UndoGroup::begin`] and the group's end lands
@@ -157,7 +157,7 @@ pub struct UndoGroup {
 
 impl UndoGroup {
     pub fn begin(label: &str) -> Result<Self, DocumentError> {
-        let route = api::UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE;
+        let route = api::EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE;
         let reply = invoke(route, json!({ "label": label }))?;
         let id = reply.as_u64().ok_or_else(|| DocumentError::UnexpectedReply {
             route,
@@ -173,7 +173,7 @@ impl UndoGroup {
 
     fn finish(&mut self) -> Result<(), DocumentError> {
         match self.id.take() {
-            Some(id) => invoke(api::UNDO_EDITOR_UNDO_END_OPERATION_SCOPE, json!({ "id": id })).map(|_| ()),
+            Some(id) => invoke(api::EDITOR_SESSION_UNDO_END_OPERATION_SCOPE, json!({ "id": id })).map(|_| ()),
             None => Ok(()),
         }
     }

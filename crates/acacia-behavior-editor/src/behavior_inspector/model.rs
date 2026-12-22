@@ -54,11 +54,11 @@ impl From<InspectorRouteError> for BehaviorInspectorError {
     }
 }
 
-const PLAY_INSPECTION_SESSION: &str = "Acacia.Editor.Inspection.Play.Session";
-const PLAY_INSPECT: &str = "Acacia.Editor.Inspection.Play.Inspect";
-const PLAY_INSPECTION_COMMAND: &str = "Acacia.Editor.Inspection.Play.Command";
-const FIND_DOCUMENT: &str = "Acacia.Editor.Authoring.Graph.FindDocument";
-const REVEAL_NODE: &str = "Acacia.Editor.Authoring.Graph.RevealNode";
+const PLAY_INSPECTION_SESSION: &str = "Acacia.Editor.Session.Play.Session";
+const PLAY_INSPECT: &str = "Acacia.Editor.Session.Play.Inspect";
+const PLAY_INSPECTION_COMMAND: &str = "Acacia.Editor.Session.Play.Command";
+const FIND_DOCUMENT: &str = "Acacia.Editor.Session.Graph.FindDocument";
+const REVEAL_NODE: &str = "Acacia.Editor.Session.Graph.RevealNode";
 
 const NOT_PLAYING: &str = "Not playing.";
 

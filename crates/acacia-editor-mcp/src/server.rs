@@ -19,6 +19,7 @@ use tracing::Instrument;
 
 use crate::tools;
 use acacia_editor_client::EditorClient;
+use acacia_editor_protocol::routes::api::{EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS};
 
 /// Longer than the 30 seconds `observe` may wait, so a full wait finishes
 /// rather than timing out.
@@ -75,7 +76,7 @@ impl ServerHandler for EditorMcpServer {
                 "acacia-editor-mcp",
                 env!("CARGO_PKG_VERSION"),
             ))
-            .with_instructions(format!("Search with the list tool, then ask it for the chosen operation with schema=true before calling the run tool. This connection stays with one editor session, windowed or headless. Edits share the unsaved state of the editor. Batches stop at the first error and keep earlier edits, unless atomic=true takes them all back. Pass expectRevision from session.status so that an edit based on an old read fails instead of landing on newer work. Carry the observe tool's cursors forward, re-query state after a gap, and observe every returned jobId until terminal to obtain its result. Run session.status to learn whether the session is ready for work. Request cancellation through jobs.cancel; disconnects do not cancel work. An abandoned job ignored cancellation and may still be running; an interrupted job's session ended first, so its edits are partial. Never replay an edit with an uncertain outcome automatically.{access}"))
+            .with_instructions(format!("Search with the list tool, then ask it for the chosen operation with schema=true before calling the run tool. This connection stays with one editor session, windowed or headless. Edits share the unsaved state of the editor. Batches stop at the first error and keep earlier edits, unless atomic=true takes them all back. Pass expectRevision from {EDITOR_SESSION_STATUS} so that an edit based on an old read fails instead of landing on newer work. Carry the observe tool's cursors forward, re-query state after a gap, and observe every returned jobId until terminal to obtain its result. Run {EDITOR_SESSION_STATUS} to learn whether the session is ready for work. Request cancellation through {EDITOR_SESSION_JOBS_CANCEL}; disconnects do not cancel work. An abandoned job ignored cancellation and may still be running; an interrupted job's session ended first, so its edits are partial. Never replay an edit with an uncertain outcome automatically.{access}"))
     }
 
     async fn list_tools(

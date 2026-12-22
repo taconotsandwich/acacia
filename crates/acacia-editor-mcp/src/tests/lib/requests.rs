@@ -42,7 +42,7 @@ fn stalled_editor(path: &Path) -> (mpsc::UnboundedReceiver<Seen>, JoinHandle<()>
                     .as_str()
                     .unwrap()
                     .to_owned();
-                if operation == api::HEADLESS_SNAPSHOT {
+                if operation == api::EDITOR_SESSION_SNAPSHOT {
                     let reply = success_reply(json!({ "freshConnection": true }));
                     stream
                         .get_mut()
@@ -75,7 +75,7 @@ async fn assert_recovered(client: &mut McpClient) {
         .request(
             "tools/call",
             json!({
-                "name": "run", "arguments": { "operation": api::HEADLESS_SNAPSHOT }
+                "name": "run", "arguments": { "operation": api::EDITOR_SESSION_SNAPSHOT }
             }),
         )
         .await;
@@ -90,8 +90,10 @@ async fn timed_out_edits_release_the_connection_without_replay() {
     let path = dir.path().join("editor.sock");
     let (mut events, shell) = stalled_editor(&path);
     let (mut client, _) = McpClient::connect(EditorClient::new(path)).await;
-    client.send(&send_tool(100, api::WORLD_WORLD_NODES_CREATE_NODE)).await;
-    let create = api::WORLD_WORLD_NODES_CREATE_NODE.to_owned();
+    client
+        .send(&send_tool(100, api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE))
+        .await;
+    let create = api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE.to_owned();
     assert_eq!(next_seen(&mut events).await, Seen::Edit(create.clone()));
     let ping = client.request("ping", Value::Null).await;
     assert_eq!(ping["result"], json!({}));
@@ -120,8 +122,8 @@ async fn cancellation_drops_every_edit_in_flight() {
     let path = dir.path().join("editor.sock");
     let (mut events, shell) = stalled_editor(&path);
     let (mut client, _) = McpClient::connect(EditorClient::new(path)).await;
-    let create = api::WORLD_WORLD_NODES_CREATE_NODE.to_owned();
-    let select = api::WORLD_SELECTION_SET.to_owned();
+    let create = api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE.to_owned();
+    let select = api::EDITOR_SESSION_SELECTION_SET.to_owned();
     client.send(&send_tool(100, &create)).await;
     assert_eq!(next_seen(&mut events).await, Seen::Edit(create.clone()));
     // The second edit reaches the editor while the first is still in flight.

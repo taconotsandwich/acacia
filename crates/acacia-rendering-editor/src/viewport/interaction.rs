@@ -32,7 +32,7 @@ impl ViewportRenderer {
     /// so nodes without a mesh can be picked.
     ///
     /// This is the left-click selection path: the shell maps the returned id
-    /// straight to `World.Selection.Set`. No GPU is required: it reads world
+    /// straight to `Session.Selection.Set`. No GPU is required: it reads world
     /// transforms, mesh bounds and tilemap cells, so it works on the
     /// headless/no-adapter path.
     pub fn pick_node_at(&self, x: f32, y: f32) -> Option<String> {

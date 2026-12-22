@@ -132,7 +132,7 @@ impl ShapeTools {
         let clear = self
             .thread
             .handle()
-            .dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Clear"));
+            .dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Clear"));
         assert!(clear.is_success(), "{clear:?}");
     }
 

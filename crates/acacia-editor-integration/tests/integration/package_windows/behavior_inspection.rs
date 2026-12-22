@@ -29,7 +29,7 @@ use acacia_editor_host::editor_services::fixture::{install_linked_editors, updat
 const WINDOW: &str = "acacia.behavior.inspector";
 const DOCUMENT: &str = "package://acacia-behavior/behavior-inspector.html";
 const MENU: &str = "menu:Window/Behavior Inspector";
-const PLAY_INSPECT: &str = "Acacia.Editor.Inspection.Play.Inspect";
+const PLAY_INSPECT: &str = "Acacia.Editor.Session.Play.Inspect";
 const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
 
 const BRAIN: &str = r#"using Acacia.Engine;
@@ -367,7 +367,7 @@ _graph = "{}"
 
     // A new session makes everything read from the old one stale, at the route and in the panel,
     // and starts clean: nothing it forced carries over.
-    let old = routes("Acacia.Editor.Inspection.Play.Session", json!({})).unwrap()["session"]
+    let old = routes("Acacia.Editor.Session.Play.Session", json!({})).unwrap()["session"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -375,11 +375,7 @@ _graph = "{}"
         let mut session = services.session().borrow_mut();
         session.exit_play_mode().unwrap();
         assert_eq!(
-            routed(
-                request("Acacia.Editor.Inspection.Play.Session", json!({})),
-                &mut session
-            )
-            .unwrap()["session"],
+            routed(request("Acacia.Editor.Session.Play.Session", json!({})), &mut session).unwrap()["session"],
             Value::Null
         );
         enter_paused(&mut session);

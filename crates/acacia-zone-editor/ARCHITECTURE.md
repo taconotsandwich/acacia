@@ -85,7 +85,7 @@ same report from authored nodes and on-disk profiles in a scratch `World`.
 3. Creating or cloning a profile refuses an existing path, writes the
    file atomically, imports it, and deletes the file if the import
    fails. Cloning validates and round-trips the source document.
-4. Gizmo drags commit through `INSPECTION_INSPECTOR_SET_VALUE`, so a
+4. Gizmo drags commit through `EDITOR_SESSION_INSPECTOR_SET_VALUE`, so a
    drag is an ordinary undoable property edit on the node.
 5. `discover_world_anchors` finds anchors by a field with the
    `ZoneLayers` attribute (and an optional `ZoneAnchor` field), skipping

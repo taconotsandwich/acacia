@@ -103,7 +103,7 @@ fn reverting_an_instance_during_play_reaches_each_member_it_changed() {
 fn route(session: &mut EditorSession, api: &str, arguments: Vec<(&str, EditorHostValue)>) {
     let node = session.snapshot().nodes[0].id.clone();
     let request = arguments.into_iter().fold(
-        EditorHostRequest::new(format!("Acacia.Editor.Inspection.Inspector.{api}")).with_argument("node", node.into()),
+        EditorHostRequest::new(format!("Acacia.Editor.Session.Inspector.{api}")).with_argument("node", node.into()),
         |request, (name, value)| request.with_argument(name, value),
     );
     let response = EditorHost::new().dispatch(session, request);
@@ -118,7 +118,7 @@ fn world_inspector_component_field_route_during_play_reaches_the_running_game() 
     let host = EditorHost::new();
     let component = host.dispatch(
         &mut session,
-        EditorHostRequest::new("Acacia.Editor.World.WorldInspector.SetComponentField")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldInspector.SetComponentField")
             .with_argument("node", node.into())
             .with_argument("component", "Light".into())
             .with_argument("field", "weight".into())
@@ -140,7 +140,7 @@ fn world_inspector_script_field_route_during_play_reaches_the_running_game() {
     let node = session.snapshot().nodes[0].id.clone();
     let response = EditorHost::new().dispatch(
         &mut session,
-        EditorHostRequest::new("Acacia.Editor.World.WorldInspector.SetScriptField")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldInspector.SetScriptField")
             .with_argument("node", node.into())
             .with_argument("scriptName", "Game.Spin".into())
             .with_argument("field", "speed".into())

@@ -2432,7 +2432,7 @@ files = [
   "EditorHostBridge.cs",
   "EditorLighting.cs",
   "EditorReports.cs",
-  "EditorRoutes.g.cs",
+  "Routes.g.cs",
   "Inspection/InspectorFieldKind.cs",
   "Inspection/InspectorSchemaSource.cs",
   "Inspection/PropertyValueKind.cs",

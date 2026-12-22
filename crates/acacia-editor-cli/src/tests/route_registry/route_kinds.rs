@@ -40,9 +40,11 @@ const LAUNCHER_ROUTES: usize = 7;
 const SESSION_ROUTES: usize = 199;
 const WINDOW_ROUTES: usize = 11;
 
-/// Managed route ids carry no spec; `route_ids` chains them after the specs.
+/// Managed routes and built-in tools carry no spec; `route_ids` chains their
+/// ids after the specs.
 const MANAGED_ROUTE_IDS: usize = 30;
-const DECLARED_ROUTE_IDS: usize = TOTAL_ROUTES + MANAGED_ROUTE_IDS;
+const BUILTIN_TOOL_IDS: usize = 3;
+const DECLARED_ROUTE_IDS: usize = TOTAL_ROUTES + MANAGED_ROUTE_IDS + BUILTIN_TOOL_IDS;
 
 /// `ROUTE_GROUPS` in declaration order, with the group size each one pins.
 const GROUP_LENGTHS: [(&str, usize); 25] = [
@@ -200,7 +202,7 @@ fn the_route_id_set_has_no_duplicates() {
     assert_eq!(spec_apis.len(), TOTAL_ROUTES, "two route specs share an api string");
     assert_eq!(
         ids.len() - spec_apis.len(),
-        MANAGED_ROUTE_IDS,
-        "managed route id count moved"
+        MANAGED_ROUTE_IDS + BUILTIN_TOOL_IDS,
+        "the count of route ids without a spec moved"
     );
 }

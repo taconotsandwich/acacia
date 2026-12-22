@@ -119,7 +119,7 @@ impl Gate {
         let submitted = self.dispatch(
             "run",
             json!({"batch":[
-                {"operation":routes::api::BUILD_BUILD_PLAYER,"args":{"target":"web"}},
+                {"operation":routes::api::PROJECT_BUILD,"args":{"target":"web"}},
                 {"operation":"fixture.agentic.create","args":{"name":"After build"}}
             ]}),
         );
@@ -179,7 +179,10 @@ fn a_job_step_lasts_as_long_as_its_job_and_reports_how_it_ended() {
 fn cancelling_an_invocation_reaches_the_job_it_follows() {
     let gate = Gate::start();
     let id = gate.run_build_then_create();
-    gate.dispatch("run", json!({"operation":"jobs.cancel","args":{"jobId":id}}));
+    gate.dispatch(
+        "run",
+        json!({"operation":"Acacia.Editor.Session.Jobs.Cancel","args":{"jobId":id}}),
+    );
     gate.cancelled.recv_timeout(WAIT).unwrap();
     let job = gate.finished(&id);
     assert_eq!(job["status"], "cancelled", "{job}");

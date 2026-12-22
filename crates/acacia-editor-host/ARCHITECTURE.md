@@ -46,9 +46,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Key types
 
-- `Build.BuildPlayer`: direct player builds and pipeline requests
+- `Acacia.Project.Build`: direct player builds and pipeline requests
   (`waitForCompletion=true` returns `BuildReport`, else a job id).
-- `Build.BuildPipeline.Clean`: runs `acacia clean` via
+- `Acacia.Project.Clean`: runs `acacia clean` via
   `clean_project_player` while idle. `PlayerBuild` carries `RuntimeRole`.
 - `SessionHandle`: a `Send + Sync + Clone` handle of a query router and one
   channel; each mutating route is one message with a private reply.

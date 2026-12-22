@@ -78,9 +78,7 @@ fn package_routes_fail_closed_when_pending_recovery_conflicts_with_external_edit
     drop(refresh);
     let mut host = EditorFixture::with_session(session);
 
-    let response = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Packages.EnginePackages.GetPackages",
-    ));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Project.EnginePackages.List"));
 
     let error = response.error.expect("conflicting recovery must fail");
     assert_eq!(error.kind, EditorHostErrorKind::State);
@@ -104,9 +102,7 @@ fn package_routes_fail_closed_when_pending_recovery_conflicts_with_external_edit
     );
 
     std::fs::write(project_dir.join("acacia.toml"), original_manifest).expect("repair manifest");
-    let retry = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Packages.EnginePackages.GetPackages",
-    ));
+    let retry = host.dispatch(EditorHostRequest::new("Acacia.Project.EnginePackages.List"));
 
     assert!(retry.is_success(), "recovery retry failed: {retry:?}");
     assert!(!host.session.package_refresh_recovery_pending());
@@ -138,7 +134,7 @@ fn failed_early_manifest_rollback_sets_the_session_recovery_gate() {
     let mut host = EditorFixture::with_session(session);
 
     let refresh = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
 
@@ -163,7 +159,7 @@ fn failed_early_manifest_rollback_sets_the_session_recovery_gate() {
         b"[project]\nname = \"external-edit\"\n"
     );
 
-    let blocked = host.dispatch(EditorHostRequest::new("Acacia.Editor.Build.BuildScripts"));
+    let blocked = host.dispatch(EditorHostRequest::new("Acacia.Project.Scripts.Build"));
     let blocked_error = blocked
         .error
         .expect("session must be gated after failed early rollback");

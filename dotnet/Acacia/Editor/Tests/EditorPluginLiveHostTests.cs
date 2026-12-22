@@ -34,7 +34,7 @@ public sealed class EditorPluginLiveHostTests
                 );
                 EditorCommands.Execute("test.live");
             });
-            Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, _requests);
+            Assert.Equal(new[] { Routes.EDITOR_SESSION_CONSOLE_CLEAR }, _requests);
             bind(null);
             session.Invoke(() => Assert.Throws<EditorBridgeUnavailableException>(EditorConsole.Clear));
             Assert.Single(_requests);
@@ -75,7 +75,7 @@ public sealed class EditorPluginLiveHostTests
                 );
             var result = Run();
             Assert.True(result.TryGetProperty("value", out _));
-            Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, _requests);
+            Assert.Equal(new[] { Routes.EDITOR_SESSION_CONSOLE_CLEAR }, _requests);
             bind(null);
             result = Run();
             Assert.Equal("tool_failed", result.GetProperty("error").GetProperty("code").GetString());

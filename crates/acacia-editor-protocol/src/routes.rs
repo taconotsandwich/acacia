@@ -321,6 +321,7 @@ pub fn route_ids() -> impl Iterator<Item = RouteId> {
     route_specs()
         .map(RouteSpec::id)
         .chain(registry::managed_route_ids().iter().copied())
+        .chain(registry::builtin_route_ids().iter().copied())
 }
 
 pub fn route_spec(api: &str) -> Option<&'static RouteSpec> {

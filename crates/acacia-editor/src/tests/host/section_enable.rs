@@ -34,7 +34,7 @@ fn section_enable_accepts_every_set_value_component_key() {
         state.set_nodes(vec![node]);
         let mut host = EditorFixture::with_session(EditorSession::from_state(state));
         let value = host.dispatch(
-            EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
                 .with_argument("node", id.clone().into())
                 .with_argument("componentType", key.clone().into())
                 .with_argument("path", "weight".into())
@@ -49,7 +49,7 @@ fn section_enable_accepts_every_set_value_component_key() {
         assert!(value.is_success(), "SetValue {key}: {value:?}");
         for enabled in [false, true] {
             let response = host.dispatch(
-                EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetSectionEnabled")
+                EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetSectionEnabled")
                     .with_argument("node", id.clone().into())
                     .with_argument("section", key.clone().into())
                     .with_argument("enabled", enabled.into()),

@@ -34,7 +34,7 @@ fn create(name: &str) -> Value {
 fn route_create(services: &Rc<EditorServices>, name: &str) -> String {
     let response = invoke(
         services,
-        api::WORLD_WORLD_NODES_CREATE_NODE,
+        api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,
         json!({"options":{"name":name,"dimension":"general"}}),
     );
     assert!(response.is_success(), "{response:?}");
@@ -62,7 +62,7 @@ fn a_successful_atomic_batch_lands_in_one_tick_as_one_undo_step() {
     assert_eq!(job["status"], "succeeded", "{job}");
     assert_eq!(job["result"]["value"]["results"].as_array().unwrap().len(), 2);
 
-    let undone = invoke(&services, api::UNDO_EDITOR_UNDO_UNDO, json!({}));
+    let undone = invoke(&services, api::EDITOR_SESSION_UNDO_UNDO, json!({}));
     assert!(undone.is_success(), "{undone:?}");
     assert_eq!(names(&services), before);
     services.shutdown_with_host();
@@ -100,11 +100,11 @@ fn every_kind_of_world_edit_rolls_back() {
         &services,
         json!({
             "batch":[
-                step(api::WORLD_WORLD_NODES_RENAME, json!({"node":child,"name":"Renamed"})),
-                step(api::WORLD_WORLD_NODES_SET_ENABLED, json!({"node":child,"enabled":false})),
-                step(api::WORLD_WORLD_NODES_REPARENT, json!({"node":child,"newParent":parent})),
-                step(api::WORLD_WORLD_NODES_DUPLICATE, json!({"node":parent})),
-                step(api::WORLD_WORLD_NODES_DELETE, json!({"node":child})),
+                step(api::EDITOR_SESSION_WORLD_NODES_RENAME, json!({"node":child,"name":"Renamed"})),
+                step(api::EDITOR_SESSION_WORLD_NODES_SET_ENABLED, json!({"node":child,"enabled":false})),
+                step(api::EDITOR_SESSION_WORLD_NODES_REPARENT, json!({"node":child,"newParent":parent})),
+                step(api::EDITOR_SESSION_WORLD_NODES_DUPLICATE, json!({"node":parent})),
+                step(api::EDITOR_SESSION_WORLD_NODES_DELETE, json!({"node":child})),
                 {"operation":"fixture.agentic.fail"}
             ],
             "atomic":true
@@ -143,12 +143,12 @@ fn operations_outside_the_atomic_rule_are_refused_before_anything_runs() {
     let services = fixture();
     let before = names(&services);
     for operation in [
-        api::WORLD_SELECTION_CLEAR,
-        api::BUILD_BUILD_PLAYER,
-        api::UNDO_EDITOR_UNDO_UNDO,
-        api::LAUNCHER_LAUNCHER_RECENT_PROJECTS,
-        "jobs.cancel",
-        "session.status",
+        api::EDITOR_SESSION_SELECTION_CLEAR,
+        api::PROJECT_BUILD,
+        api::EDITOR_SESSION_UNDO_UNDO,
+        api::LAUNCHER_PROJECTS_LIST,
+        "Acacia.Editor.Session.Jobs.Cancel",
+        "Acacia.Editor.Session.Status",
     ] {
         let submitted = invoke(
             &services,
@@ -168,10 +168,7 @@ fn operations_outside_the_atomic_rule_are_refused_before_anything_runs() {
 fn a_tool_calling_a_route_outside_the_atomic_rule_fails_the_batch() {
     let services = fixture();
     let before = names(&services);
-    for route in [
-        api::DIAGNOSTICS_EDITOR_CONSOLE_CLEAR,
-        api::LAUNCHER_LAUNCHER_RECENT_PROJECTS,
-    ] {
+    for route in [api::EDITOR_SESSION_CONSOLE_CLEAR, api::LAUNCHER_PROJECTS_LIST] {
         let job = run(
             &services,
             json!({
@@ -190,7 +187,7 @@ fn a_tool_calling_a_route_outside_the_atomic_rule_fails_the_batch() {
 #[test]
 fn an_atomic_batch_runs_session_queries_directly_and_from_a_tool() {
     let services = fixture();
-    let query = api::DIAGNOSTICS_EDITOR_CONSOLE_GET_ENTRIES;
+    let query = api::EDITOR_SESSION_CONSOLE_GET_ENTRIES;
     let job = run(
         &services,
         json!({

@@ -171,7 +171,7 @@ pub struct EditorPanelSnapshot {
 
 /// The serialized-reference field values one component contributes on one node.
 ///
-/// `Inspection.Inspector.GetValue` reads a single path out of this; carrying the
+/// `Session.Inspector.GetValue` reads a single path out of this; carrying the
 /// whole set lets the snapshot answer it without the expanded node graph.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComponentReferenceValues {

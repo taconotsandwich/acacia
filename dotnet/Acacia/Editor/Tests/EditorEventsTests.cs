@@ -70,7 +70,7 @@ public sealed class EditorEventsTests
         Assert.True(
             events.TryDispatch(
                 new EditorHostRequest(
-                    EditorRoutes.EDITOR_EVENTS_SUBSCRIBE,
+                    Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE,
                     new Dictionary<string, object?>
                     {
                         ["kind"] = EditorEventKind.ConsoleEntryReceived,
@@ -155,7 +155,7 @@ public sealed class EditorEventsTests
         Assert.True(
             events.TryDispatch(
                 new EditorHostRequest(
-                    EditorRoutes.EDITOR_EVENTS_SUBSCRIBE,
+                    Routes.EDITOR_WINDOW_EVENTS_SUBSCRIBE,
                     new Dictionary<string, object?> { ["kind"] = EditorEventKind.UndoChanged, ["handler"] = handler },
                     ExpectedResultType: null
                 ),

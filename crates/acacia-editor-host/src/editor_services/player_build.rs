@@ -12,7 +12,7 @@ use super::EditorServices;
 use crate::builds::{PlayerBuild, PlayerBuildOrigin};
 
 impl EditorServices {
-    /// `Build.BuildPlayer`: handles both direct player build arguments
+    /// `Project.Build`: handles both direct player build arguments
     /// (which need no platform-build package and return a job id) and
     /// pipeline build requests (`id` or `profile` object with optional
     /// `options`).

@@ -37,7 +37,7 @@ fn play_refuses_history_replay_through_every_host_entry() {
                     let result = if redo { session.redo() } else { session.undo() };
                     assert!(!result.is_success(), "{action}: {result:?}");
                 } else {
-                    let request = EditorHostRequest::new(format!("Acacia.Editor.Undo.EditorUndo.{action}"));
+                    let request = EditorHostRequest::new(format!("Acacia.Editor.Session.Undo.{action}"));
                     let host = EditorHost::new();
                     let response = if entry == 1 {
                         host.dispatch(&mut session, request)
@@ -62,7 +62,7 @@ fn play_history_queries_agree_with_the_edit_menu() {
     for paused in [false, true] {
         let mut session = playing(paused);
         for action in ["CanUndo", "CanRedo"] {
-            let request = EditorHostRequest::new(format!("Acacia.Editor.Undo.EditorUndo.{action}"));
+            let request = EditorHostRequest::new(format!("Acacia.Editor.Session.Undo.{action}"));
             let host = EditorHost::new();
             let response = host.dispatch(&mut session, request.clone());
             assert_eq!(response.value, Some(EditorHostValue::Bool(false)), "{action}");

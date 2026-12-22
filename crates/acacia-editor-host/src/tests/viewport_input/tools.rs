@@ -120,7 +120,7 @@ fn active_tool_property_refuses_unavailable_tools_without_deactivating_the_curre
             asset_preview: None,
             game_view: None,
         },
-        &acacia_editor_protocol::EditorHostRequest::new("Acacia.Editor.Viewports.Viewport.ActiveTool")
+        &acacia_editor_protocol::EditorHostRequest::new("Acacia.Editor.Window.Viewport.ActiveTool")
             .with_argument("id", "world".into())
             .with_argument("value", "fixture.tool.unavailable".into()),
     );
@@ -297,7 +297,7 @@ fn captured_tool_retains_its_undo_scope_until_release() {
     tools.services.sync_active_tool();
     let clear = acacia_editor::host::EditorHost::new().dispatch(
         &mut tools.services.session().borrow_mut(),
-        acacia_editor_protocol::EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Clear"),
+        acacia_editor_protocol::EditorHostRequest::new("Acacia.Editor.Session.Undo.Clear"),
     );
     assert!(clear.is_success(), "{clear:?}");
     tools.pointer(WorldPointerPhase::Down);

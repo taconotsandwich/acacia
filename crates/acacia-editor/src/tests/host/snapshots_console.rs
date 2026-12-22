@@ -7,7 +7,7 @@ fn host_routes_session_snapshot() {
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let mut host = EditorFixture::with_session(session);
 
-    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.Session"));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Application.Summary"));
 
     assert!(response.is_success());
     let value = response.value.unwrap();
@@ -24,25 +24,31 @@ fn application_routes_drive_the_installed_backend_and_session_state() {
         .install_play_backend(LogPlayBackend::new(Vec::new()))
         .unwrap();
 
-    let enter = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.EnterPlayMode"));
+    let enter = host.dispatch(EditorHostRequest::new(
+        "Acacia.Editor.Session.Application.EnterPlayMode",
+    ));
     assert!(enter.is_success(), "enter failed: {enter:?}");
     assert_eq!(host.session.play_session_state(), PlaySessionState::Playing);
 
-    let pause = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.PausePlayMode"));
+    let pause = host.dispatch(EditorHostRequest::new(
+        "Acacia.Editor.Session.Application.PausePlayMode",
+    ));
     assert!(pause.is_success(), "pause failed: {pause:?}");
     assert_eq!(host.session.play_session_state(), PlaySessionState::Paused);
 
     let step = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.EditorApplication.StepFrame").with_argument("frames", 3_u64.into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Application.StepFrame").with_argument("frames", 3_u64.into()),
     );
     assert!(step.is_success(), "step failed: {step:?}");
     assert_eq!(host.session.play_session_state(), PlaySessionState::Paused);
 
-    let exit = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.ExitPlayMode"));
+    let exit = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Application.ExitPlayMode"));
     assert!(exit.is_success(), "exit failed: {exit:?}");
     assert_eq!(host.session.play_session_state(), PlaySessionState::Stopped);
 
-    let state = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState"));
+    let state = host.dispatch(EditorHostRequest::new(
+        "Acacia.Editor.Session.Application.PlayModeState",
+    ));
     assert_eq!(
         state.value.and_then(|value| value.as_str().map(str::to_owned)),
         Some("Edit".to_string())
@@ -59,7 +65,7 @@ fn headless_snapshot_reports_inspector_target_state() {
     state.select_node("node-b");
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
 
-    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Snapshot"));
 
     assert!(response.is_success());
     let value = response.value.unwrap();
@@ -83,7 +89,7 @@ fn headless_snapshot_reports_validation_diagnostics() {
     state.set_nodes(vec![node]);
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
 
-    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Snapshot"));
 
     assert!(response.is_success());
     let value = response.value.unwrap();
@@ -110,7 +116,7 @@ fn console_route_filters_validation_diagnostics() {
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
 
     let entries = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.GetEntries").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Session.Console.GetEntries").with_argument(
             "filter",
             object([
                 ("minimumLevel", "Warn".into()),
@@ -138,30 +144,26 @@ fn console_route_collapses_duplicate_entries_when_enabled() {
     state.report_warn("Other warning", "runtime");
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
 
-    let all = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
-    ));
+    let all = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Console.GetEntries"));
     let Some(EditorHostValue::List(all)) = all.value else {
         panic!("expected console entry list");
     };
     assert_eq!(all.len(), 3);
 
     let collapse = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled")
+        EditorHostRequest::new("Acacia.Editor.Session.Console.SetCollapseEnabled")
             .with_argument("enabled", true.into()),
     );
     assert!(collapse.is_success());
 
-    let collapsed = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
-    ));
+    let collapsed = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Console.GetEntries"));
     let Some(EditorHostValue::List(collapsed)) = collapsed.value else {
         panic!("expected collapsed console entry list");
     };
     assert_eq!(collapsed.len(), 2);
 
     let expanded = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.GetEntries")
+        EditorHostRequest::new("Acacia.Editor.Session.Console.GetEntries")
             .with_argument("filter", object([("includeCollapsed", true.into())])),
     );
     let Some(EditorHostValue::List(expanded)) = expanded.value else {
@@ -185,19 +187,23 @@ fn error_pause_pauses_play_mode_only_for_runtime_errors() {
         .unwrap();
 
     let enable = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled")
+        EditorHostRequest::new("Acacia.Editor.Session.Console.SetErrorPauseEnabled")
             .with_argument("enabled", true.into()),
     );
     assert!(enable.is_success());
     assert!(
-        host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.EnterPlayMode",))
-            .is_success()
+        host.dispatch(EditorHostRequest::new(
+            "Acacia.Editor.Session.Application.EnterPlayMode",
+        ))
+        .is_success()
     );
     assert!(
-        host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.StepFrame",))
+        host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Application.StepFrame",))
             .is_success()
     );
-    let state = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState"));
+    let state = host.dispatch(EditorHostRequest::new(
+        "Acacia.Editor.Session.Application.PlayModeState",
+    ));
     assert_eq!(
         state.value.and_then(|value| value.as_str().map(str::to_string)),
         Some("Playing".to_string())
@@ -210,19 +216,23 @@ fn error_pause_pauses_play_mode_only_for_runtime_errors() {
         .install_play_backend(LogPlayBackend::new(vec![PlayLog::error("runtime failed")]))
         .unwrap();
     let enable = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled")
+        EditorHostRequest::new("Acacia.Editor.Session.Console.SetErrorPauseEnabled")
             .with_argument("enabled", true.into()),
     );
     assert!(enable.is_success());
     assert!(
-        host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.EnterPlayMode",))
-            .is_success()
+        host.dispatch(EditorHostRequest::new(
+            "Acacia.Editor.Session.Application.EnterPlayMode",
+        ))
+        .is_success()
     );
     assert!(
-        host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.StepFrame",))
+        host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Application.StepFrame",))
             .is_success()
     );
-    let state = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState"));
+    let state = host.dispatch(EditorHostRequest::new(
+        "Acacia.Editor.Session.Application.PlayModeState",
+    ));
     assert_eq!(
         state.value.and_then(|value| value.as_str().map(str::to_string)),
         Some("Paused".to_string())
@@ -232,7 +242,7 @@ fn error_pause_pauses_play_mode_only_for_runtime_errors() {
 /// `(sequence, message)` of each entry the console route returns.
 fn console_sequences(state: EditorState, since: Option<u64>) -> Vec<(Option<u64>, String)> {
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
-    let mut request = EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.GetEntries");
+    let mut request = EditorHostRequest::new("Acacia.Editor.Session.Console.GetEntries");
     if let Some(since) = since {
         request = request.with_argument("since", since.into());
     }

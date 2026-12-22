@@ -10,7 +10,7 @@ fn editor_context_reports_game_view_key_validation_errors() {
             let HostRequest::Editor { api: route, arguments } = request else {
                 panic!("expected an editor request");
             };
-            assert_eq!(route, api::GAME_VIEW_SEND_INPUT);
+            assert_eq!(route, api::EDITOR_WINDOW_GAME_VIEW_SEND_INPUT);
             assert_eq!(arguments, json!({"keys": ["KeyA"]}));
             Err("game view key input failed: unknown keyboard control 'KeyA'".into())
         }),
@@ -20,7 +20,7 @@ fn editor_context_reports_game_view_key_validation_errors() {
     context.with(|| {
         let error = EditorContext::current()
             .unwrap()
-            .invoke(api::GAME_VIEW_SEND_INPUT, json!({"keys": ["KeyA"]}))
+            .invoke(api::EDITOR_WINDOW_GAME_VIEW_SEND_INPUT, json!({"keys": ["KeyA"]}))
             .unwrap_err();
         assert!(
             matches!(

@@ -20,16 +20,16 @@ const WORLD_ROOT_ID: &str = "81000000-0000-4000-8000-000000000010";
 const CAMERA_ID: &str = "81000000-0000-4000-8000-000000000011";
 const DISABLED_ROOT_ID: &str = "81000000-0000-4000-8000-000000000012";
 
-const SNAPSHOT_API: &str = "Acacia.Editor.Headless.Snapshot";
-const CREATE_API: &str = "Acacia.Editor.World.WorldNodes.CreateNode";
-const SELECTION_SET_API: &str = "Acacia.Editor.World.Selection.Set";
-const SELECTION_NODES_API: &str = "Acacia.Editor.World.Selection.Nodes";
-const RENAME_API: &str = "Acacia.Editor.World.WorldNodes.Rename";
-const SET_ENABLED_API: &str = "Acacia.Editor.World.WorldNodes.SetEnabled";
-const GET_TRANSFORM_3D_API: &str = "Acacia.Editor.World.WorldNodes.GetTransform3D";
-const DOCUMENT_CURRENT_API: &str = "Acacia.Editor.World.WorldDocument.Current";
-const DOCUMENT_ROOTS_API: &str = "Acacia.Editor.World.WorldDocument.Roots";
-const DOCUMENT_SAVE_API: &str = "Acacia.Editor.World.WorldDocument.Save";
+const SNAPSHOT_API: &str = "Acacia.Editor.Session.Snapshot";
+const CREATE_API: &str = "Acacia.Editor.Session.WorldNodes.CreateNode";
+const SELECTION_SET_API: &str = "Acacia.Editor.Session.Selection.Set";
+const SELECTION_NODES_API: &str = "Acacia.Editor.Session.Selection.Nodes";
+const RENAME_API: &str = "Acacia.Editor.Session.WorldNodes.Rename";
+const SET_ENABLED_API: &str = "Acacia.Editor.Session.WorldNodes.SetEnabled";
+const GET_TRANSFORM_3D_API: &str = "Acacia.Editor.Session.WorldNodes.GetTransform3D";
+const DOCUMENT_CURRENT_API: &str = "Acacia.Editor.Session.WorldDocument.Current";
+const DOCUMENT_ROOTS_API: &str = "Acacia.Editor.Session.WorldDocument.Roots";
+const DOCUMENT_SAVE_API: &str = "Acacia.Editor.Session.WorldDocument.Save";
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]

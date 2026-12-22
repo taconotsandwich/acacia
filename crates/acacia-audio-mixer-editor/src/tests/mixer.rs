@@ -268,9 +268,9 @@ mod window_tests {
     #[test]
     fn mixer_window_on_update_presents_document_status() {
         let editor = Editor::new(|route, _| match route {
-            api::SETTINGS_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
-            api::ASSETS_EDITOR_ASSETS_SEARCH => Ok(json!({ "assets": [] })),
-            api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
+            api::EDITOR_SESSION_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
+            api::EDITOR_SESSION_ASSETS_SEARCH => Ok(json!({ "assets": [] })),
+            api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
             _ => Err(format!("No route '{route}'")),
         })
         .with_file(MIXER_SETTINGS_PATH, MIXER)

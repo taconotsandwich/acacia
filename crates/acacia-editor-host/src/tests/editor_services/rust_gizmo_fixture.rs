@@ -20,7 +20,7 @@ fn draw_broken(target: GizmoTarget<Turret>, _: GizmoType) {
 #[draw_gizmo(Turret, selected, not_selected, component_id = "game::Turret")]
 fn draw_cube(target: GizmoTarget<Turret>, _: GizmoType) {
     let editor = EditorContext::current().unwrap();
-    assert!(editor.invoke("Acacia.Editor.World.Selection.Nodes", json!({})).is_err());
+    assert!(editor.invoke("Acacia.Editor.Session.Selection.Nodes", json!({})).is_err());
     EditorGizmos::draw_wire_cube(target.position(), [target.get("range").unwrap(), 1.0, 1.0], None).unwrap();
     record("gizmo.cube");
 }

@@ -5,7 +5,7 @@ use acacia_editor_protocol::routes::api;
 use super::*;
 
 fn create_request() -> EditorHostRequest {
-    EditorHostRequest::new(api::LAUNCHER_LAUNCHER_CREATE_PROJECT)
+    EditorHostRequest::new(api::LAUNCHER_PROJECTS_CREATE)
 }
 
 fn error_message(request: EditorHostRequest) -> String {

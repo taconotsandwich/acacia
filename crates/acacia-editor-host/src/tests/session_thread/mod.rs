@@ -114,7 +114,7 @@ fn the_session_is_built_and_served_on_one_thread_of_its_own() {
 ///
 /// Neither session opens a project. That is what keeps the table safe to walk:
 /// with no project path, the two routes that shell out to a toolchain
-/// (`Build.BuildScripts` to dotnet, `Build.BuildPlayer` to the acacia CLI) fail
+/// (`Project.Scripts.Build` to dotnet, `Project.Build` to the acacia CLI) fail
 /// on `NoOpenProject` before spawning anything, so a unit test can drive all 153
 /// routes without launching a build.
 #[test]
@@ -197,7 +197,10 @@ fn a_query_answers_while_the_session_thread_runs_a_slow_command() {
             handle.run(move |session| {
                 started.send(()).expect("report the slow command started");
                 released.recv().expect("wait to be released");
-                EditorHost.dispatch(session, EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD))
+                EditorHost.dispatch(
+                    session,
+                    EditorHostRequest::new(api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD),
+                )
             })
         }
     });
@@ -206,7 +209,9 @@ fn a_query_answers_while_the_session_thread_runs_a_slow_command() {
         .expect("the session thread picked up the slow command");
 
     // The session thread is now inside that command and cannot serve anything.
-    let during = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
+    let during = handle.dispatch(EditorHostRequest::new(
+        api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE,
+    ));
     assert!(during.error.is_none(), "query while busy: {during:?}");
     assert_eq!(
         locked_flag(&during),
@@ -227,13 +232,13 @@ fn a_query_after_a_command_observes_the_command_and_its_hints() {
     let temp = tempfile::tempdir().expect("tempdir");
     let thread = spawn_session(&temp);
     let handle = thread.handle();
-    let reload_state = EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE);
+    let reload_state = EditorHostRequest::new(api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE);
 
     let before = handle.dispatch(reload_state.clone());
     assert_eq!(locked_flag(&before), Some(false));
     let version_before = handle.version();
 
-    let locked = handle.dispatch_reply(EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD));
+    let locked = handle.dispatch_reply(EditorHostRequest::new(api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD));
     assert!(
         locked.response.error.is_none(),
         "lock script reload: {:?}",
@@ -264,18 +269,22 @@ fn stopping_the_thread_joins_it_and_closes_every_handle() {
     let temp = tempfile::tempdir().expect("tempdir");
     let thread = spawn_session(&temp);
     let handle = thread.handle();
-    let locked = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD));
+    let locked = handle.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD));
     assert!(locked.error.is_none(), "lock script reload: {locked:?}");
 
     thread.stop().expect("the session thread stops cleanly");
 
-    let after = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD));
+    let after = handle.dispatch(EditorHostRequest::new(
+        api::EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD,
+    ));
     assert_eq!(
         after,
         SessionHandle::closed().response,
         "a command after shutdown must report the closed thread"
     );
-    let query = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
+    let query = handle.dispatch(EditorHostRequest::new(
+        api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE,
+    ));
     assert_eq!(
         locked_flag(&query),
         Some(true),
@@ -301,7 +310,7 @@ fn a_panicking_command_replies_with_an_error_and_closes_the_thread() {
         SessionHandle::closed(),
         "the caller waiting on the panicking command was not told"
     );
-    let later = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD));
+    let later = handle.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD));
     assert_eq!(
         later,
         SessionHandle::closed().response,
@@ -311,7 +320,9 @@ fn a_panicking_command_replies_with_an_error_and_closes_the_thread() {
         later.error.as_ref().map(|error| &error.kind),
         Some(&EditorHostErrorKind::HostFailure)
     );
-    let query = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
+    let query = handle.dispatch(EditorHostRequest::new(
+        api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE,
+    ));
     assert!(query.error.is_none(), "query after a panic: {query:?}");
 
     assert!(

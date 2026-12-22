@@ -78,9 +78,9 @@ pub fn result(result: acacia_editor::session::EditorCommandResult) -> Result<(),
 
 pub fn request(action: UIActionId) -> Option<EditorHostRequest> {
     [
-        ("--save", api::EDITOR_APPLICATION_SAVE_CURRENT_WORLD),
-        ("--undo", api::UNDO_EDITOR_UNDO_UNDO),
-        ("--redo", api::UNDO_EDITOR_UNDO_REDO),
+        ("--save", api::EDITOR_SESSION_APPLICATION_SAVE_CURRENT_WORLD),
+        ("--undo", api::EDITOR_SESSION_UNDO_UNDO),
+        ("--redo", api::EDITOR_SESSION_UNDO_REDO),
     ]
     .into_iter()
     .find(|(name, _)| action == UIActionId::from_name(name))

@@ -1,8 +1,8 @@
 route_group! {
     pub enum UndoRoute;
     pub static ROUTES;
-    UNDO_EDITOR_UNDO_EXECUTE => UndoEditorUndoExecute {
-        api: "Acacia.Editor.Undo.EditorUndo.Execute",
+    EDITOR_SESSION_UNDO_EXECUTE => UndoEditorUndoExecute {
+        api: "Acacia.Editor.Session.Undo.Execute",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoExecute)),
@@ -15,8 +15,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::History],
         notes: ["Joins an open operation scope. Operations without an undo-capable edit handler are refused."],
     }
-    UNDO_EDITOR_UNDO_RECORD => UndoEditorUndoRecord {
-        api: "Acacia.Editor.Undo.EditorUndo.Record",
+    EDITOR_SESSION_UNDO_RECORD => UndoEditorUndoRecord {
+        api: "Acacia.Editor.Session.Undo.Record",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoRecord)),
@@ -29,8 +29,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::History],
         notes: ["Validates on detached state, without applying the edit again. Joins an open operation scope. Refuses operations without a complete inverse."],
     }
-    UNDO_EDITOR_UNDO_CLEAR => UndoEditorUndoClear {
-        api: "Acacia.Editor.Undo.EditorUndo.Clear",
+    EDITOR_SESSION_UNDO_CLEAR => UndoEditorUndoClear {
+        api: "Acacia.Editor.Session.Undo.Clear",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoClear)),
@@ -41,8 +41,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::History],
         notes: ["Refused while an operation scope is open; end the scope first."],
     }
-    UNDO_EDITOR_UNDO_CAN_UNDO => UndoEditorUndoCanUndo {
-        api: "Acacia.Editor.Undo.EditorUndo.CanUndo",
+    EDITOR_SESSION_UNDO_CAN_UNDO => UndoEditorUndoCanUndo {
+        api: "Acacia.Editor.Session.Undo.CanUndo",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoCanUndo)),
@@ -54,8 +54,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    UNDO_EDITOR_UNDO_CAN_REDO => UndoEditorUndoCanRedo {
-        api: "Acacia.Editor.Undo.EditorUndo.CanRedo",
+    EDITOR_SESSION_UNDO_CAN_REDO => UndoEditorUndoCanRedo {
+        api: "Acacia.Editor.Session.Undo.CanRedo",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoCanRedo)),
@@ -67,8 +67,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    UNDO_EDITOR_UNDO_NEXT_UNDO_LABEL => UndoEditorUndoNextUndoLabel {
-        api: "Acacia.Editor.Undo.EditorUndo.NextUndoLabel",
+    EDITOR_SESSION_UNDO_NEXT_UNDO_LABEL => UndoEditorUndoNextUndoLabel {
+        api: "Acacia.Editor.Session.Undo.NextUndoLabel",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoNextUndoLabel)),
@@ -80,8 +80,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    UNDO_EDITOR_UNDO_NEXT_REDO_LABEL => UndoEditorUndoNextRedoLabel {
-        api: "Acacia.Editor.Undo.EditorUndo.NextRedoLabel",
+    EDITOR_SESSION_UNDO_NEXT_REDO_LABEL => UndoEditorUndoNextRedoLabel {
+        api: "Acacia.Editor.Session.Undo.NextRedoLabel",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoNextRedoLabel)),
@@ -93,8 +93,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    UNDO_EDITOR_UNDO_UNDO => UndoEditorUndoUndo {
-        api: "Acacia.Editor.Undo.EditorUndo.Undo",
+    EDITOR_SESSION_UNDO_UNDO => UndoEditorUndoUndo {
+        api: "Acacia.Editor.Session.Undo.Undo",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoUndo)),
@@ -106,8 +106,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Selection, crate::routes::RefreshTarget::Inspector],
         notes: [],
     }
-    UNDO_EDITOR_UNDO_REDO => UndoEditorUndoRedo {
-        api: "Acacia.Editor.Undo.EditorUndo.Redo",
+    EDITOR_SESSION_UNDO_REDO => UndoEditorUndoRedo {
+        api: "Acacia.Editor.Session.Undo.Redo",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoRedo)),
@@ -119,8 +119,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Selection, crate::routes::RefreshTarget::Inspector],
         notes: [],
     }
-    UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE => UndoEditorUndoBeginOperationScope {
-        api: "Acacia.Editor.Undo.EditorUndo.BeginOperationScope",
+    EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE => UndoEditorUndoBeginOperationScope {
+        api: "Acacia.Editor.Session.Undo.BeginOperationScope",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoBeginOperationScope)),
@@ -133,8 +133,8 @@ route_group! {
         refresh: [],
         notes: ["Scopes nest: only the outermost one makes the step, and inner labels are ignored. A scope that records nothing makes no step. Undo and redo are refused while a scope is open. A scope still open when the editor extension code that began it returns, or when that code reloads, is closed by the session and reported in the Console."],
     }
-    UNDO_EDITOR_UNDO_END_OPERATION_SCOPE => UndoEditorUndoEndOperationScope {
-        api: "Acacia.Editor.Undo.EditorUndo.EndOperationScope",
+    EDITOR_SESSION_UNDO_END_OPERATION_SCOPE => UndoEditorUndoEndOperationScope {
+        api: "Acacia.Editor.Session.Undo.EndOperationScope",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoEndOperationScope)),

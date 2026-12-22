@@ -37,7 +37,14 @@ pub(crate) fn answer_off_thread(
     let operation = (route == routes::AgenticRoute::Run)
         .then(|| request.arguments.get("operation")?.as_str())
         .flatten();
-    let direct = matches!(operation, Some("jobs.cancel" | "jobs.artifact" | "session.status"));
+    let direct = matches!(
+        operation,
+        Some(
+            routes::api::EDITOR_SESSION_JOBS_CANCEL
+                | routes::api::PROJECT_JOBS_READ_ARTIFACT
+                | routes::api::EDITOR_SESSION_STATUS
+        )
+    );
     if !direct && !matches!(route, routes::AgenticRoute::Observe | routes::AgenticRoute::Session) {
         return None;
     }
@@ -55,9 +62,9 @@ pub(crate) fn answer_off_thread(
             let read_only = args.read_only;
             let call = args.args.unwrap_or(Value::Null);
             match operation {
-                Some("jobs.cancel") if read_only => Err(jobs::read_only_refusal("jobs.cancel")),
-                Some("jobs.cancel") => jobs::cancel_call(board, call, project.as_deref()),
-                Some("session.status") => Ok(already_over("session.status", board.status(snapshot))),
+                Some(name @ routes::api::EDITOR_SESSION_JOBS_CANCEL) if read_only => Err(jobs::read_only_refusal(name)),
+                Some(routes::api::EDITOR_SESSION_JOBS_CANCEL) => jobs::cancel_call(board, call, project.as_deref()),
+                Some(name @ routes::api::EDITOR_SESSION_STATUS) => Ok(already_over(name, board.status(snapshot))),
                 _ => {
                     let artifact = call["artifact"].as_str().unwrap_or_default().to_owned();
                     JobStore::read_artifact(project.as_deref(), call).map(|page| already_over(&artifact, page))

@@ -108,11 +108,14 @@ fn every_snapshot_answer_matches_the_session_answer() {
     // Move the session off its defaults first. The session-owned fields the
     // snapshot now carries only prove anything once they disagree with the
     // values `EditorState::snapshot` seeds them with.
-    let locked = host.dispatch(&mut session, EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD));
+    let locked = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD),
+    );
     assert!(locked.error.is_none(), "lock script reload: {locked:?}");
     let collapsed = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_CONSOLE_SET_COLLAPSE_ENABLED)
+        EditorHostRequest::new(api::EDITOR_SESSION_CONSOLE_SET_COLLAPSE_ENABLED)
             .with_argument("enabled", EditorHostValue::Bool(true)),
     );
     assert!(collapsed.error.is_none(), "collapse console: {collapsed:?}");
@@ -147,7 +150,7 @@ fn a_query_after_a_command_observes_the_command() {
     let mut session = isolated_session(&temp);
     let host = EditorHost;
     let router = SnapshotQueryRouter::new(session.snapshot_handle());
-    let reload_state = EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE);
+    let reload_state = EditorHostRequest::new(api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE);
 
     let before = router
         .dispatch(&reload_state)
@@ -155,7 +158,10 @@ fn a_query_after_a_command_observes_the_command() {
     assert_eq!(locked_flag(&before), Some(false));
     let version_before = router.version();
 
-    let locked = host.dispatch(&mut session, EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD));
+    let locked = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD),
+    );
     assert!(locked.error.is_none(), "lock script reload: {locked:?}");
 
     assert!(

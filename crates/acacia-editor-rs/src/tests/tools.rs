@@ -117,7 +117,7 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
             Ok(json!(null))
         }
         "fixture.available" => Ok(json!(read.get())),
-        "Acacia.Editor.Authoring.EditorTools.SetActive" => {
+        "Acacia.Editor.Window.Tools.SetActive" => {
             assert_eq!(arguments["tool"], "fixture.paint");
             heard.borrow_mut().push("setActive".into());
             Ok(json!(null))

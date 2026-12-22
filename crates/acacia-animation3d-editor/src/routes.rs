@@ -1,8 +1,8 @@
 acacia_editor_protocol::route_group! {
     pub enum AnimationRoute;
     pub static ROUTES;
-    AUTHORING_ANIMATION_INSPECT => Inspect {
-        api: "Acacia.Editor.Authoring.Animation.Inspect",
+    EDITOR_SESSION_ANIMATION_INSPECT => Inspect {
+        api: "Acacia.Editor.Session.Animation.Inspect",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "Inspect" })),
@@ -13,8 +13,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["A source is named by a string that is only good for comparing with a later one."],
     }
-    AUTHORING_ANIMATION_REVEAL_ENTRY => RevealEntry {
-        api: "Acacia.Editor.Authoring.Animation.RevealEntry",
+    EDITOR_SESSION_ANIMATION_REVEAL_ENTRY => RevealEntry {
+        api: "Acacia.Editor.Session.Animation.RevealEntry",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "RevealEntry" })),
@@ -28,8 +28,8 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph],
         notes: ["An entry of a source that has ended, or of a graph revision the document has left, is refused and the view stays."],
     }
-    AUTHORING_ANIMATION_OPEN_PREVIEW => OpenPreview {
-        api: "Acacia.Editor.Authoring.Animation.OpenPreview",
+    EDITOR_SESSION_ANIMATION_OPEN_PREVIEW => OpenPreview {
+        api: "Acacia.Editor.Session.Animation.OpenPreview",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "OpenPreview" })),
@@ -42,8 +42,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["A preview's clock moves only when it is stepped.", "A behavior graph is refused: its leaves run managed code, so it runs in Play."],
     }
-    AUTHORING_ANIMATION_STEP_PREVIEW => StepPreview {
-        api: "Acacia.Editor.Authoring.Animation.StepPreview",
+    EDITOR_SESSION_ANIMATION_STEP_PREVIEW => StepPreview {
+        api: "Acacia.Editor.Session.Animation.StepPreview",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "StepPreview" })),
@@ -56,8 +56,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: [],
     }
-    AUTHORING_ANIMATION_PLAY_PREVIEW_STATE => PlayPreviewState {
-        api: "Acacia.Editor.Authoring.Animation.PlayPreviewState",
+    EDITOR_SESSION_ANIMATION_PLAY_PREVIEW_STATE => PlayPreviewState {
+        api: "Acacia.Editor.Session.Animation.PlayPreviewState",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "PlayPreviewState" })),
@@ -72,8 +72,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: [],
     }
-    AUTHORING_ANIMATION_INTERRUPT_PREVIEW => InterruptPreview {
-        api: "Acacia.Editor.Authoring.Animation.InterruptPreview",
+    EDITOR_SESSION_ANIMATION_INTERRUPT_PREVIEW => InterruptPreview {
+        api: "Acacia.Editor.Session.Animation.InterruptPreview",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "InterruptPreview" })),
@@ -84,8 +84,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: [],
     }
-    AUTHORING_ANIMATION_CLOSE_PREVIEW => ClosePreview {
-        api: "Acacia.Editor.Authoring.Animation.ClosePreview",
+    EDITOR_SESSION_ANIMATION_CLOSE_PREVIEW => ClosePreview {
+        api: "Acacia.Editor.Session.Animation.ClosePreview",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-animation3d", operation: "ClosePreview" })),

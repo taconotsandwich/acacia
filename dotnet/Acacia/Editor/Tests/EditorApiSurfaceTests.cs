@@ -42,9 +42,9 @@ public sealed partial class EditorApiSurfaceTests
             PlayModeState.Edit
         );
         var roots = Array.Empty<WorldNodeInfo>();
-        bridge.ReturnValues[EditorRoutes.EDITOR_APPLICATION_SESSION] = session;
-        bridge.ReturnValues[EditorRoutes.WORLD_WORLD_NODES_GET_ROOT_NODES] = roots;
-        bridge.ReturnValues[EditorRoutes.WORLD_WORLD_DOCUMENT_PATH] = "assets/worlds/main.acacia";
+        bridge.ReturnValues[Routes.EDITOR_SESSION_APPLICATION_SUMMARY] = session;
+        bridge.ReturnValues[Routes.EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES] = roots;
+        bridge.ReturnValues[Routes.EDITOR_SESSION_WORLD_DOCUMENT_PATH] = "assets/worlds/main.acacia";
 
         using (EditorApi.InstallBridge(bridge))
         {
@@ -54,10 +54,10 @@ public sealed partial class EditorApiSurfaceTests
             EditorApplication.EnterPlayMode();
         }
 
-        Assert.Contains(bridge.Calls, call => call.Api == EditorRoutes.EDITOR_APPLICATION_SESSION);
-        Assert.Contains(bridge.Calls, call => call.Api == EditorRoutes.WORLD_WORLD_NODES_GET_ROOT_NODES);
-        Assert.Contains(bridge.Calls, call => call.Api == EditorRoutes.WORLD_WORLD_DOCUMENT_PATH);
-        Assert.Contains(bridge.Calls, call => call.Api == EditorRoutes.EDITOR_APPLICATION_ENTER_PLAY_MODE);
+        Assert.Contains(bridge.Calls, call => call.Api == Routes.EDITOR_SESSION_APPLICATION_SUMMARY);
+        Assert.Contains(bridge.Calls, call => call.Api == Routes.EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES);
+        Assert.Contains(bridge.Calls, call => call.Api == Routes.EDITOR_SESSION_WORLD_DOCUMENT_PATH);
+        Assert.Contains(bridge.Calls, call => call.Api == Routes.EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE);
         Assert.Throws<EditorBridgeUnavailableException>(() => EditorApplication.Session);
     }
 
@@ -67,8 +67,8 @@ public sealed partial class EditorApiSurfaceTests
         IReadOnlyDictionary<string, object?>? receivedArguments = null;
         var session = new EditorSession("/project", "project", new Version(1, 2, 3), IsDirty: true, PlayModeState.Edit);
         var router = new EditorBridgeRouter()
-            .Register(EditorRoutes.EDITOR_APPLICATION_SESSION, _ => session)
-            .Register(EditorRoutes.WORLD_WORLD_NODES_RENAME, arguments =>
+            .Register(Routes.EDITOR_SESSION_APPLICATION_SUMMARY, _ => session)
+            .Register(Routes.EDITOR_SESSION_WORLD_NODES_RENAME, arguments =>
             {
                 receivedArguments = arguments;
             });
@@ -77,7 +77,7 @@ public sealed partial class EditorApiSurfaceTests
         {
             Assert.Equal(session, EditorApplication.Session);
             EditorApi.Invoke(
-                EditorRoutes.WORLD_WORLD_NODES_RENAME,
+                Routes.EDITOR_SESSION_WORLD_NODES_RENAME,
                 EditorApi.Arg("node", default(NodeRef)),
                 EditorApi.Arg("name", "Player")
             );
@@ -96,7 +96,7 @@ public sealed partial class EditorApiSurfaceTests
         using (EditorApi.InstallBridge(router))
         {
             var exception = Assert.Throws<EditorBridgeUnavailableException>(() => EditorApplication.Session);
-            Assert.Contains(EditorRoutes.EDITOR_APPLICATION_SESSION, exception.Message);
+            Assert.Contains(Routes.EDITOR_SESSION_APPLICATION_SUMMARY, exception.Message);
         }
     }
 
@@ -116,21 +116,21 @@ public sealed partial class EditorApiSurfaceTests
             EditorAssets.Import("assets/hero.png", importOptions);
         }
 
-        var rename = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.World.WorldNodes.Rename");
+        var rename = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Session.WorldNodes.Rename");
         Assert.Equal(default(NodeRef), rename.Arguments["node"]);
         Assert.Equal("Player", rename.Arguments["name"]);
 
-        var saveAs = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.World.WorldDocument.SaveAs");
+        var saveAs = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Session.WorldDocument.SaveAs");
         Assert.Equal(worldDocumentId, saveAs.Arguments["id"]);
         Assert.Equal("assets/worlds/alt.acacia", saveAs.Arguments["path"]);
 
         var setActiveTool = Assert.Single(bridge.Calls, call =>
-            call.Api == "Acacia.Editor.Viewports.Viewport.ActiveTool"
+            call.Api == "Acacia.Editor.Window.Viewport.ActiveTool"
         );
         Assert.Equal(viewportId, setActiveTool.Arguments["id"]);
         Assert.Equal(ViewportTool.Move, setActiveTool.Arguments["value"]);
 
-        var import = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Import");
+        var import = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Project.Import");
         Assert.Equal(new[] { "assets/hero.png" }, import.Arguments["paths"]);
         Assert.Equal(true, import.Arguments["force"]);
     }
@@ -140,15 +140,15 @@ public sealed partial class EditorApiSurfaceTests
     {
         var host = new RecordingHost();
         var importJob = new EditorJobStart(7, "Importing assets/hero.png.");
-        host.ReturnValues["Acacia.Editor.Assets.EditorAssets.GetPath"] = "assets/hero.png";
-        host.ReturnValues["Acacia.Editor.Assets.EditorAssets.Import"] = importJob;
+        host.ReturnValues["Acacia.Editor.Session.Assets.GetPath"] = "assets/hero.png";
+        host.ReturnValues["Acacia.Project.Import"] = importJob;
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             Assert.Equal(importJob, EditorAssets.Reimport(default));
         }
 
-        var import = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Import");
+        var import = Assert.Single(host.Calls, call => call.Api == "Acacia.Project.Import");
         Assert.Equal(new[] { "assets/hero.png" }, import.Arguments["paths"]);
         Assert.Equal(true, import.Arguments["force"]);
     }
@@ -168,9 +168,9 @@ public sealed partial class EditorApiSurfaceTests
         var importOptions = new AssetImportOptions(Force: true);
         var refreshOptions = new AssetRefreshOptions(AssetRefreshMode.ImportStale);
         var refreshResult = new AssetRefreshResult(AssetCount: 4, StaleCount: 2, ImportedCount: 2);
-        host.ReturnValues["Acacia.Editor.EditorApplication.Session"] = session;
-        host.ReturnValues["Acacia.Editor.Assets.EditorAssets.Import"] = importJob;
-        host.ReturnValues["Acacia.Editor.Assets.EditorAssets.Refresh"] = refreshResult;
+        host.ReturnValues["Acacia.Editor.Session.Application.Summary"] = session;
+        host.ReturnValues["Acacia.Project.Import"] = importJob;
+        host.ReturnValues["Acacia.Editor.Session.Assets.Refresh"] = refreshResult;
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
@@ -182,27 +182,27 @@ public sealed partial class EditorApiSurfaceTests
             EditorLauncher.OpenProject("/project");
         }
 
-        Assert.Contains(host.Calls, call => call.Api == "Acacia.Editor.EditorApplication.Session");
+        Assert.Contains(host.Calls, call => call.Api == "Acacia.Editor.Session.Application.Summary");
 
-        var rename = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.World.WorldNodes.Rename");
+        var rename = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Session.WorldNodes.Rename");
         Assert.Equal(default(NodeRef), rename.Arguments["node"]);
         Assert.Equal("Player", rename.Arguments["name"]);
 
-        var import = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Import");
+        var import = Assert.Single(host.Calls, call => call.Api == "Acacia.Project.Import");
         Assert.Equal(new[] { "assets/hero.png" }, import.Arguments["paths"]);
         Assert.Equal(true, import.Arguments["force"]);
 
-        var refresh = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Refresh");
+        var refresh = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Session.Assets.Refresh");
         Assert.Equal(refreshOptions, refresh.Arguments["options"]);
         Assert.Equal(typeof(AssetRefreshResult), refresh.ExpectedResultType);
 
-        Assert.Contains(host.Calls, call => call.Api == "Acacia.Editor.Undo.EditorUndo.Undo");
-        Assert.Contains(host.Calls, call => call.Api == "Acacia.Editor.Launcher.Launcher.OpenProject");
+        Assert.Contains(host.Calls, call => call.Api == "Acacia.Editor.Session.Undo.Undo");
+        Assert.Contains(host.Calls, call => call.Api == "Acacia.Launcher.Editor.Start");
         Assert.Contains(host.Calls, call =>
-            call.Api == "Acacia.Editor.EditorApplication.Session" && call.ExpectedResultType == typeof(EditorSession)
+            call.Api == "Acacia.Editor.Session.Application.Summary" && call.ExpectedResultType == typeof(EditorSession)
         );
         Assert.Contains(host.Calls, call =>
-            call.Api == "Acacia.Editor.Launcher.Launcher.OpenProject" && call.ExpectedResultType is null
+            call.Api == "Acacia.Launcher.Editor.Start" && call.ExpectedResultType is null
         );
     }
 
@@ -231,7 +231,7 @@ public sealed partial class EditorApiSurfaceTests
     public void EditorHostBridge_MapsHostErrorsToEditorExceptions()
     {
         var host = new RecordingHost();
-        host.Errors["Acacia.Editor.EditorApplication.Session"] = new EditorHostError(
+        host.Errors["Acacia.Editor.Session.Application.Summary"] = new EditorHostError(
             EditorHostErrorKind.MissingRoute,
             "Missing session route."
         );
@@ -243,7 +243,7 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         host = new RecordingHost();
-        host.Errors["Acacia.Editor.Assets.EditorAssets.Import"] = new EditorHostError(
+        host.Errors["Acacia.Project.Import"] = new EditorHostError(
             EditorHostErrorKind.InvalidArguments,
             "Invalid import path."
         );
@@ -255,7 +255,7 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         host = new RecordingHost();
-        host.Errors["Acacia.Editor.Launcher.Launcher.OpenProject"] = new EditorHostError(
+        host.Errors["Acacia.Launcher.Editor.Start"] = new EditorHostError(
             EditorHostErrorKind.HostFailure,
             "Open failed."
         );
@@ -271,12 +271,12 @@ public sealed partial class EditorApiSurfaceTests
     public void EditorHostBridge_ReportsWrongReturnTypes()
     {
         var host = new RecordingHost();
-        host.ReturnValues["Acacia.Editor.EditorApplication.Session"] = "not a session";
+        host.ReturnValues["Acacia.Editor.Session.Application.Summary"] = "not a session";
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             var exception = Assert.Throws<InvalidOperationException>(() => EditorApplication.Session);
-            Assert.Contains("Acacia.Editor.EditorApplication.Session", exception.Message);
+            Assert.Contains("Acacia.Editor.Session.Application.Summary", exception.Message);
             Assert.Contains(typeof(EditorSession).FullName!, exception.Message);
         }
     }
@@ -301,7 +301,7 @@ public sealed partial class EditorApiSurfaceTests
 
         using var document = JsonDocument.Parse(transport.RequestJson!);
         var root = document.RootElement;
-        Assert.Equal("Acacia.Editor.Assets.EditorAssets.Import", root.GetProperty("api").GetString());
+        Assert.Equal("Acacia.Project.Import", root.GetProperty("api").GetString());
         Assert.Equal(2, root.EnumerateObject().Count());
         var arguments = root.GetProperty("arguments");
         Assert.Equal(2, arguments.EnumerateObject().Count());
@@ -329,7 +329,7 @@ public sealed partial class EditorApiSurfaceTests
 
         using var document = JsonDocument.Parse(transport.RequestJson!);
         var root = document.RootElement;
-        Assert.Equal("Acacia.Editor.Assets.EditorAssets.Refresh", root.GetProperty("api").GetString());
+        Assert.Equal("Acacia.Editor.Session.Assets.Refresh", root.GetProperty("api").GetString());
         Assert.Equal(2, root.EnumerateObject().Count());
         var options = root.GetProperty("arguments").GetProperty("options");
         Assert.Equal("ImportStale", options.GetProperty("mode").GetString());
@@ -407,7 +407,7 @@ public sealed partial class EditorApiSurfaceTests
     {
         var transport = new RecordingTransport();
         var asset = AssetId.New();
-        transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.GetTransform3D"] = """
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldNodes.GetTransform3D"] = """
             {
               "value": {
                 "position": [1.0, 2.0, 3.0],
@@ -419,7 +419,7 @@ public sealed partial class EditorApiSurfaceTests
               "refreshHints": []
             }
             """;
-        transport.ResponsesByApi["Acacia.Editor.Assets.EditorAssets.Search"] = $$"""
+        transport.ResponsesByApi["Acacia.Editor.Session.Assets.Search"] = $$"""
             {
               "value": {
                 "assets": [
@@ -438,7 +438,7 @@ public sealed partial class EditorApiSurfaceTests
               "refreshHints": []
             }
             """;
-        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorConsole.GetCommands"] = """
+        transport.ResponsesByApi["Acacia.Editor.Session.Console.GetCommands"] = """
             {
               "value": [
                 {
@@ -453,7 +453,7 @@ public sealed partial class EditorApiSurfaceTests
               "refreshHints": []
             }
             """;
-        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorConsole.Execute"] = """
+        transport.ResponsesByApi["Acacia.Editor.Session.Console.Execute"] = """
             {
               "value": {
                 "success": true,
@@ -511,7 +511,7 @@ public sealed partial class EditorApiSurfaceTests
             EditorConsole.SetErrorPauseEnabled(true);
         }
 
-        Assert.Equal("Acacia.Editor.Diagnostics.EditorConsole.GetEntries", RequestApi(transport.RequestJsons[0]));
+        Assert.Equal("Acacia.Editor.Session.Console.GetEntries", RequestApi(transport.RequestJsons[0]));
         using (var document = JsonDocument.Parse(transport.RequestJsons[0]))
         {
             var filter = document.RootElement.GetProperty("arguments").GetProperty("filter");
@@ -522,7 +522,7 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         Assert.Equal(
-            "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled",
+            "Acacia.Editor.Session.Console.SetErrorPauseEnabled",
             RequestApi(transport.RequestJsons[1])
         );
         using (var document = JsonDocument.Parse(transport.RequestJsons[1]))
@@ -537,8 +537,8 @@ public sealed partial class EditorApiSurfaceTests
     public void NativeEditorHost_MapsEnginePackageRoutes()
     {
         var transport = new RecordingTransport();
-        transport.ResponsesByApi["Acacia.Editor.Packages.EnginePackages.GetPackages"] = HostSuccessEnginePackageState();
-        transport.ResponsesByApi["Acacia.Editor.Packages.EnginePackages.SetEnabled"] =
+        transport.ResponsesByApi["Acacia.Project.EnginePackages.List"] = HostSuccessEnginePackageState();
+        transport.ResponsesByApi["Acacia.Project.EnginePackages.SetEnabled"] =
             HostSuccessEnginePackageSelection();
 
         using (EditorApi.InstallNativeHost(transport))
@@ -552,7 +552,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Contains("acacia-core", selection.Enabled);
         }
 
-        Assert.Equal("Acacia.Editor.Packages.EnginePackages.SetEnabled", RequestApi(transport.RequestJsons[1]));
+        Assert.Equal("Acacia.Project.EnginePackages.SetEnabled", RequestApi(transport.RequestJsons[1]));
         using var document = JsonDocument.Parse(transport.RequestJsons[1]);
         var enabled = document.RootElement.GetProperty("arguments").GetProperty("enabled");
         Assert.Equal("acacia-ui", enabled[0].GetString());
@@ -563,7 +563,7 @@ public sealed partial class EditorApiSurfaceTests
     public void NativeEditorHost_MapsEditorProfilerRoutes()
     {
         var transport = new RecordingTransport();
-        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.Target"] = """
+        transport.ResponsesByApi["Acacia.Editor.Session.Profiler.Target"] = """
             {
               "value": "PlayMode",
               "error": null,
@@ -571,7 +571,7 @@ public sealed partial class EditorApiSurfaceTests
               "refreshHints": []
             }
             """;
-        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.Config"] = """
+        transport.ResponsesByApi["Acacia.Editor.Session.Profiler.Config"] = """
             {
               "value": {
                 "enabled": true,
@@ -623,7 +623,7 @@ public sealed partial class EditorApiSurfaceTests
               ]
             }
             """;
-        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.GetSnapshot"] = $$"""
+        transport.ResponsesByApi["Acacia.Editor.Session.Profiler.GetSnapshot"] = $$"""
             {
               "value": {
                 "target": "PlayMode",
@@ -635,16 +635,16 @@ public sealed partial class EditorApiSurfaceTests
               "refreshHints": []
             }
             """;
-        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.GetFrame"] = $$"""
+        transport.ResponsesByApi["Acacia.Editor.Session.Profiler.GetFrame"] = $$"""
             { "value": {{frameJson}}, "error": null, "message": "", "refreshHints": [] }
             """;
-        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.GetFrames"] = $$"""
+        transport.ResponsesByApi["Acacia.Editor.Session.Profiler.GetFrames"] = $$"""
             { "value": [{{frameJson}}], "error": null, "message": "", "refreshHints": [] }
             """;
-        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.Clear"] = HostSuccessNull();
-        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.Pause"] = HostSuccessNull();
-        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.Resume"] = HostSuccessNull();
-        transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.ExportChromeTrace"] = """
+        transport.ResponsesByApi["Acacia.Editor.Session.Profiler.Clear"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Session.Profiler.Pause"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Session.Profiler.Resume"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Session.Profiler.ExportChromeTrace"] = """
             { "value": "[]", "error": null, "message": "", "refreshHints": [] }
             """;
 
@@ -677,7 +677,7 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         Assert.Contains(transport.RequestJsons, json =>
-            RequestApi(json) == "Acacia.Editor.Diagnostics.EditorProfiler.Target"
+            RequestApi(json) == "Acacia.Editor.Session.Profiler.Target"
             && json.Contains("\"Remote\"", StringComparison.Ordinal)
         );
     }

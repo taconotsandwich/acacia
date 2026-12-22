@@ -54,7 +54,7 @@ fn resolve_component_manifest_for_project(
 fn create_project(host: &mut SnapshotEditor, project_dir: &Path) {
     dispatch_ok(
         host,
-        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.CreateProject")
+        EditorHostRequest::new("Acacia.Launcher.Projects.Create")
             .with_argument("path", project_dir.display().to_string().into()),
     );
 }
@@ -62,7 +62,7 @@ fn create_project(host: &mut SnapshotEditor, project_dir: &Path) {
 fn enable_ui_package(host: &mut SnapshotEditor) {
     dispatch_ok(
         host,
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-ui".into()])),
     );
 }
@@ -97,7 +97,7 @@ fn dispatch_string(host: &mut SnapshotEditor, request: EditorHostRequest) -> Str
 }
 
 fn refresh_scan_only_request() -> EditorHostRequest {
-    EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh")
+    EditorHostRequest::new("Acacia.Editor.Session.Assets.Refresh")
         .with_argument("options", object_value([("mode", "ScanOnly".into())]))
 }
 

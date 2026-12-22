@@ -56,7 +56,7 @@ fn a_scope_a_command_leaves_open_is_closed_and_reported_once() {
             asset_preview: None,
             game_view: None,
         },
-        &EditorHostRequest::new(acacia_editor_protocol::routes::api::UNDO_EDITOR_UNDO_UNDO),
+        &EditorHostRequest::new(acacia_editor_protocol::routes::api::EDITOR_SESSION_UNDO_UNDO),
     );
     assert!(undo.is_success(), "undo after the command: {undo:?}");
 

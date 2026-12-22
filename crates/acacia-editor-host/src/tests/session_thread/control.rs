@@ -28,7 +28,7 @@ fn the_socket_changes_the_running_session_and_cleans_up_on_drop() {
         &mut stream,
         acacia_editor_protocol::agentic::request(
             api::AGENTIC_RUN,
-            serde_json::json!({ "operation": api::SCRIPTING_LOCK_SCRIPT_RELOAD }),
+            serde_json::json!({ "operation": api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD }),
         )
         .unwrap(),
     );
@@ -50,7 +50,7 @@ fn the_socket_changes_the_running_session_and_cleans_up_on_drop() {
         std::thread::sleep(Duration::from_millis(5));
     }
     assert!(handle.version() > before);
-    let request = EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE);
+    let request = EditorHostRequest::new(api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE);
     let state = handle.dispatch(request);
     assert!(state.is_success(), "{state:?}");
     assert_eq!(serde_json::to_value(state.value).unwrap()["locked"], true);
@@ -125,7 +125,10 @@ fn a_cancelled_queued_request_does_not_mutate_the_session() {
         }
     });
     running.recv_timeout(Duration::from_secs(5)).unwrap();
-    let line = encode_request(&EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD)).unwrap();
+    let line = encode_request(&EditorHostRequest::new(
+        api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD,
+    ))
+    .unwrap();
     let response = crate::control::dispatch::dispatch_request(
         &line,
         &std::sync::atomic::AtomicBool::new(false),
@@ -136,7 +139,9 @@ fn a_cancelled_queued_request_does_not_mutate_the_session() {
     release.send(()).unwrap();
     slow.join().unwrap();
     handle.with_session(|_| ()).unwrap();
-    let response = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
+    let response = handle.dispatch(EditorHostRequest::new(
+        api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE,
+    ));
     let acacia_editor_protocol::EditorHostValue::Object(fields) =
         response.value.unwrap_or(acacia_editor_protocol::EditorHostValue::Null)
     else {
@@ -169,7 +174,7 @@ fn a_plain_query_over_the_socket_is_rejected_while_the_session_thread_is_busy() 
     let mut stream = UnixStream::connect(&path).unwrap();
     stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
 
-    let request = EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE);
+    let request = EditorHostRequest::new(api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE);
     let rejected = exchange(&mut stream, request.clone());
     assert!(!rejected.is_success(), "{rejected:?}");
     let error = rejected.error.expect("plain socket query must fail");

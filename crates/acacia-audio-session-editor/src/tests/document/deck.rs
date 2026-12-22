@@ -27,8 +27,8 @@ fn editor(source: &Source) -> Editor {
     Editor::new(move |route, _| {
         let (text, revision) = *source.borrow();
         match route {
-            api::ASSETS_EDITOR_ASSETS_READ_BYTES => Ok(json!(BASE64.encode(text))),
-            api::ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION => Ok(json!(revision)),
+            api::EDITOR_SESSION_ASSETS_READ_BYTES => Ok(json!(BASE64.encode(text))),
+            api::EDITOR_SESSION_ASSETS_GET_SOURCE_REVISION => Ok(json!(revision)),
             _ => Err(format!("No route '{route}' in this editor")),
         }
     })
@@ -87,8 +87,8 @@ fn a_click_on_undo_takes_back_the_unsaved_edit() {
     assert_eq!(
         editor.routes(),
         [
-            api::ASSETS_EDITOR_ASSETS_READ_BYTES,
-            api::ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION
+            api::EDITOR_SESSION_ASSETS_READ_BYTES,
+            api::EDITOR_SESSION_ASSETS_GET_SOURCE_REVISION
         ]
     );
 }

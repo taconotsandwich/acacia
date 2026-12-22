@@ -86,14 +86,14 @@ fn graph_editor_session_lifecycle_routes_and_decoding() {
     with_mock_host(
         Rc::clone(&calls),
         move |route, _args| match route {
-            "Acacia.Editor.Authoring.Graph.Open" => snap_a.clone(),
-            "Acacia.Editor.Authoring.Graph.OpenNew" => snap_b.clone(),
-            "Acacia.Editor.Authoring.Graph.CreateFromTemplate" => json!({
+            "Acacia.Editor.Session.Graph.Open" => snap_a.clone(),
+            "Acacia.Editor.Session.Graph.OpenNew" => snap_b.clone(),
+            "Acacia.Editor.Session.Graph.CreateFromTemplate" => json!({
                 "assetId": asset_b.to_string(),
                 "sessionId": session_b.to_string(),
                 "snapshot": snap_b,
             }),
-            "Acacia.Editor.Authoring.Graph.ListSessions" => json!({
+            "Acacia.Editor.Session.Graph.ListSessions" => json!({
                 "activeSessionId": session_a.to_string(),
                 "sessions": [
                     {
@@ -114,7 +114,7 @@ fn graph_editor_session_lifecycle_routes_and_decoding() {
                     }
                 ],
             }),
-            "Acacia.Editor.Authoring.Graph.SetActiveSession" | "Acacia.Editor.Authoring.Graph.EmbedInWindow" => {
+            "Acacia.Editor.Session.Graph.SetActiveSession" | "Acacia.Editor.Session.Graph.EmbedInWindow" => {
                 snap_b.clone()
             }
             _ => panic!("unexpected route: {route}"),
@@ -157,13 +157,13 @@ fn graph_editor_session_lifecycle_routes_and_decoding() {
     );
 
     let recorded = calls.borrow();
-    assert_eq!(recorded[0].0, "Acacia.Editor.Authoring.Graph.Open");
+    assert_eq!(recorded[0].0, "Acacia.Editor.Session.Graph.Open");
     assert_eq!(recorded[0].1, json!({ "asset": asset_a.to_string() }));
-    assert_eq!(recorded[1].0, "Acacia.Editor.Authoring.Graph.OpenNew");
-    assert_eq!(recorded[2].0, "Acacia.Editor.Authoring.Graph.CreateFromTemplate");
+    assert_eq!(recorded[1].0, "Acacia.Editor.Session.Graph.OpenNew");
+    assert_eq!(recorded[2].0, "Acacia.Editor.Session.Graph.CreateFromTemplate");
     assert_eq!(recorded[2].1, json!({ "template": "test.template", "name": "MyGraph" }));
-    assert_eq!(recorded[5].0, "Acacia.Editor.Authoring.Graph.SetActiveSession");
-    assert_eq!(recorded[6].0, "Acacia.Editor.Authoring.Graph.EmbedInWindow");
+    assert_eq!(recorded[5].0, "Acacia.Editor.Session.Graph.SetActiveSession");
+    assert_eq!(recorded[6].0, "Acacia.Editor.Session.Graph.EmbedInWindow");
     assert_eq!(
         recorded[6].1,
         json!({ "session": session_b.to_string(), "window": "shader.window" })
@@ -189,24 +189,24 @@ fn graph_session_handle_forwards_explicit_session_across_every_operation() {
     with_mock_host(
         Rc::clone(&calls),
         move |route, _args| match route {
-            "Acacia.Editor.Authoring.Graph.Reload"
-            | "Acacia.Editor.Authoring.Graph.Snapshot"
-            | "Acacia.Editor.Authoring.Graph.RevealNode" => snap.clone(),
-            "Acacia.Editor.Authoring.Graph.Close" | "Acacia.Editor.Authoring.Graph.SetDebugTarget" => Value::Null,
-            "Acacia.Editor.Authoring.Graph.Select"
-            | "Acacia.Editor.Authoring.Graph.SetViewport"
-            | "Acacia.Editor.Authoring.Graph.FrameSelection" => view.clone(),
-            "Acacia.Editor.Authoring.Graph.CreateNode"
-            | "Acacia.Editor.Authoring.Graph.MoveNode"
-            | "Acacia.Editor.Authoring.Graph.ConnectPorts"
-            | "Acacia.Editor.Authoring.Graph.DisconnectEdge"
-            | "Acacia.Editor.Authoring.Graph.SetNodeProperty"
-            | "Acacia.Editor.Authoring.Graph.AddVariable"
-            | "Acacia.Editor.Authoring.Graph.RenameVariable"
-            | "Acacia.Editor.Authoring.Graph.SetVariableDefault"
-            | "Acacia.Editor.Authoring.Graph.RemoveVariable" => outcome.clone(),
-            "Acacia.Editor.Authoring.Graph.DeleteSelection" => Value::Null,
-            "Acacia.Editor.Authoring.Graph.LiveState" => json!({
+            "Acacia.Editor.Session.Graph.Reload"
+            | "Acacia.Editor.Session.Graph.Snapshot"
+            | "Acacia.Editor.Session.Graph.RevealNode" => snap.clone(),
+            "Acacia.Editor.Session.Graph.Close" | "Acacia.Editor.Session.Graph.SetDebugTarget" => Value::Null,
+            "Acacia.Editor.Session.Graph.Select"
+            | "Acacia.Editor.Session.Graph.SetViewport"
+            | "Acacia.Editor.Session.Graph.FrameSelection" => view.clone(),
+            "Acacia.Editor.Session.Graph.CreateNode"
+            | "Acacia.Editor.Session.Graph.MoveNode"
+            | "Acacia.Editor.Session.Graph.ConnectPorts"
+            | "Acacia.Editor.Session.Graph.DisconnectEdge"
+            | "Acacia.Editor.Session.Graph.SetNodeProperty"
+            | "Acacia.Editor.Session.Graph.AddVariable"
+            | "Acacia.Editor.Session.Graph.RenameVariable"
+            | "Acacia.Editor.Session.Graph.SetVariableDefault"
+            | "Acacia.Editor.Session.Graph.RemoveVariable" => outcome.clone(),
+            "Acacia.Editor.Session.Graph.DeleteSelection" => Value::Null,
+            "Acacia.Editor.Session.Graph.LiveState" => json!({
                 "active": true,
                 "frame": 42,
                 "targets": [],
@@ -219,7 +219,7 @@ fn graph_session_handle_forwards_explicit_session_across_every_operation() {
                 "edges": {},
                 "diagnostic": null,
             }),
-            "Acacia.Editor.Authoring.Graph.ContextActions" => serde_json::to_value(vec![GraphContextAction {
+            "Acacia.Editor.Session.Graph.ContextActions" => serde_json::to_value(vec![GraphContextAction {
                 id: "act.one".to_string(),
                 label: "One".to_string(),
                 category: None,
@@ -227,14 +227,14 @@ fn graph_session_handle_forwards_explicit_session_across_every_operation() {
                 enabled: true,
             }])
             .unwrap(),
-            "Acacia.Editor.Authoring.Graph.ExecuteContextAction" => json!({
+            "Acacia.Editor.Session.Graph.ExecuteContextAction" => json!({
                 "edit": outcome,
                 "openAsset": asset_id.to_string(),
                 "revealNode": { "graph": graph_id.to_string(), "node": node_id.to_string() },
                 "message": "done",
             }),
-            "Acacia.Editor.Authoring.Graph.SearchEntries" => json!([]),
-            "Acacia.Editor.Authoring.Graph.NodePreviews" => serde_json::to_value(vec![GraphNodePreviewAnswer {
+            "Acacia.Editor.Session.Graph.SearchEntries" => json!([]),
+            "Acacia.Editor.Session.Graph.NodePreviews" => serde_json::to_value(vec![GraphNodePreviewAnswer {
                 node: node_id,
                 payload: GraphNodePreviewPayload::Unavailable,
             }])
@@ -307,7 +307,7 @@ fn graph_session_handle_forwards_explicit_session_across_every_operation() {
 
     let session_text = session_id.to_string();
     for (route, args) in calls.borrow().iter() {
-        if route != "Acacia.Editor.Authoring.Graph.RevealNode" {
+        if route != "Acacia.Editor.Session.Graph.RevealNode" {
             assert_eq!(
                 args.get("session").and_then(Value::as_str),
                 Some(session_text.as_str()),

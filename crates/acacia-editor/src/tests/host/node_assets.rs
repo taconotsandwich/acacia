@@ -19,7 +19,7 @@ fn host_route_edits_node_asset_node_field() {
     let node_id = node_file.nodes[0].id.to_string();
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.NodeAssets.SetNodeField")
+        EditorHostRequest::new("Acacia.Editor.Session.NodeAssets.SetNodeField")
             .with_argument("asset", asset_id.into())
             .with_argument("node", node_id.into())
             .with_argument("field", "name".into())
@@ -43,7 +43,7 @@ fn host_instantiate_absent_parent_ignores_selection_and_lands_top_level() {
     host.session.select_node(&selected);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.NodeAssets.Instantiate")
+        EditorHostRequest::new("Acacia.Editor.Session.NodeAssets.Instantiate")
             .with_argument("nodeAssetPath", asset_path.into()),
     );
 
@@ -72,7 +72,7 @@ fn host_instantiate_null_parent_ignores_selection_and_lands_top_level() {
     host.session.select_node(&selected);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.NodeAssets.Instantiate")
+        EditorHostRequest::new("Acacia.Editor.Session.NodeAssets.Instantiate")
             .with_argument("nodeAssetPath", asset_path.into())
             .with_argument("parent", EditorHostValue::Null),
     );
@@ -98,7 +98,7 @@ fn host_routes_component_field_edit_by_entity_id() {
     let (mut host, node_id) = audio_listener_host();
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldInspector.SetComponentField")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldInspector.SetComponentField")
             .with_argument("node", node_id.clone().into())
             .with_argument("component", "AudioListener".into())
             .with_argument("field", "volume".into())
@@ -122,7 +122,7 @@ fn host_component_field_edit_requires_value_argument() {
     let (mut host, node_id) = audio_listener_host();
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldInspector.SetComponentField")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldInspector.SetComponentField")
             .with_argument("node", node_id.into())
             .with_argument("component", "AudioListener".into())
             .with_argument("field", "volume".into()),
@@ -144,7 +144,7 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     ]);
 
     let schemas = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetComponentSchemas")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetComponentSchemas")
             .with_argument("node", node_id.clone().into()),
     );
     assert!(schemas.is_success());
@@ -159,7 +159,7 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     assert_eq!(string_field(&properties[1], "typeName"), "acacia.audio.AudioEmitter");
 
     let value = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", listener_ref.clone())
             .with_argument("path", "volume".into()),
@@ -172,7 +172,7 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     );
 
     let target_value = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", listener_ref.clone())
             .with_argument("path", "targetEmitter".into()),
@@ -184,7 +184,7 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     assert_eq!(string_field(target_value, "typeName"), "acacia.audio.AudioEmitter");
 
     let clear_target = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", listener_ref)
             .with_argument("path", "targetEmitter".into())
@@ -200,7 +200,7 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     assert!(clear_target.is_success());
 
     let attachable = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetAttachableComponents")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetAttachableComponents")
             .with_argument("node", node_id.clone().into()),
     );
     assert!(attachable.is_success());
@@ -214,14 +214,14 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     );
 
     let attached = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachComponent")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.AttachComponent")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", emitter_ref.clone()),
     );
     assert!(attached.is_success());
 
     let edited = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", emitter_ref.clone())
             .with_argument("path", "gain".into())
@@ -235,7 +235,7 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     );
     assert!(edited.is_success());
     let edited_value = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", emitter_ref.clone())
             .with_argument("path", "gain".into()),
@@ -249,13 +249,13 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     );
 
     let reset = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.ResetComponent")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.ResetComponent")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", emitter_ref.clone()),
     );
     assert!(reset.is_success());
     let reset_value = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValue")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", emitter_ref.clone())
             .with_argument("path", "gain".into()),
@@ -269,21 +269,20 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     );
 
     let context = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.Inspect")
-            .with_argument("node", node_id.clone().into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.Inspect").with_argument("node", node_id.clone().into()),
     );
     assert!(context.is_success());
     assert_eq!(list_field(context.value.as_ref().unwrap(), "nodes").len(), 1);
     assert_eq!(list_field(context.value.as_ref().unwrap(), "components").len(), 2);
 
     let removed = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.RemoveComponent")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.RemoveComponent")
             .with_argument("node", node_id.clone().into())
             .with_argument("componentType", emitter_ref),
     );
     assert!(removed.is_success());
     let schemas = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetComponentSchemas")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetComponentSchemas")
             .with_argument("node", node_id.into()),
     );
     let EditorHostValue::List(schemas) = schemas.value.unwrap() else {

@@ -26,14 +26,14 @@ internal static class Tilemap3DValues
 
     internal static Tilemap3DTile[] Tiles(AssetId id) =>
         JsonSerializer.Deserialize<Tilemap3DTile[]>(
-            EditorApi.Invoke<string>(EditorRoutes.ASSETS_TILESET3D_GET_TILES, EditorApi.Arg("id", id)),
+            EditorApi.Invoke<string>(Routes.EDITOR_SESSION_TILESET3D_GET_TILES, EditorApi.Arg("id", id)),
             Json
         )!;
 
     internal static Matrix4x4 WorldMatrix(NodeRef node)
     {
         var transform = EditorApi.Invoke<NodePose3D>(
-            EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D,
+            Routes.EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D,
             EditorApi.Arg("node", node),
             EditorApi.Arg("worldSpace", true)
         );
@@ -57,7 +57,7 @@ internal static class Tilemap3DValues
     private static string SourceQuery(string? bytes, object operation) =>
         JsonSerializer.Deserialize<string>(
             EditorApi.Invoke<string>(
-                EditorRoutes.TILEMAP3D_TILE_DATA_QUERY,
+                Routes.EDITOR_SESSION_TILE_DATA3D_QUERY,
                 EditorApi.Arg("request", JsonSerializer.Serialize(new { bytes, operation }))
             ),
             Json
@@ -71,6 +71,9 @@ internal static class Tilemap3DValues
             .Trim('-');
         if (stem.Length == 0)
             stem = "Tilemap";
-        return EditorApi.Invoke<string>(EditorRoutes.TILEMAP3D_RESOLVE_TILE_DATA_PATH, EditorApi.Arg("stem", stem));
+        return EditorApi.Invoke<string>(
+            Routes.EDITOR_SESSION_TILEMAP3D_RESOLVE_TILE_DATA_PATH,
+            EditorApi.Arg("stem", stem)
+        );
     }
 }

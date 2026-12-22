@@ -5,7 +5,7 @@ public static class EditorOverlayRegistry
     public static void Register<TOverlay>(EditorOverlayDescriptor descriptor, Func<TOverlay> factory)
         where TOverlay : EditorOverlay =>
         EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_REGISTER,
+            Routes.EDITOR_WINDOW_OVERLAY_REGISTRY_REGISTER,
             EditorApi.Arg("overlayType", typeof(TOverlay)),
             EditorApi.Arg("descriptor", descriptor),
             EditorApi.Arg("factory", factory)
@@ -13,6 +13,6 @@ public static class EditorOverlayRegistry
 
     public static IReadOnlyList<EditorOverlayDescriptor> GetRegisteredOverlays() =>
         EditorApi.Invoke<IReadOnlyList<EditorOverlayDescriptor>>(
-            EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS
+            Routes.EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS
         );
 }

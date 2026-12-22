@@ -12,7 +12,7 @@ fn package_requests_recover_interrupted_refreshes_on_the_session_thread() {
     let (session, _) = EditorSession::create_project(&project, None).unwrap();
     let thread = SessionThread::spawn(move || session).unwrap();
     let handle = thread.handle();
-    let request = EditorHostRequest::new(api::PACKAGES_ENGINE_PACKAGES_GET_PACKAGES);
+    let request = EditorHostRequest::new(api::PROJECT_ENGINE_PACKAGES_LIST);
     let before = handle.dispatch(request.clone());
     assert!(before.error.is_none(), "initial packages: {before:?}");
 
@@ -41,7 +41,7 @@ fn package_requests_recover_interrupted_refreshes_on_the_session_thread() {
     assert!(journal.is_dir());
 
     fs::write(&manifest, &candidate).unwrap();
-    let unchanged = handle.dispatch(EditorHostRequest::new(api::EDITOR_APPLICATION_SESSION));
+    let unchanged = handle.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_SUMMARY));
     assert!(unchanged.error.is_none(), "session query: {unchanged:?}");
     assert!(journal.is_dir(), "a pure query must not perform recovery");
     assert!(handle.read().snapshot.package_refresh_recovery_pending);
@@ -53,7 +53,7 @@ fn package_requests_recover_interrupted_refreshes_on_the_session_thread() {
     assert!(!journal.exists());
     assert!(
         handle
-            .dispatch(EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+            .dispatch(EditorHostRequest::new(api::EDITOR_SESSION_SNAPSHOT))
             .error
             .is_none()
     );

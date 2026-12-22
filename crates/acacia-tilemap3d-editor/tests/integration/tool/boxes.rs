@@ -62,7 +62,7 @@ impl TileTools {
                 assert_eq!(data.get_tile(IVec3::new(x, 0, z)).tile_id(), Some(7));
             }
         }
-        self.history("Acacia.Editor.Undo.EditorUndo.Clear");
+        self.history("Acacia.Editor.Session.Undo.Clear");
     }
 
     fn box_drag(&self, start: [f32; 3], end: [f32; 3]) {
@@ -94,13 +94,13 @@ fn box_fill_writes_every_cell_of_the_rectangle_once_on_release_and_undo_restores
             assert_eq!(cell.orientation(), CellOrientation::new(17).unwrap());
         }
     }
-    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_eq!(tools.data_bytes(), before);
     assert!(
         !tools.services.session().borrow().snapshot().can_undo,
         "one journal/undo step"
     );
-    tools.history("Acacia.Editor.Undo.EditorUndo.Redo");
+    tools.history("Acacia.Editor.Session.Undo.Redo");
     assert_eq!(tools.data_bytes(), filled);
 }
 
@@ -111,7 +111,7 @@ fn box_erase_clears_only_the_floor_rectangle_and_undo_restores_its_cells() {
     tools.seed_rectangle([-2, -1], [1, 2]);
     let before = tools.data_bytes();
     tools.box_mode(4, CellAxis::PositiveY, 0);
-    tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
+    tools.history("Acacia.Editor.Session.Undo.Clear");
     tools.box_drag([0.25, 0.0, 1.25], [-0.75, 0.0, 0.25]);
     assert_eq!(tools.data_bytes(), before);
     tools.floor_pointer(ToolPointerPhase::Up, [-0.75, 0.0, 0.25], 1);
@@ -127,7 +127,7 @@ fn box_erase_clears_only_the_floor_rectangle_and_undo_restores_its_cells() {
             assert_eq!(data.get_tile(IVec3::new(x, 0, z)).tile_id(), expected);
         }
     }
-    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_eq!(tools.data_bytes(), before);
     assert!(!tools.services.session().borrow().snapshot().can_undo);
 }
@@ -177,7 +177,7 @@ fn shift_drag_extends_the_existing_rectangle_along_each_selected_floor_axis() {
                 }
             }
         }
-        tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+        tools.history("Acacia.Editor.Session.Undo.Undo");
         assert_eq!(tools.data().used_cell_count(), 0);
         assert!(!tools.services.session().borrow().snapshot().can_undo);
     }
@@ -259,7 +259,7 @@ fn box_mode_keys_route_to_the_shared_brush_and_missing_data_undoes_with_the_fill
     assert_eq!(tools.data_id(), AssetId::NIL.to_string());
     tools.floor_pointer(ToolPointerPhase::Up, [2.25, 0.0, 1.25], 1);
     assert_eq!(tools.data().used_cell_count(), 6);
-    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_eq!(tools.data_id(), AssetId::NIL.to_string());
     assert!(!tools.services.session().borrow().snapshot().can_undo);
     tools
@@ -280,13 +280,13 @@ fn transformed_box_axis_extension_keeps_local_cells_under_rotation_and_nonunifor
     );
     dispatch(
         &mut tools.services.session().borrow_mut(),
-        "Acacia.Editor.World.WorldNodes.SetTransform3D",
+        "Acacia.Editor.Session.WorldNodes.SetTransform3D",
         json!({
             "node": tools.node,
             "transform": {"position": [10.0,20.0,30.0], "rotation": rotation.to_array(), "scale": [2.0,3.0,4.0]}
         }),
     );
-    tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
+    tools.history("Acacia.Editor.Session.Undo.Clear");
     tools.box_mode(3, CellAxis::PositiveY, 0);
     let pointer = |phase, origin: [f32; 3], direction: [f32; 3], shift| {
         tools.pointer_input(&ToolPointerEvent {
@@ -320,7 +320,7 @@ fn transformed_box_axis_extension_keeps_local_cells_under_rotation_and_nonunifor
             }
         }
     }
-    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_eq!(tools.data().used_cell_count(), 0);
     assert!(!tools.services.session().borrow().snapshot().can_undo);
 }
@@ -342,12 +342,12 @@ fn signed_boundary_target(cell: i32, origin: f32, direction: f32) {
     assert_eq!(hit.normal, IVec3::new(-(direction as i32), 0, 0));
     dispatch(
         &mut tools.services.session().borrow_mut(),
-        "Acacia.Editor.Assets.EditorAssets.WriteBytes",
+        "Acacia.Editor.Session.Assets.WriteBytes",
         json!({
             "path": "assets/cells.acaciadata", "bytes": BASE64.encode(data.to_source().unwrap().as_bytes()), "undoLabel": "Seed boundary"
         }),
     );
-    tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
+    tools.history("Acacia.Editor.Session.Undo.Clear");
     assert_eq!(tools.data().used_cell_count(), 1);
     let before = tools.data_bytes();
     for mode in [0, 3] {

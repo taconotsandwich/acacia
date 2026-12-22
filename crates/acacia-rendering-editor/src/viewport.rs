@@ -235,7 +235,7 @@ pub struct ViewportRenderer {
     #[doc(hidden)]
     $test_visibility world_entities: Vec<Entity>,
     /// Maps each spawned world node back to its authoring node id, so a
-    /// left-click pick (`pick_node_at`) resolves to the id `World.Selection.Set`
+    /// left-click pick (`pick_node_at`) resolves to the id `Session.Selection.Set`
     /// expects. Rebuilt on every `set_world`/`reload_world`.
     #[doc(hidden)]
     $test_visibility entity_to_node: HashMap<Entity, String>,

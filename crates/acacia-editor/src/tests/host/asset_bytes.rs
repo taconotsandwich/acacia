@@ -5,7 +5,7 @@ const BASE64: base64::engine::GeneralPurpose = base64::engine::general_purpose::
 
 fn write_bytes(host: &mut EditorFixture, path: &str, bytes: &[u8], undo_label: &str) -> EditorHostResponse {
     host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.WriteBytes")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.WriteBytes")
             .with_argument("path", path.into())
             .with_argument("bytes", BASE64.encode(bytes).into())
             .with_argument("undoLabel", undo_label.into()),
@@ -13,14 +13,14 @@ fn write_bytes(host: &mut EditorFixture, path: &str, bytes: &[u8], undo_label: &
 }
 
 fn read_bytes(host: &mut EditorFixture, id: &str) -> Vec<u8> {
-    let response = host
-        .dispatch(EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.ReadBytes").with_argument("id", id.into()));
+    let response =
+        host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Assets.ReadBytes").with_argument("id", id.into()));
     assert!(response.is_success(), "read failed: {response:?}");
     BASE64.decode(response.value.unwrap().as_str().unwrap()).unwrap()
 }
 
 fn next_undo_label(host: &mut EditorFixture) -> Option<String> {
-    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.NextUndoLabel"));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.NextUndoLabel"));
     assert!(response.is_success(), "label query failed: {response:?}");
     response.value.and_then(|value| value.as_str().map(str::to_string))
 }
@@ -59,20 +59,20 @@ fn write_bytes_creates_then_replaces_an_asset_and_undo_restores_each() {
     assert!(unchanged.is_success(), "rewrite failed: {unchanged:?}");
     assert_eq!(next_undo_label(&mut host).as_deref(), Some("Erase tiles"));
 
-    dispatch_history(&mut host, "Acacia.Editor.Undo.EditorUndo.Undo");
+    dispatch_history(&mut host, "Acacia.Editor.Session.Undo.Undo");
     assert_eq!(std::fs::read(&file).unwrap(), b"first");
     assert_eq!(read_bytes(&mut host, &id), b"first");
     assert_eq!(next_undo_label(&mut host).as_deref(), Some("Paint tiles"));
 
-    dispatch_history(&mut host, "Acacia.Editor.Undo.EditorUndo.Undo");
+    dispatch_history(&mut host, "Acacia.Editor.Session.Undo.Undo");
     assert!(!file.exists());
     assert!(!has_asset(&host, path));
 
-    dispatch_history(&mut host, "Acacia.Editor.Undo.EditorUndo.Redo");
+    dispatch_history(&mut host, "Acacia.Editor.Session.Undo.Redo");
     assert!(has_asset(&host, path));
     assert_eq!(read_bytes(&mut host, &id), b"first");
 
-    dispatch_history(&mut host, "Acacia.Editor.Undo.EditorUndo.Redo");
+    dispatch_history(&mut host, "Acacia.Editor.Session.Undo.Redo");
     assert_eq!(read_bytes(&mut host, &id), b"second");
 }
 
@@ -104,7 +104,7 @@ fn write_bytes_import_failure_removes_new_source_and_restores_previous_source() 
     let created = write_bytes(&mut host, existing, &valid, "Seed previous source");
     assert!(created.is_success(), "seed: {created:?}");
     let id = created.value.unwrap().as_str().unwrap().to_string();
-    dispatch_history(&mut host, "Acacia.Editor.Undo.EditorUndo.Clear");
+    dispatch_history(&mut host, "Acacia.Editor.Session.Undo.Clear");
 
     let missing = "assets/failed-new.acacia";
     assert!(!project_dir.join(missing).exists());

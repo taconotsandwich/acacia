@@ -7,7 +7,7 @@ fn host_routes_world_document_surface() {
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let mut host = EditorFixture::with_session(session);
 
-    let current = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Current"));
+    let current = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.Current"));
 
     assert!(current.is_success());
     let document = current.value.unwrap();
@@ -16,25 +16,25 @@ fn host_routes_world_document_surface() {
     assert_eq!(string_field(&document, "name"), "main");
 
     let path = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Path")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.Path")
             .with_argument("id", document_id.clone().into()),
     );
     assert_eq!(path.value.unwrap().as_str(), Some(document_id.as_str()));
 
     let name = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Name")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.Name")
             .with_argument("id", document_id.clone().into()),
     );
     assert_eq!(name.value.unwrap().as_str(), Some("main"));
 
     let dirty = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.IsDirty")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.IsDirty")
             .with_argument("id", document_id.clone().into()),
     );
     assert_eq!(dirty.value.unwrap().as_bool(), Some(false));
 
     let roots = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Roots")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.Roots")
             .with_argument("id", document_id.clone().into()),
     );
     let EditorHostValue::List(root_ids) = roots.value.unwrap() else {
@@ -43,7 +43,7 @@ fn host_routes_world_document_surface() {
     assert!(!root_ids.is_empty());
 
     let opened = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Open")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.Open")
             .with_argument("path", document_id.clone().into()),
     );
     assert!(opened.is_success());
@@ -52,7 +52,8 @@ fn host_routes_world_document_surface() {
 
     let new_document_path = "assets/worlds/new.acacia";
     let created = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.New").with_argument("path", new_document_path.into()),
+        EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.New")
+            .with_argument("path", new_document_path.into()),
     );
     assert!(created.is_success());
     let created_document = created.value.unwrap();
@@ -60,22 +61,24 @@ fn host_routes_world_document_surface() {
     assert_eq!(string_field(&created_document, "name"), "new");
 
     let stale_save = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Save").with_argument("id", document_id.into()),
+        EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.Save").with_argument("id", document_id.into()),
     );
     let error = stale_save.error.unwrap();
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert!(error.message.contains("is not the active world document"));
 
     let closed = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Close").with_argument("id", new_document_path.into()),
+        EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.Close")
+            .with_argument("id", new_document_path.into()),
     );
     assert!(closed.is_success());
 
-    let current_after_close = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Current"));
+    let current_after_close = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.Current"));
     assert_eq!(current_after_close.value, Some(EditorHostValue::Null));
 
     let roots_after_close = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Roots").with_argument("id", new_document_path.into()),
+        EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.Roots")
+            .with_argument("id", new_document_path.into()),
     );
     assert_eq!(roots_after_close.error.unwrap().kind, EditorHostErrorKind::State);
 }
@@ -96,7 +99,7 @@ fn host_refresh_route_scan_only_then_import_stale() {
 
     std::fs::write(&asset_path, "updated").unwrap();
     let scan = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.Refresh")
             .with_argument("options", object([("mode", "ScanOnly".to_string().into())])),
     );
 
@@ -113,7 +116,7 @@ fn host_refresh_route_scan_only_then_import_stale() {
     );
 
     let import = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.Refresh")
             .with_argument("options", object([("mode", "ImportStale".to_string().into())])),
     );
 
@@ -134,14 +137,14 @@ fn host_refresh_route_scan_only_then_import_stale() {
 fn host_refresh_route_rejects_missing_or_unknown_mode() {
     let mut host = EditorFixture::new();
 
-    let missing = host.dispatch(EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh"));
+    let missing = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Assets.Refresh"));
     assert_eq!(
         missing.error.expect("missing options fails").kind,
         EditorHostErrorKind::InvalidArguments
     );
 
     let unknown = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.Refresh")
             .with_argument("options", object([("mode", "AutoImport".to_string().into())])),
     );
     let error = unknown.error.expect("unknown mode fails");
@@ -169,20 +172,19 @@ fn host_routes_asset_rename_delete_and_undo() {
     let mut host = EditorFixture::with_session(session);
 
     let renamed = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Rename")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.Rename")
             .with_argument("id", asset_id.clone().into())
             .with_argument("newName", "hero.txt".into()),
     );
     assert!(renamed.is_success());
     assert!(project_dir.join("assets/custom/hero.txt").exists());
 
-    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Undo"));
     assert!(undone.is_success());
     assert!(project_dir.join("assets/custom/player.txt").exists());
 
-    let deleted = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Delete").with_argument("id", asset_id.into()),
-    );
+    let deleted = host
+        .dispatch(EditorHostRequest::new("Acacia.Editor.Session.Assets.Delete").with_argument("id", asset_id.into()));
     assert!(deleted.is_success());
     assert!(!project_dir.join("assets/custom/player.txt").exists());
 }
@@ -211,8 +213,7 @@ fn host_routes_asset_preview_reports_image_dimensions() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetPreview")
-            .with_argument("id", asset_id.clone().into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.GetPreview").with_argument("id", asset_id.clone().into()),
     );
 
     assert!(response.is_success());
@@ -240,7 +241,7 @@ fn host_routes_asset_preview_fails_for_missing_image_source() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetPreview").with_argument("id", asset_id.into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.GetPreview").with_argument("id", asset_id.into()),
     );
 
     let error = response.error.expect("missing source should be explicit");

@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use acacia_editor_protocol::routes::api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION;
+use acacia_editor_protocol::routes::api::EDITOR_SESSION_PLAY_SESSION;
 use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
 use acacia_editor_rs::ui::{UIBindingId, UICollectionId, UIValue};
 use acacia_editor_rs::{DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, json};
@@ -18,9 +18,7 @@ fn window_update_paints_bindings_and_collections() {
     let collections_ref = Rc::clone(&collections);
 
     let host = Box::new(move |request| match request {
-        HostRequest::Editor { api, .. } if api == EDITOR_APPLICATION_PLAY_INSPECTION_SESSION => {
-            Ok(json!({ "session": null }))
-        }
+        HostRequest::Editor { api, .. } if api == EDITOR_SESSION_PLAY_SESSION => Ok(json!({ "session": null })),
         HostRequest::Editor { api, .. } => Err(format!("unexpected route '{api}'")),
         HostRequest::ClaimToken => Ok(json!(tokens.replace(tokens.get() + 1))),
         HostRequest::Presentation {

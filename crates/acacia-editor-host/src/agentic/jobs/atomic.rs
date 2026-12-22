@@ -120,7 +120,7 @@ fn roll_back(
     if services.session().borrow().undo_history_head().0 == head {
         return Ok(());
     }
-    let undo = acacia_editor_protocol::EditorHostRequest::new(routes::api::UNDO_EDITOR_UNDO_UNDO);
+    let undo = acacia_editor_protocol::EditorHostRequest::new(routes::api::EDITOR_SESSION_UNDO_UNDO);
     let response = services.dispatch(&acacia_editor::host::EditorHost, metrics, &undo);
     if let Some(error) = response.error {
         return Err(error.message);

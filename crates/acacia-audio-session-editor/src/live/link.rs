@@ -107,7 +107,7 @@ impl LiveLink {
             inner: RefCell::new(LinkInner::default()),
             subscription: Cell::new(None),
         });
-        let play = context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))?;
+        let play = context.invoke(api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE, json!({}))?;
         state.follow(play.as_str());
         let weak = Rc::downgrade(&state);
         let subscription = context.subscribe(EditorEventKind::PlayModeChanged, move |event| {
@@ -154,7 +154,7 @@ impl LiveLink {
         };
 
         let result = context.invoke(
-            api::EDITOR_APPLICATION_PLAY_INSPECT,
+            api::EDITOR_SESSION_PLAY_INSPECT,
             json!({
                 "session": session.to_string(),
                 "domain": AUDIO_INSPECTION_DOMAIN,
@@ -219,7 +219,7 @@ impl LiveLink {
         if let Some(session) = self.state.inner.borrow().session {
             return Ok(Some(session));
         }
-        let value = context.invoke(api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION, json!({}))?;
+        let value = context.invoke(api::EDITOR_SESSION_PLAY_SESSION, json!({}))?;
         let Some(raw) = value.get("session").and_then(Value::as_str) else {
             return Ok(None);
         };
@@ -264,7 +264,7 @@ impl LiveLink {
         let encoded = encode_scoped_audio_edit(runtime, &edit)?;
         let id = LiveCommandId(NEXT.fetch_add(1, Ordering::Relaxed));
         let response = context.invoke(
-            api::EDITOR_APPLICATION_PLAY_INSPECTION_COMMAND,
+            api::EDITOR_SESSION_PLAY_COMMAND,
             json!({
                 "session": session.to_string(),
                 "domain": AUDIO_INSPECTION_DOMAIN,

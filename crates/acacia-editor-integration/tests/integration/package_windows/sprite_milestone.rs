@@ -38,8 +38,8 @@ use acacia_editor_host::editor_services::fixture::install_linked_editors;
 mod play;
 
 const PACKAGES: [&str; 3] = ["acacia-graph", "acacia-behavior", "acacia-animation2d"];
-const INSPECT: &str = "Acacia.Editor.Authoring.Animation.Inspect";
-const OPEN_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.OpenPreview";
+const INSPECT: &str = "Acacia.Editor.Session.Animation.Inspect";
+const OPEN_PREVIEW: &str = "Acacia.Editor.Session.Animation.OpenPreview";
 const PLAY_SPRITE_CLIP: &str = "acacia.animation2d.play-sprite-clip";
 const PLAY_SPRITE_CLIP_NODE: &str = "acacia.behavior.task.acacia.animation2d.play-sprite-clip";
 const SPRITE_KIND: &str = "acacia.render2d.sprite";

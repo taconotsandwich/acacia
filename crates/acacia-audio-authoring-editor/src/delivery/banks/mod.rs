@@ -243,7 +243,7 @@ fn read_plan() -> Result<DeliveryPlan, String> {
     let root = context.project_root().ok_or_else(|| "No project is open.".to_owned())?;
     let manifest = std::fs::read_to_string(root.join("acacia.toml")).map_err(|error| error.to_string())?;
     let catalog = context
-        .invoke(api::ASSETS_EDITOR_ASSETS_SEARCH, json!({}))
+        .invoke(api::EDITOR_SESSION_ASSETS_SEARCH, json!({}))
         .map_err(|error| error.to_string())?;
     let assets = catalog["assets"].as_array().map_or(&[][..], Vec::as_slice);
     let groups = content_groups(&manifest).map_err(|error| error.to_string())?;
@@ -261,7 +261,7 @@ fn catalog_asset(
     let Some(asset) = assets.iter().find(|asset| asset["id"].as_str() == Some(id)) else {
         return Ok(None);
     };
-    let reply = context.invoke(api::ASSETS_EDITOR_ASSETS_GET_DEPENDENCIES, json!({ "id": id }))?;
+    let reply = context.invoke(api::EDITOR_SESSION_ASSETS_GET_DEPENDENCIES, json!({ "id": id }))?;
     let dependencies = reply["directDependencies"]
         .as_array()
         .into_iter()

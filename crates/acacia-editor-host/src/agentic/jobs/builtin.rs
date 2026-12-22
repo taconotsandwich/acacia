@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// The job a `jobs.cancel` call names, stopped. Answers with that job's state.
+/// The job a cancel call names, stopped. Answers with that job's state.
 pub(in crate::agentic) fn cancel_call(
     board: &Board,
     args: Value,
@@ -20,7 +20,9 @@ pub(in crate::agentic) fn cancel_call(
 
 pub(in crate::agentic) fn cancel_descriptor() -> AgenticToolDescriptor {
     AgenticToolDescriptor {
-        name: "jobs.cancel".into(), description: "Request cooperative cancellation of an invocation, answering with that invocation's state. Completed edits are retained; observe the job until terminal.".into(), kind: AgenticToolKind::Mutation,
+        name: routes::api::EDITOR_SESSION_JOBS_CANCEL.into(),
+        description: "Request cooperative cancellation of an invocation, answering with that invocation's state. Completed edits are retained; observe the job until terminal.".into(),
+        kind: AgenticToolKind::Mutation,
         input_schema: json!({"type":"object","properties":{"jobId":{"type":"string"}},"required":["jobId"],"additionalProperties":false}),
         output_schema: json!({"type":"object"}),
     }
@@ -28,7 +30,7 @@ pub(in crate::agentic) fn cancel_descriptor() -> AgenticToolDescriptor {
 
 pub(in crate::agentic) fn artifact_descriptor() -> AgenticToolDescriptor {
     AgenticToolDescriptor {
-        name: "jobs.artifact".into(),
+        name: routes::api::PROJECT_JOBS_READ_ARTIFACT.into(),
         description: "Read one page of a result too large to return whole. A truncated result names its artifact; follow nextOffset until it is null. Works after the session that ran the job has ended.".into(),
         kind: AgenticToolKind::Query,
         input_schema: json!({"type":"object","properties":{"artifact":{"type":"string"},"offset":{"type":"integer","minimum":0},"maxBytes":{"type":"integer","minimum":1,"maximum":1048576}},"required":["artifact"],"additionalProperties":false}),
@@ -38,7 +40,7 @@ pub(in crate::agentic) fn artifact_descriptor() -> AgenticToolDescriptor {
 
 pub(in crate::agentic) fn status_descriptor() -> AgenticToolDescriptor {
     AgenticToolDescriptor {
-        name: "session.status".into(),
+        name: routes::api::EDITOR_SESSION_STATUS.into(),
         description: "Whether the session can take work now: ready is true with a project open, scripts settled and no build or import running. Reports the play and script states and the revisions expectRevision compares. Answers even while the session is busy.".into(),
         kind: AgenticToolKind::Query,
         input_schema: json!({"type":"object","properties":{},"additionalProperties":false}),

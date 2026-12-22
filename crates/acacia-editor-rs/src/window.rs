@@ -408,13 +408,13 @@ pub(crate) fn dispatch(route: &str, arguments: &Value) -> Option<Result<Value, E
         other => EditorContextError::HostRejected(other.to_string()),
     };
     Some(match route {
-        api::WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorWindowRegistry::get_registered_windows()
+        api::EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorWindowRegistry::get_registered_windows()
             .map_err(map_window)
             .and_then(|value| serde_json::to_value(value).map_err(EditorContextError::from_encode_response)),
-        api::WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorWindowRegistry::get_open_windows()
+        api::EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorWindowRegistry::get_open_windows()
             .map_err(map_window)
             .map(|value| json!(value)),
-        api::WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE => arguments["id"]
+        api::EDITOR_WINDOW_WINDOW_REGISTRY_CLOSE => arguments["id"]
             .as_str()
             .ok_or(EditorContextError::MissingWindowId)
             .and_then(|id| EditorWindowRegistry::close(id).map_err(map_window))

@@ -217,7 +217,9 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     }
     let mut jobs = services.agentic_jobs.borrow_mut();
     if jobs.runs.values().filter(|run| !run.terminal()).count() >= MAX_PENDING
-        && !calls.iter().all(|call| call.call.operation == "jobs.cancel")
+        && !calls
+            .iter()
+            .all(|call| call.call.operation == routes::api::EDITOR_SESSION_JOBS_CANCEL)
     {
         return Err(AgenticError::new(
             "busy",
@@ -599,17 +601,17 @@ fn native_call(
     metrics: EditorSurfaceMetrics,
     call: &AgenticCall,
 ) -> Result<Value, AgenticError> {
-    if call.operation == "jobs.cancel" {
+    if call.operation == routes::api::EDITOR_SESSION_JOBS_CANCEL {
         return cancel_call(
             &services.agentic_board,
             call.args.clone(),
             services.project_root().as_deref(),
         );
     }
-    if call.operation == "session.status" {
+    if call.operation == routes::api::EDITOR_SESSION_STATUS {
         return Ok(services.agentic_board.status(&services.session().borrow().snapshot()));
     }
-    if call.operation == "jobs.artifact" {
+    if call.operation == routes::api::PROJECT_JOBS_READ_ARTIFACT {
         return JobStore::read_artifact(services.project_root().as_deref(), call.args.clone());
     }
     let request = acacia_editor_protocol::agentic::request(&call.operation, call.args.clone())

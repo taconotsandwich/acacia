@@ -1,8 +1,8 @@
 acacia_editor_protocol::route_group! {
     pub enum NavigationRoute;
     pub static ROUTES;
-    AUTHORING_NAVIGATION_BAKE => Bake {
-        api: "Acacia.Editor.Authoring.Navigation.Bake",
+    EDITOR_SESSION_NAVIGATION_BAKE => Bake {
+        api: "Acacia.Editor.Session.Navigation.Bake",
         kind: Job,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-navigation-core", operation: "Bake" })),

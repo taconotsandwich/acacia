@@ -19,8 +19,8 @@ fn the_asset_routes_split_where_package_groups_join() {
         .map(|spec| spec.api)
         .collect();
     for api in [
-        api::ASSETS_EDITOR_ASSETS_CREATE_ANIMATION_CLIP,
-        api::ASSETS_EDITOR_ASSETS_START_ASSET_EDITING,
+        api::EDITOR_SESSION_ASSETS_CREATE_ANIMATION_CLIP,
+        api::EDITOR_SESSION_ASSETS_START_ASSET_EDITING,
     ] {
         assert!(firsts.contains(&api), "no route group starts at {api}");
     }

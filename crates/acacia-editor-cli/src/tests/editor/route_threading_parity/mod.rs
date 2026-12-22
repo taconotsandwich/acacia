@@ -57,7 +57,7 @@ fn temp_token(temp: &tempfile::TempDir) -> String {
 ///
 /// Neither session opens a project, which is what makes the whole table safe to
 /// walk in a unit test: with no project path the two routes that shell out to a
-/// toolchain (`Build.BuildScripts`, `Build.BuildPlayer`) fail on `NoOpenProject`
+/// toolchain (`Project.Scripts.Build`, `Project.Build`) fail on `NoOpenProject`
 /// before spawning anything. Both sides see the routes in the registry's order,
 /// so a route whose answer depends on what ran before it sees the same history.
 #[test]

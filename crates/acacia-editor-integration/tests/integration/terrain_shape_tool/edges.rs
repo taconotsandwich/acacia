@@ -13,7 +13,7 @@ impl ShapeTools {
 
     fn selected(&self) -> Value {
         let response = self.request(
-            acacia_terrain2d_editor::routes::api::TERRAIN2D_SHAPE_TOOL_GET_STATE,
+            acacia_terrain2d_editor::routes::api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_GET_STATE,
             json!({}),
         );
         assert!(response.is_success(), "{response:?}");
@@ -89,13 +89,13 @@ fn live_facade_edits_selected_metadata_in_one_undo_step_and_rejects_other_indice
         ..original[1]
     };
     let rejected = tools.request(
-        acacia_terrain2d_editor::routes::api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
+        acacia_terrain2d_editor::routes::api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
         json!({"index": 0, "point": point}),
     );
     assert!(!rejected.is_success());
     assert_eq!(tools.points(), original);
     let applied = tools.request(
-        acacia_terrain2d_editor::routes::api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
+        acacia_terrain2d_editor::routes::api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
         json!({"index": 1, "point": point}),
     );
     assert!(applied.is_success(), "{applied:?}");
@@ -166,7 +166,7 @@ fn point_drag_uses_the_world_viewport_snap_settings() {
     let original = square();
     let tools = ShapeTools::new(&original, false);
     let response = tools.request(
-        "Acacia.Editor.Viewports.Viewport.SnapSettings",
+        "Acacia.Editor.Window.Viewport.SnapSettings",
         json!({
             "id": "world", "value": {"enabled": true, "moveStep": 0.25, "rotateDegrees": 15.0, "scaleStep": 0.1}
         }),

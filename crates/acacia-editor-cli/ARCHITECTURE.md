@@ -17,7 +17,7 @@ Package: `acacia-editor`. Zone: tooling.
   thread (`InternalEditorAction`).
 - Links the route-serving package editor crates per engine package, so
   their routes reach the editor registry.
-- Writes `dotnet/Acacia/Editor/EditorRoutes.g.cs` from the registered
+- Writes `dotnet/Acacia/Editor/Routes.g.cs` from the registered
   routes, or checks it for drift (`acacia-editor-routes`).
 
 ## Layout
@@ -93,7 +93,7 @@ proceeds through `resolve_target` and `EditorClient`.
 - `src/tests/editor/`: session logs, replay, and
   `route_threading_parity`, which runs every host-bound route and a
   project workflow on the session thread and in-thread and compares them.
-- `src/tests/route_registry/`: descriptor, generated `EditorRoutes.g.cs`
+- `src/tests/route_registry/`: descriptor, generated `Routes.g.cs`
   parity, route-kind count and `route_schema` snapshot tests over the
   linked core and package routes.
 - `src/tests/interface/lifecycle.rs`: which open editors are used, waited

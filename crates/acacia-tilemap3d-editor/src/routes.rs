@@ -1,8 +1,8 @@
 acacia_editor_protocol::route_group! {
     pub enum Tilemap3DRoute;
     pub static ROUTES;
-    TILEMAP3D_TILE_DATA_QUERY => TileDataQuery {
-        api: "Acacia.Editor.Authoring.TileData3D.Query",
+    EDITOR_SESSION_TILE_DATA3D_QUERY => TileDataQuery {
+        api: "Acacia.Editor.Session.TileData3D.Query",
         kind: Query,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "TileDataQuery" })),
@@ -13,8 +13,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Uses the engine Tilemap3D implementation."],
     }
-    TILEMAP3D_RESOLVE_TILE_DATA_PATH => ResolveTileDataPath {
-        api: "Acacia.Editor.Authoring.Tilemap3D.ResolveTileDataPath",
+    EDITOR_SESSION_TILEMAP3D_RESOLVE_TILE_DATA_PATH => ResolveTileDataPath {
+        api: "Acacia.Editor.Session.Tilemap3D.ResolveTileDataPath",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "ResolveTileDataPath" })),
@@ -25,8 +25,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Checks persisted world identity and registered or physical destination occupancy without mutating the project."],
     }
-    TILESET3D_FROM_SELECTED_MODEL => Tileset3DFromSelectedModel {
-        api: "Acacia.Editor.Authoring.Tileset3D.FromSelectedModel",
+    EDITOR_SESSION_TILESET3D_FROM_SELECTED_MODEL => Tileset3DFromSelectedModel {
+        api: "Acacia.Editor.Session.Tileset3D.FromSelectedModel",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "Tileset3DFromSelectedModel" })),
@@ -35,10 +35,10 @@ acacia_editor_protocol::route_group! {
         result: "object: { path, source }",
         requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
         refresh: [],
-        notes: ["Reads the imported model's canonical node hierarchy. The caller writes the returned source through EditorAssets.WriteBytes."],
+        notes: ["Reads the imported model's canonical node hierarchy. The caller writes the returned source through Session.Assets.WriteBytes."],
     }
-    TILEMAP3D_BRUSH_GET_STATE => BrushGetState {
-        api: "Acacia.Editor.Authoring.Tilemap3DBrush.GetState",
+    EDITOR_SESSION_TILEMAP3D_BRUSH_GET_STATE => BrushGetState {
+        api: "Acacia.Editor.Session.Tilemap3DBrush.GetState",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "BrushGetState" })),
@@ -49,8 +49,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["The engine paint tool and both language facades share one session brush."],
     }
-    TILEMAP3D_BRUSH_SET_STATE => BrushSetState {
-        api: "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
+    EDITOR_SESSION_TILEMAP3D_BRUSH_SET_STATE => BrushSetState {
+        api: "Acacia.Editor.Session.Tilemap3DBrush.SetState",
         kind: CommandValue,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "BrushSetState" })),
@@ -61,8 +61,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["The engine paint tool and both language facades share one session brush."],
     }
-    TILEMAP3D_BRUSH_CHANGED => BrushChanged {
-        api: "Acacia.Editor.Authoring.Tilemap3DBrush.Changed",
+    EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED => BrushChanged {
+        api: "Acacia.Editor.Session.Tilemap3DBrush.Changed",
         kind: Command,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "BrushChanged" })),
@@ -73,8 +73,8 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["The engine paint tool and both language facades share one session brush."],
     }
-    ASSETS_TILESET3D_GET_TILES => AssetsTileset3DGetTiles {
-        api: "Acacia.Editor.Assets.Tileset3D.GetTiles",
+    EDITOR_SESSION_TILESET3D_GET_TILES => AssetsTileset3DGetTiles {
+        api: "Acacia.Editor.Session.Tileset3D.GetTiles",
         kind: Query,
         scope: Session,
         binding: acacia_editor_protocol::routes::RouteBinding::Host(acacia_editor_protocol::routes::HostRoute::Package(acacia_editor_protocol::routes::PackageRoute { package: "acacia-tilemap3d", operation: "AssetsTileset3DGetTiles" })),

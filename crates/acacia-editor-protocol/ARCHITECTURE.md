@@ -12,8 +12,8 @@ Package: none. Zone: runtime.
 - Defines `EditorHostRequest`, `EditorHostResponse`, `EditorHostValue`
   and `EditorHostError` with their JSON encode and decode functions.
 - Declares every Rust-served route once as a `RouteSpec`: constant, api
-  name, kind, scope, requirements, arguments, result, refresh targets and
-  the surface binding. Managed (C#) route names are listed beside them.
+  name, kind, scope, requirements, arguments, result, refresh targets
+  and surface. Lists the managed (C#) route and built-in tool names.
 - Merges package route groups from the process-wide `EditorRegistry`
   into `ROUTE_GROUPS` in a fixed order.
 - Defines the three agentic tools and their arguments, limits and the
@@ -84,9 +84,11 @@ Package: none. Zone: runtime.
 
 ## Invariants and decisions
 
-1. Route names follow `Acacia.Editor.<Area>.<Service>.<Operation>`, and
-   each api string has exactly one literal in production code: its
-   registry constant.
+1. A route is named for its scope (`Acacia.Launcher`, `Acacia.Project`,
+   `Acacia.Editor.Session`, `Acacia.Editor.Window`), then
+   `<Service>.<Operation>` or the operation, never repeating the scope.
+   Wire verbs keep their own names. Each name has one production
+   literal, its constant: the name without `Acacia` in upper snake case.
 2. `registry_fingerprint` is a 64-bit FNV-1a digest of every descriptor
    in registry order, returned by `list` as `registryFingerprint`
    so a client can tell when the routes it holds differ from the host's.

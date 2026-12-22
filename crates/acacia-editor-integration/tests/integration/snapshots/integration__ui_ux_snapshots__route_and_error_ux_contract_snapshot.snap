@@ -61,7 +61,7 @@ expression: value
   ],
   "routes": [
     {
-      "api": "Acacia.Editor.Headless.Snapshot",
+      "api": "Acacia.Editor.Session.Snapshot",
       "arguments": [],
       "description": "Return one compact editor state snapshot for agent synchronization.",
       "kind": "query",
@@ -77,7 +77,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.World.WorldNodes.CreateNode",
+      "api": "Acacia.Editor.Session.WorldNodes.CreateNode",
       "arguments": [
         {
           "description": "Structured create options. Omit 'parent' (or pass null) to create at the top level of the open node file; pass a node id to create under it (placement is deterministic and never depends on the current selection). 'dimension' is required and pins the new node's kind. A general node has no transform, so combining dimension='general' with a transform is an error.",
@@ -103,7 +103,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.World.WorldNodes.SetTransform3D",
+      "api": "Acacia.Editor.Session.WorldNodes.SetTransform3D",
       "arguments": [
         {
           "description": "Node id.",
@@ -137,7 +137,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Inspection.Inspector.Inspect",
+      "api": "Acacia.Editor.Session.Inspector.Inspect",
       "arguments": [
         {
           "description": "Single target node.",
@@ -168,7 +168,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Inspection.Inspector.AttachComponent",
+      "api": "Acacia.Editor.Session.Inspector.AttachComponent",
       "arguments": [
         {
           "description": "Node id.",
@@ -201,7 +201,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Inspection.Inspector.SetValue",
+      "api": "Acacia.Editor.Session.Inspector.SetValue",
       "arguments": [
         {
           "description": "Single target node.",
@@ -254,7 +254,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
+      "api": "Acacia.Editor.Session.Assets.CreateMaterial",
       "arguments": [
         {
           "description": "Asset file stem; written to assets/materials/<name>.acaciadata.",
@@ -288,7 +288,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
+      "api": "Acacia.Editor.Session.Assets.CreateUIDocument",
       "arguments": [
         {
           "description": "Asset file stem; written to assets/ui/<name>.html.",
@@ -316,7 +316,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
+      "api": "Acacia.Editor.Session.Console.Execute",
       "arguments": [
         {
           "description": "Console command line.",
@@ -339,7 +339,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.EditorApplication.RenderFrame",
+      "api": "Acacia.Editor.Session.Application.RenderFrame",
       "arguments": [
         {
           "description": "Output image file to write (PNG, by extension).",

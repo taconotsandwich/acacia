@@ -1,8 +1,8 @@
 route_group! {
     pub enum ApplicationRoute;
     pub static ROUTES;
-    EDITOR_APPLICATION_SESSION => EditorApplicationSession {
-        api: "Acacia.Editor.EditorApplication.Session",
+    EDITOR_SESSION_APPLICATION_SUMMARY => EditorApplicationSession {
+        api: "Acacia.Editor.Session.Application.Summary",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSession)),
@@ -14,8 +14,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    EDITOR_APPLICATION_PLAY_MODE_STATE => EditorApplicationPlayModeState {
-        api: "Acacia.Editor.EditorApplication.PlayModeState",
+    EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => EditorApplicationPlayModeState {
+        api: "Acacia.Editor.Session.Application.PlayModeState",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayModeState)),
@@ -27,8 +27,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    EDITOR_APPLICATION_ENTER_PLAY_MODE => EditorApplicationEnterPlayMode {
-        api: "Acacia.Editor.EditorApplication.EnterPlayMode",
+    EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE => EditorApplicationEnterPlayMode {
+        api: "Acacia.Editor.Session.Application.EnterPlayMode",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationEnterPlayMode)),
@@ -40,8 +40,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::PlayState, crate::routes::RefreshTarget::World],
         notes: ["Loads the current world document into the installed runtime backend and runs entry lifecycle."],
     }
-    EDITOR_APPLICATION_PAUSE_PLAY_MODE => EditorApplicationPausePlayMode {
-        api: "Acacia.Editor.EditorApplication.PausePlayMode",
+    EDITOR_SESSION_APPLICATION_PAUSE_PLAY_MODE => EditorApplicationPausePlayMode {
+        api: "Acacia.Editor.Session.Application.PausePlayMode",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPausePlayMode)),
@@ -53,8 +53,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::PlayState, crate::routes::RefreshTarget::World],
         notes: [],
     }
-    EDITOR_APPLICATION_STEP_FRAME => EditorApplicationStepFrame {
-        api: "Acacia.Editor.EditorApplication.StepFrame",
+    EDITOR_SESSION_APPLICATION_STEP_FRAME => EditorApplicationStepFrame {
+        api: "Acacia.Editor.Session.Application.StepFrame",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationStepFrame)),
@@ -67,8 +67,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::PlayState, crate::routes::RefreshTarget::World],
         notes: ["Ticks the active runtime world."],
     }
-    EDITOR_APPLICATION_EXIT_PLAY_MODE => EditorApplicationExitPlayMode {
-        api: "Acacia.Editor.EditorApplication.ExitPlayMode",
+    EDITOR_SESSION_APPLICATION_EXIT_PLAY_MODE => EditorApplicationExitPlayMode {
+        api: "Acacia.Editor.Session.Application.ExitPlayMode",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationExitPlayMode)),
@@ -80,8 +80,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::PlayState, crate::routes::RefreshTarget::World],
         notes: ["Exiting while already stopped is a successful no-op."],
     }
-    EDITOR_APPLICATION_PLAY_STATE_SNAPSHOT => EditorApplicationPlayStateSnapshot {
-        api: "Acacia.Editor.EditorApplication.PlayStateSnapshot",
+    EDITOR_SESSION_APPLICATION_PLAY_STATE_SNAPSHOT => EditorApplicationPlayStateSnapshot {
+        api: "Acacia.Editor.Session.Application.PlayStateSnapshot",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayStateSnapshot)),
@@ -93,8 +93,8 @@ route_group! {
         refresh: [],
         notes: ["Errors when no runtime backend is installed or no play session is active."],
     }
-    EDITOR_APPLICATION_SEND_COMMAND => EditorApplicationSendCommand {
-        api: "Acacia.Editor.EditorApplication.SendCommand",
+    EDITOR_SESSION_APPLICATION_SEND_COMMAND => EditorApplicationSendCommand {
+        api: "Acacia.Editor.Session.Application.SendCommand",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSendCommand)),
@@ -109,8 +109,8 @@ route_group! {
         refresh: [],
         notes: ["Errors when no backend/active session, or the script/field is unknown."],
     }
-    EDITOR_APPLICATION_SEND_INPUT => EditorApplicationSendInput {
-        api: "Acacia.Editor.EditorApplication.SendInput",
+    EDITOR_SESSION_APPLICATION_SEND_INPUT => EditorApplicationSendInput {
+        api: "Acacia.Editor.Session.Application.SendInput",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSendInput)),
@@ -123,8 +123,8 @@ route_group! {
         refresh: [],
         notes: ["Errors when no backend or no active session accepts input."],
     }
-    EDITOR_APPLICATION_SEND_POINTER => EditorApplicationSendPointer {
-        api: "Acacia.Editor.EditorApplication.SendPointer",
+    EDITOR_SESSION_APPLICATION_SEND_POINTER => EditorApplicationSendPointer {
+        api: "Acacia.Editor.Session.Application.SendPointer",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSendPointer)),
@@ -139,8 +139,8 @@ route_group! {
         refresh: [],
         notes: ["Errors when no backend or no active session accepts input."],
     }
-    EDITOR_APPLICATION_RENDER_FRAME => EditorApplicationRenderFrame {
-        api: "Acacia.Editor.EditorApplication.RenderFrame",
+    EDITOR_SESSION_APPLICATION_RENDER_FRAME => EditorApplicationRenderFrame {
+        api: "Acacia.Editor.Session.Application.RenderFrame",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationRenderFrame)),
@@ -155,8 +155,8 @@ route_group! {
         refresh: [],
         notes: ["Errors when no runtime backend is installed or no GPU adapter is available."],
     }
-    EDITOR_APPLICATION_SAVE_CURRENT_WORLD => EditorApplicationSaveCurrentWorld {
-        api: "Acacia.Editor.EditorApplication.SaveCurrentWorld",
+    EDITOR_SESSION_APPLICATION_SAVE_CURRENT_WORLD => EditorApplicationSaveCurrentWorld {
+        api: "Acacia.Editor.Session.Application.SaveCurrentWorld",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSaveCurrentWorld)),
@@ -168,8 +168,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::World],
         notes: [],
     }
-    EDITOR_APPLICATION_SAVE_ALL => EditorApplicationSaveAll {
-        api: "Acacia.Editor.EditorApplication.SaveAll",
+    EDITOR_SESSION_APPLICATION_SAVE_ALL => EditorApplicationSaveAll {
+        api: "Acacia.Editor.Session.Application.SaveAll",
         kind: Command,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationSaveAll)),
@@ -181,8 +181,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::World],
         notes: [],
     }
-    EDITOR_APPLICATION_REPAINT_ALL => EditorApplicationRepaintAll {
-        api: "Acacia.Editor.EditorApplication.RepaintAll",
+    EDITOR_WINDOW_APPLICATION_REPAINT_ALL => EditorApplicationRepaintAll {
+        api: "Acacia.Editor.Window.Application.RepaintAll",
         kind: Command,
         scope: Window,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationRepaintAll)),
@@ -194,8 +194,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Viewport],
         notes: [],
     }
-    EDITOR_APPLICATION_PLAY_INSPECTION_SESSION => EditorApplicationPlayInspectionSession {
-        api: "Acacia.Editor.Inspection.Play.Session",
+    EDITOR_SESSION_PLAY_SESSION => EditorApplicationPlayInspectionSession {
+        api: "Acacia.Editor.Session.Play.Session",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayInspectionSession)),
@@ -206,8 +206,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    EDITOR_APPLICATION_PLAY_INSPECT => EditorApplicationPlayInspect {
-        api: "Acacia.Editor.Inspection.Play.Inspect",
+    EDITOR_SESSION_PLAY_INSPECT => EditorApplicationPlayInspect {
+        api: "Acacia.Editor.Session.Play.Inspect",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayInspect)),
@@ -222,8 +222,8 @@ route_group! {
         refresh: [],
         notes: ["The running session answers, so a published snapshot cannot; this route never changes the game."],
     }
-    EDITOR_APPLICATION_PLAY_INSPECTION_COMMAND => EditorApplicationPlayInspectionCommand {
-        api: "Acacia.Editor.Inspection.Play.Command",
+    EDITOR_SESSION_PLAY_COMMAND => EditorApplicationPlayInspectionCommand {
+        api: "Acacia.Editor.Session.Play.Command",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayInspectionCommand)),

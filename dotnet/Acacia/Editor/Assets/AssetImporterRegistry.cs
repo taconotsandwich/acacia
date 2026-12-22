@@ -4,6 +4,6 @@ public static class AssetImporterRegistry
 {
     public static IReadOnlyList<AssetImporterDescriptor> GetImporters() =>
         EditorApi.Invoke<IReadOnlyList<AssetImporterDescriptor>>(
-            EditorRoutes.ASSETS_ASSET_IMPORTER_REGISTRY_GET_IMPORTERS
+            Routes.EDITOR_SESSION_ASSET_IMPORTER_REGISTRY_GET_IMPORTERS
         );
 }

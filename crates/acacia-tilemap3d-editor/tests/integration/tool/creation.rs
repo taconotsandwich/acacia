@@ -61,7 +61,7 @@ fn created(tools: &TileTools, before: &BTreeSet<String>) -> (String, String, Pat
     assert!(data.cell_bounds().is_empty());
     let active = dispatch(
         &mut tools.services.session().borrow_mut(),
-        "Acacia.Editor.World.Selection.Active",
+        "Acacia.Editor.Session.Selection.Active",
         json!({}),
     );
     assert_eq!(active.value.unwrap().as_str(), Some(node.id.as_str()));
@@ -86,7 +86,7 @@ fn create_tilemap3d_makes_node_and_empty_asset_in_one_undo_redo_step() {
     let (node, id, file) = created(&tools, &before_nodes);
     assert_eq!(node_ids(&tools).len(), before_nodes.len() + 1);
     assert!(file.starts_with(tools.project.join("assets")));
-    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_no_mutation(&tools, &before_nodes, &before_files);
     assert!(!file.exists());
     assert!(
@@ -99,7 +99,7 @@ fn create_tilemap3d_makes_node_and_empty_asset_in_one_undo_redo_step() {
             .iter()
             .any(|asset| asset.id == id)
     );
-    tools.history("Acacia.Editor.Undo.EditorUndo.Redo");
+    tools.history("Acacia.Editor.Session.Undo.Redo");
     let restored = created(&tools, &before_nodes);
     assert_eq!(restored, (node, id, file));
 }
@@ -115,10 +115,10 @@ fn create_tilemap3d_chooses_a_unique_asset_without_overwriting_existing_data() {
     )
     .unwrap();
     let seed_bytes = seed.to_source().unwrap().into_bytes();
-    let existing = dispatch(&mut tools.services.session().borrow_mut(), "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
+    let existing = dispatch(&mut tools.services.session().borrow_mut(), "Acacia.Editor.Session.Assets.WriteBytes", json!({
         "path": "assets/Tilemap-3D.acaciadata", "bytes": BASE64.encode(&seed_bytes), "undoLabel": "Seed existing data"
     })).value.unwrap().as_str().unwrap().to_owned();
-    tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
+    tools.history("Acacia.Editor.Session.Undo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
     tools.services.execute_extension_command(CREATE).unwrap();
@@ -129,7 +129,7 @@ fn create_tilemap3d_chooses_a_unique_asset_without_overwriting_existing_data() {
         std::fs::read(tools.project.join("assets/Tilemap-3D.acaciadata")).unwrap(),
         seed_bytes
     );
-    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_no_mutation(&tools, &before_nodes, &before_files);
 }
 
@@ -138,7 +138,7 @@ fn create_tilemap3d_refuses_an_unsaved_world_before_any_node_or_file_mutation() 
     let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     assert!(tools.services.session().borrow_mut().new_world(None).is_success());
-    tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
+    tools.history("Acacia.Editor.Session.Undo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
     let error = tools
@@ -183,7 +183,7 @@ fn create_tilemap3d_preserves_unimported_file_directory_and_symlink_destinations
         std::fs::read_link(tools.project.join("assets/Tilemap-3D-2.acaciadata")).unwrap(),
         PathBuf::from("missing-unimported-target")
     );
-    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_no_mutation(&tools, &before_nodes, &before_files);
     assert!(directory.is_dir());
 }
@@ -201,7 +201,7 @@ fn create_tilemap3d_refuses_an_unsaved_world_hint_colliding_with_a_saved_documen
             .new_world(Some("assets/tiles.acacia".into()))
             .is_success()
     );
-    tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
+    tools.history("Acacia.Editor.Session.Undo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
     let error = tools
@@ -244,7 +244,7 @@ fn create_tilemap3d_is_not_declared_without_the_package() {
     let state = serde_json::to_value(
         dispatch(
             &mut tools.services.session().borrow_mut(),
-            "Acacia.Editor.Packages.EnginePackages.GetPackages",
+            "Acacia.Project.EnginePackages.List",
             json!({}),
         )
         .value
@@ -274,7 +274,7 @@ fn create_tilemap3d_is_not_declared_without_the_package() {
                 .any(|creation| creation.menu_path == "Create/3D/Tilemap 3D")
         );
     }
-    tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
+    tools.history("Acacia.Editor.Session.Undo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
     let error = tools.services.execute_extension_command(CREATE).unwrap_err();

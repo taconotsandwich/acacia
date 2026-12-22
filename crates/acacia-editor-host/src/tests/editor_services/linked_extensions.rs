@@ -46,7 +46,9 @@ fn linked_loaded() {
 #[on_code_initializing]
 fn linked_initializing() {
     let editor = EditorContext::current().unwrap();
-    let selected = editor.invoke("Acacia.Editor.World.Selection.Nodes", json!({})).unwrap();
+    let selected = editor
+        .invoke("Acacia.Editor.Session.Selection.Nodes", json!({}))
+        .unwrap();
     assert!(selected.is_array());
     editor
         .events

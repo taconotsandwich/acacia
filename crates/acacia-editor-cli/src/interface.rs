@@ -7,6 +7,7 @@ use acacia_editor_protocol::{
     },
     editor_lock::HostMode,
     jobs::{Job, JobStatus},
+    routes::api::{EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS},
 };
 use clap::{Args, Subcommand};
 use serde_json::{Value, json};
@@ -63,9 +64,10 @@ enum Operation {
         /// Run the steps in one tick as one undo step, all of them or none.
         #[arg(long)]
         atomic: bool,
-        /// Start only if the world is at this revision, which session.status
-        /// reports, so an edit based on an old read cannot land on newer work.
-        #[arg(long)]
+        #[arg(long, help = format!(
+            "Start only if the world is at this revision, which {EDITOR_SESSION_STATUS} reports, so an edit \
+             based on an old read cannot land on newer work"
+        ))]
         expect_revision: Option<u64>,
         /// Return the job ID immediately. In headless mode, when no editor has
         /// the project open, the work goes to a new session that stops itself
@@ -272,9 +274,9 @@ async fn execute(headless: bool, mut options: EditorOptions) -> Result<(), Error
             {
                 lifecycle::wait_until_closed(&project, pid).await?;
             }
-            // jobs.cancel answers with the state of the job it stopped, which is
+            // Cancelling answers with the state of the job it stopped, which is
             // not this command's own to wait for.
-            if detach || stops || !response.is_success() || operation.as_deref() == Some("jobs.cancel") {
+            if detach || stops || !response.is_success() || operation.as_deref() == Some(EDITOR_SESSION_JOBS_CANCEL) {
                 output(response)
             } else {
                 let job: Job = serde_json::to_value(&response.value)

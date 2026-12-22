@@ -102,7 +102,7 @@ fn property_point(x: f64, y: f64, mode: &str, corner: bool) -> EditorHostValue {
 
 fn get_points(host: &mut EditorFixture, node_id: &str, component: &EditorHostValue) -> EditorHostValue {
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValue")
             .with_argument("node", node_id.to_string().into())
             .with_argument("componentType", component.clone())
             .with_argument("path", "Points".into()),
@@ -118,7 +118,7 @@ fn set_points(
     points: Vec<EditorHostValue>,
 ) -> EditorHostResponse {
     host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
             .with_argument("node", node_id.to_string().into())
             .with_argument("componentType", component.clone())
             .with_argument("path", "Points".into())
@@ -194,7 +194,7 @@ fn set_value_writes_an_array_of_tables_and_undo_restores_it() {
         2
     );
 
-    let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Undo"));
     assert!(undo.is_success(), "undo Points: {undo:?}");
     assert_eq!(
         stored_points(&host),
@@ -264,7 +264,7 @@ fn turret_host() -> EditorFixture {
 }
 
 fn turret_request(api: &str, path: &str) -> EditorHostRequest {
-    EditorHostRequest::new(format!("Acacia.Editor.Inspection.Inspector.{api}"))
+    EditorHostRequest::new(format!("Acacia.Editor.Session.Inspector.{api}"))
         .with_argument("node", "a".into())
         .with_argument(
             "componentType",
@@ -315,7 +315,7 @@ fn set_value_on_a_script_field_runs_its_component_editor_in_one_undo_step() {
     let missing = host.dispatch(turret_request("GetValue", "Count.x"));
     assert!(!missing.is_success(), "only top-level fields are reached");
 
-    let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Undo"));
     assert!(undo.is_success(), "{undo:?}");
     assert_eq!(stored_turret(&host), (1, 2));
     assert!(!host.session.snapshot().can_undo, "one SetValue is one undo step");
@@ -388,7 +388,7 @@ fn limited_turrets_host(limits: [i64; 2]) -> EditorFixture {
 }
 
 fn set_turret_counts(nodes: &[&str], count: i64) -> EditorHostRequest {
-    EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+    EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
         .with_argument(
             "nodes",
             EditorHostValue::List(nodes.iter().map(|node| (*node).into()).collect()),
@@ -427,7 +427,7 @@ fn set_value_on_several_nodes_runs_each_nodes_editor_in_one_undo_step() {
     assert_eq!(stored_turrets(&host), [(4, 8), (4, 8)]);
     assert_eq!(host.session.snapshot().selected_node_ids, ["a", "b"]);
 
-    let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Undo"));
     assert!(undo.is_success(), "{undo:?}");
     assert_eq!(stored_turrets(&host), [(1, 2), (1, 2)]);
     assert_eq!(
@@ -492,7 +492,7 @@ fn a_script_enum_field_speaks_names_and_stores_values() {
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
 
     let request = |api: &str| {
-        EditorHostRequest::new(format!("Acacia.Editor.Inspection.Inspector.{api}"))
+        EditorHostRequest::new(format!("Acacia.Editor.Session.Inspector.{api}"))
             .with_argument("node", "a".into())
             .with_argument(
                 "componentType",

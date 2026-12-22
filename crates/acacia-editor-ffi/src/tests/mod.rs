@@ -34,8 +34,10 @@ fn ffi_handle_owns_the_explicit_host_session_pair() {
     let crate::AcaciaEditorHostHandle { host, session } = &mut handle;
     let host: &acacia_editor::host::EditorHost = host;
     let session: &mut acacia_editor::session::EditorSession = session;
-    let request =
-        serde_json::to_string(&EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState")).unwrap();
+    let request = serde_json::to_string(&EditorHostRequest::new(
+        "Acacia.Editor.Session.Application.PlayModeState",
+    ))
+    .unwrap();
     let response_json = host.dispatch_json(session, &request);
     let response = acacia_editor_protocol::decode_response(&response_json).unwrap();
     assert_eq!(response.value, Some("Edit".into()));
@@ -45,8 +47,10 @@ fn ffi_handle_owns_the_explicit_host_session_pair() {
 fn host_c_abi_dispatches_json_requests() {
     let host = create_test_host();
     assert_ne!(host, 0);
-    let request =
-        serde_json::to_string(&EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState")).unwrap();
+    let request = serde_json::to_string(&EditorHostRequest::new(
+        "Acacia.Editor.Session.Application.PlayModeState",
+    ))
+    .unwrap();
 
     // SAFETY: `request` is a live string whose exact byte length is passed.
     let buffer = unsafe { acacia_editor_host_dispatch_json(host, request.as_ptr(), request.len()) };
@@ -79,8 +83,10 @@ fn host_c_abi_rejects_invalid_utf8_request() {
 #[test]
 fn host_c_abi_refuses_freed_and_forged_buffer_ids() {
     let host = create_test_host();
-    let request =
-        serde_json::to_string(&EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState")).unwrap();
+    let request = serde_json::to_string(&EditorHostRequest::new(
+        "Acacia.Editor.Session.Application.PlayModeState",
+    ))
+    .unwrap();
 
     // SAFETY: `request` is a live string whose exact byte length is passed.
     let first = unsafe { acacia_editor_host_dispatch_json(host, request.as_ptr(), request.len()) };
@@ -116,8 +122,10 @@ fn host_c_abi_rejects_double_destroy_and_stale_host_ids() {
     assert_ne!(second, first, "reused host slot must advance generation");
     assert_eq!(acacia_editor_host_destroy(first), StatusCode::InvalidHandle);
 
-    let request =
-        serde_json::to_string(&EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState")).unwrap();
+    let request = serde_json::to_string(&EditorHostRequest::new(
+        "Acacia.Editor.Session.Application.PlayModeState",
+    ))
+    .unwrap();
     // SAFETY: `request` is a live string whose exact byte length is passed.
     let zero_buf = unsafe { acacia_editor_host_dispatch_json(0, request.as_ptr(), request.len()) };
     assert_eq!(

@@ -111,7 +111,7 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         target: "acacia-editor-routes",
         target_kind: "bin",
         target_class: "binary",
-        rationale: "acacia-editor-cli binary `acacia-editor-routes` is excluded from libtest correctness evidence because it only writes or, with --check, compares dotnet/Acacia/Editor/EditorRoutes.g.cs; Cargo test does not execute this bin's main.",
+        rationale: "acacia-editor-cli binary `acacia-editor-routes` is excluded from libtest correctness evidence because it only writes or, with --check, compares dotnet/Acacia/Editor/Routes.g.cs; Cargo test does not execute this bin's main.",
     },
     ExclusionRow {
         package: "acacia-editor-ui",

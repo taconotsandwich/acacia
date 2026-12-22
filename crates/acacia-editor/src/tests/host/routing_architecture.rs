@@ -6,46 +6,46 @@ fn application_backend_routes_report_missing_backend() {
 
     for (request, expected) in [
         (
-            EditorHostRequest::new("Acacia.Editor.EditorApplication.EnterPlayMode"),
+            EditorHostRequest::new("Acacia.Editor.Session.Application.EnterPlayMode"),
             "No play backend is installed",
         ),
         (
-            EditorHostRequest::new("Acacia.Editor.EditorApplication.PausePlayMode"),
+            EditorHostRequest::new("Acacia.Editor.Session.Application.PausePlayMode"),
             "No active play session",
         ),
         (
-            EditorHostRequest::new("Acacia.Editor.EditorApplication.StepFrame"),
+            EditorHostRequest::new("Acacia.Editor.Session.Application.StepFrame"),
             "No play backend is installed",
         ),
         (
-            EditorHostRequest::new("Acacia.Editor.EditorApplication.ExitPlayMode"),
+            EditorHostRequest::new("Acacia.Editor.Session.Application.ExitPlayMode"),
             "No play backend is installed",
         ),
         (
-            EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayStateSnapshot"),
+            EditorHostRequest::new("Acacia.Editor.Session.Application.PlayStateSnapshot"),
             "No play backend is installed",
         ),
         (
-            EditorHostRequest::new("Acacia.Editor.EditorApplication.SendCommand")
+            EditorHostRequest::new("Acacia.Editor.Session.Application.SendCommand")
                 .with_argument("script", "Game".into())
                 .with_argument("value", "go".into()),
             "No play backend is installed",
         ),
         (
-            EditorHostRequest::new("Acacia.Editor.EditorApplication.SendInput").with_argument(
+            EditorHostRequest::new("Acacia.Editor.Session.Application.SendInput").with_argument(
                 "keys",
                 EditorHostValue::List(vec![EditorHostValue::String("ArrowRight".to_string())]),
             ),
             "No play backend is installed",
         ),
         (
-            EditorHostRequest::new("Acacia.Editor.EditorApplication.SendPointer")
+            EditorHostRequest::new("Acacia.Editor.Session.Application.SendPointer")
                 .with_argument("x", EditorHostValue::F64(16.0))
                 .with_argument("y", EditorHostValue::F64(24.0)),
             "No play backend is installed",
         ),
         (
-            EditorHostRequest::new("Acacia.Editor.EditorApplication.RenderFrame")
+            EditorHostRequest::new("Acacia.Editor.Session.Application.RenderFrame")
                 .with_argument("path", "frame.png".into()),
             "No play backend is installed",
         ),
@@ -68,7 +68,7 @@ fn host_selection_routes_round_trip_multi_selection() {
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
 
     let set = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.Selection.Set").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Session.Selection.Set").with_argument(
             "nodes",
             EditorHostValue::List(vec![
                 EditorHostValue::String("node-a".to_string()),
@@ -78,10 +78,10 @@ fn host_selection_routes_round_trip_multi_selection() {
     );
     assert!(set.is_success(), "selection set failed: {set:?}");
 
-    let active = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.Selection.Active"));
+    let active = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Selection.Active"));
     assert_eq!(active.value.as_ref().unwrap().as_str(), Some("node-a"));
 
-    let selected = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.Selection.Nodes"));
+    let selected = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Selection.Nodes"));
     assert_eq!(
         selected.value.unwrap(),
         EditorHostValue::List(vec![
@@ -90,9 +90,9 @@ fn host_selection_routes_round_trip_multi_selection() {
         ])
     );
 
-    let clear = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.Selection.Clear"));
+    let clear = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Selection.Clear"));
     assert!(clear.is_success(), "selection clear failed: {clear:?}");
-    let active = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.Selection.Active"));
+    let active = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Selection.Active"));
     assert_eq!(active.value, Some(EditorHostValue::Null));
 }
 
@@ -117,7 +117,7 @@ fn editor_host_is_a_stateless_route_adapter() {
     let mut session = EditorSession::from_state(state);
     let set = EditorHost::new().dispatch(
         &mut session,
-        EditorHostRequest::new("Acacia.Editor.World.Selection.Set").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Session.Selection.Set").with_argument(
             "nodes",
             EditorHostValue::List(vec![EditorHostValue::String("node-a".to_string())]),
         ),
@@ -126,7 +126,7 @@ fn editor_host_is_a_stateless_route_adapter() {
 
     let active = EditorHost::new().dispatch(
         &mut session,
-        EditorHostRequest::new("Acacia.Editor.World.Selection.Active"),
+        EditorHostRequest::new("Acacia.Editor.Session.Selection.Active"),
     );
     assert_eq!(active.value.as_ref().unwrap().as_str(), Some("node-a"));
 }
@@ -140,14 +140,14 @@ fn send_input_and_pointer_validate_and_forward_string_or_list_arguments() {
     let mut host = EditorFixture::with_session(session);
 
     let bad_keys = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.EditorApplication.SendInput")
+        EditorHostRequest::new("Acacia.Editor.Session.Application.SendInput")
             .with_argument("keys", EditorHostValue::I64(42)),
     );
     let bad_keys_err = bad_keys.error.expect("non-string keys must be rejected");
     assert_eq!(bad_keys_err.kind, EditorHostErrorKind::InvalidArguments);
 
     let bad_buttons = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.EditorApplication.SendPointer")
+        EditorHostRequest::new("Acacia.Editor.Session.Application.SendPointer")
             .with_argument("x", EditorHostValue::F64(10.0))
             .with_argument("y", EditorHostValue::F64(20.0))
             .with_argument("buttons", EditorHostValue::Bool(true)),
@@ -156,13 +156,13 @@ fn send_input_and_pointer_validate_and_forward_string_or_list_arguments() {
     assert_eq!(bad_buttons_err.kind, EditorHostErrorKind::InvalidArguments);
 
     let key_ok = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.EditorApplication.SendInput")
+        EditorHostRequest::new("Acacia.Editor.Session.Application.SendInput")
             .with_argument("keys", EditorHostValue::String("Space".to_string())),
     );
     assert!(key_ok.is_success(), "SendInput failed: {key_ok:?}");
 
     let ptr_ok = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.EditorApplication.SendPointer")
+        EditorHostRequest::new("Acacia.Editor.Session.Application.SendPointer")
             .with_argument("x", EditorHostValue::F64(10.0))
             .with_argument("y", EditorHostValue::F64(20.0))
             .with_argument(

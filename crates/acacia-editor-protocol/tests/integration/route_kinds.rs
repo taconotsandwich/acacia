@@ -60,10 +60,6 @@ fn every_route_declares_a_kind_a_surface_and_a_binding() {
     for spec in route_specs() {
         let api = spec.api;
         assert!(!spec.constant.is_empty(), "route '{api}' has no constant");
-        assert!(
-            api.starts_with("Acacia.Editor."),
-            "route '{api}' is outside the Acacia.Editor namespace"
-        );
         assert!(!spec.description.is_empty(), "route '{api}' has no description");
         assert!(!spec.result.is_empty(), "route '{api}' has no result shape");
         assert_eq!(

@@ -44,7 +44,7 @@ done
         .with_session(move |session| session.install_play_backend(IpcPlayBackend::spawn(&child).unwrap()))
         .unwrap()
         .unwrap();
-    let failed = handle.dispatch(EditorHostRequest::new(api::EDITOR_APPLICATION_ENTER_PLAY_MODE));
+    let failed = handle.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE));
     let error = failed.error.expect("the startup failure must reach the caller");
     assert!(error.message.contains("status 42"), "{error:?}");
     assert!(failed.refresh_hints.iter().any(|hint| hint == "Console"));
@@ -52,10 +52,10 @@ done
     assert!(settles(&handle));
     assert!(
         handle
-            .dispatch(EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD))
+            .dispatch(EditorHostRequest::new(api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD))
             .is_success()
     );
-    let status = handle.dispatch(EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_MODE_STATE));
+    let status = handle.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE));
     assert_eq!(status.value.as_ref().and_then(EditorHostValue::as_str), Some("Edit"));
     let snapshot = handle.read();
     let errors: Vec<_> = snapshot

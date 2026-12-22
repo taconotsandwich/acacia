@@ -45,7 +45,7 @@ public sealed class TestEditorTransportTests
             tick();
             await task;
             Assert.Equal(2, Requests.Count);
-            Assert.All(Requests, api => Assert.Equal("Acacia.Editor.EditorApplication.SaveAll", api));
+            Assert.All(Requests, api => Assert.Equal("Acacia.Editor.Session.Application.SaveAll", api));
             Assert.Equal(2, _copies);
             Assert.Throws<EditorBridgeUnavailableException>(() => EditorApplication.SaveAll());
         }

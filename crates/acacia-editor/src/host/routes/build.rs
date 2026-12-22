@@ -34,7 +34,7 @@ pub(in crate::host) fn dispatch(
 
 impl EditorSession {
     fn build_player_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let spec = route_spec(api::BUILD_BUILD_PLAYER).expect("Build.BuildPlayer is registered");
+        let spec = route_spec(api::PROJECT_BUILD).expect("the player build route is registered");
         let direct = match validate_live_arguments(spec, &request.arguments) {
             Ok(LiveArguments::BuildPlayer(PlayerBuildCall::Direct(direct))) => direct,
             Ok(LiveArguments::BuildPlayer(PlayerBuildCall::Pipeline(_))) => {
@@ -43,7 +43,7 @@ impl EditorSession {
                     "Pipeline builds require a live editor session.",
                 );
             }
-            Ok(_) => unreachable!("Build.BuildPlayer binds to LiveRoute::BuildPlayer"),
+            Ok(_) => unreachable!("the player build route binds to LiveRoute::BuildPlayer"),
             Err(error) => {
                 return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string());
             }

@@ -795,7 +795,7 @@ fn inspect_query_intersects_shared_components_by_descriptor_identity_and_reads_e
     let host = EditorHost::new();
     let response = host.dispatch(
         &mut session,
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.Inspect").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.Inspect").with_argument(
             "nodes",
             EditorHostValue::List(vec![
                 EditorHostValue::String("a".into()),

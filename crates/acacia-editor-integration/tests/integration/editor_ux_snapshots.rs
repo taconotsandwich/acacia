@@ -77,13 +77,13 @@ fn resolve_component_manifest_for_project(
 fn create_project(host: &mut SnapshotEditor, project_dir: &Path) {
     dispatch_ok(
         host,
-        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.CreateProject")
+        EditorHostRequest::new("Acacia.Launcher.Projects.Create")
             .with_argument("path", project_dir.display().to_string().into()),
     );
 }
 
 fn first_node_id(host: &mut SnapshotEditor) -> String {
-    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Snapshot"));
     let value = response.value.expect("snapshot response value");
     let EditorHostValue::Object(snapshot) = value else {
         panic!("snapshot must be an object");

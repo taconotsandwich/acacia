@@ -427,8 +427,8 @@ fn midi_sampler_window_on_update_writes_bindings() {
     use crate::editor::Editor;
 
     let editor = Editor::new(|route, _| match route {
-        api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
-        api::ASSETS_EDITOR_ASSETS_SEARCH => Ok(json!({ "assets": [] })),
+        api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
+        api::EDITOR_SESSION_ASSETS_SEARCH => Ok(json!({ "assets": [] })),
         _ => Err(format!("No route '{route}'")),
     })
     .with_panel_window();

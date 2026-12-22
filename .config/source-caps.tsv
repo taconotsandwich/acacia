@@ -298,7 +298,7 @@ crates/acacia-editor-app/src/tests/editor_ui_documents.rs	-	3
 crates/acacia-editor-app/tests/integration/main.rs	-	3
 crates/acacia-editor-app/tests/integration/photometric_exposure.rs	-	1
 crates/acacia-editor-build/src/tests/mod.rs	-	1
-crates/acacia-editor-cli/src/tests/editor/mod.rs	-	3
+crates/acacia-editor-cli/src/tests/editor/mod.rs	-	2
 crates/acacia-editor-client/src/tests/proxy/mod.rs	-	4
 crates/acacia-editor-host/src/agentic/events.rs	-	5
 crates/acacia-editor-host/src/agentic/jobs/builtin.rs	-	7
@@ -317,7 +317,7 @@ crates/acacia-editor-host/src/tests/builds/workflow.rs	-	1
 crates/acacia-editor-host/src/tests/editor_services/asset_preview/providers.rs	-	1
 crates/acacia-editor-host/src/tests/editor_services/native_plugins.rs	-	3
 crates/acacia-editor-host/src/tests/editor_services/native_plugins/rust_image.rs	-	1
-crates/acacia-editor-host/src/tests/editor_services/rust_extension_fixture.rs	-	2
+crates/acacia-editor-host/src/tests/editor_services/rust_extension_fixture.rs	-	1
 crates/acacia-editor-host/src/tests/editor_services/rust_extensions.rs	-	2
 crates/acacia-editor-host/src/tests/editor_services/rust_gizmo_fixture.rs	-	1
 crates/acacia-editor-host/src/tests/editor_services/rust_inspector_fixture.rs	-	3
@@ -364,7 +364,7 @@ crates/acacia-editor-protocol/src/routes/registry/headless.rs	-	1
 crates/acacia-editor-protocol/src/routes/registry/inspection.rs	-	41
 crates/acacia-editor-protocol/src/routes/registry/launcher.rs	-	10
 crates/acacia-editor-protocol/src/routes/registry/live.rs	-	3
-crates/acacia-editor-protocol/src/routes/registry/managed.rs	-	5
+crates/acacia-editor-protocol/src/routes/registry/managed.rs	-	4
 crates/acacia-editor-protocol/src/routes/registry/packages.rs	-	5
 crates/acacia-editor-protocol/src/routes/registry/undo.rs	-	10
 crates/acacia-editor-protocol/src/routes/registry/world.rs	-	25

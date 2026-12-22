@@ -145,6 +145,6 @@ output names. It never writes. `--plugin-api` writes one plugin's
   `--plugin-api` with `--plugin-key` and `--plugin-out`.
 - `just check bindgen` runs `--check`, then the `acacia-editor-routes`
   binary of `acacia-editor-cli`, which uses `emit_editor_routes` for
-  `dotnet/Acacia/Editor/EditorRoutes.g.cs`.
+  `dotnet/Acacia/Editor/Routes.g.cs`.
 - `crates/acacia-build/src/build/web_bridge.rs` calls the web bridge
   emitters on `ApiModel::load_workspace`.

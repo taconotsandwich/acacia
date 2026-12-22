@@ -1,8 +1,8 @@
 route_group! {
     pub enum BuildRoute;
     pub static ROUTES;
-    BUILD_BUILD_SCRIPTS => BuildBuildScripts {
-        api: "Acacia.Editor.Build.BuildScripts",
+    PROJECT_SCRIPTS_BUILD => BuildBuildScripts {
+        api: "Acacia.Project.Scripts.Build",
         kind: Job,
         scope: Project,
         binding: crate::routes::RouteBinding::Override { host: crate::routes::HostRoute::Build(BuildRoute::BuildBuildScripts), live: crate::routes::LiveRoute::BuildScripts },
@@ -14,8 +14,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Scripts],
         notes: ["A running editor or headless session starts the build as a job and answers at once with its id; follow it through Session.Jobs.List, whose final message says how it ended. An agentic run waits for that job before it finishes. A bare session with no background services builds before it answers and returns jobId null. A failure to start carries dotnet diagnostics in the error message. Requires the dotnet toolchain."],
     }
-    SCRIPTING_SCRIPT_RELOAD_STATE => ScriptingScriptReloadState {
-        api: "Acacia.Editor.Scripting.ScriptReloadState",
+    EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE => ScriptingScriptReloadState {
+        api: "Acacia.Editor.Session.Scripting.ScriptReloadState",
         kind: Query,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::ScriptingScriptReloadState)),
@@ -27,8 +27,8 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    SCRIPTING_SET_SCRIPT_CHANGE_POLICY => ScriptingSetScriptChangePolicy {
-        api: "Acacia.Editor.Scripting.SetScriptChangePolicy",
+    EDITOR_SESSION_SCRIPTING_SET_SCRIPT_CHANGE_POLICY => ScriptingSetScriptChangePolicy {
+        api: "Acacia.Editor.Session.Scripting.SetScriptChangePolicy",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::ScriptingSetScriptChangePolicy)),
@@ -41,8 +41,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Scripts],
         notes: [],
     }
-    SCRIPTING_RELOAD_SCRIPTS => ScriptingReloadScripts {
-        api: "Acacia.Editor.Scripting.ReloadScripts",
+    EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS => ScriptingReloadScripts {
+        api: "Acacia.Editor.Session.Scripting.ReloadScripts",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Override { host: crate::routes::HostRoute::Build(BuildRoute::ScriptingReloadScripts), live: crate::routes::LiveRoute::ReloadScripts },
@@ -54,8 +54,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Scripts],
         notes: ["Errors when no managed play session is active, reload is locked, or reload/reattach fails."],
     }
-    SCRIPTING_LOCK_SCRIPT_RELOAD => ScriptingLockScriptReload {
-        api: "Acacia.Editor.Scripting.LockScriptReload",
+    EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD => ScriptingLockScriptReload {
+        api: "Acacia.Editor.Session.Scripting.LockScriptReload",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::ScriptingLockScriptReload)),
@@ -67,8 +67,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Scripts],
         notes: [],
     }
-    SCRIPTING_UNLOCK_SCRIPT_RELOAD => ScriptingUnlockScriptReload {
-        api: "Acacia.Editor.Scripting.UnlockScriptReload",
+    EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD => ScriptingUnlockScriptReload {
+        api: "Acacia.Editor.Session.Scripting.UnlockScriptReload",
         kind: CommandValue,
         scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::ScriptingUnlockScriptReload)),
@@ -80,8 +80,8 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Scripts],
         notes: [],
     }
-    BUILD_BUILD_PLAYER => BuildBuildPlayer {
-        api: "Acacia.Editor.Build.BuildPlayer",
+    PROJECT_BUILD => BuildBuildPlayer {
+        api: "Acacia.Project.Build",
         kind: Job,
         scope: Project,
         binding: crate::routes::RouteBinding::Override {
@@ -126,8 +126,8 @@ route_group! {
             "Long-running: invokes the cargo + dotnet toolchains as a subprocess. Direct builds and pipeline requests with waitForCompletion=false start the build as a job and answer at once with its id; follow it through Session.Jobs.List, whose final message carries the build output. Pipeline requests with waitForCompletion=true (default) wait for completion and return a BuildReport. An agentic run waits for a started job before it finishes. A bare session with no background services builds direct requests before it answers, returns jobId null, and its message is the build output summary. A failure to start carries the reason in the error message. Requires the cargo and dotnet toolchains.",
         ],
     }
-    BUILD_CREATE_SCRIPT => BuildCreateScript {
-        api: "Acacia.Editor.Build.CreateScript",
+    PROJECT_SCRIPTS_CREATE => BuildCreateScript {
+        api: "Acacia.Project.Scripts.Create",
         kind: Command,
         scope: Project,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::BuildCreateScript)),

@@ -1,17 +1,17 @@
 pub mod api {
-    pub const AUTHORING_LIGHTING_BAKE_REFLECTIONS: &str = "Acacia.Editor.Authoring.Lighting.BakeReflections";
-    pub const AUTHORING_LIGHTING_BAKE_SCENE: &str = "Acacia.Editor.Authoring.Lighting.BakeScene";
-    pub const DIAGNOSTICS_JOBS_CANCEL: &str = "Acacia.Editor.Diagnostics.Jobs.Cancel";
-    pub const BUILD_BUILD_PIPELINE_CLEAN: &str = "Acacia.Editor.Build.BuildPipeline.Clean";
-    pub const VIEWPORT_RENDER_FRAME: &str = "Acacia.Editor.Viewport.RenderFrame";
-    pub const GAME_VIEW_RENDER_FRAME: &str = "Acacia.Editor.GameView.RenderFrame";
-    pub const GAME_VIEW_PLAY: &str = "Acacia.Editor.GameView.Play";
-    pub const GAME_VIEW_SEND_TEXT: &str = "Acacia.Editor.GameView.SendText";
-    pub const GAME_VIEW_SEND_INPUT: &str = "Acacia.Editor.GameView.SendInput";
-    pub const GAME_VIEW_INPUT_STATE: &str = "Acacia.Editor.GameView.InputState";
-    pub const DOCK_SELECT_PANEL: &str = "Acacia.Editor.Dock.SelectPanel";
-    pub const LIVE_SELECT_ASSET: &str = "Acacia.Editor.Live.SelectAsset";
-    pub const LIVE_TIMELINE_SCRUB: &str = "Acacia.Editor.Live.TimelineScrub";
+    pub const EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS: &str = "Acacia.Editor.Session.Lighting.BakeReflections";
+    pub const PROJECT_LIGHTING_BAKE: &str = "Acacia.Project.Lighting.Bake";
+    pub const EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB: &str = "Acacia.Editor.Session.Diagnostics.CancelJob";
+    pub const PROJECT_CLEAN: &str = "Acacia.Project.Clean";
+    pub const EDITOR_SESSION_VIEWPORT_RENDER_FRAME: &str = "Acacia.Editor.Session.Viewport.RenderFrame";
+    pub const EDITOR_SESSION_GAME_VIEW_RENDER_FRAME: &str = "Acacia.Editor.Session.GameView.RenderFrame";
+    pub const EDITOR_WINDOW_GAME_VIEW_PLAY: &str = "Acacia.Editor.Window.GameView.Play";
+    pub const EDITOR_WINDOW_GAME_VIEW_SEND_TEXT: &str = "Acacia.Editor.Window.GameView.SendText";
+    pub const EDITOR_WINDOW_GAME_VIEW_SEND_INPUT: &str = "Acacia.Editor.Window.GameView.SendInput";
+    pub const EDITOR_WINDOW_GAME_VIEW_INPUT_STATE: &str = "Acacia.Editor.Window.GameView.InputState";
+    pub const EDITOR_WINDOW_DOCK_SELECT_PANEL: &str = "Acacia.Editor.Window.Dock.SelectPanel";
+    pub const EDITOR_WINDOW_ASSETS_SELECT: &str = "Acacia.Editor.Window.Assets.Select";
+    pub const EDITOR_WINDOW_TIMELINE_SCRUB: &str = "Acacia.Editor.Window.Timeline.Scrub";
 }
 
 use crate::routes::{
@@ -20,8 +20,8 @@ use crate::routes::{
 
 pub static ROUTES: &[RouteSpec] = &[
     RouteSpec {
-        constant: "AUTHORING_LIGHTING_BAKE_REFLECTIONS",
-        api: api::AUTHORING_LIGHTING_BAKE_REFLECTIONS,
+        constant: "EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS",
+        api: api::EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS,
         kind: RouteKind::CommandValue,
         scope: RouteScope::Session,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
@@ -33,8 +33,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::BakeReflectionProbes),
     },
     RouteSpec {
-        constant: "AUTHORING_LIGHTING_BAKE_SCENE",
-        api: api::AUTHORING_LIGHTING_BAKE_SCENE,
+        constant: "PROJECT_LIGHTING_BAKE",
+        api: api::PROJECT_LIGHTING_BAKE,
         kind: RouteKind::CommandValue,
         scope: RouteScope::Project,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
@@ -51,8 +51,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::BakeSceneLighting),
     },
     RouteSpec {
-        constant: "DIAGNOSTICS_JOBS_CANCEL",
-        api: api::DIAGNOSTICS_JOBS_CANCEL,
+        constant: "EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB",
+        api: api::EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB,
         kind: RouteKind::Command,
         scope: RouteScope::Session,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
@@ -69,8 +69,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::CancelJob),
     },
     RouteSpec {
-        constant: "BUILD_BUILD_PIPELINE_CLEAN",
-        api: api::BUILD_BUILD_PIPELINE_CLEAN,
+        constant: "PROJECT_CLEAN",
+        api: api::PROJECT_CLEAN,
         kind: RouteKind::Command,
         scope: RouteScope::Project,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
@@ -87,8 +87,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::BuildPipelineClean),
     },
     RouteSpec {
-        constant: "VIEWPORT_RENDER_FRAME",
-        api: api::VIEWPORT_RENDER_FRAME,
+        constant: "EDITOR_SESSION_VIEWPORT_RENDER_FRAME",
+        api: api::EDITOR_SESSION_VIEWPORT_RENDER_FRAME,
         kind: RouteKind::Query,
         scope: RouteScope::Session,
         requirements: &[RouteRequirement::Viewport],
@@ -104,8 +104,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::ViewportRenderFrame),
     },
     RouteSpec {
-        constant: "GAME_VIEW_RENDER_FRAME",
-        api: api::GAME_VIEW_RENDER_FRAME,
+        constant: "EDITOR_SESSION_GAME_VIEW_RENDER_FRAME",
+        api: api::EDITOR_SESSION_GAME_VIEW_RENDER_FRAME,
         kind: RouteKind::Query,
         scope: RouteScope::Session,
         requirements: &[RouteRequirement::GameView],
@@ -121,8 +121,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::GameViewRenderFrame),
     },
     RouteSpec {
-        constant: "GAME_VIEW_PLAY",
-        api: api::GAME_VIEW_PLAY,
+        constant: "EDITOR_WINDOW_GAME_VIEW_PLAY",
+        api: api::EDITOR_WINDOW_GAME_VIEW_PLAY,
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
@@ -139,8 +139,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::GameViewPlay),
     },
     RouteSpec {
-        constant: "GAME_VIEW_SEND_TEXT",
-        api: api::GAME_VIEW_SEND_TEXT,
+        constant: "EDITOR_WINDOW_GAME_VIEW_SEND_TEXT",
+        api: api::EDITOR_WINDOW_GAME_VIEW_SEND_TEXT,
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::ActivePlaySession],
@@ -157,8 +157,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::GameViewSendText),
     },
     RouteSpec {
-        constant: "GAME_VIEW_SEND_INPUT",
-        api: api::GAME_VIEW_SEND_INPUT,
+        constant: "EDITOR_WINDOW_GAME_VIEW_SEND_INPUT",
+        api: api::EDITOR_WINDOW_GAME_VIEW_SEND_INPUT,
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::ActivePlaySession],
@@ -175,8 +175,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::GameViewSendInput),
     },
     RouteSpec {
-        constant: "GAME_VIEW_INPUT_STATE",
-        api: api::GAME_VIEW_INPUT_STATE,
+        constant: "EDITOR_WINDOW_GAME_VIEW_INPUT_STATE",
+        api: api::EDITOR_WINDOW_GAME_VIEW_INPUT_STATE,
         kind: RouteKind::Query,
         scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
@@ -188,8 +188,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::GameViewInputState),
     },
     RouteSpec {
-        constant: "DOCK_SELECT_PANEL",
-        api: api::DOCK_SELECT_PANEL,
+        constant: "EDITOR_WINDOW_DOCK_SELECT_PANEL",
+        api: api::EDITOR_WINDOW_DOCK_SELECT_PANEL,
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor],
@@ -206,8 +206,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::DockSelectPanel),
     },
     RouteSpec {
-        constant: "LIVE_SELECT_ASSET",
-        api: api::LIVE_SELECT_ASSET,
+        constant: "EDITOR_WINDOW_ASSETS_SELECT",
+        api: api::EDITOR_WINDOW_ASSETS_SELECT,
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
@@ -224,8 +224,8 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::SelectAsset),
     },
     RouteSpec {
-        constant: "LIVE_TIMELINE_SCRUB",
-        api: api::LIVE_TIMELINE_SCRUB,
+        constant: "EDITOR_WINDOW_TIMELINE_SCRUB",
+        api: api::EDITOR_WINDOW_TIMELINE_SCRUB,
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::SelectedTimeline],

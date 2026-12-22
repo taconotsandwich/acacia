@@ -33,7 +33,7 @@ Package: `acacia-editor`. Zone: tooling.
   publishing surfaces as `EditorSurfaces`, and mounts documents from
   managed and Rust editor code as dock windows, viewport overlays and
   inspector settings pages.
-- Sends route (including the build panel's `Build.BuildPlayer`), inspector,
+- Sends route (including the build panel's `Acacia.Project.Build`), inspector,
   asset structure, selection and Play commands through `SessionHandle`, and
   hosts package panels (`SHELL_PANELS`) and asset creation items
   (`ASSET_CREATE_ITEMS`).

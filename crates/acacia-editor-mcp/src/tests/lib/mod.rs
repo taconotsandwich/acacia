@@ -286,7 +286,7 @@ async fn tools_call_forwards_to_the_socket_and_shapes_the_result() {
             "tools/call",
             json!({
                 "name": "run",
-                "arguments": { "operation": api::HEADLESS_SNAPSHOT }
+                "arguments": { "operation": api::EDITOR_SESSION_SNAPSHOT }
             }),
         )
         .await;
@@ -295,7 +295,7 @@ async fn tools_call_forwards_to_the_socket_and_shapes_the_result() {
     assert_eq!(result["content"].as_array().map(Vec::len), Some(1));
     let text = result["content"][0]["text"].as_str().unwrap();
     assert!(
-        text.contains(api::HEADLESS_SNAPSHOT),
+        text.contains(api::EDITOR_SESSION_SNAPSHOT),
         "expected the echoed api in the tool result text: {text}"
     );
     client.shutdown().await;
@@ -319,7 +319,10 @@ async fn render_frame_returns_an_image_block_and_meta_without_the_payload() {
             "tools/call",
             json!({
                 "name": "run",
-                "arguments": { "operation": api::VIEWPORT_RENDER_FRAME, "args": { "width": 4, "height": 4 } }
+                "arguments": {
+                    "operation": api::EDITOR_SESSION_VIEWPORT_RENDER_FRAME,
+                    "args": { "width": 4, "height": 4 }
+                }
             }),
         )
         .await;

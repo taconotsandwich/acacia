@@ -143,7 +143,7 @@ fn a_project_that_is_open_is_refused_before_an_editor_starts_on_it() {
     let open = EditorLock::acquire(&project, HostMode::Live).expect("open the project");
     let named = format!("windowed editor with process id {}", std::process::id());
 
-    let request = EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
+    let request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
         .with_argument("path", project.join("acacia.toml").display().to_string().into());
     let refused = coordinator
         .dispatch_host_route(LauncherRoute::LauncherLauncherOpenProject, &mut session, &request)
@@ -202,7 +202,7 @@ fn host_open_requires_the_canonical_path_argument() {
     let temp = tempfile::tempdir().expect("tempdir");
     let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
     let mut session = isolated_session(&temp);
-    let request = EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT);
+    let request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START);
 
     let response = coordinator.dispatch_host_route(LauncherRoute::LauncherLauncherOpenProject, &mut session, &request);
 
@@ -227,7 +227,7 @@ fn host_open_keeps_the_visible_session_on_its_current_project() {
     ));
     EditorSession::create_project(&candidate_project, None).expect("create candidate project");
     let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
-    let request = EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
+    let request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
         .with_argument("path", candidate_project.display().to_string().into());
 
     let response = coordinator.dispatch_host_route(LauncherRoute::LauncherLauncherOpenProject, &mut session, &request);
@@ -250,7 +250,7 @@ fn host_create_parses_options_and_maps_spawn_failure_to_io() {
         ("location".to_string(), temp.path().display().to_string().into()),
         ("templateId".to_string(), "sample-core".into()),
     ]));
-    let request = EditorHostRequest::new(api::LAUNCHER_LAUNCHER_CREATE_PROJECT).with_argument("options", options);
+    let request = EditorHostRequest::new(api::LAUNCHER_PROJECTS_CREATE).with_argument("options", options);
 
     let response =
         coordinator.dispatch_host_route(LauncherRoute::LauncherLauncherCreateProject, &mut session, &request);

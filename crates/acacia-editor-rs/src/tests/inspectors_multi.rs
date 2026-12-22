@@ -12,7 +12,7 @@ use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
 const SHARED: &str = "tests.shared";
 const SHARED_ATTRIBUTE: &str = "script://Tests/SharedAttribute";
-const GET_VALUE: &str = "Acacia.Editor.Inspection.Inspector.GetValue";
+const GET_VALUE: &str = "Acacia.Editor.Session.Inspector.GetValue";
 
 fn heard(value: Value) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     EditorContext::current()?.invoke("inspector.multi", value)?;
@@ -243,7 +243,7 @@ fn an_opted_in_field_drawer_reads_mixed_values_and_writes_every_node() {
     let write = json!({"nodes": ["a", "b"], "componentType": SHARED, "path": "Count", "value": int(4)});
     assert_eq!(
         calls.last(),
-        Some(&json!(["Acacia.Editor.Inspection.Inspector.SetValue", write]))
+        Some(&json!(["Acacia.Editor.Session.Inspector.SetValue", write]))
     );
 
     let (heard, calls) = drawn(&["a", "b", "c"], json!({"a": int(3), "b": int(3), "c": int(3)}));
@@ -258,6 +258,6 @@ fn an_opted_in_field_drawer_reads_mixed_values_and_writes_every_node() {
     let write = json!({"nodes": ["a"], "componentType": SHARED, "path": "Count", "value": int(4)});
     assert_eq!(
         calls.last(),
-        Some(&json!(["Acacia.Editor.Inspection.Inspector.SetValue", write]))
+        Some(&json!(["Acacia.Editor.Session.Inspector.SetValue", write]))
     );
 }

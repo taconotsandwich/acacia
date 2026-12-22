@@ -548,7 +548,7 @@ fn audio_input_window_on_update_writes_bindings() {
     use crate::editor::Editor;
 
     let editor = Editor::new(|route, _| match route {
-        api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
+        api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
         _ => Err(format!("No route '{route}'")),
     })
     .with_panel_window();

@@ -8,7 +8,7 @@ impl ComponentEditor for TurretEditor {
         gui.load("assets/editor/Turret.html")?;
         gui.on_action("turret-fire", |editor, gui, action| {
             if action.event_type() == "click" {
-                EditorContext::current()?.invoke("Acacia.Editor.Inspection.Inspector.SetValue", json!({
+                EditorContext::current()?.invoke("Acacia.Editor.Session.Inspector.SetValue", json!({
                     "node": gui.node(), "componentType": "script://GameAssembly/Game.Turret", "path": "Count", "value": 1
                 }))?;
                 if editor.changes.get() != 1 { return Err("OnChanged did not run on this GUI's cached editor".into()); }

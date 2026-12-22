@@ -31,11 +31,13 @@ const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-tweening-editor/src",
 ];
 
-const MANAGED_ASSEMBLY_IDENTITIES: &[&str] = &[
-    "Acacia.Editor.csproj",
-    "Acacia.Editor.dll",
-    "Acacia.Editor.runtimeconfig.json",
-    "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor",
+/// What a route name starts with, one prefix per scope. C# assemblies, types
+/// and namespaces start with none of them.
+const ROUTE_PREFIXES: [&str; 4] = [
+    "Acacia.Launcher.",
+    "Acacia.Project.",
+    "Acacia.Editor.Session.",
+    "Acacia.Editor.Window.",
 ];
 
 #[test]
@@ -52,10 +54,7 @@ fn production_rust_route_literals_live_only_in_the_protocol_registry() {
 
             let source = fs::read_to_string(path).unwrap();
             for (line_index, line) in source.lines().enumerate() {
-                let is_managed_identity = MANAGED_ASSEMBLY_IDENTITIES
-                    .iter()
-                    .any(|identity| line.contains(identity));
-                if line.contains("Acacia.Editor.") && !is_managed_identity {
+                if ROUTE_PREFIXES.iter().any(|prefix| line.contains(prefix)) {
                     violations.push(format!("{}:{}: {}", relative.display(), line_index + 1, line.trim()));
                 }
             }
@@ -80,8 +79,12 @@ fn every_registered_api_has_exactly_one_canonical_literal() {
     });
 
     let routes = route_ids().collect::<Vec<_>>();
+    let literals: usize = ROUTE_PREFIXES
+        .iter()
+        .map(|prefix| source.matches(&format!("\"{prefix}")).count())
+        .sum();
     assert_eq!(
-        source.matches("\"Acacia.Editor.").count(),
+        literals,
         routes.len(),
         "registry source must contain only one literal per route ID"
     );
@@ -116,7 +119,7 @@ fn managed_csharp_production_uses_only_generated_route_literals() {
 
     assert!(
         violations.is_empty(),
-        "managed C# production routes must use generated EditorRoutes constants:\n{}",
+        "managed C# production routes must use generated Routes constants:\n{}",
         violations.join("\n")
     );
 }
@@ -166,7 +169,7 @@ fn is_test_path(path: &Path) -> bool {
 }
 
 fn is_generated_managed_route_path(path: &Path) -> bool {
-    path == Path::new("dotnet/Acacia/Editor/EditorRoutes.g.cs")
+    path == Path::new("dotnet/Acacia/Editor/Routes.g.cs")
 }
 
 fn is_registry_path(path: &Path) -> bool {

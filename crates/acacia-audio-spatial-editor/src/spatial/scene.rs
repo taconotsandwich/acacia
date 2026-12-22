@@ -2,9 +2,10 @@
 //! the Inspector uses.
 
 use acacia_editor_protocol::routes::api::{
-    INSPECTION_INSPECTOR_INSPECT, INSPECTION_INSPECTOR_SET_VALUE, WORLD_SELECTION_ACTIVE,
-    WORLD_WORLD_NODES_GET_CHILDREN, WORLD_WORLD_NODES_GET_NODE, WORLD_WORLD_NODES_GET_ROOT_NODES,
-    WORLD_WORLD_NODES_GET_TRANSFORM2_D, WORLD_WORLD_NODES_GET_TRANSFORM3_D,
+    EDITOR_SESSION_INSPECTOR_INSPECT, EDITOR_SESSION_INSPECTOR_SET_VALUE, EDITOR_SESSION_SELECTION_ACTIVE,
+    EDITOR_SESSION_WORLD_NODES_GET_CHILDREN, EDITOR_SESSION_WORLD_NODES_GET_NODE,
+    EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES, EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D,
+    EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D,
 };
 use acacia_editor_rs::{EditorContext, EditorContextError, PropertyValue};
 use serde_json::{Value, json};
@@ -41,13 +42,13 @@ pub(crate) struct WorldNode {
 
 /// The active selected node.
 pub(crate) fn active() -> Result<Option<String>, EditorContextError> {
-    let active = EditorContext::current()?.invoke(WORLD_SELECTION_ACTIVE, json!({}))?;
+    let active = EditorContext::current()?.invoke(EDITOR_SESSION_SELECTION_ACTIVE, json!({}))?;
     Ok(active.as_str().map(str::to_owned))
 }
 
 /// The components `node` holds.
 pub(crate) fn inspected(node: &str) -> Result<Vec<Attached>, EditorContextError> {
-    let inspected = EditorContext::current()?.invoke(INSPECTION_INSPECTOR_INSPECT, json!({ "node": node }))?;
+    let inspected = EditorContext::current()?.invoke(EDITOR_SESSION_INSPECTOR_INSPECT, json!({ "node": node }))?;
     Ok(attached(&inspected))
 }
 
@@ -70,7 +71,7 @@ pub(crate) fn selected() -> Result<Option<Selected>, EditorContextError> {
 /// Every node of the open world, each parent before its children.
 pub(crate) fn world() -> Result<Vec<WorldNode>, EditorContextError> {
     let context = EditorContext::current()?;
-    let roots = context.invoke(WORLD_WORLD_NODES_GET_ROOT_NODES, json!({}))?;
+    let roots = context.invoke(EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES, json!({}))?;
     let mut nodes = Vec::new();
     gather(&context, &roots, &mut nodes)?;
     Ok(nodes)
@@ -86,7 +87,7 @@ fn gather(context: &EditorContext, listed: &Value, nodes: &mut Vec<WorldNode>) -
             name: info["name"].as_str().unwrap_or_default().to_owned(),
             attached: inspected(node)?,
         });
-        let children = context.invoke(WORLD_WORLD_NODES_GET_CHILDREN, json!({ "node": node }))?;
+        let children = context.invoke(EDITOR_SESSION_WORLD_NODES_GET_CHILDREN, json!({ "node": node }))?;
         gather(context, &children, nodes)?;
     }
     Ok(())
@@ -107,11 +108,21 @@ fn world_pose(context: &EditorContext, node: &str) -> Result<Option<WorldPose>, 
 /// The world pose of `node`. `None` when it has no 3D transform. An ancestor
 /// with none adds nothing, as in the scene view.
 fn pose(context: &EditorContext, node: &str) -> Result<Option<Pose>, EditorContextError> {
-    pose_chain(context, node, WORLD_WORLD_NODES_GET_TRANSFORM3_D, Pose::composed)
+    pose_chain(
+        context,
+        node,
+        EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D,
+        Pose::composed,
+    )
 }
 
 fn pose_2d(context: &EditorContext, node: &str) -> Result<Option<Pose2D>, EditorContextError> {
-    pose_chain(context, node, WORLD_WORLD_NODES_GET_TRANSFORM2_D, Pose2D::composed)
+    pose_chain(
+        context,
+        node,
+        EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D,
+        Pose2D::composed,
+    )
 }
 
 fn pose_chain<T: serde::de::DeserializeOwned, P>(
@@ -132,7 +143,7 @@ fn pose_chain<T: serde::de::DeserializeOwned, P>(
     let mut chain = vec![own];
     let mut current = node.to_owned();
     loop {
-        let info = context.invoke(WORLD_WORLD_NODES_GET_NODE, json!({ "node": current }))?;
+        let info = context.invoke(EDITOR_SESSION_WORLD_NODES_GET_NODE, json!({ "node": current }))?;
         let Some(parent) = info["parent"].as_str() else {
             return Ok(Some(compose(chain)));
         };
@@ -178,7 +189,7 @@ pub(crate) fn set_text(node: &str, component: &str, path: &str, text: &str) -> R
 
 fn write(node: &str, component: &str, path: &str, value: PropertyValue) -> Result<(), EditorContextError> {
     EditorContext::current()?.invoke(
-        INSPECTION_INSPECTOR_SET_VALUE,
+        EDITOR_SESSION_INSPECTOR_SET_VALUE,
         json!({"node": node, "componentType": component, "path": path, "value": value}),
     )?;
     Ok(())

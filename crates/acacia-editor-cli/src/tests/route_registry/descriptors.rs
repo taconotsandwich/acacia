@@ -20,15 +20,17 @@ fn registry_has_one_spec_per_route() {
     );
 
     assert!(matches!(
-        route_spec(api::BUILD_BUILD_SCRIPTS).unwrap().binding,
+        route_spec(api::PROJECT_SCRIPTS_BUILD).unwrap().binding,
         RouteBinding::Override { .. }
     ));
     assert!(matches!(
-        route_spec(api::BUILD_BUILD_PLAYER).unwrap().binding,
+        route_spec(api::PROJECT_BUILD).unwrap().binding,
         RouteBinding::Override { .. }
     ));
     assert!(matches!(
-        route_spec(api::SCRIPTING_RELOAD_SCRIPTS).unwrap().binding,
+        route_spec(api::EDITOR_SESSION_SCRIPTING_RELOAD_SCRIPTS)
+            .unwrap()
+            .binding,
         RouteBinding::Override { .. }
     ));
 }
