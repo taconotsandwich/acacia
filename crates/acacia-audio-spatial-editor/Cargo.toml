@@ -26,6 +26,7 @@ shell = [
     "dep:glam",
     "dep:serde",
     "dep:serde_json",
+    "dep:thiserror",
 ]
 # The selected sources' ranges in the editor host's World View, and the
 # source components the World View loads for them.
@@ -55,6 +56,7 @@ acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false,
 glam = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, features = ["float_roundtrip"], optional = true }
+thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary" }
