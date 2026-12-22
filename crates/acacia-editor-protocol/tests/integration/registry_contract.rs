@@ -188,10 +188,14 @@ fn no_job_route_answers_with_a_number_for_its_job() {
     for (api, result) in [
         (
             api::PROJECT_SCRIPTS_BUILD,
-            "object { message: string, outputDir?: string | null, scriptAssembly?: string | null, \
-             behaviors?: list<string>, descriptorWarning?: string | null }",
+            "object { message: string, outputDir: string | null, scriptAssembly: string | null, \
+             behaviors: list<string>, descriptorWarning: string | null }",
         ),
         (api::PROJECT_BUILD, "object BuildReport"),
+        (
+            api::PROJECT_LIGHTING_BAKE,
+            "object { message: string, written: list<string>, warnings: list<string> }",
+        ),
         (
             api::PROJECT_IMPORT,
             "object { assetIds: list<string> } | ImportReport | ImportModelReport",

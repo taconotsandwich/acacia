@@ -18,7 +18,7 @@ fn project() -> tempfile::TempDir {
 }
 
 fn call(project: &Path, arguments: Value) -> Result<RouteReply, CliError> {
-    routes::run(api::PROJECT_IMPORT, Some(project), arguments, Arc::default())
+    routes::run(api::PROJECT_IMPORT, Some(project), arguments, Arc::default(), None)
 }
 
 fn import_error(error: &CliError) -> &ImportCliError {
@@ -69,6 +69,7 @@ fn a_source_takes_no_paths_and_a_force_takes_paths() {
     let project = project();
     for arguments in [
         json!({"source":"model.glb","paths":["assets/a.png"]}),
+        json!({"paths":[]}),
         json!({"force":true}),
         json!({"source":"model.glb","force":true}),
     ] {
@@ -86,6 +87,7 @@ fn an_import_that_is_cancelled_before_it_starts_ends_cancelled() {
         Some(project.path()),
         json!({}),
         Arc::new(AtomicBool::new(true)),
+        None,
     )
     .unwrap();
     assert!(matches!(reply.error, Some(CliError::Cancelled)));

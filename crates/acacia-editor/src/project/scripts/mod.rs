@@ -13,7 +13,9 @@ mod field_descriptors;
 
 #[cfg(test)]
 pub(super) use authoring::project_script_namespace;
-pub use authoring::{NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts};
+pub use authoring::{
+    NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts, write_project_script,
+};
 pub(super) use authoring::{normalize_script_class_name, require_csharp_scripting_package};
 pub(crate) use behavior_manifest::load_native_script_behaviors;
 #[cfg(test)]

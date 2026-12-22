@@ -19,7 +19,7 @@ fn project() -> tempfile::TempDir {
 }
 
 fn call(api: &str, project: Option<&Path>, arguments: Value) -> Result<RouteReply, CliError> {
-    run(api, project, arguments, Arc::default())
+    run(api, project, arguments, Arc::default(), None)
 }
 
 fn recorded(project: &Path, reply: &RouteReply) -> Job {
@@ -115,6 +115,7 @@ fn a_cancelled_route_ends_its_job_cancelled() {
             Some(project.path()),
             Value::Object(arguments),
             Arc::new(AtomicBool::new(true)),
+            None,
         )
         .unwrap();
         let job = recorded(project.path(), &reply);
@@ -171,6 +172,149 @@ fn a_result_too_large_for_a_record_is_kept_whole_as_an_artifact() {
     assert_eq!(page["nextOffset"], Value::Null);
     let whole: Value = serde_json::from_str(page["text"].as_str().unwrap()).unwrap();
     assert_eq!(whole["value"], read_back(&reply.value.unwrap()));
+}
+
+/// The record an editor made for the work of a worker.
+fn editor_job(session: &str, sequence: u64) -> Job {
+    Job {
+        job_id: JobId::new(session, sequence),
+        label: "the editor's run".into(),
+        status: JobStatus::Running,
+        progress_percent: 20,
+        message: "Building".into(),
+        cancellation_requested: false,
+        result: None,
+        queued_at_ms: 5,
+        started_at_ms: Some(7),
+        duration_ms: None,
+    }
+}
+
+#[test]
+fn a_worker_ends_the_job_the_editor_made_for_it() {
+    let project = project();
+    let root = project.path();
+    let session = new_session_id();
+    let store = JobStore::open(root, &session).unwrap();
+    let label = "x".repeat(DEFAULT_RUN_MAX_BYTES);
+    for (sequence, arguments, cancelled, status) in [
+        (1, json!({}), false, JobStatus::Failed),
+        (
+            2,
+            json!({"source":"invalid node","pathLabel":label}),
+            false,
+            JobStatus::Failed,
+        ),
+        (3, json!({}), true, JobStatus::Cancelled),
+    ] {
+        let job = editor_job(&session, sequence);
+        store.write(&job).unwrap();
+        store.write_artifact(job.job_id.as_str(), 1, "an earlier step").unwrap();
+        let reply = run(
+            api::PROJECT_CHECK,
+            Some(root),
+            arguments,
+            Arc::new(AtomicBool::new(cancelled)),
+            Some(&job.job_id),
+        )
+        .unwrap();
+        assert_eq!(reply.job_id.as_ref(), Some(&job.job_id));
+        let ended = recorded(root, &reply);
+        assert_eq!(ended.status, status);
+        assert_eq!(ended.cancellation_requested, cancelled);
+        assert_eq!(ended.message, output::job_message(&reply.error.unwrap().to_string()));
+        assert_eq!(
+            (ended.label, ended.queued_at_ms, ended.started_at_ms),
+            (job.label, job.queued_at_ms, job.started_at_ms)
+        );
+        assert!(ended.duration_ms.is_some());
+        let result = ended.result.unwrap();
+        assert_eq!(result["truncated"] == true, sequence == 2, "{result}");
+        if sequence == 2 {
+            assert_eq!(result["artifact"], format!("{}:2", job.job_id));
+        }
+    }
+    let sessions = std::fs::read_dir(root.join(".acacia/editor/jobs")).unwrap();
+    assert_eq!(sessions.count(), 1);
+}
+
+#[test]
+fn a_worker_whose_job_is_not_running_does_nothing() {
+    let project = project();
+    let root = project.path();
+    let session = new_session_id();
+    let store = JobStore::open(root, &session).unwrap();
+    let ended = Job {
+        status: JobStatus::Cancelled,
+        ..editor_job(&session, 1)
+    };
+    store.write(&ended).unwrap();
+    for job in [ended.job_id.clone(), JobId::new(&session, 2)] {
+        for project in [Some(root), None] {
+            let error = run(
+                api::PROJECT_PACKAGES_OVERRIDE_PATH,
+                project,
+                json!({"create":true}),
+                Arc::default(),
+                Some(&job),
+            )
+            .unwrap_err();
+            match project {
+                Some(_) => assert!(matches!(error, CliError::WorkerJobMissing { job: refused } if refused == job)),
+                None => assert!(matches!(error, CliError::ProjectRequired)),
+            }
+        }
+    }
+    let kept = std::fs::read_dir(root.join(".acacia")).unwrap();
+    assert!(kept.map(|entry| entry.unwrap().file_name()).eq(["editor"]));
+
+    let running = editor_job(&session, 3);
+    store.write(&running).unwrap();
+    drop(store);
+    assert!(matches!(
+        run(
+            api::PROJECT_CHECK,
+            Some(root),
+            json!({}),
+            Arc::default(),
+            Some(&running.job_id)
+        ),
+        Err(CliError::WorkerJobMissing { .. })
+    ));
+}
+
+#[test]
+fn a_worker_leaves_a_job_the_editor_ended_as_it_is() {
+    let project = project();
+    let root = project.path();
+    let session = new_session_id();
+    let store = JobStore::open(root, &session).unwrap();
+    let job = editor_job(&session, 1);
+    store.write(&job).unwrap();
+    let record = JobRecord::of_worker(root, &job.job_id).unwrap();
+    let abandoned = Job {
+        status: JobStatus::Cancelled,
+        message: "The editor stopped waiting.".into(),
+        ..job
+    };
+    store.write(&abandoned).unwrap();
+    record.finish(JobStatus::Succeeded, false, "done".into(), json!({"value":1}));
+    assert_eq!(JobStore::read(root, abandoned.job_id.as_str()).unwrap(), abandoned);
+}
+
+#[test]
+fn work_for_a_parent_is_cancelled_when_the_parent_closes_its_pipe() {
+    let (reader, mut writer) = io::pipe().unwrap();
+    let cancelled = Arc::new(AtomicBool::new(false));
+    cancel_at_end_of(reader, Arc::clone(&cancelled)).unwrap();
+    std::io::Write::write_all(&mut writer, b"input ends nothing").unwrap();
+    assert!(!cancelled.load(Ordering::Acquire));
+    drop(writer);
+    let deadline = Instant::now() + std::time::Duration::from_secs(10);
+    while !cancelled.load(Ordering::Acquire) {
+        assert!(Instant::now() < deadline, "the end of the pipe cancelled nothing");
+        std::thread::yield_now();
+    }
 }
 
 #[test]

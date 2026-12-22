@@ -7,11 +7,7 @@ use crate::{
 use acacia_editor_protocol::routes::api;
 use acacia_test::{FailureKind, TestDescriptor, TestFailure};
 use acacia_test_runner::TestRunReport;
-use std::{
-    io::{self, Read},
-    sync::{Arc, atomic::Ordering},
-    time::Duration,
-};
+use std::{io, sync::Arc, time::Duration};
 
 mod args;
 mod arguments;
@@ -97,7 +93,7 @@ fn build(args: BuildArgs) -> Result<(), CliError> {
     let overrides = acacia_test_runner::EnvOverrides::read(|name| std::env::var_os(name));
     let canceled = routes::interruption()?;
     if args.cancel_on_stdin_close {
-        watch_parent(Arc::clone(&canceled))?;
+        routes::cancel_at_end_of(io::stdin(), Arc::clone(&canceled))?;
     }
     let result = args
         .project
@@ -118,28 +114,6 @@ fn build(args: BuildArgs) -> Result<(), CliError> {
         });
     output::build_result(&mut io::stdout().lock(), &result)?;
     result.map(|_| ()).map_err(CliError::from)
-}
-
-fn watch_parent(canceled: Arc<std::sync::atomic::AtomicBool>) -> Result<(), CliError> {
-    // The parent owns the pipe writer for this CLI's lifetime. Do not join
-    // this reader on successful exit while that writer is still open.
-    std::thread::Builder::new()
-        .name("acacia-build-lifetime".into())
-        .spawn(move || {
-            let mut input = io::stdin().lock();
-            let mut bytes = [0; 256];
-            loop {
-                match input.read(&mut bytes) {
-                    Ok(0) => break,
-                    Ok(_) => {}
-                    Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                    Err(_) => break,
-                }
-            }
-            canceled.store(true, Ordering::Release);
-        })
-        .map(|_| ())
-        .map_err(|source| CliError::ParentLifetimeWatchSpawn { source })
 }
 
 #[cfg(test)]

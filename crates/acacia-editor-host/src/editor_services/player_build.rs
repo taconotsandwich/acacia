@@ -1,4 +1,3 @@
-use acacia_asset::RuntimeRole;
 use acacia_editor::host::command_response;
 use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint};
 use acacia_editor::state::ConsoleEntry;
@@ -8,7 +7,7 @@ use acacia_editor_protocol::{
 };
 
 use super::EditorServices;
-use crate::builds::{PlayerBuild, PlayerBuildOrigin};
+use crate::builds::PlayerBuild;
 use crate::live_routes::{RequestOutcome, RouteCaller};
 
 impl EditorServices {
@@ -26,7 +25,7 @@ impl EditorServices {
         if self.session.borrow().project_path().is_empty() {
             return EditorHostResponse::error(EditorHostErrorKind::State, "No project is open.").into();
         }
-        let build = match direct_player_build(direct) {
+        let build = match PlayerBuild::direct(direct) {
             Ok(build) => build,
             Err(message) => {
                 return self
@@ -50,26 +49,4 @@ impl EditorServices {
             None,
         )
     }
-}
-
-fn direct_player_build(direct: DirectBuildRequest) -> Result<PlayerBuild, String> {
-    let target = direct.target.as_deref().unwrap_or(std::env::consts::OS);
-    let target = acacia_engine_packages::platform_build_target(target)
-        .ok_or_else(|| format!("Unknown build target '{target}'."))?;
-    let profile = match direct.profile.as_deref() {
-        None | Some("dev") => "dev",
-        Some("release") => "release",
-        Some(other) => return Err(format!("Unknown build profile '{other}'.")),
-    };
-    let mut build = PlayerBuild::new(target, profile);
-    build.origin = PlayerBuildOrigin::Direct;
-    build.output_path = direct.output_path.map(Into::into);
-    build.startup_node_asset = direct.startup_node_asset;
-    build.aot = direct.aot;
-    build.role = match direct.role.as_deref() {
-        None | Some("client") => RuntimeRole::Client,
-        Some("server") => RuntimeRole::Server,
-        Some(other) => return Err(format!("Unknown role '{other}'; expected 'client' or 'server'.")),
-    };
-    Ok(build)
 }

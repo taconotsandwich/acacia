@@ -8,32 +8,40 @@ use crate::state::EditorState;
 use super::super::paths::open_project_dir_from_state;
 use super::super::{EditorProjectError, register_project_asset};
 
+/// Create a script in the open project and register its asset, answering the
+/// script's path in the project.
 pub fn create_project_script_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     script_name: &str,
-) -> Result<(), EditorProjectError> {
+) -> Result<String, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let manifest = ProjectManifest::load(&project_dir)?;
+    let path = write_project_script(&project_dir, script_name)?;
+    if let Err(err) = register_project_asset(service, state, &path) {
+        let _ = std::fs::remove_file(project_dir.join(&path));
+        return Err(err);
+    }
+    state.report_info(format!("Created C# script {path}."), "scripting");
+    state.mark_scripts_dirty();
+    Ok(path)
+}
+
+/// Write a script from the project template, with the C# project it belongs to
+/// when there is none, and answer its path in the project. The next import
+/// registers its asset.
+pub fn write_project_script(project_dir: &Path, script_name: &str) -> Result<String, EditorProjectError> {
+    let manifest = ProjectManifest::load(project_dir)?;
     let class_name = normalize_script_class_name(script_name)?;
     require_csharp_scripting_package(&manifest)?;
-    scaffold::ensure_csproj(&project_dir, &manifest.project.name)?;
-    let namespace = project_script_namespace(&manifest.project.name);
-    let script_path = project_dir
-        .join("assets/scripts/csharp")
-        .join(format!("{class_name}.cs"));
+    scaffold::ensure_csproj(project_dir, &manifest.project.name)?;
+    let path = format!("assets/scripts/csharp/{class_name}.cs");
+    let script_path = project_dir.join(&path);
     if script_path.exists() {
         return Err(EditorProjectError::ScriptExists(script_path.display().to_string()));
     }
-
+    let namespace = project_script_namespace(&manifest.project.name);
     std::fs::write(&script_path, script_template(&namespace, &class_name))?;
-    if let Err(err) = register_project_asset(service, state, &format!("assets/scripts/csharp/{class_name}.cs")) {
-        let _ = std::fs::remove_file(&script_path);
-        return Err(err);
-    }
-    state.report_info(format!("Created C# script {class_name}."), "scripting");
-    state.mark_scripts_dirty();
-    Ok(())
+    Ok(path)
 }
 
 /// What the editor reports when a project has no C# scripting to build.

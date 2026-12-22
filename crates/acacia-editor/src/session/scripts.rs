@@ -104,21 +104,25 @@ impl EditorSession {
         self.scripts.reload_locked()
     }
 
-    pub fn create_script_asset(&mut self, script_name: &str) -> EditorCommandResult {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Script create failed", "scripting", error);
-            }
-        };
-        let result = project::create_project_script_asset(&service, &mut self.workspace.state, script_name);
-        match result {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Created C# script {script_name}."),
-                "scripting",
-                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+    /// Create a script from the project template, answering its path in the
+    /// project.
+    pub fn create_script_asset(&mut self, script_name: &str) -> (EditorCommandResult, Option<String>) {
+        let created = self
+            .project_import_service()
+            .and_then(|service| project::create_project_script_asset(&service, &mut self.workspace.state, script_name));
+        match created {
+            Ok(path) => (
+                EditorCommandResult::succeeded(
+                    format!("Created C# script {path}."),
+                    "scripting",
+                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                ),
+                Some(path),
             ),
-            Err(err) => self.report_project_error("Script create failed", "scripting", err),
+            Err(err) => (
+                self.report_project_error("Script create failed", "scripting", err),
+                None,
+            ),
         }
     }
 

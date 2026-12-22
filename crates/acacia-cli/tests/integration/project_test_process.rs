@@ -1,5 +1,7 @@
+use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore, new_session_id};
 use std::{
     fs,
+    io::Write as _,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Stdio},
@@ -46,6 +48,44 @@ fn closing_editor_build_control_reaps_the_owned_compiler_group() {
 }
 
 #[test]
+fn closing_the_input_of_a_worker_cancels_its_job_and_reaps_the_compiler() {
+    let session = new_session_id();
+    let job = Job {
+        job_id: JobId::new(&session, 1),
+        label: "Acacia.Project.Test.List".into(),
+        status: JobStatus::Running,
+        progress_percent: 0,
+        message: String::new(),
+        cancellation_requested: false,
+        result: None,
+        queued_at_ms: 1,
+        started_at_ms: Some(1),
+        duration_ms: None,
+    };
+    let mut store = None;
+    let mut fixture = Fixture::start_command("30", Stdio::piped(), |command, project| {
+        store
+            .insert(JobStore::open(project, &session).unwrap())
+            .write(&job)
+            .unwrap();
+        command
+            .args(["--worker-job", job.job_id.as_str()])
+            .args(["internal", "route", "Acacia.Project.Test.List", "--project"])
+            .arg(project);
+    });
+    let mut stdin = fixture.child.stdin.take().unwrap();
+    writeln!(stdin, r#"{{"buildTimeoutSecs":30}}"#).unwrap();
+    fixture.wait_for_compiler();
+    drop(stdin);
+    let status = fixture.wait(Instant::now());
+    assert_eq!(status.code(), Some(130), "{}", fixture.output());
+    let ended = JobStore::read(&fixture.project, job.job_id.as_str()).unwrap();
+    assert_eq!(ended.status, JobStatus::Cancelled, "{ended:?}");
+    assert!(ended.cancellation_requested);
+    fixture.assert_compiler_reaped();
+}
+
+#[test]
 fn losing_editor_build_lifetime_owner_reaps_the_owned_compiler_group() {
     let (reader, writer) = std::io::pipe().unwrap();
     // Only this process retains the pipe writer, just as the Editor does.
@@ -88,6 +128,7 @@ struct Fixture {
     compiler_marker: PathBuf,
     stdout: PathBuf,
     stderr: PathBuf,
+    project: PathBuf,
     _directory: tempfile::TempDir,
 }
 
@@ -105,6 +146,19 @@ impl Fixture {
     }
 
     fn start_with_stdin(action: &str, timeout: &str, stdin: Stdio) -> Self {
+        Self::start_command(timeout, stdin, |command, project| {
+            command.args(["test", action, "--project"]).arg(project);
+            if action == "build" {
+                command
+                    .args(["--cancel-on-stdin-close", "--build-timeout-ms"])
+                    .arg((timeout.parse::<u64>().unwrap() * 1000).to_string());
+            } else {
+                command.args(["--format", "json", "--build-timeout-secs", timeout]);
+            }
+        })
+    }
+
+    fn start_command(timeout: &str, stdin: Stdio, arguments: impl FnOnce(&mut Command, &Path)) -> Self {
         support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
         let directory = tempfile::tempdir().unwrap();
         let project = directory.path().join("project");
@@ -141,14 +195,7 @@ game = { path = "scripts", importers = false }
         let stdout = directory.path().join("stdout");
         let stderr = directory.path().join("stderr");
         let mut command = Command::new(env!("CARGO_BIN_EXE_acacia"));
-        command.args(["test", action, "--project"]).arg(&project);
-        if action == "build" {
-            command
-                .args(["--cancel-on-stdin-close", "--build-timeout-ms"])
-                .arg((timeout.parse::<u64>().unwrap() * 1000).to_string());
-        } else {
-            command.args(["--format", "json", "--build-timeout-secs", timeout]);
-        }
+        arguments(&mut command, &project);
         let child = command
             .env("CARGO", compiler)
             .env("ACACIA_CLI_COMPILER_MARKER", &compiler_marker)
@@ -163,6 +210,7 @@ game = { path = "scripts", importers = false }
             compiler_marker,
             stdout,
             stderr,
+            project,
             _directory: directory,
         }
     }

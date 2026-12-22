@@ -25,7 +25,6 @@ include!("engine_output.rs");
 mod field_map_writer;
 mod import_refresh;
 mod managed_importers;
-mod player_build;
 mod reference_metadata;
 mod startup_progress;
 include!("project_root.rs");

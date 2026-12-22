@@ -47,6 +47,7 @@ fn adopt(services: &EditorServices, jobs: &mut Jobs, job: &EditorJobSnapshot) ->
     run.show_followed(job);
     services.session().borrow_mut().add_run_job(run.shown());
     services.agentic_board.post(run.posted(), run.project.as_deref());
+    services.background().hand_over_run(job.id, &id);
     jobs.runs.insert(sequence, run);
     id
 }

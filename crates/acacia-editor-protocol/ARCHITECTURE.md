@@ -43,10 +43,10 @@ Package: none. Zone: runtime.
 | `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed_editor.rs` holds the routes C# editor code serves; `ROUTE_GROUPS` |
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
 | `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `SessionRegistration`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
-| `jobs` | `Job`, `JobId`, `JobStatus`, `JobStore`: a session's job records and result artifacts under `.acacia/editor/jobs/<session>/`; `new_session_id`, `duration_ms`; `jobs::output` cuts a message or a result to its byte limit and spills the whole result to an artifact |
+| `jobs` | `Job`, `JobId`, `JobStatus`, `JobStore`: a session's job records and result artifacts under `.acacia/editor/jobs/<session>/`, which `JobStore::of_worker` writes for a session another process holds; `new_session_id`, `duration_ms`; `jobs::output` cuts a message or a result to its byte limit and spills the whole result to an artifact |
 | `callback` | Two-phase byte exchange helpers for managed editor callbacks |
 | `editor_lock` | `EditorLock`, `EditorPresence`, `EditorRecord`, `EditorEndpoint`, `HostMode`, `find_editor`, `ensure_closed`, `EditorLockError` |
-| `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types; `build` holds the profiles (`BuildProfileId::new` names target, configuration and role, `build_profile_parts` reads them back), `DirectBuildRequest`, `PlayerBuildCall` and the `BuildReport` with its output and executable paths |
+| `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types; `build` holds the profiles (`BuildProfileId::new` names target, configuration and role, `build_profile_parts` reads them back), `DirectBuildRequest`, `PlayerBuildCall`, the `LightingBakeReport` and the `BuildReport` with its output and executable paths |
 | `launcher` | `LAUNCHER_LOCK_FILE`, `LAUNCHER_SOCKET_FILE`, `LauncherLock`, `try_acquire_lock`, `focus` |
 | `startup` | `STARTUP_DIR_ENV`, `StartupStep`, `StartupEvent`, `StartupProgress`, `StartupFiles`, `unix_now_ms`; `startup::report` holds `StartupReport`, `startup::snapshot` holds `StartupSnapshot`, `StartupVerdict` and `StepDuration` |
 
@@ -66,8 +66,8 @@ Package: none. Zone: runtime.
   crate declares its routes without depending on that crate.
 - `Route`: which route a spec declares, for the code that serves it to
   match. It names no server: each host lists and runs the routes it has a
-  handler for. No editor has one for a `ProjectRoute`, which the `acacia` command
-  line serves. `agentic_route_specs` lists the transport's verbs (`AgenticRoute`).
+  handler for. The `acacia` command line does a `ProjectRoute`, for an editor as
+  its worker. `agentic_route_specs` lists the transport's verbs (`AgenticRoute`).
 - `EditorRegistry`: a type-keyed set of lists, installed once per process,
   through which package editor crates contribute `PackageRouteGroup`
   entries and other extensions.
@@ -99,7 +99,7 @@ Package: none. Zone: runtime.
    Session routes may join an atomic batch, whose rollback is one undo.
 4. `run` of a job route ends with the spec's `result`, in an editor as on the
    command line. Code in the editor that calls the route gets the run job's id at
-   once, or null for ended work; an editor refuses command-line-only arguments.
+   once, or null for ended work. Every host takes the same arguments.
 5. Wire types are defined only here. Requests and responses reject unknown
    fields, and refuse non-finite numbers rather than write null.
 6. The registry is installed once; `ensure_editor_registry_with` builds it.

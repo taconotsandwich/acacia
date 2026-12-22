@@ -17,27 +17,26 @@ const TOTAL_ROUTES: usize = 259;
 /// Routes the editor host serves on the session.
 const HOST_BOUND_ROUTES: usize = 207;
 /// Routes the editor services serve.
-const LIVE_BOUND_ROUTES: usize = 15;
+const LIVE_BOUND_ROUTES: usize = 14;
 /// Routes C# editor code serves.
 const MANAGED_ROUTES: usize = 19;
 /// Built-in tools, which an editor answers off its session thread.
 const BUILTIN_ROUTES: usize = 4;
-/// Routes only the `acacia` command line serves.
-const CLI_ONLY_ROUTES: usize = 13;
+/// Routes whose work the `acacia` command line does, for an editor as well.
+const WORKER_ROUTES: usize = 14;
 /// Routes only the open launcher app serves.
 const LAUNCHER_APP_ROUTES: usize = 1;
 
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 52;
-const HOST_COMMAND: usize = 73;
-const HOST_COMMAND_VALUE: usize = 79;
+const HOST_COMMAND: usize = 72;
+const HOST_COMMAND_VALUE: usize = 80;
 const HOST_JOB: usize = 3;
 
-/// Every route per kind, live, C#-served, built-in and command-line routes
-/// included.
+/// Every route per kind, live, C#-served, built-in and worker routes included.
 const TOTAL_QUERY: usize = 72;
-const TOTAL_COMMAND: usize = 81;
-const TOTAL_COMMAND_VALUE: usize = 90;
+const TOTAL_COMMAND: usize = 79;
+const TOTAL_COMMAND_VALUE: usize = 92;
 const TOTAL_JOB: usize = 16;
 
 /// Every route per scope.
@@ -71,9 +70,9 @@ const GROUP_LENGTHS: [(&str, usize); 27] = [
     ("diagnostics", 16),
     ("animation", 7),
     ("graph", 30),
-    ("live", 15),
+    ("live", 14),
     ("managed_editor", 19),
-    ("project", 13),
+    ("project", 14),
     ("builtin", 4),
 ];
 
@@ -153,7 +152,7 @@ fn route_handler_counts_match_the_pinned_totals() {
     let builtin = route_specs()
         .filter(|spec| matches!(spec.route, Route::Builtin(_)))
         .count();
-    let cli_only = route_specs()
+    let worker = route_specs()
         .filter(|spec| matches!(spec.route, Route::Project(_)))
         .count();
 
@@ -165,12 +164,12 @@ fn route_handler_counts_match_the_pinned_totals() {
     assert_eq!(live_bound, LIVE_BOUND_ROUTES, "live-bound route count moved");
     assert_eq!(managed, MANAGED_ROUTES, "C#-served route count moved");
     assert_eq!(builtin, BUILTIN_ROUTES, "built-in tool count moved");
-    assert_eq!(cli_only, CLI_ONLY_ROUTES, "command-line route count moved");
+    assert_eq!(worker, WORKER_ROUTES, "worker route count moved");
     assert_eq!(launcher_app, LAUNCHER_APP_ROUTES, "launcher app route count moved");
     assert_eq!(
-        host_bound + live_bound + managed + builtin + cli_only + launcher_app,
+        host_bound + live_bound + managed + builtin + worker + launcher_app,
         TOTAL_ROUTES,
-        "host-bound, live-bound, C#-served, built-in, command-line and launcher app routes do not cover the registry"
+        "host-bound, live-bound, C#-served, built-in, worker and launcher app routes do not cover the registry"
     );
 }
 

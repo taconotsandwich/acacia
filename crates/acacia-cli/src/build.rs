@@ -1,6 +1,6 @@
 //! `acacia build` and `acacia clean`, and the routes they are the short forms of.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use acacia_asset::RuntimeRole;
 use acacia_build::{
@@ -8,33 +8,17 @@ use acacia_build::{
     build_project_report_outcome, clean_products,
 };
 use acacia_editor_protocol::{
-    build::{BuildProfileId, BuildResultKind, build_profile_parts},
+    agentic,
+    build::{BuildProfileId, BuildResultKind, DirectBuildRequest, PlayerBuildCall, build_profile_parts},
     routes::api,
 };
-use acacia_project::manifest::ImportCacheRetry;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::{
     error::CliError,
     routes::{self, RouteCall, RouteReport},
 };
-
-/// The arguments of the build route.
-#[derive(Default, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
-pub struct BuildArguments {
-    pub profile: Option<String>,
-    pub target: Option<String>,
-    pub role: Option<RuntimeRole>,
-    pub host: Option<String>,
-    pub managed_mode: Option<String>,
-    pub output_path: Option<PathBuf>,
-    pub startup_node_asset: Option<String>,
-    pub aot: Option<bool>,
-    pub size_report: Option<bool>,
-    pub size_reference: Option<u64>,
-    pub import_cache_retry: Option<ImportCacheRetry>,
-}
 
 /// The arguments of the clean route.
 #[derive(Default, Deserialize, Serialize)]
@@ -51,7 +35,7 @@ struct CleanReport {
     removed: Vec<String>,
 }
 
-pub fn cmd_build(project: &Path, arguments: BuildArguments, json: bool) -> Result<(), CliError> {
+pub fn cmd_build(project: &Path, arguments: DirectBuildRequest, json: bool) -> Result<(), CliError> {
     routes::run_in_foreground(api::PROJECT_BUILD, Some(project), serde_json::to_value(arguments)?)?.finish(|report| {
         if json {
             println!("{}", serde_json::to_string_pretty(&report)?);
@@ -70,10 +54,28 @@ pub fn cmd_clean(project: &Path, arguments: CleanArguments) -> Result<(), CliErr
     })
 }
 
-/// The build route.
+/// The build route. A build that is to run its player ends with it.
 pub(crate) fn run_build(call: &RouteCall) -> Result<RouteReport, CliError> {
     let project = call.required_project()?;
-    let arguments: BuildArguments = serde_json::from_value(call.arguments.clone())?;
+    let arguments = agentic::request(api::PROJECT_BUILD, call.arguments.clone())?.arguments;
+    let (arguments, run_after_build) = match PlayerBuildCall::parse(&arguments)? {
+        PlayerBuildCall::Direct(arguments) => (arguments, false),
+        PlayerBuildCall::Pipeline(request) => {
+            let run_after_build = request.options.run_after_build;
+            (request.direct()?, run_after_build)
+        }
+    };
+    #[cfg(not(feature = "run"))]
+    if run_after_build {
+        return Err(CliError::RunUnsupported);
+    }
+    #[cfg(feature = "run")]
+    let player = run_after_build.then(|| crate::run::RunArguments {
+        profile: arguments.profile.clone(),
+        target: arguments.target.clone(),
+        role: arguments.role,
+        ..Default::default()
+    });
     let profile = arguments.profile.as_deref().unwrap_or("dev").parse()?;
     let role = arguments.role.unwrap_or_default();
     let target = match arguments.target {
@@ -85,23 +87,32 @@ pub(crate) fn run_build(call: &RouteCall) -> Result<RouteReport, CliError> {
         .managed_mode
         .map(|mode| mode.parse::<ManagedHostMode>())
         .transpose()?;
+    let import_cache_retry = arguments
+        .import_cache_retry
+        .map(|retry| serde_json::from_value(Value::String(retry)))
+        .transpose()?;
     let size_report = arguments.size_report.unwrap_or_default() || arguments.size_reference.is_some();
     let options = BuildOptions {
         size_report: size_report.then_some(SizeReportOptions {
             reference_bytes: arguments.size_reference,
         }),
         managed_mode,
-        bundle_dir: arguments.output_path,
+        bundle_dir: arguments.output_path.map(Into::into),
         startup_node_asset: arguments.startup_node_asset,
         aot: arguments.aot,
         host: arguments.host,
-        import_cache_retry: arguments.import_cache_retry,
+        import_cache_retry,
         overrides: EnvOverrides::read(|name| std::env::var_os(name)),
         cancellation: Some(call.cancellation.clone()),
         ..Default::default()
     };
     let (report, outcome) = build_project_report_outcome(project, profile, target, role, options);
     let failure = outcome.err().map(CliError::from);
+    #[cfg(feature = "run")]
+    let failure = match player {
+        Some(player) if failure.is_none() => crate::run::play(call, player).err(),
+        _ => failure,
+    };
     match failure {
         Some(cancelled) if report.result == BuildResultKind::Cancelled => Err(cancelled),
         failure => Ok(RouteReport {

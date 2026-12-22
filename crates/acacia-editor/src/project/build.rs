@@ -1,8 +1,6 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use acacia_asset::RuntimeRole;
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
 use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry};
@@ -14,10 +12,10 @@ use super::{
 
 #[path = "build/managed.rs"]
 mod managed;
-#[path = "build/platform.rs"]
-mod platform;
 #[path = "build/process.rs"]
 mod process;
+#[path = "build/worker.rs"]
+mod worker;
 use acacia_scripting_build::msbuild_property_arg;
 pub(in crate::project) use managed::load_metadata_assemblies;
 #[cfg(test)]
@@ -29,112 +27,13 @@ pub(super) use managed::{
     managed_packages_for_manifest, prepare_editor_dotnet_tools, resolve_existing_package_script_projects,
 };
 use managed::{prepare_sdk_dotnet, reset_metadata_assembly_list, run_script_metadata_extraction};
-#[cfg(test)]
-pub(super) use platform::run_streaming_command;
-pub use platform::{
-    PlatformBuildError, PlatformBuildParams, PlatformBuildSummary, prepare_platform_build_params,
-    run_platform_build_blocking,
-};
 pub use process::BuildCancelHandle;
 pub(in crate::project) use process::run_cancellable_command;
+pub use worker::{RouteWorker, RouteWorkerError, prepare_route_worker};
 
 fn dotnet_sdk() -> Result<acacia_scripting_build::DotnetSdk, EditorProjectError> {
     acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .map_err(|error| EditorProjectError::DotnetUnavailable(error.to_string()))
-}
-
-/// Options for a player (game) build, mapped onto the `acacia build` CLI flags.
-#[derive(Debug, Clone)]
-pub struct PlayerBuildOptions {
-    /// Build profile: `dev` or `release`.
-    pub profile: String,
-    /// Target platform (e.g. `linux`, `windows`, `web`); `None` builds for host.
-    pub target: Option<String>,
-    /// The client player, or the dedicated server.
-    pub role: RuntimeRole,
-    pub output_path: Option<PathBuf>,
-    pub startup_node_asset: Option<String>,
-    pub aot: Option<bool>,
-}
-
-impl Default for PlayerBuildOptions {
-    fn default() -> Self {
-        Self {
-            profile: "dev".to_string(),
-            target: None,
-            role: RuntimeRole::Client,
-            output_path: None,
-            startup_node_asset: None,
-            aot: None,
-        }
-    }
-}
-
-/// Build the `acacia build` argument vector for `project_dir`. Split out from the
-/// subprocess launch so the flag wiring is unit-testable without spawning a
-/// (multi-minute) native build.
-pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec<String> {
-    let mut args = vec![
-        "build".to_string(),
-        "--project".to_string(),
-        project_dir.to_string(),
-        "--profile".to_string(),
-        options.profile.clone(),
-    ];
-    if let Some(target) = &options.target {
-        args.push("--target".to_string());
-        args.push(target.clone());
-    }
-    args.extend(["--role".to_string(), options.role.as_str().to_string()]);
-    if let Some(path) = &options.output_path {
-        args.extend(["--output-path".into(), path.to_string_lossy().into_owned()]);
-    }
-    if let Some(path) = &options.startup_node_asset {
-        args.extend(["--startup-node-asset".into(), path.clone()]);
-    }
-    if let Some(aot) = options.aot {
-        args.extend(["--aot".into(), aot.to_string()]);
-    }
-    args
-}
-
-/// Build the `acacia clean` argument vector that removes the products
-/// `options` names: its role, target and profile.
-pub fn player_clean_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec<String> {
-    let mut args = vec![
-        "clean".to_string(),
-        "--project".to_string(),
-        project_dir.to_string(),
-        "--role".to_string(),
-        options.role.as_str().to_string(),
-        "--profile".to_string(),
-        options.profile.clone(),
-    ];
-    if let Some(target) = &options.target {
-        args.extend(["--target".to_string(), target.clone()]);
-    }
-    args
-}
-
-/// Remove the products and caches of the player build `options` names for
-/// the project at `project_dir`, through the `acacia clean` command.
-pub fn clean_project_player(project_dir: &str, options: &PlayerBuildOptions) -> Result<(), EditorProjectError> {
-    if project_dir.is_empty() {
-        return Err(EditorProjectError::NoOpenProject);
-    }
-    let cli =
-        platform::resolve_acacia_binary().map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
-    let output = Command::new(&cli)
-        .args(player_clean_args(project_dir, options))
-        .output()
-        .map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(EditorProjectError::PlayerBuildFailed(
-            String::from_utf8_lossy(&output.stderr).trim().to_string(),
-        ))
-    }
 }
 
 /// Everything the blocking script build needs, gathered on the UI thread so the
@@ -173,6 +72,44 @@ pub struct BuildOutcome {
     /// is on disk) without re-deriving the assembly name convention. Rust-only
     /// editor builds have no managed assembly.
     pub script_assembly_path: Option<PathBuf>,
+}
+
+/// What the script build route answers, in every host.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptBuildReport {
+    pub message: String,
+    pub output_dir: Option<PathBuf>,
+    pub script_assembly: Option<PathBuf>,
+    /// The full name of each compiled behavior.
+    pub behaviors: Vec<String>,
+    pub descriptor_warning: Option<String>,
+}
+
+impl ScriptBuildReport {
+    /// The report for a project with no scripts to build.
+    pub fn nothing_to_build() -> Self {
+        Self {
+            message: super::NO_SCRIPT_BUILD_MESSAGE.to_owned(),
+            ..Self::default()
+        }
+    }
+}
+
+impl From<&BuildOutcome> for ScriptBuildReport {
+    fn from(outcome: &BuildOutcome) -> Self {
+        Self {
+            message: outcome.info_message.clone(),
+            output_dir: Some(outcome.output_dir.clone()),
+            script_assembly: outcome.script_assembly_path.clone(),
+            behaviors: outcome
+                .behaviors
+                .iter()
+                .map(|behavior| behavior.full_name.clone())
+                .collect(),
+            descriptor_warning: outcome.descriptor_warning.clone(),
+        }
+    }
 }
 
 impl BuildOutcome {

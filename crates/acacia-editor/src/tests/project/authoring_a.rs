@@ -87,8 +87,9 @@ fn create_project_script_asset_creates_file_and_registry_entry() {
 
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     enable_test_engine_package(&project_dir, "acacia-script-cs");
-    create_project_script_asset(&service, &mut state, "PlayerController").unwrap();
-    let script_path = project_dir.join("assets/scripts/csharp/PlayerController.cs");
+    let path = create_project_script_asset(&service, &mut state, "PlayerController").unwrap();
+    assert_eq!(path, "assets/scripts/csharp/PlayerController.cs");
+    let script_path = project_dir.join(path);
 
     assert!(script_path.exists());
     assert!(std::fs::read_to_string(&script_path)
@@ -100,6 +101,28 @@ fn create_project_script_asset_creates_file_and_registry_entry() {
         .iter()
         .any(|asset| asset.path == "assets/scripts/csharp/PlayerController.cs"));
     assert!(state.snapshot().are_scripts_dirty);
+}
+
+#[test]
+fn a_script_is_written_once_and_never_over_another() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    create_project_into_state(&mut EditorState::default(), &project_dir, None).unwrap();
+    enable_test_engine_package(&project_dir, "acacia-script-cs");
+
+    let path = write_project_script(&project_dir, "PlayerController.cs").unwrap();
+    assert_eq!(path, "assets/scripts/csharp/PlayerController.cs");
+    let script_path = project_dir.join(path);
+    assert!(std::fs::read_to_string(&script_path)
+        .unwrap()
+        .contains("namespace SampleProject.Scripts;"));
+
+    std::fs::write(&script_path, "edited").unwrap();
+    assert!(matches!(
+        write_project_script(&project_dir, "PlayerController"),
+        Err(EditorProjectError::ScriptExists(existing)) if existing == script_path.display().to_string()
+    ));
+    assert_eq!(std::fs::read_to_string(&script_path).unwrap(), "edited");
 }
 
 #[test]

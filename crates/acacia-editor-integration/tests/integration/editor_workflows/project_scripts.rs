@@ -8,7 +8,9 @@ fn project_script_attach_save_reopen_workflow() {
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     enable_test_engine_package(&project_dir, "acacia-script-cs");
 
-    assert!(session.create_script_asset("PlayerController").is_success());
+    let (created, path) = session.create_script_asset("PlayerController");
+    assert!(created.is_success());
+    assert_eq!(path.as_deref(), Some("assets/scripts/csharp/PlayerController.cs"));
     write_behavior_manifest(&project_dir, "Game.PlayerController", "PlayerController");
 
     let (mut session, _) = EditorSession::open_project(&project_dir, None).unwrap();

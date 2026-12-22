@@ -17,7 +17,7 @@ mod input;
 pub(crate) mod schema;
 mod worker;
 use input::Input;
-use worker::{Failure, Publication};
+use worker::{Failure, Publication, Published};
 
 use crate::lighting;
 
@@ -34,7 +34,7 @@ enum Work {
         thread: JoinHandle<()>,
     },
     Publish {
-        receiver: Receiver<Result<usize, String>>,
+        receiver: Receiver<Result<Published, String>>,
         thread: JoinHandle<()>,
     },
 }
@@ -260,11 +260,11 @@ impl LightingBakeJobs for LightingBakes {
                 .any(|job| job.id == active.id && job.kind == EditorJobKind::Custom("LightingBake".into()));
             if active.input.same_project(session) && own_job {
                 match result {
-                    Ok(count) => {
-                        session.complete_job(
-                            active.id,
-                            format!("Published {count} baked lighting sources; asset import will refresh them."),
-                        );
+                    Ok(Published::Scene(report)) => {
+                        session.complete_job_with_result(active.id, report.message.clone(), report.into());
+                    }
+                    Ok(Published::Reflections(message)) => {
+                        session.complete_job(active.id, message);
                     }
                     Err(Failure::Cancelled) => {
                         session.cancel_job(active.id);

@@ -64,7 +64,7 @@ fn build_route_accepts_pipeline_and_direct_requests_and_rejects_ambiguous_ones()
     };
     assert_eq!(parsed.target.as_deref(), Some("web"));
     assert_eq!(parsed.profile.as_deref(), Some("release"));
-    assert_eq!(parsed.role.as_deref(), Some("server"));
+    assert_eq!(parsed.role, Some(RuntimeRole::Server));
     assert_eq!(parsed.output_path.as_deref(), Some("artifacts/player"));
     assert_eq!(parsed.startup_node_asset.as_deref(), Some("assets/start.acacia"));
     assert_eq!(parsed.aot, Some(true));
@@ -79,64 +79,165 @@ fn build_route_accepts_pipeline_and_direct_requests_and_rejects_ambiguous_ones()
         json!({"profile": 3}),
         json!({"target": 3}),
         json!({"aot": "yes"}),
+        json!({"role": "referee"}),
+        json!({"sizeReference": -1}),
+        json!({"id": "linux-dev", "host": "std"}),
+        json!({"id": "linux-dev", "sizeReport": false}),
     ] {
         assert!(resolve_live_arguments(&request(value.clone())).is_err(), "{value}");
     }
 }
 
 #[test]
-fn the_editor_refuses_the_arguments_only_the_command_line_takes() {
+fn a_direct_build_takes_every_argument_of_the_build_command() {
     crate::initialize_editor_registry();
-    let route = |api: &str, arguments: serde_json::Value| EditorHostRequest {
-        target: None,
-        api: api.into(),
-        arguments: serde_json::from_value(arguments).unwrap(),
+    let arguments = json!({
+        "target": "linux",
+        "host": "std",
+        "managedMode": "coreclr",
+        "sizeReport": false,
+        "sizeReference": 1024,
+        "importCacheRetry": "off",
+    });
+    let LiveArguments::BuildPlayer(PlayerBuildCall::Direct(parsed)) =
+        resolve_live_arguments(&request(arguments.clone())).unwrap()
+    else {
+        panic!("a build by its parts must parse as direct");
     };
-    let build = crate::routes::api::PROJECT_BUILD;
-    let clean = crate::routes::api::PROJECT_CLEAN;
-    for (api, argument, value) in [
-        (build, "host", json!("std")),
-        (build, "managedMode", json!("coreclr")),
-        (build, "sizeReport", json!(false)),
-        (build, "sizeReference", json!(1024)),
-        (build, "importCacheRetry", json!("off")),
-        (clean, "role", json!("server")),
-        (clean, "target", json!("linux")),
-        (clean, "profile", json!("dev")),
-    ] {
-        let error = resolve_live_arguments(&route(api, json!({"id": "linux-dev", argument: value}))).unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            format!("Route '{api}' takes argument '{argument}' only on the command line.")
-        );
-        resolve_live_arguments(&route(api, json!({"id": "linux-dev", argument: null}))).unwrap();
-    }
-    for unnamed in [json!({}), json!({"id": null}), json!({"id": " "})] {
-        let error = resolve_live_arguments(&route(clean, unnamed.clone())).unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            crate::routes::RouteArgumentError::InvalidBuildSelection.to_string(),
-            "{unnamed}"
-        );
-    }
+    assert_eq!(
+        parsed,
+        DirectBuildRequest {
+            target: Some("linux".into()),
+            host: Some("std".into()),
+            managed_mode: Some("coreclr".into()),
+            size_report: Some(false),
+            size_reference: Some(1024),
+            import_cache_retry: Some("off".into()),
+            ..DirectBuildRequest::default()
+        }
+    );
+    assert_eq!(serde_json::to_value(parsed).unwrap(), arguments);
+    let LiveArguments::BuildPlayer(call) =
+        resolve_live_arguments(&request(json!({"id": "linux-dev", "host": null}))).unwrap()
+    else {
+        panic!("the build route parses as a build");
+    };
+    assert!(matches!(call, PlayerBuildCall::Pipeline(_)));
 }
 
 #[test]
-fn the_editor_bakes_the_saved_world_and_refuses_a_scene() {
-    crate::initialize_editor_registry();
-    let bake = crate::routes::api::PROJECT_LIGHTING_BAKE;
-    let route = |arguments: serde_json::Value| EditorHostRequest {
-        target: None,
-        api: bake.into(),
-        arguments: serde_json::from_value(arguments).unwrap(),
-    };
-    let error = resolve_live_arguments(&route(json!({"scene": "scenes/room.acacia"}))).unwrap_err();
+fn a_selected_build_names_the_parts_a_direct_build_takes() {
+    let server = BuildSelection::Id(BuildProfileId("web-release-server".into()));
     assert_eq!(
-        error.to_string(),
-        format!("Route '{bake}' takes argument 'scene' only on the command line.")
+        server.direct().unwrap(),
+        DirectBuildRequest {
+            target: Some("web".into()),
+            profile: Some("release".into()),
+            role: Some(RuntimeRole::Server),
+            ..DirectBuildRequest::default()
+        }
     );
+    let platform = BuildProfile::platform(
+        BuildTarget::Linux,
+        BuildConfiguration::Debug,
+        RuntimeRole::Client,
+        "Linux".into(),
+    );
+    let overridden = BuildProfile {
+        output_path: "artifacts/player".into(),
+        startup_node_asset: "assets/start.acacia".into(),
+        aot: Some(false),
+        ..platform.clone()
+    };
+    let parts = DirectBuildRequest {
+        target: Some("linux".into()),
+        profile: Some("dev".into()),
+        role: Some(RuntimeRole::Client),
+        ..DirectBuildRequest::default()
+    };
+    assert_eq!(BuildSelection::Profile(platform.clone()).direct().unwrap(), parts);
+    assert_eq!(
+        BuildSelection::Profile(overridden).direct().unwrap(),
+        DirectBuildRequest {
+            output_path: Some("artifacts/player".into()),
+            startup_node_asset: Some("assets/start.acacia".into()),
+            aot: Some(false),
+            ..parts
+        }
+    );
+}
+
+#[test]
+fn a_build_that_runs_its_player_takes_no_parts_and_no_build_is_clean() {
+    let request = |selection, clean, run_after_build| BuildRequest {
+        selection,
+        options: BuildOptions {
+            clean,
+            run_after_build,
+            ..BuildOptions::default()
+        },
+    };
+    let id = || BuildSelection::Id(BuildProfileId("linux-dev".into()));
+    let overridden = || {
+        BuildSelection::Profile(BuildProfile {
+            aot: Some(false),
+            ..BuildProfile::platform(
+                BuildTarget::Linux,
+                BuildConfiguration::Debug,
+                RuntimeRole::Client,
+                "Linux".into(),
+            )
+        })
+    };
+    assert_eq!(request(id(), false, true).direct().unwrap(), id().direct().unwrap());
+    assert_eq!(request(overridden(), false, false).direct().unwrap().aot, Some(false));
     assert!(matches!(
-        resolve_live_arguments(&route(json!({"scene": null, "profile": "fast.acaciadata"}))).unwrap(),
+        request(overridden(), false, true).direct(),
+        Err(RouteArgumentError::RunOverridesBuildProfile)
+    ));
+    assert!(matches!(
+        request(id(), true, false).direct(),
+        Err(RouteArgumentError::CleanBuildUnsupported)
+    ));
+}
+
+#[test]
+fn a_selected_build_of_another_name_or_shape_is_refused() {
+    for id in ["linux", "linux-fast", "linux-dev-client"] {
+        assert!(
+            matches!(
+                BuildSelection::Id(BuildProfileId(id.into())).direct(),
+                Err(RouteArgumentError::InvalidBuildProfileId)
+            ),
+            "{id}"
+        );
+    }
+    let platform = BuildProfile::platform(
+        BuildTarget::Linux,
+        BuildConfiguration::Debug,
+        RuntimeRole::Client,
+        "Linux".into(),
+    );
+    let foreign = BuildProfile {
+        id: BuildProfileId("web-dev".into()),
+        ..platform
+    };
+    assert!(matches!(
+        BuildSelection::Profile(foreign).direct(),
+        Err(RouteArgumentError::BuildProfileOverride)
+    ));
+}
+
+#[test]
+fn a_bake_of_the_open_world_takes_a_profile() {
+    crate::initialize_editor_registry();
+    let route = EditorHostRequest {
+        target: None,
+        api: crate::routes::api::PROJECT_LIGHTING_BAKE.into(),
+        arguments: serde_json::from_value(json!({"scene": null, "profile": "fast.acaciadata"})).unwrap(),
+    };
+    assert!(matches!(
+        resolve_live_arguments(&route).unwrap(),
         LiveArguments::LightingBake(crate::routes::LightingBakeAction::Scene { profile: Some(profile) })
             if profile == "fast.acaciadata"
     ));
@@ -311,19 +412,22 @@ fn build_profile_without_a_role_is_a_client_profile() {
 }
 
 #[test]
-fn clean_route_is_live_and_takes_exactly_one_profile_id() {
+fn a_bake_report_is_the_object_the_route_names() {
     crate::initialize_editor_registry();
-    let clean = |arguments: serde_json::Value| EditorHostRequest {
-        target: None,
-        api: crate::routes::api::PROJECT_CLEAN.into(),
-        arguments: serde_json::from_value(arguments).unwrap(),
+    let report = LightingBakeReport {
+        message: "Baked 1 files.".into(),
+        written: vec!["assets/hall.lighting-probes-1.acaciadata".into()],
+        warnings: vec!["No lightmap target".into()],
     };
-    let parsed = resolve_live_arguments(&clean(json!({"id": "linux-release-server"}))).unwrap();
+    let value = serde_json::Value::from(report);
     assert_eq!(
-        parsed,
-        LiveArguments::BuildPipelineClean(BuildProfileId("linux-release-server".into()))
+        value,
+        json!({
+            "message": "Baked 1 files.",
+            "written": ["assets/hall.lighting-probes-1.acaciadata"],
+            "warnings": ["No lightmap target"],
+        })
     );
-    for value in [json!({}), json!({"id": ""}), json!({"id": 3})] {
-        assert!(resolve_live_arguments(&clean(value)).is_err());
-    }
+    let route = route_spec(crate::routes::api::PROJECT_LIGHTING_BAKE).unwrap();
+    assert!(crate::routes::RouteType::parse(route.result).accepts(&crate::EditorHostValue::from_json(value)));
 }

@@ -1,7 +1,9 @@
 use super::*;
-use crate::builds::PlatformBuilder;
+use crate::builds::RouteRunner;
+use crate::test_support::route_runner::{failed, fixture_runner};
 use crate::test_support::world_view::TestWorldView;
-use acacia_editor::project::{self, BuildCancelHandle, PlatformBuildError};
+use acacia_editor::project::{RouteWorker, RouteWorkerError};
+use serde_json::Value;
 use std::sync::{Arc, Mutex, mpsc};
 
 const CHILD: &str = "background_work::tests::build_imports::pack_imported_content_child";
@@ -14,36 +16,16 @@ struct ContentBuilder {
     target: acacia_asset::ImportTarget,
 }
 
-impl PlatformBuilder for ContentBuilder {
-    fn prepare(
-        &self,
-        project: &str,
-        target: &str,
-        profile: &str,
-        run: bool,
-    ) -> Result<project::PlatformBuildParams, PlatformBuildError> {
-        Ok(project::PlatformBuildParams {
-            project_dir: project.into(),
-            acacia_bin: std::env::current_exe().unwrap(),
-            options: project::PlayerBuildOptions {
-                target: Some(target.into()),
-                profile: profile.into(),
-                ..Default::default()
-            },
-            run,
-        })
+impl ContentBuilder {
+    fn runner(self) -> Arc<dyn RouteRunner> {
+        fixture_runner(move |worker, _, _, _| self.run(worker))
     }
 
-    fn run(
-        &self,
-        params: &project::PlatformBuildParams,
-        _cancel: &BuildCancelHandle,
-        _output: &mut dyn FnMut(String),
-    ) -> Result<project::PlatformBuildSummary, PlatformBuildError> {
+    fn run(&self, worker: &RouteWorker) -> Result<Value, RouteWorkerError> {
         self.entered.send(()).unwrap();
-        let output = std::process::Command::new(&params.acacia_bin)
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", CHILD, "--nocapture"])
-            .env("ACACIA_BUILD_IMPORT_PROJECT", &params.project_dir)
+            .env("ACACIA_BUILD_IMPORT_PROJECT", &worker.project_dir)
             .env(
                 "ACACIA_BUILD_IMPORT_TARGET",
                 serde_json::to_string(&self.target).unwrap(),
@@ -63,10 +45,8 @@ impl PlatformBuilder for ContentBuilder {
         if result.is_ok() {
             let _ = self.release.lock().unwrap().recv();
         }
-        result.map_err(PlatformBuildError::Spawn)?;
-        Ok(project::PlatformBuildSummary {
-            label: "content group".into(),
-        })
+        result.map_err(failed)?;
+        Ok(Value::Null)
     }
 }
 
@@ -181,18 +161,21 @@ fn player_build_waits_for_import_and_packs_its_published_content() {
     let (entered_tx, entered_rx) = mpsc::channel();
     let (finished_tx, finished_rx) = mpsc::channel();
     let (release_build_tx, release_build_rx) = mpsc::channel();
-    fixture.background.set_platform_builder(Arc::new(ContentBuilder {
-        entered: entered_tx,
-        finished: finished_tx,
-        release: Mutex::new(release_build_rx),
-        target: fixture
-            .session
-            .borrow()
-            .project_import_service()
-            .unwrap()
-            .target()
-            .clone(),
-    }));
+    fixture.background.set_route_runner(
+        ContentBuilder {
+            entered: entered_tx,
+            finished: finished_tx,
+            release: Mutex::new(release_build_rx),
+            target: fixture
+                .session
+                .borrow()
+                .project_import_service()
+                .unwrap()
+                .target()
+                .clone(),
+        }
+        .runner(),
+    );
     let release_import = fixture.hold_import();
     let start = fixture
         .background
@@ -261,18 +244,21 @@ fn cancelling_a_build_while_waiting_releases_the_import_handoff() {
     let (entered_tx, entered_rx) = mpsc::channel();
     let (finished_tx, _finished_rx) = mpsc::channel();
     let (_release_build_tx, release_build_rx) = mpsc::channel();
-    fixture.background.set_platform_builder(Arc::new(ContentBuilder {
-        entered: entered_tx,
-        finished: finished_tx,
-        release: Mutex::new(release_build_rx),
-        target: fixture
-            .session
-            .borrow()
-            .project_import_service()
-            .unwrap()
-            .target()
-            .clone(),
-    }));
+    fixture.background.set_route_runner(
+        ContentBuilder {
+            entered: entered_tx,
+            finished: finished_tx,
+            release: Mutex::new(release_build_rx),
+            target: fixture
+                .session
+                .borrow()
+                .project_import_service()
+                .unwrap()
+                .target()
+                .clone(),
+        }
+        .runner(),
+    );
     let release_import = fixture.hold_import();
     let start = fixture
         .background
@@ -315,18 +301,21 @@ fn synchronous_player_build_drains_imports_and_keeps_their_asset_changes() {
         let (entered_tx, _entered_rx) = mpsc::channel();
         let (finished_tx, finished_rx) = mpsc::channel();
         let (release_build_tx, release_build_rx) = mpsc::channel();
-        fixture.background.set_platform_builder(Arc::new(ContentBuilder {
-            entered: entered_tx,
-            finished: finished_tx,
-            release: Mutex::new(release_build_rx),
-            target: fixture
-                .session
-                .borrow()
-                .project_import_service()
-                .unwrap()
-                .target()
-                .clone(),
-        }));
+        fixture.background.set_route_runner(
+            ContentBuilder {
+                entered: entered_tx,
+                finished: finished_tx,
+                release: Mutex::new(release_build_rx),
+                target: fixture
+                    .session
+                    .borrow()
+                    .project_import_service()
+                    .unwrap()
+                    .target()
+                    .clone(),
+            }
+            .runner(),
+        );
         let release_import = fixture.hold_import();
         let start = fixture
             .background
@@ -339,7 +328,10 @@ fn synchronous_player_build_drains_imports_and_keeps_their_asset_changes() {
             .unwrap();
         let result = finished_rx.recv_timeout(Duration::from_secs(30)).unwrap();
         assert!(result.is_ok(), "{result:?}");
-        assert_eq!(report.result, acacia_editor_protocol::build::BuildResultKind::Succeeded);
+        assert_eq!(
+            report.report.result,
+            acacia_editor_protocol::build::BuildResultKind::Succeeded
+        );
         let job = fixture.session.borrow().job(start.job_id.unwrap());
         let job = job.expect("the session holds the finished job");
         assert!(job.message.starts_with("Build succeeded: "), "{job:?}");

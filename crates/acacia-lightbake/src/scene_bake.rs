@@ -47,11 +47,17 @@ pub struct BakedLightmap {
 pub struct SceneBake {
     pub volumes: Vec<BakedProbeVolume>,
     pub lightmaps: Vec<BakedLightmap>,
-    /// Scene content the bake skipped, one sentence each.
+    /// Scene content the bake skipped or found nothing of, one sentence each.
     pub warnings: Vec<String>,
 }
 
 impl SceneBake {
+    /// The source files [`Self::write`] publishes.
+    pub fn paths(&self) -> impl Iterator<Item = &Path> {
+        let volumes = self.volumes.iter().map(|volume| volume.path.as_path());
+        volumes.chain(self.lightmaps.iter().map(|lightmap| lightmap.path.as_path()))
+    }
+
     /// Publish each result as a typed `.acaciadata` TOML source file.
     pub fn write(&self) -> io::Result<()> {
         for volume in &self.volumes {
@@ -160,7 +166,7 @@ pub fn bake_scene_lighting(
             volumes.len()
         ));
     }
-    let volumes = bake_volumes(&bake_scene, &volumes, profile, control)?
+    let volumes: Vec<_> = bake_volumes(&bake_scene, &volumes, profile, control)?
         .into_iter()
         .map(|(node, data)| BakedProbeVolume {
             node,
@@ -169,6 +175,10 @@ pub fn bake_scene_lighting(
         })
         .collect();
     let lightmaps = lightmaps::bake(&loaded.app.world, &loaded.nodes, scene, &bake_scene, profile, control)?;
+    if volumes.is_empty() && lightmaps.is_empty() {
+        let nothing = "The scene has no enabled probe volumes or lightmap targets; nothing was baked.";
+        loaded.warnings.push(nothing.to_owned());
+    }
     control.checkpoint()?;
     Ok(SceneBake {
         volumes,

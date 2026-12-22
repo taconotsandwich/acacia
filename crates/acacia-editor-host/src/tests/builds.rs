@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::route_runner::{failed, fixture_runner};
 
 #[test]
 fn finishing_only_releases_the_matching_build() {
@@ -10,6 +11,7 @@ fn finishing_only_releases_the_matching_build() {
         kind: BuildKind::Scripts,
         cancel: BuildCancelHandle::new(),
         worker: None,
+        route: None,
     });
 
     work.finish(other);
@@ -31,6 +33,7 @@ fn cancelled_build_discards_a_late_success() {
         kind: BuildKind::NativePlugins,
         cancel: BuildCancelHandle::new(),
         worker: None,
+        route: None,
     });
 
     work.follow_up = Some((job_id, BuildFollowUp::ScriptsThenPlay));
@@ -60,6 +63,7 @@ fn stale_completion_cannot_finish_a_different_build() {
         kind: BuildKind::NativePlugins,
         cancel: BuildCancelHandle::new(),
         worker: None,
+        route: None,
     });
     work.native_plugin_tx
         .send(NativePluginBuildCompletion::Success {
@@ -81,13 +85,14 @@ fn cancellation_retains_the_lease_until_the_worker_settles() {
     let mut work = BuildService::new();
     work.active = Some(ActiveBuild {
         job_id,
-        kind: BuildKind::Platform,
+        kind: BuildKind::Route,
         cancel: BuildCancelHandle::new(),
         worker: None,
+        route: None,
     });
 
-    assert_eq!(work.request_cancel(job_id), Some(BuildKind::Platform));
-    assert!(work.owns(job_id, BuildKind::Platform));
+    assert_eq!(work.request_cancel(job_id), Some(BuildKind::Route));
+    assert!(work.owns(job_id, BuildKind::Route));
 
     work.finish(job_id);
     assert!(work.active.is_none());
@@ -108,9 +113,10 @@ fn shutdown_cancels_and_joins_the_active_worker() {
     });
     work.active = Some(ActiveBuild {
         job_id,
-        kind: BuildKind::Platform,
+        kind: BuildKind::Route,
         cancel,
         worker: Some(worker),
+        route: None,
     });
 
     work.shutdown();
@@ -143,7 +149,7 @@ fn profile_payload_preserves_the_fields_of_build_profile() {
         acacia_engine_packages::platform_build_target("linux").unwrap(),
         "release",
     );
-    build.output_path = Some(profile.output_path.clone().into());
+    build.output_path = Some(profile.output_path.clone());
     build.startup_node_asset = Some(profile.startup_node_asset.clone());
     build.role = profile.role;
     for choice in [None, Some(false), Some(true)] {
@@ -166,9 +172,13 @@ fn running_player_build(session: &mut EditorSession, work: &mut BuildService) ->
     session.start_job(job_id);
     work.active = Some(ActiveBuild {
         job_id,
-        kind: BuildKind::Platform,
+        kind: BuildKind::Route,
         cancel: BuildCancelHandle::new(),
         worker: None,
+        route: Some(ActiveRoute {
+            spec: route_spec(api::PROJECT_BUILD).unwrap(),
+            run: None,
+        }),
     });
     work.player = Some((job_id, web_build(), Instant::now()));
     job_id
@@ -181,14 +191,14 @@ fn shutdown_keeps_a_cancelled_player_report_for_postprocessing() {
     let mut work = BuildService::new();
     let job_id = running_player_build(&mut session, &mut work);
     let cancel = work.active.as_ref().unwrap().cancel.clone();
-    let tx = work.platform_tx.clone();
+    let tx = work.route_tx.clone();
     work.active.as_mut().unwrap().worker = Some(std::thread::spawn(move || {
         while !cancel.is_cancelled() {
             std::thread::yield_now();
         }
-        tx.send(PlatformBuildMessage::Done {
+        tx.send(RouteMessage::Done {
             job_id,
-            result: Err(project::PlatformBuildError::Cancelled),
+            result: Err(RouteWorkerError::Cancelled),
         })
         .unwrap();
     }));
@@ -199,7 +209,7 @@ fn shutdown_keeps_a_cancelled_player_report_for_postprocessing() {
     let reports = work.take_player_builds();
     assert_eq!(reports.len(), 1);
     assert_eq!(reports[0].build, web_build());
-    assert_eq!(reports[0].result, BuildResultKind::Cancelled);
+    assert_eq!(reports[0].report.result, BuildResultKind::Cancelled);
     work.shutdown();
     assert!(work.player_builds.is_empty());
 }
@@ -209,29 +219,40 @@ fn an_ended_player_build_reports_how_it_ended() {
     crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let mut work = BuildService::new();
-    let failed = project::PlatformBuildError::NonZeroExit { code: Some(2) };
-    let failure = failed.to_string();
+    let made = |result, errors| BuildReport {
+        warnings: vec!["unused asset".into()],
+        ..PlayerBuildReport::without_worker(web_build(), result, Duration::from_secs(3), errors).report
+    };
+    let built = made(BuildResultKind::Succeeded, Vec::new());
+    let broken = made(BuildResultKind::Failed, vec!["link failed".into()]);
     let endings = [
+        (Ok(json!(built)), Some(built), BuildResultKind::Succeeded, Vec::new()),
         (
-            Ok(project::PlatformBuildSummary {
-                label: "Build Web (dev)".into(),
+            Err(RouteWorkerError::Failed {
+                message: "The build failed.".into(),
+                value: Some(json!(broken)),
             }),
-            BuildResultKind::Succeeded,
-            Vec::new(),
+            Some(broken),
+            BuildResultKind::Failed,
+            vec!["link failed".to_owned()],
         ),
-        (Err(failed), BuildResultKind::Failed, vec![failure]),
         (
-            Err(project::PlatformBuildError::Cancelled),
+            Err(failed("no toolchain")),
+            None,
+            BuildResultKind::Failed,
+            vec!["no toolchain".to_owned()],
+        ),
+        (
+            Err(RouteWorkerError::Cancelled),
+            None,
             BuildResultKind::Cancelled,
             Vec::new(),
         ),
     ];
 
-    for (result, ended, errors) in endings {
+    for (result, made, ended, errors) in endings {
         let job_id = running_player_build(&mut session, &mut work);
-        work.platform_tx
-            .send(PlatformBuildMessage::Done { job_id, result })
-            .unwrap();
+        work.route_tx.send(RouteMessage::Done { job_id, result }).unwrap();
         work.poll_completions(&mut session);
 
         let reports = std::mem::take(&mut work.player_builds);
@@ -240,9 +261,12 @@ fn an_ended_player_build_reports_how_it_ended() {
         };
         assert_eq!(*id, Some(job_id));
         assert_eq!(
-            (&report.build, report.result, &report.errors),
+            (&report.build, report.report.result, &report.report.errors),
             (&web_build(), ended, &errors)
         );
+        if let Some(made) = made {
+            assert_eq!(report.report, made, "the worker's report is the build's");
+        }
         assert!(work.player.is_none());
         assert!(!work.is_building());
     }
@@ -258,22 +282,22 @@ fn waiting_for_one_player_build_preserves_other_completion_reports() {
         .enqueue_job(EditorJobKind::Custom("old".into()), "Old");
     work.player_builds.push((
         Some(older),
-        PlayerBuildReport {
-            build: web_build(),
-            result: BuildResultKind::Failed,
-            duration: Duration::ZERO,
-            errors: vec!["older".into()],
-        },
+        PlayerBuildReport::without_worker(
+            web_build(),
+            BuildResultKind::Failed,
+            Duration::ZERO,
+            vec!["older".into()],
+        ),
     ));
     let job_id = running_player_build(&mut session.borrow_mut(), &mut work);
-    work.platform_tx
-        .send(PlatformBuildMessage::Done {
+    work.route_tx
+        .send(RouteMessage::Done {
             job_id,
-            result: Ok(project::PlatformBuildSummary { label: "Done".into() }),
+            result: Ok(Value::Null),
         })
         .unwrap();
-    let report = work.wait_platform(&session, job_id, None).unwrap();
-    assert_eq!(report.result, BuildResultKind::Succeeded);
+    let report = work.wait_player(&session, job_id, None).unwrap();
+    assert_eq!(report.report.result, BuildResultKind::Succeeded);
     assert_eq!(work.player_builds.len(), 1);
     assert_eq!(work.player_builds[0].0, Some(older));
     assert!(!work.is_building());
@@ -294,14 +318,112 @@ fn a_player_build_that_cannot_start_still_reports_a_failure() {
         work.player_builds,
         [(
             None,
-            PlayerBuildReport {
-                build: web_build(),
-                result: BuildResultKind::Failed,
-                duration: Duration::ZERO,
-                errors: vec![start.result.message.clone()],
-            }
+            PlayerBuildReport::without_worker(
+                web_build(),
+                BuildResultKind::Failed,
+                Duration::ZERO,
+                vec![start.result.message.clone()],
+            )
         )]
     );
+}
+
+#[test]
+fn a_worker_waits_for_the_run_it_works_for_and_takes_only_the_first() {
+    crate::initialize_editor_registry();
+    let (run_tx, run_rx) = std::sync::mpsc::channel();
+    let cancel = BuildCancelHandle::new();
+    let mut work = BuildService::new();
+    let job_id = EditorJobId::from_u64(3);
+    work.active = Some(ActiveBuild {
+        job_id,
+        kind: BuildKind::Route,
+        cancel: cancel.clone(),
+        worker: None,
+        route: Some(ActiveRoute {
+            spec: route_spec(api::PROJECT_CHECK).unwrap(),
+            run: Some(run_tx),
+        }),
+    });
+
+    work.hand_over_run(EditorJobId::from_u64(4), "other:1");
+    assert!(run_rx.try_recv().is_err(), "another job's run is not this worker's");
+    work.hand_over_run(job_id, "session:7");
+    work.hand_over_run(job_id, "session:8");
+    assert_eq!(
+        route_runner::await_run(&run_rx, &cancel),
+        Ok(JobId::from_text("session:7"))
+    );
+    assert_eq!(
+        route_runner::await_run(&run_rx, &cancel),
+        Err(RouteWorkerError::Cancelled),
+        "a worker without a run has nothing to work for"
+    );
+
+    let (_run_tx, run_rx) = std::sync::mpsc::channel();
+    cancel.cancel();
+    assert_eq!(
+        route_runner::await_run(&run_rx, &cancel),
+        Err(RouteWorkerError::Cancelled)
+    );
+}
+
+#[test]
+fn a_route_ends_its_job_with_what_the_worker_made() {
+    crate::initialize_editor_registry();
+    let project = tempfile::tempdir().unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("Routes", project.path().display().to_string(), "Loaded");
+    let session = std::cell::RefCell::new(EditorSession::from_state(state));
+    let spec = route_spec(api::PROJECT_CHECK).unwrap();
+    let endings = [
+        (
+            Ok(json!({"errors":0})),
+            EditorJobStatus::Succeeded,
+            "Completed Acacia.Project.Check.",
+            Some(json!({"errors":0})),
+        ),
+        (
+            Err(RouteWorkerError::Failed {
+                message: "Found 2 errors.".into(),
+                value: Some(json!({"errors":2})),
+            }),
+            EditorJobStatus::Failed,
+            "Found 2 errors.",
+            Some(json!({"errors":2})),
+        ),
+        (Err(failed("no manifest")), EditorJobStatus::Failed, "no manifest", None),
+    ];
+
+    for (ended, status, message, made) in endings {
+        let mut work = BuildService::new();
+        work.set_route_runner(fixture_runner(move |worker, _, _, output| {
+            assert_eq!(worker.arguments, json!({"strict":true}));
+            output(format!("checked with {}", worker.api));
+            ended.clone()
+        }));
+        let start = work.start_route(&mut session.borrow_mut(), spec, json!({"strict":true}), None);
+        let job_id = start.job_id.unwrap();
+        assert!(start.worker_started);
+        assert_eq!(start.result.message, "Running Acacia.Project.Check.");
+        let busy = work.start_route(&mut session.borrow_mut(), spec, json!({}), None);
+        assert!(!busy.result.is_success());
+        assert_eq!(busy.result.message, "A build is already running.");
+        assert!(busy.job_id.is_none(), "a refused route has no job");
+
+        work.wait_route(&session, job_id, None).unwrap();
+        assert!(!work.is_building());
+        assert!(work.player_builds.is_empty(), "only a player build has a report");
+        let job = session.borrow().job(job_id).unwrap();
+        assert_eq!((job.status, job.message.as_str()), (status, message));
+        assert_eq!(job.result, made);
+        let console = session.borrow().snapshot().console_entries;
+        assert!(
+            console
+                .iter()
+                .any(|entry| entry.message == "checked with Acacia.Project.Check" && entry.source == "project")
+        );
+    }
 }
 
 #[cfg(unix)]
@@ -352,6 +474,7 @@ fn script_worker_shows_each_stage_as_its_jobs_progress_and_preserves_the_complet
         kind: BuildKind::Scripts,
         cancel: BuildCancelHandle::new(),
         worker: None,
+        route: None,
     });
     let worker = spawn_build_scripts_thread(
         work.script_tx.clone(),

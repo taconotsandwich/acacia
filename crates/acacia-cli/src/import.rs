@@ -69,11 +69,10 @@ pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
     call.ensure_running()?;
     let force = arguments.force.unwrap_or_default();
     let value = match (arguments.source, arguments.paths) {
-        (Some(_), Some(_)) => return Err(CliError::ImportSelection),
         (Some(source), None) if !force => {
             serde_json::to_value(cmd_import_source(project, &source, &target, role, publish_baseline)?)?
         }
-        (None, Some(paths)) => {
+        (None, Some(paths)) if !paths.is_empty() => {
             let ids = cmd_import_paths(
                 project,
                 &target,

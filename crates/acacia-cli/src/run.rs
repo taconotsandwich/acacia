@@ -34,8 +34,16 @@ pub fn cmd_run(project: &Path, arguments: RunArguments) -> Result<(), CliError> 
 
 /// The run route.
 pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
+    play(call, serde_json::from_value(call.arguments.clone())?)?;
+    Ok(RouteReport {
+        value: Value::Null,
+        failure: None,
+    })
+}
+
+/// Build what changed and run the player until it ends, or the call is cancelled.
+pub(crate) fn play(call: &RouteCall, arguments: RunArguments) -> Result<(), CliError> {
     let project = call.required_project()?;
-    let arguments: RunArguments = serde_json::from_value(call.arguments.clone())?;
     let profile = arguments.profile.as_deref().unwrap_or("dev").parse()?;
     let target = match arguments.target {
         Some(target) => target.parse()?,
@@ -43,12 +51,12 @@ pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
     };
     let inspect = arguments.inspect.as_deref();
     let cancellation = Arc::clone(&call.cancellation);
-    if arguments.role.unwrap_or_default().is_server() {
+    let ended = if arguments.role.unwrap_or_default().is_server() {
         if arguments.smoke_seconds.is_some() {
             return Err(CliError::ServerSmokeUnsupported);
         }
         let overrides = EnvOverrides::read(|name| std::env::var_os(name));
-        acacia_run::cmd_run_server(project, profile, target, overrides, inspect, cancellation)?;
+        acacia_run::cmd_run_server(project, profile, target, overrides, inspect, cancellation)
     } else {
         let options = RunOptions {
             smoke_seconds: arguments.smoke_seconds,
@@ -57,10 +65,10 @@ pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
             inspect,
             cancellation,
         };
-        acacia_run::cmd_run(project, profile, target, options)?;
+        acacia_run::cmd_run(project, profile, target, options)
+    };
+    match ended {
+        Err(_) if call.is_cancelled() => Err(CliError::Cancelled),
+        ended => Ok(ended?),
     }
-    Ok(RouteReport {
-        value: Value::Null,
-        failure: None,
-    })
 }

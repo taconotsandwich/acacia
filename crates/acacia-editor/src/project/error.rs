@@ -228,12 +228,6 @@ pub enum EditorProjectError {
     #[error("failed to encode asset: {0}")]
     AssetEncodeFailed(String),
 
-    #[error("player build failed: {0}")]
-    PlayerBuildFailed(String),
-
-    #[error("failed to launch the player build: {0}")]
-    PlayerBuildUnavailable(String),
-
     #[error("I/O error: {0}")]
     IO(#[from] std::io::Error),
 }

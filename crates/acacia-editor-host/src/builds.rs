@@ -2,33 +2,41 @@ use std::path::Path;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use acacia_editor::project::{self, BuildCancelHandle, BuildOutcome};
+use acacia_editor::project::{self, BuildCancelHandle, BuildOutcome, RouteWorker, RouteWorkerError};
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorJobKind, EditorJobStatus, EditorRefreshHint,
     EditorSession, ScriptReloadState,
 };
 use acacia_editor::state::ConsoleEntry;
+use acacia_editor_protocol::{
+    build::{BuildReport, BuildResultKind},
+    jobs::JobId,
+    routes::{LiveRoute, RefreshTarget, Route, RouteSpec, api, route_spec},
+};
+use serde_json::{Value, json};
 
 mod workers;
 use workers::*;
 mod script_builder;
 pub(crate) use script_builder::ScriptBuilder;
 mod completion;
-mod platform_builder;
 mod player;
-pub(crate) use platform_builder::PlatformBuilder;
+mod route_runner;
+pub(crate) use route_runner::RouteRunner;
 mod play_wait;
 pub(crate) use play_wait::report_play_build_cancelled;
 mod workflow;
-use acacia_editor_protocol::build::{BuildReport, BuildResultKind};
 pub use player::{BuildStage, PlayerBuild, PlayerBuildOrigin, PlayerBuildReport};
 pub use workflow::{BuildFollowUp, BuildUpdate, EditorExtensionReload};
+
+/// How long a wait for a worker lasts before it looks for a cancellation again.
+const WORKER_POLL: Duration = Duration::from_millis(15);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BuildKind {
     Scripts,
     NativePlugins,
-    Platform,
+    Route,
 }
 
 struct ActiveBuild {
@@ -36,6 +44,22 @@ struct ActiveBuild {
     kind: BuildKind,
     cancel: BuildCancelHandle,
     worker: Option<JoinHandle<()>>,
+    route: Option<ActiveRoute>,
+}
+
+/// The Project route the lease's worker process does.
+struct ActiveRoute {
+    spec: &'static RouteSpec,
+    /// Hands the worker the run it works for, once.
+    run: Option<std::sync::mpsc::Sender<JobId>>,
+}
+
+/// A Project route to start under the lease, and the job that shows it.
+struct RouteStart {
+    spec: &'static RouteSpec,
+    arguments: Value,
+    kind: &'static str,
+    label: String,
 }
 
 pub struct ScriptBuildStart {
@@ -83,15 +107,15 @@ pub struct BuildService {
     script_rx: std::sync::mpsc::Receiver<BuildScriptsMessage>,
     native_plugin_tx: std::sync::mpsc::Sender<NativePluginBuildCompletion>,
     native_plugin_rx: std::sync::mpsc::Receiver<NativePluginBuildCompletion>,
-    platform_tx: std::sync::mpsc::Sender<PlatformBuildMessage>,
-    platform_rx: std::sync::mpsc::Receiver<PlatformBuildMessage>,
+    route_tx: std::sync::mpsc::Sender<RouteMessage>,
+    route_rx: std::sync::mpsc::Receiver<RouteMessage>,
     active: Option<ActiveBuild>,
     follow_up: Option<(EditorJobId, BuildFollowUp)>,
     /// The running player build, and when it started.
     player: Option<(EditorJobId, PlayerBuild, Instant)>,
     /// Player builds that ended since the last poll.
     player_builds: Vec<(Option<EditorJobId>, PlayerBuildReport)>,
-    builder: std::sync::Arc<dyn PlatformBuilder>,
+    runner: std::sync::Arc<dyn RouteRunner>,
     script_builder: std::sync::Arc<dyn ScriptBuilder>,
     native_script_build: bool,
     play_build_failed: bool,
@@ -107,19 +131,19 @@ impl BuildService {
     pub fn new() -> Self {
         let (script_tx, script_rx) = std::sync::mpsc::channel();
         let (native_plugin_tx, native_plugin_rx) = std::sync::mpsc::channel();
-        let (platform_tx, platform_rx) = std::sync::mpsc::channel();
+        let (route_tx, route_rx) = std::sync::mpsc::channel();
         Self {
             script_tx,
             script_rx,
             native_plugin_tx,
             native_plugin_rx,
-            platform_tx,
-            platform_rx,
+            route_tx,
+            route_rx,
             active: None,
             follow_up: None,
             player: None,
             player_builds: Vec::new(),
-            builder: std::sync::Arc::new(platform_builder::CommandPlatformBuilder),
+            runner: std::sync::Arc::new(route_runner::CommandRouteRunner),
             script_builder: std::sync::Arc::new(script_builder::CommandScriptBuilder),
             native_script_build: false,
             play_build_failed: false,
@@ -165,6 +189,7 @@ impl BuildService {
                     kind: BuildKind::Scripts,
                     cancel,
                     worker: Some(worker),
+                    route: None,
                 });
                 self.follow_up = defer_play.then_some((job_id, BuildFollowUp::Play));
                 self.native_script_build = native_changed;
@@ -206,6 +231,7 @@ impl BuildService {
             kind: BuildKind::NativePlugins,
             cancel,
             worker: Some(worker),
+            route: None,
         });
         self.follow_up = Some((job_id, follow_up));
         started(job_id, "Build Plugins started.", "build")
@@ -245,81 +271,130 @@ impl BuildService {
         imports: Option<&mut crate::import_watcher::ImportWatcher>,
     ) -> ScriptBuildStart {
         if let Some(refused) = self.refuse_platform(session, build.origin) {
-            self.player_builds.push((
-                None,
-                PlayerBuildReport {
-                    build,
-                    result: BuildResultKind::Failed,
-                    duration: Duration::ZERO,
-                    errors: vec![refused.result.message.clone()],
-                },
-            ));
+            let errors = vec![refused.result.message.clone()];
+            let report = PlayerBuildReport::without_worker(build, BuildResultKind::Failed, Duration::ZERO, errors);
+            self.player_builds.push((None, report));
             return refused;
         }
         let PlayerBuild { target, profile, .. } = &build;
         let run = run && target.run_supported;
-        let label = format!("{} {} ({profile})", if run { "Run" } else { "Build" }, target.label);
-        let job_id = session.enqueue_job(EditorJobKind::Custom("PlatformBuild".into()), label);
-        session.start_job(job_id);
-        match self.builder.prepare(session.project_path(), target.token, profile, run) {
-            Ok(mut params) => {
-                params.options.output_path = build.output_path.clone();
-                params.options.startup_node_asset = build.startup_node_asset.clone();
-                params.options.aot = build.aot;
-                params.options.role = build.role;
-                session.push_console_entry(ConsoleEntry::info(
-                    format!("Using acacia CLI: {}", params.acacia_bin.display()),
-                    "build",
-                ));
-                let cancel = BuildCancelHandle::new();
-                let imports = imports.map(crate::import_watcher::ImportWatcher::build_handoff);
-                let message = if imports.as_ref().is_some_and(|imports| !imports.is_ready()) {
-                    crate::import_watcher::WAITING_FOR_IMPORTS
-                } else {
-                    "Building player."
-                };
-                session.update_job_progress(job_id, 0, message);
-                let worker = spawn_platform_build_thread(
-                    self.platform_tx.clone(),
-                    job_id,
-                    params,
-                    cancel.clone(),
-                    std::sync::Arc::clone(&self.builder),
-                    imports,
-                );
-                self.active = Some(ActiveBuild {
-                    job_id,
-                    kind: BuildKind::Platform,
-                    cancel,
-                    worker: Some(worker),
-                });
-                self.player = Some((job_id, build, Instant::now()));
-                let mut start = started(job_id, message, "build");
-                start.result.refresh_hints.push(EditorRefreshHint::Console);
-                start
+        let route = RouteStart {
+            spec: route_spec(api::PROJECT_BUILD).expect("the registry holds the build route"),
+            arguments: build.arguments(run),
+            kind: "PlatformBuild",
+            label: format!("{} {} ({profile})", if run { "Run" } else { "Build" }, target.label),
+        };
+        let start = self.start_worker(session, route, imports);
+        match start.job_id.filter(|_| start.worker_started) {
+            Some(job_id) => self.player = Some((job_id, build, Instant::now())),
+            None => {
+                let errors = vec![start.result.message.clone()];
+                let report = PlayerBuildReport::without_worker(build, BuildResultKind::Failed, Duration::ZERO, errors);
+                self.player_builds.push((start.job_id, report));
             }
+        }
+        start
+    }
+
+    /// Start `spec`, a Project route whose work no editor links.
+    pub(crate) fn start_route(
+        &mut self,
+        session: &mut EditorSession,
+        spec: &'static RouteSpec,
+        arguments: Value,
+        imports: Option<&mut crate::import_watcher::ImportWatcher>,
+    ) -> ScriptBuildStart {
+        if self.active.is_some() {
+            return busy();
+        }
+        let route = RouteStart {
+            spec,
+            arguments,
+            kind: "ProjectRoute",
+            label: spec.api.to_owned(),
+        };
+        self.start_worker(session, route, imports)
+    }
+
+    /// Take the free lease for a worker process that does `route`.
+    fn start_worker(
+        &mut self,
+        session: &mut EditorSession,
+        route: RouteStart,
+        imports: Option<&mut crate::import_watcher::ImportWatcher>,
+    ) -> ScriptBuildStart {
+        let RouteStart {
+            spec,
+            arguments,
+            kind,
+            label,
+        } = route;
+        let category = route_category(spec);
+        let job_id = session.enqueue_job(EditorJobKind::Custom(kind.into()), label);
+        session.start_job(job_id);
+        let worker = match self.runner.prepare(session.project_path(), spec.api, arguments) {
+            Ok(worker) => worker,
             Err(error) => {
                 session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, error.to_string());
-                self.player_builds.push((
-                    Some(job_id),
-                    PlayerBuildReport {
-                        build,
-                        result: BuildResultKind::Failed,
-                        duration: Duration::ZERO,
-                        errors: vec![error.to_string()],
-                    },
-                ));
-                ScriptBuildStart {
+                return ScriptBuildStart {
                     result: EditorCommandResult::failed(
                         error.to_string(),
-                        "build",
+                        category,
                         EditorCommandErrorKind::ExternalTool,
                         vec![EditorRefreshHint::Jobs],
                     ),
                     job_id: Some(job_id),
                     worker_started: false,
-                }
+                };
             }
+        };
+        session.push_console_entry(ConsoleEntry::info(
+            format!("Using acacia CLI: {}", worker.acacia_bin.display()),
+            category,
+        ));
+        let cancel = BuildCancelHandle::new();
+        let imports = imports.map(crate::import_watcher::ImportWatcher::build_handoff);
+        let message = if imports.as_ref().is_some_and(|imports| !imports.is_ready()) {
+            crate::import_watcher::WAITING_FOR_IMPORTS.to_owned()
+        } else {
+            running_message(spec)
+        };
+        session.update_job_progress(job_id, 0, message.clone());
+        let (run_tx, run_rx) = std::sync::mpsc::channel();
+        let worker = spawn_route_thread(
+            self.route_tx.clone(),
+            job_id,
+            worker,
+            run_rx,
+            cancel.clone(),
+            std::sync::Arc::clone(&self.runner),
+            imports,
+        );
+        self.active = Some(ActiveBuild {
+            job_id,
+            kind: BuildKind::Route,
+            cancel,
+            worker: Some(worker),
+            route: Some(ActiveRoute {
+                spec,
+                run: Some(run_tx),
+            }),
+        });
+        let mut start = started(job_id, &message, category);
+        start.result.refresh_hints.push(EditorRefreshHint::Console);
+        start
+    }
+
+    /// Hand the worker process that does `job_id` the id of the run it works
+    /// for, whose record the session has written by now. Only the first counts.
+    pub(crate) fn hand_over_run(&mut self, job_id: EditorJobId, run: &str) {
+        let active = self.active.as_mut().filter(|active| active.job_id == job_id);
+        if let Some(run_tx) = active
+            .and_then(|active| active.route.as_mut())
+            .and_then(|route| route.run.take())
+        {
+            // A worker already cancelled takes no run.
+            let _ = run_tx.send(JobId::from_text(run));
         }
     }
 
@@ -343,7 +418,7 @@ impl BuildService {
         let mut update = BuildCompletions::default();
         self.drain_scripts(session, &mut update);
         self.drain_native_plugins(session, &mut update);
-        self.drain_platform(session, &mut update);
+        self.drain_routes(session, &mut update);
         update
     }
 
@@ -358,12 +433,7 @@ impl BuildService {
         if let Some((job_id, build, started)) = self.player.take() {
             self.player_builds.push((
                 Some(job_id),
-                PlayerBuildReport {
-                    build,
-                    result: BuildResultKind::Cancelled,
-                    duration: started.elapsed(),
-                    errors: Vec::new(),
-                },
+                PlayerBuildReport::without_worker(build, BuildResultKind::Cancelled, started.elapsed(), Vec::new()),
             ));
         }
     }
@@ -419,6 +489,23 @@ impl Drop for BuildService {
     fn drop(&mut self) {
         self.shutdown();
     }
+}
+
+/// The Console category of a route's output.
+fn route_category(spec: &RouteSpec) -> &'static str {
+    if is_player_build(spec) { "build" } else { "project" }
+}
+
+fn running_message(spec: &RouteSpec) -> String {
+    if is_player_build(spec) {
+        "Building player.".to_owned()
+    } else {
+        format!("Running {}.", spec.api)
+    }
+}
+
+fn is_player_build(spec: &RouteSpec) -> bool {
+    matches!(spec.route, Route::Live(LiveRoute::BuildPlayer))
 }
 
 fn started(job_id: EditorJobId, message: &str, category: &str) -> ScriptBuildStart {

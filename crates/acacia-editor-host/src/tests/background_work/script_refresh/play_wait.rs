@@ -191,45 +191,17 @@ fn rebuild_refusal_joins_complete_sentences_naturally() {
     );
 }
 
-impl crate::builds::PlatformBuilder for Builder {
-    fn prepare(
-        &self,
-        project: &str,
-        target: &str,
-        profile: &str,
-        run: bool,
-    ) -> Result<acacia_editor::project::PlatformBuildParams, acacia_editor::project::PlatformBuildError> {
-        Ok(acacia_editor::project::PlatformBuildParams {
-            project_dir: project.into(),
-            acacia_bin: std::env::current_exe().unwrap(),
-            options: acacia_editor::project::PlayerBuildOptions {
-                target: Some(target.into()),
-                profile: profile.into(),
-                ..Default::default()
-            },
-            run,
-        })
-    }
-
-    fn run(
-        &self,
-        _: &acacia_editor::project::PlatformBuildParams,
-        _: &BuildCancelHandle,
-        _: &mut dyn FnMut(String),
-    ) -> Result<acacia_editor::project::PlatformBuildSummary, acacia_editor::project::PlatformBuildError> {
-        self.release.lock().unwrap().recv().unwrap();
-        Ok(acacia_editor::project::PlatformBuildSummary {
-            label: "Build Web (dev)".into(),
-        })
-    }
-}
-
 #[test]
 fn a_player_build_refuses_play_with_a_natural_message() {
     let mut f = Fixture::new();
     std::fs::write(f.temp.path().join("acacia.toml"),
         "[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-platform-build\", \"acacia-platform-web\"]\n").unwrap();
-    f.background.set_platform_builder(f.builder.clone());
+    let builder = f.builder.clone();
+    f.background
+        .set_route_runner(crate::test_support::route_runner::fixture_runner(move |_, _, _, _| {
+            builder.release.lock().unwrap().recv().unwrap();
+            Ok(serde_json::Value::Null)
+        }));
     let start = f.background.start_player_build_for(
         &f.session,
         &f.events,

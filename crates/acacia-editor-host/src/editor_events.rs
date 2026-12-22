@@ -53,7 +53,7 @@ impl PlayModeHook {
 }
 
 /// One `EditorEvents` notification.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum EditorEvent {
     /// The play mode is now `Edit`, `Playing` or `Paused`.
     PlayModeChanged(&'static str),
@@ -75,7 +75,7 @@ pub enum EditorEvent {
     /// A player build passed its build preprocessors.
     BuildStarted(PlayerBuild),
     /// A player build ended, and its build postprocessors ran.
-    BuildFinished(PlayerBuildReport),
+    BuildFinished(Box<PlayerBuildReport>),
     /// An import changed assets, and the asset postprocessors ran.
     AssetsChanged(ImportedAssetChanges),
 }
@@ -379,7 +379,7 @@ impl EditorEvents {
         for failure in failures {
             console.push_console_entry(ConsoleEntry::error(failure, "build"));
         }
-        self.raise_later(EditorEvent::BuildFinished(report));
+        self.raise_later(EditorEvent::BuildFinished(Box::new(report)));
         self.building.set(false);
     }
 

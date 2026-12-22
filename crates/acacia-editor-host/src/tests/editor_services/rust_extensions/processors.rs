@@ -4,54 +4,28 @@ use std::{
 };
 
 use acacia_asset::RuntimeRole;
-use acacia_editor::project::{PlatformBuildError, PlatformBuildParams, PlatformBuildSummary, PlayerBuildOptions};
 use acacia_editor_protocol::build::{
     BuildConfiguration, BuildOptions, BuildProfile, BuildProfileId, BuildReport, BuildRequest, BuildResultKind,
     BuildSelection, BuildTarget,
 };
+use serde_json::Value;
 
 use super::*;
+use crate::test_support::route_runner::fixture_runner;
 
-struct Builder {
-    calls: Arc<Mutex<Vec<PlatformBuildParams>>>,
-}
-
-impl crate::builds::PlatformBuilder for Builder {
-    fn prepare(
-        &self,
-        project: &str,
-        target: &str,
-        profile: &str,
-        run: bool,
-    ) -> Result<PlatformBuildParams, PlatformBuildError> {
-        Ok(PlatformBuildParams {
-            project_dir: project.into(),
-            acacia_bin: "unused-fixture-cli".into(),
-            options: PlayerBuildOptions {
-                target: Some(target.into()),
-                profile: profile.into(),
-                ..Default::default()
-            },
-            run,
-        })
-    }
-    fn run(
-        &self,
-        params: &PlatformBuildParams,
-        _: &BuildCancelHandle,
-        output: &mut dyn FnMut(String),
-    ) -> Result<PlatformBuildSummary, PlatformBuildError> {
-        self.calls.lock().unwrap().push(params.clone());
+/// A runner that notes each build in `calls` and beside the processors' notes.
+fn noting_builds(calls: &Arc<Mutex<Vec<Value>>>) -> Arc<dyn crate::builds::RouteRunner> {
+    let calls = Arc::clone(calls);
+    fixture_runner(move |worker, _, _, output| {
+        calls.lock().unwrap().push(worker.arguments.clone());
         let mut log = std::fs::OpenOptions::new()
             .append(true)
-            .open(params.project_dir.join("calls.txt"))
+            .open(worker.project_dir.join("calls.txt"))
             .unwrap();
         writeln!(log, "first:worker").unwrap();
         output("fixture built".into());
-        Ok(PlatformBuildSummary {
-            label: "fixture build".into(),
-        })
-    }
+        Ok(Value::Null)
+    })
 }
 
 #[test]
@@ -73,9 +47,7 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
     fixture.build();
     let services = fixture.services();
     let calls = Arc::new(Mutex::new(Vec::new()));
-    services.background.set_platform_builder(Arc::new(Builder {
-        calls: Arc::clone(&calls),
-    }));
+    services.background.set_route_runner(noting_builds(&calls));
     fixture.install(&services);
     let request = || BuildRequest {
         selection: BuildSelection::Id(BuildProfileId("linux-dev".into())),
@@ -175,9 +147,9 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
             .lock()
             .unwrap()
             .iter()
-            .all(|params| params.options.target.as_deref() == Some("linux")
-                && params.options.profile == "dev"
-                && !params.run)
+            .all(|arguments| arguments["target"] == "linux"
+                && arguments["profile"] == "dev"
+                && arguments["options"].is_null())
     );
     let label = acacia_engine_packages::platform_build_target("linux").unwrap().label;
     let profile = BuildProfile {
@@ -200,10 +172,7 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
     let report: BuildReport = serde_json::from_value(serde_json::to_value(overridden.value.unwrap()).unwrap()).unwrap();
     assert_eq!(report.result, BuildResultKind::Succeeded);
     assert_eq!(report.output_path, "artifacts/linux");
-    assert_eq!(
-        calls.lock().unwrap().last().unwrap().options.output_path,
-        Some("artifacts/linux".into())
-    );
+    assert_eq!(calls.lock().unwrap().last().unwrap()["outputPath"], "artifacts/linux");
     let renamed = BuildProfile {
         name: "Renamed".into(),
         ..profile

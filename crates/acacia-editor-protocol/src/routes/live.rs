@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::EditorHostValue;
 
-use super::{LiveRoute, Route, RouteArgumentError, RouteSpec, validate_argument_shape};
+use super::{LiveRoute, Route, RouteArgumentError, RouteSpec, validate_argument_shape, validate_argument_types};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlayAction {
@@ -21,6 +21,7 @@ pub enum TimelineScrubAction {
     End,
 }
 
+/// A bake of the open world.
 #[derive(Clone, Debug, PartialEq)]
 pub enum LightingBakeAction {
     Reflections,
@@ -30,7 +31,6 @@ pub enum LightingBakeAction {
 #[derive(Clone, Debug, PartialEq)]
 pub enum LiveArguments {
     BuildPlayer(crate::build::PlayerBuildCall),
-    BuildPipelineClean(crate::build::BuildProfileId),
     ViewportRenderFrame { width: Option<u32>, height: Option<u32> },
     GameViewRenderFrame { width: Option<u32>, height: Option<u32> },
     GameViewPlay(PlayAction),
@@ -55,10 +55,8 @@ pub fn validate_live_arguments(
     };
     match route {
         LiveRoute::BuildPlayer => {
-            crate::build::PlayerBuildCall::parse(spec.api, arguments).map(LiveArguments::BuildPlayer)
-        }
-        LiveRoute::BuildPipelineClean => {
-            crate::build::BuildProfileId::parse_clean(spec.api, arguments).map(LiveArguments::BuildPipelineClean)
+            validate_argument_types(spec, arguments)?;
+            crate::build::PlayerBuildCall::parse(arguments).map(LiveArguments::BuildPlayer)
         }
         LiveRoute::ViewportRenderFrame => {
             let (width, height) = render_frame_size(arguments)?;
@@ -90,12 +88,9 @@ pub fn validate_live_arguments(
         LiveRoute::DockSelectPanel => Ok(LiveArguments::DockSelectPanel(required_string(arguments, "panel")?)),
         LiveRoute::BuildScripts => Ok(LiveArguments::BuildScripts),
         LiveRoute::BakeReflectionProbes => Ok(LiveArguments::LightingBake(LightingBakeAction::Reflections)),
-        LiveRoute::BakeSceneLighting => {
-            crate::build::refuse_command_line_arguments(spec.api, arguments, &["scene"])?;
-            Ok(LiveArguments::LightingBake(LightingBakeAction::Scene {
-                profile: optional_string(arguments, "profile")?,
-            }))
-        }
+        LiveRoute::BakeSceneLighting => Ok(LiveArguments::LightingBake(LightingBakeAction::Scene {
+            profile: optional_string(arguments, "profile")?,
+        })),
         LiveRoute::ReloadScripts => Ok(LiveArguments::ReloadScripts),
         LiveRoute::SelectAsset => Ok(LiveArguments::SelectAsset(required_string(arguments, "path")?)),
         LiveRoute::TimelineScrub => {

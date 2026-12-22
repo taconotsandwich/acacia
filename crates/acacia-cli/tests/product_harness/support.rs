@@ -2,7 +2,7 @@ use std::{
     fs,
     net::{TcpListener, UdpSocket},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{Mutex, PoisonError},
     thread,
     time::{Duration, Instant},
 };
@@ -64,20 +64,20 @@ pub(super) fn stage_import_worker_beside(cli_executable: &Path) -> PathBuf {
     stage_import_worker_into(&source, cli_executable.parent().expect("executable has parent"))
 }
 
+/// A worker hashes its own executable as it starts, so the file another test's
+/// worker runs from is left in place when it is already the one to stage.
 #[allow(dead_code, reason = "only editor bundle tests stage import workers into custom dirs")]
 pub(super) fn stage_import_worker_into(source: &Path, destination_dir: &Path) -> PathBuf {
+    static STAGING: Mutex<()> = Mutex::new(());
+    let _staging = STAGING.lock().unwrap_or_else(PoisonError::into_inner);
     let destination = destination_dir.join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX));
-    if destination.exists()
-        && let (Ok(source_canonical), Ok(destination_canonical)) =
-            (fs::canonicalize(source), fs::canonicalize(&destination))
-        && source_canonical == destination_canonical
+    if let Ok(staged) = fs::read(&destination)
+        && fs::read(source).is_ok_and(|wanted| wanted == staged)
     {
         return destination;
     }
     fs::create_dir_all(destination_dir).unwrap_or_else(|error| panic!("create {}: {error}", destination_dir.display()));
-    static NONCE: AtomicUsize = AtomicUsize::new(0);
-    let nonce = NONCE.fetch_add(1, Ordering::Relaxed);
-    let staging = destination_dir.join(format!(".acacia-import-worker-{}-{nonce}.tmp", std::process::id()));
+    let staging = destination_dir.join(format!(".acacia-import-worker-{}.tmp", std::process::id()));
     if let Err(error) = fs::copy(source, &staging) {
         let _ = fs::remove_file(&staging);
         panic!("stage import worker {}: {error}", source.display());

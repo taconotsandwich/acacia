@@ -503,6 +503,33 @@ fn one_finished_job_is_forgotten_and_an_active_one_is_kept() {
 }
 
 #[test]
+fn a_failed_job_keeps_what_it_made_and_a_finished_one_takes_no_more() {
+    let mut session = EditorSession::new();
+    let job = session.enqueue_job(EditorJobKind::Custom("ProjectRoute".into()), "Check");
+    session.start_job(job);
+    let report = serde_json::json!({"errors":2});
+    session.fail_job_with_result(
+        job,
+        EditorCommandErrorKind::ExternalTool,
+        "2 files are broken.",
+        report.clone(),
+    );
+    let failed = session.job(job).unwrap();
+    assert_eq!(failed.status, EditorJobStatus::Failed);
+    assert_eq!(failed.error_kind, Some(EditorCommandErrorKind::ExternalTool));
+    assert_eq!(failed.message, "2 files are broken.");
+    assert_eq!(failed.result, Some(report));
+
+    let cancelled = session.enqueue_job(EditorJobKind::Custom("ProjectRoute".into()), "Check");
+    session.start_job(cancelled);
+    session.cancel_job(cancelled);
+    let late = serde_json::json!({"errors":0});
+    session.fail_job_with_result(cancelled, EditorCommandErrorKind::ExternalTool, "Late.", late);
+    let cancelled = session.job(cancelled).unwrap();
+    assert_eq!((cancelled.status, cancelled.result), (EditorJobStatus::Cancelled, None));
+}
+
+#[test]
 fn the_jobs_queued_since_one_was_seen_are_listed_in_order() {
     let mut session = EditorSession::new();
     let first = session.enqueue_job(EditorJobKind::ImportAssets, "First");

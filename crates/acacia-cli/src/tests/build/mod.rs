@@ -1,6 +1,12 @@
-use std::sync::{Arc, atomic::AtomicBool};
+use std::{
+    path::PathBuf,
+    sync::{Arc, atomic::AtomicBool},
+};
 
-use acacia_editor_protocol::jobs::{JobStatus, JobStore};
+use acacia_editor_protocol::{
+    build::{BuildConfiguration, BuildProfile, BuildTarget},
+    jobs::{JobStatus, JobStore},
+};
 use serde_json::{Value, json};
 
 use super::*;
@@ -17,7 +23,7 @@ fn project() -> tempfile::TempDir {
 }
 
 fn call(api: &str, project: &Path, arguments: Value) -> RouteReply {
-    routes::run(api, Some(project), arguments, Arc::default()).unwrap()
+    routes::run(api, Some(project), arguments, Arc::default(), None).unwrap()
 }
 
 /// The product folders of a project that has built three products.
@@ -77,7 +83,7 @@ fn a_cancelled_clean_removes_nothing() {
     let project = project();
     let products = products(project.path());
     let cancelled = Arc::new(AtomicBool::new(true));
-    let reply = routes::run(api::PROJECT_CLEAN, Some(project.path()), json!({}), cancelled).unwrap();
+    let reply = routes::run(api::PROJECT_CLEAN, Some(project.path()), json!({}), cancelled, None).unwrap();
     assert!(matches!(reply.error, Some(CliError::Cancelled)));
     assert!(products.iter().all(|product| product.exists()));
 }
@@ -105,12 +111,42 @@ fn a_failed_build_reports_what_it_was_and_why_it_failed() {
 }
 
 #[test]
-fn a_build_takes_only_the_direct_arguments() {
+fn a_build_of_a_profile_builds_what_its_id_or_its_parts_name() {
+    let project = project();
+    // A manifest without engine packages ends the build before it runs a tool.
+    std::fs::write(project.path().join("acacia.toml"), "[project]\nname = 'built'\n").unwrap();
+    let profile = BuildProfile::platform(
+        BuildTarget::Web,
+        BuildConfiguration::Release,
+        RuntimeRole::Client,
+        "Web".into(),
+    );
+    for arguments in [
+        json!({"id":"web-release"}),
+        json!({"id":"web-release","options":{"runAfterBuild":true}}),
+        json!({"profile":profile}),
+        json!({"target":"web","profile":"release"}),
+    ] {
+        let reply = call(api::PROJECT_BUILD, project.path(), arguments.clone());
+        assert_eq!(reply.value.unwrap()["profile"], "web-release", "{arguments}");
+        let error = reply.error.unwrap().to_string();
+        assert!(error.contains("[engine.packages]"), "{arguments}: {error}");
+    }
+}
+
+#[test]
+fn a_build_that_cannot_be_what_it_asks_for_is_refused() {
     let project = project();
     for (arguments, message) in [
-        (json!({"id":"linux-dev"}), "unknown field `id`"),
-        (json!({"options":{}}), "unknown field `options`"),
-        (json!({"profile":{}}), "expected a string"),
+        (json!({"id":"linux"}), "must end in -dev or -release"),
+        (json!({"id":"plan9-dev"}), "unknown target platform 'plan9'"),
+        (json!({"id":"linux-dev","target":"web"}), "either a pipeline request"),
+        (json!({"options":{}}), "either a pipeline request"),
+        (
+            json!({"id":"linux-dev","options":{"clean":true}}),
+            "Clean builds are not supported",
+        ),
+        (json!({"profile":{}}), "Invalid build profile"),
         (json!({"profile":"fast"}), "unknown profile 'fast'"),
         (json!({"target":"plan9"}), "unknown target platform 'plan9'"),
         (json!({"role":"editor"}), "unknown variant `editor`"),
@@ -127,7 +163,7 @@ fn a_build_takes_only_the_direct_arguments() {
 #[test]
 fn build_and_clean_need_a_project() {
     for api in [api::PROJECT_BUILD, api::PROJECT_CLEAN] {
-        let reply = routes::run(api, None, json!({}), Arc::default()).unwrap();
+        let reply = routes::run(api, None, json!({}), Arc::default(), None).unwrap();
         assert!(matches!(reply.error, Some(CliError::ProjectRequired)), "{api}");
     }
 }

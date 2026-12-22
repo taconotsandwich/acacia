@@ -1,4 +1,5 @@
 pub mod api {
+    pub const PROJECT_CLEAN: &str = "Acacia.Project.Clean";
     pub const PROJECT_CHECK: &str = "Acacia.Project.Check";
     pub const PROJECT_DOCTOR: &str = "Acacia.Project.Doctor";
     pub const PROJECT_RUN: &str = "Acacia.Project.Run";
@@ -16,10 +17,11 @@ pub mod api {
 
 use acacia_scripting_tools::RouteScope;
 
-use crate::routes::{Route, RouteArgument, RouteKind, RouteSpec};
+use crate::routes::{RefreshTarget, Route, RouteArgument, RouteKind, RouteRequirement, RouteSpec};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProjectRoute {
+    Clean,
     Check,
     Doctor,
     Run,
@@ -35,8 +37,52 @@ pub enum ProjectRoute {
     PackagesPublish,
 }
 
-/// The Project routes only the `acacia` command line serves.
+/// The Project routes `acacia` runs in a process of its own for an open editor:
+/// their work belongs to crates no editor links.
 pub static ROUTES: &[RouteSpec] = &[
+    RouteSpec {
+        constant: "PROJECT_CLEAN",
+        api: api::PROJECT_CLEAN,
+        kind: RouteKind::CommandValue,
+        scope: RouteScope::Project,
+        agent: true,
+        off_thread: false,
+        requirements: &[RouteRequirement::OpenProject],
+        description: "Remove the products and caches of a project's builds.",
+        arguments: &[
+            RouteArgument {
+                name: "id",
+                ty: "string",
+                required: false,
+                description: "Canonical target-dev or target-release profile id, with a -server suffix for the server.",
+            },
+            RouteArgument {
+                name: "role",
+                ty: "string",
+                required: false,
+                description: "Clean only this role: 'client' or 'server'.",
+            },
+            RouteArgument {
+                name: "target",
+                ty: "string",
+                required: false,
+                description: "Clean only this target platform.",
+            },
+            RouteArgument {
+                name: "profile",
+                ty: "string",
+                required: false,
+                description: "Clean only this build profile: 'dev' or 'release'.",
+            },
+        ],
+        result: "object { removed: list<string> }",
+        refresh: &[RefreshTarget::Project, RefreshTarget::Console],
+        notes: &[
+            "Takes either an id or any of role, target and profile, and cleans everything when given none. \
+             The result names the removed paths.",
+        ],
+        route: Route::Project(ProjectRoute::Clean),
+    },
     RouteSpec {
         constant: "PROJECT_CHECK",
         api: api::PROJECT_CHECK,
@@ -44,7 +90,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         agent: true,
         off_thread: false,
-        requirements: &[],
+        requirements: &[RouteRequirement::OpenProject],
         description: concat!(
             "Check a project's manifest, engine packages and node files without changing them. ",
             "Name a path, a source or a DLC catalog to check that instead."
@@ -93,7 +139,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         agent: true,
         off_thread: false,
-        requirements: &[],
+        requirements: &[RouteRequirement::OpenProject],
         description: "Report whether the tools a project is built with are on this machine.",
         arguments: &[],
         result: concat!(
@@ -112,7 +158,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         agent: true,
         off_thread: false,
-        requirements: &[],
+        requirements: &[RouteRequirement::OpenProject],
         description: "Build a project's player or server and run it until it ends.",
         arguments: &[
             RouteArgument {
@@ -171,7 +217,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_TEST_LIST,
         kind: RouteKind::Job,
         scope: RouteScope::Project,
-        requirements: &[],
+        requirements: &[RouteRequirement::OpenProject],
         agent: true,
         off_thread: false,
         description: "List a project's registered engine and Cargo Rust script tests.",
@@ -211,8 +257,8 @@ pub static ROUTES: &[RouteSpec] = &[
                 name: "format",
                 ty: "string: human | json | jsonl",
                 required: false,
-                description: "Print to standard output a table or a progress summary, JSON, or JSON Lines. \
-                    Command line only.",
+                description: "Print to standard output, or to the editor's Console, a table or a progress summary, \
+                    JSON, or JSON Lines.",
             },
         ],
         result: "list<TestDescriptor>",
@@ -225,7 +271,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_TEST_RUN,
         kind: RouteKind::Job,
         scope: RouteScope::Project,
-        requirements: &[],
+        requirements: &[RouteRequirement::OpenProject],
         agent: true,
         off_thread: false,
         description: "Run selected tests of a project in isolated sessions.",
@@ -345,8 +391,8 @@ pub static ROUTES: &[RouteSpec] = &[
                 name: "format",
                 ty: "string: human | json | jsonl",
                 required: false,
-                description: "Print to standard output a table or a progress summary, JSON, or JSON Lines. \
-                    Command line only.",
+                description: "Print to standard output, or to the editor's Console, a table or a progress summary, \
+                    JSON, or JSON Lines.",
             },
         ],
         result: "object { run_id: string, discovered: u64, results: list<TestResult>, artifact_root: string, \
@@ -363,7 +409,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_PACKAGES_INSTALL,
         kind: RouteKind::Job,
         scope: RouteScope::Project,
-        requirements: &[],
+        requirements: &[RouteRequirement::OpenProject],
         agent: true,
         off_thread: false,
         description: "Install the packages of packages.lock into a project, resolving [packages] and writing \
@@ -380,7 +426,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_PACKAGES_ADD,
         kind: RouteKind::Job,
         scope: RouteScope::Project,
-        requirements: &[],
+        requirements: &[RouteRequirement::OpenProject],
         agent: true,
         off_thread: false,
         description: "Add a package dependency to a project's acacia.toml, then install.",
@@ -421,7 +467,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_PACKAGES_REMOVE,
         kind: RouteKind::Job,
         scope: RouteScope::Project,
-        requirements: &[],
+        requirements: &[RouteRequirement::OpenProject],
         agent: true,
         off_thread: false,
         description: "Remove a package dependency from a project, refusing one another package depends on.",
@@ -441,7 +487,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_PACKAGES_UPDATE,
         kind: RouteKind::Job,
         scope: RouteScope::Project,
-        requirements: &[],
+        requirements: &[RouteRequirement::OpenProject],
         agent: true,
         off_thread: false,
         description: "Resolve a project's packages again, write packages.lock and install.",
@@ -462,7 +508,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_PACKAGES_LIST,
         kind: RouteKind::Query,
         scope: RouteScope::Project,
-        requirements: &[],
+        requirements: &[RouteRequirement::OpenProject],
         agent: true,
         off_thread: false,
         description: "List the packages of a project's packages.lock.",
@@ -478,7 +524,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_PACKAGES_OVERRIDE_PATH,
         kind: RouteKind::Query,
         scope: RouteScope::Project,
-        requirements: &[],
+        requirements: &[RouteRequirement::OpenProject],
         agent: true,
         off_thread: false,
         description: "Name the machine-local package override file of a project.",

@@ -8,7 +8,7 @@ fn reuse_requires_a_build_that_covers_the_pending_play_work() {
         (BuildKind::Scripts, true, true, true, Some(BuildFollowUp::Play)),
         (BuildKind::Scripts, false, false, false, Some(BuildFollowUp::Play)),
         (BuildKind::Scripts, false, true, true, None),
-        (BuildKind::Platform, false, true, false, None),
+        (BuildKind::Route, false, true, false, None),
         (BuildKind::NativePlugins, false, true, false, None),
         (
             BuildKind::NativePlugins,
@@ -28,6 +28,7 @@ fn reuse_requires_a_build_that_covers_the_pending_play_work() {
             kind,
             cancel: BuildCancelHandle::new(),
             worker: None,
+            route: None,
         });
         service.native_script_build = native_scripts;
         let reused = service.reuse_for_play(
@@ -72,6 +73,7 @@ fn reusing_a_plugin_build_preserves_its_script_follow_up() {
         kind: BuildKind::NativePlugins,
         cancel: BuildCancelHandle::new(),
         worker: None,
+        route: None,
     });
     service.follow_up = Some((job_id, BuildFollowUp::Scripts));
     assert!(
@@ -100,6 +102,7 @@ fn a_reused_plugin_build_failure_names_the_build_in_one_error() {
         kind: BuildKind::NativePlugins,
         cancel: BuildCancelHandle::new(),
         worker: None,
+        route: None,
     });
     service
         .reuse_for_play(

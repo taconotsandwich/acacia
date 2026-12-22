@@ -4,6 +4,7 @@ use crate::{
 };
 use acacia_editor::{
     host::command_response,
+    project::ScriptBuildReport,
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
 };
 use acacia_editor_protocol::{EditorHostResponse, EditorHostValue, routes::LightingBakeAction};
@@ -22,7 +23,13 @@ pub fn select_asset(session: &mut EditorSession, path: &str) -> EditorHostRespon
 
 pub fn build_scripts(session: &mut EditorSession, background: &BackgroundWorkCoordinator) -> super::RequestOutcome {
     let start = background.start_script_build(session, false);
-    super::RequestOutcome::began(start.result, start.job_id)
+    let mut outcome = super::RequestOutcome::began(start.result, start.job_id);
+    if start.job_id.is_none() && outcome.response.is_success() {
+        outcome.response.value = Some(EditorHostValue::from_json(serde_json::json!(
+            ScriptBuildReport::nothing_to_build()
+        )));
+    }
+    outcome
 }
 
 pub fn reload_scripts(session: &mut EditorSession) -> EditorHostResponse {

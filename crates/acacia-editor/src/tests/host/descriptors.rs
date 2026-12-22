@@ -228,25 +228,6 @@ fn registry_argument_shape_is_executable_at_the_host_boundary() {
         EditorHostErrorKind::InvalidArguments
     );
 
-    for (argument, value) in [
-        ("target", EditorHostValue::from("linux")),
-        ("role", EditorHostValue::from("server")),
-        ("source", EditorHostValue::from("model.glb")),
-        ("publishBaseline", EditorHostValue::Bool(true)),
-        ("importCacheRetry", EditorHostValue::from("off")),
-    ] {
-        let command_line_only = host.dispatch(
-            EditorHostRequest::new(api::PROJECT_IMPORT)
-                .with_argument("paths", EditorHostValue::List(vec!["assets/hero.png".into()]))
-                .with_argument(argument, value),
-        );
-        assert_eq!(
-            command_line_only.error.unwrap().kind,
-            EditorHostErrorKind::InvalidArguments,
-            "{argument}"
-        );
-    }
-
     let missing = host.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE));
     assert_eq!(missing.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 

@@ -1,9 +1,14 @@
 use std::path::PathBuf;
+use std::sync::mpsc::Receiver;
 use std::thread::JoinHandle;
 
-use super::PlatformBuilder;
-use acacia_editor::project::{self, BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError};
+use super::RouteRunner;
+use acacia_editor::project::{
+    BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError, RouteWorker, RouteWorkerError,
+};
 use acacia_editor::session::EditorJobId;
+use acacia_editor_protocol::jobs::JobId;
+use serde_json::Value;
 
 pub(super) enum BuildScriptsCompletion {
     Success {
@@ -41,7 +46,7 @@ pub(super) enum NativePluginBuildCompletion {
     },
 }
 
-pub(super) enum PlatformBuildMessage {
+pub(super) enum RouteMessage {
     Started {
         job_id: EditorJobId,
     },
@@ -51,7 +56,7 @@ pub(super) enum PlatformBuildMessage {
     },
     Done {
         job_id: EditorJobId,
-        result: Result<project::PlatformBuildSummary, project::PlatformBuildError>,
+        result: Result<Value, RouteWorkerError>,
     },
 }
 
@@ -160,12 +165,14 @@ enum NativePluginBuildFailure {
     Message(String),
 }
 
-pub(super) fn spawn_platform_build_thread(
-    tx: std::sync::mpsc::Sender<PlatformBuildMessage>,
+/// Do `worker`'s route off the UI thread, once the imports under way are over.
+pub(super) fn spawn_route_thread(
+    tx: std::sync::mpsc::Sender<RouteMessage>,
     job_id: EditorJobId,
-    params: project::PlatformBuildParams,
+    worker: RouteWorker,
+    run: Receiver<JobId>,
     cancel: BuildCancelHandle,
-    builder: std::sync::Arc<dyn PlatformBuilder>,
+    runner: std::sync::Arc<dyn RouteRunner>,
     imports: Option<crate::import_watcher::BuildImportHandoff>,
 ) -> JoinHandle<()> {
     std::thread::spawn(move || {
@@ -175,15 +182,20 @@ pub(super) fn spawn_platform_build_thread(
                 imports.wait(&cancel)?;
             }
             if cancel.is_cancelled() {
-                return Err(project::PlatformBuildError::Cancelled);
+                return Err(RouteWorkerError::Cancelled);
             }
-            let _ = tx.send(PlatformBuildMessage::Started { job_id });
-            builder.run(&params, &cancel, &mut |line| {
-                let _ = line_tx.send(PlatformBuildMessage::Line { job_id, line });
+            let _ = tx.send(RouteMessage::Started { job_id });
+            runner.run(&worker, &run, &cancel, &mut |line| {
+                let _ = line_tx.send(RouteMessage::Line { job_id, line });
             })
         }));
         drop(imports);
-        let result = result.unwrap_or(Err(project::PlatformBuildError::NonZeroExit { code: None }));
-        let _ = tx.send(PlatformBuildMessage::Done { job_id, result });
+        let result = result.unwrap_or_else(|_| {
+            Err(RouteWorkerError::Failed {
+                message: format!("The thread running {} panicked.", worker.api),
+                value: None,
+            })
+        });
+        let _ = tx.send(RouteMessage::Done { job_id, result });
     })
 }

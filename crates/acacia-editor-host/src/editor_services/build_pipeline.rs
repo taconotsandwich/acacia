@@ -1,17 +1,14 @@
 use super::EditorServices;
-use crate::builds::{PlayerBuild, PlayerBuildReport};
+use crate::builds::{PlayerBuild, PlayerBuildOrigin, PlayerBuildReport};
 use crate::live_routes::{RequestOutcome, RouteCaller};
-use acacia_editor::project::PlayerBuildOptions;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
-    build::{
-        BuildProfile, BuildProfileId, BuildReport, BuildRequest, BuildResultKind, BuildSelection, BuildTarget,
-        build_profile_parts,
-    },
+    build::{BuildOptions, BuildReport, BuildRequest, BuildResultKind, BuildSelection},
+    routes::RouteArgumentError,
 };
 use std::{cell::Cell, time::Duration};
 
-/// The one player build in flight, held until it ends.
+/// The one build request in flight, held until it ends.
 pub(super) struct BuildClaim<'a>(&'a Cell<bool>);
 impl Drop for BuildClaim<'_> {
     fn drop(&mut self) {
@@ -20,9 +17,9 @@ impl Drop for BuildClaim<'_> {
 }
 
 impl EditorServices {
-    /// Claim the player build slot, or `None` while another build request
-    /// runs, a background build runs, or a build's events are still to be
-    /// delivered.
+    /// Claim the slot of a build or another Project route in a worker process,
+    /// or `None` while another request holds it, the build lease is taken, or a
+    /// build's events are still to be delivered.
     pub(super) fn claim_player_build(&self) -> Option<BuildClaim<'_>> {
         if self.build_request.get() || self.background.is_building() || self.editor_events.build_pending() {
             return None;
@@ -74,41 +71,6 @@ impl EditorServices {
         response
     }
 
-    pub(crate) fn build_pipeline_clean(&self, id: BuildProfileId) -> EditorHostResponse {
-        let mut response = match self.clean_build_products(id) {
-            Ok(()) => EditorHostResponse::success(None),
-            Err((kind, message)) => EditorHostResponse::error(kind, message),
-        };
-        response.refresh_hints = ["Project", "Console"].map(str::to_owned).to_vec();
-        response
-    }
-
-    /// Remove the products and caches of the profile `id` names, while no
-    /// build runs.
-    fn clean_build_products(&self, id: BuildProfileId) -> Result<(), (EditorHostErrorKind, String)> {
-        let Some(root) = self.project_root() else {
-            return Err((EditorHostErrorKind::State, "No project is open.".into()));
-        };
-        if self.shut_down.get() {
-            return Err((EditorHostErrorKind::State, "The editor has shut down.".into()));
-        }
-        let build = resolve_profile(BuildSelection::Id(id)).map_err(invalid)?;
-        let Some(_claim) = self.claim_player_build() else {
-            return Err((
-                EditorHostErrorKind::State,
-                "A build is running; clean after it ends.".into(),
-            ));
-        };
-        let options = PlayerBuildOptions {
-            profile: build.profile.to_owned(),
-            target: Some(build.target.token.to_owned()),
-            role: build.role,
-            ..PlayerBuildOptions::default()
-        };
-        acacia_editor::project::clean_project_player(&root.to_string_lossy(), &options)
-            .map_err(|error| (EditorHostErrorKind::State, error.to_string()))
-    }
-
     fn prepare_build_request(
         &self,
         request: BuildRequest,
@@ -120,26 +82,21 @@ impl EditorServices {
         if self.shut_down.get() {
             return Err((EditorHostErrorKind::State, "The editor has shut down.".into()));
         }
-        let build = resolve_profile(request.selection).map_err(invalid)?;
-        if request.options.clean {
-            return Err(invalid("Clean builds are not supported by this build service."));
-        }
-        if require_wait && !request.options.wait_for_completion {
+        let BuildOptions {
+            run_after_build,
+            wait_for_completion,
+            ..
+        } = request.options;
+        let build = resolve_build(request).map_err(invalid)?;
+        if require_wait && !wait_for_completion {
             return Err(invalid(
                 "Build requires waitForCompletion=true to return a final BuildReport.",
             ));
         }
-        if request.options.run_after_build && !build.target.run_supported {
+        if run_after_build && !build.target.run_supported {
             return Err(invalid("This build target does not support running after the build."));
         }
-        if request.options.run_after_build
-            && (build.output_path.is_some() || build.startup_node_asset.is_some() || build.aot.is_some())
-        {
-            return Err(invalid(
-                "Run does not accept player profile overrides; build the profile separately.",
-            ));
-        }
-        Ok((build, request.options.run_after_build))
+        Ok((build, run_after_build))
     }
 
     fn execute_build_request(&self, request: BuildRequest) -> Result<BuildReport, (EditorHostErrorKind, String)> {
@@ -171,14 +128,14 @@ impl EditorServices {
                 self.deliver_pending_editor_events();
                 report
             }
-            None => PlayerBuildReport {
+            None => PlayerBuildReport::without_worker(
                 build,
-                result: BuildResultKind::Failed,
-                duration: Duration::ZERO,
-                errors: vec![start.result.message],
-            },
+                BuildResultKind::Failed,
+                Duration::ZERO,
+                vec![start.result.message],
+            ),
         };
-        Ok(report.into())
+        Ok(report.report)
     }
 }
 
@@ -186,45 +143,22 @@ fn invalid(message: impl Into<String>) -> (EditorHostErrorKind, String) {
     (EditorHostErrorKind::InvalidArguments, message.into())
 }
 
-/// The player build a selection names. A supplied profile may override the
-/// output path, startup node and AOT choice of its target's platform
-/// profile; its id, name and development flag must match that profile.
-fn resolve_profile(selection: BuildSelection) -> Result<PlayerBuild, String> {
-    let (token, configuration, role, supplied) = match selection {
-        BuildSelection::Id(id) => {
-            let (token, configuration, role) =
-                build_profile_parts(&id).ok_or("Build profile ids must end in -dev or -release.")?;
-            (token.to_owned(), configuration, role, None)
-        }
-        BuildSelection::Profile(profile) => (
-            profile.target.token().to_owned(),
-            profile.configuration,
-            profile.role,
-            Some(profile),
-        ),
+/// The player build `request` asks for. A supplied profile has the name of its
+/// target's platform profile.
+fn resolve_build(request: BuildRequest) -> Result<PlayerBuild, String> {
+    let name = match &request.selection {
+        BuildSelection::Id(_) => None,
+        BuildSelection::Profile(profile) => Some(profile.name.clone()),
     };
-    let target = acacia_engine_packages::platform_build_target(&token)
-        .ok_or_else(|| format!("Unknown build target '{token}'."))?;
-    let kind = BuildTarget::from_token(&token).ok_or_else(|| format!("Unknown build target '{token}'."))?;
-    let platform = BuildProfile::platform(kind, configuration, role, target.label.to_owned());
-    let mut build = PlayerBuild::new(target, configuration.profile());
-    build.role = role;
-    let Some(profile) = supplied else {
-        return Ok(build);
-    };
-    let overridden = BuildProfile {
-        output_path: profile.output_path.clone(),
-        startup_node_asset: profile.startup_node_asset.clone(),
-        aot: profile.aot,
-        ..platform
-    };
-    if profile != overridden {
-        return Err("A build profile may override only the output path, startup node and AOT choice of its target's platform profile.".into());
+    let direct = request.direct().map_err(|error| error.to_string())?;
+    let build = PlayerBuild::direct(direct)?;
+    if name.is_some_and(|name| name != build.target.label) {
+        return Err(RouteArgumentError::BuildProfileOverride.to_string());
     }
-    build.output_path = (!profile.output_path.is_empty()).then(|| profile.output_path.clone().into());
-    build.startup_node_asset = (!profile.startup_node_asset.is_empty()).then(|| profile.startup_node_asset.clone());
-    build.aot = profile.aot;
-    Ok(build)
+    Ok(PlayerBuild {
+        origin: PlayerBuildOrigin::Pipeline,
+        ..build
+    })
 }
 
 #[cfg(test)]

@@ -42,7 +42,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
   takes whole batches of rays so a GPU or hardware backend could trace a
   batch in one dispatch; `CpuBackend` is the one implementation.
 - `SceneBake`: the finished `BakedProbeVolume` and `BakedLightmap` results
-  and the warnings for skipped content; `SceneBake::write` publishes them.
+  and the warnings for skipped content or a scene with nothing to bake;
+  `SceneBake::write` publishes the results at `SceneBake::paths`.
 
 ## Flow
 
