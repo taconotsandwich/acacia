@@ -1,5 +1,5 @@
 //! The water surfaces of a world, kept moving for the queries gameplay
-//! makes against them.
+//! and scripts make against them.
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, FixedTimestep, Query, Res, ResMut, WorldTransform3D};
@@ -11,17 +11,19 @@ use crate::{SurfaceWaves, WaterSample, WaterSurface};
 /// anything that queries them.
 pub const WATER_SURFACES_SET: &str = "WaterSurfaces";
 
-/// The world's water surfaces, as they stand at the fixed step being run.
+/// The world's water: its surfaces as they stand at the fixed step being
+/// run, and the queries gameplay and scripts make against them.
 ///
 /// The waves move on the fixed clock, so every machine that runs the same
-/// fixed steps samples the same water.
+/// fixed steps samples the same water, and a surface edited this frame
+/// moves the water from the next fixed step on.
 #[derive(Debug, Default)]
-pub struct WaterSurfaces {
+pub struct Water {
     placed: Vec<PlacedSurface>,
     time: f64,
 }
 
-impl acacia_ecs::Resource for WaterSurfaces {}
+impl acacia_ecs::Resource for Water {}
 
 #[derive(Debug, Clone)]
 struct PlacedSurface {
@@ -37,11 +39,11 @@ impl PlacedSurface {
     }
 }
 
-impl WaterSurfaces {
+impl Water {
     /// The surface over `position`, world m, or `None` where no water
     /// covers it. Where surfaces overlap, the one nearest the point
     /// vertically answers.
-    pub fn sample(&self, position: Vec3) -> Option<WaterSample> {
+    pub fn try_sample(&self, position: Vec3) -> Option<WaterSample> {
         self.placed
             .iter()
             .filter(|surface| surface.authored.covers(surface.offset(position)))
@@ -49,18 +51,37 @@ impl WaterSurfaces {
             .min_by(|a, b| (a.height - position.y).abs().total_cmp(&(b.height - position.y).abs()))
     }
 
+    /// The surface over each of `positions`, in order, `None` where no
+    /// water covers a position.
+    pub fn sample_many<'a>(&'a self, positions: &'a [Vec3]) -> impl Iterator<Item = Option<WaterSample>> + 'a {
+        positions.iter().map(|&position| self.try_sample(position))
+    }
+
+    /// Append the surface over each of `positions` to `samples`, in order,
+    /// `None` where no water covers a position. Returns how many of the
+    /// positions have water over them.
+    pub fn sample_many_into(&self, positions: &[Vec3], samples: &mut Vec<Option<WaterSample>>) -> usize {
+        samples.reserve(positions.len());
+        let before = samples.len();
+        samples.extend(self.sample_many(positions));
+        samples[before..].iter().filter(|sample| sample.is_some()).count()
+    }
+
     /// The moment the waves stand at, s on the fixed clock.
-    pub fn time(&self) -> f64 {
+    #[cfg(any(test, feature = "runtime-render"))]
+    pub(crate) fn time(&self) -> f64 {
         self.time
     }
 
     /// How many surfaces the world holds.
-    pub fn len(&self) -> usize {
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
         self.placed.len()
     }
 
     /// Whether the world holds no water.
-    pub fn is_empty(&self) -> bool {
+    #[cfg(any(test, feature = "physics-3d"))]
+    pub(crate) fn is_empty(&self) -> bool {
         self.placed.is_empty()
     }
 
@@ -69,7 +90,11 @@ impl WaterSurfaces {
     ///
     /// A surface that still raises the waves it raised before keeps them,
     /// so moving a surface or editing its optics does not draw its sea anew.
-    pub fn place<'a>(&mut self, surfaces: impl IntoIterator<Item = (Entity, &'a WaterSurface, Vec3)>, time: f64) {
+    pub(crate) fn place<'a>(
+        &mut self,
+        surfaces: impl IntoIterator<Item = (Entity, &'a WaterSurface, Vec3)>,
+        time: f64,
+    ) {
         let mut previous = std::mem::take(&mut self.placed);
         for (entity, authored, origin) in surfaces {
             let kept = previous
@@ -98,7 +123,7 @@ impl WaterSurfaces {
 pub fn update_water_surfaces(
     surfaces: Query<'_, (Entity, &WaterSurface, &WorldTransform3D), Active>,
     fixed: Option<Res<'_, FixedTimestep>>,
-    mut placed: ResMut<'_, WaterSurfaces>,
+    mut placed: ResMut<'_, Water>,
 ) {
     let time = fixed.map_or(0.0, |fixed| {
         fixed.tick_count.saturating_sub(1) as f64 * f64::from(fixed.fixed_delta_secs)

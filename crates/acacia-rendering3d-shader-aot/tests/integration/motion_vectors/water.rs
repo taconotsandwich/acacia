@@ -73,7 +73,8 @@ fn set_wave_clock(world: &mut World) {
     world.query_each::<(Entity, &WaterSurface, &WorldTransform3D), acacia_ecs::Active, ()>(
         |(entity, surface, pose)| surfaces.push((entity, surface.clone(), pose.position())),
     );
-    world.resource_mut::<acacia_water::WaterSurfaces>().place(
+    acacia_water::engine::water_place(
+        world.resource_mut::<acacia_water::Water>(),
         surfaces
             .iter()
             .map(|(entity, surface, origin)| (*entity, surface, *origin)),

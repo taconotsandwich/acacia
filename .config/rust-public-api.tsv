@@ -9764,6 +9764,9 @@ acacia-water	Acacia.Engine	method	Buoyancy	with_drag	self	script
 acacia-water	Acacia.Engine	method	Buoyancy	with_resolution	self	script
 acacia-water	Acacia.Engine	method	Buoyancy	with_size	self	script
 acacia-water	Acacia.Engine	method	Buoyancy	with_water_density	self	script
+acacia-water	Acacia.Engine	method	Water	sample_many	self	script
+acacia-water	Acacia.Engine	method	Water	sample_many_into	self	script
+acacia-water	Acacia.Engine	method	Water	try_sample	self|fallible	script
 acacia-water	Acacia.Engine	method	WaterSurface	absorption	self	script
 acacia-water	Acacia.Engine	method	WaterSurface	choppiness	self	script
 acacia-water	Acacia.Engine	method	WaterSurface	fetch	self	script
@@ -9792,6 +9795,7 @@ acacia-water	Acacia.Engine	method	WaterSurface	with_seed	self	script
 acacia-water	Acacia.Engine	method	WaterSurface	with_wind_direction	self	script
 acacia-water	Acacia.Engine	method	WaterSurface	with_wind_speed	self	script
 acacia-water	Acacia.Engine	struct	Buoyancy			script
+acacia-water	Acacia.Engine	struct	Water			script
 acacia-water	Acacia.Engine	struct	WaterSample		pub_fields=height,normal,error_bound	script
 acacia-water	Acacia.Engine	struct	WaterSurface			script
 acacia-water	Acacia.Engine	variant	WaterKind	Lake	unit	script

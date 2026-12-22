@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, FixedTimestep, Query, Res, ResMut};
 use acacia_physics3d::{ForceBuffer3D, PhysicsSettings3D, PhysicsWorld3D};
 
-use crate::{Buoyancy, FloatingBody, WaterSurfaces};
+use crate::{Buoyancy, FloatingBody, Water};
 
 /// The set the water pushes bodies in, in the fixed update: after the
 /// water has moved and the bodies have been synced, before the physics
@@ -22,7 +22,7 @@ pub(crate) const PHYSICS_STEP_SET: &str = "PhysicsStep3D";
 /// the physics force buffer. A world without 3D physics floats nothing.
 pub fn float_bodies(
     floating: Query<'_, (Entity, &Buoyancy), Active>,
-    water: Res<'_, WaterSurfaces>,
+    water: Res<'_, Water>,
     physics: Option<Res<'_, PhysicsWorld3D>>,
     config: Option<Res<'_, PhysicsSettings3D>>,
     fixed: Option<Res<'_, FixedTimestep>>,

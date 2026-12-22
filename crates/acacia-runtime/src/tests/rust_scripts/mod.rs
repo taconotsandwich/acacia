@@ -47,6 +47,8 @@ mod tween;
 mod ui;
 #[cfg(feature = "acacia-ui")]
 mod ui_plugin;
+#[cfg(feature = "acacia-water")]
+mod water;
 
 #[cfg(feature = "acacia-rendering")]
 use std::any::TypeId;

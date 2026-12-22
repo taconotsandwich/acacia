@@ -16,7 +16,7 @@ use super::motion::WaterMotionState;
 use super::scene::{CopyIds, SceneIds, ScenePipelines};
 use super::surface::{SurfaceBinding, surface_layout};
 use super::{GpuWaveField, WavePipelines};
-use crate::{WaterSurface, WaterSurfaces};
+use crate::{Water, WaterSurface};
 
 /// The world's water on the GPU: each surface's cascades, kept moving with
 /// the water's clock, and the pipelines that copy the scene and draw them.
@@ -272,7 +272,7 @@ fn view_layouts(world: &World, store: &BindGroupStore) -> Option<[BindGroupLayou
 /// Move the world's water on the GPU to the water's clock, and draw it in
 /// the frame while there is water to draw.
 pub(crate) fn update_gpu_water(world: &mut World) {
-    let time = world.get_resource::<WaterSurfaces>().map_or(0.0, |water| water.time());
+    let time = world.get_resource::<Water>().map_or(0.0, |water| water.time());
     let mut surfaces = Vec::new();
     world.query_each::<(Entity, &WaterSurface, &WorldTransform3D), Active, ()>(|(entity, authored, transform)| {
         surfaces.push((entity, authored.clone(), transform.position()));

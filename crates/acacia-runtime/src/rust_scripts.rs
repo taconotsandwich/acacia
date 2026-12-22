@@ -481,6 +481,8 @@ mod wiring {
         resources.register::<acacia_video::VideoState>();
         #[cfg(feature = "acacia-tweening")]
         resources.register::<acacia_tween::Tween>();
+        #[cfg(feature = "acacia-water")]
+        resources.register::<acacia_water::Water>();
         resources
     }
 

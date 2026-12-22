@@ -1,14 +1,14 @@
 //! Engine-internal helpers and validated check/apply hooks for `acacia-water`.
 
+use acacia_core::Entity;
 use glam::Vec3;
 
 pub use crate::buoyancy::InvalidBuoyancy;
 use crate::buoyancy::{Buoyancy, FloatingBody, WaterPush};
-pub use crate::query::Water;
 use crate::spectrum::WaveSpectrum;
 pub use crate::surface::InvalidWaterSurface;
 use crate::surface::{WaterKind, WaterSurface};
-use crate::surfaces::WaterSurfaces;
+use crate::surfaces::Water;
 
 /// The kind's index on the C ABI boundary (`0` ocean, `1` lake).
 pub fn water_kind_index(kind: WaterKind) -> u32 {
@@ -72,9 +72,19 @@ pub fn apply_replace_buoyancy(target: &mut Buoyancy, validated: Buoyancy) {
 pub fn buoyancy_pushes(
     buoyancy: &Buoyancy,
     body: &FloatingBody,
-    water: &WaterSurfaces,
+    water: &Water,
     gravity: Vec3,
     dt: f32,
 ) -> Vec<WaterPush> {
     buoyancy.compute_pushes(body, water, gravity, dt)
+}
+
+/// Place `surfaces` in `water`, each an entity, its authored surface and its
+/// world position, and move their waves to `time` s, as the fixed step does.
+pub fn water_place<'a>(
+    water: &mut Water,
+    surfaces: impl IntoIterator<Item = (Entity, &'a WaterSurface, Vec3)>,
+    time: f64,
+) {
+    water.place(surfaces, time);
 }

@@ -4,8 +4,8 @@
 //! spectrum, so a height query gives the same answer with or without a GPU
 //! and at any render quality. The GPU adds only the shorter waves that are
 //! drawn but never queried. The component that authors a surface and the
-//! world's queryable surfaces sit behind the `runtime` feature; their
-//! scripting API lives in acacia-water-ffi.
+//! world's queryable `Water` sit behind the `runtime` feature; `script`
+//! holds their Rust script API and acacia-water-ffi their C ABI.
 
 #![forbid(unsafe_code)]
 
@@ -24,8 +24,6 @@ mod gpu;
 pub mod node_descriptor;
 #[cfg(feature = "runtime")]
 pub mod plugin;
-#[cfg(feature = "runtime")]
-mod query;
 mod random;
 pub mod sample;
 #[cfg(any(feature = "shader-authoring", all(test, feature = "runtime-render")))]
@@ -51,7 +49,7 @@ pub use spectrum::{GRAVITY, WaveSpectrum, deep_water_frequency};
 #[cfg(feature = "runtime")]
 pub use surface::{InvalidWaterSurface, WaterKind, WaterSurface};
 #[cfg(feature = "runtime")]
-pub use surfaces::{WATER_SURFACES_SET, WaterSurfaces, update_water_surfaces};
+pub use surfaces::{WATER_SURFACES_SET, Water, update_water_surfaces};
 
 pub mod script;
 

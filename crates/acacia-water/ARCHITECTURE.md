@@ -13,12 +13,13 @@ Package: `acacia-water`. Zone: runtime.
   evaluated with a scalar radix-2 FFT, and `SurfaceWaves`, which answers
   a height and normal at a point with an error bound.
 - With `runtime`: the `WaterSurface` and `Buoyancy` components, their
-  node descriptors, the `WaterSurfaces` resource advanced on the fixed
-  clock, and the `Water` query.
+  node descriptors, and the `Water` resource: the surfaces advanced on
+  the fixed clock and the queries scripts make against them.
 - With `physics-3d`: pushes dynamic bodies that carry a `Buoyancy`.
 - With `runtime-render`: the wave cascades on the GPU and the
   `acacia::water` pass that draws the surfaces into each 3D view.
-- Holds no scripting API; `acacia-water-ffi` exports it to C#.
+- Exports its script API through `script`; `acacia-water-ffi` exports
+  it to C#.
 
 ## Layout
 
@@ -30,9 +31,8 @@ Package: `acacia-water`. Zone: runtime.
 | `field` | `WaveField`, `WaveFrame`, `CPU_RESOLUTION`: amplitudes drawn once, evaluated at any time |
 | `sample` | `SurfaceWaves`, `WaterSample`: the CPU cascades at one moment and the bound on what they leave out |
 | `surface` | `WaterSurface`, `WaterKind` (`Ocean`, `Lake`), `InvalidWaterSurface` |
-| `engine` | Cross-crate engine helpers, `Water` world queries, validation and check/apply hooks for `WaterSurface`, `Buoyancy` and `WaterKind` |
-| `surfaces` | `WaterSurfaces`, `WATER_SURFACES_SET`, `update_water_surfaces` |
-| `query` | `Water::try_sample`, `Water::sample_many` |
+| `engine` | Cross-crate engine helpers, `water_place`, validation and check/apply hooks for `WaterSurface`, `Buoyancy` and `WaterKind` |
+| `surfaces` | `Water` (`try_sample`, `sample_many`, `sample_many_into`), `WATER_SURFACES_SET`, `update_water_surfaces` |
 | `buoyancy` | `Buoyancy`, `InvalidBuoyancy`, `MAX_BUOYANCY_RESOLUTION`, `FloatingBody`, `WaterPush` |
 | `float` | `float_bodies` in `BUOYANCY_SET`; built with `physics-3d` |
 | `node_descriptor` | `register_water_surface_descriptor`, `register_buoyancy_descriptor` |
@@ -47,8 +47,11 @@ Package: `acacia-water`. Zone: runtime.
   direction, fetch, choppiness and `seed`. It rests level at the
   entity's world height; rotation and scale do not apply, and a lake
   covers only its `footprint`.
-- `WaterSurfaces`: the world's surfaces at the fixed step being run.
-  Where surfaces overlap, the one vertically nearest the point answers.
+- `Water`: the world's surfaces at the fixed step being run, a resource
+  scripts read. Where surfaces overlap, the one vertically nearest the
+  point answers. A batch query yields one sample per position, `None`
+  where no water covers it; `sample_many_into` appends them and counts
+  the positions with water.
 - `Buoyancy`: a box in the body's frame cut into columns; each column
   pushes up with the weight of the water it displaces and drags against
   it. Only a dynamic body moves.
@@ -116,8 +119,8 @@ Package: `acacia-water`. Zone: runtime.
 ## Testing
 
 - `src/tests/` per module: spectrum, cascades, random, FFT, field, sample
-  error bounds, surface validation, surfaces, query, buoyancy, float, node
-  descriptors, plugin and water motion vectors.
+  error bounds, surface validation, surfaces and their queries, buoyancy,
+  float, node descriptors, plugin and water motion vectors.
 - `src/tests/gpu_cascades.rs`: the GPU's physical cascades match the
   CPU field.
 - `src/tests/gpu/draw/` (`runtime-render`): the water pass stays in the
@@ -132,6 +135,7 @@ Package: `acacia-water`. Zone: runtime.
   `acacia-water` package and by `acacia-editor-manifest`.
 - `register_water_surface_descriptor` and `register_buoyancy_descriptor`,
   called by `acacia-build`.
-- `engine::Water`, `WaterSurfaces` and `SurfaceWaves` for gameplay queries;
+- `Water` and `SurfaceWaves` for gameplay queries;
   `shader_registry::variant_sets` for `acacia-water-shader-aot`.
-- `script`: opt-in script surface re-exporting `WaterSurface`, `WaterSample`, `WaterKind` and `Buoyancy`.
+- `script`: opt-in script surface re-exporting `Water`, `WaterSurface`, `WaterSample`, `WaterKind` and `Buoyancy`.
+  `acacia-runtime` lets Rust scripts read `Water` as a resource.
