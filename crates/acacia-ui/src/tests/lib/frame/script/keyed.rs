@@ -20,6 +20,11 @@ fn script_keyed_focus_materializes_a_template_target_and_returns_its_handle() {
                 .err(),
             Some(UICommandError::UnknownElement)
         );
+        assert_eq!(
+            doc.focus_collection_item(&list, &UICollectionKey::Integer(1000), "edit")
+                .err(),
+            Some(UICommandError::MissingKey)
+        );
         assert_eq!(doc.active_element().map(|el| el.entity()), Some(focused));
         assert_eq!(
             doc.find_collection_item(&list, &UICollectionKey::Integer(500), "edit")

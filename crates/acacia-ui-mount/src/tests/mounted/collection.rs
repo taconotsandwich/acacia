@@ -258,14 +258,30 @@ fn invalid_collection_batches_leave_records_topology_and_damage_unchanged() {
         .push((UICollectionFieldId::from_name("absent"), UIBindingValue::boolean(true)));
     let mut wrong = record(2, "second");
     wrong.fields[0].1 = UIBindingValue::number(f64::NAN);
-    for records in [
-        vec![record(2, "a"), record(2, "b")],
-        vec![duplicate],
-        vec![missing],
-        vec![unknown],
-        vec![wrong],
+    for (records, refusal) in [
+        (vec![record(2, "a"), record(2, "b")], UICommandError::DuplicateKey),
+        (vec![duplicate], UICommandError::DuplicateKey),
+        (vec![missing], UICommandError::WrongValueKind),
+        (vec![unknown], UICommandError::UnknownField),
+        (vec![wrong], UICommandError::WrongValueKind),
     ] {
-        assert!(replace_presentation_collection(&mut world, &mut state, collection(), records).is_err());
+        assert_eq!(
+            replace_presentation_collection(&mut world, &mut state, collection(), records.clone()),
+            Err(refusal)
+        );
+        assert_eq!(
+            apply_presentation_collection_diff(
+                &mut world,
+                &mut state,
+                collection(),
+                &records
+                    .into_iter()
+                    .map(|record| UICollectionChange::Insert { after: None, record })
+                    .collect::<Vec<_>>(),
+            ),
+            Err(refusal),
+            "a diff is refused for the reason the same records are"
+        );
         assert_eq!(presentation_collection(&state, collection()), Ok(original.clone()));
         assert_eq!(state.node_count(&world), count);
         assert_eq!(state.read_text(&world, label), Ok(Some("first".into())));
@@ -284,7 +300,7 @@ fn invalid_collection_batches_leave_records_topology_and_damage_unchanged() {
                 },
             ]
         ),
-        Err(UICommandError::TransactionRejected)
+        Err(UICommandError::MissingKey)
     );
     assert_eq!(
         apply_presentation_collection_diff(
@@ -305,7 +321,20 @@ fn invalid_collection_batches_leave_records_topology_and_damage_unchanged() {
                 ]
             },]
         ),
-        Err(UICommandError::TransactionRejected)
+        Err(UICommandError::DuplicateKey)
+    );
+    let undeclared = UICollectionId::from_name("undeclared");
+    assert_eq!(
+        replace_presentation_collection(&mut world, &mut state, undeclared, original.clone()),
+        Err(UICommandError::UnknownCollection)
+    );
+    assert_eq!(
+        apply_presentation_collection_diff(&mut world, &mut state, undeclared, &[UICollectionChange::Clear]),
+        Err(UICommandError::UnknownCollection)
+    );
+    assert_eq!(
+        presentation_collection(&state, undeclared),
+        Err(UICommandError::UnknownCollection)
     );
     assert_eq!(presentation_collection(&state, collection()), Ok(original));
     assert!(!state.any_dirty(&world, DirtyFlags::all()));

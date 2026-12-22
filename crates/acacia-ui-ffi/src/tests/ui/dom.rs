@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use acacia_core::Entity;
 use acacia_ffi_abi::Out;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use acacia_ui_api::event_codec::FFI_UI_EVENT_HEADER_SIZE;
 use acacia_ui_api::{DomRect, UICommandError, UIDocumentInstanceId};
@@ -247,4 +248,26 @@ fn where_an_element_is_comes_from_the_dom_fallback_when_no_world_is_entered() {
         acacia_ui_element_get_scroll_offset(FfiEntity::from(canvas), missing, Out::from(&mut offset)),
         StatusCode::EntityDead
     );
+}
+
+#[test]
+fn each_refused_ui_write_leaves_its_own_message() {
+    let messages: Vec<String> = UICommandError::ALL
+        .iter()
+        .map(|&err| {
+            let status = ui_error_status(err);
+            let handle_is_dead = matches!(err, UICommandError::UnknownElement | UICommandError::StaleGeneration);
+            let expected = if handle_is_dead {
+                StatusCode::EntityDead
+            } else {
+                StatusCode::InvalidArgument
+            };
+            assert_eq!(status, expected, "{err:?}");
+            peek_last_error()
+        })
+        .collect();
+    for (index, message) in messages.iter().enumerate() {
+        assert!(!message.is_empty());
+        assert!(!messages[..index].contains(message), "{message}");
+    }
 }

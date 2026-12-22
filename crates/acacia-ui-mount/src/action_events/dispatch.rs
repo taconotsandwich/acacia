@@ -261,7 +261,7 @@ impl MountedUIInstance {
     ) -> Result<UIListenerId, UICommandError> {
         let entity = self.resolve(world, element)?;
         if event_type.is_empty() {
-            return Err(UICommandError::TransactionRejected);
+            return Err(UICommandError::EmptyEventType);
         }
         let wrapped: Arc<dyn EntityEventCallback> = Arc::new(UIEntityListenerCallback {
             canvas: self.canvas,
@@ -282,18 +282,7 @@ impl MountedUIInstance {
         callback: Arc<dyn UIListenerCallback>,
     ) -> Result<UIListenerId, UICommandError> {
         let entity = self.resolve(world, element)?;
-        if event_type.is_empty() {
-            return Err(UICommandError::TransactionRejected);
-        }
-        let Some(mut listeners) = world.resources().borrow_mut::<EventListeners>() else {
-            return Err(UICommandError::TransactionRejected);
-        };
-        let wrapped: Arc<dyn EntityEventCallback> = Arc::new(UIEntityListenerCallback {
-            canvas: self.canvas,
-            inner: callback,
-        });
-        let id = listeners.add(entity, event_type, to_event_options(options), 0, wrapped);
-        Ok(to_ui_listener_id(id))
+        add_reserved_event_listener_in_world(world, self.canvas, entity, event_type, options, callback)
     }
 
     /// Remove `listener` from `element` in `world`'s [`EventListeners`].
@@ -313,6 +302,11 @@ impl MountedUIInstance {
     }
 }
 
+/// Install `callback` on `entity`, an element of the mounted `canvas` that may
+/// still be queued, using shared [`World`] access.
+///
+/// Mounting a document installs [`EventListeners`], so a world without it
+/// mounts no element.
 pub(crate) fn add_reserved_event_listener_in_world(
     world: &World,
     canvas: Entity,
@@ -322,10 +316,10 @@ pub(crate) fn add_reserved_event_listener_in_world(
     callback: Arc<dyn UIListenerCallback>,
 ) -> Result<UIListenerId, UICommandError> {
     if event_type.is_empty() {
-        return Err(UICommandError::TransactionRejected);
+        return Err(UICommandError::EmptyEventType);
     }
     let Some(mut listeners) = world.resources().borrow_mut::<EventListeners>() else {
-        return Err(UICommandError::TransactionRejected);
+        return Err(UICommandError::UnknownElement);
     };
     let wrapped: Arc<dyn EntityEventCallback> = Arc::new(UIEntityListenerCallback {
         canvas,

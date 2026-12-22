@@ -106,7 +106,7 @@ pub fn to_collection_record(record: &ApiCollectionRecord) -> Result<UICollection
     let mut fields = Vec::with_capacity(record.fields.len());
     for field in &record.fields {
         if fields.iter().any(|(existing, _)| *existing == field.field) {
-            return Err(UICommandError::TransactionRejected);
+            return Err(UICommandError::DuplicateKey);
         }
         fields.push((field.field, to_binding_value(&field.value)?));
     }
@@ -128,7 +128,7 @@ pub fn to_collection_change(change: &ApiCollectionChange) -> Result<UICollection
             let mut converted = Vec::with_capacity(fields.len());
             for field in fields {
                 if converted.iter().any(|(existing, _)| *existing == field.field) {
-                    return Err(UICommandError::TransactionRejected);
+                    return Err(UICommandError::DuplicateKey);
                 }
                 converted.push((field.field, to_binding_value(&field.value)?));
             }
@@ -714,13 +714,14 @@ pub fn add_canvas_event_listener(
     event_type: &str,
     options: UIListenerOptions,
     callback: Arc<dyn UIListenerCallback>,
-) -> Option<UIListenerId> {
-    let store = world.get_resource::<UIDocumentStore>()?;
-    let state = store.get(canvas)?;
-    state
-        .add_event_listener_in_world(world, element, event_type, options, callback)
-        .ok()
-        .filter(|id| id.value() != 0)
+) -> Result<UIListenerId, UICommandError> {
+    world
+        .get_resource::<UIDocumentStore>()
+        .and_then(|store| {
+            let state = store.get(canvas)?;
+            Some(state.add_event_listener_in_world(world, element, event_type, options, callback))
+        })
+        .unwrap_or(Err(UICommandError::UnknownElement))
 }
 
 /// Remove a DOM listener from `element` under `canvas` using shared `&World`

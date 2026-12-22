@@ -605,27 +605,12 @@ impl<'a, 'w> Element<'a, 'w> {
                 .unwrap_or(Err(UICommandError::UnknownElement))
             }
             DomBackend::Deferred { world, reserved, .. } => {
-                if let Some(id) = add_canvas_event_listener(
-                    world.world(),
-                    canvas,
-                    entity,
-                    event_type,
-                    options,
-                    std::sync::Arc::clone(&callback),
-                ) {
-                    return Ok(id);
-                }
-                if reserved.borrow().contains(&entity) {
-                    return add_reserved_event_listener_in_world(
-                        world.world(),
-                        canvas,
-                        entity,
-                        event_type,
-                        options,
-                        callback,
-                    );
-                }
-                Err(UICommandError::TransactionRejected)
+                let add = if reserved.borrow().contains(&entity) {
+                    add_reserved_event_listener_in_world
+                } else {
+                    add_canvas_event_listener
+                };
+                add(world.world(), canvas, entity, event_type, options, callback)
             }
         }
     }

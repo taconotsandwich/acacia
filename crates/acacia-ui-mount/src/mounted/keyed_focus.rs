@@ -157,7 +157,7 @@ impl MountedUIInstance {
         let record = records
             .iter()
             .find(|record| &record.key == key)
-            .ok_or(UICommandError::UnknownElement)?;
+            .ok_or(UICommandError::MissingKey)?;
         let mut ancestors = Vec::new();
         if self
             .tree_view_index(world, self.collection_views[view].element)

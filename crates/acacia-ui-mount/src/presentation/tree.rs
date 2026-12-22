@@ -21,7 +21,7 @@ fn target(
         .iter()
         .any(|record| &record.key == key)
     {
-        return Err(UICommandError::UnknownElement);
+        return Err(UICommandError::MissingKey);
     }
     Ok(view)
 }

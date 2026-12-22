@@ -157,7 +157,7 @@ fn a_write_is_refused_with_the_reason_it_was_refused() {
 
     assert_eq!(
         write(&mut world, &mut state, "nothing", UIBindingValue::text("x".to_owned())),
-        Err(UICommandError::UnknownElement),
+        Err(UICommandError::UnknownBinding),
         "a name no element bound reaches no slot"
     );
     assert_eq!(
@@ -206,8 +206,19 @@ fn a_batch_lands_whole_or_changes_nothing() {
                 update("level", UIBindingValue::number(f64::INFINITY)),
             ],
         ),
-        Err(UICommandError::TransactionRejected),
-        "a batch is refused as a whole, whichever update cannot be applied"
+        Err(UICommandError::WrongValueKind),
+        "a batch is refused as a whole, for the reason of the update that cannot be applied"
+    );
+    assert_eq!(
+        apply_presentation_bindings(
+            &mut world,
+            &mut state,
+            &[
+                update("score", UIBindingValue::text("9".to_owned())),
+                update("nothing", UIBindingValue::text("9".to_owned())),
+            ],
+        ),
+        Err(UICommandError::UnknownBinding)
     );
 
     assert_eq!(read(&state, "score"), None);

@@ -371,7 +371,7 @@ fn a_binding_no_document_declares_is_refused() {
 
     assert_eq!(
         doc.get_binding(UIBindingId::from_name("nothing-declares-this")),
-        Err(UICommandError::UnknownElement)
+        Err(UICommandError::UnknownBinding)
     );
 }
 
@@ -389,7 +389,7 @@ fn a_rejected_batch_refuses_and_applies_nothing() {
         ];
         assert_eq!(
             doc.apply_bindings(&mismatched),
-            Err(UICommandError::TransactionRejected)
+            Err(UICommandError::WrongValueKind)
         );
         assert_eq!(
             doc.get_element_by_id("score").unwrap().text_content(),

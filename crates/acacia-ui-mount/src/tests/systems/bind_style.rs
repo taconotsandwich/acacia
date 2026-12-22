@@ -175,7 +175,7 @@ fn invalid_writes_are_atomic_for_slots_and_collections() {
             )
             .unwrap_err()
         });
-        assert_eq!(err, UICommandError::TransactionRejected);
+        assert_eq!(err, UICommandError::WrongValueKind);
         let a_node = node_index(&world, entity, "#a");
         assert!(
             !UIWorldViews::new(&world)

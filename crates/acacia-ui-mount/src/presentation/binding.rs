@@ -151,8 +151,7 @@ pub fn apply_presentation_bindings(
 ) -> Result<bool, UICommandError> {
     let mut staged: Vec<(u32, UIBindingValue)> = Vec::with_capacity(updates.len());
     for update in updates {
-        let slot =
-            validate(world, state, update.binding, &update.value).map_err(|_| UICommandError::TransactionRejected)?;
+        let slot = validate(world, state, update.binding, &update.value)?;
         match staged.iter_mut().find(|(known, _)| *known == slot) {
             Some(entry) => entry.1 = update.value.clone(),
             None => staged.push((slot, update.value.clone())),
@@ -170,7 +169,7 @@ fn slot_of(state: &MountedUIInstance, binding: UIBindingId) -> Result<(u32, UIBi
     state
         .binding_slot(binding)
         .map(|(index, slot)| (index, slot.kind))
-        .ok_or(UICommandError::UnknownElement)
+        .ok_or(UICommandError::UnknownBinding)
 }
 
 pub(crate) fn validate_slot(
@@ -180,7 +179,7 @@ pub(crate) fn validate_slot(
     value: &UIBindingValue,
 ) -> Result<(), UICommandError> {
     let Some(declared) = state.binding_slots.get(slot as usize) else {
-        return Err(UICommandError::UnknownElement);
+        return Err(UICommandError::UnknownBinding);
     };
     if value.kind() != Some(declared.kind) {
         return Err(UICommandError::WrongValueKind);
