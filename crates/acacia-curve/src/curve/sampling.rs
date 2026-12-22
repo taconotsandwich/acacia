@@ -56,7 +56,8 @@ pub fn sample_keys<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
     }
     let (first, last) = (keys.time(0), keys.time(keys.len() - 1));
     match place(first, last, pre, post, time) {
-        Placement::Keys { time, cycles } => {
+        Placement::Held { time } => sample_inside(keys, interpolation, time),
+        Placement::Keys { time, cycles, .. } => {
             let value = sample_inside(keys, interpolation, time)?;
             if cycles == 0.0 {
                 return Ok(value);
@@ -80,9 +81,42 @@ pub fn sample_keys<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
                 End::Last => (keys.len() - 2, 1.0, last),
             };
             let value = sample_inside(keys, interpolation, end_time)?;
-            let rate = segment_rate(keys, interpolation, index, alpha)?;
+            let rate = segment_rate(keys, interpolation, index, alpha, 1.0)?;
             Ok(T::advance(&value, &rate, distance))
         }
+    }
+}
+
+/// How fast `keys` change per unit of time at `time`: the derivative of [`sample_keys`]
+/// with the same interpolation and extrapolations.
+///
+/// Inside the keys it is the slope of the segment around `time` through its ease. A `Step`
+/// curve, a `Clamp` side, a single key, keys that all share one time and a non-finite `time`
+/// do not change. A `PingPong` repeat running backwards changes the other way, and `Linear`
+/// keeps the slope at the end key.
+pub fn sample_keys_derivative<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
+    keys: &K,
+    interpolation: CurveInterpolation,
+    pre: CurveExtrapolation,
+    post: CurveExtrapolation,
+    time: f32,
+) -> Result<T::Rate, K::Error> {
+    let still = |value: T| {
+        let key = CurveKey::new(0.0, value);
+        T::segment_rate(CurveInterpolation::Step, [&key.value; 2], &key, &key, 0.0, 0.0)
+    };
+    if keys.len() < 2 || !time.is_finite() || interpolation == CurveInterpolation::Step {
+        return Ok(still(if keys.is_empty() { T::zero() } else { keys.value(0) }));
+    }
+    let (first, last) = (keys.time(0), keys.time(keys.len() - 1));
+    match place(first, last, pre, post, time) {
+        Placement::Held { .. } => Ok(still(keys.value(0))),
+        Placement::Keys { time, backwards, .. } => {
+            let (index, alpha) = find_segment_by(keys.len(), |i| keys.time(i), |t| keys.search_time(t), time);
+            segment_rate(keys, interpolation, index, alpha, if backwards { -1.0 } else { 1.0 })
+        }
+        Placement::Line { end: End::First, .. } => segment_rate(keys, interpolation, 0, 0.0, 1.0),
+        Placement::Line { end: End::Last, .. } => segment_rate(keys, interpolation, keys.len() - 2, 1.0, 1.0),
     }
 }
 
@@ -94,9 +128,12 @@ enum End {
 
 /// Where a sample time lands once the curve's extrapolation applies.
 enum Placement {
+    /// Hold the keys at `time`, which a `Clamp` side, a non-finite time or keys without a
+    /// span leave where it is.
+    Held { time: f32 },
     /// Read the keys at `time`, then shift the value by `cycles` repeats of the change from
-    /// the first key to the last.
-    Keys { time: f32, cycles: f32 },
+    /// the first key to the last. A repeat running `backwards` reads the keys in reverse.
+    Keys { time: f32, cycles: f32, backwards: bool },
     /// Continue from an end key along the curve's slope there for `distance` units of time.
     Line { end: End, distance: f32 },
 }
@@ -106,7 +143,7 @@ enum Placement {
 /// `Linear` hold the end key.
 pub fn wrap_time(first: f32, last: f32, pre: CurveExtrapolation, post: CurveExtrapolation, time: f32) -> f32 {
     match place(first, last, pre, post, time) {
-        Placement::Keys { time, .. } => time.clamp(first, last),
+        Placement::Held { time } | Placement::Keys { time, .. } => time.clamp(first, last),
         Placement::Line { end: End::First, .. } => first,
         Placement::Line { end: End::Last, .. } => last,
     }
@@ -118,14 +155,18 @@ fn place(first: f32, last: f32, pre: CurveExtrapolation, post: CurveExtrapolatio
     } else if time > last {
         (post, End::Last)
     } else {
-        return Placement::Keys { time, cycles: 0.0 };
+        return Placement::Keys {
+            time,
+            cycles: 0.0,
+            backwards: false,
+        };
     };
     let span = f64::from(last) - f64::from(first);
     if !time.is_finite() || span <= 0.0 {
-        return Placement::Keys { time, cycles: 0.0 };
+        return Placement::Held { time };
     }
     match extrapolation {
-        CurveExtrapolation::Clamp => Placement::Keys { time, cycles: 0.0 },
+        CurveExtrapolation::Clamp => Placement::Held { time },
         CurveExtrapolation::Linear => {
             let distance = match end {
                 End::First => time - first,
@@ -151,6 +192,7 @@ fn place(first: f32, last: f32, pre: CurveExtrapolation, post: CurveExtrapolatio
             Placement::Keys {
                 time: (inside as f32).clamp(first, last),
                 cycles,
+                backwards,
             }
         }
     }
@@ -188,13 +230,14 @@ fn sample_inside<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
 }
 
 /// How fast segment `index` changes per unit of time at its fraction `alpha`, through the
-/// first key's ease. A segment without length, or whose ease rises vertically there, does
-/// not change.
+/// first key's ease, times `direction`. A segment without length, or whose ease rises
+/// vertically there, does not change.
 fn segment_rate<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
     keys: &K,
     interpolation: CurveInterpolation,
     index: usize,
     alpha: f32,
+    direction: f64,
 ) -> Result<T::Rate, K::Error> {
     let k0 = keys.key(index)?;
     let k1 = keys.key(index + 1)?;
@@ -203,7 +246,7 @@ fn segment_rate<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
         Some(ease) => (ease.evaluate(alpha), ease.slope(alpha)),
         None => (alpha, 1.0),
     };
-    let scale = f64::from(slope) / (f64::from(k1.time) - f64::from(k0.time));
+    let scale = direction * f64::from(slope) / (f64::from(k1.time) - f64::from(k0.time));
     let scale = if scale.is_finite() { scale } else { 0.0 };
     let neighbours = [p0.as_ref().unwrap_or(&k0.value), p3.as_ref().unwrap_or(&k1.value)];
     Ok(T::segment_rate(interpolation, neighbours, &k0, &k1, alpha, scale))

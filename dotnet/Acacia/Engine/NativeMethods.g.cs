@@ -22266,6 +22266,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>How fast a typed Curve changes per unit of time at time: a rotation's angular velocity in xyz, a color's linear-light change.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_sample_derivative")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_curve_sample_derivative_native(IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation, byte shape, float time, IntPtr output);
+
+    internal static StatusCode acacia_curve_sample_derivative(IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation, byte shape, float time, IntPtr output)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_curve_sample_derivative_native(keys, count, interpolation, pre_extrapolation, post_extrapolation, shape, time, output);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_curve_sample_derivative_native(keys, count, interpolation, pre_extrapolation, post_extrapolation, shape, time, output);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_sample_derivative", __ffiStart);
+        }
+    }
+
     /// <summary>The time inside first..=last a stepped curve read holds at time under its extrapolation.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_wrap_time")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

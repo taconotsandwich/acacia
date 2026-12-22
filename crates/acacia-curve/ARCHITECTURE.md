@@ -31,7 +31,7 @@ Package: `acacia-core`. Zone: runtime.
 | `ease` | `Ease`, `EaseDirection`, `StepPosition`, `EaseWire`; evaluation, names, built-in indices |
 | `ease::slope` | Each ease's slope: the derivative of its value with respect to progress |
 | `curve` | `Curve<T>`, `CurveKey`, `CurveKeyIter`, `CurveInterpolation`, `CurveExtrapolation`, `CurveBacking`, `MAX_CURVE_KEYS`; segment search, `bake`, serde |
-| `curve::sampling` | `CurveKeySource`, `sample_keys` and `wrap_time`: the one sampler, inside the keys and past them |
+| `curve::sampling` | `CurveKeySource`, `sample_keys`, `sample_keys_derivative` and `wrap_time`: the one sampler of values and rates, inside the keys and past them |
 | `curve::value` | `CurveValue` and its impls for `f32`, `f64`, the glam vectors, `Quat`, `Color` and `Length`; the `f64` Hermite and Catmull-Rom segments and rates of each `f32` lane |
 | `curve::value::dynamic` | `CurveValue` for `Value`, read as the typed shape its keys hold |
 | `segment` | `CubicSegment` and its `SegmentPoint` and `SegmentScalar` bounds: value, derivative, de Casteljau split, the time-to-parameter solver and turning points; private, named through `engine` |
@@ -46,8 +46,9 @@ Package: `acacia-core`. Zone: runtime.
   `from_name` reads variant names and CSS keywords.
 - `Curve<T>`: lossless keys or an `Arc<dyn CurveBacking<T>>`
   (`engine::curve_from_compressed`), which `acacia-animation3d` uses for its ACL clips.
-  `pre_extrapolation` and `post_extrapolation` say how `sample` continues
-  past the keys; `try_evaluate` refuses non-finite time and empty curves.
+  `pre_extrapolation` and `post_extrapolation` say how `sample` and
+  `sample_derivative` continue past the keys; `try_evaluate` refuses
+  non-finite time and empty curves.
 - `CurveExtrapolation`: `Clamp` (the default) holds the end value, `Loop`
   and `PingPong` repeat the keyed range, `LoopWithOffset` also shifts each
   repeat by the last key minus the first, and `Linear` follows the slope
@@ -59,12 +60,7 @@ Package: `acacia-core`. Zone: runtime.
 - `CurveKey<T>`: `in_weight` and `out_weight` set how far its Hermite
   handles reach, a third of the segment when unset.
 - `CurveError`: why a key list, an easing or a wire value is refused.
-- `CubicSegment<T>`: four control points over `f32`, `f64` or the `f32`
-  glam vectors. `hermite` and `catmull_rom` build the points; `value`
-  and `derivative` evaluate at a parameter; `split` cuts it in two;
-  `parameter_at` solves a rising scalar segment for the parameter that
-  reaches a value; `turning_parameters` finds where an `f64` segment's
-  derivative is zero.
+- `CubicSegment<T>`: four control points over `f32`, `f64` or glam vectors.
 
 ## Flow
 
@@ -77,7 +73,9 @@ the left key's `Ease` reshapes the fraction, and the interpolation mode
 blends the neighbouring keys. `CubicSpline` and `CubicHermite` build a
 `CubicSegment` per `f32` lane in `f64` and read it at the fraction.
 `segment_rate` (through the ease's `slope`) and `advance` shift a repeat
-and follow a line.
+and follow a line. `sample_derivative` calls `sample_keys_derivative`,
+which places the time the same way and reads `segment_rate` there,
+negated in a backwards `PingPong` repeat.
 
 ## Invariants and decisions
 
@@ -105,21 +103,23 @@ and follow a line.
    rounded once, so Hermite overflow checks and extrema see the exact
    cubic.
 8. `Clamp` samples as a curve without extrapolation does. Non-finite
-   times, a single key, keys at one time and infinite end slopes hold.
+   times, a single key, keys at one time and infinite end slopes hold,
+   and their rate, a `Step` curve's and a `Clamp` side's are zero.
+9. `Curve<Color>` with `Step` is the gradient of hard color bands; there
+   is no gradient type.
 
 ## Dependencies
 
 - Workspace: `acacia-core` and `acacia-value`, without default features.
   External: `glam`, `libm`, `serde`, `thiserror`.
-- `acacia-ui-api` depends on it, and `dependency_contract` limits that
-  crate's first-party closure to `acacia-api-desc`, `acacia-binary`,
-  `acacia-core`, this crate, `acacia-derive`, `acacia-ecs`,
-  `acacia-events`, `acacia-profiler`, `acacia-reflect` and
-  `acacia-value`.
-- Dependents: `acacia-tween`, `acacia-ui`, `acacia-ui-api`,
-  `acacia-ui-style`, `acacia-animation3d`, `acacia-vfx`,
-  `acacia-audio-spatial`, `acacia-terrain`, `acacia-gizmos`, the model importers,
-  `acacia-scripting-ffi`, `acacia-tween-ffi` and `acacia`.
+- `dependency_contract` limits the first-party closure of `acacia-ui-api`
+  to `acacia-api-desc`, `acacia-binary`, `acacia-core`, this crate,
+  `acacia-derive`, `acacia-ecs`, `acacia-events`, `acacia-profiler`,
+  `acacia-reflect` and `acacia-value`.
+- Dependents: `acacia-tween`, `acacia-ui`, `acacia-ui-api`, `acacia-ui-style`,
+  `acacia-animation3d`, `acacia-vfx`, `acacia-audio-spatial`, `acacia-terrain`,
+  `acacia-gizmos`, the model importers, `acacia-scripting-ffi`,
+  `acacia-tween-ffi` and `acacia`.
 
 ## Features
 
@@ -131,20 +131,20 @@ and follow a line.
 - `src/tests/mod.rs`: Penner and spring endpoints, CSS presets and steps,
   validation, Hermite and per-key eases, `ValueCurve` over every shape,
   Catmull-Rom and slerp, serde, and `proptest` properties.
-- `src/tests/ease.rs`: wire bytes and names, closed forms between the
-  endpoints, parameterized against built-in eases, the bezier solver, and
-  critical points.
-- `src/tests/curve.rs`: wire bytes, key iteration, baking, linear pairs,
-  splines and Hermite segments over every value shape, strict
-  validation, and Hermite critical points.
+- `src/tests/ease.rs`: wire bytes and names, closed forms, the
+  parameterized eases, the bezier solver, and critical points.
+- `src/tests/curve.rs`: wire bytes, keys, baking, linear pairs, splines and
+  Hermite over every value shape, strict validation, critical points.
 - `src/tests/segment.rs`: Hermite and Catmull-Rom control points, value,
   derivatives and split, the parameter solver, and turning points.
 - `src/tests/slope.rs`: ease slopes. `src/tests/extrapolation.rs`: each
   extrapolation over interpolations and value shapes, `wrap_time` and
   serde. `src/tests/weights.rs`: weighted handles, slopes, turns, serde.
+  `src/tests/derivative.rs`: rates against finite differences, per
+  extrapolation and value shape, and stepped color bands.
 - `breadth.acacia-curve`.
 
 ## Entry points
 
 - `script`: opt-in script surface re-exporting `Curve`, `CurveError`, `CurveExtrapolation`, `CurveKey`, `CurveKeyIter`, `Ease` and their enums.
-- `engine`: cross-crate engine plumbing for compressed curve backings, `EaseWire` encoding/decoding, raw wire enum conversions, normalized-curve validation, ease and curve critical points, `hermite_slope`, the `CubicSegment` that `acacia-terrain`, `acacia-gizmos`, `acacia-gltf` and `acacia-tweening-editor` evaluate through, and `sample_keys` and `wrap_time`, which `acacia-scripting-ffi` samples C ABI keys with.
+- `engine`: cross-crate engine plumbing for compressed curve backings, `EaseWire` encoding/decoding, raw wire enum conversions, normalized-curve validation, ease and curve critical points, `hermite_slope`, the `CubicSegment` that `acacia-terrain`, `acacia-gizmos`, `acacia-gltf` and `acacia-tweening-editor` evaluate through, and `sample_keys`, `sample_keys_derivative` and `wrap_time`, which `acacia-scripting-ffi` samples C ABI keys with.

@@ -1,5 +1,5 @@
 use acacia_core::Color;
-use acacia_curve::engine::{CurveKeySource, sample_keys, wrap_time};
+use acacia_curve::engine::{CurveKeySource, sample_keys, sample_keys_derivative, wrap_time};
 use acacia_curve::{
     Curve, CurveError, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue, Ease, EaseWire, MAX_CURVE_KEYS,
     find_segment_by, step_index_by,
@@ -256,15 +256,131 @@ struct Sampling {
     post: CurveExtrapolation,
 }
 
-fn sample_typed<T: CurveValue>(
-    keys: &[FfiCurveKey],
+/// What a curve read returns: the value, or how fast it changes.
+#[derive(Clone, Copy)]
+enum Read {
+    Value,
+    Derivative,
+}
+
+/// How a value shape crosses the C ABI: its keys' values in, its values and rates out.
+struct Lanes<T: CurveValue> {
     unpack: fn(FfiCurveValue) -> T,
     pack: fn(T) -> FfiCurveValue,
+    pack_rate: fn(T::Rate) -> FfiCurveValue,
+}
+
+impl<T: CurveValue> Lanes<T> {
+    fn of(
+        unpack: fn(FfiCurveValue) -> T,
+        pack: fn(T) -> FfiCurveValue,
+        pack_rate: fn(T::Rate) -> FfiCurveValue,
+    ) -> Self {
+        Self {
+            unpack,
+            pack,
+            pack_rate,
+        }
+    }
+}
+
+fn read_typed<T: CurveValue>(
+    keys: &[FfiCurveKey],
+    lanes: Lanes<T>,
     sampling: Sampling,
+    read: Read,
     time: f32,
 ) -> Result<FfiCurveValue, StatusCode> {
-    let keys = RawKeys { keys, unpack };
-    sample_keys(&keys, sampling.interpolation, sampling.pre, sampling.post, time).map(pack)
+    let keys = RawKeys {
+        keys,
+        unpack: lanes.unpack,
+    };
+    let (interpolation, pre, post) = (sampling.interpolation, sampling.pre, sampling.post);
+    match read {
+        Read::Value => sample_keys(&keys, interpolation, pre, post, time).map(lanes.pack),
+        Read::Derivative => sample_keys_derivative(&keys, interpolation, pre, post, time).map(lanes.pack_rate),
+    }
+}
+
+/// Read typed keys from the C ABI at `time` and write the value or rate to `output`.
+///
+/// # Safety
+/// `keys` addresses `count` readable `FfiCurveKey` entries when `count > 0`.
+unsafe fn read_curve(
+    keys: *const FfiCurveKey,
+    count: u32,
+    [interpolation, pre_extrapolation, post_extrapolation, shape]: [u8; 4],
+    time: f32,
+    read: Read,
+    output: Out<'_, FfiCurveValue>,
+) -> StatusCode {
+    if output.is_null() {
+        return report("output", ArgError::Null { len: None });
+    }
+    if !time.is_finite() {
+        return curve_err(CurveError::NonFiniteTime);
+    }
+    if count as usize > MAX_CURVE_KEYS {
+        return curve_err(CurveError::TooManyKeys);
+    }
+    let interpolation = match decode_interpolation(interpolation) {
+        Ok(i) => i,
+        Err(status) => return status,
+    };
+    let pre = match decode_extrapolation(pre_extrapolation) {
+        Ok(e) => e,
+        Err(status) => return status,
+    };
+    let post = match decode_extrapolation(post_extrapolation) {
+        Ok(e) => e,
+        Err(status) => return status,
+    };
+    let sampling = Sampling {
+        interpolation,
+        pre,
+        post,
+    };
+    let shape = match decode_shape(shape) {
+        Ok(s) => s,
+        Err(status) => return status,
+    };
+    let keys = if count == 0 {
+        &[][..]
+    } else {
+        // SAFETY: caller supplies `count` readable keys.
+        match unsafe { slice(keys, count) } {
+            Ok(s) => s,
+            Err(err) => return report("keys", err),
+        }
+    };
+    let res = match shape {
+        ValueShape::Float => read_typed(
+            keys,
+            Lanes::of(unpack_float, pack_float, pack_float),
+            sampling,
+            read,
+            time,
+        ),
+        ValueShape::Vec2 => read_typed(keys, Lanes::of(unpack_vec2, pack_vec2, pack_vec2), sampling, read, time),
+        ValueShape::Vec3 => read_typed(keys, Lanes::of(unpack_vec3, pack_vec3, pack_vec3), sampling, read, time),
+        ValueShape::Vec4 => read_typed(keys, Lanes::of(unpack_vec4, pack_vec4, pack_vec4), sampling, read, time),
+        ValueShape::Quat => read_typed(keys, Lanes::of(unpack_quat, pack_quat, pack_vec3), sampling, read, time),
+        ValueShape::Color => read_typed(
+            keys,
+            Lanes::of(unpack_color, pack_color, pack_vec4),
+            sampling,
+            read,
+            time,
+        ),
+        _ => Err(StatusCode::InvalidArgument),
+    };
+    match res {
+        Ok(value) => {
+            output.write(value);
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
 }
 
 /// # Safety
@@ -367,63 +483,28 @@ pub unsafe extern "C" fn acacia_curve_sample(
     time: f32,
     output: Out<'_, FfiCurveValue>,
 ) -> StatusCode {
-    guard(|| {
-        if output.is_null() {
-            return report("output", ArgError::Null { len: None });
-        }
-        if !time.is_finite() {
-            return curve_err(CurveError::NonFiniteTime);
-        }
-        if count as usize > MAX_CURVE_KEYS {
-            return curve_err(CurveError::TooManyKeys);
-        }
-        let interpolation = match decode_interpolation(interpolation) {
-            Ok(i) => i,
-            Err(status) => return status,
-        };
-        let pre = match decode_extrapolation(pre_extrapolation) {
-            Ok(e) => e,
-            Err(status) => return status,
-        };
-        let post = match decode_extrapolation(post_extrapolation) {
-            Ok(e) => e,
-            Err(status) => return status,
-        };
-        let sampling = Sampling {
-            interpolation,
-            pre,
-            post,
-        };
-        let shape = match decode_shape(shape) {
-            Ok(s) => s,
-            Err(status) => return status,
-        };
-        let keys = if count == 0 {
-            &[][..]
-        } else {
-            // SAFETY: caller supplies `count` readable keys.
-            match unsafe { slice(keys, count) } {
-                Ok(s) => s,
-                Err(err) => return report("keys", err),
-            }
-        };
-        let res = match shape {
-            ValueShape::Float => sample_typed(keys, unpack_float, pack_float, sampling, time),
-            ValueShape::Vec2 => sample_typed(keys, unpack_vec2, pack_vec2, sampling, time),
-            ValueShape::Vec3 => sample_typed(keys, unpack_vec3, pack_vec3, sampling, time),
-            ValueShape::Vec4 => sample_typed(keys, unpack_vec4, pack_vec4, sampling, time),
-            ValueShape::Quat => sample_typed(keys, unpack_quat, pack_quat, sampling, time),
-            ValueShape::Color => sample_typed(keys, unpack_color, pack_color, sampling, time),
-            _ => Err(StatusCode::InvalidArgument),
-        };
-        match res {
-            Ok(value) => {
-                output.write(value);
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
-    })
+    let modes = [interpolation, pre_extrapolation, post_extrapolation, shape];
+    // SAFETY: the caller upholds this function's contract, which `read_curve` shares.
+    guard(|| unsafe { read_curve(keys, count, modes, time, Read::Value, output) })
+}
+
+/// # Safety
+/// `keys` addresses `count` readable `FfiCurveKey` entries when `count > 0`, and `output` is valid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_curve_sample_derivative(
+    keys: *const FfiCurveKey,
+    count: u32,
+    interpolation: u8,
+    pre_extrapolation: u8,
+    post_extrapolation: u8,
+    shape: u8,
+    time: f32,
+    output: Out<'_, FfiCurveValue>,
+) -> StatusCode {
+    let modes = [interpolation, pre_extrapolation, post_extrapolation, shape];
+    // SAFETY: the caller upholds this function's contract, which `read_curve` shares.
+    guard(|| unsafe { read_curve(keys, count, modes, time, Read::Derivative, output) })
 }
 
 /// # Safety

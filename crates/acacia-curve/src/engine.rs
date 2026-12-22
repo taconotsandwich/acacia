@@ -4,7 +4,7 @@
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-pub use crate::curve::sampling::{CurveKeySource, sample_keys, wrap_time};
+pub use crate::curve::sampling::{CurveKeySource, sample_keys, sample_keys_derivative, wrap_time};
 use crate::curve::{Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue};
 use crate::ease::{Ease, EaseDirection, EaseWire, StepPosition};
 use crate::error::CurveError;

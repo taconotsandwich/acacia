@@ -188,7 +188,18 @@ public sealed class Curve<T>
         return _keys[index].Value;
     }
 
-    internal unsafe FfiCurveValue SampleNative(ValueShape shape, float time)
+    internal unsafe FfiCurveValue SampleNative(ValueShape shape, float time) =>
+        ReadNative(shape, time, &NativeMethods.acacia_curve_sample);
+
+    /// <summary>How fast the curve changes at <paramref name="time"/>, as the native rate lanes.</summary>
+    internal unsafe FfiCurveValue SampleDerivativeNative(ValueShape shape, float time) =>
+        ReadNative(shape, time, &NativeMethods.acacia_curve_sample_derivative);
+
+    private unsafe FfiCurveValue ReadNative(
+        ValueShape shape,
+        float time,
+        delegate* <IntPtr, uint, byte, byte, byte, byte, float, IntPtr, StatusCode> read
+    )
     {
         if (!float.IsFinite(time))
             throw new ArgumentOutOfRangeException(nameof(time), time, "Sample time must be finite.");
@@ -198,7 +209,7 @@ public sealed class Curve<T>
         fixed (FfiCurveKey* ptr = _nativeKeys)
         {
             CheckStatus(
-                NativeMethods.acacia_curve_sample(
+                read(
                     (IntPtr)ptr,
                     checked((uint)_nativeKeys.Length),
                     (byte)Interpolation,
