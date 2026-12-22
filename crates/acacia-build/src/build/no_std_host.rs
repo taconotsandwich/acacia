@@ -142,7 +142,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Bui
     let spec = NoStdHostSpec {
         shape,
         plugins: ctx.host_plugins.clone(),
-        acacia_boot_dir: ctx.engine_source_root.join("crates/acacia-boot"),
+        acacia_boot_dir: super::embedded_host::host_engine_root(ctx, &ctx.host_plugins).join("crates/acacia-boot"),
         triple: triple.clone(),
         profiles: acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)?,
         heap_bytes: profile.heap_bytes_or_default(),

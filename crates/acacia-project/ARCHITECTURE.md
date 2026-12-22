@@ -84,8 +84,9 @@ scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild` too.
    `play/`, the server's in `play/server/`; one never touches the other's.
 2. An image is addressed by executable digest; new metadata alone is an error.
 3. Scripts build only against the engine the editor was compiled from, at
-   `acacia_paths::engine_source_root`: `EngineSource::require_current`
-   compares identities; two dirty trees match only in the same directory.
+   `acacia_paths::engine_source_root`: `EngineSource::require_current` compares
+   identities, and the directory of a dirty tree. Generated crates spell that
+   root as the project's crates do: Cargo tells packages apart by its spelling.
 4. Engine build units are shared between projects: `SharedBuildDir` keys a
    Cargo build directory by engine, toolchain and target, holds a shared
    lock while in use, and prunes the least recently used directories
@@ -103,11 +104,10 @@ scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild` too.
 8. `apply_changes` checks every file holds the expected bytes first, writes atomically and rolls back on error; reversed changes undo it.
 9. Bundle and Play staging share platform filters and destination reservations
    (case-insensitive on Windows and Apple platforms): a collision fails in both.
-10. An engine source copy (`engine_snapshot::retain`) holds exactly the
-    files Git tracks, with their working-tree content, and `vendor/`
-    without its download caches. A missing tracked file, a checkout without
-    `vendor/`, or a source or identity that changes while copying fails it.
-    A tree without `.git` is every file in it; untracked files never ship.
+10. An engine source copy (`engine_snapshot::retain`) holds exactly the files
+    Git tracks (without `.git`, every file) as the working tree has them, and
+    `vendor/` without its download caches. A missing tracked file or `vendor/`,
+    or a source or identity that changes while copying fails it.
 11. A runtime project's plugin crates of every kind (`[native_plugins]` and
     `[editor_plugins]`) name no engine crate but `acacia`: importer plugins
     use `acacia::editor::assets`, editor plugins `acacia::editor`, both

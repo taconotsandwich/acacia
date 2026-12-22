@@ -560,6 +560,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
         workspace_root: PathBuf::from("/authored"),
         target_directory: PathBuf::from("/authored/target"),
         links_script_api: true,
+        engine_root: acacia_paths::engine_source_root(),
     };
     for role in [RuntimeRole::Client, RuntimeRole::Server] {
         for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
@@ -638,6 +639,7 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
         workspace_root: PathBuf::from("/authored"),
         target_directory: PathBuf::from("/authored/target"),
         links_script_api: false,
+        engine_root: acacia_paths::engine_source_root(),
     };
     for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
         let selected = [plugin.clone()]

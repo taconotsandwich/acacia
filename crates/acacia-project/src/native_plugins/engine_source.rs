@@ -8,7 +8,7 @@ use std::{
 
 use acacia_asset::RuntimeRole;
 use acacia_engine_identity::{EngineBuildIdentity, capture};
-use cargo_metadata::{DependencyKind, Metadata, PackageId};
+use cargo_metadata::{DependencyKind, Metadata, Package, PackageId};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -155,6 +155,25 @@ impl EngineSource {
 #[cfg(test)]
 #[path = "../tests/native_plugins/engine_source.rs"]
 mod tests;
+
+/// The root of the engine at `engine` as the path dependencies of `packages`
+/// spell it, or `engine` as given when they name no crate of that engine.
+///
+/// Cargo keeps a path's spelling in a package's identity. A generated crate
+/// that reaches the engine through another symlink than the project's crates
+/// would link a second copy of every engine crate, which Cargo refuses as a
+/// package collision.
+pub(super) fn spelled_root(packages: &[Package], engine: &Path) -> PathBuf {
+    let Ok(canonical) = engine.canonicalize() else {
+        return engine.to_path_buf();
+    };
+    packages
+        .iter()
+        .flat_map(|package| &package.dependencies)
+        .filter_map(|dependency| dependency.path.as_ref()?.parent()?.parent())
+        .find(|root| root.canonicalize().is_ok_and(|root| root == canonical))
+        .map_or_else(|| engine.to_path_buf(), |root| root.as_std_path().to_path_buf())
+}
 
 fn resolve_script_graph(
     build_root: &Path,

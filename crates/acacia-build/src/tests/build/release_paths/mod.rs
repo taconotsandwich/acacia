@@ -78,3 +78,22 @@ fn target_flags_remain_target_scoped() {
     );
     assert!(resolved_command_env(&command, "CARGO_ENCODED_RUSTFLAGS").is_none());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_root_behind_a_symlink_is_remapped_under_both_spellings() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let engine = root.join("engine");
+    let link = root.join("linked");
+    std::fs::create_dir(&engine).unwrap();
+    std::os::unix::fs::symlink(&engine, &link).unwrap();
+    assert_eq!(
+        remap_flags(&[(link.clone(), "/engine"), (engine.clone(), "/project")]),
+        [
+            format!("--remap-path-prefix={}=/engine", link.display()),
+            format!("--remap-path-prefix={}=/engine", engine.display()),
+            format!("--remap-path-prefix={}=/project", engine.display()),
+        ]
+    );
+}

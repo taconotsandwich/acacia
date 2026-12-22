@@ -148,6 +148,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
                 key: key.clone(),
                 package_name: package_name.to_string(),
                 crate_dir: plugin_crate_dir,
+                engine_root: plugin.engine_root.clone(),
                 server_feature: super::embedded_host::plugin_declares_server_feature(parsed),
                 tests_feature: plugin.declared.declares_test_feature(),
                 features: plugin.declared.features.clone(),

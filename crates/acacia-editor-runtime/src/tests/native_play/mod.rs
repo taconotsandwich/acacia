@@ -21,6 +21,7 @@ fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
             features: Default::default(),
         },
         links_script_api: false,
+        engine_root: acacia_paths::engine_source_root(),
         workspace_root: PathBuf::from("/nonexistent/plugins/ghost"),
         target_directory: PathBuf::from("/nonexistent/plugins/ghost/target"),
     };

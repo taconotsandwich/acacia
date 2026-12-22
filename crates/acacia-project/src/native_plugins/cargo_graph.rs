@@ -13,6 +13,7 @@ pub(super) struct PluginGraph {
     pub scripts: bool,
     pub workspace_root: Utf8PathBuf,
     pub target_directory: Utf8PathBuf,
+    pub engine_root: std::path::PathBuf,
 }
 
 pub(super) fn resolve(
@@ -116,6 +117,7 @@ fn resolve_with(
         script_crate || (facade_script && turns_on_facade_script(&tree(&FACADE_FEATURES)?, &plugin.package_name));
     Ok(PluginGraph {
         scripts,
+        engine_root: super::engine_source::spelled_root(&metadata.packages, &acacia_paths::engine_source_root()),
         workspace_root: metadata.workspace_root,
         target_directory: metadata.target_directory,
     })

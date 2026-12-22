@@ -16,11 +16,11 @@ fn editor_plugin_must_belong_to_the_project_workspace() {
     let manifest = ProjectManifest::from_toml("[project]\nname = 'membership'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n[editor_plugins.plugin]\npath = 'plugin'\n").unwrap();
     crate::cargo_workspace::write_default(project.path(), &["unrelated"]).unwrap();
     let engine = super::super::EngineSource::editor_root().unwrap();
-    let error = validate_project_members(project.path(), &engine, &manifest, &|| false).unwrap_err();
+    let error = project_members(project.path(), &engine, &manifest, &|| false).unwrap_err();
     assert!(
         matches!(&error, EditorImageError::PluginNotWorkspaceMember { key, .. } if key == "plugin"),
         "{error}"
     );
     crate::cargo_workspace::write_default(project.path(), &["unrelated", "plugin"]).unwrap();
-    validate_project_members(project.path(), &engine, &manifest, &|| false).unwrap();
+    project_members(project.path(), &engine, &manifest, &|| false).unwrap();
 }

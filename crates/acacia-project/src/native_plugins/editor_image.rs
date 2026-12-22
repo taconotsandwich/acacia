@@ -6,7 +6,7 @@ use std::{
 };
 
 use acacia_asset::RuntimeRole;
-use cargo_metadata::{DependencyKind, Metadata};
+use cargo_metadata::{DependencyKind, Metadata, Package};
 use serde::{Deserialize, Serialize};
 
 use super::apply_runtime_role;
@@ -124,11 +124,12 @@ pub fn build(
     let _lock = acacia_process_supervisor::lock_file(lock, "build editor plugins", None, should_cancel)?;
     let engine = super::EngineSource::editor_root()?;
     check_editor_plugin_dependencies(&project, &engine, manifest)?;
-    validate_project_members(&project, &engine, manifest, should_cancel)?;
+    let members = project_members(&project, &engine, manifest, should_cancel)?;
     let generation = root.join(uuid::Uuid::new_v4().to_string());
     let source = generation.join("source");
     std::fs::create_dir_all(source.join("src/bin"))?;
-    let (cargo, library) = sources(&project, &engine, manifest)?;
+    let spelled_engine = super::engine_source::spelled_root(&members, &engine);
+    let (cargo, library) = sources(&project, &spelled_engine, manifest)?;
     std::fs::write(source.join("Cargo.toml"), cargo)?;
     std::fs::write(source.join("src/lib.rs"), library)?;
     std::fs::write(
@@ -237,12 +238,14 @@ pub(super) fn check_editor_plugin_dependencies(
     Ok(())
 }
 
-fn validate_project_members(
+/// The crates of the project's workspace, once every editor plugin is one of
+/// them.
+fn project_members(
     project: &Path,
     engine: &Path,
     manifest: &ProjectManifest,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
-) -> Result<(), EditorImageError> {
+) -> Result<Vec<Package>, EditorImageError> {
     crate::cargo_workspace::load(project)?;
     let mut metadata = command(project, engine)?;
     metadata.args(["metadata", "--format-version", "1", "--no-deps"]);
@@ -263,7 +266,7 @@ fn validate_project_members(
             });
         }
     }
-    Ok(())
+    Ok(graph.packages)
 }
 
 fn plugin_identities(

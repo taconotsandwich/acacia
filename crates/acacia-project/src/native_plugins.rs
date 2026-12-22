@@ -101,6 +101,10 @@ pub struct ResolvedNativePlugin {
     /// makes Play link the crate statically, and says nothing else: the crate
     /// may declare no scripts, and it may also export C functions.
     pub links_script_api: bool,
+    /// The engine source this tool builds against, spelled as the crates of
+    /// this plugin's workspace spell it. A crate that links the plugin names
+    /// its engine crates under this root, so that Cargo sees one engine.
+    pub engine_root: PathBuf,
 }
 
 impl ResolvedNativePlugin {
@@ -363,6 +367,7 @@ pub fn resolve_native_plugins_for_target(
                 workspace_root: graph.workspace_root.into_std_path_buf(),
                 target_directory: graph.target_directory.into_std_path_buf(),
                 links_script_api: graph.scripts,
+                engine_root: graph.engine_root,
             })
         })
         .collect()
