@@ -3,7 +3,9 @@ use crate::control::{ControlGuard, dispatch::QueuedRequest};
 use std::{path::PathBuf, time::Duration};
 
 impl SessionHandle {
-    /// Serve the editor socket verbs against this running session.
+    /// Serve the editor socket verbs against this running session, and name
+    /// the socket in the record of the editor that hosts it. The record names
+    /// the socket only while it answers.
     ///
     /// Observation, session identity, and direct `run` calls (`jobs.cancel`,
     /// `jobs.artifact`, `session.status`) answer from the board on the
@@ -22,17 +24,11 @@ impl SessionHandle {
                 handle.post_control(request)
             })
         })?;
-        let response = self.dispatch(EditorHostRequest::new(
-            acacia_editor_protocol::routes::api::AGENTIC_SESSION,
-        ));
-        if response.is_success() {
-            let handle = self.clone();
-            let value = serde_json::to_value(response.value).map_err(std::io::Error::other)?;
-            let record = serde_json::from_value(value).map_err(std::io::Error::other)?;
-            control.track_session(record, move || {
-                let project = handle.read().snapshot.project_path.clone();
-                (!project.is_empty()).then(|| PathBuf::from(project))
-            })?;
+        let presence = self
+            .with_session(|session| session.project_lock().presence().cloned())
+            .flatten();
+        if let (Some(presence), Some(board)) = (presence, &self.board) {
+            control.announce(presence, board.session_id())?;
         }
         Ok(control)
     }

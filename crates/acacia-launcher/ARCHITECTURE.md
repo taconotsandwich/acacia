@@ -77,8 +77,10 @@ records the session and recent entry. A thread then runs `follow_start`,
 which reads the snapshot every 50 ms until its verdict, a cancel or the
 editor's exit, and `wait_exit`, which watches an opened editor until it
 closes and says how it ended when it did not exit cleanly. Both ends
-reach the UI through `take_news`. `refresh` also follows the editors an
-earlier launcher started, found by the lock each holds. `opening_panel`
+reach the UI through `take_news`. `refresh` also follows the editors this
+launcher did not start, windowed or headless, found by the lock each
+holds on its project. One that has a snapshot of its own is followed from
+there; one that reports no start counts as open. `opening_panel`
 weighs each step by how long it took in the project's `last.json`.
 
 ## Invariants and decisions
@@ -92,8 +94,9 @@ weighs each step by how long it took in the project's `last.json`.
    a start this launcher spawned can be cancelled, which stops the
    editor; one found by its lock is only watched.
 4. A project is open when a recorded session's process runs or an editor
-   holds the project's startup lock, which also finds editors no session
-   records. An open project is never deleted or unregistered
+   holds the project's lock (`editor_lock` in `acacia-editor-protocol`),
+   which also finds editors no session records. An open project is never
+   started again, deleted or unregistered
    (`ProjectInUse`). Sessions whose process exited are pruned on
    `load_config` and `refresh`.
 5. A snapshot an earlier start left behind is never read as this one's:
@@ -112,7 +115,8 @@ weighs each step by how long it took in the project's `last.json`.
 
 - `acacia-core`, `acacia-paths`, `acacia-project`,
   `acacia-engine-packages`, `acacia-engine-identity` (`ENGINE_VERSION`
-  for the engine version check), `acacia-editor-protocol` (`startup`),
+  for the engine version check), `acacia-editor-protocol` (`startup`,
+  `editor_lock`),
   `acacia-process-supervisor`; `objc2-foundation` for the macOS trash,
   `trash` elsewhere.
 - Dependents: `acacia-launcher-app` and `acacia-launcher-ui`.
@@ -120,8 +124,9 @@ weighs each step by how long it took in the project's `last.json`.
 ## Testing
 
 - `src/tests/` per module: `store`, `sessions`, `project` (with
-  `checks`), `launch` (with `progress` and `watch`, against fake editors
-  and snapshots written through `StartupReport`) and `presentation`
+  `checks`), `launch` (with `progress` and `watch`, against fake editors,
+  snapshots written through `StartupReport` and project locks the tests
+  hold) and `presentation`
   (`list`, `notices`, `opening`, `wizard`), on temporary roots through
   `LauncherStore::at`. `src/tests/support.rs` holds the shared helpers
   and a fake `Trash`.

@@ -305,7 +305,7 @@ pub fn create_project_into_state(
     open_project(state, project_dir, None, HealDiagnostics::Silent, &|_| {})
 }
 
-fn normalize_project_dir(path: &Path) -> Result<PathBuf, EditorProjectError> {
+pub(super) fn normalize_project_dir(path: &Path) -> Result<PathBuf, EditorProjectError> {
     if path.as_os_str().is_empty() {
         return Err(EditorProjectError::EmptyPath);
     }

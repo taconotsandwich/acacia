@@ -71,7 +71,7 @@ pub(crate) fn start_editor(
     plan: EditorLaunchPlan,
 ) -> Result<Launch, LauncherError> {
     clean_inactive_sessions(config);
-    if editor_running(store, config, &plan.project_path)? {
+    if editor_running(config, &plan.project_path)? {
         return Ok(Launch::AlreadyOpen);
     }
     let files = store.startup_files(&plan.project_path);

@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use acacia_editor_protocol::editor_lock::find_editor;
 use acacia_editor_protocol::startup::snapshot::StartupVerdict;
 use acacia_editor_protocol::startup::{SnapshotError, StartupFiles, unix_now_ms};
 
@@ -33,8 +34,8 @@ const LOG_TAIL_LINES: usize = 20;
 /// The most of the log read for its tail.
 const LOG_TAIL_BYTES: u64 = 64 * 1024;
 
-/// The editor being followed: one this launcher started, or one an earlier
-/// launcher started, known by the lock it holds.
+/// The editor being followed: one this launcher started, or any other, known
+/// by the project lock it holds.
 pub enum EditorProcess {
     Spawned(Child),
     Attached,
@@ -42,6 +43,8 @@ pub enum EditorProcess {
 
 /// Where an editor reports, and what the launcher can see of it.
 pub struct Followed<'a> {
+    /// The project the editor opens.
+    pub project: &'a Path,
     pub files: &'a StartupFiles,
     /// The log the editor writes to, and where this start begins in it.
     pub log: &'a Path,
@@ -73,7 +76,7 @@ pub fn follow_start(followed: &Followed<'_>, editor: &mut EditorProcess) -> Open
         if let Some(outcome) = outcome {
             return end(followed, outcome);
         }
-        match exit(editor, followed.files) {
+        match exit(editor, followed.project) {
             Ok(None) => {}
             // The verdict is written before the editor exits, so one last
             // read settles the race between that write and the exit.
@@ -101,10 +104,11 @@ pub fn follow_start(followed: &Followed<'_>, editor: &mut EditorProcess) -> Open
     }
 }
 
-/// Wait for an editor whose start ended to exit, and say how it did when it
-/// did not exit cleanly. Setting `stop` stops an editor this launcher
-/// started, which is no crash; neither is an exit the launcher cannot see.
-pub fn wait_exit(files: &StartupFiles, editor: &mut EditorProcess, stop: &AtomicBool) -> Option<String> {
+/// Wait for the editor of `project`, whose start ended, to exit, and say how
+/// it did when it did not exit cleanly. Setting `stop` stops an editor this
+/// launcher started, which is no crash; neither is an exit the launcher cannot
+/// see.
+pub fn wait_exit(project: &Path, editor: &mut EditorProcess, stop: &AtomicBool) -> Option<String> {
     loop {
         if stop.load(Ordering::Relaxed)
             && let EditorProcess::Spawned(child) = editor
@@ -113,7 +117,7 @@ pub fn wait_exit(files: &StartupFiles, editor: &mut EditorProcess, stop: &Atomic
             let _ = child.wait();
             return None;
         }
-        match exit(editor, files) {
+        match exit(editor, project) {
             Ok(None) => {}
             Ok(Some(status)) => {
                 return status.filter(|status| !status.success()).map(describe);
@@ -182,16 +186,16 @@ fn read(
 }
 
 /// How the editor exited, once it has: the outer `None` while it runs, the
-/// inner one for an exit whose status the launcher cannot see. The launcher sees how an
-/// editor it started exited; another launcher's editor it sees only by the
-/// lock it frees.
-fn exit(editor: &mut EditorProcess, files: &StartupFiles) -> io::Result<Option<Option<ExitStatus>>> {
+/// inner one for an exit whose status the launcher cannot see. The launcher
+/// sees how an editor it started exited; any other it sees only by the lock of
+/// `project` it frees.
+fn exit(editor: &mut EditorProcess, project: &Path) -> io::Result<Option<Option<ExitStatus>>> {
     Ok(match editor {
         EditorProcess::Spawned(child) => child.try_wait()?.map(Some),
         // A probe that fails cannot tell, so the editor counts as running.
-        EditorProcess::Attached => match files.editor_running() {
-            Ok(false) => Some(None),
-            Ok(true) | Err(_) => None,
+        EditorProcess::Attached => match find_editor(project) {
+            Ok(None) => Some(None),
+            Ok(Some(_)) | Err(_) => None,
         },
     })
 }

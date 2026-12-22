@@ -1,16 +1,6 @@
-use std::path::Path;
-
 use serde_json::json;
 
-use super::{AgenticCall, AgenticJobStatus, MAX_MESSAGE_BYTES, RunArguments, session_record_path, sessions_dir};
-
-#[test]
-fn a_session_records_its_registration_inside_the_project() {
-    let project = Path::new("game");
-    let sessions = project.join(".acacia").join("editor").join("sessions");
-    assert_eq!(sessions_dir(project), sessions);
-    assert_eq!(session_record_path(project, "agent-1"), sessions.join("agent-1.json"));
-}
+use super::{AgenticCall, AgenticJobStatus, MAX_MESSAGE_BYTES, RunArguments};
 
 #[test]
 fn only_a_job_that_can_no_longer_change_is_terminal() {

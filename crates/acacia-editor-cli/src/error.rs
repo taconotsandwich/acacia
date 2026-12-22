@@ -73,8 +73,8 @@ pub enum EditorCliError {
     #[error("{0}")]
     RouteRejected(String),
 
-    #[error("Multiple editor sessions match; specify --session or --socket")]
-    MultipleMatchingSessions,
+    #[error(transparent)]
+    EditorLock(#[from] acacia_editor_protocol::editor_lock::EditorLockError),
 
     #[error("Socket {} already exists; select it explicitly or choose a new path", .path.display())]
     SocketAlreadyExists { path: PathBuf },
@@ -85,9 +85,6 @@ pub enum EditorCliError {
         stderr: String,
         log: PathBuf,
     },
-
-    #[error("Another host owns the requested socket")]
-    SocketOwnedByAnotherHost,
 
     #[error("{0}")]
     InvalidUsage(&'static str),

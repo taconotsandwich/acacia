@@ -1,6 +1,4 @@
-use std::fs::{self, OpenOptions};
-
-use acacia_file_lock::FileLock;
+use std::fs;
 
 use super::*;
 
@@ -32,30 +30,6 @@ fn the_files_are_named_in_the_startup_directory() {
     assert_eq!(files.dir(), Path::new("/state/startup"));
     assert_eq!(files.current(), Path::new("/state/startup/current.json"));
     assert_eq!(files.last(), Path::new("/state/startup/last.json"));
-    assert_eq!(files.lock(), Path::new("/state/startup/editor.lock"));
-}
-
-/// A lock is per open file, so this process holding it stands in for an
-/// editor holding it.
-#[test]
-fn an_editor_runs_while_it_holds_the_lock() {
-    let directory = tempfile::tempdir().unwrap();
-    let files = StartupFiles::in_dir(directory.path());
-    assert!(!files.editor_running().unwrap());
-
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(files.lock())
-        .unwrap();
-    let held = FileLock::lock(file).unwrap();
-    assert!(files.editor_running().unwrap());
-    // The probe leaves the lock as it found it.
-    assert!(files.editor_running().unwrap());
-    drop(held);
-    assert!(!files.editor_running().unwrap());
 }
 
 #[test]

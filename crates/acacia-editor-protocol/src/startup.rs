@@ -1,23 +1,21 @@
 //! What the editor reports to its launcher while it starts. The launcher
-//! names a directory in [`STARTUP_DIR_ENV`]; the editor keeps a snapshot of
-//! its start there and holds a lock in it for as long as it runs.
+//! names a directory in [`STARTUP_DIR_ENV`], and the editor keeps a snapshot
+//! of its start there.
 
 pub mod report;
 pub mod snapshot;
 
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{error, fmt, io};
 
-use acacia_file_lock::{FileLock, TryLockError};
 use serde::{Deserialize, Serialize};
 
 use snapshot::StartupSnapshot;
 
 /// The variable the launcher names the startup directory in. Without it, as
-/// in command-line and test runs, the editor reports nothing and takes no
-/// lock.
+/// in command-line and test runs, the editor reports nothing.
 pub const STARTUP_DIR_ENV: &str = "ACACIA_EDITOR_STARTUP_DIR";
 
 /// The steps of an editor start, in the order they run.
@@ -105,27 +103,6 @@ impl StartupFiles {
     /// The snapshot of the last start that reached Ready.
     pub fn last(&self) -> PathBuf {
         self.dir.join("last.json")
-    }
-
-    /// The lock an editor holds for its whole life.
-    pub fn lock(&self) -> PathBuf {
-        self.dir.join("editor.lock")
-    }
-
-    /// Whether an editor holds the lock. The probe holds a shared lock for an
-    /// instant, so probes never wait on each other and an editor taking the
-    /// lock waits on one for no longer than that.
-    pub fn editor_running(&self) -> io::Result<bool> {
-        let file = match OpenOptions::new().read(true).open(self.lock()) {
-            Ok(file) => file,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
-            Err(error) => return Err(error),
-        };
-        match FileLock::try_lock_shared(file) {
-            Ok(_) => Ok(false),
-            Err(TryLockError::WouldBlock(_)) => Ok(true),
-            Err(TryLockError::IO(error)) => Err(error),
-        }
     }
 
     /// The snapshot of the latest start, or `None` before the editor wrote

@@ -1,5 +1,3 @@
-use std::fs::OpenOptions;
-
 use crate::startup::snapshot::StartupVerdict;
 use crate::startup::{StartupStep, unix_now_ms};
 
@@ -108,42 +106,4 @@ fn a_failed_start_is_not_kept_as_the_last_one() {
         Some(StartupVerdict::Failed { ref reason, .. }) if reason == "missing world"
     ));
     assert!(files.read_last().unwrap().is_none());
-}
-
-#[test]
-fn the_report_holds_the_lock_while_it_lives_and_a_second_editor_cannot_take_it() {
-    let directory = tempfile::tempdir().unwrap();
-    let files = StartupFiles::in_dir(directory.path());
-    let report = StartupReport::to_dir(files.clone(), 1).unwrap();
-    assert!(files.editor_running().unwrap());
-
-    let second = StartupReport::to_dir(files.clone(), 2);
-    assert_eq!(second.err().map(|error| error.kind()), Some(io::ErrorKind::WouldBlock));
-    drop(report);
-    assert!(!files.editor_running().unwrap());
-}
-
-/// A launcher probing at the moment the editor takes the lock only delays
-/// it.
-#[test]
-fn a_probe_holding_the_lock_is_waited_out() {
-    let directory = tempfile::tempdir().unwrap();
-    let files = StartupFiles::in_dir(directory.path());
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(files.lock())
-        .unwrap();
-    let probe = FileLock::try_lock_shared(file).unwrap();
-    let release = thread::spawn(move || {
-        thread::sleep(Duration::from_millis(100));
-        drop(probe);
-    });
-
-    let report = StartupReport::to_dir(files.clone(), 1).unwrap();
-    release.join().unwrap();
-    assert!(files.editor_running().unwrap());
-    drop(report);
 }

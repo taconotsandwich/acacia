@@ -17,14 +17,17 @@ Package: none. Zone: runtime.
 - Merges package route groups from the process-wide `EditorRegistry`
   into `ROUTE_GROUPS` in a fixed order.
 - Defines the three agentic tools and their arguments, limits, job
-  statuses and session registration records.
+  statuses and the answer to `agentic.session`.
+- Holds the one lock an editor takes on its project and the record that
+  names the editor (`editor_lock`): `.acacia/editor/editor.lock` and
+  `.acacia/editor/editor.json` in the project.
 - Holds the data types both sides of the editor share: asset changes and
   previews, build profiles and targets, editor event kinds, field paths,
   viewport tool and gizmo shapes, and `GizmoIconComponent`, the registry
   entry by which a package marks a component's nodes with the scene
   view icon of a `GizmoKind` (light, camera or audio).
 - Defines how an editor reports its start to the launcher (`startup`):
-  the steps and events, the snapshot and lock files in the directory
+  the steps and events, the snapshot files in the directory
   `ACACIA_EDITOR_STARTUP_DIR` names, the editor's `StartupReport` and the
   launcher's reads of those files.
 - Defines the single-instance launcher lock and control socket
@@ -39,8 +42,9 @@ Package: none. Zone: runtime.
 | `routes` | `RouteSpec`, `RouteKind`, `RouteSurface`, `RouteBinding`, `RouteRequirement`, `RefreshTarget`, `RouteArgumentError`, `route_specs`, `route_spec`, `route_ids`, `registry_fingerprint`, argument validation |
 | `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed.rs` lists managed route ids; `ROUTE_GROUPS` |
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
-| `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `AgenticJobStatus`, `SessionRegistration`, `sessions_dir`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
+| `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `AgenticJobStatus`, `SessionRegistration`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
 | `callback` | Two-phase byte exchange helpers for managed editor callbacks |
+| `editor_lock` | `EditorLock`, `EditorPresence`, `EditorRecord`, `EditorEndpoint`, `HostMode`, `find_editor`, `ensure_closed`, `EditorLockError` |
 | `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types; `build` holds the profiles (`BuildProfileId::new` names target, configuration and role), `DirectBuildRequest`, `PlayerBuildCall` and the `BuildReport` with its output and executable paths |
 | `launcher` | `LAUNCHER_LOCK_FILE`, `LAUNCHER_SOCKET_FILE`, `LauncherLock`, `try_acquire_lock`, `LauncherControlGuard`, `send_focus` |
 | `startup` | `STARTUP_DIR_ENV`, `StartupStep`, `StartupEvent`, `StartupProgress`, `StartupFiles`, `unix_now_ms`; `startup::report` holds `StartupReport`, `startup::snapshot` holds `StartupSnapshot`, `StartupVerdict` and `StepDuration` |
@@ -61,12 +65,14 @@ Package: none. Zone: runtime.
   entries and other extensions.
 - `LinkedPackageEditor`: a registry entry naming a package editor crate
   compiled into the editor process, by its Rust plugin name.
+- `EditorPresence`: the lock an editor process holds as it opens,
+  replaces and closes its project, and the endpoint its record names.
+  `find_editor` answers who holds a project's lock (`OpenEditor`).
 - `StartupFiles`: one project's startup directory: `current.json` (the
-  latest start), `last.json` (the last start that reached Ready) and
-  `editor.lock`. `editor_running` probes the lock.
+  latest start) and `last.json` (the last start that reached Ready).
 - `StartupReport`: the editor's side of a start. It applies each
-  `StartupEvent` to a `StartupSnapshot` and writes it, and holds the lock
-  while it lives; `disabled` reports nothing.
+  `StartupEvent` to a `StartupSnapshot` and writes it; `disabled` reports
+  nothing.
 
 ## Invariants and decisions
 
@@ -89,15 +95,24 @@ Package: none. Zone: runtime.
    when `record` returns, items at most every 50 ms; a failed write is
    logged once and the start goes on. Each write renames a whole file
    over the snapshot, and nothing is taken after the first verdict.
-8. The editor holds the lock exclusively for its whole life, so
-   `StartupReport::to_dir` fails for a second editor on the project. A
-   launcher's probe holds it shared for an instant and never waits.
+8. One editor, windowed or headless, has a project open. It holds the
+   project's `editor.lock` exclusively from before it opens the project
+   until it closes it, and `EditorLock::acquire` fails for any other,
+   naming the holder. The OS frees the lock of a process that dies, so
+   the lock alone says whether an editor is open and a record beside a
+   free lock counts for nothing. A look (`find_editor`) holds it shared
+   for an instant and never waits.
+9. The holder writes its record right after it takes the lock, whole
+   (written beside itself and renamed), and names its endpoint only while
+   its socket answers: after the bind, and until just before it closes.
+10. The lock is a file inside the project, so every path to a project
+    reaches the same lock.
 
 ## Dependencies
 
 - `acacia-asset` (`RuntimeRole`, for build profile ids and reports),
   `acacia-core`, `acacia-scripting-tools`, `acacia-file-lock` (the
-  editor lock), `serde`, `serde_json`, `tracing`.
+  editor and launcher locks), `serde`, `serde_json`, `tracing`.
 - Dependents: every editor crate (`acacia-editor`, `acacia-editor-host`,
   `acacia-editor-client`, `acacia-editor-mcp`, `acacia-editor-cli`,
   `acacia-editor-runtime`, `acacia-editor-rs`, `acacia-play-child`), the
@@ -107,10 +122,12 @@ Package: none. Zone: runtime.
 ## Testing
 
 - `src/tests/`: registry, envelope helpers, asset, build, callback,
-  event, field path, viewport and agentic session types; `src/tests/launcher/`
+  event, field path, viewport and agentic session types;
+  `src/tests/editor_lock.rs` covers who gets a project, the record beside
+  the lock, stale records and a project change; `src/tests/launcher/`
   covers the launcher lock and control socket; `src/tests/startup/`
-  covers the files and lock, snapshot updates and durations, and when the
-  report writes.
+  covers the files, snapshot updates and durations, and when the report
+  writes.
 - `tests/integration/`: one binary covering wire shapes and value
   accessors, route names, kinds, groups, result types, similar-name
   hints, the fingerprint, the registry contract, and source scans that

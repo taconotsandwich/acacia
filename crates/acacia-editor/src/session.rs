@@ -4,7 +4,7 @@ use acacia_api_manifest::DescriptorManifest;
 use acacia_import::ProjectImportService;
 
 use crate::{
-    project::{self, EditorProjectError},
+    project::{self, EditorProjectError, ProjectLock},
     recent::{LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry},
     state::SnapshotHandle,
 };
@@ -215,6 +215,9 @@ pub struct EditorSession {
     recents_stamp: Option<crate::file_stamp::FileStamp>,
     recent_projects: Vec<RecentProjectEntry>,
     launcher: LauncherService,
+    /// The editor lock of the open project, which follows the session as it
+    /// opens another.
+    project_lock: ProjectLock,
     extensions: ExtensionDomain,
     jobs: JobDomain,
     scripts: ScriptDomain,
@@ -252,6 +255,7 @@ impl Default for EditorSession {
             recents_stamp: None,
             recent_projects: Vec::new(),
             launcher: LauncherService::new(),
+            project_lock: ProjectLock::default(),
             extensions: ExtensionDomain::default(),
             jobs: JobDomain::default(),
             scripts: ScriptDomain::default(),
@@ -289,6 +293,16 @@ impl EditorSession {
         self.recents_stamp = None;
         self.reread_recents();
         self
+    }
+
+    /// Have the session take the editor lock of each project it opens from
+    /// here on through `lock`.
+    pub fn set_project_lock(&mut self, lock: ProjectLock) {
+        self.project_lock = lock;
+    }
+
+    pub fn project_lock(&self) -> &ProjectLock {
+        &self.project_lock
     }
 
     /// The recent projects as the session last read them.
@@ -490,7 +504,7 @@ impl EditorSession {
 /// The command error kind a failed project operation reports.
 pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
     match err {
-        EditorProjectError::State(_) => EditorCommandErrorKind::State,
+        EditorProjectError::State(_) | EditorProjectError::EditorLock(_) => EditorCommandErrorKind::State,
         EditorProjectError::AssetRegistry(_)
         | EditorProjectError::Import(_)
         | EditorProjectError::AssetNotFound(_)

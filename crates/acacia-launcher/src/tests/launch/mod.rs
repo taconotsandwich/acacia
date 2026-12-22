@@ -1,3 +1,4 @@
+use acacia_editor_protocol::editor_lock::{EditorLock, HostMode};
 use acacia_editor_protocol::startup::report::StartupReport;
 use acacia_editor_protocol::startup::{StartupEvent, StartupStep};
 use acacia_paths::install::{Bundle, INSTALL_IDENTITY_FILE, Tool};
@@ -261,15 +262,17 @@ fn a_project_an_editor_holds_is_not_started_again() {
     let temp = tempfile::tempdir().unwrap();
     let (store, mut config, plan) = planned(temp.path(), temp.path().join("never-run"));
     let files = store.startup_files(&plan.project_path);
-    let editor = StartupReport::to_dir(files.clone(), 7).unwrap();
-    editor.record(StartupEvent::Step {
+    let report = StartupReport::to_dir(files.clone(), 7).unwrap();
+    report.record(StartupEvent::Step {
         step: StartupStep::Boot,
         detail: String::new(),
     });
 
-    let launch = start_editor(&store, &mut config, plan).unwrap();
-
-    assert!(matches!(launch, Launch::AlreadyOpen));
+    for mode in [HostMode::Live, HostMode::Headless] {
+        let _editor = EditorLock::acquire(&plan.project_path, mode).unwrap();
+        let launch = start_editor(&store, &mut config, plan.clone()).unwrap();
+        assert!(matches!(launch, Launch::AlreadyOpen), "{mode:?}");
+    }
     assert_eq!(
         files.read_current().unwrap().map(|snapshot| snapshot.pid),
         Some(7),

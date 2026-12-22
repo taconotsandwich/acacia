@@ -4,6 +4,7 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use acacia_editor::recent::{LauncherProjectAction, LauncherService, RecentProjectEntry};
+use acacia_editor_protocol::editor_lock::{EditorLock, HostMode};
 use acacia_editor_protocol::{EditorHostValue, routes::api};
 
 use super::*;
@@ -130,6 +131,46 @@ fn open_reports_project_validation_before_attempting_to_spawn() {
         .expect_err("invalid project must be rejected");
 
     assert!(matches!(error, ProjectWindowError::Project(_)));
+}
+
+#[test]
+fn a_project_that_is_open_is_refused_before_an_editor_starts_on_it() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let project = temp.path().join("open-project");
+    EditorSession::create_project(&project, None).expect("create project");
+    let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
+    let mut session = isolated_session(&temp);
+    let open = EditorLock::acquire(&project, HostMode::Live).expect("open the project");
+    let named = format!("windowed editor with process id {}", std::process::id());
+
+    let request = EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
+        .with_argument("path", project.join("acacia.toml").display().to_string().into());
+    let refused = coordinator
+        .dispatch_host_route(LauncherRoute::LauncherLauncherOpenProject, &mut session, &request)
+        .error
+        .expect("the project is open");
+    assert_eq!(refused.kind, EditorHostErrorKind::State);
+    assert!(refused.message.contains(&named), "{}", refused.message);
+
+    for (title, update) in [
+        ("Open Project", coordinator.open_from_picker(&mut session, &project)),
+        (
+            "Open Recent Project",
+            coordinator.open_recent(&mut session, &project, None),
+        ),
+    ] {
+        let notice = update.notice.expect("the user is told");
+        assert_eq!(notice.title, title);
+        assert!(notice.message.contains(&named), "{}", notice.message);
+        assert!(!update.refresh_recents);
+    }
+    assert!(session.recent_projects().is_empty());
+
+    drop(open);
+    assert!(matches!(
+        coordinator.open(&mut session, &project),
+        Err(ProjectWindowError::Spawn { .. })
+    ));
 }
 
 #[test]

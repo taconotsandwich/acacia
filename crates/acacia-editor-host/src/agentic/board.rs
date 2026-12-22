@@ -237,11 +237,15 @@ impl Board {
         if self.headless() { "headless" } else { "live" }
     }
 
+    pub(crate) fn session_id(&self) -> String {
+        self.events().id().to_owned()
+    }
+
     pub(super) fn session(&self, project: Option<PathBuf>) -> SessionRegistration {
         SessionRegistration {
             mode: self.mode().to_owned(),
             project,
-            session: self.events().id().to_owned(),
+            session: self.session_id(),
             pid: Some(std::process::id()),
             socket: None,
         }

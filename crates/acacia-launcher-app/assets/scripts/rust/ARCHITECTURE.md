@@ -109,7 +109,7 @@ input.
 - `tests/launcher/`: the project list (`projects`), the inspector's
   checks, keys, notices, the project creation sheet, settings and the engine
   build, and a start's progress reported by an in-process `StartupReport`
-  (`progress`).
+  beside the project lock the test holds (`progress`).
 - `tests/launcher/framework.rs`: an `acacia_test` script test that
   creates a project through clicks and typed input.
 - Steps: `breadth.acacia-launcher-ui`, `fast.launcher-ui-tests`.

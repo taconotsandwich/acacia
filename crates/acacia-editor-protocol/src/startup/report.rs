@@ -1,15 +1,14 @@
-//! The editor's side of a start: it keeps the snapshot on disk, and holds the
-//! lock that tells launchers it is running.
+//! The editor's side of a start: it keeps the snapshot on disk.
 
 use std::ffi::OsString;
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use acacia_file_lock::{FileLock, TryLockError};
+use serde::Serialize;
 
 use super::snapshot::StartupSnapshot;
 use super::{StartupEvent, StartupFiles, unix_now_ms};
@@ -18,8 +17,7 @@ use super::{StartupEvent, StartupFiles, unix_now_ms};
 /// never held back.
 const ITEM_INTERVAL: Duration = Duration::from_millis(50);
 
-/// Reports one start of the editor. It holds the editor lock while it lives,
-/// so it should live as long as the editor.
+/// Reports one start of the editor.
 pub struct StartupReport {
     writer: Option<Writer>,
 }
@@ -27,8 +25,6 @@ pub struct StartupReport {
 struct Writer {
     shared: Arc<Shared>,
     flusher: Option<JoinHandle<()>>,
-    // Declared last: it drops after the flusher wrote its last item.
-    _lock: FileLock,
 }
 
 struct Shared {
@@ -48,17 +44,14 @@ struct State {
 }
 
 impl StartupReport {
-    /// A report that writes nothing and takes no lock.
+    /// A report that writes nothing.
     pub fn disabled() -> Self {
         Self { writer: None }
     }
 
-    /// A report on the start of the editor `pid`, kept in `files`. It takes
-    /// the editor lock, and fails when another editor holds it: waiting would
-    /// stall this start for that editor's whole life.
+    /// A report on the start of the editor `pid`, kept in `files`.
     pub fn to_dir(files: StartupFiles, pid: u32) -> io::Result<Self> {
         fs::create_dir_all(files.dir())?;
-        let lock = take_lock(&files.lock())?;
         let shared = Arc::new(Shared {
             files,
             state: Mutex::new(State {
@@ -78,7 +71,6 @@ impl StartupReport {
             writer: Some(Writer {
                 shared,
                 flusher: Some(flusher),
-                _lock: lock,
             }),
         })
     }
@@ -179,44 +171,14 @@ fn item_wait(last_write: Option<Instant>, now: Instant, closed: bool) -> Option<
     (due > now).then(|| due - now)
 }
 
-/// Write `snapshot` to a file beside `path` and rename it over `path`, so a
-/// reader sees the old snapshot or the new one and never part of one.
-fn write_atomically(path: &Path, snapshot: &StartupSnapshot) -> io::Result<()> {
+/// Write `value` as JSON to a file beside `path` and rename it over `path`, so
+/// a reader sees the old value or the new one and never part of one.
+pub(crate) fn write_atomically(path: &Path, value: &impl Serialize) -> io::Result<()> {
     let mut temporary = OsString::from(path.as_os_str());
     temporary.push(".tmp");
     let temporary = PathBuf::from(temporary);
-    fs::write(&temporary, serde_json::to_vec(snapshot)?)?;
+    fs::write(&temporary, serde_json::to_vec(value)?)?;
     fs::rename(&temporary, path)
-}
-
-/// Take the editor lock at `path`. A launcher's probe holds it shared for an
-/// instant, so a shared holder is waited out; an exclusive one is another
-/// editor.
-fn take_lock(path: &Path) -> io::Result<FileLock> {
-    let open = || {
-        OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(path)
-    };
-    let file = match FileLock::try_lock(open()?) {
-        Ok(lock) => return Ok(lock),
-        Err(TryLockError::WouldBlock(file)) => file,
-        Err(TryLockError::IO(error)) => return Err(error),
-    };
-    match FileLock::try_lock_shared(file) {
-        Ok(probe) => drop(probe),
-        Err(TryLockError::WouldBlock(_)) => {
-            return Err(io::Error::new(
-                io::ErrorKind::WouldBlock,
-                "another editor holds the startup lock of this project",
-            ));
-        }
-        Err(TryLockError::IO(error)) => return Err(error),
-    }
-    FileLock::lock(open()?)
 }
 
 #[cfg(test)]

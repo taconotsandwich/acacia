@@ -9,9 +9,7 @@ use acacia_editor_protocol::startup::{STARTUP_DIR_ENV, StartupEvent, StartupFile
 use acacia_ui_mount::{UICanvas, UIDocumentStore};
 use acacia_window::PRIMARY_WINDOW_ID;
 
-/// Where the editor reports its startup to the launcher that started it. The
-/// report holds the editor lock, which tells launchers the editor runs, so
-/// this lives as long as the app.
+/// Where the editor reports its startup to the launcher that started it.
 #[derive(Clone)]
 pub(crate) struct EditorStartup(Arc<StartupReport>);
 impl Resource for EditorStartup {}

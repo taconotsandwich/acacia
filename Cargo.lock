@@ -2113,7 +2113,6 @@ dependencies = [
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-editor-shaders",
- "acacia-file-lock",
  "acacia-graph-editor",
  "acacia-import",
  "acacia-input-editor",
@@ -2145,7 +2144,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-editor-protocol",
  "acacia-paths",
- "serde",
  "serde_json",
  "tempfile",
  "tokio",

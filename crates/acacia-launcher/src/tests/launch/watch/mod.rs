@@ -2,6 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
+use acacia_editor_protocol::editor_lock::{EditorLock, HostMode};
 use acacia_editor_protocol::startup::report::StartupReport;
 use acacia_editor_protocol::startup::{StartupEvent, StartupStep};
 use tempfile::TempDir;
@@ -25,7 +26,7 @@ fn no_wake() {}
 
 /// Where a followed editor reports, and what the launcher keeps of it.
 struct Fixture {
-    _temp: TempDir,
+    project: TempDir,
     files: StartupFiles,
     log: PathBuf,
     log_start: u64,
@@ -35,18 +36,18 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let temp = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
         Self {
-            files: StartupFiles::in_dir(temp.path().join("startup")),
-            log: temp.path().join("editor.log"),
+            files: StartupFiles::in_dir(project.path().join("startup")),
+            log: project.path().join("editor.log"),
             log_start: 0,
             stop: AtomicBool::new(false),
             progress: Mutex::new(OpeningProgress::new(true, unix_now_ms())),
-            _temp: temp,
+            project,
         }
     }
 
-    /// A report for the editor `pid`, which the test holds in its place.
+    /// A report by the editor `pid`, made by the test in its place.
     fn report(&self, pid: u32) -> StartupReport {
         StartupReport::to_dir(self.files.clone(), pid).unwrap()
     }
@@ -54,6 +55,7 @@ impl Fixture {
     fn follow(&self, editor: &mut EditorProcess) -> OpeningOutcome {
         follow_start(
             &Followed {
+                project: self.project.path(),
                 files: &self.files,
                 log: &self.log,
                 log_start: self.log_start,
@@ -278,11 +280,12 @@ fn a_cancelled_start_stops_the_editor_this_launcher_started() {
     assert_eq!(progress.steps()[3].state, StepState::Cancelled);
 }
 
-/// An editor an earlier launcher started is known by its lock, so its exit
+/// An editor this launcher did not start is known by its lock, so its exit
 /// is seen without a status, and stopping does not stop it.
 #[test]
 fn an_attached_editor_is_followed_by_its_lock_and_never_stopped() {
     let fixture = Fixture::new();
+    let lock = EditorLock::acquire(fixture.project.path(), HostMode::Live).unwrap();
     let report = fixture.report(4242);
     report.record(step(StartupStep::Packages));
     fixture.stop.store(true, Ordering::Relaxed);
@@ -291,7 +294,7 @@ fn an_attached_editor_is_followed_by_its_lock_and_never_stopped() {
         let following = scope.spawn(|| fixture.follow(&mut EditorProcess::Attached));
         wait_for(&fixture, |progress| progress.snapshot.is_some());
         assert!(!following.is_finished(), "stopping must not end it");
-        drop(report);
+        drop(lock);
         following.join().unwrap()
     });
 
@@ -333,8 +336,7 @@ fn a_snapshot_unreadable_for_a_while_is_reported_until_it_reads_again() {
 #[cfg(unix)]
 #[test]
 fn an_editor_that_crashes_after_its_start_says_how() {
-    let temp = tempfile::tempdir().unwrap();
-    let files = StartupFiles::in_dir(temp.path());
+    let project = tempfile::tempdir().unwrap();
     let stop = AtomicBool::new(false);
     for (script, crash) in [
         ("sleep 0.1; kill -11 $$", Some("signal 11")),
@@ -342,30 +344,33 @@ fn an_editor_that_crashes_after_its_start_says_how() {
         ("exit 0", None),
     ] {
         let mut editor = EditorProcess::Spawned(editor(script));
-        assert_eq!(wait_exit(&files, &mut editor, &stop).as_deref(), crash, "{script}");
+        assert_eq!(
+            wait_exit(project.path(), &mut editor, &stop).as_deref(),
+            crash,
+            "{script}"
+        );
     }
 }
 
 #[test]
 fn waiting_for_the_exit_stops_an_editor_this_launcher_started_and_waits_out_another() {
-    let temp = tempfile::tempdir().unwrap();
-    let files = StartupFiles::in_dir(temp.path());
+    let project = tempfile::tempdir().unwrap();
     let stop = AtomicBool::new(true);
     let mut spawned = EditorProcess::Spawned(editor("sleep 30"));
-    assert_eq!(wait_exit(&files, &mut spawned, &stop), None);
+    assert_eq!(wait_exit(project.path(), &mut spawned, &stop), None);
     let EditorProcess::Spawned(mut child) = spawned else {
         unreachable!("the editor was spawned");
     };
     assert!(child.try_wait().unwrap().is_some());
 
-    let report = StartupReport::to_dir(files.clone(), 1).unwrap();
+    let lock = EditorLock::acquire(project.path(), HostMode::Headless).unwrap();
     let release = std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(100));
-        drop(report);
+        drop(lock);
     });
-    assert_eq!(wait_exit(&files, &mut EditorProcess::Attached, &stop), None);
+    assert_eq!(wait_exit(project.path(), &mut EditorProcess::Attached, &stop), None);
     release.join().unwrap();
-    assert!(!files.editor_running().unwrap());
+    assert_eq!(find_editor(project.path()).unwrap(), None);
 }
 
 #[test]

@@ -60,6 +60,55 @@ fn the_socket_changes_the_running_session_and_cleans_up_on_drop() {
 }
 
 #[test]
+fn the_editor_record_names_the_socket_while_it_answers() {
+    use acacia_editor_protocol::editor_lock::{EditorEndpoint, EditorPresence, HostMode, find_editor};
+
+    crate::initialize_editor_registry();
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("game");
+    std::fs::create_dir(&project).unwrap();
+    let path = temp.path().join("editor.sock");
+    let presence = EditorPresence::open(&project, HostMode::Headless).unwrap();
+    let thread = SessionThread::spawn_services(move || {
+        let mut session = EditorSession::new();
+        session.set_project_lock(acacia_editor::project::ProjectLock::of(presence));
+        EditorServices::headless(session).map_err(Into::into)
+    })
+    .unwrap();
+    let handle = thread.handle();
+    let record = || {
+        find_editor(&project)
+            .unwrap()
+            .expect("the session holds the lock")
+            .record
+            .unwrap()
+    };
+    assert_eq!(record().endpoint, None);
+
+    let server = handle.start_control(path.clone()).unwrap();
+    let mut stream = UnixStream::connect(&path).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let registration = exchange(&mut stream, EditorHostRequest::new(api::AGENTIC_SESSION));
+    let session = serde_json::to_value(registration.value).unwrap()["session"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(
+        record().endpoint,
+        Some(EditorEndpoint {
+            session,
+            socket: path.clone()
+        })
+    );
+
+    drop(stream);
+    drop(server);
+    assert_eq!(record().endpoint, None);
+    thread.stop().unwrap();
+    assert_eq!(find_editor(&project).unwrap(), None);
+}
+
+#[test]
 fn a_cancelled_queued_request_does_not_mutate_the_session() {
     crate::initialize_editor_registry();
     let thread = SessionThread::spawn(EditorSession::new).unwrap();

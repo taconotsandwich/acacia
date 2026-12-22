@@ -2,13 +2,20 @@ use crate::{
     editor::{component_manifest_for_project, session_with_manifest},
     error::EditorCliError,
 };
+use acacia_editor::project::ProjectLock;
 use acacia_editor_host::{editor_services::EditorServices, session_thread::SessionThread};
-use acacia_editor_protocol::{EditorHostRequest, routes::api};
+use acacia_editor_protocol::{
+    EditorHostRequest,
+    editor_lock::{EditorPresence, HostMode},
+    routes::api,
+};
 use std::{
     path::Path,
     time::{Duration, Instant},
 };
 
+/// Host a session on `project`, whose editor lock it holds for as long as it
+/// has the project open. Fails, naming it, when another editor does.
 pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliError> {
     let _span = tracing::info_span!(target: "acacia::editor_host", "editor_host_startup").entered();
     let started = Instant::now();
@@ -27,6 +34,7 @@ pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliEr
         let _spawn_span = tracing::info_span!(target: "acacia::editor_host", "spawn_session_thread").entered();
         SessionThread::spawn_services(move || {
             let mut session = session_with_manifest(manifest);
+            session.set_project_lock(ProjectLock::of(EditorPresence::new(HostMode::Headless)));
             if let Some(project) = project {
                 let response = acacia_editor::host::EditorHost.dispatch(
                     &mut session,

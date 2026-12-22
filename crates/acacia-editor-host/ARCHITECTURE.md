@@ -31,7 +31,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `startup`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
 | `editor_services`, `background_work`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter` |
-| `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`; `ControlRoute` |
+| `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`, which names the socket in the project's editor record while it answers; `ControlRoute` |
 | `builds`, `script_build`, `play_builds` | `BuildService` and its workers; the play build gate |
 | `play_runtime`, `play_presentation`, `play_input` | Play actions, Game View presentation, device forwarding |
 | `render_coordinator`, `world_view`, `scene_view_mode` | Surface scheduling, readback, World View surfaces (`take_render_pipeline_diagnostics` drained to `"rendering"` console warnings on tick) and their imports (`WorldViewImportStore`, keeping failed decodes, node instances via `canonicalize_project_node_file`), 2D/3D scene mode |
@@ -40,7 +40,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `import_watcher`, `lighting_bakes`, `navigation_bakes` | Auto-import (propagating Stage 2 downstream material changes and syncing root `CompiledAssetDiagnostic`s), failed-load retry from source (`EditorServices::request_failed_load_retry`, `EditorSession::take_failed_loads`, `RenderCoordinator::take_failed_loads`, once per object a session), and bakes, as background jobs |
 | `managed_editor`, `editor_events`, `extension_hooks` | Editor code loading, declarations, gizmos, tools, graph extensions, hooks and events |
 | `agentic` | The jobs board, job store and outputs |
-| `dock_windows`, `project_window`, `document_workflow`, `presentation` | Floating windows, project windows, document save decisions, `PresentationProvider`, editor DOM proxy/forwarder (`EditorDomProxy`, `EditorDomForward`, `EditorDomForwarder`, `apply_editor_dom_ops`) |
+| `dock_windows`, `project_window`, `document_workflow`, `presentation` | Floating windows, project windows (each an editor process of its own; a project any editor has open is refused), document save decisions, `PresentationProvider`, editor DOM proxy/forwarder (`EditorDomProxy`, `EditorDomForward`, `EditorDomForwarder`, `apply_editor_dom_ops`) |
 | `profiler_projection`, `profiler_metrics_projection`, `frame_diagnostics`, `game_view_metrics` | Profiler rows and frame metrics |
 | `route_samples` | One sample request per host route (`route-samples`) |
 

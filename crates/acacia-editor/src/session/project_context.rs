@@ -63,6 +63,7 @@ pub(crate) struct PreparedProjectReplacement {
     project: LoadedProjectInfo,
     resolved_component_manifest: Option<DescriptorManifest>,
     created_project_dir: Option<PathBuf>,
+    claim: project::ProjectClaim,
 }
 
 pub(crate) struct PreparedPackageRefresh {
@@ -108,9 +109,11 @@ impl PreparedProjectReplacement {
         let Self {
             import_service,
             created_project_dir,
+            claim,
             ..
         } = self;
         drop(import_service);
+        drop(claim);
         match created_project_dir {
             Some(path) if path.exists() => std::fs::remove_dir_all(path),
             _ => Ok(()),
@@ -219,10 +222,11 @@ impl EditorSession {
         path: impl AsRef<Path>,
     ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
         self.preflight_project_replacement()?;
+        let claim = self.project_lock.claim(path.as_ref())?;
         let mut candidate_state = EditorState::default();
         let (project, import_service) =
             project::open_project_into_state(&mut candidate_state, path, self.workspace.import_worker())?;
-        self.finish_project_replacement(candidate_state, import_service, project, None)
+        self.finish_project_replacement(candidate_state, import_service, project, None, claim)
     }
 
     pub(crate) fn prepare_created_project_replacement(
@@ -237,7 +241,14 @@ impl EditorSession {
             let mut candidate_state = EditorState::default();
             let (project, import_service) =
                 project::create_project_into_state(&mut candidate_state, path, template_id)?;
-            self.finish_project_replacement(candidate_state, import_service, project, created_project_dir.clone())
+            let claim = self.project_lock.claim(path)?;
+            self.finish_project_replacement(
+                candidate_state,
+                import_service,
+                project,
+                created_project_dir.clone(),
+                claim,
+            )
         })();
 
         match prepared {
@@ -263,6 +274,7 @@ impl EditorSession {
         import_service: ProjectImportService,
         project: LoadedProjectInfo,
         created_project_dir: Option<PathBuf>,
+        claim: project::ProjectClaim,
     ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
         candidate_state.set_settings_categories(self.workspace.state.settings_categories().to_vec());
         candidate_state.set_settings_pages(self.workspace.state.settings_pages().to_vec());
@@ -278,6 +290,7 @@ impl EditorSession {
             project,
             resolved_component_manifest: candidate_manifest,
             created_project_dir,
+            claim,
         })
     }
 
@@ -300,6 +313,12 @@ impl EditorSession {
         self.extensions
             .set_manifest_fallback(replacement.resolved_component_manifest);
         self.load_game_view_settings();
+        if let Err(error) = self.project_lock.hold(replacement.claim) {
+            self.workspace.state.report_error(
+                format!("Other programs cannot reach this editor: its record could not be written: {error}"),
+                "project",
+            );
+        }
         replacement.project
     }
 

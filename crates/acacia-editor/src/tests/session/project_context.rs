@@ -1,9 +1,13 @@
 use std::path::Path;
 
+use acacia_editor_protocol::editor_lock::{
+    EditorLock, EditorLockError, EditorPresence, HostMode, editor_dir, find_editor,
+};
 use acacia_node::NodeFile;
 
 use crate::{
     play::{PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult, PlayViewport},
+    project::ProjectLock,
     state::ConsoleEntry,
 };
 
@@ -383,4 +387,116 @@ fn a_default_session_keeps_no_recent_projects() {
     assert!(registered.recent_projects.is_empty());
     assert!(session.recent_projects().is_empty());
     assert!(session.publish_snapshot().recent_projects.is_empty());
+}
+
+fn is_open(project: &Path) -> bool {
+    find_editor(project).unwrap().is_some()
+}
+
+#[test]
+fn a_session_holds_the_editor_lock_of_the_project_it_has_open() {
+    let temp = tempfile::tempdir().unwrap();
+    let first_root = temp.path().join("first");
+    let second_root = temp.path().join("second");
+    EditorSession::create_project(&first_root, None).unwrap();
+    EditorSession::create_project(&second_root, None).unwrap();
+    let mut session = EditorSession::new();
+    assert!(session.project_lock().presence().is_none());
+    session.replace_project(&first_root).unwrap();
+    assert!(!is_open(&first_root), "a session no editor hosts takes no lock");
+
+    let mut session = EditorSession::new();
+    session.set_project_lock(ProjectLock::of(EditorPresence::new(HostMode::Live)));
+    assert!(session.project_lock().presence().is_some());
+    session.replace_project(&first_root).unwrap();
+    assert!(is_open(&first_root));
+
+    session.replace_project(&second_root).unwrap();
+    assert!(!is_open(&first_root));
+    assert!(is_open(&second_root));
+
+    // Another path to the open project opens it again under the same lock.
+    session.replace_project(second_root.join("acacia.toml")).unwrap();
+    assert!(is_open(&second_root));
+
+    drop(session);
+    assert!(!is_open(&second_root));
+}
+
+#[test]
+fn a_project_another_editor_has_open_does_not_replace_the_current_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let current_root = root.join("current");
+    let taken_root = root.join("taken");
+    EditorSession::create_project(&current_root, None).unwrap();
+    EditorSession::create_project(&taken_root, None).unwrap();
+    let mut session = EditorSession::new();
+    session.set_project_lock(ProjectLock::of(EditorPresence::new(HostMode::Headless)));
+    session.replace_project(&current_root).unwrap();
+    let _other = EditorLock::acquire(&taken_root, HostMode::Live).unwrap();
+
+    let refused = session.replace_project(&taken_root).unwrap_err();
+
+    let ProjectReplacementError::Project(refused) = refused else {
+        panic!("{refused}");
+    };
+    assert!(
+        matches!(
+            &*refused,
+            EditorProjectError::EditorLock(EditorLockError::AlreadyOpen { project, .. }) if *project == taken_root
+        ),
+        "{refused}"
+    );
+    assert_eq!(session.project_path(), current_root.to_string_lossy());
+    assert!(is_open(&current_root));
+}
+
+#[test]
+fn a_replacement_that_fails_leaves_no_lock_behind() {
+    let temp = tempfile::tempdir().unwrap();
+    let current_root = temp.path().join("current");
+    let candidate_root = temp.path().join("candidate");
+    let created_root = temp.path().join("created");
+    let folder = temp.path().join("not-a-project");
+    std::fs::create_dir(&folder).unwrap();
+    EditorSession::create_project(&current_root, None).unwrap();
+    EditorSession::create_project(&candidate_root, None).unwrap();
+    let mut session = EditorSession::new();
+    session.set_project_lock(ProjectLock::of(EditorPresence::new(HostMode::Live)));
+    session.replace_project(&current_root).unwrap();
+    session.set_component_manifest_resolver(failing_manifest);
+
+    let unopened = session.replace_project(&folder).unwrap_err();
+    assert!(matches!(unopened, ProjectReplacementError::Project(_)), "{unopened}");
+    assert!(!editor_dir(&folder).exists(), "a folder with no project gets no lock");
+    session.replace_project(&candidate_root).unwrap_err();
+    assert!(!is_open(&candidate_root));
+    assert!(
+        session
+            .prepare_created_project_replacement(&created_root, None)
+            .is_err()
+    );
+    assert!(!created_root.exists());
+    assert!(is_open(&current_root));
+}
+
+#[test]
+fn a_created_project_is_locked_until_it_is_rolled_back() {
+    let temp = tempfile::tempdir().unwrap();
+    let kept_root = temp.path().join("kept");
+    let dropped_root = temp.path().join("dropped");
+    let mut session = EditorSession::new();
+    session.set_project_lock(ProjectLock::of(EditorPresence::new(HostMode::Live)));
+
+    let created = session
+        .prepare_created_project_replacement(&dropped_root, None)
+        .unwrap();
+    assert!(is_open(&dropped_root));
+    created.rollback_created_project().unwrap();
+    assert!(!dropped_root.exists());
+
+    let created = session.prepare_created_project_replacement(&kept_root, None).unwrap();
+    session.commit_project_replacement(created);
+    assert!(is_open(&kept_root));
 }

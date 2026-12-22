@@ -42,7 +42,6 @@ acacia-editor-host = { path = "../acacia-editor-host", default-features = false 
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }

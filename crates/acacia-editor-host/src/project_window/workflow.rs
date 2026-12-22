@@ -77,6 +77,14 @@ impl ProjectWindowCoordinator {
                     .unwrap_or_else(|| path.display().to_string());
                 ConsoleEntry::info(format!("Opened {name} in a new editor window."), "project")
             }
+            Err(ProjectWindowError::EditorLock(error)) => {
+                update.notice = Some(ProjectNotice {
+                    title: if recent { "Open Recent Project" } else { "Open Project" },
+                    message: format!("Could not open {}\n\n{error}", path.display()),
+                });
+                update.refresh_recents = false;
+                return update;
+            }
             Err(ProjectWindowError::Project(error)) if !recent => {
                 update.notice = Some(ProjectNotice {
                     title: "Open Project",
@@ -117,6 +125,12 @@ impl ProjectWindowCoordinator {
                 };
             }
         };
+        let not_opened = |error: &dyn std::error::Error| {
+            ConsoleEntry::error(
+                format!("Failed to open the new project in a new editor window: {error}"),
+                "project",
+            )
+        };
         let entry = match self.create(session, &validated.project_dir, Some(template.to_owned())) {
             Ok(result) => {
                 let name = result.project.map(|entry| entry.name).unwrap_or(validated.name);
@@ -131,10 +145,8 @@ impl ProjectWindowCoordinator {
                     ..Default::default()
                 };
             }
-            Err(ProjectWindowError::Spawn { source, .. }) => ConsoleEntry::error(
-                format!("Failed to open the new project in a new editor window: {source}"),
-                "project",
-            ),
+            Err(ProjectWindowError::EditorLock(error)) => not_opened(&error),
+            Err(ProjectWindowError::Spawn { source, .. }) => not_opened(&source),
         };
         session.push_console_entry(entry);
         // Creation succeeded even when launching its window failed. Retrying

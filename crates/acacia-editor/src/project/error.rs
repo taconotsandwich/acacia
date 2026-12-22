@@ -30,6 +30,9 @@ pub enum EditorProjectError {
     #[error(transparent)]
     State(#[from] crate::state::EditorStateError),
 
+    #[error(transparent)]
+    EditorLock(#[from] acacia_editor_protocol::editor_lock::EditorLockError),
+
     #[error("no project is open")]
     NoOpenProject,
 
