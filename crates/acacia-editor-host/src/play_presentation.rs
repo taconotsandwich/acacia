@@ -19,9 +19,6 @@ use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUEST
 mod workflow;
 pub use workflow::{PlayBuildProgress, RebuildDecision};
 
-/// The children Play starts, whose builds it checks and asks for.
-const PLAY_ROLES: BuildRoles = BuildRoles::CLIENT;
-
 /// Which stop hooks this presentation still owes, independently of whether a
 /// backend has already died. Clones share the same delivery state.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -96,10 +93,10 @@ impl PlayPresentation {
             self.cancel_build_check();
             return Ok(false);
         }
-        let started = self
-            .build_gate
-            .borrow_mut()
-            .begin(std::path::Path::new(self.session.borrow().project_path()), PLAY_ROLES)?;
+        let started = self.build_gate.borrow_mut().begin(
+            std::path::Path::new(self.session.borrow().project_path()),
+            self.play_roles(),
+        )?;
         if started {
             let job = self.session.borrow().jobs().into_iter().rev().find(|job| {
                 job.status == EditorJobStatus::Running
@@ -114,6 +111,17 @@ impl PlayPresentation {
             self.cancel_build_check();
         }
         Ok(started)
+    }
+
+    /// The roles of the games the chosen plan starts. There are none when Play
+    /// cannot start the plan: nothing is built for it, and entering Play says
+    /// why it is refused.
+    fn play_roles(&self) -> BuildRoles {
+        self.session
+            .borrow()
+            .chosen_play_roles()
+            .map(BuildRoles::from_iter)
+            .unwrap_or_default()
     }
 
     pub fn poll_build_check(&self) -> crate::play_builds::PlayBuildPoll {

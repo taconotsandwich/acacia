@@ -81,6 +81,10 @@ impl PlayInstance {
         &self.name
     }
 
+    pub(super) fn is_server(&self) -> bool {
+        self.role.is_server()
+    }
+
     pub(super) fn is_essential(&self) -> bool {
         self.essential
     }
@@ -186,6 +190,7 @@ impl PlayInstance {
     /// Hold nothing more of the game once Play has ended. The first instance
     /// stays, and its backend then serves the editor, with the Game View's size.
     pub(super) fn leave_play(&mut self) {
+        self.role = RuntimeRole::default();
         self.headless = false;
         self.published_values = Vec::new();
     }
@@ -492,6 +497,9 @@ impl PlayInstance {
         height: u32,
         output: &Path,
     ) -> Result<RenderedFrame, SessionPlayError> {
+        if self.headless {
+            return Err(SessionPlayError::GameHasNoPicture);
+        }
         // A session that draws its own frames answers with the frame it drew,
         // so only one the editor draws needs the live transforms.
         if self.has_active_backend() && self.frames.is_none() {
@@ -512,13 +520,24 @@ impl PlayInstance {
         Ok(frame)
     }
 
+    /// Bake with the game's backend. The program of a server does not bake
+    /// for the editor, so a backend beside it does.
     pub(super) fn bake_nav_mesh(
         &mut self,
         vertices: &[f32],
         indices: &[u32],
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, SessionPlayError> {
-        let backend = self.backend_mut()?;
+        let mut beside;
+        let backend: &mut (dyn PlayModeBackend + Send) = if self.is_server() {
+            beside = self
+                .backend()?
+                .new_instance()
+                .ok_or(SessionPlayError::ServerBakesNoNavMesh)?;
+            beside.as_mut()
+        } else {
+            self.backend_mut()?
+        };
         backend
             .bake_nav_mesh(vertices, indices, params)
             .map_err(|error| SessionPlayError::NavMeshBakeFailed(Box::new(error)))

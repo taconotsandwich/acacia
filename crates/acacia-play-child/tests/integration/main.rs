@@ -32,6 +32,7 @@ mod launch_values;
 mod native_snapshots;
 #[cfg(feature = "editor-package-acacia-persistence")]
 mod persistence_saves;
+mod server_plan;
 #[cfg(feature = "editor-package-acacia-ui")]
 mod ui_inspection;
 

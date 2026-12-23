@@ -116,9 +116,10 @@ The Play input extension forwards a text-bearing key as one IPC request.
   and launch values both languages read, also after a reload that starts
   the child again, standard error lines (`launch_values.rs`),
   behavior and UI inspection, persistence save protection through the
-  staged child, and headless games (`headless.rs`): one in the shipped
+  staged child, headless games (`headless.rs`): one in the shipped
   child, one in a project's child across a script reload, and one whose
-  process holds no device on Linux.
+  process holds no device on Linux, and a session's plan of a server and
+  a client, each in the program of its role (`server_plan.rs`).
   Each test of a package builds only with that package's `editor-package-<id>` feature, since
   its project enables that package and the staged child is built with the
   same package features: `breadth.acacia-play-child` runs them,

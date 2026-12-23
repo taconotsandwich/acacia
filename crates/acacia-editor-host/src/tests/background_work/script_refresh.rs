@@ -204,6 +204,8 @@ impl Fixture {
 mod failures;
 #[path = "script_refresh/native.rs"]
 mod native;
+#[path = "script_refresh/play_roles.rs"]
+mod play_roles;
 #[path = "script_refresh/play_wait.rs"]
 mod play_wait;
 #[path = "script_refresh/preferences.rs"]

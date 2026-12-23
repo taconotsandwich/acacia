@@ -79,12 +79,14 @@ Package: `acacia-editor`. Zone: tooling.
    the project switches or Play starts or stops. Preview ids are never reused.
 8. `PlaySessionState` belongs to the session alone. `PlayDomain` holds Play, each `PlayInstance` one
    game and its backend, started from a `GameStart`. Every game pauses, steps, reloads and stops;
-   input and edits go to the focused one. A headless game hears nothing of the Game View. Play ends
-   with an essential game or the last. A game's `ConsoleEntry` names it. `play_published_values` holds
-   the newest values a game published until Play ends; they can be secrets, so nothing logs or shows
-   them. Play builds run outside IPC deadlines and include feature-specific images for projects
-   without Rust scripts. Loads a game or editor code (`EditorState::report_failed_load`) reports as
-   failed reach the host's import service through `take_failed_loads`.
+   input and edits go to the focused one. A headless game, which every server is, hears nothing of
+   the Game View and has no picture (`SessionPlayError::GameHasNoPicture`). A server takes no input,
+   and a navmesh bakes in a client beside it. Play ends with an essential game or the last. A game's
+   `ConsoleEntry` names it. `play_published_values` holds the newest values a game published until
+   Play ends; they can be secrets, so nothing logs or shows them. Play builds run outside IPC
+   deadlines and include feature-specific images for projects without Rust scripts. Loads a game or
+   editor code (`EditorState::report_failed_load`) reports as failed reach the host's import service
+   through `take_failed_loads`.
 9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or packed local NuGet
    source) with the source generator and weaver of `acacia_paths::ManagedToolSource`, which only a
    checkout builds, against the engine built for the project's package set (a server's scripts: for
@@ -103,10 +105,13 @@ Package: `acacia-editor`. Zone: tooling.
     undo step that preserves the multi-selection. Custom component editors and field drawers that
     support multi-edit get a section listing every selected node; the others get none, and their rows
     stay read-only under multi-selection.
-11. Play starts a plan: the editor's own, the project's or a package's `PlayPreset`, and the first of
-    them to use a name has it. A plan is refused before any of its games starts. A game that refers to
-    a published value starts in the step that finds it, and 30 seconds of unpaused Play without it end
-    Play. The chosen plan and the presets' numbers are the editor's own state for the project.
+11. Play starts a plan: the editor's own, the project's or a package's `PlayPreset`, and the first
+    of them to use a name has it. A plan is refused before any of its games starts;
+    `chosen_play_roles` names the roles whose builds it needs. A game starts in the world its plan
+    names, a server without one in `[build].server_startup_world`, any other in the open document,
+    which also stands for its own file, unsaved changes included. A game that refers to a published
+    value starts in the step that finds it, and 30 seconds of unpaused Play without it end Play. The
+    chosen plan and the presets' numbers are the editor's own state for the project.
 
 ## Dependencies
 

@@ -8,6 +8,9 @@ use crate::state::EditorStateError;
 use super::PlayAwaitedValue;
 use super::waiting::LONGEST_WAIT;
 
+/// What the Game View and a frame asked of a game without a window say.
+pub(super) const NO_PICTURE: &str = "This game has no picture.";
+
 /// Failure exporting GPU frame slot textures for a play session.
 #[derive(Debug, thiserror::Error)]
 pub enum FrameSlotExportError {
@@ -74,8 +77,6 @@ pub enum SessionPlanError {
     },
     #[error("Plan '{plan}': instance '{instance}' runs on the web; run it with acacia run --plan {plan}")]
     WebInstance { plan: String, instance: String },
-    #[error("Plan '{plan}': instance '{instance}' is a server, and Play cannot start a server yet.")]
-    ServerInstance { plan: String, instance: String },
     #[error(
         "Plan '{plan}': instance '{instance}' refers to '{{session:{key}}}', which Play has no value for; \
          run it with acacia run --plan {plan}"
@@ -172,10 +173,17 @@ pub enum SessionPlayError {
     InvalidKey(#[from] PlayKeyError),
     #[error("Failed to serialize world document for render: {0}")]
     SerializeWorldForRender(#[source] Box<EditorStateError>),
+    /// A server, or a client that runs headless, is asked for a frame.
+    #[error("{}", NO_PICTURE)]
+    GameHasNoPicture,
+    #[error("A server takes no input.")]
+    ServerTakesNoInput,
     #[error("Render failed: {0}")]
     RenderFailed(#[source] Box<PlayError>),
     #[error("Navmesh bake failed: {0}")]
     NavMeshBakeFailed(#[source] Box<PlayError>),
+    #[error("A server bakes no navmesh, and this play backend runs one game only.")]
+    ServerBakesNoNavMesh,
     #[error("Live edit skipped: {0}")]
     LiveEditNodeLookup(#[source] Box<EditorStateError>),
     #[error("Live edit skipped: {0}")]

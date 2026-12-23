@@ -13,6 +13,7 @@ use std::sync::Arc;
 use crate::play::{PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldView};
 use crate::state::Node;
 
+use super::error::NO_PICTURE;
 use super::instance::PlayInstance;
 use super::{PlayFrame, SessionPlayError};
 
@@ -236,7 +237,13 @@ impl PlayInstance {
         self.world.nodes.iter().find(|node| node.id == id)
     }
 
+    /// The camera the game draws with, or why it shows no picture.
     pub(super) fn camera_status(&self) -> Option<&str> {
-        self.world.camera_status.as_deref().filter(|_| self.state.is_active())
+        let status = if self.headless {
+            Some(NO_PICTURE)
+        } else {
+            self.world.camera_status.as_deref()
+        };
+        status.filter(|_| self.state.is_active())
     }
 }

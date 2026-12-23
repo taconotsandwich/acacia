@@ -1,4 +1,5 @@
-//! A project whose plan "arena" starts one game in a world of its own.
+//! A project whose plans start one game in a world of its own: "arena" a
+//! client, "dedicated" a server.
 
 use acacia_editor::play::PlayModeBackend;
 use acacia_editor::session::EditorSession;
@@ -7,7 +8,7 @@ use acacia_node::NodeFile;
 pub(crate) struct ArenaProject {
     /// The project on disk, for as long as its session is used.
     pub(crate) folder: tempfile::TempDir,
-    /// The world of the plan's game.
+    /// The world of the game of each plan.
     pub(crate) arena: NodeFile,
     /// The project open in the editor, with no world open.
     pub(crate) session: EditorSession,
@@ -23,7 +24,9 @@ impl ArenaProject {
         std::fs::write(
             root.join("acacia.toml"),
             "[project]\nname = \"arena-game\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
-             [[plans.arena.instance]]\nname = \"red\"\nworld = \"assets/worlds/arena.acacia\"\n",
+             [[plans.arena.instance]]\nname = \"red\"\nworld = \"assets/worlds/arena.acacia\"\n\
+             [[plans.dedicated.instance]]\nname = \"server\"\nrole = \"server\"\n\
+             world = \"assets/worlds/arena.acacia\"\n",
         )
         .unwrap();
         let (mut session, _) = EditorSession::open_project(&root, None).unwrap();
