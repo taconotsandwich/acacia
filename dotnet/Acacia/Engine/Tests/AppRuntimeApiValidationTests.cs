@@ -52,6 +52,7 @@ public class AppRuntimeApiValidationTests
         Assert.Throws<ArgumentException>(() => descriptor.Title = " ");
         Assert.Throws<ArgumentOutOfRangeException>(() => descriptor.Size = new WindowSize(0, 720));
         Assert.Throws<ArgumentOutOfRangeException>(() => descriptor.Mode = (WindowMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => descriptor.PresentMode = (PresentMode)4);
         Assert.Throws<ArgumentOutOfRangeException>(() => descriptor.CursorLockMode = (CursorLockMode)255);
     }
 

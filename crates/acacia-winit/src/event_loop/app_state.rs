@@ -24,7 +24,7 @@ use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event_loop::EventLoopProxy;
 
 #[cfg(not(target_arch = "wasm32"))]
-use super::frame_timing::{idle_control_flow, native_frame_due, native_frame_interval};
+use super::frame_timing::{idle_control_flow, native_frame_due, native_frame_interval, vsynced};
 use super::input::{SharedInputQueue, is_text_input};
 #[cfg(target_os = "ios")]
 use super::ios_scene;
@@ -204,7 +204,7 @@ impl AcaciaApp {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn native_frame_interval(&self) -> Option<Duration> {
         let config = self.player_config();
-        let vsync = self.primary_window_vsync().unwrap_or(config.vsync);
+        let vsync = self.primary_window_vsync().unwrap_or(vsynced(config.present_mode));
         native_frame_interval(
             config.target_frame_rate,
             vsync,
@@ -227,11 +227,11 @@ impl AcaciaApp {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn primary_window_vsync(&self) -> Option<bool> {
-        self.app
-            .world
-            .get_resource::<Windows>()
-            .and_then(|windows| windows.get(PRIMARY_WINDOW_ID).map(|state| state.vsync))
-            .or_else(|| self.app.world.get_resource::<WindowState>().map(|state| state.vsync))
+        let windows = self.app.world.get_resource::<Windows>();
+        let listed = windows.as_deref().and_then(|windows| windows.get(PRIMARY_WINDOW_ID));
+        let primary = self.app.world.get_resource::<WindowState>();
+        let state = listed.or(primary.as_deref());
+        state.map(|state| vsynced(state.present_mode))
     }
 
     #[cfg(not(target_arch = "wasm32"))]

@@ -360,7 +360,7 @@ pub use acacia_water::script as water;
 /// `Acacia.Engine.Window`: windows, their modes and the cursor lock.
 #[cfg(feature = "acacia-window")]
 pub mod window {
-    pub use acacia_app::script::WindowMode;
+    pub use acacia_app::script::{PresentMode, WindowMode};
     pub use acacia_core::script::CursorLockMode;
     pub use acacia_window::script::{WindowDescriptor, WindowId, WindowTheme};
 }

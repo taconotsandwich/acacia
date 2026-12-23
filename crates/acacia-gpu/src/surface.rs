@@ -65,9 +65,14 @@ impl Surface {
             TextureUsages::empty(),
             SurfaceAlpha::Opaque,
             ColorSpace::Linear,
+            acacia_app::PresentMode::On,
         )
     }
 
+    /// A surface over `target` that presents in `present_mode`, or in the
+    /// next mode [`acacia_app::PresentMode`] lists for it when the surface
+    /// lacks that one.
+    #[allow(clippy::too_many_arguments)]
     pub fn new_with_usage<T>(
         gpu: &GpuDevice,
         target: Arc<T>,
@@ -76,6 +81,7 @@ impl Surface {
         extra_usage: TextureUsages,
         alpha: SurfaceAlpha,
         color_space: ColorSpace,
+        present_mode: acacia_app::PresentMode,
     ) -> Result<Self, GpuError>
     where
         T: WindowSurfaceTarget + 'static,
@@ -88,9 +94,11 @@ impl Surface {
             extra_usage,
             alpha,
             color_space,
+            present_mode,
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn from_target(
         gpu: &GpuDevice,
         target: SharedSurfaceTarget,
@@ -99,12 +107,29 @@ impl Surface {
         extra_usage: TextureUsages,
         alpha: SurfaceAlpha,
         color_space: ColorSpace,
+        present_mode: acacia_app::PresentMode,
     ) -> Result<Self, GpuError> {
-        let owner = gpu.raw_device().clone();
-        let raw = owner.create_surface(SurfaceDescriptor {
+        let raw = gpu.raw_device().create_surface(SurfaceDescriptor {
             label: Some("Acacia surface".to_string()),
             target,
         })?;
+        Self::configure_new(gpu, raw, width, height, extra_usage, alpha, color_space, present_mode)
+    }
+
+    /// Configure `raw`, a surface the device has just made, and own it: one
+    /// that cannot be configured is destroyed.
+    #[allow(clippy::too_many_arguments)]
+    fn configure_new(
+        gpu: &GpuDevice,
+        raw: acacia_rhi::SurfaceHandle,
+        width: u32,
+        height: u32,
+        extra_usage: TextureUsages,
+        alpha: SurfaceAlpha,
+        color_space: ColorSpace,
+        present_mode: acacia_app::PresentMode,
+    ) -> Result<Self, GpuError> {
+        let owner = gpu.raw_device().clone();
         let capabilities = match owner.surface_capabilities(raw) {
             Ok(capabilities) => capabilities,
             Err(error) => {
@@ -112,14 +137,21 @@ impl Surface {
                 return Err(error.into());
             }
         };
-        let configuration =
-            match surface_configuration(&capabilities, width, height, true, extra_usage, alpha, color_space) {
-                Ok(configuration) => configuration,
-                Err(error) => {
-                    let _ = owner.destroy(ObjectHandle::Surface(raw));
-                    return Err(error);
-                }
-            };
+        let configuration = match surface_configuration(
+            &capabilities,
+            width,
+            height,
+            present_mode,
+            extra_usage,
+            alpha,
+            color_space,
+        ) {
+            Ok(configuration) => configuration,
+            Err(error) => {
+                let _ = owner.destroy(ObjectHandle::Surface(raw));
+                return Err(error);
+            }
+        };
         if let Err(error) = owner.configure_surface(raw, &configuration) {
             let _ = owner.destroy(ObjectHandle::Surface(raw));
             return Err(error.into());
@@ -146,8 +178,11 @@ impl Surface {
         }
     }
 
-    pub fn set_present_mode(&mut self, _gpu: &GpuDevice, vsync: bool) -> Result<(), GpuError> {
-        let mode = select_present_mode(&self.capabilities, vsync)?;
+    /// Present in `mode` from the next frame, or in the next mode
+    /// [`acacia_app::PresentMode`] lists for it when the surface lacks that
+    /// one. A surface that fails to reconfigure keeps its mode.
+    pub fn set_present_mode(&mut self, _gpu: &GpuDevice, mode: acacia_app::PresentMode) -> Result<(), GpuError> {
+        let mode = select_present_mode(&self.capabilities, mode)?;
         let previous = self.configuration.present_mode;
         self.configuration.present_mode = mode;
         if let Err(error) = self.owner.configure_surface(self.raw, &self.configuration) {
@@ -285,7 +320,7 @@ fn surface_configuration(
     capabilities: &SurfaceCapabilities,
     width: u32,
     height: u32,
-    vsync: bool,
+    present_mode: acacia_app::PresentMode,
     extra_usage: TextureUsages,
     alpha: SurfaceAlpha,
     color_space: ColorSpace,
@@ -317,7 +352,7 @@ fn surface_configuration(
         format,
         width: width.max(1),
         height: height.max(1),
-        present_mode: select_present_mode(capabilities, vsync)?,
+        present_mode: select_present_mode(capabilities, present_mode)?,
         alpha_mode,
         desired_maximum_frame_latency: capabilities.max_frame_latency.unwrap_or(2).clamp(1, 2),
         view_formats: Vec::new(),
@@ -346,16 +381,29 @@ fn surface_format(formats: &[TextureFormat], color_space: ColorSpace) -> Option<
     })
 }
 
-fn select_present_mode(capabilities: &SurfaceCapabilities, vsync: bool) -> Result<PresentMode, GpuError> {
-    let preferences: &[PresentMode] = if vsync {
-        &[PresentMode::Fifo, PresentMode::FifoRelaxed]
-    } else {
-        &[
+/// The first of `mode`'s presentation modes the surface offers, in the order
+/// [`acacia_app::PresentMode`] documents. Every list holds `Fifo`, which
+/// every surface offers.
+fn select_present_mode(
+    capabilities: &SurfaceCapabilities,
+    mode: acacia_app::PresentMode,
+) -> Result<PresentMode, GpuError> {
+    let preferences: &[PresentMode] = match mode {
+        acacia_app::PresentMode::Off => &[
+            PresentMode::Immediate,
+            PresentMode::Mailbox,
+            PresentMode::FifoRelaxed,
+            PresentMode::Fifo,
+        ],
+        acacia_app::PresentMode::Adaptive => &[PresentMode::FifoRelaxed, PresentMode::Fifo],
+        acacia_app::PresentMode::Mailbox => &[
             PresentMode::Mailbox,
             PresentMode::Immediate,
             PresentMode::FifoRelaxed,
             PresentMode::Fifo,
-        ]
+        ],
+        // `On`, and any mode this renderer does not know: wait for refresh.
+        _ => &[PresentMode::Fifo, PresentMode::FifoRelaxed],
     };
     preferences
         .iter()

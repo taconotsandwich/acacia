@@ -183,6 +183,7 @@ acacia-app	Acacia.Engine	data_enum	LaunchValueError			script
 acacia-app	Acacia.Engine	enum	ColorSpace			script
 acacia-app	Acacia.Engine	enum	FrameRenderMode			script
 acacia-app	Acacia.Engine	enum	FrameUpdateMode			script
+acacia-app	Acacia.Engine	enum	PresentMode			script
 acacia-app	Acacia.Engine	enum	WindowMode			script
 acacia-app	Acacia.Engine	field	ApplicationFocusEvent	focused		script
 acacia-app	Acacia.Engine	field	ApplicationSuspendEvent	suspended		script
@@ -267,6 +268,10 @@ acacia-app	Acacia.Engine	variant	LaunchValueError	InvalidKey	data	script
 acacia-app	Acacia.Engine	variant	LaunchValueError	MissingKey	unit	script
 acacia-app	Acacia.Engine	variant	LaunchValueError	MissingValue	data	script
 acacia-app	Acacia.Engine	variant	LaunchValueError	NotUtf8	data	script
+acacia-app	Acacia.Engine	variant	PresentMode	Adaptive	unit	script
+acacia-app	Acacia.Engine	variant	PresentMode	Mailbox	unit	script
+acacia-app	Acacia.Engine	variant	PresentMode	Off	unit	script
+acacia-app	Acacia.Engine	variant	PresentMode	On	unit	script
 acacia-app	Acacia.Engine	variant	WindowMode	Borderless	unit	script
 acacia-app	Acacia.Engine	variant	WindowMode	Exclusive	unit	script
 acacia-app	Acacia.Engine	variant	WindowMode	Windowed	unit	script
@@ -11031,14 +11036,14 @@ acacia-window	Acacia.Engine	field	WindowDescriptor	decorations		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	fit_primary_monitor		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	fullscreen		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	height		script
+acacia-window	Acacia.Engine	field	WindowDescriptor	present_mode		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	resizable		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	theme		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	title		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	transparent		script
-acacia-window	Acacia.Engine	field	WindowDescriptor	vsync		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	width		script
 acacia-window	Acacia.Engine	method	WindowId	is_primary	self	script
-acacia-window	Acacia.Engine	struct	WindowDescriptor		pub_fields=title,width,height,resizable,transparent,decorations,click_through,fit_primary_monitor,always_on_top,fullscreen,vsync,cursor_visible,cursor_grab,theme	script
+acacia-window	Acacia.Engine	struct	WindowDescriptor		pub_fields=title,width,height,resizable,transparent,decorations,click_through,fit_primary_monitor,always_on_top,fullscreen,present_mode,cursor_visible,cursor_grab,theme	script
 acacia-window	Acacia.Engine	struct	WindowId			script
 acacia-window	Acacia.Engine	variant	WindowTheme	Dark	unit	script
 acacia-window	Acacia.Engine	variant	WindowTheme	Light	unit	script

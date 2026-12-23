@@ -33,7 +33,7 @@ public sealed class Window
                 FitPrimaryMonitor = descriptor.FitPrimaryMonitor ? (byte)1 : (byte)0,
                 AlwaysOnTop = descriptor.AlwaysOnTop ? (byte)1 : (byte)0,
                 Mode = (byte)descriptor.Mode,
-                Vsync = descriptor.VSync ? (byte)1 : (byte)0,
+                PresentMode = (byte)descriptor.PresentMode,
                 CursorVisible = descriptor.CursorVisible ? (byte)1 : (byte)0,
                 CursorLockMode = (byte)descriptor.CursorLockMode,
             };
@@ -196,15 +196,26 @@ public sealed class Window
             );
     }
 
-    /// <summary>Whether presentation is synchronized to the display refresh.</summary>
-    public bool VSync
+    /// <summary>
+    /// How the window's frames reach the display. A surface that lacks the mode presents in the next one the mode's
+    /// fallback list names, and this keeps reporting the mode asked for.
+    /// </summary>
+    public PresentMode PresentMode
     {
-        get => ReadBoolByte(NativeMethods.acacia_window_is_vsync_enabled_by_id(Id.Value), nameof(VSync));
-        set =>
+        get
+        {
+            var mode = (PresentMode)NativeMethods.acacia_window_get_present_mode_by_id(Id.Value);
+            EnumGuards.ThrowIfUndefined(mode, nameof(PresentMode));
+            return mode;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
             ThrowIfFailed(
-                NativeMethods.acacia_window_set_vsync_by_id(Id.Value, value ? (byte)1 : (byte)0),
-                "failed to set window vsync"
+                NativeMethods.acacia_window_set_present_mode_by_id(Id.Value, (byte)value),
+                "failed to set window present mode"
             );
+        }
     }
 
     /// <summary>Whether the operating-system cursor is visible over the window.</summary>

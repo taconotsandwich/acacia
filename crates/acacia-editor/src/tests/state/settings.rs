@@ -27,7 +27,7 @@ fn sample_settings_categories() -> Vec<SettingsCategory> {
                 title: "Window".to_string(),
                 fields: vec![
                     settings_field("default_width", "Default Width", SettingsFieldType::Int),
-                    settings_field("vsync", "VSync", SettingsFieldType::Bool),
+                    settings_field("resizable", "Resizable", SettingsFieldType::Bool),
                 ],
             }],
         },
@@ -147,8 +147,11 @@ fn project_settings_value_merges_file_over_default_and_falls_back_when_absent() 
         .unwrap();
     assert_eq!(width.value, "1280");
     // Absent key falls back to empty (the schema carries no default).
-    let vsync = fields.iter().find(|field| field.field_key == "player/vsync").unwrap();
-    assert_eq!(vsync.value, "");
+    let resizable = fields
+        .iter()
+        .find(|field| field.field_key == "player/resizable")
+        .unwrap();
+    assert_eq!(resizable.value, "");
 }
 
 #[test]
@@ -219,7 +222,7 @@ fn project_settings_resolve_provider_defaults_under_authored_values() {
     let temp = tempfile::tempdir().unwrap();
     let mut player_defaults = acacia_binary::Table::new();
     player_defaults.insert("default_width".into(), acacia_binary::Value::Integer(1280));
-    player_defaults.insert("vsync".into(), acacia_binary::Value::Boolean(true));
+    player_defaults.insert("resizable".into(), acacia_binary::Value::Boolean(true));
     let mut nested_default = acacia_binary::Table::new();
     nested_default.insert("near".into(), acacia_binary::Value::Float(0.1));
     nested_default.insert("far".into(), acacia_binary::Value::Float(500.0));
@@ -237,7 +240,7 @@ fn project_settings_resolve_provider_defaults_under_authored_values() {
                     title: "Window".to_string(),
                     fields: vec![
                         settings_field("default_width", "Default Width", SettingsFieldType::Int),
-                        settings_field("vsync", "VSync", SettingsFieldType::Bool),
+                        settings_field("resizable", "Resizable", SettingsFieldType::Bool),
                         settings_field(
                             "clip",
                             "Clip",
@@ -275,7 +278,7 @@ fn project_settings_resolve_provider_defaults_under_authored_values() {
 
     // Unset keys resolve to their provider defaults without any file on disk.
     assert_eq!(state.project_setting("player/default_width").as_deref(), Some("1280"));
-    assert_eq!(state.project_setting("player/vsync").as_deref(), Some("true"));
+    assert_eq!(state.project_setting("player/resizable").as_deref(), Some("true"));
     assert_eq!(state.project_setting("player/clip.near").as_deref(), Some("0.1"));
     assert_eq!(state.project_setting("player/clip.far").as_deref(), Some("500"));
     assert_eq!(
@@ -294,12 +297,12 @@ fn project_settings_resolve_provider_defaults_under_authored_values() {
     std::fs::create_dir_all(&player_dir).unwrap();
     std::fs::write(
         player_dir.join("player.acaciadata"),
-        "vsync = false\n\n[clip]\nnear = 0.5\n",
+        "resizable = false\n\n[clip]\nnear = 0.5\n",
     )
     .unwrap();
 
     assert_eq!(state.project_setting("player/default_width").as_deref(), Some("1280"));
-    assert_eq!(state.project_setting("player/vsync").as_deref(), Some("false"));
+    assert_eq!(state.project_setting("player/resizable").as_deref(), Some("false"));
     assert_eq!(state.project_setting("player/clip.near").as_deref(), Some("0.5"));
     assert_eq!(state.project_setting("player/clip.far").as_deref(), Some("500"));
 }

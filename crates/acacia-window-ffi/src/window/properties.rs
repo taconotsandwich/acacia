@@ -4,8 +4,8 @@ use acacia_scripting_core::{StatusCode, report};
 use acacia_window::{WindowCommand, WindowId};
 
 use super::{
-    FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8, update_state_and_queue_by_id,
-    window_mode_from_u8, window_mode_to_u8, with_window_state_by_id,
+    FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8, present_mode_from_u8,
+    present_mode_to_u8, update_state_and_queue_by_id, window_mode_from_u8, window_mode_to_u8, with_window_state_by_id,
 };
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -215,26 +215,26 @@ pub extern "C" fn acacia_window_set_resizable_by_id(window_id: u64, resizable: u
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_window_is_vsync_enabled_by_id(window_id: u64) -> u8 {
+pub extern "C" fn acacia_window_get_present_mode_by_id(window_id: u64) -> u8 {
     acacia_ffi_abi::guard(|| {
-        with_window_state_by_id(window_id, |state| u8::from(state.vsync)).unwrap_or(FFI_ERROR_BOOL)
+        with_window_state_by_id(window_id, |state| present_mode_to_u8(state.present_mode)).unwrap_or(FFI_ERROR_ENUM)
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_window_set_vsync_by_id(window_id: u64, vsync: u8) -> StatusCode {
+pub extern "C" fn acacia_window_set_present_mode_by_id(window_id: u64, mode: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let vsync = match bool_from_u8(vsync, "vsync") {
-            Ok(value) => value,
-            Err(status) => return status,
+        let Some(mode) = present_mode_from_u8(mode) else {
+            set_last_error("invalid present mode");
+            return StatusCode::InvalidArgument;
         };
         update_state_and_queue_by_id(
             window_id,
-            |state| state.vsync = vsync,
-            WindowCommand::SetVsync {
+            |state| state.present_mode = mode,
+            WindowCommand::SetPresentMode {
                 id: WindowId(window_id),
-                vsync,
+                mode,
             },
         )
     })

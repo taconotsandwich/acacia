@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_helpers::backend::Fixture;
 
 fn capabilities() -> SurfaceCapabilities {
     SurfaceCapabilities {
@@ -16,7 +17,7 @@ fn transparent_surface_prefers_premultiplied_alpha() {
         &capabilities(),
         640,
         480,
-        true,
+        acacia_app::PresentMode::On,
         TextureUsages::empty(),
         SurfaceAlpha::Transparent,
         ColorSpace::Linear,
@@ -32,7 +33,7 @@ fn ordinary_surface_prefers_opaque_alpha() {
         &capabilities(),
         640,
         480,
-        true,
+        acacia_app::PresentMode::On,
         TextureUsages::empty(),
         SurfaceAlpha::Opaque,
         ColorSpace::Linear,
@@ -57,7 +58,7 @@ fn configured_format(formats: &[TextureFormat], color_space: ColorSpace) -> Text
         &capabilities,
         640,
         480,
-        true,
+        acacia_app::PresentMode::On,
         TextureUsages::empty(),
         SurfaceAlpha::Opaque,
         color_space,
@@ -116,4 +117,98 @@ fn a_surface_widens_its_usage_only_to_what_it_supports() {
         widened_usage(configured, configured, TextureUsages::COPY_SRC),
         Err(GpuError::UnsupportedSurfaceFormat(_))
     ));
+}
+
+fn presented(offered: &[PresentMode], mode: acacia_app::PresentMode) -> PresentMode {
+    let capabilities = SurfaceCapabilities {
+        present_modes: offered.to_vec(),
+        ..capabilities()
+    };
+    select_present_mode(&capabilities, mode).unwrap()
+}
+
+#[test]
+fn each_present_mode_takes_its_own_presentation_where_the_surface_offers_it() {
+    let every = [
+        PresentMode::Fifo,
+        PresentMode::FifoRelaxed,
+        PresentMode::Mailbox,
+        PresentMode::Immediate,
+    ];
+
+    assert_eq!(presented(&every, acacia_app::PresentMode::Off), PresentMode::Immediate);
+    assert_eq!(presented(&every, acacia_app::PresentMode::On), PresentMode::Fifo);
+    assert_eq!(
+        presented(&every, acacia_app::PresentMode::Adaptive),
+        PresentMode::FifoRelaxed
+    );
+    assert_eq!(
+        presented(&every, acacia_app::PresentMode::Mailbox),
+        PresentMode::Mailbox
+    );
+}
+
+#[test]
+fn a_present_mode_the_surface_lacks_falls_back_in_its_documented_order() {
+    use acacia_app::PresentMode::{Adaptive, Mailbox, Off, On};
+
+    let relaxed = [PresentMode::FifoRelaxed, PresentMode::Fifo];
+    let fifo = [PresentMode::Fifo];
+
+    assert_eq!(
+        presented(&[PresentMode::Mailbox, PresentMode::Fifo], Off),
+        PresentMode::Mailbox
+    );
+    assert_eq!(presented(&relaxed, Off), PresentMode::FifoRelaxed);
+    assert_eq!(presented(&fifo, Off), PresentMode::Fifo);
+    assert_eq!(presented(&[PresentMode::FifoRelaxed], On), PresentMode::FifoRelaxed);
+    assert_eq!(presented(&fifo, Adaptive), PresentMode::Fifo);
+    assert_eq!(
+        presented(&[PresentMode::Immediate, PresentMode::Fifo], Mailbox),
+        PresentMode::Immediate
+    );
+    assert_eq!(presented(&relaxed, Mailbox), PresentMode::FifoRelaxed);
+    assert_eq!(presented(&fifo, Mailbox), PresentMode::Fifo);
+    assert!(matches!(
+        select_present_mode(
+            &SurfaceCapabilities {
+                present_modes: Vec::new(),
+                ..capabilities()
+            },
+            On
+        ),
+        Err(GpuError::UnsupportedSurfaceFormat(_))
+    ));
+}
+
+#[test]
+fn a_new_surface_presents_in_the_mode_its_window_asks_for() {
+    let fixture = Fixture::with_surface(SurfaceCapabilities {
+        present_modes: vec![PresentMode::Fifo, PresentMode::Immediate],
+        ..capabilities()
+    });
+
+    let mut surface = Surface::configure_new(
+        &fixture.gpu,
+        acacia_rhi::SurfaceHandle::from_parts(1, 1).unwrap(),
+        640,
+        480,
+        TextureUsages::empty(),
+        SurfaceAlpha::Opaque,
+        ColorSpace::Linear,
+        acacia_app::PresentMode::Off,
+    )
+    .unwrap();
+    surface
+        .set_present_mode(&fixture.gpu, acacia_app::PresentMode::On)
+        .unwrap();
+
+    let configured: Vec<_> = fixture
+        .raw
+        .state()
+        .surface_configurations
+        .iter()
+        .map(|configuration| configuration.present_mode)
+        .collect();
+    assert_eq!(configured, [PresentMode::Immediate, PresentMode::Fifo]);
 }

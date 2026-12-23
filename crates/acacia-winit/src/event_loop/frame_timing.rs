@@ -1,5 +1,7 @@
 #[cfg(target_arch = "wasm32")]
 use acacia_app::PlayerSettings;
+#[cfg(any(not(target_arch = "wasm32"), test))]
+use acacia_app::PresentMode;
 #[cfg(any(target_arch = "wasm32", test))]
 use acacia_app::WebRenderScaleMode;
 #[cfg(any(not(target_arch = "wasm32"), test))]
@@ -40,6 +42,13 @@ pub(super) fn web_render_scale_from_values(
         WebRenderScaleMode::Fixed => fixed_scale,
         WebRenderScaleMode::Capped => dpr.min(max_scale),
     }
+}
+
+/// Whether a window presenting in `mode` waits for the display's refresh,
+/// which then paces the loop. Off and mailbox present without waiting.
+#[cfg(any(not(target_arch = "wasm32"), test))]
+pub(super) fn vsynced(mode: PresentMode) -> bool {
+    matches!(mode, PresentMode::On | PresentMode::Adaptive)
 }
 
 #[cfg(any(not(target_arch = "wasm32"), test))]

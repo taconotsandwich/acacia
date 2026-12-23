@@ -13,3 +13,14 @@ pub fn frame_update_mode_from_u8(value: u8) -> Option<crate::FrameUpdateMode> {
 pub fn frame_render_mode_from_u8(value: u8) -> Option<crate::FrameRenderMode> {
     crate::FrameRenderMode::from_u8(value)
 }
+
+/// The wire byte of [`PresentMode`](crate::PresentMode): `0 = Off`, `1 = On`,
+/// `2 = Adaptive`, `3 = Mailbox`, as C# `Acacia.Engine.Window.PresentMode`.
+pub const fn present_mode_as_u8(mode: crate::PresentMode) -> u8 {
+    mode.as_u8()
+}
+
+/// Decode a wire byte into [`PresentMode`](crate::PresentMode).
+pub const fn present_mode_from_u8(value: u8) -> Option<crate::PresentMode> {
+    crate::PresentMode::from_u8(value)
+}

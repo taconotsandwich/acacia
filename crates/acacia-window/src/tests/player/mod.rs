@@ -1,4 +1,4 @@
-use acacia_app::WindowMode;
+use acacia_app::{PresentMode, WindowMode};
 use acacia_input_core::cursor::CursorState;
 
 use super::*;
@@ -24,7 +24,7 @@ fn settings() -> PlayerSettings {
         click_through: true,
         fit_primary_monitor: true,
         always_on_top: true,
-        vsync: false,
+        present_mode: PresentMode::Mailbox,
         default_cursor_visible: false,
         default_cursor_lock_mode: CursorLockMode::Locked,
         ..PlayerSettings::default()
@@ -78,7 +78,7 @@ fn the_games_window_becomes_the_one_the_player_settings_describe() {
             click_through: true,
             fit_primary_monitor: true,
             always_on_top: true,
-            vsync: false,
+            present_mode: PresentMode::Mailbox,
             cursor_visible: false,
             cursor_grab: CursorLockMode::Locked,
             scale_factor: 2.0,

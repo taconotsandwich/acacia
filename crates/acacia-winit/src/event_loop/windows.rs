@@ -209,14 +209,15 @@ impl AcaciaApp {
                 .unwrap_or_else(|| window.inner_size());
             let extra_usage = self.surface_extra_usage(id);
             #[cfg(target_arch = "wasm32")]
-            let reused_primary_surface = if id == PRIMARY_WINDOW_ID {
-                if let Some(mut surface) = self.pending_primary_surface.take() {
-                    surface.resize(&gpu, size.width.max(1), size.height.max(1));
-                    self.surfaces.insert(id, surface);
-                    true
-                } else {
-                    false
+            let reused_primary_surface = if id == PRIMARY_WINDOW_ID
+                && let Some(mut surface) = self.pending_primary_surface.take()
+            {
+                surface.resize(&gpu, size.width.max(1), size.height.max(1));
+                if let Err(error) = surface.set_present_mode(&gpu, descriptor.present_mode) {
+                    eprintln!("failed to set the present mode of window {}: {error}", id.0);
                 }
+                self.surfaces.insert(id, surface);
+                true
             } else {
                 false
             };
@@ -231,13 +232,12 @@ impl AcaciaApp {
                     extra_usage,
                     SurfaceAlpha::from_transparency(descriptor.transparent),
                     self.surface_color_space(),
+                    descriptor.present_mode,
                 ) {
                     Ok(surface) => {
                         self.surfaces.insert(id, surface);
                     }
-                    Err(e) => {
-                        eprintln!("failed to create surface for window {}: {e}", id.0);
-                    }
+                    Err(e) => eprintln!("failed to create surface for window {}: {e}", id.0),
                 }
             };
         }
@@ -278,7 +278,7 @@ impl AcaciaApp {
             state.click_through = descriptor.click_through;
             state.fit_primary_monitor = descriptor.fit_primary_monitor;
             state.always_on_top = descriptor.always_on_top;
-            state.vsync = descriptor.vsync;
+            state.present_mode = descriptor.present_mode;
             state.cursor_visible = descriptor.cursor_visible
                 && !(descriptor.cursor_grab == CursorLockMode::Locked && applied_grab == CursorLockMode::Confined);
             state.cursor_grab = applied_grab;
@@ -426,20 +426,21 @@ impl AcaciaApp {
         };
         if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
             let extra_usage = self.surface_extra_usage(id);
-            let alpha = SurfaceAlpha::from_transparency(
-                self.app
-                    .world
-                    .get_resource::<Windows>()
-                    .is_some_and(|windows| windows.get(id).is_some_and(|state| state.transparent)),
-            );
+            let (transparent, present_mode) = self
+                .app
+                .world
+                .get_resource::<Windows>()
+                .and_then(|windows| windows.get(id).map(|state| (state.transparent, state.present_mode)))
+                .unwrap_or_default();
             match Surface::new_with_usage(
                 &gpu,
                 window.clone(),
                 size.width.max(1),
                 size.height.max(1),
                 extra_usage,
-                alpha,
+                SurfaceAlpha::from_transparency(transparent),
                 self.surface_color_space(),
+                present_mode,
             ) {
                 Ok(surface) => {
                     self.surfaces.insert(id, surface);

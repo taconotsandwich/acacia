@@ -48,7 +48,8 @@ pub use frame_demand::{FrameDemand, FrameWork};
 pub use launch_values::{LaunchValueError, LaunchValues};
 pub use layer_settings::{CollisionSettings, RenderLayerSettings, ZoneLayerSettings};
 pub use player_settings::{
-    ColorSpace, FrameRenderMode, FrameUpdateMode, PlayerSettings, WebCanvasResizePolicy, WebRenderScaleMode, WindowMode,
+    ColorSpace, FrameRenderMode, FrameUpdateMode, PlayerSettings, PresentMode, WebCanvasResizePolicy,
+    WebRenderScaleMode, WindowMode,
 };
 pub use plugin::{Plugin, PluginGroup};
 #[cfg(feature = "profiler-gpu")]

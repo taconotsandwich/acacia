@@ -149,7 +149,7 @@ fn writing_an_unset_default_setting_and_undoing_returns_the_key_to_unset() {
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let mut defaults = acacia_binary::Table::new();
     defaults.insert("default_width".into(), acacia_binary::Value::Integer(1280));
-    defaults.insert("vsync".into(), acacia_binary::Value::Boolean(true));
+    defaults.insert("resizable".into(), acacia_binary::Value::Boolean(true));
     let category = crate::settings_fields::SettingsCategory::new(
         "player",
         "Player",
@@ -166,8 +166,8 @@ fn writing_an_unset_default_setting_and_undoing_returns_the_key_to_unset() {
                         variants: None,
                     },
                     SettingsFieldDef {
-                        key: "vsync".to_string(),
-                        label: "VSync".to_string(),
+                        key: "resizable".to_string(),
+                        label: "Resizable".to_string(),
                         field_type: SettingsFieldType::Bool,
                         tooltip: None,
                         range: None,
@@ -184,21 +184,24 @@ fn writing_an_unset_default_setting_and_undoing_returns_the_key_to_unset() {
     let path = project_dir.join("settings/player/player.acaciadata");
     assert!(!path.exists(), "unset keys create no authored file");
     assert_eq!(session.project_setting("player/default_width").as_deref(), Some("1280"));
-    assert_eq!(session.project_setting("player/vsync").as_deref(), Some("true"));
+    assert_eq!(session.project_setting("player/resizable").as_deref(), Some("true"));
 
     // Writing one unset key authors only that key; sibling unset keys remain unset on disk.
     let edited = session.set_project_setting("player/default_width", "1920");
     assert_eq!(edited.status, EditorCommandStatus::Succeeded);
     let authored = std::fs::read_to_string(&path).unwrap();
     assert!(authored.contains("default_width = 1920"), "{authored}");
-    assert!(!authored.contains("vsync"), "sibling unset key stays unset: {authored}");
+    assert!(
+        !authored.contains("resizable"),
+        "sibling unset key stays unset: {authored}"
+    );
     assert_eq!(session.project_setting("player/default_width").as_deref(), Some("1920"));
-    assert_eq!(session.project_setting("player/vsync").as_deref(), Some("true"));
+    assert_eq!(session.project_setting("player/resizable").as_deref(), Some("true"));
 
     // Undoing returns the authored file to absent and the projected value to the provider default.
     let undone = session.undo();
     assert_eq!(undone.status, EditorCommandStatus::Succeeded);
     assert!(!path.exists(), "undo removes the authored file created for the edit");
     assert_eq!(session.project_setting("player/default_width").as_deref(), Some("1280"));
-    assert_eq!(session.project_setting("player/vsync").as_deref(), Some("true"));
+    assert_eq!(session.project_setting("player/resizable").as_deref(), Some("true"));
 }

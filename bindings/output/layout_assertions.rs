@@ -1546,7 +1546,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiWindowDescriptor, fit_primary_monitor) == 12);
     assert!(std::mem::offset_of!(FfiWindowDescriptor, always_on_top) == 13);
     assert!(std::mem::offset_of!(FfiWindowDescriptor, mode) == 14);
-    assert!(std::mem::offset_of!(FfiWindowDescriptor, vsync) == 15);
+    assert!(std::mem::offset_of!(FfiWindowDescriptor, present_mode) == 15);
     assert!(std::mem::offset_of!(FfiWindowDescriptor, cursor_visible) == 16);
     assert!(std::mem::offset_of!(FfiWindowDescriptor, cursor_lock_mode) == 17);
     assert!(std::mem::size_of::<FfiZone2D>() == 64);

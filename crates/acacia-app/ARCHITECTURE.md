@@ -42,7 +42,7 @@ Package: `acacia-core`. Zone: runtime.
 | `frame_demand` | `FrameDemand`, `FrameWork` |
 | `launch_values` | `LaunchValues`, `LaunchValueError`; the host's `LaunchValuesState`, `LaunchKey`, `PublishedValue`, `parse_assignment` |
 | `settings` | Provider trait, registry, schema; file scan and `SettingsDecodeError` in `src/settings/files.rs`, apply in `src/settings/load.rs`, declaration order and `SettingsTableOrderError` in `src/settings/order.rs` |
-| `player_settings` | `PlayerSettings`, `FrameUpdateMode`, `FrameRenderMode`, window and colour options |
+| `player_settings` | `PlayerSettings`, `FrameUpdateMode`, `FrameRenderMode`, `PresentMode` (saved as `present_mode`), window and colour options |
 | `layer_settings`, `render_layer_mask`, `tag_settings`, `testing_settings` | Layer, collision and tag settings; `RenderLayerMask`; with `authoring`, where test runs keep their results, as paths relative to the project that decoding refuses when they are absolute or hold `..`, a drive or a share (`acacia_paths::project_relative`); only authoring tools read it: no plugin group registers it and no build stages it |
 | `console_plugin` (`console`) | `ConsolePlugin`, `collect_logs_since` |
 | `profiler_plugin` (`profiler`) | `ProfilerPlugin`, `ProfilerConfigRes`, `ProfilerStateRes` |

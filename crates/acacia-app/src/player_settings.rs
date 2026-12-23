@@ -55,6 +55,55 @@ pub enum WebRenderScaleMode {
     Capped,
 }
 
+/// How a window hands its finished frames to the display.
+///
+/// A surface offers only some of these. When it lacks the mode asked for, the
+/// renderer presents in the first mode it has from that mode's list:
+///
+/// - `Off`: `Off`, `Mailbox`, `Adaptive`, `On`.
+/// - `On`: `On`, `Adaptive`.
+/// - `Adaptive`: `Adaptive`, `On`.
+/// - `Mailbox`: `Mailbox`, `Off`, `Adaptive`, `On`.
+///
+/// Every list holds `On`, which every surface presents. The window keeps
+/// reporting the mode asked for, not the one its surface took.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(rename_all = "lowercase")]
+#[non_exhaustive]
+pub enum PresentMode {
+    /// Each frame shows as soon as it is ready, without waiting for the
+    /// display's refresh: frames can tear, and the frame rate is not capped.
+    Off = 0,
+    /// Each frame waits for the display's next refresh: frames never tear,
+    /// and the frame rate follows the refresh rate.
+    #[default]
+    On = 1,
+    /// Frames wait for the refresh as with `On`, but one that misses its
+    /// refresh shows at once, so a late frame tears rather than waits.
+    Adaptive = 2,
+    /// The newest finished frame shows at each refresh, replacing an older one
+    /// still waiting: frames never tear, and the frame rate is not capped.
+    Mailbox = 3,
+}
+
+impl PresentMode {
+    pub(crate) const fn as_u8(self) -> u8 {
+        self as u8
+    }
+
+    pub(crate) const fn from_u8(value: u8) -> Option<Self> {
+        match value {
+            0 => Some(Self::Off),
+            1 => Some(Self::On),
+            2 => Some(Self::Adaptive),
+            3 => Some(Self::Mailbox),
+            _ => None,
+        }
+    }
+}
+
 /// Controls when gameplay update phases execute.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -108,7 +157,7 @@ pub struct PlayerSettings {
     pub click_through: bool,
     pub fit_primary_monitor: bool,
     pub always_on_top: bool,
-    pub vsync: bool,
+    pub present_mode: PresentMode,
     pub target_frame_rate: i32,
     pub frame_update_mode: FrameUpdateMode,
     pub frame_render_mode: FrameRenderMode,
@@ -134,7 +183,7 @@ impl Default for PlayerSettings {
             click_through: false,
             fit_primary_monitor: false,
             always_on_top: false,
-            vsync: true,
+            present_mode: PresentMode::On,
             target_frame_rate: -1,
             frame_update_mode: FrameUpdateMode::Continuous,
             frame_render_mode: FrameRenderMode::Continuous,
@@ -278,21 +327,29 @@ impl AuthoringSettingsProvider for PlayerSettings {
                     title: "Rendering".to_string(),
                     fields: vec![
                         SettingsFieldDef {
-                            key: "vsync".to_string(),
-                            label: "VSync".to_string(),
-                            field_type: SettingsFieldType::Bool,
+                            key: "present_mode".to_string(),
+                            label: "Present Mode".to_string(),
+                            field_type: SettingsFieldType::Enum,
                             tooltip: Some(
-                                "Synchronize rendering to display refresh rate".to_string(),
+                                "How frames reach the display: off shows each at once and can tear, \
+                                 on waits for each refresh, adaptive waits unless a frame is late, \
+                                 mailbox shows the newest frame at each refresh"
+                                    .to_string(),
                             ),
                             range: None,
-                            variants: None,
+                            variants: Some(vec![
+                                "off".to_string(),
+                                "on".to_string(),
+                                "adaptive".to_string(),
+                                "mailbox".to_string(),
+                            ]),
                         },
                         SettingsFieldDef {
                             key: "target_frame_rate".to_string(),
                             label: "Target Frame Rate".to_string(),
                             field_type: SettingsFieldType::Int,
                             tooltip: Some(
-                                "Positive target frame rate; non-positive values follow VSync when enabled or run uncapped when disabled"
+                                "Positive target frame rate; non-positive values follow the display refresh when the present mode is on or adaptive, and run uncapped when it is off or mailbox"
                                     .to_string(),
                             ),
                             range: None,

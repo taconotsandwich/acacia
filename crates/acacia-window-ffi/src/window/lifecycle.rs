@@ -4,7 +4,10 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as 
 use acacia_scripting_core::{StatusCode, report};
 use acacia_window::{PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommands, WindowDescriptor, WindowId, Windows};
 
-use super::{FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, window_mode_from_u8};
+use super::{
+    FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, present_mode_from_u8,
+    window_mode_from_u8,
+};
 use crate::ffi_types::FfiWindowDescriptor;
 
 fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowDescriptor, StatusCode> {
@@ -26,7 +29,10 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
     let click_through = bool_from_u8(ffi.click_through, "click through")?;
     let fit_primary_monitor = bool_from_u8(ffi.fit_primary_monitor, "fit primary monitor")?;
     let always_on_top = bool_from_u8(ffi.always_on_top, "always on top")?;
-    let vsync = bool_from_u8(ffi.vsync, "vsync")?;
+    let Some(present_mode) = present_mode_from_u8(ffi.present_mode) else {
+        set_last_error("invalid present mode");
+        return Err(StatusCode::InvalidArgument);
+    };
     let cursor_visible = bool_from_u8(ffi.cursor_visible, "cursor visible")?;
     let Some(cursor_grab) = cursor_lock_from_u8(ffi.cursor_lock_mode) else {
         set_last_error("invalid cursor lock mode");
@@ -44,7 +50,7 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
         fit_primary_monitor,
         always_on_top,
         fullscreen,
-        vsync,
+        present_mode,
         cursor_visible,
         cursor_grab,
         theme: acacia_window::WindowTheme::System,

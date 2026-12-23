@@ -124,7 +124,7 @@ fn enter_describes_the_games_window_from_the_projects_settings() {
     write_test_setting(
         project.path(),
         "settings/player/player.acaciadata",
-        "default_width = 1280\nfullscreen_mode = \"borderless\"\nvsync = false\n",
+        "default_width = 1280\nfullscreen_mode = \"borderless\"\npresent_mode = \"mailbox\"\n",
     );
     let mut backend = RuntimePlayBackend::new(&[]);
     backend
@@ -148,7 +148,7 @@ fn enter_describes_the_games_window_from_the_projects_settings() {
         .resource::<acacia_window::WindowState>();
     assert_eq!(state.title, "harbour");
     assert_eq!(state.fullscreen, acacia_app::WindowMode::Borderless);
-    assert!(!state.vsync);
+    assert_eq!(state.present_mode, acacia_app::PresentMode::Mailbox);
     assert_eq!((state.width, state.height), (640, 360));
 }
 

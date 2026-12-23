@@ -50312,49 +50312,49 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-    /// <summary>Return 1 when vsync is enabled for a runtime window surface.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_vsync_enabled_by_id")]
+    /// <summary>Get the present mode asked of a runtime window. 0 = Off, 1 = On, 2 = Adaptive, 3 = Mailbox; 255 when the window is unknown.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_present_mode_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_window_is_vsync_enabled_by_id_native(ulong window_id);
+    private static partial byte acacia_window_get_present_mode_by_id_native(ulong window_id);
 
-    internal static byte acacia_window_is_vsync_enabled_by_id(ulong window_id)
+    internal static byte acacia_window_get_present_mode_by_id(ulong window_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_window_is_vsync_enabled_by_id_native(window_id);
+            return acacia_window_get_present_mode_by_id_native(window_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_window_is_vsync_enabled_by_id_native(window_id);
+            return acacia_window_get_present_mode_by_id_native(window_id);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_is_vsync_enabled_by_id", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_present_mode_by_id", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-    /// <summary>Set vsync for a runtime window surface.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_vsync_by_id")]
+    /// <summary>Set a runtime window's present mode. 0 = Off, 1 = On, 2 = Adaptive, 3 = Mailbox. A surface that lacks the mode presents in the next one its fallback list names.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_present_mode_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_window_set_vsync_by_id_native(ulong window_id, byte vsync);
+    private static partial StatusCode acacia_window_set_present_mode_by_id_native(ulong window_id, byte mode);
 
-    internal static StatusCode acacia_window_set_vsync_by_id(ulong window_id, byte vsync)
+    internal static StatusCode acacia_window_set_present_mode_by_id(ulong window_id, byte mode)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_window_set_vsync_by_id_native(window_id, vsync);
+            return acacia_window_set_present_mode_by_id_native(window_id, mode);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_window_set_vsync_by_id_native(window_id, vsync);
+            return acacia_window_set_present_mode_by_id_native(window_id, mode);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_vsync_by_id", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_present_mode_by_id", __ffiStart);
         }
     }
 

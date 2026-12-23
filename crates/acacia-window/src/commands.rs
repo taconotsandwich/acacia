@@ -1,4 +1,4 @@
-use acacia_app::WindowMode;
+use acacia_app::{PresentMode, WindowMode};
 use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::Resource;
 
@@ -45,9 +45,9 @@ pub enum WindowCommand {
         id: WindowId,
         resizable: bool,
     },
-    SetVsync {
+    SetPresentMode {
         id: WindowId,
-        vsync: bool,
+        mode: PresentMode,
     },
     SetCursorVisible {
         id: WindowId,
@@ -177,12 +177,12 @@ impl WindowCommands {
         self.queue.push(WindowCommand::SetResizable { id, resizable });
     }
 
-    pub fn set_vsync(&mut self, vsync: bool) {
-        self.set_vsync_for(PRIMARY_WINDOW_ID, vsync);
+    pub fn set_present_mode(&mut self, mode: PresentMode) {
+        self.set_present_mode_for(PRIMARY_WINDOW_ID, mode);
     }
 
-    pub fn set_vsync_for(&mut self, id: WindowId, vsync: bool) {
-        self.queue.push(WindowCommand::SetVsync { id, vsync });
+    pub fn set_present_mode_for(&mut self, id: WindowId, mode: PresentMode) {
+        self.queue.push(WindowCommand::SetPresentMode { id, mode });
     }
 
     pub fn set_cursor_visible(&mut self, visible: bool) {

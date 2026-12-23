@@ -28,7 +28,7 @@ fn window_descriptor_default() {
     assert!(!desc.fit_primary_monitor);
     assert!(!desc.always_on_top);
     assert_eq!(desc.fullscreen, WindowMode::Windowed);
-    assert!(desc.vsync);
+    assert_eq!(desc.present_mode, PresentMode::On);
     assert!(desc.cursor_visible);
     assert_eq!(desc.cursor_grab, CursorLockMode::None);
 }
@@ -49,7 +49,7 @@ fn window_state_default() {
     assert!(!state.click_through);
     assert!(!state.fit_primary_monitor);
     assert!(!state.always_on_top);
-    assert!(state.vsync);
+    assert_eq!(state.present_mode, PresentMode::On);
     assert!(state.cursor_visible);
     assert_eq!(state.cursor_grab, CursorLockMode::None);
     assert!(!state.text_input_enabled);
@@ -68,7 +68,7 @@ fn window_state_from_descriptor_copies_runtime_defaults() {
         fit_primary_monitor: true,
         always_on_top: true,
         fullscreen: WindowMode::Borderless,
-        vsync: false,
+        present_mode: PresentMode::Mailbox,
         cursor_visible: false,
         cursor_grab: CursorLockMode::Locked,
         theme: WindowTheme::Dark,
@@ -87,7 +87,7 @@ fn window_state_from_descriptor_copies_runtime_defaults() {
     assert!(state.fit_primary_monitor);
     assert!(state.always_on_top);
     assert_eq!(state.fullscreen, WindowMode::Borderless);
-    assert!(!state.vsync);
+    assert_eq!(state.present_mode, PresentMode::Mailbox);
     assert!(!state.cursor_visible);
     assert_eq!(state.cursor_grab, CursorLockMode::None);
     assert_eq!(state.theme, WindowTheme::Dark);
@@ -169,7 +169,7 @@ fn window_commands_queue() {
     cmds.set_size(800, 600);
     cmds.set_fullscreen(WindowMode::Borderless);
     cmds.set_resizable(false);
-    cmds.set_vsync(false);
+    cmds.set_present_mode(PresentMode::Off);
     cmds.set_cursor_visible(false);
     cmds.close();
     assert_eq!(cmds.queue.len(), 7);
@@ -179,6 +179,13 @@ fn window_commands_queue() {
             id: PRIMARY_WINDOW_ID,
             width: 800,
             height: 600
+        }
+    ));
+    assert!(matches!(
+        cmds.queue[4],
+        WindowCommand::SetPresentMode {
+            id: PRIMARY_WINDOW_ID,
+            mode: PresentMode::Off
         }
     ));
     assert!(matches!(

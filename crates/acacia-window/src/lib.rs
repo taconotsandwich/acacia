@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_app::WindowMode;
+use acacia_app::{PresentMode, WindowMode};
 use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::Resource;
 
@@ -271,7 +271,9 @@ pub struct WindowDescriptor {
     pub fit_primary_monitor: bool,
     pub always_on_top: bool,
     pub fullscreen: WindowMode,
-    pub vsync: bool,
+    /// How the window's frames reach the display. A surface that lacks this
+    /// mode presents in the next one [`PresentMode`] lists for it.
+    pub present_mode: PresentMode,
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
     pub theme: WindowTheme,
@@ -290,7 +292,7 @@ impl Default for WindowDescriptor {
             fit_primary_monitor: false,
             always_on_top: false,
             fullscreen: WindowMode::Windowed,
-            vsync: true,
+            present_mode: PresentMode::On,
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
             theme: WindowTheme::System,
@@ -358,7 +360,9 @@ pub struct WindowState {
     pub click_through: bool,
     pub fit_primary_monitor: bool,
     pub always_on_top: bool,
-    pub vsync: bool,
+    /// The present mode asked of the window, which its surface may stand in
+    /// for with the next one [`PresentMode`] lists.
+    pub present_mode: PresentMode,
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
     /// The shape the pointer takes over this window, last asked for by
@@ -412,7 +416,7 @@ impl Default for WindowState {
             click_through: false,
             fit_primary_monitor: false,
             always_on_top: false,
-            vsync: true,
+            present_mode: PresentMode::On,
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
             cursor_icon: CursorIcon::Default,
@@ -452,7 +456,7 @@ impl WindowState {
         self.click_through = descriptor.click_through;
         self.fit_primary_monitor = descriptor.fit_primary_monitor;
         self.always_on_top = descriptor.always_on_top;
-        self.vsync = descriptor.vsync;
+        self.present_mode = descriptor.present_mode;
         self.cursor_visible = descriptor.cursor_visible;
         self.theme = descriptor.theme;
     }

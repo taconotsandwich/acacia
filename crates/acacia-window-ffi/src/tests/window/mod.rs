@@ -1,6 +1,6 @@
 use super::*;
 use crate::ffi_types::FfiWindowDescriptor;
-use acacia_app::WindowMode;
+use acacia_app::{PresentMode, WindowMode};
 use acacia_core::CursorLockMode;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
@@ -42,7 +42,7 @@ fn setup_world() -> World {
         click_through: false,
         fit_primary_monitor: false,
         always_on_top: false,
-        vsync: true,
+        present_mode: PresentMode::On,
         cursor_visible: true,
         cursor_grab: CursorLockMode::None,
         cursor_icon: CursorIcon::Default,
@@ -112,7 +112,17 @@ fn window_setters_update_state_and_queue_backend_commands() {
             acacia_window_set_resizable_by_id(PRIMARY_WINDOW_ID.0, 0),
             StatusCode::Ok
         );
-        assert_eq!(acacia_window_set_vsync_by_id(PRIMARY_WINDOW_ID.0, 0), StatusCode::Ok);
+        assert_eq!(
+            acacia_window_set_present_mode_by_id(PRIMARY_WINDOW_ID.0, 3),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_window_get_present_mode_by_id(PRIMARY_WINDOW_ID.0), 3);
+        assert_eq!(
+            acacia_window_set_present_mode_by_id(PRIMARY_WINDOW_ID.0, 4),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "invalid present mode");
+        assert_eq!(acacia_window_get_present_mode_by_id(999), FFI_ERROR_ENUM);
         assert_eq!(
             acacia_window_set_cursor_visible_by_id(PRIMARY_WINDOW_ID.0, 0),
             StatusCode::Ok
@@ -130,7 +140,7 @@ fn window_setters_update_state_and_queue_backend_commands() {
             assert_eq!(state.height, 600);
             assert_eq!(state.fullscreen, WindowMode::Borderless);
             assert!(!state.resizable);
-            assert!(!state.vsync);
+            assert_eq!(state.present_mode, PresentMode::Mailbox);
             // Queue acceptance is not evidence that the OS applied the request.
             assert!(state.cursor_visible);
             assert_eq!(state.cursor_grab, CursorLockMode::None);
@@ -165,7 +175,7 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
             fit_primary_monitor: 1,
             always_on_top: 1,
             mode: 0,
-            vsync: 1,
+            present_mode: 2,
             cursor_visible: 1,
             cursor_lock_mode: 0,
         };
@@ -186,6 +196,7 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
             assert!(created.click_through);
             assert!(created.fit_primary_monitor);
             assert!(created.always_on_top);
+            assert_eq!(created.present_mode, PresentMode::Adaptive);
         });
 
         // SAFETY: a null buffer with capacity zero is a count query.
@@ -363,7 +374,7 @@ fn tool_descriptor() -> FfiWindowDescriptor {
         fit_primary_monitor: 0,
         always_on_top: 0,
         mode: 0,
-        vsync: 1,
+        present_mode: 1,
         cursor_visible: 1,
         cursor_lock_mode: 0,
     }

@@ -2387,6 +2387,7 @@ files = [
   "Window/Cursor.cs",
   "Window/CursorLockMode.cs",
   "Window/CursorMode.cs",
+  "Window/PresentMode.cs",
   "Window/Window.cs",
   "Window/WindowDescriptor.cs",
   "Window/WindowId.cs",

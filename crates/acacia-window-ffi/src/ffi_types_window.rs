@@ -22,7 +22,7 @@ pub struct FfiWindowDescriptor {
     pub fit_primary_monitor: u8,
     pub always_on_top: u8,
     pub mode: u8,
-    pub vsync: u8,
+    pub present_mode: u8,
     pub cursor_visible: u8,
     pub cursor_lock_mode: u8,
 }

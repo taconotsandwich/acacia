@@ -104,10 +104,10 @@ public partial class ProjectSettingsTests
                     "frame_render_mode",
                     "frame_update_mode",
                     "fullscreen_mode",
+                    "present_mode",
                     "resizable",
                     "run_in_background",
                     "target_frame_rate",
-                    "vsync",
                 }
             },
             { typeof(RenderLayerSettingsAsset), new[] { "layer_names" } },

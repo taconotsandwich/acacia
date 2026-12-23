@@ -201,7 +201,7 @@ pub(crate) fn apply_commands(world: &mut World) {
             WindowCommand::SetTitle { id, title } => update(world, id, |state| state.title = title),
             WindowCommand::SetFullscreen { id, mode } => update(world, id, |state| state.fullscreen = mode),
             WindowCommand::SetResizable { id, resizable } => update(world, id, |state| state.resizable = resizable),
-            WindowCommand::SetVsync { id, vsync } => update(world, id, |state| state.vsync = vsync),
+            WindowCommand::SetPresentMode { id, mode } => update(world, id, |state| state.present_mode = mode),
             WindowCommand::SetCursorVisible { id, visible } => {
                 update(world, id, |state| state.cursor_visible = visible)
             }

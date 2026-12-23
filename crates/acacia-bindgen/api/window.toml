@@ -25,11 +25,11 @@ fields = [
     { name = "fit_primary_monitor", type = "u8" },
     { name = "always_on_top", type = "u8" },
     { name = "mode", type = "u8" },
-    { name = "vsync", type = "u8" },
+    { name = "present_mode", type = "u8" },
     { name = "cursor_visible", type = "u8" },
     { name = "cursor_lock_mode", type = "u8" },
 ]
-doc = "Descriptor for creating a runtime window. mode and cursor_lock_mode use the same encoding as the window getter/setter APIs."
+doc = "Descriptor for creating a runtime window. mode, present_mode and cursor_lock_mode use the same encoding as the window getter/setter APIs."
 
 [[functions]]
 name = "acacia_window_primary_id"
@@ -198,21 +198,21 @@ params = [
 doc = "Set whether a runtime window is resizable."
 
 [[functions]]
-name = "acacia_window_is_vsync_enabled_by_id"
+name = "acacia_window_get_present_mode_by_id"
 returns = "u8"
 params = [
     { name = "window_id", type = "u64" },
 ]
-doc = "Return 1 when vsync is enabled for a runtime window surface."
+doc = "Get the present mode asked of a runtime window. 0 = Off, 1 = On, 2 = Adaptive, 3 = Mailbox; 255 when the window is unknown."
 
 [[functions]]
-name = "acacia_window_set_vsync_by_id"
+name = "acacia_window_set_present_mode_by_id"
 returns = "StatusCode"
 params = [
     { name = "window_id", type = "u64" },
-    { name = "vsync", type = "u8" },
+    { name = "mode", type = "u8" },
 ]
-doc = "Set vsync for a runtime window surface."
+doc = "Set a runtime window's present mode. 0 = Off, 1 = On, 2 = Adaptive, 3 = Mailbox. A surface that lacks the mode presents in the next one its fallback list names."
 
 [[functions]]
 name = "acacia_window_is_cursor_visible_by_id"

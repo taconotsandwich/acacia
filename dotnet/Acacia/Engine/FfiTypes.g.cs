@@ -2908,7 +2908,7 @@ internal struct FfiWindowDescriptor
     public byte FitPrimaryMonitor;
     public byte AlwaysOnTop;
     public byte Mode;
-    public byte Vsync;
+    public byte PresentMode;
     public byte CursorVisible;
     public byte CursorLockMode;
 }

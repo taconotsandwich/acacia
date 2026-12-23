@@ -80,7 +80,7 @@ fn a_booted_project_describes_the_games_window_from_its_own_settings() {
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("player.acaciadata"),
-        "default_width = 1280\ndefault_height = 720\nfullscreen_mode = \"borderless\"\nvsync = false\n",
+        "default_width = 1280\ndefault_height = 720\nfullscreen_mode = \"borderless\"\npresent_mode = \"mailbox\"\n",
     )
     .unwrap();
     let mut app = App::new();
@@ -93,5 +93,5 @@ fn a_booted_project_describes_the_games_window_from_its_own_settings() {
     let state = app.world.resource::<acacia_window::WindowState>();
     assert_eq!((state.width, state.height), (1280, 720));
     assert_eq!(state.fullscreen, acacia_app::WindowMode::Borderless);
-    assert!(!state.vsync);
+    assert_eq!(state.present_mode, acacia_app::PresentMode::Mailbox);
 }

@@ -23,7 +23,7 @@ pub fn player_window_descriptor(settings: &PlayerSettings, title: String, theme:
         fit_primary_monitor: settings.fit_primary_monitor,
         always_on_top: settings.always_on_top,
         fullscreen: settings.fullscreen_mode,
-        vsync: settings.vsync,
+        present_mode: settings.present_mode,
         cursor_visible: settings.default_cursor_visible,
         cursor_grab: settings.default_cursor_lock_mode,
         theme,
