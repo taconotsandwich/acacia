@@ -15,7 +15,7 @@ fn a_web_run_serves_until_it_is_cancelled() {
     let address = server.address();
     let cancellation = AtomicBool::new(false);
     std::thread::scope(|scope| {
-        let run = scope.spawn(|| serve(server, None, &cancellation));
+        let run = scope.spawn(|| serve(server, None, None, &cancellation));
         for _ in 0..2 {
             assert!(request(address, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n").ends_with("player"));
         }
@@ -68,36 +68,58 @@ fn the_relay_takes_only_its_own_websocket_paths() {
     relay.shutdown();
 }
 
+#[cfg(unix)]
 #[test]
-fn builds_default_browser_commands_for_desktop_hosts() {
-    let url = "http://127.0.0.1:4321/?inspect.connect=%2Finspect&inspect.token=00";
-    assert_eq!(
-        browser_launch_command("macos", url).unwrap(),
-        BrowserLaunchCommand {
-            program: "open",
-            args: vec![url.to_string()],
+fn a_browser_that_stays_in_the_foreground_does_not_hold_up_a_web_run() {
+    use crate::run::tests::{lock_script_spawn_test, wait_until, write_unix_script};
+
+    for smoke in [None, Some(Duration::from_millis(300))] {
+        let _guard = lock_script_spawn_test();
+        let temp = tempfile::tempdir().unwrap();
+        let path = |name: &str| temp.path().join(name);
+        let script = "touch opened\nwhile [ ! -e closed ]; do sleep 0.02; done\ntouch outlived";
+        let browser = write_unix_script(temp.path(), "browser.sh", script);
+        let opener = PageOpener::start(std::process::Command::new(browser).current_dir(temp.path())).unwrap();
+        wait_until(|| path("opened").exists());
+        let server = start_server(temp.path(), None, None).unwrap();
+        let address = server.address();
+
+        let ended = serve(server, Some(opener), smoke, &AtomicBool::new(smoke.is_none()));
+
+        assert!(TcpStream::connect(address).is_err());
+        assert!(!path("outlived").exists());
+        match smoke {
+            Some(_) => ended.unwrap(),
+            None => assert!(matches!(ended, Err(RunError::Interrupted))),
         }
-    );
-    assert_eq!(
-        browser_launch_command("windows", url).unwrap(),
-        BrowserLaunchCommand {
-            program: "rundll32",
-            args: vec!["url.dll,FileProtocolHandler".to_string(), url.to_string()],
-        }
-    );
-    assert_eq!(
-        browser_launch_command("linux", url).unwrap(),
-        BrowserLaunchCommand {
-            program: "xdg-open",
-            args: vec![url.to_string()],
-        }
-    );
+        fs::write(path("closed"), "").unwrap();
+        wait_until(|| path("outlived").exists());
+    }
 }
 
+#[cfg(unix)]
 #[test]
-fn rejects_unknown_browser_launcher_hosts() {
-    let err = browser_launch_command("unknown-os", "http://127.0.0.1/").unwrap_err();
-    assert!(matches!(err, RunError::UnsupportedBrowserHostOs { os } if os == "unknown-os"));
+fn a_web_run_ends_when_its_page_cannot_be_opened() {
+    let _guard = crate::run::tests::lock_script_spawn_test();
+    let temp = tempfile::tempdir().unwrap();
+    let browser = crate::run::tests::write_unix_script(temp.path(), "browser.sh", "exit 3");
+    let opener = PageOpener::start(&mut std::process::Command::new(browser)).unwrap();
+    let server = start_server(temp.path(), None, None).unwrap();
+    let address = server.address();
+
+    let error = serve(
+        server,
+        Some(opener),
+        Some(Duration::from_secs(45)),
+        &AtomicBool::new(false),
+    )
+    .unwrap_err();
+
+    assert!(
+        matches!(&error, RunError::BrowserNonZeroExit { status } if status.code() == Some(3)),
+        "{error}"
+    );
+    assert!(TcpStream::connect(address).is_err());
 }
 
 fn request(address: std::net::SocketAddr, request: &str) -> String {
@@ -131,7 +153,7 @@ fn websocket_relay_bridges_player_and_remote_inspection_clients() {
     let server = start_server(temp.path(), None, Some(&relay)).unwrap();
     let http_addr = server.address();
     let http_thread = std::thread::spawn(move || {
-        serve(server, Some(Duration::from_secs(4)), &AtomicBool::new(false)).unwrap();
+        serve(server, None, Some(Duration::from_secs(4)), &AtomicBool::new(false)).unwrap();
     });
 
     // Simulated WASM player dialing outbound to `/__acacia/inspect/player`.

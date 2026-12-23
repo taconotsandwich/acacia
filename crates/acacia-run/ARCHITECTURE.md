@@ -19,11 +19,9 @@ Package: none. Zone: tooling.
 - Owns the `--smoke-seconds` check (the app must still be alive when the
   time is up) and the `--inspect` plumbing for each target.
 - Builds nothing itself: every run starts with `cmd_build_with_options` and
-  finds its output through the `BuildPaths` it returns, never by rebuilding
-  a path.
+  finds its output through the `BuildPaths` it returns.
 - Ends early once its caller sets the cancellation flag it was given; it
-  installs no signal handler of its own.
-- Holds no unsafe code (`#![forbid(unsafe_code)]`).
+  installs no signal handler. No unsafe code (`#![forbid(unsafe_code)]`).
 
 ## Layout
 
@@ -35,7 +33,8 @@ Package: none. Zone: tooling.
 | `desktop` | Finds the packaged executable in the build's bundle directory, spawns it from its own directory under `ProcessContainment`, polls until exit, the smoke deadline or cancellation |
 | `android` | Assembles the debug APK with the emitted Gradle project's wrapper, picks a ready `adb` device, installs, launches the `NativeActivity`, checks liveness with `pidof` |
 | `ios` | Builds the emitted Xcode project with `xcodebuild` for `iphonesimulator`, boots a simulator, installs and launches with `simctl` (macOS only) |
-| `web` | Runs a `WebBundleServer` over the Web bundle until the smoke deadline or cancellation, opens the default browser |
+| `web` | Runs a `WebBundleServer` over the Web bundle until the smoke deadline or cancellation |
+| `browser` | `open_page` starts the host's opener for an address |
 | `web_relay` | `WebInspectRelay`, the inspection relay for the browser player, as the server's `WebBundleRoutes` |
 | `error` | `RunError`: build, manifest, I/O, target, player, plan, mobile tool, web server and web relay errors; `InstanceExit` |
 
@@ -52,6 +51,9 @@ Package: none. Zone: tooling.
   `acacia-runtime` reads at start.
 - `RunningProcess`: a child with its `ProcessContainment`, both ended on
   drop. Desktop players and plan instances run in one.
+- `PageOpener`: the program that opens a page, in its own process group. It
+  is watched for a failure, never waited for or ended: `xdg-open` can stay
+  as long as the browser runs, or be the browser.
 - `InstanceLaunch`: a `ResolvedInstance` with the executable of its role,
   all the supervisor knows of an instance.
 - `WebInspectRelay`: bridges the browser player's WebSocket at
@@ -88,9 +90,8 @@ one that ended without a value another waits for.
 
 ## Invariants and decisions
 
-1. A target runs only on a host that can execute it: desktop and server
-   runs check `is_native_host` before building, so a cross target fails
-   fast and points at `acacia build`.
+1. A target runs only on a host that can execute it: desktop and server runs
+   check `is_native_host` before building, and point at `acacia build`.
 2. With a smoke duration, an app that exits before the deadline fails the
    run even with a success status; a smoke duration of zero is refused.
 3. A desktop player always dies with the run: `RunningProcess` terminates
@@ -138,10 +139,9 @@ one that ended without a value another waits for.
   for exit propagation, the smoke deadline and cancellation;
   `src/tests/plan` covers what a plan needs before it starts, and in
   `supervisor.rs` runs plans of shell scripts; `src/tests/run/web`
-  covers serving until cancelled, the port, browser launch commands, the
-  upgrades the relay takes, and a relay round trip between a fake player
-  and TCP and WebSocket clients; `src/tests/run/web_relay.rs` covers which
-  connection gets the frames.
+  covers serving, the port and a relay round trip; `web_relay.rs` beside it
+  which connection gets the frames, and `browser.rs` the opener. No test
+  opens a browser: a script stands in for it.
 - Steps: `breadth.acacia-run`.
 
 ## Entry points

@@ -30,6 +30,7 @@ use wait_timeout::ChildExt;
 use crate::error::RunError;
 
 mod android;
+mod browser;
 mod desktop;
 mod ios;
 mod plan;
