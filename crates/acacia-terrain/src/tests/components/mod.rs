@@ -167,3 +167,47 @@ fn mark_dirty_unions_with_existing_rect() {
     // Same as a/b in texel_rect_union_grows_bounding_box.
     assert_eq!(tile.dirty_region, Some(TexelRect::new(2, 1, 4, 4)));
 }
+
+// -----------------------------------------------------------------
+// Terrain3D collider material and collision groups
+// -----------------------------------------------------------------
+
+fn terrain_with_loaded_physics() -> Terrain3D {
+    let data = TerrainData {
+        grid_size: UVec2::new(2, 2),
+        tile_world_size: 64.0,
+        height_range: (0.0, 10.0),
+        heightmap_resolution: 5,
+        splatmap_resolution: 5,
+        layers: Vec::new(),
+        heightmap_format: acacia_core::HeightmapFormat::R16Unorm,
+        collision_resolution: 0,
+        friction: 0.25,
+        restitution: 0.75,
+        collision_groups_membership: 0b0101,
+        collision_groups_filter: 0b0011,
+        tile_path_prefix: String::new(),
+    };
+    let handle = Handle::<TerrainData>::new(acacia_core::AssetId::new());
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
+    Terrain3D::default().with_terrain_data(handle)
+}
+
+#[test]
+fn collider_material_and_groups_read_the_loaded_terrain_data() {
+    let terrain = terrain_with_loaded_physics();
+    assert_eq!(terrain.friction(), Some(0.25));
+    assert_eq!(terrain.restitution(), Some(0.75));
+    assert_eq!(terrain.collision_group_membership(), Some(0b0101));
+    assert_eq!(terrain.collision_group_filter(), Some(0b0011));
+}
+
+#[test]
+fn collider_material_and_groups_are_absent_until_the_terrain_data_loads() {
+    let terrain = Terrain3D::default();
+    assert_eq!(terrain.friction(), None);
+    assert_eq!(terrain.restitution(), None);
+    assert_eq!(terrain.collision_group_membership(), None);
+    assert_eq!(terrain.collision_group_filter(), None);
+}

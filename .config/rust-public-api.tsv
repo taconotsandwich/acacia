@@ -8210,8 +8210,12 @@ acacia-terrain	Acacia.Engine	method	Terrain2D	with_world_space_uv	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	world_space_uv	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	clipmap_base_resolution	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	clipmap_levels	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	collision_group_filter	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	collision_group_membership	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	collision_resolution	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	friction	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	grid_size	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	restitution	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_clipmap_base_resolution	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_clipmap_levels	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_collision_resolution	self	script

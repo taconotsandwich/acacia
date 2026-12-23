@@ -219,6 +219,31 @@ impl Terrain3D {
         self.streaming_config = streaming_config;
         self
     }
+
+    // The collider material and collision groups come from the loaded
+    // `TerrainData`, which the physics sync applies to every tile collider.
+    // Each is `None` until the asset has loaded.
+
+    /// Friction coefficient of the terrain's tile colliders.
+    pub fn friction(&self) -> Option<f32> {
+        self.terrain_data.get().map(|data| data.friction)
+    }
+
+    /// Restitution (bounciness) coefficient of the terrain's tile colliders.
+    pub fn restitution(&self) -> Option<f32> {
+        self.terrain_data.get().map(|data| data.restitution)
+    }
+
+    /// Collision-group membership bits of the terrain's tile colliders.
+    pub fn collision_group_membership(&self) -> Option<u32> {
+        self.terrain_data.get().map(|data| data.collision_groups_membership)
+    }
+
+    /// Collision-group filter bits of the terrain's tile colliders: the
+    /// membership bits they collide with.
+    pub fn collision_group_filter(&self) -> Option<u32> {
+        self.terrain_data.get().map(|data| data.collision_groups_filter)
+    }
 }
 
 /// Inputs to the [`crate::TileState`] machine driven by the streaming
