@@ -125,7 +125,7 @@ pub(super) fn create_shared() -> (Arc<RuntimeShared>, Receiver<NetCommand>) {
         stats: Mutex::new(NetStats::default()),
         session: Mutex::new(SessionRecord::default()),
         authoritative_client_id: AtomicU64::new(0),
-        authenticated_clients: Mutex::new(HashMap::new()),
+        connection_records: Mutex::new(HashMap::new()),
         next_engine_id: std::sync::atomic::AtomicU64::new(1),
         #[cfg(feature = "tap")]
         tap: Mutex::new(None),

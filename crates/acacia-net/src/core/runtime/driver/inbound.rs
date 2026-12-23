@@ -240,11 +240,7 @@ impl NetDriver {
             return;
         };
         self.tport_to_eng.remove(&transport_conn);
-        self.shared
-            .authenticated_clients
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .remove(&from);
+        self.shared.connection_records().remove(&from);
         self.pending_connects.remove(&from);
         if self.client_authority_conn == Some(from) {
             self.client_authority_conn = None;

@@ -6,7 +6,8 @@ use crate::core::net::{ConnectionId, NetEvent, SessionRole, SessionState};
 use crate::core::transport::{EndpointMode, TransportContext, TransportError, TransportEvent};
 
 use super::super::budgets::release_bytes;
-use super::super::{CANCELLED_CONNECT_TTL, NetCommand, NetDriver};
+use super::super::connection::transport_kind;
+use super::super::{CANCELLED_CONNECT_TTL, ConnectionRecord, NetCommand, NetDriver};
 
 impl NetDriver {
     /// One pump tick. Returns `false` when the driver should exit.
@@ -172,6 +173,7 @@ impl NetDriver {
                     let was_pending = self.pending_connects.remove(&eng_id);
                     if let Some(tp) = self.eng_to_tport.remove(&eng_id) {
                         self.tport_to_eng.remove(&tp);
+                        self.shared.connection_records().remove(&eng_id);
                         self.close_transport_connection(tp);
                     } else if was_pending {
                         // Connect issued but no transport mapping yet:
@@ -283,27 +285,25 @@ impl NetDriver {
                         continue;
                     }
                     let status = self.session_status();
-                    if accepted && matches!(status.role, SessionRole::Server | SessionRole::Host) {
-                        if let Err(error) = self.send_client_identity_assignment(now, tp, eng) {
-                            self.eng_to_tport.remove(&eng);
-                            self.tport_to_eng.remove(&tp);
-                            self.close_transport_connection(tp);
-                            self.report_error(
-                                Some(eng),
-                                TransportError::Backend(format!(
-                                    "authoritative client identity handshake failed: {error}"
-                                )),
-                            );
-                            continue;
-                        }
-                        if let Some(client_data) = client_data {
-                            self.shared
-                                .authenticated_clients
-                                .lock()
-                                .unwrap_or_else(|error| error.into_inner())
-                                .insert(eng, client_data);
-                        }
+                    if accepted
+                        && matches!(status.role, SessionRole::Server | SessionRole::Host)
+                        && let Err(error) = self.send_client_identity_assignment(now, tp, eng)
+                    {
+                        self.eng_to_tport.remove(&eng);
+                        self.tport_to_eng.remove(&tp);
+                        self.close_transport_connection(tp);
+                        self.report_error(
+                            Some(eng),
+                            TransportError::Backend(format!("authoritative client identity handshake failed: {error}")),
+                        );
+                        continue;
                     }
+                    let record = ConnectionRecord {
+                        address: addr,
+                        transport: self.transport.as_ref().and_then(transport_kind),
+                        client_data,
+                    };
+                    self.shared.connection_records().insert(eng, record);
                     if status.role == SessionRole::Client && self.client_authority_conn == Some(eng) {
                         self.pending_client_connected = Some((eng, addr));
                     } else {
@@ -317,11 +317,7 @@ impl NetDriver {
                 TransportEvent::Disconnected { conn: tp, reason } => {
                     if let Some(eng) = self.tport_to_eng.remove(&tp) {
                         self.eng_to_tport.remove(&eng);
-                        self.shared
-                            .authenticated_clients
-                            .lock()
-                            .unwrap_or_else(|error| error.into_inner())
-                            .remove(&eng);
+                        self.shared.connection_records().remove(&eng);
                         self.pending_connects.remove(&eng);
                         if self.client_authority_conn == Some(eng) {
                             self.client_authority_conn = None;
@@ -358,11 +354,7 @@ impl NetDriver {
             self.client_authority_conn = None;
             self.pending_client_connected = None;
             self.shared.authoritative_client_id.store(0, Ordering::Release);
-            self.shared
-                .authenticated_clients
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .clear();
+            self.shared.connection_records().clear();
             self.set_session_stopped_if(status.generation);
         }
 

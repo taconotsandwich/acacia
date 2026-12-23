@@ -204,6 +204,78 @@ fn a_client_connects_once_its_delayed_identity_arrives() {
     assert_eq!(client.state(), SessionState::Running);
 }
 
+/// One way a connection ends, with its name.
+type End = (&'static str, fn(&mut Session));
+
+#[test]
+fn a_connection_is_on_record_until_it_ends() {
+    let ends: [End; 6] = [
+        ("the server disconnects it", |session| {
+            session.server.command(NetCommand::Disconnect(session.client_conn));
+        }),
+        ("the server cancels it", |session| {
+            session.server.command(NetCommand::CancelConnect(session.client_conn));
+        }),
+        ("the client leaves", |session| session.client.handle.stop().unwrap()),
+        ("the client breaks the protocol", |session| {
+            let conn = session.client_conn;
+            session
+                .server
+                .driver
+                .disconnect_protocol_violation(conn, "broken".into());
+        }),
+        ("the server stops", |session| session.server.handle.stop().unwrap()),
+        ("a start of the server fails", |session| {
+            let generation = session.server.handle.status().generation;
+            session
+                .server
+                .driver
+                .fail_start(generation, None, "refused".into(), None);
+        }),
+    ];
+    for (name, end) in ends {
+        let now = Instant::now();
+        let mut session = session(now);
+        let client = session.server.handle.connection_record(session.client_conn);
+        let server = session.client.handle.connection_record(session.server_conn);
+        for (record, address) in [(client, CLIENT), (server, SERVER)] {
+            let record = record.expect("the connection is open");
+            assert_eq!(record.address, address.parse().unwrap());
+            assert_eq!(record.transport, None);
+            assert!(record.client_data.is_none());
+        }
+
+        end(&mut session);
+        session.client.pump(now);
+        session.server.pump(now);
+        session.client.pump(now);
+
+        let client = session.server.handle.connection_record(session.client_conn);
+        assert!(client.is_none(), "{name}: the server still has it");
+        let server = session.client.handle.connection_record(session.server_conn);
+        assert!(server.is_none(), "{name}: the client still has it");
+    }
+}
+
+#[test]
+fn a_connection_that_is_not_open_yet_is_not_on_record() {
+    let now = Instant::now();
+    let fabric = LoopbackFabric::new();
+    let mut server = Peer::new(&fabric, SERVER);
+    let mut client = Peer::new(&fabric, CLIENT);
+    server.start(SessionRole::Server);
+    server.pump(now);
+    let server_conn = client.start(SessionRole::Client).expect("a client dials");
+    assert!(client.handle.connection_record(server_conn).is_none());
+
+    client.command(NetCommand::CancelConnect(server_conn));
+    client.pump(now);
+    server.pump(now);
+    client.pump(now);
+
+    assert!(client.handle.connection_record(server_conn).is_none());
+}
+
 #[test]
 fn a_disconnect_is_reported_after_the_messages_received_before_it() {
     let start = Instant::now();

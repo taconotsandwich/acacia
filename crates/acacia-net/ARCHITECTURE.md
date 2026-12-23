@@ -22,10 +22,10 @@ Package: `acacia-networking`. Zone: runtime.
 |---|---|
 | `src/core/net.rs`, `src/core/net/` | `NetSession`, `ConnectionId`, `NetEvent`, `SessionRole`, `SessionState`, `SessionGeneration` |
 | `src/core/plugin.rs` | `NetPlugin`: per-type senders and inboxes; installs `net_drain`, `net_publish_bound` and `net_flush` |
-| `src/core/runtime.rs`, `src/core/runtime/` | The network driver and its bounded command, inbox and event queues |
+| `src/core/runtime.rs`, `src/core/runtime/` | The network driver, its bounded command, inbox and event queues, and a record of each open connection |
 | `src/core/transport/` | `TransportConfig`, `NetworkEndpoint`, `NetworkListener`, `NetworkServerOptions`, `NetworkClientOptions`, `WebSocketServerSecurity`, QUIC, WebSocket, loopback |
 | `src/core/launch.rs` | The launch keys that configure a start: `from_launch` of `NetworkServerOptions` and `NetworkClientOptions`, and the bound endpoints `net_publish_bound` publishes |
-| `src/core/link.rs`, `src/core/runtime/driver/link.rs` | The `net.sim.*` launch keys, and the latency, jitter and loss the driver simulates from them |
+| `src/core/link.rs`, `src/core/runtime/driver/link.rs` | The `net.sim.*` launch keys, and the latency, jitter and loss the driver simulates for every transport and role; C# WebSocket clients have no driver |
 | `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError` and bounded postcard values; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator` (covers components and Rust scripts, not C# script state), `AuthorityPlugin` (`net_validate`) |
@@ -37,7 +37,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `prediction`, `src/rpc/prediction.rs` | `InputSeq` and `InputBuffer`; predicted RPCs, which run at once and replay on top of a confirmed snapshot |
 | `core::wire`, `core::net_serializable` | NetWire payloads, RPC shapes, per-payload entity mappings and recursion depth |
 | `rpc` | Script RPCs: `RpcTarget`, `queue_script_rpc`, `take_script_rpc`, `ScriptRpcInbox`, `RpcContext` |
-| `inspection` | The `acacia.net` inspection provider, which `NetPlugin` registers |
+| `inspection` | The `acacia.net` inspection provider, which `NetPlugin` registers: `NetInspection`, and `NetInspectionCommand` to change the simulated link |
 | `src/engine.rs`, `src/__private.rs`, `src/script.rs` | Cross-crate engine plumbing (`NetMessageEngine`, raw/status helpers, the `script-bridge` operations), derive expansion targets, and closed script API |
 
 ## Key types
@@ -94,8 +94,8 @@ Package: `acacia-networking`. Zone: runtime.
 9. The verifier that accepts any certificate exists only with
    `insecure-skip-verify` or in tests; the `smoke` example requires it.
 10. A launch value can be a secret: its error names the key, never the value.
-11. The `net.sim.*` launch keys are read once per session start and simulated in
-    the driver, for every transport and role. C# WebSocket clients have no driver.
+11. The `net.sim.*` launch keys are read once per session start. What an
+    inspection command sets in their place ends with that session's generation.
 12. A script snapshot names its type and fields by position in the agreed
     schema: only a catalog of that schema can read it. It holds the fields changed
     since the client's last one, or all of them after a full resync. The client

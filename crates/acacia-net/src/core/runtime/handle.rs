@@ -4,7 +4,6 @@ use std::sync::{Arc, Mutex};
 
 use flume::Sender as FlumeSender;
 
-use crate::core::auth::ClientData;
 use crate::core::channel::ChannelKind;
 use crate::core::codec::{self, FrameHeader};
 use crate::core::error::NetError;
@@ -26,7 +25,7 @@ use super::budgets::{
     sync_all_typed_inbox_budgets, try_reserve_bytes,
 };
 use super::helpers::reset_session_event_queues;
-use super::{DecodeOutcome, DecoderFn, ErasedInboxHandle, NetCommand, NetRuntimeHandle};
+use super::{ConnectionRecord, DecodeOutcome, DecoderFn, ErasedInboxHandle, NetCommand, NetRuntimeHandle};
 #[cfg(feature = "replication")]
 use super::{RawInboxBuffer, RawInboxQueue};
 
@@ -380,13 +379,9 @@ impl NetRuntimeHandle {
         self.inner.engine_events_dropped.load(Ordering::Relaxed)
     }
 
-    pub(crate) fn authenticated_identity(&self, conn: ConnectionId) -> Option<ClientData> {
-        self.inner
-            .authenticated_clients
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .get(&conn)
-            .cloned()
+    /// What the driver knows of `conn`, unless it is not open.
+    pub(crate) fn connection_record(&self, conn: ConnectionId) -> Option<ConnectionRecord> {
+        self.inner.connection_records().get(&conn).cloned()
     }
 
     pub(crate) fn stats(&self) -> NetStats {

@@ -21,7 +21,6 @@ use std::time::Duration;
 use bytes::Bytes;
 use flume::{Receiver, Sender as FlumeSender};
 
-use crate::core::auth::ClientData;
 use crate::core::channel::ChannelKind;
 use crate::core::clock::Instant;
 use crate::core::codec::FrameHeader;
@@ -38,6 +37,7 @@ use crate::core::transport::endpoint::BoundListeners;
 use crate::core::transport::{ActiveTransport, EndpointFactory, TransportChoice};
 
 mod budgets;
+mod connection;
 mod driver;
 mod handle;
 mod helpers;
@@ -47,6 +47,7 @@ mod raw_inbox;
 
 #[cfg(feature = "tap")]
 use budgets::TypedWireBudget;
+pub(crate) use connection::ConnectionRecord;
 use driver::SimulatedLink;
 pub(crate) use owner::create;
 #[cfg(feature = "replication")]
@@ -187,10 +188,10 @@ pub(crate) struct RuntimeShared {
     /// connection-id namespace. Zero means the assignment handshake has not
     /// completed or this endpoint is not a client.
     pub(crate) authoritative_client_id: AtomicU64,
-    /// Server-side authenticated principal metadata keyed by the public
-    /// engine connection id. Entries are installed before Connected is
-    /// published and removed before Disconnected is published.
-    pub(crate) authenticated_clients: Mutex<HashMap<ConnectionId, ClientData>>,
+    /// The open connections, keyed by the public engine connection id.
+    /// Entries are installed before Connected is published and removed before
+    /// Disconnected is published.
+    connection_records: Mutex<HashMap<ConnectionId, ConnectionRecord>>,
     /// Atomic engine-side connection-id allocator. Shared with the driver
     /// so `NetSession::connect` can return a `ConnectionId` synchronously.
     pub(crate) next_engine_id: std::sync::atomic::AtomicU64,

@@ -46,5 +46,6 @@ mod endpoint;
 mod launch;
 mod lifecycle;
 mod link_conditions;
+mod live_link;
 mod loopback;
 mod net_serializable;
