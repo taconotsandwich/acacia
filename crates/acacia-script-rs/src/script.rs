@@ -12,7 +12,7 @@ pub use acacia_script_host::callbacks::{
 };
 pub use acacia_script_host::ctx::{
     AssetHandle, EventStream, Events, NodeAsset, Options, OptionsType, SaveMetadata, SaveSystem, ScriptCtx,
-    SpawnOptions,
+    SpawnOptions, World,
 };
 pub use acacia_script_host::profiler::{Profiler, ProfilerScope};
 pub use acacia_script_host::reference::{NodePath, NodeRef};

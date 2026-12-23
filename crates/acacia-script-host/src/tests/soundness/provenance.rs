@@ -57,8 +57,7 @@ impl DeserializeFields for Prober {
 impl Update for Prober {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let alive = cx.is_alive(cx.entity());
-        let other = cx
-            .find_by_name("other", ActivityPolicy::Active)
+        let other = crate::ctx::World::find_by_name(cx, "other", ActivityPolicy::Active)
             .expect("the fixture names the other node");
         let bumped = match cx.get_on_mut::<Bump>(other) {
             Some(bump) => {

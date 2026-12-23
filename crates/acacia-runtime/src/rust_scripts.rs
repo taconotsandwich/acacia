@@ -430,6 +430,7 @@ mod wiring {
         resources.register::<acacia_app::LaunchValues>();
         resources.register::<acacia_app::Time>();
         resources.register::<acacia_ecs::FixedTimestep>();
+        resources.register::<acacia_ecs::TagRegistry>();
         // Zone queries, layer names and the bindings of a script's own
         // override types.
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

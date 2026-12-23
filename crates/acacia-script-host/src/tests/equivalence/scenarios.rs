@@ -261,7 +261,7 @@ fn delayed_destroy_of_a_subtree_is_equivalent() {
 struct Seeker;
 impl Update for Seeker {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        if let Some(beacon) = cx.find_by_name("beacon", ActivityPolicy::Active)
+        if let Some(beacon) = crate::ctx::World::find_by_name(cx, "beacon", ActivityPolicy::Active)
             && let Some(p) = cx.get_on_mut::<Position>(beacon)
         {
             p.x += 1.0;

@@ -8302,7 +8302,6 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy_delayed	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	elapsed	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	entity	self	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	find_by_name	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	fixed_delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_mut	self|fallible	script
@@ -8310,7 +8309,6 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_node	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_node_on	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_on	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_on_mut	self|fallible	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_world_node	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	has	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	instantiate	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	is_alive	self	script
@@ -8360,6 +8358,10 @@ acacia-script-rs	Acacia.Engine	method	Time	total_secs	self	script
 acacia-script-rs	Acacia.Engine	method	Time	unscaled_delta_secs	self	script
 acacia-script-rs	Acacia.Engine	method	Time	unscaled_total_secs	self	script
 acacia-script-rs	Acacia.Engine	method	Update	update	trait	script
+acacia-script-rs	Acacia.Engine	method	World	find_by_name	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	World	find_tags	ctx	script
+acacia-script-rs	Acacia.Engine	method	World	get_node	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	World	roots	ctx	script
 acacia-script-rs	Acacia.Engine	struct	AssetHandle			script
 acacia-script-rs	Acacia.Engine	struct	BehaviorInput		pub_fields=instantiated	script
 acacia-script-rs	Acacia.Engine	struct	EventStream			script
@@ -8373,6 +8375,7 @@ acacia-script-rs	Acacia.Engine	struct	ProfilerScope			script
 acacia-script-rs	Acacia.Engine	struct	SaveSystem			script
 acacia-script-rs	Acacia.Engine	struct	ScriptCtx			script
 acacia-script-rs	Acacia.Engine	struct	Time			script
+acacia-script-rs	Acacia.Engine	struct	World			script
 acacia-script-rs	Acacia.Engine	trait	Awake			script
 acacia-script-rs	Acacia.Engine	trait	Behavior			script
 acacia-script-rs	Acacia.Engine	trait	FixedUpdate			script

@@ -51,6 +51,7 @@ mod ui;
 mod ui_plugin;
 #[cfg(feature = "acacia-water")]
 mod water;
+mod world_queries;
 
 #[cfg(feature = "acacia-rendering")]
 use std::any::TypeId;
