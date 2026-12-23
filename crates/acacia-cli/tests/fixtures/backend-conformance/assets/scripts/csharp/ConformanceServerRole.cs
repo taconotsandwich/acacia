@@ -17,7 +17,7 @@ internal static class ConformanceServerRole
     private static JoinTicketSigningKey? s_signingKey;
     private static JoinTicketIssuer? s_ticketIssuer;
     private static JoinTicketAuthenticator? s_authenticator;
-    private static QuicLocalDevelopmentIdentity? s_quicIdentity;
+    private static NetworkServerIdentity? s_quicIdentity;
     private static HttpServerOptions? s_httpOptions;
     private static int s_active;
     private static int s_startThreadId;
@@ -29,6 +29,7 @@ internal static class ConformanceServerRole
     private static int s_broadcastSent;
     private static long s_restartRequestedAt;
     private static string s_instanceToken = "";
+    private static string[] s_browserOrigins = [];
 
     internal static void Start()
     {
@@ -37,7 +38,10 @@ internal static class ConformanceServerRole
 
         Interlocked.Exchange(ref s_readinessRequested, 0);
         s_startThreadId = Environment.CurrentManagedThreadId;
-        s_instanceToken = Required("ACACIA_CONFORMANCE_INSTANCE_TOKEN");
+        s_instanceToken = ConformanceClientRole.Required("conformance.instance.token");
+        // The ticket route answers off the world thread, where launch values cannot be read.
+        s_browserOrigins = (ConformanceClientRole.Optional("net.ws.origins") ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         byte[] secret = RandomNumberGenerator.GetBytes(JoinTicketSigningKey.SecretSize);
         try
         {
@@ -122,56 +126,28 @@ internal static class ConformanceServerRole
     {
         JoinTicketAuthenticator authenticator = s_authenticator
             ?? throw new InvalidOperationException("Join-ticket authentication was not initialized.");
-        ushort port = RequiredPort("ACACIA_CONFORMANCE_NETWORK_PORT");
-        string transport = Required("ACACIA_CONFORMANCE_TRANSPORT");
-        string host = Optional("ACACIA_CONFORMANCE_GAME_HOST", "127.0.0.1");
-
-        string[] browserOrigins = (Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_BROWSER_ORIGINS") ?? "")
-            .Split(',', StringSplitOptions.RemoveEmptyEntries);
+        NetworkServerOptions options = NetworkServerOptions.FromLaunch(authenticator);
+        s_quicIdentity = options.Listeners
+            .FirstOrDefault(static listener => listener.Identity is not null)
+            ?.Identity;
+        if (s_quicIdentity is not null)
+        {
+            // No launch key gives a WebSocket listener TLS. Beside QUIC it serves browsers from an
+            // address that is not loopback, so it presents the certificate the QUIC listener has.
+            options = options.WithWebSocketSecurity(WebSocketServerSecurity.Tls(s_quicIdentity));
+        }
 
         s_subscriptions.Add(Network.OnMessage<ConformancePing>(HandlePing));
         s_subscriptions.Add(Network.OnMessage<ConformanceReady>(HandleReady));
-
-        switch (transport)
-        {
-            case "quic":
-                s_quicIdentity = QuicLocalDevelopmentIdentity.Generate("localhost");
-                Network.StartServer(NetworkServerOptions.Quic(
-                    port,
-                    s_quicIdentity.ServerIdentity,
-                    authenticator,
-                    host));
-                break;
-            case "dual":
-                s_quicIdentity = QuicLocalDevelopmentIdentity.Generate("localhost");
-                Network.StartServer(NetworkServerOptions.Listen(
-                    authenticator,
-                    NetworkListener.Quic(port, s_quicIdentity.ServerIdentity, host),
-                    NetworkListener.WebSocket(port, host, "/acacia",
-                        WebSocketServerSecurity.Tls(s_quicIdentity.ServerIdentity), browserOrigins)));
-                break;
-            case "websocket":
-                Network.StartServer(NetworkServerOptions.WebSocket(
-                    port,
-                    authenticator,
-                    host,
-                    "/acacia",
-                    security: WebSocketServerSecurity.LocalDevelopment(), allowedOrigins: browserOrigins));
-                break;
-            default:
-                throw new InvalidOperationException(
-                    "ACACIA_CONFORMANCE_TRANSPORT must be 'quic', 'websocket', or 'dual'.");
-        }
+        Network.StartServer(options);
     }
 
     private static void ConfigureHttp()
     {
         var service = new ConformanceService("injected-service");
-        s_httpOptions = new HttpServerOptions
+        HttpServerOptions options = HttpServerOptions.FromLaunch() with
         {
             Required = true,
-            Host = Optional("ACACIA_CONFORMANCE_HTTP_HOST", "127.0.0.1"),
-            Port = RequiredPort("ACACIA_CONFORMANCE_HTTP_PORT"),
             MaxConcurrentRequests = 64,
             MaxPendingRequests = 64,
             MaxPendingBytes = 4L * 1024 * 1024,
@@ -226,15 +202,19 @@ internal static class ConformanceServerRole
             return HttpResults.Json(new RestartResponse(requested), statusCode: 202);
         });
 
-        ServerHttp.Start(s_httpOptions);
+        ServerHttp.Start(options);
         ServerHttp.SetReady(false);
+        HttpServerBinding binding = ServerHttp.Status.Binding
+            ?? throw new InvalidOperationException("The HTTP server started without a bound address.");
+        // Clients keep the address they were given, so a restart listens on the port bound here,
+        // also when `http.listen` asked for any free one.
+        s_httpOptions = options with { Port = binding.Port };
     }
 
     private static HttpResult TicketCors(HttpResult result, HttpContext context)
     {
-        string allowed = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_BROWSER_ORIGINS") ?? "";
         if (!context.Request.TryGetHeader("Origin", out var origins) || origins is null || origins.Count != 1
-            || !allowed.Split(',').Contains(origins[0])) return result;
+            || !s_browserOrigins.Contains(origins[0])) return result;
         return result.WithHeader("Access-Control-Allow-Origin", origins[0])
             .WithHeader("Vary", "Origin")
             .WithHeader("Access-Control-Allow-Methods", "POST")
@@ -254,8 +234,7 @@ internal static class ConformanceServerRole
             claims);
         string pinnedCertificate = s_quicIdentity is null
             ? ""
-            : Convert.ToBase64String(
-                s_quicIdentity.ServerIdentity.CertificateChainDer[0].Span);
+            : Convert.ToBase64String(s_quicIdentity.CertificateChainDer[0].Span);
         return new TicketResponse(
             ticket.ExportBase64Url(),
             ticket.Subject.ToString("D"),
@@ -360,28 +339,6 @@ internal static class ConformanceServerRole
             stats.ConnectionsOpened,
             stats.ConnectionsClosed,
             ServerHttp.IsReady);
-    }
-
-    private static string Required(string name)
-    {
-        string? value = Environment.GetEnvironmentVariable(name);
-        return string.IsNullOrWhiteSpace(value)
-            ? throw new InvalidOperationException($"{name} is required.")
-            : value;
-    }
-
-    private static string Optional(string name, string defaultValue)
-    {
-        string? value = Environment.GetEnvironmentVariable(name);
-        return string.IsNullOrWhiteSpace(value) ? defaultValue : value;
-    }
-
-    private static ushort RequiredPort(string name)
-    {
-        string value = Required(name);
-        return ushort.TryParse(value, out ushort port) && port != 0
-            ? port
-            : throw new InvalidOperationException($"{name} must be a non-zero port.");
     }
 
     private sealed record ConformanceService(string Value);

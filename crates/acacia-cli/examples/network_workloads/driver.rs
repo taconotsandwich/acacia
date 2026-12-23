@@ -161,7 +161,7 @@ fn child_profile(destination: &Path, name: &str, logs: &Path) {
     let products = prepared::load(destination);
     let selected = profile::lookup(name);
     netns::bring_loopback_up();
-    let (http_port, network_port) = support::free_service_ports(Transport::Quic);
+    let (http_port, network_port) = netns::free_service_ports(Transport::Quic);
     let qdisc = netns::NetemGuard::apply(selected, network_port);
     let measured = scenario::run_profile(
         selected,

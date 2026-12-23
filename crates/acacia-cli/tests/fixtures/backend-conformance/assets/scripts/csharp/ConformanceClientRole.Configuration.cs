@@ -1,47 +1,39 @@
+using Acacia.Engine;
 using Acacia.Engine.Networking;
 
 namespace BackendConformance;
 
 internal static partial class ConformanceClientRole
 {
-    internal static string Required(string name)
-    {
-        string? value = Environment.GetEnvironmentVariable(name);
-        return string.IsNullOrWhiteSpace(value)
-            ? throw new InvalidOperationException($"{name} is required.")
-            : value;
-    }
+    /// <summary>The launch value of <paramref name="key"/>, or null when it is missing or blank.</summary>
+    internal static string? Optional(string key) =>
+        LaunchValues.TryGet(key, out string value) && !string.IsNullOrWhiteSpace(value) ? value : null;
 
-    internal static ulong RequiredUlong(string name)
+    internal static string Required(string key) =>
+        Optional(key) ?? throw new InvalidOperationException($"Launch value {key} is required.");
+
+    internal static ulong RequiredUlong(string key)
     {
-        string value = Required(name);
+        string value = Required(key);
         return ulong.TryParse(value, out ulong parsed) && parsed != 0
             ? parsed
-            : throw new InvalidOperationException($"{name} must be a non-zero integer.");
+            : throw new InvalidOperationException($"Launch value {key} must be a non-zero integer.");
     }
 
-    internal static ushort RequiredPort(string name)
+    private static int RequiredInt(string key)
     {
-        string value = Required(name);
-        return ushort.TryParse(value, out ushort parsed) && parsed != 0
-            ? parsed
-            : throw new InvalidOperationException($"{name} must be a non-zero port.");
-    }
-
-    private static int RequiredInt(string name)
-    {
-        string value = Required(name);
+        string value = Required(key);
         return int.TryParse(value, out int parsed) && parsed > 0
             ? parsed
-            : throw new InvalidOperationException($"{name} must be a positive integer.");
+            : throw new InvalidOperationException($"Launch value {key} must be a positive integer.");
     }
 
-    private static int RequiredNonNegativeInt(string name)
+    private static int RequiredNonNegativeInt(string key)
     {
-        string value = Required(name);
+        string value = Required(key);
         return int.TryParse(value, out int parsed) && parsed >= 0
             ? parsed
-            : throw new InvalidOperationException($"{name} must be a non-negative integer.");
+            : throw new InvalidOperationException($"Launch value {key} must be a non-negative integer.");
     }
 
     private enum ClientPhase
@@ -88,10 +80,8 @@ internal static partial class ConformanceClientRole
         s_releaseFile = null;
         s_connectGateFile = null;
         s_measure = false;
-        s_transport = "";
         s_baseUrl = "";
         s_subject = "";
-        s_networkPort = 0;
         s_nonce = 0;
         s_iterations = 0;
         s_primaryPongCount = 0;

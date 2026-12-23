@@ -3,9 +3,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+use acacia::app::LaunchValues;
 use acacia::networking::{
-    ChannelKind, ConnectionId, NetInbox, NetSession, NetworkCredentials, QuicClientTrust,
-    QuicEndpointConfig, Sender, TransportConfig,
+    ChannelKind, ConnectionId, NetInbox, NetSession, NetworkClientOptions, NetworkCredentials,
+    QuicClientTrust, Sender,
 };
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
@@ -38,12 +39,15 @@ pub struct ClientProbe {
 }
 
 impl ClientProbe {
-    pub fn start(session: &NetSession) -> Self {
-        let nonce: u64 = std::env::var("ACACIA_CONFORMANCE_CLIENT_NONCE")
+    pub fn start(session: &NetSession, values: &LaunchValues) -> Self {
+        let nonce: u64 = values
+            .get("conformance.client.nonce")
             .expect("configured nonce")
             .parse()
             .expect("unsigned nonce");
-        let base = std::env::var("ACACIA_CONFORMANCE_HTTP_BASE").expect("ticket service URL");
+        let base = values
+            .get("conformance.http.base")
+            .expect("ticket service URL");
         let agent = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(5)))
             .build()
@@ -63,8 +67,10 @@ impl ClientProbe {
                 .expect("join ticket encoding"),
         )
         .expect("join ticket credentials");
-        let trust = QuicClientTrust::pinned_certificate(
-            "localhost",
+        let mut options =
+            NetworkClientOptions::from_launch(values, credentials).expect("server address");
+        options.quic_trust = QuicClientTrust::pinned_certificate(
+            options.endpoint.host(),
             STANDARD
                 .decode(ticket.pinned_certificate)
                 .expect("certificate encoding"),
@@ -78,15 +84,8 @@ impl ClientProbe {
         let pings = session
             .open_sender(ChannelKind::ReliableOrdered)
             .expect("ping sender");
-        let port: u16 = std::env::var("ACACIA_CONFORMANCE_NETWORK_PORT")
-            .expect("server port")
-            .parse()
-            .expect("valid port");
         let connection = session
-            .start_client_with(
-                ([127, 0, 0, 1], port).into(),
-                TransportConfig::quic(QuicEndpointConfig::client_authenticated(trust, credentials)),
-            )
+            .start_client_with_options(options)
             .expect("start native runtime client");
         Self {
             pongs,
@@ -98,8 +97,9 @@ impl ClientProbe {
             complete: false,
             authenticated: false,
             hold: {
-                let millis: u64 = std::env::var("ACACIA_CONFORMANCE_CLIENT_HOLD_MS")
-                    .unwrap_or_else(|_| "0".into())
+                let millis: u64 = values
+                    .get("conformance.client.hold.ms")
+                    .unwrap_or("0")
                     .parse()
                     .expect("client hold milliseconds");
                 assert!(

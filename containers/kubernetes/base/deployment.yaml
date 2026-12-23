@@ -33,23 +33,19 @@ spec:
           env:
             - name: ACACIA_CONFORMANCE_ROLE
               value: server
-            - name: ACACIA_CONFORMANCE_TRANSPORT
-              # The fixture client pins the returned development certificate
-              # to localhost while dialing the loopback NodePort. A real
-              # deployment must issue a certificate for its client address.
-              value: quic
             - name: ACACIA_CONFORMANCE_INSTANCE_TOKEN
               value: kubernetes-conformance
-            # Both fixture hosts default to 127.0.0.1, which a Service cannot
-            # reach through the Pod IP, so the Pod must bind all interfaces.
-            - name: ACACIA_CONFORMANCE_GAME_HOST
-              value: "0.0.0.0"
-            - name: ACACIA_CONFORMANCE_HTTP_HOST
-              value: "0.0.0.0"
-            - name: ACACIA_CONFORMANCE_NETWORK_PORT
-              value: "7777"
-            - name: ACACIA_CONFORMANCE_HTTP_PORT
-              value: "8080"
+            # A Service reaches the server through the Pod IP and never through
+            # 127.0.0.1, so the Pod must bind all interfaces.
+            - name: ACACIA_NET_LISTEN
+              value: "quic://0.0.0.0:7777"
+            - name: ACACIA_HTTP_LISTEN
+              value: "0.0.0.0:8080"
+            - name: ACACIA_NET_QUIC_IDENTITY
+              # The development certificate is valid for the loopback names
+              # only, and the fixture client dials the loopback NodePort. A
+              # real deployment must issue a certificate for its client address.
+              value: dev
           ports:
             - name: quic
               containerPort: 7777

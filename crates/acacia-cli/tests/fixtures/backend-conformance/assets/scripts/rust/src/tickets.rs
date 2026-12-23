@@ -57,12 +57,16 @@ impl Tickets {
     }
 }
 
-pub fn with_cors(mut response: HttpResponse, origin: Option<&str>) -> HttpResponse {
+/// Lets a page of `origin` read the response when `allowed`, the comma-separated value of
+/// `net.ws.origins`, names it.
+pub fn with_cors(mut response: HttpResponse, origin: Option<&str>, allowed: &str) -> HttpResponse {
     let Some(origin) = origin else {
         return response;
     };
-    let allowed = std::env::var("ACACIA_CONFORMANCE_BROWSER_ORIGINS").unwrap_or_default();
-    if allowed.split(',').any(|candidate| candidate == origin) {
+    if allowed
+        .split(',')
+        .any(|candidate| candidate.trim() == origin)
+    {
         response
             .headers
             .insert("access-control-allow-origin", origin)
@@ -111,5 +115,29 @@ mod tests {
             service.issue(br#"{"ClientNonce":-1}"#).status,
             StatusCode::BAD_REQUEST
         );
+    }
+
+    #[test]
+    fn only_an_allowed_origin_may_read_the_ticket() {
+        let allowed = "https://127.0.0.1:4433, https://game.test";
+        let headers = |origin| {
+            let response = with_cors(HttpResponse::new(StatusCode::OK, ""), origin, allowed);
+            [
+                "access-control-allow-origin",
+                "vary",
+                "access-control-allow-methods",
+                "access-control-allow-headers",
+            ]
+            .map(|name| response.headers.get(name).map(str::to_owned))
+        };
+        for origin in ["https://127.0.0.1:4433", "https://game.test"] {
+            assert_eq!(
+                headers(Some(origin)),
+                [origin, "Origin", "POST", "Content-Type"].map(|value| Some(value.to_owned()))
+            );
+        }
+        for origin in [None, Some("https://other.test"), Some("")] {
+            assert_eq!(headers(origin), [const { None }; 4]);
+        }
     }
 }

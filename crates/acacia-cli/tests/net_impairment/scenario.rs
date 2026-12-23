@@ -16,7 +16,6 @@ use super::{
     partition,
     process::ProcessGuard,
     profile::{Behavior, Profile},
-    support::Transport,
 };
 
 #[path = "scenario/control.rs"]
@@ -226,9 +225,8 @@ fn spawn_client(
 ) -> ProcessGuard {
     let mut variables = vec![
         ("ACACIA_CONFORMANCE_ROLE", "client".to_string()),
-        ("ACACIA_CONFORMANCE_TRANSPORT", Transport::Quic.name().to_string()),
+        ("ACACIA_NET_CONNECT", format!("quic://127.0.0.1:{network_port}")),
         ("ACACIA_CONFORMANCE_HTTP_BASE", base_url.to_string()),
-        ("ACACIA_CONFORMANCE_NETWORK_PORT", network_port.to_string()),
         ("ACACIA_CONFORMANCE_CLIENT_NONCE", nonce.to_string()),
         ("ACACIA_CONFORMANCE_ITERATIONS", iterations.to_string()),
         ("ACACIA_CONFORMANCE_SOAK_SECONDS", soak_seconds.to_string()),

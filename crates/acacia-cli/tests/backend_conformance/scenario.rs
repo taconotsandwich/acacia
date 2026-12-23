@@ -8,13 +8,14 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use acacia_app::engine::PublishedValue;
 use serde_json::Value;
 
 use super::{
     display::Display,
     http::{http_request, metric_value, try_http_request, wait_for_status},
     process::ProcessGuard,
-    support::{Transport, free_network_port_except, free_service_ports},
+    support::Transport,
 };
 
 const CLIENT_RESULT_MARKER: &str = "ACACIA_BACKEND_CONFORMANCE_CLIENT ";
@@ -22,6 +23,52 @@ const RUNTIME_CLIENT_RESULT_MARKER: &str = "ACACIA_BACKEND_CONFORMANCE_RUNTIME_C
 const PROCESS_TIMEOUT: Duration = Duration::from_secs(75);
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 const PORT_BIND_ATTEMPTS: usize = 8;
+
+/// Where a server listens, in the text the engine published for it.
+struct ServerAddresses {
+    http: SocketAddr,
+    /// The endpoint of the transport, in the form `net.listen` and `net.connect` take.
+    network: String,
+    /// The QUIC development certificate, in the form `net.quic.trust` takes. A WebSocket server
+    /// has none.
+    quic_trust: Option<String>,
+}
+
+impl ServerAddresses {
+    /// The addresses in what the server printed so far, or `None` until it published them all.
+    fn published(server: &ProcessGuard, transport: Transport) -> Option<Self> {
+        let stdout = fs::read_to_string(&server.stdout_path).expect("read server stdout");
+        let http = published_value(&stdout, "http.bound")?;
+        let (network, quic_trust) = match transport {
+            Transport::Quic => (
+                published_value(&stdout, "net.bound.quic")?,
+                Some(format!("pin:{}", published_value(&stdout, "net.quic.pin")?)),
+            ),
+            Transport::WebSocket => (published_value(&stdout, "net.bound.ws")?, None),
+        };
+        Some(Self {
+            http: http
+                .parse()
+                .unwrap_or_else(|error| panic!("published HTTP address `{http}`: {error}")),
+            network,
+            quic_trust,
+        })
+    }
+
+    fn base_url(&self) -> String {
+        format!("http://{}", self.http)
+    }
+}
+
+/// The first value published for `key`. A last line without its ending is still being written.
+fn published_value(stdout: &str, key: &str) -> Option<String> {
+    stdout
+        .split_inclusive('\n')
+        .filter(|line| line.ends_with('\n'))
+        .filter_map(PublishedValue::parse_line)
+        .find(|published| published.key.as_str() == key)
+        .map(|published| published.value)
+}
 
 pub(super) fn run_transport_scenario(
     display: &Display,
@@ -36,7 +83,7 @@ pub(super) fn run_transport_scenario(
     fs::create_dir_all(&scenario_dir).expect("create scenario log directory");
     let server_working_dir = server_executable.parent().expect("server working directory");
     let client_working_dir = client_executable.parent().expect("client working directory");
-    let (mut server, http_port, network_port) = spawn_server_with_retry(
+    let (mut server, addresses) = spawn_server_with_retry(
         transport,
         server_executable,
         server_working_dir,
@@ -44,7 +91,7 @@ pub(super) fn run_transport_scenario(
         "server",
         None,
     );
-    let base_url = format!("http://127.0.0.1:{http_port}");
+    let http_port = addresses.http.port();
 
     let initial_ready = http_request(http_port, "GET", "/health/ready", b"");
     assert_eq!(
@@ -62,9 +109,7 @@ pub(super) fn run_transport_scenario(
         client_working_dir,
         &scenario_dir,
         "client-1",
-        transport,
-        &base_url,
-        network_port,
+        &addresses,
         0xA11CE001,
         iterations,
         soak_seconds,
@@ -75,9 +120,7 @@ pub(super) fn run_transport_scenario(
         client_working_dir,
         &scenario_dir,
         "client-2",
-        transport,
-        &base_url,
-        network_port,
+        &addresses,
         0xA11CE002,
         iterations,
         soak_seconds,
@@ -103,9 +146,7 @@ pub(super) fn run_transport_scenario(
         client_executable,
         client_working_dir,
         &scenario_dir,
-        transport,
-        &base_url,
-        network_port,
+        &addresses,
         0xA11CE003,
     );
     assert_runtime_client_state(http_port);
@@ -116,7 +157,7 @@ pub(super) fn run_transport_scenario(
     assert_http_restart(http_port);
     assert_port_conflict(
         transport,
-        http_port,
+        addresses.http,
         server_executable,
         server_working_dir,
         &scenario_dir,
@@ -129,16 +170,16 @@ pub(super) fn run_transport_scenario(
         server.logs()
     );
 
-    let (mut relaunched, relaunched_http_port, relaunched_network_port) = spawn_server_with_retry(
+    let (mut relaunched, relaunched_addresses) = spawn_server_with_retry(
         transport,
         server_executable,
         server_working_dir,
         &scenario_dir,
         "server-relaunch",
-        Some((http_port, network_port)),
+        Some(&addresses),
     );
-    assert_eq!(relaunched_http_port, http_port);
-    assert_eq!(relaunched_network_port, network_port);
+    assert_eq!(relaunched_addresses.http, addresses.http);
+    assert_eq!(relaunched_addresses.network, addresses.network);
     let status = relaunched.terminate(Duration::from_secs(10));
     assert!(
         status.success(),
@@ -176,9 +217,7 @@ fn spawn_client(
     working_dir: &Path,
     log_dir: &Path,
     log_name: &str,
-    transport: Transport,
-    base_url: &str,
-    network_port: u16,
+    server: &ServerAddresses,
     nonce: u64,
     iterations: usize,
     soak_seconds: u64,
@@ -190,9 +229,8 @@ fn spawn_client(
         log_name,
         &[
             ("ACACIA_CONFORMANCE_ROLE", "client".to_string()),
-            ("ACACIA_CONFORMANCE_TRANSPORT", transport.name().to_string()),
-            ("ACACIA_CONFORMANCE_HTTP_BASE", base_url.to_string()),
-            ("ACACIA_CONFORMANCE_NETWORK_PORT", network_port.to_string()),
+            ("ACACIA_NET_CONNECT", server.network.clone()),
+            ("ACACIA_CONFORMANCE_HTTP_BASE", server.base_url()),
             ("ACACIA_CONFORMANCE_CLIENT_NONCE", nonce.to_string()),
             ("ACACIA_CONFORMANCE_ITERATIONS", iterations.to_string()),
             ("ACACIA_CONFORMANCE_SOAK_SECONDS", soak_seconds.to_string()),
@@ -205,30 +243,22 @@ fn spawn_client(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn assert_runtime_client_facade(
     display: &Display,
     executable: &Path,
     working_dir: &Path,
     log_dir: &Path,
-    transport: Transport,
-    base_url: &str,
-    network_port: u16,
+    server: &ServerAddresses,
     nonce: u64,
 ) {
-    let mut client = display.spawn(
-        executable,
-        working_dir,
-        log_dir,
-        "runtime-client",
-        &[
-            ("ACACIA_CONFORMANCE_ROLE", "runtime-client".to_string()),
-            ("ACACIA_CONFORMANCE_TRANSPORT", transport.name().to_string()),
-            ("ACACIA_CONFORMANCE_HTTP_BASE", base_url.to_string()),
-            ("ACACIA_CONFORMANCE_NETWORK_PORT", network_port.to_string()),
-            ("ACACIA_CONFORMANCE_CLIENT_NONCE", nonce.to_string()),
-        ],
-    );
+    let mut variables = vec![
+        ("ACACIA_CONFORMANCE_ROLE", "runtime-client".to_string()),
+        ("ACACIA_NET_CONNECT", server.network.clone()),
+        ("ACACIA_CONFORMANCE_HTTP_BASE", server.base_url()),
+        ("ACACIA_CONFORMANCE_CLIENT_NONCE", nonce.to_string()),
+    ];
+    variables.extend(server.quic_trust.clone().map(|trust| ("ACACIA_NET_QUIC_TRUST", trust)));
+    let mut client = display.spawn(executable, working_dir, log_dir, "runtime-client", &variables);
     let status = client.wait_timeout(STARTUP_TIMEOUT).unwrap_or_else(|| {
         panic!(
             "runtime-owned Network client {} timed out\n{}",
@@ -423,49 +453,49 @@ fn request_readiness(port: u16) {
 
 fn assert_port_conflict(
     transport: Transport,
-    occupied_http_port: u16,
+    occupied_http: SocketAddr,
     server_executable: &Path,
     working_dir: &Path,
     log_dir: &Path,
 ) {
-    for attempt in 1..=PORT_BIND_ATTEMPTS {
-        let log_name = format!("server-port-conflict-{attempt}");
-        let instance_token = instance_token(transport, "server-port-conflict", attempt);
-        let mut conflict = ProcessGuard::spawn(
-            server_executable,
-            working_dir,
-            log_dir,
-            &log_name,
-            &server_variables(
-                transport,
-                occupied_http_port,
-                free_network_port_except(transport, occupied_http_port),
-                &instance_token,
-            ),
-        );
-        let status = conflict
-            .wait_timeout(STARTUP_TIMEOUT)
-            .unwrap_or_else(|| panic!("server with occupied HTTP port did not exit\n{}", conflict.logs()));
-        assert!(
-            !status.success(),
-            "server with occupied HTTP port unexpectedly succeeded\n{}",
-            conflict.logs()
-        );
-        let logs = conflict.logs();
-        let normalized_logs = logs.to_ascii_lowercase();
-        if normalized_logs.contains("address already in use") && normalized_logs.contains("acacia_http_server_start") {
-            assert!(
-                !logs.contains("Aborted (core dumped)") && !logs.contains("SIGABRT"),
-                "port conflict escaped containment\n{logs}"
-            );
-            return;
-        }
-        if normalized_logs.contains("address already in use") && attempt < PORT_BIND_ATTEMPTS {
-            continue;
-        }
-        panic!("server failed for an unexpected reason instead of the occupied required HTTP bind\n{logs}");
+    let log_name = "server-port-conflict";
+    let mut conflict = ProcessGuard::spawn(
+        server_executable,
+        working_dir,
+        log_dir,
+        log_name,
+        &server_variables(
+            occupied_http,
+            any_free_port(transport),
+            &instance_token(transport, log_name, 1),
+        ),
+    );
+    let status = conflict
+        .wait_timeout(STARTUP_TIMEOUT)
+        .unwrap_or_else(|| panic!("server with occupied HTTP port did not exit\n{}", conflict.logs()));
+    assert!(
+        !status.success(),
+        "server with occupied HTTP port unexpectedly succeeded\n{}",
+        conflict.logs()
+    );
+    let logs = conflict.logs();
+    let normalized_logs = logs.to_ascii_lowercase();
+    assert!(
+        normalized_logs.contains("address already in use") && normalized_logs.contains("acacia_http_server_start"),
+        "server failed for an unexpected reason instead of the occupied required HTTP bind\n{logs}"
+    );
+    assert!(
+        !logs.contains("Aborted (core dumped)") && !logs.contains("SIGABRT"),
+        "port conflict escaped containment\n{logs}"
+    );
+}
+
+/// The loopback endpoint that lets the server bind any free port of the transport.
+fn any_free_port(transport: Transport) -> &'static str {
+    match transport {
+        Transport::Quic => "quic://127.0.0.1:0",
+        Transport::WebSocket => "ws://127.0.0.1:0/acacia",
     }
-    unreachable!("port-conflict attempts return or panic")
 }
 
 fn spawn_server_with_retry(
@@ -474,11 +504,14 @@ fn spawn_server_with_retry(
     working_dir: &Path,
     log_dir: &Path,
     log_prefix: &str,
-    fixed_ports: Option<(u16, u16)>,
-) -> (ProcessGuard, u16, u16) {
+    fixed: Option<&ServerAddresses>,
+) -> (ProcessGuard, ServerAddresses) {
+    let (http, network) = fixed.map_or_else(
+        || (SocketAddr::from(([127, 0, 0, 1], 0)), any_free_port(transport)),
+        |addresses| (addresses.http, addresses.network.as_str()),
+    );
     let mut last_failure = String::new();
     for attempt in 1..=PORT_BIND_ATTEMPTS {
-        let (http_port, network_port) = fixed_ports.unwrap_or_else(|| free_service_ports(transport));
         let log_name = format!("{log_prefix}-{attempt}");
         let instance_token = instance_token(transport, log_prefix, attempt);
         let mut server = ProcessGuard::spawn(
@@ -486,10 +519,10 @@ fn spawn_server_with_retry(
             working_dir,
             log_dir,
             &log_name,
-            &server_variables(transport, http_port, network_port, &instance_token),
+            &server_variables(http, network, &instance_token),
         );
-        match wait_for_running_server(&mut server, http_port, &instance_token, STARTUP_TIMEOUT) {
-            Ok(()) => return (server, http_port, network_port),
+        match wait_for_running_server(&mut server, transport, &instance_token, STARTUP_TIMEOUT) {
+            Ok(addresses) => return (server, addresses),
             Err(failure) => {
                 let bind_collision = failure.to_ascii_lowercase().contains("address already in use");
                 last_failure = failure;
@@ -499,36 +532,37 @@ fn spawn_server_with_retry(
             }
         }
     }
-    panic!(
-        "server could not acquire distinct HTTP and network ports after {PORT_BIND_ATTEMPTS} attempts:\n{last_failure}"
-    )
+    panic!("server could not bind its HTTP and network ports after {PORT_BIND_ATTEMPTS} attempts:\n{last_failure}")
 }
 
 fn wait_for_running_server(
     server: &mut ProcessGuard,
-    http_port: u16,
+    transport: Transport,
     instance_token: &str,
     timeout: Duration,
-) -> Result<(), String> {
+) -> Result<ServerAddresses, String> {
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
         if let Some(status) = server.try_wait() {
             return Err(format!("server exited during startup with {status}\n{}", server.logs()));
         }
-        let owns_state = try_http_request(http_port, "GET", "/state", b"")
-            .filter(|response| response.status == 200)
-            .and_then(|response| serde_json::from_slice::<Value>(&response.body).ok())
-            .and_then(|state| state["InstanceToken"].as_str().map(str::to_owned))
-            .is_some_and(|token| token == instance_token);
-        let live =
-            try_http_request(http_port, "GET", "/health/live", b"").is_some_and(|response| response.status == 200);
-        if owns_state && live && server.try_wait().is_none() {
-            return Ok(());
+        if let Some(addresses) = ServerAddresses::published(server, transport) {
+            let http_port = addresses.http.port();
+            let owns_state = try_http_request(http_port, "GET", "/state", b"")
+                .filter(|response| response.status == 200)
+                .and_then(|response| serde_json::from_slice::<Value>(&response.body).ok())
+                .and_then(|state| state["InstanceToken"].as_str().map(str::to_owned))
+                .is_some_and(|token| token == instance_token);
+            let live =
+                try_http_request(http_port, "GET", "/health/live", b"").is_some_and(|response| response.status == 200);
+            if owns_state && live && server.try_wait().is_none() {
+                return Ok(addresses);
+            }
         }
         thread::sleep(Duration::from_millis(25));
     }
     Err(format!(
-        "server did not expose /state on port {http_port} within {timeout:?}\n{}",
+        "server did not publish its addresses and expose /state within {timeout:?}\n{}",
         server.logs()
     ))
 }
@@ -545,17 +579,12 @@ fn instance_token(transport: Transport, prefix: &str, attempt: usize) -> String 
     )
 }
 
-fn server_variables(
-    transport: Transport,
-    http_port: u16,
-    network_port: u16,
-    instance_token: &str,
-) -> Vec<(&'static str, String)> {
-    vec![
+fn server_variables(http: SocketAddr, network: &str, instance_token: &str) -> [(&'static str, String); 5] {
+    [
         ("ACACIA_CONFORMANCE_ROLE", "server".to_string()),
-        ("ACACIA_CONFORMANCE_TRANSPORT", transport.name().to_string()),
-        ("ACACIA_CONFORMANCE_HTTP_PORT", http_port.to_string()),
-        ("ACACIA_CONFORMANCE_NETWORK_PORT", network_port.to_string()),
+        ("ACACIA_NET_LISTEN", network.to_string()),
+        ("ACACIA_NET_QUIC_IDENTITY", "dev".to_string()),
+        ("ACACIA_HTTP_LISTEN", http.to_string()),
         ("ACACIA_CONFORMANCE_INSTANCE_TOKEN", instance_token.to_string()),
     ]
 }
