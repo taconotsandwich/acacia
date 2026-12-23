@@ -63,13 +63,13 @@ pub(super) fn prepare_owners(
                     )
                 }
                 None => {
-                    if mappings.inbound_state(peer, network_id, InboundEntityDomain::EcsIr)?
+                    if mappings.inbound_state(peer, network_id, InboundEntityDomain::EcsIr)
                         != Some(InboundEntityLeaseState::Active)
                     {
                         return Err(EcsIrClientApplyError::UnknownNetworkEntity(network_id));
                     }
                     let entity = mappings
-                        .resolve_inbound(peer, network_id)?
+                        .resolve(peer, network_id)
                         .ok_or(EcsIrClientApplyError::UnknownNetworkEntity(network_id))?;
                     (EntityTarget::Existing(entity), Some(entity))
                 }

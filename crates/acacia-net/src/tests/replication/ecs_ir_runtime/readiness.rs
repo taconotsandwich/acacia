@@ -73,11 +73,11 @@ fn readiness_retries_after_backpressure_and_waits_for_reserved_references() {
         .unwrap();
     ecs_ir_emit(&mut client.world);
     assert!(!ready(&client));
-    client
-        .world
-        .resource_mut::<NetworkEntityMappings>()
-        .hydrate_reserved(ConnectionId(7), id, InboundEntityDomain::EcsIr)
-        .unwrap();
+    client.world.resource_mut::<NetworkEntityMappings>().hydrate_reserved(
+        ConnectionId(7),
+        id,
+        InboundEntityDomain::EcsIr,
+    );
     saturate_global_outbound(&client.world.resource::<ReplicationBridgeSession>());
     ecs_ir_emit(&mut client.world);
     assert!(!ready(&client));

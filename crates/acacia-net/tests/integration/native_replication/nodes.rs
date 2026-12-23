@@ -70,8 +70,7 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
                 target
                     .world
                     .resource::<NetworkEntityMappings>()
-                    .inbound_state(PEER, id, InboundEntityDomain::EcsIr)
-                    .unwrap(),
+                    .inbound_state(PEER, id, InboundEntityDomain::EcsIr),
                 Some(InboundEntityLeaseState::Active)
             );
         }
@@ -110,8 +109,7 @@ fn conflicting_node_dimension_rejects_the_whole_snapshot_without_mutation() {
         target
             .world
             .resource::<NetworkEntityMappings>()
-            .inbound_state(PEER, id, InboundEntityDomain::EcsIr)
-            .unwrap(),
+            .inbound_state(PEER, id, InboundEntityDomain::EcsIr),
         Some(InboundEntityLeaseState::Reserved)
     );
 }

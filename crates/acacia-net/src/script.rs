@@ -31,8 +31,6 @@ pub use crate::QuicClientTrust;
 pub use crate::QuicEndpointConfig;
 #[cfg(feature = "quic")]
 pub use crate::QuicLocalDevelopmentIdentity;
-#[cfg(feature = "replication")]
-pub use crate::Replicated;
 #[cfg(feature = "rpc")]
 pub use crate::RpcTarget;
 pub use crate::Sender;

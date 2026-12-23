@@ -328,14 +328,3 @@ fn catalog_rejects_missing_and_cyclic_required_script_graphs() {
             if message.contains("cycle")
     ));
 }
-
-#[test]
-fn record_id_namespaces_native_and_script_types() {
-    let raw = 42;
-    let native = ReplicatedRecordId::native(ReplicatedTypeId(raw)).unwrap();
-    let script = ReplicatedRecordId::script(raw).unwrap();
-    assert_ne!(native, script);
-    assert_eq!(native.value(), script.value());
-    assert!(ReplicatedRecordId::native(ReplicatedTypeId(0)).is_err());
-    assert!(ReplicatedRecordId::script(0).is_err());
-}

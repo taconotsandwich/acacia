@@ -230,8 +230,7 @@ impl Fixture {
     pub(crate) fn replica(&self, network_id: NetworkEntityId) -> Entity {
         self.world
             .resource::<NetworkEntityMappings>()
-            .resolve_inbound(PEER, network_id)
-            .unwrap()
+            .resolve(PEER, network_id)
             .unwrap()
     }
 

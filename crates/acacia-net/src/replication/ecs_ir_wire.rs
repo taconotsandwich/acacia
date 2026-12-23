@@ -7,7 +7,6 @@ use super::ecs_ir_ownership::EcsIrEntityOwner;
 use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 use crate::replication::entity::NetworkEntityId;
 use crate::replication::schema::{ScriptSchemaAccept, ScriptSchemaOffer};
-use crate::replication::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
 
 mod snapshot;
 use snapshot::{decode_snapshot, encode_snapshot};
@@ -19,6 +18,7 @@ mod node;
 pub use node::{EcsIrNode, EcsIrNodeSource};
 
 pub const MAX_SCRIPT_SNAPSHOTS_PER_BATCH: usize = 16_384;
+pub const MAX_STRUCTURAL_ENTITIES_PER_MESSAGE: usize = 65_536;
 
 const MAGIC: [u8; 4] = *b"ACIR";
 const ECS_IR_WIRE_VERSION: u8 = 0;

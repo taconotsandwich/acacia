@@ -61,8 +61,7 @@ fn shared_contract_replicates_between_native_and_managed_storage_with_different_
     client.apply_snapshot(&mut managed, PEER, &catalog, &batch).unwrap();
     let replica = managed
         .resource::<NetworkEntityMappings>()
-        .resolve_inbound(PEER, network_entity)
-        .unwrap()
+        .resolve(PEER, network_entity)
         .unwrap();
     {
         let scripts = managed.resource::<ManagedScriptStore>();

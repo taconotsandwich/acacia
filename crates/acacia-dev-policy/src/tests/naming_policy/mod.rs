@@ -550,6 +550,21 @@ fn reexported_proc_macros_resolve_through_host_crates_script_modules() {
     assert!(
         script_rs_entries
             .iter()
+            .any(|e| e.kind == "attribute" && e.member_name == "replicated" && e.target_assembly == "Acacia.Engine"),
+        "`#[script]` brings the field attribute it reads"
+    );
+    let workspace = super::derive_attributes::collect_workspace_attributes(&root).expect("workspace attributes");
+    assert!(
+        workspace.iter().any(|e| {
+            e.crate_name == "acacia-script-rs-derive"
+                && e.member_name == "replicated"
+                && e.target_assembly == "Acacia.Engine"
+        }),
+        "the seed lists the field attribute `#[script]` reads"
+    );
+    assert!(
+        script_rs_entries
+            .iter()
             .any(|e| e.kind == "attribute" && e.member_name == "menu_item" && e.target_assembly == "Acacia.Editor")
     );
     assert!(script_rs_entries.iter().any(|e| {
@@ -559,7 +574,6 @@ fn reexported_proc_macros_resolve_through_host_crates_script_modules() {
     // 2. acacia-net re-exporting acacia-net-derive derive macros and attribute macro.
     let net_exports = BTreeSet::from([
         "NetMessage".to_owned(),
-        "Replicated".to_owned(),
         "client_rpc".to_owned(),
         "server_rpc".to_owned(),
         "network_methods".to_owned(),
@@ -572,13 +586,7 @@ fn reexported_proc_macros_resolve_through_host_crates_script_modules() {
         &net_exports,
         &catalog,
     );
-    for expected in [
-        "net_message",
-        "replicated",
-        "client_rpc",
-        "server_rpc",
-        "network_methods",
-    ] {
+    for expected in ["net_message", "client_rpc", "server_rpc", "network_methods"] {
         assert!(
             net_entries
                 .iter()

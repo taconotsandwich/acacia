@@ -51,6 +51,33 @@ fn send_round_trip() {
 }
 
 #[test]
+fn separate_fabrics_carry_the_same_addresses_without_crossing() {
+    let sent = [Bytes::from_static(b"first"), Bytes::from_static(b"second")];
+    let mut pairs = sent.clone().map(|payload| {
+        let fabric = LoopbackFabric::new();
+        (fabric.endpoint(addr(10)), fabric.endpoint(addr(11)), payload)
+    });
+    for (a, _, payload) in &mut pairs {
+        let id = Transport::connect(a, addr(11)).unwrap();
+        a.send(id, ChannelKind::ReliableOrdered, payload.clone()).unwrap();
+    }
+
+    for (_, b, payload) in &mut pairs {
+        let mut events = Vec::new();
+        let mut ctx = TransportContext::new(&mut events, Duration::from_millis(0));
+        b.poll(&mut ctx);
+        let received: Vec<Bytes> = events
+            .into_iter()
+            .filter_map(|event| match event {
+                TransportEvent::Received { bytes, .. } => Some(bytes),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(received, std::slice::from_ref(payload));
+    }
+}
+
+#[test]
 fn faulty_loopback_drops_every_nth_send() {
     let fabric = LoopbackFabric::new();
     let mut a = fabric.faulty_endpoint(addr(12), LoopbackFaults::drop_every(2));

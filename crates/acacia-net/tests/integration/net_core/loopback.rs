@@ -1,5 +1,6 @@
 use super::support::*;
 use super::{ConflictMsg, Numbered, SnapMsg, UnknownMsg};
+use acacia_net::engine::{NetMessageEngine, send_raw};
 
 // ---------------------------------------------------------------------------
 // Loopback ReliableOrdered: 1000 messages, asserted in-order.
@@ -325,6 +326,44 @@ fn unknown_type_id_does_not_panic_or_disconnect() {
     // not cause a disconnect.
     assert_eq!(server.world.resource::<NetSession>().connections().len(), 1);
     assert_eq!(server.world.resource::<NetSession>().stats().unknown_message_ids, 1);
+}
+
+/// A payload that does not decode is counted and dropped, and the messages after it still arrive.
+#[test]
+fn a_malformed_typed_message_is_counted_and_its_sender_stays_connected() {
+    let fabric = LoopbackFabric::new();
+    let plugin = |port| {
+        NetPlugin::new()
+            .transport(TransportChoice::Loopback {
+                fabric: fabric.clone(),
+                local: addr(port),
+            })
+            .same_thread()
+    };
+    let (mut server, _reply) = peer(plugin(103), LaunchValues::default());
+    let (mut client, send) = peer(plugin(104), LaunchValues::default());
+    server.world.resource::<NetSession>().start_server(addr(103)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(103)).unwrap();
+    let conn = drive(&mut server, &mut client, |_, client| {
+        client.world.resource::<NetSession>().connections().first().copied()
+    });
+
+    send_raw(
+        &client.world.resource::<NetSession>(),
+        conn,
+        <Numbered as NetMessageEngine>::type_id(),
+        ChannelKind::ReliableOrdered,
+        &[0xff],
+    )
+    .unwrap();
+    send.send(conn, Numbered { n: 5 }).unwrap();
+
+    let (_, number) = drive(&mut server, &mut client, |server, _| received(server));
+    assert_eq!(number, 5);
+    let session = server.world.resource::<NetSession>();
+    assert_eq!(session.stats().typed_decode_errors, 1);
+    assert_eq!(session.stats().typed_messages_routed, 1);
+    assert_eq!(session.connections().len(), 1);
 }
 
 // ---------------------------------------------------------------------------

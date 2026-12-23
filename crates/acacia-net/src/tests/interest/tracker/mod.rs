@@ -77,53 +77,44 @@ fn entity_enters_and_leaves_10_times() {
     tracker.set_view_origin(c, Vec3::ZERO);
     tracker.track_entity(e, Vec3::new(1000.0, 0.0, 0.0));
 
-    let mut spawns = 0usize;
-    let mut despawns = 0usize;
-
+    let registered = tracker.client_revision(c).unwrap();
     for cycle in 0..10 {
         // Move entity inside radius.
         tracker.update_position(e, Vec3::new(10.0, 0.0, 0.0));
         tracker.tick(&w);
-        let s = tracker.drain_spawns();
-        spawns += s.len();
+        assert_eq!(tracker.client_set(c).collect::<Vec<_>>(), [e], "cycle {cycle}");
+        assert_eq!(tracker.client_revision(c), Some(registered + cycle * 2 + 1));
 
         // Move entity outside radius.
         tracker.update_position(e, Vec3::new(1000.0, 0.0, 0.0));
         tracker.tick(&w);
-        let d = tracker.drain_despawns();
-        despawns += d.len();
-
-        let _ = cycle;
+        assert_eq!(tracker.client_set(c).count(), 0, "cycle {cycle}");
+        assert_eq!(tracker.client_revision(c), Some(registered + cycle * 2 + 2));
     }
-
-    assert_eq!(spawns, 10, "expected 10 spawn events, got {spawns}");
-    assert_eq!(despawns, 10, "expected 10 despawn events, got {despawns}");
 }
 
 #[test]
-fn queue_drains_preserve_pending_capacity() {
-    let config = InterestConfig::new(50.0);
-    let mut tracker = InterestTracker::new(config);
-    tracker.spawn_queue.reserve(4);
-    tracker.despawn_queue.reserve(4);
-    let capacities = (tracker.spawn_queue.capacity(), tracker.despawn_queue.capacity());
+fn untracking_an_entity_drops_it_from_every_set_at_the_next_update() {
+    let mut tracker = InterestTracker::new(InterestConfig::new(50.0));
+    let w = world();
+    let clients = [conn(1), conn(2)];
+    let (kept, dropped) = (entity(1), entity(2));
+    for client in clients {
+        tracker.add_client(client);
+        tracker.set_view_origin(client, Vec3::ZERO);
+    }
+    tracker.track_entity(kept, Vec3::ZERO);
+    tracker.track_entity(dropped, Vec3::ZERO);
+    tracker.tick(&w);
+    for client in clients {
+        assert_eq!(tracker.client_set(client).count(), 2);
+    }
 
-    tracker.spawn_queue.push(SpawnMessage {
-        conn: conn(1),
-        entity: entity(1),
-        payload: Vec::new(),
-    });
-    tracker.despawn_queue.push(DespawnMessage {
-        conn: conn(1),
-        entity: entity(1),
-    });
-
-    assert_eq!(tracker.drain_spawns().len(), 1);
-    assert_eq!(tracker.drain_despawns().len(), 1);
-    assert!(tracker.spawn_queue.is_empty());
-    assert!(tracker.despawn_queue.is_empty());
-    assert_eq!(tracker.spawn_queue.capacity(), capacities.0);
-    assert_eq!(tracker.despawn_queue.capacity(), capacities.1);
+    tracker.untrack(dropped);
+    tracker.tick(&w);
+    for client in clients {
+        assert_eq!(tracker.client_set(client).collect::<Vec<_>>(), [kept]);
+    }
 }
 
 #[test]
@@ -145,8 +136,11 @@ fn custom_predicate_excludes_entity() {
         .set_entity_override(e, InterestVisibility::Custom(behind_wall));
 
     tracker.tick(&w);
-    let spawns = tracker.drain_spawns();
-    assert!(spawns.is_empty(), "entity behind wall should not have spawned");
+    assert_eq!(
+        tracker.client_set(c).count(),
+        0,
+        "entity behind wall must not be relevant"
+    );
 }
 
 #[test]
@@ -164,10 +158,11 @@ fn always_relevant_entity_outside_radius() {
     tracker.rules_mut().set_entity_override(e, InterestVisibility::Always);
 
     tracker.tick(&w);
-    let spawns = tracker.drain_spawns();
-    assert_eq!(spawns.len(), 1, "Always entity must spawn regardless of distance");
-    assert_eq!(spawns[0].entity, e);
-    assert_eq!(spawns[0].conn, c);
+    assert_eq!(
+        tracker.client_set(c).collect::<Vec<_>>(),
+        [e],
+        "Always entity must be relevant regardless of distance"
+    );
 }
 
 #[test]
@@ -191,13 +186,16 @@ fn owner_only_relevancy() {
     tracker.rules_mut().set_owner(e, owner);
 
     tracker.tick(&w);
-    let spawns = tracker.drain_spawns();
-
-    let owner_spawned = spawns.iter().any(|s| s.conn == owner && s.entity == e);
-    let other_spawned = spawns.iter().any(|s| s.conn == other && s.entity == e);
-
-    assert!(owner_spawned, "owner must see entity");
-    assert!(!other_spawned, "other client must not see OwnerOnly entity");
+    assert_eq!(
+        tracker.client_set(owner).collect::<Vec<_>>(),
+        [e],
+        "owner must see entity"
+    );
+    assert_eq!(
+        tracker.client_set(other).count(),
+        0,
+        "other client must not see OwnerOnly entity"
+    );
 }
 
 #[test]
@@ -224,13 +222,16 @@ fn team_only_relevancy() {
     // c_b has no team assigned.
 
     tracker.tick(&w);
-    let spawns = tracker.drain_spawns();
-
-    let ca_spawned = spawns.iter().any(|s| s.conn == c_a && s.entity == e);
-    let cb_spawned = spawns.iter().any(|s| s.conn == c_b && s.entity == e);
-
-    assert!(ca_spawned, "team-a client must see entity");
-    assert!(!cb_spawned, "non-team client must not see TeamOnly entity");
+    assert_eq!(
+        tracker.client_set(c_a).collect::<Vec<_>>(),
+        [e],
+        "team-a client must see entity"
+    );
+    assert_eq!(
+        tracker.client_set(c_b).count(),
+        0,
+        "non-team client must not see TeamOnly entity"
+    );
 }
 
 // -----------------------------------------------------------------------
@@ -309,10 +310,11 @@ fn interest_custom_predicate_evaluates_after_update_returns() {
     // Phase 3: apply.
     tracker.apply_update(resolved);
 
-    let spawns = tracker.drain_spawns();
-    assert_eq!(spawns.len(), 1, "predicate returned true; entity must spawn");
-    assert_eq!(spawns[0].conn, c);
-    assert_eq!(spawns[0].entity, e);
+    assert_eq!(
+        tracker.client_set(c).collect::<Vec<_>>(),
+        [e],
+        "predicate returned true; entity must be relevant"
+    );
 }
 
 /// Regression: a `Custom` predicate that observes shared `&World` state
@@ -338,7 +340,7 @@ fn interest_custom_predicate_sees_real_world_in_phase_two() {
         // The predicate is `true` only if the world contains the
         // spawned entity. If the restructure passed an empty world
         // by mistake, this would return `false` and the entity
-        // would not spawn.
+        // would not be relevant.
         world.is_alive(world_entity)
     });
     tracker
@@ -349,10 +351,9 @@ fn interest_custom_predicate_sees_real_world_in_phase_two() {
     let resolved = plan.resolve_custom(&w);
     tracker.apply_update(resolved);
 
-    let spawns = tracker.drain_spawns();
     assert_eq!(
-        spawns.len(),
-        1,
+        tracker.client_set(c).collect::<Vec<_>>(),
+        [e],
         "Custom predicate must receive the same &World we passed to resolve_custom"
     );
 }

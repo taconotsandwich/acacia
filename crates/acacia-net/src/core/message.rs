@@ -79,7 +79,7 @@ pub(crate) fn type_name_hash(name: &str) -> u64 {
 }
 
 /// [`type_name_hash`] of `"{module_path}::{type_name}"`.
-pub(crate) fn path_hash(module_path: &str, type_name: &str) -> u64 {
+fn path_hash(module_path: &str, type_name: &str) -> u64 {
     let mut input = String::with_capacity(module_path.len() + 2 + type_name.len());
     input.push_str(module_path);
     input.push_str("::");
@@ -146,15 +146,10 @@ impl<T> NetInbox<T> {
 
     /// Drain all messages currently in the inbox as `(sender, channel, message)`.
     pub fn drain(&self) -> Vec<(ConnectionId, ChannelKind, T)> {
-        self.drain_incoming()
-            .into_iter()
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
+        q.drain(..)
             .map(|incoming| (incoming.from, incoming.channel, incoming.message))
             .collect()
-    }
-
-    pub(crate) fn drain_incoming(&self) -> Vec<NetIncoming<T>> {
-        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
-        q.drain(..).collect()
     }
 
     /// Peek the number of pending messages without draining.

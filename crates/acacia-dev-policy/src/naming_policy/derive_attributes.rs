@@ -39,16 +39,25 @@ const SCRIPT_RS_ENGINE_ATTRS: &[&str] = &[
     "serializable",
 ];
 
+/// Attributes a script author writes on a field, which the attribute macro on
+/// the type reads and removes, as `(derive crate, macro, field attribute,
+/// target assembly)`.
+/// Unlike a derive macro, an attribute macro declares no `attributes(...)`
+/// list to read them from. `#[field]` is left out because each of its
+/// arguments is an attribute of its own in C#.
+const ATTRIBUTE_MACRO_HELPERS: &[(&str, &str, &str, &str)] =
+    &[("acacia-script-rs-derive", "script", "replicated", "Acacia.Engine")];
+
 /// Workspace catalog of `#[proc_macro_attribute]` functions and
-/// `#[proc_macro_derive(Derive, attributes(...))]` helper attributes, with
-/// each attribute's target C# assembly.
+/// `#[proc_macro_derive(Derive, attributes(...))]` helper attributes, plus
+/// `ATTRIBUTE_MACRO_HELPERS`, with each attribute's target C# assembly.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct DeriveAttributeCatalog {
     /// Maps each `#[proc_macro_attribute]` name (including `editor_hook!`) to
     /// its target C# assembly (`Acacia.Engine`, `Acacia.Editor`, `Acacia.Testing`).
     pub proc_macro_attrs: BTreeMap<String, String>,
-    /// Maps a derive macro name (e.g. `NetMessage`) to `(helper_attr, target_assembly)` pairs.
-    pub derive_helpers_by_macro: BTreeMap<String, Vec<(String, String)>>,
+    /// Maps a macro name (e.g. `NetMessage` or `script`) to `(helper_attr, target_assembly)` pairs.
+    pub helpers_by_macro: BTreeMap<String, Vec<(String, String)>>,
     /// All derive helper attribute names across workspace derive crates.
     pub all_derive_helpers: BTreeSet<String>,
 }
@@ -70,6 +79,13 @@ pub fn collect_attribute_catalog(root: &Path) -> Result<DeriveAttributeCatalog, 
             catalog: &mut catalog,
         };
         visitor.visit_file(&parsed);
+    }
+    for &(_, macro_name, helper, target) in ATTRIBUTE_MACRO_HELPERS {
+        catalog
+            .helpers_by_macro
+            .entry(macro_name.to_owned())
+            .or_default()
+            .push((helper.to_owned(), target.to_owned()));
     }
     Ok(catalog)
 }
@@ -112,6 +128,17 @@ pub fn collect_workspace_attributes(root: &Path) -> Result<Vec<RustApiEntry>, St
                 is_script_api: true,
             });
         }
+    }
+    for &(crate_name, _, helper, target) in ATTRIBUTE_MACRO_HELPERS {
+        entries.insert(RustApiEntry {
+            crate_name: crate_name.to_owned(),
+            target_assembly: target.to_owned(),
+            kind: "attribute".to_owned(),
+            type_name: String::new(),
+            member_name: helper.to_owned(),
+            detail: "derive_helper".to_owned(),
+            is_script_api: true,
+        });
     }
     Ok(entries.into_iter().collect())
 }
@@ -211,11 +238,7 @@ impl<'ast> Visit<'ast> for CatalogAttrVisitor<'_> {
                 if let Some(name) = derive_name
                     && !pairs.is_empty()
                 {
-                    self.catalog
-                        .derive_helpers_by_macro
-                        .entry(name)
-                        .or_default()
-                        .extend(pairs);
+                    self.catalog.helpers_by_macro.entry(name).or_default().extend(pairs);
                 }
             }
         }

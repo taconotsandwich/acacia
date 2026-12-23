@@ -251,35 +251,11 @@ net-ffi:
 net-transports:
     cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d cross_module::
 
-# interpolation
-[private, group("network-integration")]
-[metadata("id=net.interpolation", "timeout=600", "host=per-host", "kind=libtest")]
-net-interpolation:
-    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d interpolation::
-
 # managed_play_admission
 [private, group("network-integration")]
 [metadata("id=net.managed-admission", "timeout=600", "host=per-host", "kind=libtest")]
 net-managed-admission:
     cargo test --locked -p acacia-net-ffi --test managed_play_admission --features quic,websocket
-
-# prediction
-[private, group("network-integration")]
-[metadata("id=net.prediction", "timeout=600", "host=per-host", "kind=libtest")]
-net-prediction:
-    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d prediction::
-
-# replication
-[private, group("network-integration")]
-[metadata("id=net.replication", "timeout=600", "host=per-host", "kind=libtest")]
-net-replication:
-    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d replication::
-
-# replication_budget
-[private, group("network-integration")]
-[metadata("id=net.replication-budgets", "timeout=600", "host=per-host", "kind=libtest")]
-net-replication-budgets:
-    cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d replication_budget::
 
 # rpc
 [private, group("network-integration")]

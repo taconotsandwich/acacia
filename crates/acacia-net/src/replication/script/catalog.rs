@@ -9,41 +9,10 @@ use acacia_script_fields::field_map::{
 };
 
 use super::super::schema::ScriptReplicationSchema;
-use super::super::wire::ReplicatedTypeId;
 use super::MAX_SCRIPT_FIELDS_PER_SNAPSHOT;
 use super::error::{ScriptReplicationError, nonzero_u64};
 use super::registration::ScriptReplicationTypes;
 use super::requirements::{compile_required_compositions, required_composition_node};
-
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum ReplicatedRecordId {
-    Native(NonZeroU64),
-    Script(NonZeroU64),
-}
-
-impl ReplicatedRecordId {
-    pub fn native(type_id: ReplicatedTypeId) -> Result<Self, ScriptReplicationError> {
-        NonZeroU64::new(type_id.value())
-            .map(Self::Native)
-            .ok_or(ScriptReplicationError::ZeroIdentity {
-                field: "native record type ID",
-            })
-    }
-
-    pub fn script(script_type_id: u64) -> Result<Self, ScriptReplicationError> {
-        NonZeroU64::new(script_type_id)
-            .map(Self::Script)
-            .ok_or(ScriptReplicationError::ZeroIdentity {
-                field: "script record type ID",
-            })
-    }
-
-    pub const fn value(self) -> u64 {
-        match self {
-            Self::Native(value) | Self::Script(value) => value.get(),
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[repr(u8)]

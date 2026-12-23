@@ -137,8 +137,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     let replica = client
         .world
         .resource::<NetworkEntityMappings>()
-        .resolve_inbound(upstream, id)
-        .unwrap()
+        .resolve(upstream, id)
         .unwrap();
     // Every Rust argument list names the layout the C# generator names.
     for method in ActorMirror::rpc_methods() {
@@ -249,8 +248,7 @@ fn verify_compiled_client_prediction(
     let replica = client
         .world
         .resource::<NetworkEntityMappings>()
-        .resolve_inbound(upstream, id)
-        .unwrap()
+        .resolve(upstream, id)
         .unwrap();
     let handle = attach(&mut client.world, replica, probe);
     let managed_type = managed_script_type_id(ACTOR).value();

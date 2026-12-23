@@ -10,9 +10,8 @@ Package: `acacia-networking`. Zone: runtime.
 
 - Owns the network driver, the connection lifecycle, channels, the frame
   codec, connection authentication and ACJT join tickets.
-- Mirrors ECS state between server and clients on two paths: the typed
-  Rust path (`ReplicationPlugin`, `#[derive(Replicated)]`) and the ECS-IR
-  path that scripts use (`EcsIrReplicationPlugin`).
+- Mirrors the replicated fields of Rust and C# scripts from the server to
+  its clients (`EcsIrReplicationPlugin`).
 - Holds no C exports: `acacia-net-ffi` owns the `acacia_net_*` ABI that
   managed C# code uses and reaches this crate through its public items.
 - Leaves anti-cheat to games. Default validators catch obvious violations.
@@ -27,18 +26,19 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/transport/` | `TransportConfig`, `NetworkEndpoint`, `NetworkListener`, `NetworkServerOptions`, `NetworkClientOptions`, `WebSocketServerSecurity`, QUIC, WebSocket, loopback |
 | `src/core/launch.rs` | The launch keys that configure a start: `from_launch` of `NetworkServerOptions` and `NetworkClientOptions`, and the bound endpoints `net_publish_bound` publishes |
 | `src/core/link.rs`, `src/core/runtime/driver/link.rs` | The `net.sim.*` launch keys, and the latency, jitter and loss the driver simulates from them |
-| `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError`, and postcard payloads; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
+| `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError` and bounded postcard values; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator` (covers components and Rust scripts, not C# script state), `AuthorityPlugin` (`net_validate`) |
-| `interest` | `InterestPlugin`, `InterestTracker`: spatial-grid relevancy and per-client spawn and despawn (`net_interest`) |
-| `replication` | The typed path: `ReplicatedTypeId`, ticks, acks, `ReplicationPlugin` (`net_sync`), `ReplicationApplied` |
-| `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | The ECS-IR path: server emission, client apply, wire types, the plugin |
+| `interest` | `InterestPlugin`, `InterestTracker`: the entities relevant to each client, from a spatial grid and visibility rules (`net_interest`) |
+| `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | Script replication in `src/replication`: server emission, client apply, wire types, the plugin |
+| `src/replication/entity.rs`, `src/replication/entity/` | `NetworkEntityId`, `NetworkEntityRegistry` (ids of the server's entities), `NetworkEntityMappings` (the local entity behind each peer's ids, held by one lease per inbound domain) |
 | `src/replication/bridge.rs`, `native_transport` | `ReplicationBridgeSession` (bounded batch leases) and the native carrier of its batches |
-| `interpolation`, `prediction` | `SnapshotBuffer`, `RenderClock`, `InterpolationPlugin` (`net_interp`), `InterpolationIngestError`; `PredictionPlugin`, `ServerPredictionPlugin`, `PredictionReplicationBridge` |
+| `interpolation`, `src/replication/script_interpolation.rs` | `InterpolationConfig` and the blend of one value (`Interpolate`); the samples and the pass that writes blended script fields |
+| `prediction`, `src/rpc/prediction.rs` | `InputSeq` and `InputBuffer`; predicted RPCs, which run at once and replay on top of a confirmed snapshot |
 | `core::wire`, `core::net_serializable` | NetWire payloads, RPC shapes, per-payload entity mappings and recursion depth |
 | `rpc` | Script RPCs: `RpcTarget`, `queue_script_rpc`, `take_script_rpc`, `ScriptRpcInbox`, `RpcContext` |
-| `inspection`, `plugins` | The `acacia.net` inspection provider, which `NetPlugin` registers; `AllPlugins` |
-| `src/engine.rs`, `src/__private.rs`, `src/script.rs` | Cross-crate engine plumbing (`NetMessageEngine`, `ReplicatedEngine`, raw/status helpers, the `script-bridge` operations), derive expansion targets, and closed script API |
+| `inspection` | The `acacia.net` inspection provider, which `NetPlugin` registers |
+| `src/engine.rs`, `src/__private.rs`, `src/script.rs` | Cross-crate engine plumbing (`NetMessageEngine`, raw/status helpers, the `script-bridge` operations), derive expansion targets, and closed script API |
 
 ## Key types
 
@@ -63,22 +63,22 @@ Package: `acacia-networking`. Zone: runtime.
 ## Flow
 
 1. `EarlyUpdate`: `net_drain` pumps the driver, fills the inboxes and
-   sends `NetEvent`s. Sets ordered after it take acks and disconnects; on
-   the ECS-IR path `net_replication_transport_receive` feeds the bridge
-   and `net_replication_apply` applies the batches. `net_publish_bound`
-   follows it too: a newly bound server's endpoints become launch values.
-2. `FixedUpdate` and `Update`: `net_predict` steps predicted state; a
-   client applies replication in `net_sync`, ordered before `net_interp`.
+   sends `NetEvent`s. `net_interest` and `net_validate` follow it to take
+   disconnects, and `net_publish_bound` to turn a newly bound server's
+   endpoints into launch values.
+2. `EarlyUpdate`: `net_replication_transport_receive` feeds the bridge, then
+   `net_replication_apply` applies the batches, dispatches script RPCs,
+   replays predicted ones and writes the interpolated fields.
 3. `LateUpdate`: `net_validate` (after the late updates of scripts) and
-   `net_interest` run before `net_sync` (server emission, client acks) and
-   `net_replication_emit`, which `net_replication_transport_send` follows.
+   `net_interest` run before `net_replication_emit`, which
+   `net_replication_transport_send` follows.
 4. `net_flush` runs last in `LateUpdate` and pumps the driver, so this
    frame's sends reach the wire.
 
 ## Invariants and decisions
 
 1. Order comes from named sets and `configure_set_order` edges, not from
-   plugin add order. `AllPlugins` is a convenience group.
+   plugin add order. An edge to a set that nothing installed is dropped.
 2. One `NetSession` per World: a second `NetPlugin` panics. Its status and
    bound endpoints share one lock, so a reader never mixes two generations.
 3. The driver is inert until a start builds an endpoint; `NetPlugin` opens
@@ -89,12 +89,11 @@ Package: `acacia-networking`. Zone: runtime.
    per direction and the `MAX_REPLICATION_BRIDGE_BATCHES` family. A payload is at
    most `MAX_APPLICATION_PAYLOAD_BYTES`.
 5. Ids hash names (xxh64), never `TypeId`, so peers built apart and C#
-   compute the same message and replicated type ids.
-6. Each `NetInbox<T>` has one consumer. Replication drains its inbox and
-   republishes into `ReplicationApplied`, which interpolation and the
-   prediction bridge read and `LateUpdate` clears.
-7. Replication, interest and authority drop per-connection state on
-   `NetEvent::Disconnected`; interpolation resets its `RenderClock`.
+   compute the same message type ids.
+6. Each `NetInbox<T>` has one consumer.
+7. Interest and authority drop per-connection state on
+   `NetEvent::Disconnected`; script replication drops that of every peer
+   that has left the session when it next receives.
 8. With `script-replication`, every session start passes
    `enter_managed_play_service_start`, which refuses it while managed play
    administration blocks service starts.
@@ -124,7 +123,7 @@ Package: `acacia-networking`. Zone: runtime.
 - `default`: every game-layer module plus `quic` and `websocket`.
 - `replication`, `prediction`, `authority`, `rpc`: one module each; `interpolation`
   implies `replication`, `interest` implies `script-replication`.
-- `script-replication`: the ECS-IR path; `native-script-replication`
+- `script-replication`: script replication; `native-script-replication`
   adds `acacia-script-host` and `network_methods`, `server_rpc` and
   `client_rpc` (whose expansions name `acacia-script-rs`, a dev-dependency).
 - `quic`, `websocket`: the transports; without both only loopback is left.
@@ -141,10 +140,10 @@ Package: `acacia-networking`. Zone: runtime.
 - Benches `replication_sparse` and `replication_dense`, over the script path of
   `benches/support/`; `authority_validation`; the `smoke` example.
 - Steps: `breadth.acacia-net`, `breadth.acacia-net.dimensions`; those of
-  `.config/just/verify/net.just` (`net.core`, `net.replication`, ...); the
+  `.config/just/verify/net.just` (`net.core`, `net.native-replication`, ...); the
   `formal.reachability.net-smoke-example` and bench reachability steps.
 
 ## Entry points
 
-- `NetPlugin`, `AllPlugins`, module plugins, `NetSession`.
+- `NetPlugin`, `EcsIrReplicationPlugin`, `InterestPlugin`, `AuthorityPlugin`, `NetSession`.
 - `script`: opt-in script surface re-exporting the session (`NetSession`, `ConnectionId`, `SessionRole`), messages (`NetInbox`, `Sender`), transports and server listeners, net errors, auth/QUIC, interest, replication, RPC, the derive macros and the RPC attributes.

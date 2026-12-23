@@ -122,7 +122,7 @@ fn attachments_hydrated(world: &World, peer: ConnectionId) -> bool {
         .inbound_pairs(peer, InboundEntityDomain::EcsIr)
         .iter()
         .all(|(id, entity)| {
-            mappings.inbound_state(peer, *id, InboundEntityDomain::EcsIr) == Ok(Some(InboundEntityLeaseState::Active))
+            mappings.inbound_state(peer, *id, InboundEntityDomain::EcsIr) == Some(InboundEntityLeaseState::Active)
                 && world.is_alive(*entity)
                 && world
                     .get_component::<PendingScriptFields>(*entity)

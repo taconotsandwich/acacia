@@ -13,7 +13,6 @@ use {
 
 use super::super::entity::NetworkEntityId;
 use super::super::schema::{MAX_SCRIPT_SCHEMA_ROWS, ScriptReplicationSchema, ScriptSchemaRow};
-use super::super::wire::ReplicatedTypeId;
 use super::requirements::{RequiredCompositionNode, compile_required_compositions};
 use super::*;
 

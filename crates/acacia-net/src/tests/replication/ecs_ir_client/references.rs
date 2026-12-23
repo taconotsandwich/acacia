@@ -127,7 +127,7 @@ fn reserved_spawn_with_references_binds_and_hydrates_the_reserved_entity() {
             fixture.network_id,
             InboundEntityDomain::EcsIr,
         ),
-        Ok(Some(InboundEntityLeaseState::Active))
+        Some(InboundEntityLeaseState::Active)
     );
     assert_eq!(
         fixture

@@ -15,8 +15,6 @@ impl InterestTracker {
             client_radii: HashMap::new(),
             subscriptions: HashMap::new(),
             bridge_generation: None,
-            spawn_queue: Vec::new(),
-            despawn_queue: Vec::new(),
         }
     }
 
@@ -29,8 +27,8 @@ impl InterestTracker {
         self.grid.insert(entity, pos);
     }
 
-    /// Remove `entity` from tracking. Also removes it from all client sets
-    /// (which causes despawn messages to be enqueued for clients that had it).
+    /// Remove `entity` from tracking. The next update drops it from every
+    /// relevancy set.
     pub fn untrack(&mut self, entity: Entity) {
         self.grid.remove(entity);
         self.rules.entity_rules.remove(&entity);
@@ -61,8 +59,7 @@ impl InterestTracker {
         self.client_revisions.insert(conn, revision);
     }
 
-    /// Remove a connection and clear its relevancy set (no despawn messages
-    /// are generated for departed clients).
+    /// Remove a connection and its relevancy set.
     pub fn remove_client(&mut self, conn: ConnectionId) {
         self.client_sets.remove(&conn);
         self.client_revisions.remove(&conn);
@@ -70,8 +67,6 @@ impl InterestTracker {
         self.client_radii.remove(&conn);
         self.subscriptions.remove(&conn);
         self.rules.conn_team.remove(&conn);
-        self.spawn_queue.retain(|message| message.conn != conn);
-        self.despawn_queue.retain(|message| message.conn != conn);
     }
 
     /// Set the view origin for `conn`. This is the position from which the
@@ -206,28 +201,12 @@ impl InterestTracker {
         }
     }
 
-    /// Phase 3: apply a resolved plan and produce spawn / despawn queue
-    /// entries for every set transition.
+    /// Phase 3: store the relevancy sets of a resolved plan. A client whose
+    /// set changed gets a fresh revision.
     pub fn apply_update(&mut self, resolved: ResolvedInterestUpdate) {
         let ResolvedInterestUpdate { new_sets } = resolved;
         for (conn, new_set) in new_sets {
             let old_set = self.client_sets.entry(conn).or_default();
-            // Entries = in new but not in old.
-            let entered: Vec<Entity> = new_set.difference(old_set).copied().collect();
-            // Exits = in old but not in new.
-            let exited: Vec<Entity> = old_set.difference(&new_set).copied().collect();
-
-            for entity in entered {
-                self.spawn_queue.push(SpawnMessage {
-                    conn,
-                    entity,
-                    payload: Vec::new(),
-                });
-            }
-            for entity in exited {
-                self.despawn_queue.push(DespawnMessage { conn, entity });
-            }
-
             if *old_set != new_set {
                 *old_set = new_set;
                 let revision = self.take_client_revision();
@@ -259,30 +238,8 @@ impl InterestTracker {
     }
 
     // -----------------------------------------------------------------------
-    // Queue access
+    // Relevancy sets
     // -----------------------------------------------------------------------
-
-    /// Drain all pending spawn messages. Called each tick by the replication
-    /// module (or game systems) after `update`.
-    pub fn drain_spawns(&mut self) -> Vec<SpawnMessage> {
-        drain_vec_preserving_capacity(&mut self.spawn_queue)
-    }
-
-    /// Drain all pending despawn messages. Called each tick by the replication
-    /// module.
-    pub fn drain_despawns(&mut self) -> Vec<DespawnMessage> {
-        drain_vec_preserving_capacity(&mut self.despawn_queue)
-    }
-
-    /// Peek at pending spawn messages without draining.
-    pub fn pending_spawns(&self) -> &[SpawnMessage] {
-        &self.spawn_queue
-    }
-
-    /// Peek at pending despawn messages without draining.
-    pub fn pending_despawns(&self) -> &[DespawnMessage] {
-        &self.despawn_queue
-    }
 
     /// The current relevancy set for `conn` (empty slice if unknown).
     pub fn client_set(&self, conn: ConnectionId) -> impl Iterator<Item = Entity> + '_ {

@@ -82,7 +82,7 @@ impl ScriptInputProgress {
         for ack in batch.input_acks() {
             let attachment = world
                 .get_resource::<super::NetworkEntityMappings>()
-                .and_then(|mappings| mappings.resolve_inbound(peer, ack.key().entity()).ok().flatten())
+                .and_then(|mappings| mappings.resolve(peer, ack.key().entity()))
                 .and_then(|entity| {
                     crate::rpc::dispatch::attachment_identity(world, entity, ack.key().script_type_id())
                         .map(|attachment| (entity, attachment))
@@ -199,8 +199,7 @@ pub(crate) fn validate_client(
             .unwrap_or_else(|| {
                 let entity = world
                     .get_resource::<super::NetworkEntityMappings>()?
-                    .resolve_inbound(peer, ack.key().entity())
-                    .ok()??;
+                    .resolve(peer, ack.key().entity())?;
                 network_identity(world, entity)?.owner
             });
         if owner != Some(ack.owner()) {

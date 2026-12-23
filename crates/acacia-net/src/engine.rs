@@ -22,7 +22,7 @@ use crate::core::error::NetError;
 #[cfg(feature = "script-bridge")]
 #[cfg(any(feature = "quic", feature = "websocket"))]
 use crate::core::join_ticket::{JoinTicketIdentity, JoinTicketValidationError};
-use crate::core::message::{MessageTypeId, NetInbox, NetIncoming};
+use crate::core::message::MessageTypeId;
 #[cfg(feature = "script-bridge")]
 #[cfg(any(feature = "quic", feature = "websocket"))]
 use crate::core::net::NetEvent;
@@ -63,20 +63,6 @@ pub trait NetMessageEngine: crate::core::wire::NetWire + Send + Sync + 'static {
 
     fn type_id() -> MessageTypeId;
     fn type_name() -> &'static str;
-}
-
-/// Seal supertrait holding the derive-generated serialization and delta methods
-/// for [`crate::Replicated`].
-#[cfg(feature = "replication")]
-pub trait ReplicatedEngine: Sized + Send + Sync + 'static + serde::Serialize + serde::de::DeserializeOwned {
-    fn wire_id() -> crate::replication::wire::ReplicatedTypeId;
-    fn wire_type_name() -> &'static str;
-    fn field_count() -> usize;
-    fn field_names() -> &'static [&'static str];
-    fn encode_full_into(&self, out: &mut Vec<u8>);
-    fn decode_full(bytes: &[u8]) -> Result<Self, crate::core::codec::ReplicationCodecError>;
-    fn encode_delta(&self, baseline: &Self) -> Option<Vec<u8>>;
-    fn apply_delta(&mut self, bytes: &[u8]) -> Result<(), crate::core::codec::ReplicationCodecError>;
 }
 
 pub fn session_status(session: &NetSession) -> SessionStatus {
@@ -302,10 +288,6 @@ impl ManagedScriptRpc {
     pub fn send(self, world: &mut World) -> Result<(), ScriptRpcError> {
         self.0.apply(world)
     }
-}
-
-pub fn drain_incoming<T>(inbox: &NetInbox<T>) -> Vec<NetIncoming<T>> {
-    inbox.drain_incoming()
 }
 
 pub fn loopback_transport(fabric: LoopbackFabric, local: SocketAddr) -> TransportConfig {

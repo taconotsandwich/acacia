@@ -105,7 +105,7 @@ pub(super) fn prepare_peer_cleanup(
     for (network_id, entity) in pairs {
         ensure_alive(world, network_id, entity)?;
         let lease_state = mappings
-            .inbound_state(peer, network_id, InboundEntityDomain::EcsIr)?
+            .inbound_state(peer, network_id, InboundEntityDomain::EcsIr)
             .ok_or(EcsIrClientApplyError::CommitInvariant(
                 "peer cleanup mapping has no ECS IR lease",
             ))?;
@@ -302,9 +302,9 @@ pub(super) fn prepare_batch(
     let mut has_retirements = false;
     for network_id in batch.despawns() {
         let entity = mappings
-            .resolve_inbound(peer, *network_id)?
+            .resolve(peer, *network_id)
             .ok_or(EcsIrClientApplyError::UnknownNetworkEntity(*network_id))?;
-        match mappings.inbound_state(peer, *network_id, InboundEntityDomain::EcsIr)? {
+        match mappings.inbound_state(peer, *network_id, InboundEntityDomain::EcsIr) {
             Some(InboundEntityLeaseState::Active) => {}
             Some(InboundEntityLeaseState::Reserved) => {
                 return Err(EcsIrClientApplyError::UnhydratedReservedEntity(*network_id));
@@ -369,8 +369,8 @@ pub(super) fn prepare_batch(
     let mut spawns = Vec::with_capacity(batch.spawns().len());
     let mut new_spawn_count = 0usize;
     for network_id in batch.spawns() {
-        let entity = mappings.resolve_inbound(peer, *network_id)?;
-        let lease = match mappings.inbound_state(peer, *network_id, InboundEntityDomain::EcsIr)? {
+        let entity = mappings.resolve(peer, *network_id);
+        let lease = match mappings.inbound_state(peer, *network_id, InboundEntityDomain::EcsIr) {
             Some(InboundEntityLeaseState::Active) => {
                 return Err(EcsIrClientApplyError::DuplicateSpawn(*network_id));
             }
@@ -456,9 +456,9 @@ pub(super) fn prepare_batch(
             )
         } else {
             let entity = mappings
-                .resolve_inbound(peer, network_id)?
+                .resolve(peer, network_id)
                 .ok_or(EcsIrClientApplyError::UnknownNetworkEntity(network_id))?;
-            match mappings.inbound_state(peer, network_id, InboundEntityDomain::EcsIr)? {
+            match mappings.inbound_state(peer, network_id, InboundEntityDomain::EcsIr) {
                 Some(InboundEntityLeaseState::Active) => {}
                 Some(InboundEntityLeaseState::Reserved) => {
                     return Err(EcsIrClientApplyError::UnhydratedReservedEntity(network_id));

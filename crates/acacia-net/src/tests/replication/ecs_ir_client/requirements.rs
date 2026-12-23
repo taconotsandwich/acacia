@@ -241,7 +241,7 @@ fn clear_peer_preserves_local_requirement_storage_and_dynamic_values() {
             fixture.network_id,
             InboundEntityDomain::Components,
         ),
-        Ok(Some(InboundEntityLeaseState::Active))
+        Some(InboundEntityLeaseState::Active)
     );
 }
 
@@ -277,7 +277,7 @@ fn reset_preserves_local_script_state_on_shared_physical_entities() {
             fixture.network_id,
             InboundEntityDomain::Components,
         ),
-        Ok(Some(InboundEntityLeaseState::Active))
+        Some(InboundEntityLeaseState::Active)
     );
 }
 
@@ -309,7 +309,7 @@ fn incoming_direct_script_rejects_preexisting_local_storage_atomically() {
             fixture.network_id,
             InboundEntityDomain::EcsIr,
         ),
-        Ok(None)
+        None
     );
     assert_eq!(
         managed_fixed_fields(&fixture.world, entity, REQUIRED_SCRIPT_TYPE_ID),

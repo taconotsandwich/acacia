@@ -5,9 +5,6 @@
 //!   `namespace ++ "." ++ type_name` when a wire namespace is given.
 //! - `#[derive(NetWire)]` - writes the wire codec and RPC signature of a
 //!   struct or fieldless enum that RPCs exchange with C# peers.
-//! - `#[derive(Replicated)]` - generates serialization, deserialization, and a
-//!   per-field diff function for component types intended for network
-//!   replication.
 //! - `#[network_methods]` - generates the registration, receivers and senders
 //!   of a native script's RPCs, which `#[server_rpc]` and `#[client_rpc]` mark
 //!   in the impl it is on.
@@ -16,15 +13,15 @@
 //! stable across builds, but the wire format requires bit-identical IDs across
 //! builds, optimization levels, and host platforms.
 //!
-//! The `NetMessage` and `Replicated` expansions do not emit unsafe code into
-//! downstream crates.
+//! The `NetMessage` expansion does not emit unsafe code into downstream
+//! crates.
 
 #![forbid(unsafe_code)]
 
 use crate::paths::NET;
 use proc_macro::TokenStream;
-use quote::{format_ident, quote};
-use syn::{Data, DeriveInput, Fields, parse_macro_input};
+use quote::quote;
+use syn::{DeriveInput, parse_macro_input};
 
 #[cfg(doctest)]
 #[path = "tests/message_diagnostics.rs"]
@@ -122,7 +119,7 @@ fn expand_message(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> 
             "generic messages must provide their own NetMessage type id",
         ));
     }
-    let attributes = parse_wire_attrs(input, "net_message", true)?;
+    let attributes = parse_message_attrs(input)?;
     let type_name = ident.to_string();
     let compress = attributes.compress;
     let type_id = attributes.message_type_id(&type_name);
@@ -147,12 +144,12 @@ fn expand_message(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> 
     })
 }
 
-struct WireAttributes {
+struct MessageAttributes {
     compress: bool,
     namespace: Option<syn::LitStr>,
 }
 
-impl WireAttributes {
+impl MessageAttributes {
     /// The `MessageTypeId` expression: `module_path!()::TypeName` for a Rust
     /// type, or the C# canonical name `Namespace.TypeName` when a wire
     /// namespace is given, so the type shares the C# type's id.
@@ -169,17 +166,17 @@ impl WireAttributes {
     }
 }
 
-fn parse_wire_attrs(input: &DeriveInput, attr_name: &str, allow_compress: bool) -> Result<WireAttributes, syn::Error> {
+fn parse_message_attrs(input: &DeriveInput) -> Result<MessageAttributes, syn::Error> {
     let mut compress = false;
     let mut namespace = None;
     let mut error: Option<syn::Error> = None;
 
     for attr in &input.attrs {
-        if !attr.path().is_ident(attr_name) {
+        if !attr.path().is_ident("net_message") {
             continue;
         }
         if let Err(e) = attr.parse_nested_meta(|meta| {
-            if meta.path.is_ident("namespace") && allow_compress {
+            if meta.path.is_ident("namespace") {
                 if namespace.is_some() {
                     return Err(meta.error("namespace may only be declared once"));
                 }
@@ -187,13 +184,10 @@ fn parse_wire_attrs(input: &DeriveInput, attr_name: &str, allow_compress: bool) 
                 return Ok(());
             }
             if meta.path.is_ident("compress") {
-                if !allow_compress {
-                    return Err(meta.error(format!("`compress` is not supported on #[{attr_name}]")));
-                }
                 compress = true;
                 return Ok(());
             }
-            Err(meta.error(format!("unsupported #[{attr_name}] attribute")))
+            Err(meta.error("unsupported #[net_message] attribute"))
         }) {
             if let Some(existing) = &mut error {
                 existing.combine(e);
@@ -205,198 +199,6 @@ fn parse_wire_attrs(input: &DeriveInput, attr_name: &str, allow_compress: bool) 
 
     match error {
         Some(e) => Err(e),
-        None => Ok(WireAttributes { compress, namespace }),
+        None => Ok(MessageAttributes { compress, namespace }),
     }
-}
-
-/// Derive `Replicated` for a component type.
-///
-/// Generates:
-/// - `wire_id()` — stable u64 path hash for this replicated type.
-/// - `encode_full_into(&self, out)` — append the postcard-serialized whole
-///   value (used for the first delta a receiver sees and for re-baselining
-///   after dropped acks).
-/// - `decode_full(&[u8])` — inverse of `encode_full_into`.
-/// - `encode_delta(&self, baseline)` — produces a length-prefixed bitmask of
-///   changed fields followed by postcard payloads for each changed field, in
-///   declaration order. Returns `None` when nothing changed (caller can skip).
-/// - `apply_delta(&mut self, &[u8])` — reads the bitmask + per-field payloads
-///   and writes them into `self`. Unchanged fields are left untouched.
-///
-/// Field bitmask width: ceil(field_count / 8) bytes, little-endian, with
-/// field 0 at bit 0 of byte 0. Up to 64 fields per type are supported in the
-/// W4 cut (the macro emits a compile error if the type has more).
-///
-/// The type must also derive `serde::Serialize` and `serde::Deserialize`. Each
-/// field's type must implement `serde::Serialize + serde::Deserialize +
-/// PartialEq`. Enum/tuple-struct variants are not yet supported.
-///
-#[proc_macro_derive(Replicated, attributes(replicated))]
-pub fn derive_replicated(input: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(input as DeriveInput);
-    let ident = &input.ident;
-    let ident_str = ident.to_string();
-    if let Err(e) = parse_wire_attrs(&input, "replicated", false) {
-        return e.to_compile_error().into();
-    }
-
-    let fields = match &input.data {
-        Data::Struct(s) => match &s.fields {
-            Fields::Named(named) => named.named.iter().collect::<Vec<_>>(),
-            Fields::Unnamed(_) => {
-                return syn::Error::new_spanned(
-                    ident,
-                    "Replicated only supports structs with named fields (got tuple struct)",
-                )
-                .to_compile_error()
-                .into();
-            }
-            Fields::Unit => {
-                return syn::Error::new_spanned(ident, "Replicated requires at least one field (got unit struct)")
-                    .to_compile_error()
-                    .into();
-            }
-        },
-        Data::Enum(_) | Data::Union(_) => {
-            return syn::Error::new_spanned(ident, "Replicated only supports structs with named fields")
-                .to_compile_error()
-                .into();
-        }
-    };
-
-    if fields.len() > 64 {
-        return syn::Error::new_spanned(ident, "Replicated supports at most 64 fields per type (W4 limit)")
-            .to_compile_error()
-            .into();
-    }
-    if fields.is_empty() {
-        return syn::Error::new_spanned(ident, "Replicated requires at least one field")
-            .to_compile_error()
-            .into();
-    }
-
-    let n_fields = fields.len();
-    let n_mask_bytes = n_fields.div_ceil(8);
-
-    let field_names: Vec<&syn::Ident> = fields.iter().map(|f| f.ident.as_ref().unwrap()).collect();
-    let field_indices: Vec<usize> = (0..n_fields).collect();
-    let field_byte_idx: Vec<usize> = field_indices.iter().map(|i| i / 8).collect();
-    let field_bit_idx: Vec<u8> = field_indices.iter().map(|i| (i % 8) as u8).collect();
-
-    // Decode branches per field. We emit a sequential match on the bitmask bits.
-    //
-    // W10 M4 hardening: per-field decode goes through the shared
-    // `take_bounded_value` helper. It rejects a cursor larger than the frame
-    // payload cap before postcard reads it, and postcard withholds sequence
-    // allocation hints that exceed the remaining capped input. Crafted
-    // `Vec<_>` headers therefore cannot drive a large pre-allocation.
-    let decode_branches = field_names
-        .iter()
-        .zip(field_byte_idx.iter())
-        .zip(field_bit_idx.iter())
-        .map(|((name, byte), bit)| {
-            quote! {
-                if mask[#byte] & (1u8 << #bit) != 0 {
-                    let value: _ = #NET::take_bounded_value(&mut cursor)
-                        .map_err(|source| #NET::ReplicationCodecError::DeltaField {
-                            field: stringify!(#name),
-                            source: ::std::boxed::Box::new(source),
-                        })?;
-                    self.#name = value;
-                }
-            }
-        })
-        .collect::<Vec<_>>();
-
-    // Helper variables.
-    let field_name_strs: Vec<String> = field_names.iter().map(|n| n.to_string()).collect();
-
-    let net_root = NET;
-    let expanded = quote! {
-        impl #NET::ReplicatedEngine for #ident {
-            fn wire_id() -> #NET::ReplicatedTypeId {
-                static CELL: ::std::sync::OnceLock<#NET::ReplicatedTypeId> =
-                    ::std::sync::OnceLock::new();
-                *CELL.get_or_init(|| {
-                    #NET::ReplicatedTypeId::from_path(
-                        module_path!(),
-                        #ident_str,
-                    )
-                })
-            }
-
-            fn wire_type_name() -> &'static str {
-                #ident_str
-            }
-
-            fn field_count() -> usize {
-                #n_fields
-            }
-
-            fn field_names() -> &'static [&'static str] {
-                &[ #( #field_name_strs ),* ]
-            }
-
-            fn encode_full_into(&self, out: &mut ::std::vec::Vec<u8>) {
-                #NET::encode_bounded_value_into(self, out)
-                    .expect("Replicated::encode_full_into: postcard");
-            }
-
-            fn decode_full(
-                bytes: &[u8],
-            ) -> ::std::result::Result<Self, #NET::ReplicationCodecError> {
-                #NET::decode_bounded_value::<Self>(bytes)
-            }
-
-            fn encode_delta(&self, baseline: &Self) -> ::std::option::Option<::std::vec::Vec<u8>> {
-                let mut mask = [0u8; #n_mask_bytes];
-                let mut payload: ::std::vec::Vec<u8> = ::std::vec::Vec::new();
-                let mut any = false;
-                #(
-                    if self.#field_names != baseline.#field_names {
-                        mask[#field_byte_idx] |= 1u8 << #field_bit_idx;
-                        #net_root::encode_bounded_value_into(
-                            &self.#field_names,
-                            &mut payload,
-                        )
-                        .expect("Replicated::encode_delta: postcard");
-                        any = true;
-                    }
-                )*
-                if !any {
-                    return ::std::option::Option::None;
-                }
-                let mut out = ::std::vec::Vec::with_capacity(#n_mask_bytes + payload.len());
-                out.extend_from_slice(&mask);
-                out.extend_from_slice(&payload);
-                ::std::option::Option::Some(out)
-            }
-
-            fn apply_delta(
-                &mut self,
-                bytes: &[u8],
-            ) -> ::std::result::Result<(), #NET::ReplicationCodecError> {
-                if bytes.len() < #n_mask_bytes {
-                    return ::std::result::Result::Err(
-                        #NET::ReplicationCodecError::ShortDeltaBuffer {
-                            length: bytes.len(),
-                            mask_bytes: #n_mask_bytes,
-                        },
-                    );
-                }
-                let (mask_slice, rest) = bytes.split_at(#n_mask_bytes);
-                let mut mask = [0u8; #n_mask_bytes];
-                mask.copy_from_slice(mask_slice);
-                let mut cursor = rest;
-                #( #decode_branches )*
-                ::std::result::Result::Ok(())
-            }
-        }
-        impl #NET::Replicated for #ident {}
-    };
-
-    // Suppress unused name (compiler warns when we don't refer to it elsewhere).
-    let _ = format_ident!("_unused_{}", ident);
-
-    TokenStream::from(expanded)
 }

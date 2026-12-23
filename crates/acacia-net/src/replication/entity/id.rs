@@ -8,6 +8,8 @@ use super::error::NetworkEntityError;
 #[repr(transparent)]
 pub struct NetworkEntityId(NonZeroU64);
 
+crate::core::wire::postcard_values!(NetworkEntityId);
+
 impl NetworkEntityId {
     pub const fn new(raw: u64) -> Option<Self> {
         match NonZeroU64::new(raw) {
@@ -49,10 +51,6 @@ impl NetworkEntityAllocator {
         let id = NetworkEntityId::new(self.next).ok_or(NetworkEntityError::IdentitySpaceExhausted)?;
         self.next = self.next.checked_add(1).unwrap_or(0);
         Ok(id)
-    }
-
-    pub const fn next_raw(&self) -> Option<u64> {
-        if self.next == 0 { None } else { Some(self.next) }
     }
 
     pub(super) fn can_allocate(&self, count: usize) -> bool {

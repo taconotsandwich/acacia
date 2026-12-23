@@ -1,28 +1,21 @@
-//! Replication: ECS component state mirroring over the network.
+//! Replication of script state over the network.
 //!
-//! Public surface:
-//! - `#[derive(Replicated)]` proc macro (re-exported from
-//!   `acacia-net-derive`). Generates per-field diff/apply on a component.
-//! - `ReplicationPlugin::server(&plugin) / ::client(&plugin)`. Composes onto
-//!   a `NetPlugin` to install the replication wire types, per-entity tick
-//!   storage, registry, and `net_sync` / `net_apply` systems.
-//! - `Replicated` trait: implemented by the derive. Users don't usually
-//!   touch it directly.
-//! - `ReplicationMessage` / `ReplicationAck` wire types.
+//! [`EcsIrReplicationPlugin`] is the way in: the server sends the replicated
+//! fields of Rust and C# scripts, clients apply them, and both run over a
+//! `NetPlugin` session. It needs the `script-replication` feature.
 //!
-//! Internals:
-//! - `wire`: serde-defined wire types and the `ReplicatedTypeId` (xxh64 path
-//!   hash, parallel to `MessageTypeId`).
-//! - `ticks`: entity-stable replication ticks that survive archetype moves.
-//! - `acks`: per-connection baseline + ack state on the server, plus a
-//!   client-side cursor that drives ack emission.
-//! - `registry`: type-erased replicated-type metadata (encode/decode/apply
-//!   closures) so `net_sync` can iterate without being generic.
-//! - `systems`: the exclusive systems that run inside the `net_sync` system
-//!   set inside `LateUpdate`.
+//! - `ecs_ir_runtime`: the plugin, its system sets and the per-frame work of
+//!   both roles.
+//! - `ecs_ir_server`: what each client has confirmed, and the snapshots that
+//!   bring it up to date.
+//! - `ecs_ir_client`: snapshots prepared, checked and applied as one step.
+//! - `ecs_ir_wire`: the messages between them and their limits.
+//! - `schema`, `script`, `script_reference`: the script types both sides
+//!   agree on, their field values and the references in them.
+//! - `entity`: network identities, and which local entity stands for each.
+//! - `bridge`, `native_transport`: the bounded queues between replication and
+//!   a transport, and the native transport on the other end.
 
-pub mod acks;
-pub mod applied;
 pub mod bridge;
 #[cfg(feature = "script-replication")]
 pub mod ecs_ir_client;
@@ -49,8 +42,6 @@ pub use input_progress::{NetworkInputAck, ScriptInputProgress, network_input_ack
 pub mod network_clock;
 #[cfg(feature = "script-replication")]
 pub use network_clock::{NetworkClock, NetworkTime, network_time};
-pub mod plugin;
-pub mod registry;
 #[cfg(feature = "script-replication")]
 pub mod schema;
 #[cfg(feature = "script-replication")]
@@ -59,12 +50,7 @@ pub mod script;
 mod script_commands;
 #[cfg(feature = "script-replication")]
 pub mod script_reference;
-pub mod systems;
-pub mod ticks;
-pub mod wire;
 
-pub use acks::{ClientAckCursor, ConnectionAckState, ReplicationAcks};
-pub use applied::{AppliedMessage, ReplicationApplied, clear_replication_applied};
 pub use bridge::{
     MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, MAX_REPLICATION_BRIDGE_BYTES,
     MAX_REPLICATION_BRIDGE_BYTES_PER_PEER, MAX_REPLICATION_BRIDGE_DISCONNECT_REQUESTS, MAX_REPLICATION_BRIDGE_PEERS,
@@ -86,7 +72,7 @@ pub use ecs_ir_server::{
 #[cfg(feature = "script-replication")]
 pub use ecs_ir_wire::{
     EcsIrAck, EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch, EcsIrSnapshotTime, EcsIrWireError,
-    MAX_SCRIPT_SNAPSHOTS_PER_BATCH, decode_ecs_ir_message, encode_ecs_ir_message,
+    MAX_SCRIPT_SNAPSHOTS_PER_BATCH, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, decode_ecs_ir_message, encode_ecs_ir_message,
 };
 pub use entity::{
     InboundEntityDomain, InboundEntityLeaseState, InboundEntityRelease, MAX_ACTIVE_NETWORK_ENTITIES,
@@ -101,8 +87,6 @@ pub use identity::{
 };
 #[cfg(feature = "script-replication")]
 pub use lookup::network_entity;
-pub use plugin::{Replicated, ReplicationPlugin, ReplicationRole};
-pub use registry::{ReplicatedTypeRecord, ReplicationRegistry};
 #[cfg(feature = "script-replication")]
 pub use schema::{
     MAX_SCHEMA_HANDSHAKE_PEERS, MAX_SCRIPT_SCHEMA_ROWS, PeerSchemaReadiness, SchemaGeneration, SchemaHandshakeError,
@@ -113,10 +97,10 @@ pub use schema::{
 pub use script::{
     DetachedScriptReferences, MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES,
     MAX_SCRIPT_SNAPSHOT_BYTES, PreparedScriptApply, PreparedScriptReferenceApply, PreparedScriptStorageApply,
-    ReplicatedRecordId, ScriptFieldRecord, ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema,
-    ScriptReferenceAttachment, ScriptReplicationCatalog, ScriptReplicationError, ScriptReplicationType,
-    ScriptReplicationTypes, ScriptSnapshot, decode_script_snapshot, discover_script_replication_catalog,
-    encode_script_snapshot, extract_script_snapshot, prepare_script_snapshot,
+    ScriptFieldRecord, ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema, ScriptReferenceAttachment,
+    ScriptReplicationCatalog, ScriptReplicationError, ScriptReplicationType, ScriptReplicationTypes, ScriptSnapshot,
+    decode_script_snapshot, discover_script_replication_catalog, encode_script_snapshot, extract_script_snapshot,
+    prepare_script_snapshot,
 };
 #[cfg(feature = "script-replication")]
 pub use script_commands::NetworkScriptCommands;
@@ -127,13 +111,6 @@ pub use script_reference::{
     NetworkReferenceId, NetworkReferenceMap, SCRIPT_REFERENCE_GRAPH_LIMITS, ScriptReferenceCompositionError,
     detach_script_reference_fields, resolve_script_reference_fields, resolve_script_reference_fields_in_transaction,
 };
-pub use systems::ReplicationBudgets;
-pub use ticks::{ReplicationClock, ReplicationTicks};
-pub use wire::{
-    ComponentRemoval, DeltaEntry, MAX_COMPONENT_REMOVALS_PER_MESSAGE, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
-    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, ReplicatedTypeId, ReplicationAck, ReplicationMessage,
-};
-
 #[cfg(feature = "script-replication")]
 pub(crate) mod script_state;
 

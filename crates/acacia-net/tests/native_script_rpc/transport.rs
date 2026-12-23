@@ -104,8 +104,7 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
         .app
         .world
         .resource::<NetworkEntityMappings>()
-        .resolve_inbound(upstream, id)
-        .unwrap()
+        .resolve(upstream, id)
         .unwrap();
     client.at_fixed_step(9);
     client.send(replica, true, |ctx| Player::send_input(ctx, 27).unwrap());
@@ -142,8 +141,7 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
         .app
         .world
         .resource::<NetworkEntityMappings>()
-        .resolve_inbound(next_upstream, id)
-        .unwrap()
+        .resolve(next_upstream, id)
         .unwrap();
     assert_ne!(replica, next_replica);
     assert_eq!(

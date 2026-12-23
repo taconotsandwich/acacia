@@ -31,8 +31,8 @@ pub(in super::super) fn preflight_commit_batch(
     for owner in &plan.owners {
         super::super::owner::preflight_owner(world, owner)?;
         if let EntityTarget::Existing(entity) = owner.target
-            && (mappings.resolve_inbound(peer, owner.network_id)? != Some(entity)
-                || mappings.inbound_state(peer, owner.network_id, InboundEntityDomain::EcsIr)?
+            && (mappings.resolve(peer, owner.network_id) != Some(entity)
+                || mappings.inbound_state(peer, owner.network_id, InboundEntityDomain::EcsIr)
                     != Some(InboundEntityLeaseState::Active))
         {
             return Err(EcsIrClientApplyError::CommitInvariant(
@@ -41,9 +41,8 @@ pub(in super::super) fn preflight_commit_batch(
         }
     }
     for despawn in &plan.despawns {
-        if mappings.resolve_inbound(peer, despawn.network_id)? != Some(despawn.entity)
-            || mappings.inbound_state(peer, despawn.network_id, InboundEntityDomain::EcsIr)?
-                != Some(despawn.lease_state)
+        if mappings.resolve(peer, despawn.network_id) != Some(despawn.entity)
+            || mappings.inbound_state(peer, despawn.network_id, InboundEntityDomain::EcsIr) != Some(despawn.lease_state)
             || !world.is_alive(despawn.entity)
             || mappings.inbound_release_removes_physical(peer, despawn.network_id, InboundEntityDomain::EcsIr)?
                 != despawn.physical_removed
@@ -82,14 +81,14 @@ pub(in super::super) fn preflight_commit_batch(
         }
         match spawn.lease {
             SpawnLeasePlan::Asset(entity) => {
-                if mappings.resolve_inbound(peer, spawn.network_id)?.is_some() || !world.is_alive(entity) {
+                if mappings.resolve(peer, spawn.network_id).is_some() || !world.is_alive(entity) {
                     return Err(EcsIrClientApplyError::CommitInvariant("staged asset identity changed"));
                 }
                 new_spawn_count += 1;
             }
             SpawnLeasePlan::Reserved(entity)
-                if mappings.resolve_inbound(peer, spawn.network_id)? == Some(entity)
-                    && mappings.inbound_state(peer, spawn.network_id, InboundEntityDomain::EcsIr)?
+                if mappings.resolve(peer, spawn.network_id) == Some(entity)
+                    && mappings.inbound_state(peer, spawn.network_id, InboundEntityDomain::EcsIr)
                         == Some(InboundEntityLeaseState::Reserved)
                     && world.is_alive(entity) => {}
             SpawnLeasePlan::Reserved(_) => {
@@ -98,9 +97,9 @@ pub(in super::super) fn preflight_commit_batch(
                 ));
             }
             SpawnLeasePlan::ExistingPhysical(entity)
-                if mappings.resolve_inbound(peer, spawn.network_id)? == Some(entity)
+                if mappings.resolve(peer, spawn.network_id) == Some(entity)
                     && mappings
-                        .inbound_state(peer, spawn.network_id, InboundEntityDomain::EcsIr)?
+                        .inbound_state(peer, spawn.network_id, InboundEntityDomain::EcsIr)
                         .is_none()
                     && world.is_alive(entity) => {}
             SpawnLeasePlan::ExistingPhysical(_) => {
@@ -108,7 +107,7 @@ pub(in super::super) fn preflight_commit_batch(
                     "shared physical spawn changed after preparation",
                 ));
             }
-            SpawnLeasePlan::NewPhysical if mappings.resolve_inbound(peer, spawn.network_id)?.is_none() => {
+            SpawnLeasePlan::NewPhysical if mappings.resolve(peer, spawn.network_id).is_none() => {
                 new_spawn_count += 1;
             }
             SpawnLeasePlan::NewPhysical => {
@@ -141,8 +140,8 @@ fn preflight_entity_plan(
 ) -> Result<(), EcsIrClientApplyError> {
     let (target_entity, target_is_new_physical) = match entity_plan.target {
         EntityTarget::Existing(entity) => {
-            if mappings.resolve_inbound(peer, entity_plan.network_id)? != Some(entity)
-                || mappings.inbound_state(peer, entity_plan.network_id, InboundEntityDomain::EcsIr)?
+            if mappings.resolve(peer, entity_plan.network_id) != Some(entity)
+                || mappings.inbound_state(peer, entity_plan.network_id, InboundEntityDomain::EcsIr)
                     != Some(InboundEntityLeaseState::Active)
                 || !world.is_alive(entity)
             {

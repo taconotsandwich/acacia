@@ -157,7 +157,7 @@ macro_rules! postcard_values {
     )*};
 }
 
-#[cfg(any(feature = "replication", feature = "prediction"))]
+#[cfg(feature = "replication")]
 pub(crate) use postcard_values;
 
 macro_rules! engine_types {

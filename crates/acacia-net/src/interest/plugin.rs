@@ -2,18 +2,13 @@
 //!
 //! # System placement
 //!
-//! The spatial-grid update system lives in
-//! `LateUpdate` inside the `"net_interest"` set, which runs **before**
-//! `"net_sync"` so the replication module sees an up-to-date relevancy set
-//! during its own LateUpdate systems.
+//! The relevancy update runs in `LateUpdate` inside the `"net_interest"` set.
+//! Script replication orders that set before `"net_replication_emit"`, so what
+//! a frame sends follows the relevancy sets of that frame:
 //!
 //! ```text
-//! LateUpdate:  net_interest  →  net_sync  →  net_flush
+//! LateUpdate:  net_interest  →  net_replication_emit  →  net_flush
 //! ```
-//!
-//! The set is named `"net_interest"` (matching the other modules'
-//! shorthand). The module function is named `"net_interest_update"`, but
-//! external set-ordering callers should use `"net_interest"`.
 //!
 //! # Usage
 //!
@@ -34,12 +29,10 @@ use crate::interest::tracker::InterestTracker;
 /// Plugin that registers `InterestTracker` as a resource and installs the
 /// `net_interest` system in `LateUpdate`.
 ///
-/// The single installed system is an exclusive system. It uses the W10
-/// three-phase tracker API (`plan_update` -> `resolve_custom` ->
-/// `apply_update`) so that the `&mut InterestTracker` borrow and the
-/// `&World` borrow required by `NetworkVisibility::Custom` predicates
-/// never overlap; this avoids the structural Stacked-Borrows violation
-/// the prior raw-pointer "split-borrow" pattern had.
+/// The update is an exclusive system that uses the three-phase tracker API
+/// (`plan_update` -> `resolve_custom` -> `apply_update`), so the
+/// `&mut InterestTracker` borrow and the `&World` borrow that
+/// `NetworkVisibility::Custom` predicates need never overlap.
 pub struct InterestPlugin {
     tracker: Mutex<Option<InterestTracker>>,
 }
@@ -65,20 +58,7 @@ impl Plugin for InterestPlugin {
 
         app.add_resource(tracker);
 
-        // Single exclusive system that drives the W10 three-phase
-        // `InterestTracker` update (plan / resolve_custom / apply). The
-        // phases keep the `&mut InterestTracker` borrow and the `&World`
-        // borrow non-overlapping so `NetworkVisibility::Custom` predicates
-        // can still receive a real `&World` without aliasing the tracker
-        // resource.
         app.add_exclusive_system_to_set(Phase::LateUpdate, "net_interest", net_interest_update);
-
-        // W9 S-H3: drain the spawn/despawn queues at the end of
-        // LateUpdate. The queues otherwise grow without bound on
-        // long-running servers with high entity churn. See
-        // [`net_interest_drain_queues`] for the consumer-handshake.
-        app.add_resource(InterestQueueConsumer::default());
-        app.add_exclusive_system_to_set(Phase::LateUpdate, "net_interest", net_interest_drain_queues);
 
         // Disconnect handler: clean up per-connection state (relevancy sets
         // + view origins) for any client that has disconnected since the
@@ -93,9 +73,6 @@ impl Plugin for InterestPlugin {
 
         app.schedule
             .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_interest");
-        // Declare ordering: net_interest before net_sync.
-        app.schedule
-            .configure_set_order(Phase::LateUpdate, "net_interest", "net_sync");
     }
 }
 
@@ -109,31 +86,18 @@ fn net_interest_marker(_: acacia_ecs::ResMut<InterestTracker>) {}
 /// The `net_interest` system: drives [`InterestTracker`]'s three-phase
 /// update each tick.
 ///
-/// Exclusive system. The previous implementation used a raw-pointer
-/// "split-borrow" cast to synthesise `&mut InterestTracker` from
-/// `world.resource_mut` while simultaneously reborrowing `&world` for
-/// `NetworkVisibility::Custom` predicate evaluation. That pattern is
-/// undefined behaviour under Stacked Borrows: the tracker lives inside
-/// `World::resources`, so the `&World` reborrow aliases the tracker
-/// that the synthesised `&mut` claims to own exclusively. `miri` flags
-/// it.
+/// The tracker lives inside `World::resources`, so a `&World` taken while a
+/// `&mut InterestTracker` is live would alias it. The tick is therefore split
+/// into three phases, each of which holds at most one of the two borrows:
 ///
-/// The fix is structural rather than a safety comment: split the tick
-/// into three non-overlapping borrow phases.
-///
-/// 1. Phase 1 (`plan_update`): take `&InterestTracker` from `&world`,
-///    compute candidate sets and clone the `Arc<dyn Fn>` for every
-///    `Custom` predicate that still needs a `&World` to decide. The
-///    plan is owned, so the `&world` borrow ends at the call boundary.
-/// 2. Phase 2 (`InterestUpdatePlan::resolve_custom(&world)`): no
-///    tracker borrow is live; evaluate each `Custom` predicate against
-///    a fresh `&world` shared borrow.
-/// 3. Phase 3 (`apply_update`): re-acquire `&mut InterestTracker` from
-///    `&mut world` and apply the resolved plan, producing spawn /
-///    despawn queue entries. No `&world` reborrow is live at this point.
-///
-/// Each phase holds at most one of `&world` / `&mut world.resource(T)`
-/// at a time, which is what Stacked Borrows requires.
+/// 1. `plan_update`: take `&InterestTracker` from `&world`, compute candidate
+///    sets and clone the `Arc<dyn Fn>` of every `Custom` predicate that still
+///    needs a `&World` to decide. The plan is owned, so the borrow ends at the
+///    call boundary.
+/// 2. `InterestUpdatePlan::resolve_custom(&world)`: evaluate each `Custom`
+///    predicate; no tracker borrow is live.
+/// 3. `apply_update`: take `&mut InterestTracker` from `&mut world` and store
+///    the resolved relevancy sets.
 pub fn net_interest_update(world: &mut acacia_ecs::World) {
     if world.get_resource::<InterestTracker>().is_none() {
         return;
@@ -179,61 +143,6 @@ pub fn net_interest_update(world: &mut acacia_ecs::World) {
     // `&mut world.resource(InterestTracker)` is sound.
     world.resource_mut::<InterestTracker>().apply_update(resolved);
 }
-
-/// W9 S-H3: drain the spawn / despawn queues at the end of the interest
-/// update phase. Per the W6 design the replication module is the
-/// consumer of these queues; today replication gates entities via the
-/// `client_set` snapshot on each tick (`replication/systems.rs:396-415`),
-/// so the spawn/despawn queues are an additional fan-out signal that
-/// nobody actually consumes.
-///
-/// Without this system the queues grow at the entity-transition rate
-/// forever (worst case: ~entity_count entries per tick on a server
-/// with high churn). Until W10 wires a real consumer, we drain into
-/// `/dev/null` and log a debug-level count so the rate is visible in
-/// trace logs.
-///
-/// If a sibling consumer registers itself (by setting the resource
-/// `InterestQueueConsumer::Active`), this system becomes a no-op and
-/// the consumer is responsible for draining.
-pub fn net_interest_drain_queues(world: &mut acacia_ecs::World) {
-    // If a sibling registers as active consumer, defer to it.
-    if matches!(
-        world.get_resource::<InterestQueueConsumer>(),
-        Some(consumer) if *consumer == InterestQueueConsumer::Active,
-    ) {
-        return;
-    }
-    if let Some(tracker) = world.get_resource_mut::<InterestTracker>() {
-        let spawned = tracker.drain_spawns();
-        let despawned = tracker.drain_despawns();
-        if !spawned.is_empty() || !despawned.is_empty() {
-            tracing::debug!(
-                target: "acacia_net::interest",
-                "W9 S-H3: drained {} spawn / {} despawn interest events (no consumer registered)",
-                spawned.len(),
-                despawned.len()
-            );
-        }
-    }
-}
-
-/// W9 S-H3: handshake resource for the interest queue drain.
-/// Replication (or any future consumer) sets this to `Active` after
-/// installing its own drain pump; the default `net_interest_drain_queues`
-/// then becomes a no-op so the consumer sees every event.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum InterestQueueConsumer {
-    /// No consumer is installed; `net_interest_drain_queues` is the
-    /// default drain.
-    #[default]
-    None,
-    /// A sibling has installed its own drain. The default drain is a
-    /// no-op.
-    Active,
-}
-
-impl acacia_core::Resource for InterestQueueConsumer {}
 
 /// Drain `NetEvent` and call `InterestTracker::remove_client` for every
 /// disconnect since the last frame. Installed in `EarlyUpdate`.
