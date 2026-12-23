@@ -24,3 +24,24 @@ fn physics_worlds_cleanup_alive_set_reuses_capacity() {
     assert_eq!((live.bodies.capacity(), live.joints.capacity()), capacity);
     assert!(live.bodies.is_empty() && live.joints.is_empty());
 }
+
+#[test]
+fn worlds_are_walked_in_id_order_whatever_order_they_were_made_in() {
+    let queries = crate::test_support::Queries::default();
+    let mut worlds = crate::test_support::recording_worlds(&queries, Vec2::ZERO);
+    let made = [11, 3, 0, 15, 6, 1, 12, 9, 4, 14, 2, 8, 13, 5, 10, 7];
+    for id in made {
+        worlds.get_or_default(WorldId2D(id));
+    }
+    let mut sorted = made;
+    sorted.sort_unstable();
+
+    let walked: Vec<u32> = worlds.iter().map(|(id, _)| id.0).collect();
+    let walked_mut: Vec<u32> = worlds.iter_mut().map(|(id, _)| id.0).collect();
+
+    assert_eq!(
+        walked, sorted,
+        "events of several worlds reach readers in a different order on each run"
+    );
+    assert_eq!(walked_mut, sorted);
+}

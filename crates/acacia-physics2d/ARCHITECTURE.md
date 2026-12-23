@@ -41,7 +41,8 @@ Package: `acacia-physics2d`. Zone: runtime.
   events and the velocities set on bodies the backend has not built.
 - `PhysicsWorlds2D`: maps `WorldId2D` to worlds. `get_or_default` mints a
   missing world through the injected `PhysicsBackendFactory2D`;
-  `step_all` steps every world.
+  `step_all` steps every world. Every walk goes in id order, so the events
+  of several worlds are published in the same order on every run.
 - `PhysicsSettings2D`: the `physics2d` settings table (gravity, fixed
   timestep, `SimulationMode2D`, solver iterations), validated through
   `acacia-physics-core`.

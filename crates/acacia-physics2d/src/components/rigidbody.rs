@@ -6,8 +6,8 @@ use glam::{BVec2, Vec2};
 use serde::{Deserialize, Serialize};
 
 /// Multi-world physics registry key. Default `WorldId2D(0)` is the engine's
-/// implicit world.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+/// implicit world. Worlds are kept, stepped and published in id order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct WorldId2D(pub u32);
 

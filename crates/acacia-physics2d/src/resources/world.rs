@@ -11,6 +11,7 @@
 //! injected backend factory.
 
 use std::any::Any;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acacia_core::{BodyType, Entity};
@@ -449,9 +450,11 @@ impl Resource for PhysicsWorld2D {}
 
 /// Registry mapping `WorldId2D` → `PhysicsWorld2D`. World 0 is created at
 /// plugin build time; additional worlds are created lazily on first sync,
-/// each minted through the injected `backend_factory`.
+/// each minted through the injected `backend_factory`. Every walk over the
+/// worlds goes in id order, so their events reach readers in the same order
+/// on every run.
 pub struct PhysicsWorlds2D {
-    worlds: HashMap<WorldId2D, PhysicsWorld2D>,
+    worlds: BTreeMap<WorldId2D, PhysicsWorld2D>,
     cleanup_live_entities: PhysicsLiveEntities,
     /// Gravity applied to newly-created worlds. Set once at plugin build from
     /// `PhysicsSettings2D.gravity`. Runtime mutation does NOT retroactively
@@ -467,7 +470,7 @@ impl PhysicsWorlds2D {
     /// with the world's gravity (`default_gravity` unless overridden).
     pub fn from_backend_factory(factory: PhysicsBackendFactory2D, default_gravity: Vec2) -> Self {
         Self {
-            worlds: HashMap::new(),
+            worlds: BTreeMap::new(),
             cleanup_live_entities: PhysicsLiveEntities::default(),
             default_gravity,
             backend_factory: factory,
@@ -511,7 +514,7 @@ impl PhysicsWorlds2D {
 
     pub(crate) fn cleanup_dead_all(&mut self) {
         let live = &self.cleanup_live_entities;
-        for (_, world) in self.worlds.iter_mut() {
+        for world in self.worlds.values_mut() {
             world.cleanup_dead(live);
         }
     }
@@ -551,15 +554,14 @@ impl PhysicsWorlds2D {
 
     /// Step every world at the given `dt`.
     pub fn step_all(&mut self, dt: f32) {
-        for (_, w) in self.worlds.iter_mut() {
+        for w in self.worlds.values_mut() {
             w.step(dt);
         }
     }
 
     /// Build a deterministic `"acacia.physics"` inspection summary across all 2D worlds.
     pub fn inspection_snapshot(&self, step: PhysicsStepStats) -> PhysicsDimensionInspection {
-        let mut entries: Vec<(u32, &PhysicsWorld2D)> = self.worlds.iter().map(|(id, world)| (id.0, world)).collect();
-        entries.sort_by_key(|(id, _)| *id);
+        let entries: Vec<(u32, &PhysicsWorld2D)> = self.worlds.iter().map(|(id, world)| (id.0, world)).collect();
 
         let mut active_bodies = 0u64;
         let mut sleeping_bodies = 0u64;
