@@ -857,6 +857,13 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFrustum, top) == 48);
     assert!(std::mem::offset_of!(FfiFrustum, near) == 64);
     assert!(std::mem::offset_of!(FfiFrustum, far) == 80);
+    assert!(std::mem::size_of::<FfiRect>() == 16);
+    assert!(std::mem::offset_of!(FfiRect, min) == 0);
+    assert!(std::mem::offset_of!(FfiRect, max) == 8);
+    assert!(std::mem::size_of::<FfiNearestResult2D>() == 24);
+    assert!(std::mem::offset_of!(FfiNearestResult2D, value) == 0);
+    assert!(std::mem::offset_of!(FfiNearestResult2D, position) == 8);
+    assert!(std::mem::offset_of!(FfiNearestResult2D, distance_sq) == 16);
     assert!(std::mem::size_of::<FfiColliderProps>() == 40);
     assert!(std::mem::offset_of!(FfiColliderProps, collision_membership) == 0);
     assert!(std::mem::offset_of!(FfiColliderProps, collision_mask) == 4);

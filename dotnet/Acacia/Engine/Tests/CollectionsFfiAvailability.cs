@@ -26,7 +26,18 @@ internal static class CollectionsFfiAvailability
             "acacia_collections_spatial_map3d_rebuild",
             "acacia_collections_spatial_map3d_clear",
             "acacia_collections_spatial_map3d_len",
-            "acacia_collections_spatial_map3d_dispose"
+            "acacia_collections_spatial_map3d_dispose",
+            "acacia_collections_spatial_map2d_new",
+            "acacia_collections_spatial_map2d_insert",
+            "acacia_collections_spatial_map2d_insert_batch",
+            "acacia_collections_spatial_map2d_remove",
+            "acacia_collections_spatial_map2d_update",
+            "acacia_collections_spatial_map2d_query_rect",
+            "acacia_collections_spatial_map2d_query_circle",
+            "acacia_collections_spatial_map2d_rebuild",
+            "acacia_collections_spatial_map2d_clear",
+            "acacia_collections_spatial_map2d_len",
+            "acacia_collections_spatial_map2d_dispose"
         );
 
     public static bool KdTreeIsAvailable =>
@@ -37,7 +48,13 @@ internal static class CollectionsFfiAvailability
             "acacia_collections_kd_tree3d_k_nearest",
             "acacia_collections_kd_tree3d_within_radius",
             "acacia_collections_kd_tree3d_len",
-            "acacia_collections_kd_tree3d_dispose"
+            "acacia_collections_kd_tree3d_dispose",
+            "acacia_collections_kd_tree2d_build",
+            "acacia_collections_kd_tree2d_nearest",
+            "acacia_collections_kd_tree2d_k_nearest",
+            "acacia_collections_kd_tree2d_within_radius",
+            "acacia_collections_kd_tree2d_len",
+            "acacia_collections_kd_tree2d_dispose"
         );
 
     public static bool BvhTreeIsAvailable =>

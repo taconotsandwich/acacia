@@ -150,9 +150,44 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
+    public void Config2D_DefaultsMatchRustAndRefusesBadSubdivision()
+    {
+        var config = new SpatialMapConfig2D();
+        Assert.Equal(new Vector2(-1024f), config.Bounds.Min);
+        Assert.Equal(new Vector2(1024f), config.Bounds.Max);
+        Assert.Equal(16, config.MaxLeafElements);
+        Assert.Equal(8, config.MaxDepth);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => config.MaxLeafElements = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => config.MaxDepth = -1);
+        config.MaxLeafElements = 1;
+        config.MaxDepth = 0;
+        Assert.Equal(1, config.MaxLeafElements);
+        Assert.Equal(0, config.MaxDepth);
+    }
+
+    [Fact]
+    public void RectLayout_MatchesFfiRectCorners()
+    {
+        Assert.Equal(16, Marshal.SizeOf<FfiRect>());
+        FfiRect ffi = new Rect(1f, 2f, 3f, 4f).AsFfi();
+        Assert.Equal((1f, 2f, 4f, 6f), (ffi.Min.X, ffi.Min.Y, ffi.Max.X, ffi.Max.Y));
+    }
+
+    [Fact]
     public void Constructor_RefusesAMissingConfig()
     {
         Assert.Throws<ArgumentNullException>(() => new SpatialMap3D<long>(null!));
+        Assert.Throws<ArgumentNullException>(() => new SpatialMap2D<long>(null!));
+    }
+
+    [Fact]
+    public void QueryCircle_RejectsInvalidInputsBeforeNativeCall()
+    {
+        var map = SpatialMap2D<int>.WrapBorrowed(123UL);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.QueryCircle(new Vector2(float.NaN, 0f), 1f, new int[1]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.QueryCircle(Vector2.Zero, -0.01f, new List<int>()));
     }
 
     [Fact]
@@ -296,6 +331,46 @@ public class CollectionsSpatialMapTests
             names.Clear();
             Assert.True(names.IsEmpty);
             Assert.Equal(0, names.QueryAabb(everything, found));
+
+            var config2D = new SpatialMapConfig2D
+            {
+                Bounds = Rect.FromMinMax(new Vector2(-10f), new Vector2(10f)),
+                MaxLeafElements = 2,
+                MaxDepth = 3,
+            };
+            var half = new Vector2(0.5f);
+            using var plane = new SpatialMap2D<string>(config2D);
+            Assert.True(plane.IsEmpty);
+            SpatialHandle a = plane.Insert(Rect.FromCenterHalfExtents(Vector2.Zero, half), "a");
+            plane.InsertBatch([
+                (Rect.FromCenterHalfExtents(new Vector2(0.5f, 0f), half), "b"),
+                (Rect.FromCenterHalfExtents(new Vector2(5f), half), "c"),
+            ]);
+            Assert.Equal(3, plane.Count);
+            Span<string> slot = new string[1];
+            Assert.Equal(2, plane.QueryRect(Rect.FromCenterHalfExtents(Vector2.Zero, half), slot));
+            var inPlane = new List<string>();
+            Assert.Equal(2, plane.QueryRect(Rect.FromCenterHalfExtents(Vector2.Zero, half), inPlane));
+            Assert.Equal(["a", "b"], inPlane.Order());
+            Assert.Equal(1, plane.QueryCircle(new Vector2(5f), 0.25f, inPlane));
+            Assert.Equal(["c"], inPlane);
+            plane.Update(a, Rect.FromCenterHalfExtents(new Vector2(-5f), half));
+            Assert.Equal(1, plane.QueryCircle(new Vector2(-5f), 0.25f, slot));
+            Assert.Equal("a", slot[0]);
+            Assert.True(plane.Remove(a));
+            Assert.False(plane.Remove(a));
+            plane.Rebuild();
+            Assert.Equal(2, plane.Count);
+            using var builtPlane = SpatialMap2D<string>.Build(
+                config2D,
+                [(Rect.FromCenterHalfExtents(Vector2.Zero, half), "d")]
+            );
+            Assert.Equal(1, builtPlane.QueryCircle(Vector2.Zero, 1f, inPlane));
+            Assert.Equal(["d"], inPlane);
+            plane.Clear();
+            Assert.True(plane.IsEmpty);
+            Assert.Throws<InvalidOperationException>(() => plane.Insert(new Rect(0f, 0f, -1f, 1f), "inverted"));
+            Assert.Equal(0, plane.Count);
         }
         finally
         {

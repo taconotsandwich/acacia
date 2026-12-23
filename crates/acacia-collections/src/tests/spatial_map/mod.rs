@@ -450,3 +450,110 @@ fn frustum_query_excludes_outside_elements() {
     hits.sort();
     assert_eq!(hits, vec![1]);
 }
+
+fn square_at(min: Vec2, size: f32) -> Rect {
+    Rect::from_min_max(min, min + Vec2::splat(size))
+}
+
+#[test]
+fn config_2d_defaults_match_the_3d_ones() {
+    let config = SpatialMapConfig2D::default();
+    assert_eq!(
+        config.bounds,
+        Rect::from_min_max(Vec2::splat(-1024.0), Vec2::splat(1024.0))
+    );
+    assert_eq!(config.max_leaf_elements, 16);
+    assert_eq!(config.max_depth, 8);
+}
+
+#[test]
+fn map_2d_inserts_queries_moves_and_removes() {
+    let config = SpatialMapConfig2D {
+        bounds: Rect::from_min_max(Vec2::splat(-64.0), Vec2::splat(64.0)),
+        max_leaf_elements: 2,
+        max_depth: 4,
+    };
+    let mut map: SpatialMap2D<u32> = SpatialMap2D::new(config);
+    assert!(map.is_empty());
+    let origin = map.insert(square_at(Vec2::ZERO, 1.0), 1);
+    map.insert_batch([
+        (square_at(Vec2::splat(10.0), 1.0), 2),
+        (square_at(Vec2::splat(-30.0), 1.0), 3),
+    ]);
+    // Reaches past the root bounds, so it must stay findable at the root.
+    map.insert(Rect::from_min_max(Vec2::new(60.0, 0.0), Vec2::new(70.0, 1.0)), 4);
+    assert_eq!(map.len(), 4);
+    assert!(!map.is_empty());
+
+    let mut hits: Vec<u32> = map.query_rect(square_at(Vec2::splat(-0.5), 1.0)).copied().collect();
+    assert_eq!(hits, vec![1]);
+    hits = map.query_circle(Vec2::splat(10.5), 0.25).copied().collect();
+    assert_eq!(hits, vec![2]);
+    hits = map.query_rect(square_at(Vec2::new(65.0, 0.0), 0.5)).copied().collect();
+    assert_eq!(hits, vec![4]);
+    assert_eq!(map.query_circle(Vec2::ZERO, -1.0).count(), 0);
+
+    map.update(origin, square_at(Vec2::splat(-30.5), 1.0));
+    let mut out = vec![&99];
+    assert_eq!(map.query_rect_into(square_at(Vec2::splat(-31.0), 2.0), &mut out), 2);
+    out[1..].sort();
+    assert_eq!(out, vec![&99, &1, &3]);
+    let mut out = Vec::new();
+    assert_eq!(map.query_circle_into(Vec2::ZERO, 1.0, &mut out), 0);
+    assert_eq!(map.query_circle_into(Vec2::splat(10.5), 1.0, &mut out), 1);
+    assert_eq!(map.query_circle_into(Vec2::ZERO, -1.0, &mut out), 0);
+    assert_eq!(out, vec![&2]);
+
+    assert_eq!(map.remove(origin), Some(1));
+    assert_eq!(map.remove(origin), None);
+    map.update(origin, square_at(Vec2::ZERO, 1.0));
+    assert_eq!(map.len(), 3);
+
+    map.rebuild();
+    let everything = Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0));
+    let mut all: Vec<u32> = map.query_rect(everything).copied().collect();
+    all.sort();
+    assert_eq!(all, vec![2, 3, 4]);
+
+    map.clear();
+    assert!(map.is_empty());
+    assert_eq!(map.query_rect(everything).count(), 0);
+}
+
+fn random_rects(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> Vec<Rect> {
+    (0..n)
+        .map(|_| {
+            let center = Vec2::new(
+                rng.random_range(-world_range..world_range),
+                rng.random_range(-world_range..world_range),
+            );
+            let half = Vec2::new(rng.random_range(0.1..max_size), rng.random_range(0.1..max_size));
+            Rect::from_center_half_extents(center, half)
+        })
+        .collect()
+}
+
+#[test]
+fn rect_and_circle_queries_match_brute_force_on_1000_entities() {
+    let mut rng = StdRng::seed_from_u64(0x2D_u64);
+    let entities = random_rects(&mut rng, 1_000, 500.0, 8.0);
+    let map: SpatialMap2D<usize> =
+        SpatialMap2D::build(SpatialMapConfig2D::default(), entities.iter().copied().zip(0..));
+
+    for query in random_rects(&mut rng, 100, 500.0, 50.0) {
+        let mut tree_hits: Vec<usize> = map.query_rect(query).copied().collect();
+        tree_hits.sort();
+        let brute: Vec<usize> = (0..entities.len()).filter(|&i| entities[i].intersects(query)).collect();
+        assert_eq!(tree_hits, brute, "mismatch on rect {query:?}");
+    }
+    for _ in 0..50 {
+        let center = Vec2::new(rng.random_range(-500.0..500.0), rng.random_range(-500.0..500.0));
+        let radius: f32 = rng.random_range(5.0..40.0);
+        let mut tree_hits: Vec<usize> = map.query_circle(center, radius).copied().collect();
+        tree_hits.sort();
+        let brute: Vec<usize> = (0..entities.len())
+            .filter(|&i| entities[i].intersects_circle(center, radius))
+            .collect();
+        assert_eq!(tree_hits, brute, "mismatch on circle {center:?} radius {radius}");
+    }
+}

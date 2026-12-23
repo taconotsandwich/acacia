@@ -1,13 +1,13 @@
 //! The geometry the spatial containers share between 2D and 3D.
 //!
-//! The octree behind the spatial map and the k-d tree each run one
-//! algorithm that does not depend on the dimension. [`Space`] names the
-//! point and bounds types of a dimension and the few operations those
-//! algorithms need, so each algorithm is written once and a public container
-//! wraps it with its own types.
+//! The quadtree and octree behind the spatial maps, and the k-d trees, run
+//! one algorithm in either dimension. [`Space`] names the point and bounds
+//! types of a dimension and the few operations those algorithms need, so
+//! each algorithm is written once and the public 2D and 3D containers wrap
+//! it with their own types.
 
-use acacia_core::Aabb3D;
-use glam::Vec3;
+use acacia_core::{Aabb3D, Rect};
+use glam::{Vec2, Vec3};
 
 /// A dimension the spatial trees partition.
 pub(crate) trait Space {
@@ -38,8 +38,46 @@ pub(crate) trait Space {
     fn center(bounds: &Self::Bounds) -> Self::Point;
 }
 
+/// Two dimensions: `Vec2` points and `Rect` bounds.
+pub(crate) struct Space2D;
+
 /// Three dimensions: `Vec3` points and `Aabb3D` bounds.
 pub(crate) struct Space3D;
+
+impl Space for Space2D {
+    type Point = Vec2;
+    type Bounds = Rect;
+
+    const AXES: usize = 2;
+
+    fn point(mut coordinate: impl FnMut(usize) -> f32) -> Vec2 {
+        Vec2::new(coordinate(0), coordinate(1))
+    }
+
+    fn coordinate(point: Vec2, axis: usize) -> f32 {
+        point[axis]
+    }
+
+    fn distance_sq(a: Vec2, b: Vec2) -> f32 {
+        a.distance_squared(b)
+    }
+
+    fn bounds(min: Vec2, max: Vec2) -> Rect {
+        Rect::from_min_max(min, max)
+    }
+
+    fn min(bounds: &Rect) -> Vec2 {
+        bounds.min()
+    }
+
+    fn max(bounds: &Rect) -> Vec2 {
+        bounds.max()
+    }
+
+    fn center(bounds: &Rect) -> Vec2 {
+        bounds.center()
+    }
+}
 
 impl Space for Space3D {
     type Point = Vec3;

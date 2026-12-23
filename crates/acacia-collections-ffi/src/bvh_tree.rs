@@ -9,7 +9,7 @@ use acacia_scripting_core::report;
 use glam::Vec3;
 
 use super::{
-    aabb_from_ffi, fill, read_aabb_pairs, validate_aabb, validate_non_negative_radius, vec3_is_finite, vec3_is_nonzero,
+    aabb_from_ffi, fill, read_pairs, validate_aabb, validate_non_negative_radius, vec3_is_finite, vec3_is_nonzero,
 };
 
 static TREES: SyncHandleTable<BvhTree3D<u64>> = SyncHandleTable::new();
@@ -42,7 +42,8 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_build(
 ) -> u64 {
     acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `aabbs` and `values` as `count` readable items each.
-        let Some(elements) = (unsafe { read_aabb_pairs(aabbs, values, count) }) else {
+        let Some(elements) = (unsafe { read_pairs("aabbs", aabbs, values, count, validate_aabb, aabb_from_ffi) })
+        else {
             return 0;
         };
         TREES.insert_or_error(BvhTree3D::build(elements), "every container handle is in use")
@@ -123,7 +124,9 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_insert_batch(
         TREES
             .with_mut(tree, |tree| {
                 // SAFETY: C# passes `aabbs` and `values` as `count` readable items each.
-                let Some(elements) = (unsafe { read_aabb_pairs(aabbs, values, count) }) else {
+                let Some(elements) =
+                    (unsafe { read_pairs("aabbs", aabbs, values, count, validate_aabb, aabb_from_ffi) })
+                else {
                     return false;
                 };
                 tree.insert_batch(elements);

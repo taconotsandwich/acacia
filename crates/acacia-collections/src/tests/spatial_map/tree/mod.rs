@@ -1,7 +1,7 @@
 use super::*;
-use crate::space::Space3D;
-use acacia_core::Aabb3D;
-use glam::Vec3;
+use crate::space::{Space2D, Space3D};
+use acacia_core::{Aabb3D, Rect};
+use glam::{Vec2, Vec3};
 
 #[test]
 fn enclosing_child_picks_corner_octants() {
@@ -49,4 +49,23 @@ fn child_bounds_cover_parent_disjointly() {
         sum_vol += c.volume();
     }
     assert!((sum_vol - parent.volume()).abs() < 1e-4);
+}
+
+#[test]
+fn quadrants_split_a_rect_at_its_center() {
+    let parent = Rect::from_min_max(Vec2::new(-2.0, 0.0), Vec2::new(2.0, 8.0));
+    let quadrants: Vec<Rect> = (0..4).map(|index| child_bounds::<Space2D>(&parent, index)).collect();
+    assert_eq!(
+        quadrants,
+        vec![
+            Rect::from_min_max(Vec2::new(-2.0, 0.0), Vec2::new(0.0, 4.0)),
+            Rect::from_min_max(Vec2::new(0.0, 0.0), Vec2::new(2.0, 4.0)),
+            Rect::from_min_max(Vec2::new(-2.0, 4.0), Vec2::new(0.0, 8.0)),
+            Rect::from_min_max(Vec2::new(0.0, 4.0), Vec2::new(2.0, 8.0)),
+        ]
+    );
+    let upper_right = Rect::from_min_max(Vec2::new(0.5, 5.0), Vec2::new(1.5, 7.0));
+    assert_eq!(enclosing_child_index::<Space2D>(&parent, &upper_right), Some(3));
+    let straddles_y = Rect::from_min_max(Vec2::new(0.5, 3.0), Vec2::new(1.5, 5.0));
+    assert_eq!(enclosing_child_index::<Space2D>(&parent, &straddles_y), None);
 }

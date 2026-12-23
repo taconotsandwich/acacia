@@ -91,6 +91,33 @@ fields = [
 ]
 doc = "View frustum as six inward-facing planes."
 
+[[types]]
+name = "Rect"
+kind = "struct"
+generate_ffi = true
+rust_module = "collections"
+csharp_name = "FfiRect"
+package = "acacia-collections"
+fields = [
+    { name = "min", type = "Vec2" },
+    { name = "max", type = "Vec2" },
+]
+doc = "Axis-aligned rectangle defined by min and max corners."
+
+[[types]]
+name = "NearestResult2D"
+kind = "struct"
+generate_ffi = true
+rust_module = "collections"
+csharp_name = "FfiNearestResult2D"
+package = "acacia-collections"
+fields = [
+    { name = "value", type = "u64" },
+    { name = "position", type = "Vec2" },
+    { name = "distance_sq", type = "f32" },
+]
+doc = "Result of a KdTree2D nearest-neighbor query."
+
 # --- SpatialMap3D functions ----------------------------------------------------
 
 [[functions]]
@@ -211,6 +238,115 @@ params = [
 ]
 doc = "Find all elements whose AABBs intersect the frustum. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
 
+# --- SpatialMap2D functions ----------------------------------------------------
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_new"
+returns = "u64"
+params = [
+    { name = "bounds", type = "Rect" },
+    { name = "max_leaf_elements", type = "u32" },
+    { name = "max_depth", type = "u32" },
+]
+doc = "Allocate a new SpatialMap2D with the given root bounds and subdivision configuration. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_spatial_map2d_dispose."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_dispose"
+returns = "void"
+params = [
+    { name = "map", type = "u64" },
+]
+doc = "Free a SpatialMap2D previously returned by acacia_collections_spatial_map2d_new. A handle that is not live, 0 included, is a no-op."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_insert"
+returns = "bool"
+params = [
+    { name = "map", type = "u64" },
+    { name = "rect", type = "Rect" },
+    { name = "value", type = "u64" },
+    { name = "out_handle", type = "*mut SpatialHandle" },
+]
+doc = "Insert an element with its rectangle. Returns true on success; out_handle receives the stable handle."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_insert_batch"
+returns = "bool"
+params = [
+    { name = "map", type = "u64" },
+    { name = "rects", type = "*const Rect", web_length = "count" },
+    { name = "values", type = "*const u64" },
+    { name = "count", type = "i32" },
+]
+doc = "Insert count (rect, value) pairs given as parallel arrays. Checks every rectangle first, so the batch lands whole or not at all. Returns true on success."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_remove"
+returns = "bool"
+params = [
+    { name = "map", type = "u64" },
+    { name = "handle", type = "SpatialHandle" },
+    { name = "out_value", type = "*mut u64" },
+]
+doc = "Remove an element by handle. Returns true if removed; out_value receives the removed value when true."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_update"
+returns = "void"
+params = [
+    { name = "map", type = "u64" },
+    { name = "handle", type = "SpatialHandle" },
+    { name = "new_rect", type = "Rect" },
+]
+doc = "Update the rectangle of an existing element. No-op for stale handles."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_clear"
+returns = "void"
+params = [
+    { name = "map", type = "u64" },
+]
+doc = "Remove all elements from the SpatialMap2D."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_rebuild"
+returns = "void"
+params = [
+    { name = "map", type = "u64" },
+]
+doc = "Rebuild the SpatialMap2D from its current live element set. Invalidates all outstanding handles."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_len"
+returns = "i32"
+params = [
+    { name = "map", type = "u64" },
+]
+doc = "Number of elements currently stored in the SpatialMap2D."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_query_rect"
+returns = "i32"
+params = [
+    { name = "map", type = "u64" },
+    { name = "query", type = "Rect" },
+    { name = "out_buf", type = "*mut u64" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all elements whose rectangles overlap the query rectangle. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_query_circle"
+returns = "i32"
+params = [
+    { name = "map", type = "u64" },
+    { name = "center", type = "Vec2" },
+    { name = "radius", type = "f32" },
+    { name = "out_buf", type = "*mut u64" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all elements whose rectangles overlap a circle. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
+
 # --- KdTree3D functions --------------------------------------------------------
 
 [[functions]]
@@ -269,6 +405,68 @@ params = [
     { name = "query", type = "Vec3" },
     { name = "radius", type = "f32" },
     { name = "out_buf", type = "*mut NearestResult3D" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all points within radius of query. Writes up to buf_len results and returns the total match count, which exceeds buf_len when some did not fit."
+
+# --- KdTree2D functions --------------------------------------------------------
+
+[[functions]]
+name = "acacia_collections_kd_tree2d_build"
+returns = "u64"
+params = [
+    { name = "points", type = "*const Vec2", web_length = "count" },
+    { name = "values", type = "*const u64" },
+    { name = "count", type = "i32" },
+]
+doc = "Build a KdTree2D from parallel arrays of points and values of the given length. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_kd_tree2d_dispose."
+
+[[functions]]
+name = "acacia_collections_kd_tree2d_dispose"
+returns = "void"
+params = [
+    { name = "tree", type = "u64" },
+]
+doc = "Free a KdTree2D previously returned by acacia_collections_kd_tree2d_build. A handle that is not live, 0 included, is a no-op."
+
+[[functions]]
+name = "acacia_collections_kd_tree2d_len"
+returns = "i32"
+params = [
+    { name = "tree", type = "u64" },
+]
+doc = "Number of points stored in the KdTree2D."
+
+[[functions]]
+name = "acacia_collections_kd_tree2d_nearest"
+returns = "bool"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "query", type = "Vec2" },
+    { name = "out_result", type = "*mut NearestResult2D" },
+]
+doc = "Find the nearest point to query. Returns true if a result was written (false if the tree is empty)."
+
+[[functions]]
+name = "acacia_collections_kd_tree2d_k_nearest"
+returns = "i32"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "query", type = "Vec2" },
+    { name = "k", type = "i32" },
+    { name = "out_buf", type = "*mut NearestResult2D" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find the k nearest points to query, ordered by ascending squared distance. Writes up to buf_len results and returns min(k, len), which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_kd_tree2d_within_radius"
+returns = "i32"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "query", type = "Vec2" },
+    { name = "radius", type = "f32" },
+    { name = "out_buf", type = "*mut NearestResult2D" },
     { name = "buf_len", type = "i32" },
 ]
 doc = "Find all points within radius of query. Writes up to buf_len results and returns the total match count, which exceeds buf_len when some did not fit."

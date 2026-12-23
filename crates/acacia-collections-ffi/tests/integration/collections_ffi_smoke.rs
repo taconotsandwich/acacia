@@ -7,9 +7,11 @@
 use acacia_collections_ffi::ffi_types::FfiAabb3D;
 use acacia_collections_ffi::ffi_types::FfiBvhHandle;
 use acacia_collections_ffi::ffi_types::FfiFrustum;
+use acacia_collections_ffi::ffi_types::FfiNearestResult2D;
 use acacia_collections_ffi::ffi_types::FfiNearestResult3D;
 use acacia_collections_ffi::ffi_types::FfiPlane;
 use acacia_collections_ffi::ffi_types::FfiRayHit;
+use acacia_collections_ffi::ffi_types::FfiRect;
 use acacia_collections_ffi::ffi_types::FfiSpatialHandle;
 use acacia_collections_ffi::{
     acacia_collections_bvh_tree3d_build, acacia_collections_bvh_tree3d_dispose, acacia_collections_bvh_tree3d_insert,
@@ -23,8 +25,18 @@ use acacia_collections_ffi::{
     acacia_collections_spatial_map3d_query_frustum, acacia_collections_spatial_map3d_query_sphere,
     acacia_collections_spatial_map3d_remove,
 };
+use acacia_collections_ffi::{
+    acacia_collections_kd_tree2d_build, acacia_collections_kd_tree2d_dispose, acacia_collections_kd_tree2d_k_nearest,
+    acacia_collections_kd_tree2d_len, acacia_collections_kd_tree2d_nearest, acacia_collections_kd_tree2d_within_radius,
+    acacia_collections_spatial_map2d_clear, acacia_collections_spatial_map2d_dispose,
+    acacia_collections_spatial_map2d_insert, acacia_collections_spatial_map2d_insert_batch,
+    acacia_collections_spatial_map2d_len, acacia_collections_spatial_map2d_new,
+    acacia_collections_spatial_map2d_query_circle, acacia_collections_spatial_map2d_query_rect,
+    acacia_collections_spatial_map2d_rebuild, acacia_collections_spatial_map2d_remove,
+    acacia_collections_spatial_map2d_update,
+};
 use acacia_ffi_abi::Out;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 fn ffi_aabb(min: Vec3, max: Vec3) -> FfiAabb3D {
     FfiAabb3D { min, max }
@@ -408,4 +420,130 @@ fn bvh_tree_insert_batch_then_query_sphere_round_trip() {
         assert_eq!(count, 3);
     }
     acacia_collections_bvh_tree3d_dispose(tree);
+}
+
+// ----- SpatialMap2D and KdTree2D ---------------------------------------------
+
+fn unit_rect_at(center: Vec2) -> FfiRect {
+    FfiRect {
+        min: center - Vec2::splat(0.5),
+        max: center + Vec2::splat(0.5),
+    }
+}
+
+#[test]
+fn spatial_map_2d_round_trip_counts_every_match() {
+    acacia_collections_ffi::register();
+    // SAFETY: `map` is a live handle disposed once at the end; every buffer is
+    // a live local of the stated length.
+    unsafe {
+        let bounds = FfiRect {
+            min: Vec2::splat(-64.0),
+            max: Vec2::splat(64.0),
+        };
+        let map = acacia_collections_spatial_map2d_new(bounds, 2, 4);
+        assert_ne!(map, 0);
+
+        let mut origin = blank_spatial_handle();
+        assert!(acacia_collections_spatial_map2d_insert(
+            map,
+            unit_rect_at(Vec2::ZERO),
+            10,
+            Out::from(&mut origin)
+        ));
+        let rects = [unit_rect_at(Vec2::new(0.5, 0.0)), unit_rect_at(Vec2::new(30.0, 30.0))];
+        let values = [20u64, 30];
+        assert!(acacia_collections_spatial_map2d_insert_batch(
+            map,
+            rects.as_ptr(),
+            values.as_ptr(),
+            2
+        ));
+        assert_eq!(acacia_collections_spatial_map2d_len(map), 3);
+
+        let near_origin = unit_rect_at(Vec2::ZERO);
+        let mut buf = [0u64; 2];
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_rect(map, near_origin, buf.as_mut_ptr(), 1),
+            2
+        );
+        assert!(buf[0] == 10 || buf[0] == 20);
+        assert_eq!(buf[1], 0);
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_rect(map, near_origin, std::ptr::null_mut(), 0),
+            2
+        );
+        let mut circle = [0u64; 4];
+        let n = acacia_collections_spatial_map2d_query_circle(map, Vec2::splat(30.0), 1.0, circle.as_mut_ptr(), 4);
+        assert_eq!(&circle[..n as usize], &[30]);
+
+        acacia_collections_spatial_map2d_update(map, origin, unit_rect_at(Vec2::new(-30.0, 0.0)));
+        let n = acacia_collections_spatial_map2d_query_circle(map, Vec2::new(-30.0, 0.0), 0.25, circle.as_mut_ptr(), 4);
+        assert_eq!(&circle[..n as usize], &[10]);
+
+        let mut removed = 0u64;
+        assert!(acacia_collections_spatial_map2d_remove(
+            map,
+            origin,
+            Out::from(&mut removed)
+        ));
+        assert_eq!(removed, 10);
+        assert!(!acacia_collections_spatial_map2d_remove(
+            map,
+            origin,
+            Out::from(&mut removed)
+        ));
+        assert_eq!(acacia_collections_spatial_map2d_len(map), 2);
+
+        acacia_collections_spatial_map2d_rebuild(map);
+        assert_eq!(acacia_collections_spatial_map2d_len(map), 2);
+        acacia_collections_spatial_map2d_clear(map);
+        assert_eq!(acacia_collections_spatial_map2d_len(map), 0);
+        acacia_collections_spatial_map2d_dispose(map);
+        assert_eq!(acacia_collections_spatial_map2d_len(map), 0);
+    }
+}
+
+#[test]
+fn kd_tree_2d_nearest_k_nearest_and_radius_round_trip() {
+    acacia_collections_ffi::register();
+    let points = [Vec2::new(0.0, 0.0), Vec2::new(3.0, 0.0), Vec2::new(0.0, 10.0)];
+    let values = [1u64, 2, 3];
+    // SAFETY: `tree` is a live handle disposed once at the end; every buffer
+    // is a live local of the stated length.
+    unsafe {
+        let tree = acacia_collections_kd_tree2d_build(points.as_ptr(), values.as_ptr(), 3);
+        assert_ne!(tree, 0);
+        assert_eq!(acacia_collections_kd_tree2d_len(tree), 3);
+
+        let mut nearest = FfiNearestResult2D {
+            value: 0,
+            position: Vec2::NAN,
+            distance_sq: f32::NAN,
+        };
+        assert!(acacia_collections_kd_tree2d_nearest(
+            tree,
+            Vec2::new(2.5, 0.0),
+            Out::from(&mut nearest)
+        ));
+        assert_eq!(nearest.value, 2);
+        assert_eq!(nearest.position, Vec2::new(3.0, 0.0));
+        assert_eq!(nearest.distance_sq, 0.25);
+
+        let mut buf = [nearest; 2];
+        assert_eq!(
+            acacia_collections_kd_tree2d_k_nearest(tree, Vec2::ZERO, 3, buf.as_mut_ptr(), 2),
+            3
+        );
+        assert_eq!([buf[0].value, buf[1].value], [1, 2]);
+
+        let n = acacia_collections_kd_tree2d_within_radius(tree, Vec2::ZERO, 5.0, buf.as_mut_ptr(), 2);
+        assert_eq!(n, 2);
+        let mut within = [buf[0].value, buf[1].value];
+        within.sort_unstable();
+        assert_eq!(within, [1, 2]);
+
+        acacia_collections_kd_tree2d_dispose(tree);
+        assert_eq!(acacia_collections_kd_tree2d_len(tree), 0);
+    }
 }

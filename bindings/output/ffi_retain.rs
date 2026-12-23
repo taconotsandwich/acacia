@@ -1696,6 +1696,18 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-collections")]
         fn acacia_collections_bvh_tree3d_update();
         #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_kd_tree2d_build();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_kd_tree2d_dispose();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_kd_tree2d_k_nearest();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_kd_tree2d_len();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_kd_tree2d_nearest();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_kd_tree2d_within_radius();
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_kd_tree3d_build();
         #[cfg(feature = "acacia-collections")]
         fn acacia_collections_kd_tree3d_dispose();
@@ -1707,6 +1719,28 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_collections_kd_tree3d_nearest();
         #[cfg(feature = "acacia-collections")]
         fn acacia_collections_kd_tree3d_within_radius();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_spatial_map2d_clear();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_spatial_map2d_dispose();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_spatial_map2d_insert();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_spatial_map2d_insert_batch();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_spatial_map2d_len();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_spatial_map2d_new();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_spatial_map2d_query_circle();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_spatial_map2d_query_rect();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_spatial_map2d_rebuild();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_spatial_map2d_remove();
+        #[cfg(feature = "acacia-collections")]
+        fn acacia_collections_spatial_map2d_update();
         #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map3d_clear();
         #[cfg(feature = "acacia-collections")]
@@ -5879,6 +5913,18 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_bvh_tree3d_update as *const () as usize);
     #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_kd_tree2d_build as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_kd_tree2d_dispose as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_kd_tree2d_k_nearest as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_kd_tree2d_len as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_kd_tree2d_nearest as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_kd_tree2d_within_radius as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_kd_tree3d_build as *const () as usize);
     #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_kd_tree3d_dispose as *const () as usize);
@@ -5890,6 +5936,28 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_collections_kd_tree3d_nearest as *const () as usize);
     #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_kd_tree3d_within_radius as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_spatial_map2d_clear as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_spatial_map2d_dispose as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_spatial_map2d_insert as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_spatial_map2d_insert_batch as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_spatial_map2d_len as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_spatial_map2d_new as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_spatial_map2d_query_circle as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_spatial_map2d_query_rect as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_spatial_map2d_rebuild as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_spatial_map2d_remove as *const () as usize);
+    #[cfg(feature = "acacia-collections")]
+    black_box(acacia_collections_spatial_map2d_update as *const () as usize);
     #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map3d_clear as *const () as usize);
     #[cfg(feature = "acacia-collections")]

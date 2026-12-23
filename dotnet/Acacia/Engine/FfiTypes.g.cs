@@ -1423,6 +1423,25 @@ internal struct FfiFrustum
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiRect
+{
+    public Vec2 Min;
+    public Vec2 Max;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNearestResult2D
+{
+    public ulong Value;
+    public Vec2 Position;
+    public float DistanceSq;
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct ColliderProps

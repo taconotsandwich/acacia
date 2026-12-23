@@ -1,4 +1,5 @@
-//! Octree-backed spatial map for AABB, sphere, and frustum range queries.
+//! Region-tree spatial maps: a quadtree for rectangle and circle queries in
+//! 2D, an octree for AABB, sphere and frustum queries in 3D.
 //!
 //! The store keeps two parallel tables:
 //!
@@ -10,18 +11,19 @@
 //!
 //! Insertion descends from the root and stops at the deepest node whose
 //! single child fully contains the element. This is the standard non-loose
-//! octree placement strategy; elements straddling the center plane stay at the
-//! parent. The tree in `tree.rs` is written once over [`crate::space::Space`].
+//! quadtree and octree placement strategy; elements straddling a center line
+//! or plane stay at the parent. The tree in `tree.rs` is written once over
+//! [`crate::space::Space`] and both maps wrap it.
 
 #[cfg(test)]
 use alloc::vec;
 use alloc::vec::Vec;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use smallvec::SmallVec;
 
 use crate::handle::SpatialHandle;
-use crate::space::Space3D;
-use acacia_core::{Aabb3D, Frustum};
+use crate::space::{Space2D, Space3D};
+use acacia_core::{Aabb3D, Frustum, Rect};
 
 mod query;
 mod tree;
@@ -174,6 +176,141 @@ impl<T: Clone> SpatialMap3D<T> {
     pub fn query_frustum_into<'a>(&'a self, frustum: &Frustum, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
         query::collect(&self.inner, &|b: &Aabb3D| frustum.intersects_aabb(b), out);
+        out.len() - before
+    }
+}
+
+/// Configuration governing quadtree subdivision.
+#[derive(Clone, Copy, Debug)]
+pub struct SpatialMapConfig2D {
+    /// World-space bounds of the root quadrant. Elements outside these bounds
+    /// are stored at the root (not rejected, just not spatially pruned).
+    pub bounds: Rect,
+    /// Maximum elements per leaf before subdivision is triggered. Default 16.
+    pub max_leaf_elements: u32,
+    /// Maximum quadtree depth. Prevents infinite subdivision for tightly
+    /// overlapping elements. Default 8.
+    pub max_depth: u32,
+}
+
+impl Default for SpatialMapConfig2D {
+    fn default() -> Self {
+        Self {
+            bounds: Rect::from_min_max(Vec2::splat(-1024.0), Vec2::splat(1024.0)),
+            max_leaf_elements: 16,
+            max_depth: 8,
+        }
+    }
+}
+
+/// A quadtree-backed spatial map.
+///
+/// Elements are stored with a rectangle and queried by rectangle or circle
+/// overlap. Handles are generational: a removed element's slot may be reused
+/// later, and stale handles return `None` from `remove` (or are silently
+/// ignored by `update`).
+///
+/// `rebuild` invalidates all outstanding handles by clearing and re-inserting
+/// every element.
+pub struct SpatialMap2D<T> {
+    inner: RegionTree<Space2D, T>,
+}
+
+impl<T: Clone> SpatialMap2D<T> {
+    /// Create an empty spatial map with the given configuration.
+    pub fn new(config: SpatialMapConfig2D) -> Self {
+        Self {
+            inner: RegionTree::new(config.bounds, config.max_leaf_elements, config.max_depth),
+        }
+    }
+
+    /// Create a spatial map holding `elements`.
+    pub fn build(config: SpatialMapConfig2D, elements: impl IntoIterator<Item = (Rect, T)>) -> Self {
+        let mut map = Self::new(config);
+        map.insert_batch(elements);
+        map
+    }
+
+    /// Insert a single element. Returns a stable handle that can be used to
+    /// remove or update the element.
+    pub fn insert(&mut self, rect: Rect, value: T) -> SpatialHandle {
+        let (index, generation) = self.inner.insert(rect, value);
+        SpatialHandle::new(index, generation)
+    }
+
+    /// Insert a batch of elements. Equivalent to calling `insert` repeatedly.
+    pub fn insert_batch(&mut self, elements: impl IntoIterator<Item = (Rect, T)>) {
+        for (rect, value) in elements {
+            self.insert(rect, value);
+        }
+    }
+
+    /// Remove the element identified by `handle`. Returns the value, or `None`
+    /// if the handle is stale.
+    pub fn remove(&mut self, handle: SpatialHandle) -> Option<T> {
+        self.inner.remove(handle.index(), handle.generation())
+    }
+
+    /// Update the rectangle of an existing element. Silent no-op for stale
+    /// handles.
+    pub fn update(&mut self, handle: SpatialHandle, new_rect: Rect) {
+        self.inner.update(handle.index(), handle.generation(), new_rect);
+    }
+
+    /// Remove all elements and reset the tree to a single root quadrant.
+    pub fn clear(&mut self) {
+        self.inner.clear();
+    }
+
+    /// Rebuild the entire quadtree from the current element set.
+    ///
+    /// Invalidates **all** outstanding handles — collected `(rect, value)`
+    /// pairs are re-inserted into a fresh tree, so slot indices and
+    /// generations are reassigned from scratch.
+    pub fn rebuild(&mut self) {
+        self.inner.rebuild();
+    }
+
+    /// Number of elements currently stored.
+    pub fn len(&self) -> usize {
+        self.inner.len()
+    }
+
+    /// Returns `true` when the map contains no elements.
+    pub fn is_empty(&self) -> bool {
+        self.inner.len() == 0
+    }
+
+    /// Iterate over all elements whose rectangles overlap `query`.
+    pub fn query_rect(&self, query: Rect) -> impl Iterator<Item = &T> + '_ {
+        let buf: SmallVec<[&T; 8]> = query::collect_smallvec(&self.inner, &|b: &Rect| b.intersects(query));
+        buf.into_iter()
+    }
+
+    /// Iterate over all elements whose rectangles overlap a circle.
+    pub fn query_circle(&self, center: Vec2, radius: f32) -> impl Iterator<Item = &T> + '_ {
+        let mut buf: SmallVec<[&T; 8]> = SmallVec::new();
+        if radius >= 0.0 {
+            buf = query::collect_smallvec(&self.inner, &|b: &Rect| b.intersects_circle(center, radius));
+        }
+        buf.into_iter()
+    }
+
+    /// Append rectangle-query results to `out`. Returns the number of
+    /// results appended by this call (not the final length of `out`).
+    pub fn query_rect_into<'a>(&'a self, query: Rect, out: &mut Vec<&'a T>) -> usize {
+        let before = out.len();
+        query::collect(&self.inner, &|b: &Rect| b.intersects(query), out);
+        out.len() - before
+    }
+
+    /// Append circle-query results to `out`. Returns the number of results
+    /// appended by this call.
+    pub fn query_circle_into<'a>(&'a self, center: Vec2, radius: f32, out: &mut Vec<&'a T>) -> usize {
+        let before = out.len();
+        if radius >= 0.0 {
+            query::collect(&self.inner, &|b: &Rect| b.intersects_circle(center, radius), out);
+        }
         out.len() - before
     }
 }

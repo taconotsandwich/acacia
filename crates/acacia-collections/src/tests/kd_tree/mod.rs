@@ -103,3 +103,67 @@ fn k_nearest_past_the_tree_yields_every_point() {
     let values: Vec<u32> = tree.k_nearest(Vec3::ZERO, usize::MAX).map(|r| *r.value).collect();
     assert_eq!(values, vec![0, 1, 2, 3]);
 }
+
+#[test]
+fn empty_2d_tree_finds_nothing() {
+    let tree: KdTree2D<u32> = KdTree2D::empty();
+    assert_eq!(tree.len(), 0);
+    assert!(tree.is_empty());
+    assert!(tree.nearest(Vec2::ZERO).is_none());
+    assert!(tree.k_nearest(Vec2::ZERO, 3).next().is_none());
+    assert_eq!(tree.within_radius(Vec2::ZERO, 10.0).count(), 0);
+}
+
+#[test]
+fn kd_tree_2d_matches_brute_force() {
+    use rand::rngs::StdRng;
+    use rand::{RngExt, SeedableRng};
+
+    let mut rng = StdRng::seed_from_u64(0x2D_u64);
+    let points: Vec<Vec2> = (0..300)
+        .map(|_| Vec2::new(rng.random_range(-100.0..100.0), rng.random_range(-100.0..100.0)))
+        .collect();
+    let tree = KdTree2D::build(points.iter().copied().zip(0u32..));
+    assert_eq!(tree.len(), points.len());
+    assert!(!tree.is_empty());
+
+    for _ in 0..40 {
+        let q = Vec2::new(rng.random_range(-120.0..120.0), rng.random_range(-120.0..120.0));
+        let mut by_distance: Vec<(f32, u32)> = points
+            .iter()
+            .zip(0u32..)
+            .map(|(p, i)| (p.distance_squared(q), i))
+            .collect();
+        by_distance.sort_by(|a, b| a.0.total_cmp(&b.0));
+
+        let nearest = tree.nearest(q).expect("tree is not empty");
+        assert_eq!(*nearest.value, by_distance[0].1);
+        assert_eq!(nearest.position, points[by_distance[0].1 as usize]);
+        assert_eq!(nearest.distance_sq, by_distance[0].0);
+
+        let k: Vec<u32> = tree.k_nearest(q, 5).map(|r| *r.value).collect();
+        assert_eq!(k, by_distance[..5].iter().map(|(_, i)| *i).collect::<Vec<_>>());
+        let mut out = vec![NearestResult2D {
+            value: &u32::MAX,
+            position: Vec2::ZERO,
+            distance_sq: 0.0,
+        }];
+        assert_eq!(tree.k_nearest_into(q, 5, &mut out), 5);
+        assert_eq!(*out[0].value, u32::MAX);
+        assert_eq!(out[1..].iter().map(|r| *r.value).collect::<Vec<_>>(), k);
+
+        let radius = 25.0;
+        let mut within: Vec<u32> = tree.within_radius(q, radius).map(|r| *r.value).collect();
+        within.sort();
+        let mut brute: Vec<u32> = by_distance
+            .iter()
+            .filter(|(d2, _)| *d2 <= radius * radius)
+            .map(|(_, i)| *i)
+            .collect();
+        brute.sort();
+        assert_eq!(within, brute);
+        let mut into = Vec::new();
+        assert_eq!(tree.within_radius_into(q, radius, &mut into), brute.len());
+        assert!(into.iter().all(|r| r.distance_sq == r.position.distance_squared(q)));
+    }
+}

@@ -53,3 +53,18 @@ pub struct FfiFrustum {
     pub near: FfiPlane,
     pub far: FfiPlane,
 }
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiRect {
+    pub min: Vec2,
+    pub max: Vec2,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNearestResult2D {
+    pub value: u64,
+    pub position: Vec2,
+    pub distance_sq: f32,
+}
