@@ -234,7 +234,21 @@ pub(super) struct WebInspectRelay {
 }
 
 impl WebInspectRelay {
+    /// Refuses a listen address that is not loopback: the relay serves the
+    /// player's inspect protocol, and nothing off this machine is to reach it.
+    /// A Web run checks before it builds, so a wrong address fails at once.
+    pub(super) fn check_listen_addr(addr: SocketAddr) -> Result<(), RunError> {
+        if addr.ip().is_loopback() {
+            Ok(())
+        } else {
+            Err(RunError::WebRelayNotLoopback { addr })
+        }
+    }
+
+    /// Binds the relay on `config.listen_addr`, once `check_listen_addr`
+    /// takes it.
     pub(super) fn bind(config: RunInspectConfig) -> Result<Arc<Self>, RunError> {
+        Self::check_listen_addr(config.listen_addr)?;
         let listener = TcpListener::bind(config.listen_addr).map_err(|source| RunError::WebRelayBind {
             addr: config.listen_addr,
             source,

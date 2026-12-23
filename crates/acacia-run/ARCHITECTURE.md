@@ -47,7 +47,7 @@ Package: none. Zone: tooling.
   them as `ENV_INSPECT_LISTEN` and `ENV_INSPECT_TOKEN`; the iOS Simulator
   through `SIMCTL_CHILD_` variables; Android through `adb forward` and an
   `acacia_launch.txt` file of launch values written with `run-as`, which
-  `acacia-runtime` reads at start.
+  `acacia-runtime` reads at start. Only the Web relay needs loopback.
 - `RunningProcess`: a child with its `ProcessContainment`, both ended on
   drop. Desktop players and plan instances run in one.
 - `PageOpener`: the program that opens a page, in its own process group. It

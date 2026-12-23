@@ -29,6 +29,31 @@ fn a_web_run_serves_until_it_is_cancelled() {
 }
 
 #[test]
+fn a_web_run_refuses_an_inspect_address_off_loopback_before_it_builds() {
+    let project = tempfile::tempdir().unwrap();
+    let listen_addr: std::net::SocketAddr = "0.0.0.0:0".parse().unwrap();
+    let inspect = RunInspectConfig {
+        listen_addr,
+        token: acacia_inspection::InspectToken::generate(),
+    };
+    let result = run_web(
+        project.path(),
+        BuildProfile::Dev,
+        None,
+        None,
+        false,
+        Some(inspect),
+        &Arc::default(),
+    );
+
+    assert!(
+        matches!(result, Err(RunError::WebRelayNotLoopback { addr }) if addr == listen_addr),
+        "{result:?}"
+    );
+    assert_eq!(fs::read_dir(project.path()).unwrap().count(), 0, "nothing was built");
+}
+
+#[test]
 fn a_web_run_serves_on_the_port_it_was_given() {
     let temp = tempfile::tempdir().unwrap();
     let taken = TcpListener::bind(("127.0.0.1", 0)).unwrap();

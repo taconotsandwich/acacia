@@ -143,6 +143,32 @@ fn is_rejection(message: &WireMessage) -> bool {
 }
 
 #[test]
+fn the_relay_binds_only_to_a_loopback_address() {
+    for refused in ["0.0.0.0:0", "[::]:0", "192.0.2.1:0", "[2001:db8::1]:0"] {
+        let listen_addr: SocketAddr = refused.parse().unwrap();
+        let bound = WebInspectRelay::bind(RunInspectConfig {
+            listen_addr,
+            token: InspectToken::generate(),
+        });
+        assert!(
+            matches!(bound, Err(RunError::WebRelayNotLoopback { addr }) if addr == listen_addr),
+            "{refused}"
+        );
+    }
+
+    for taken in ["127.0.0.1:0", "[::1]:0"] {
+        assert!(
+            WebInspectRelay::check_listen_addr(taken.parse().unwrap()).is_ok(),
+            "{taken}"
+        );
+    }
+    let relay = relay_with(&InspectToken::generate());
+    assert!(relay.local_addr().ip().is_loopback());
+    TcpStream::connect(relay.local_addr()).unwrap();
+    relay.shutdown();
+}
+
+#[test]
 fn a_client_whose_first_frame_is_no_valid_hello_is_refused_and_never_attached() {
     let token = InspectToken::generate();
     let relay = relay_with(&token);
