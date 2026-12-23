@@ -35,8 +35,10 @@ use crate::hole_mask::{HOLE_SENTINEL_HEIGHT, HoleMask};
 use acacia_core::HeightmapFormat;
 
 mod height;
+mod surface;
 
 pub use height::{sample_height_bilinear, sample_height_nearest, try_sample_height_with_holes};
+pub use surface::TerrainSurface;
 
 /// Internal bridge for systems that must feed Rapier/editor drawing with
 /// the same sentinel-backed height convention used by terrain colliders.

@@ -165,6 +165,7 @@ script = [
     "acacia-behavior?/native-scripts",
     "acacia-particles2d?/native-scripts",
     "acacia-particles3d?/native-scripts",
+    "acacia-terrain-runtime?/native-scripts",
 ]
 test-harness = ["std", "script", "acacia-script-rs?/test-harness"]
 editor-assets = ["std", "acacia-asset/authoring", "acacia-dylib/native-importer"]

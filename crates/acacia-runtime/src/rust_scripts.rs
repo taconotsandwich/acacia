@@ -490,6 +490,10 @@ mod wiring {
         resources.register::<acacia_tween::Tween>();
         #[cfg(feature = "acacia-water")]
         resources.register::<acacia_water::Water>();
+        // `Terrain3D::release_tile` frees the released tile's GPU slot through
+        // the queue the terrain render plugin installs.
+        #[cfg(feature = "acacia-terrain3d")]
+        resources.register::<acacia_terrain_runtime::TerrainGpuReleaseQueue>();
         resources
     }
 

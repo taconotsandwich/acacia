@@ -679,7 +679,7 @@ public sealed partial class Terrain3D : Component3D
     /// The cell is already occupied (no silent overwrite), or the FFI
     /// rejected the request.
     /// </exception>
-    public void CreateTile(int x, int y, in TerrainTileData data)
+    public void CreateTile(int x, int y, in TerrainTileContent data)
     {
         WriteTile(x, y, in data, isCreate: true, nameof(CreateTile));
     }
@@ -693,7 +693,7 @@ public sealed partial class Terrain3D : Component3D
     /// <exception cref="InvalidOperationException">
     /// The tile is not resident, or the FFI rejected the request.
     /// </exception>
-    public void UpdateTile(int x, int y, in TerrainTileData data)
+    public void UpdateTile(int x, int y, in TerrainTileContent data)
     {
         WriteTile(x, y, in data, isCreate: false, nameof(UpdateTile));
     }
@@ -825,7 +825,7 @@ public sealed partial class Terrain3D : Component3D
         };
     }
 
-    private void WriteTile(int x, int y, in TerrainTileData data, bool isCreate, string method)
+    private void WriteTile(int x, int y, in TerrainTileContent data, bool isCreate, string method)
     {
         RequireNonNegativeTileCoord(x, y, method);
         ValidateFinite(data.Heights, $"{nameof(data)}.Heights");
@@ -924,7 +924,7 @@ public sealed partial class Terrain3D : Component3D
     }
 
     internal static void ValidateTileContent(
-        in TerrainTileData data,
+        in TerrainTileContent data,
         int resolution,
         int splatResolution,
         string method

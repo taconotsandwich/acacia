@@ -1,5 +1,5 @@
-#[path = "query_tiles.rs"]
-mod query_tiles;
+#[path = "surface.rs"]
+mod surface;
 
 #[path = "samples.rs"]
 mod samples;

@@ -1,0 +1,163 @@
+//! The Rust script twins of the C# `Terrain3D` and `TerrainStreamingSource`
+//! calls that reach past one component: the node lookups, the queries over a
+//! terrain's `TerrainTile` children, and the tile writes.
+//!
+//! Each call reaches the world only through the `ScriptCtx` by-name API, never
+//! through a type id of the calling image, so it holds in a script plugin as
+//! in the host. The queries sample through [`TerrainSurface`] and the writes run
+//! the `engine::terrain3d` tile functions, the code the C ABI runs.
+
+use acacia_ecs::{Borrow, Entity};
+use acacia_script_host::ctx::ScriptCtx;
+use glam::{UVec2, Vec3};
+
+use crate::engine::terrain3d::{
+    CheckedTileContent, check_tile_content, check_tile_coord, fill_script_tile, release_script_tile,
+    replace_tile_content,
+};
+use crate::{
+    Terrain3D, TerrainGpuReleaseQueue, TerrainStreamingSource, TerrainSurface, TerrainTile, TerrainTileContent,
+    TerrainTileError,
+};
+
+impl Terrain3D {
+    /// The `Terrain3D` of `terrain`, or `None` when the node carries none.
+    pub fn of<'c>(ctx: &'c ScriptCtx<'_>, terrain: Entity) -> Option<Borrow<'c, Terrain3D>> {
+        ctx.get_on::<Terrain3D>(terrain)
+    }
+
+    /// The `Terrain3D` of `terrain` to change, or `None` when the node
+    /// carries none.
+    pub fn of_mut<'c>(ctx: &'c mut ScriptCtx<'_>, terrain: Entity) -> Option<&'c mut Terrain3D> {
+        ctx.get_on_mut::<Terrain3D>(terrain)
+    }
+
+    /// The bilinear terrain height at `position`'s XZ (Y is ignored), or
+    /// `None` off the terrain, on a hole, or over a tile not streamed in yet.
+    pub fn sample_height(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vec3) -> Option<f32> {
+        surface(ctx, terrain)?.height(position)
+    }
+
+    /// The surface normal at `position`'s XZ, or `None` where
+    /// [`sample_height`](Self::sample_height) has no height.
+    pub fn sample_normal(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vec3) -> Option<Vec3> {
+        surface(ctx, terrain)?.normal(position)
+    }
+
+    /// The splatmap weights at `position`'s XZ, one in `[0, 1]` per terrain
+    /// layer, or `None` where [`sample_height`](Self::sample_height) has no
+    /// height.
+    pub fn sample_splat(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vec3) -> Option<Vec<f32>> {
+        surface(ctx, terrain)?.splat(position)
+    }
+
+    /// Whether `position`'s XZ falls on a terrain hole, or `None` off the
+    /// terrain or over a tile not streamed in yet.
+    pub fn is_hole(ctx: &ScriptCtx<'_>, terrain: Entity, position: Vec3) -> Option<bool> {
+        surface(ctx, terrain)?.is_hole(position)
+    }
+
+    /// Cast a ray against the terrain heightmap, on the CPU and apart from
+    /// physics, stepping one heightmap vertex at a time. Returns the hit point
+    /// and the surface normal there, or `None` on a miss.
+    pub fn raycast(
+        ctx: &ScriptCtx<'_>,
+        terrain: Entity,
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+    ) -> Option<(Vec3, Vec3)> {
+        let surface = surface(ctx, terrain)?;
+        let hit = surface.raycast(origin, direction, max_distance, surface.vertex_spacing()?)?;
+        Some((hit.position, hit.normal))
+    }
+
+    /// Create a script-owned tile at the empty cell `(x, y)` from `content`.
+    /// The tile is resident at once, whatever the distance to a streaming
+    /// source, and streaming never evicts it: only
+    /// [`release_tile`](Self::release_tile) does.
+    pub fn create_tile(
+        ctx: &mut ScriptCtx<'_>,
+        terrain: Entity,
+        x: u32,
+        y: u32,
+        content: TerrainTileContent<'_>,
+    ) -> Result<(), TerrainTileError> {
+        let coord = UVec2::new(x, y);
+        let content = checked_content(ctx, terrain, coord, content)?;
+        let tile = tile_mut(ctx, terrain, coord).ok_or(TerrainTileError::NotSpawned)?;
+        fill_script_tile(tile, content)
+    }
+
+    /// Replace the whole content of the resident (`Loaded` or `Active`) tile
+    /// at `(x, y)` with `content`.
+    pub fn update_tile(
+        ctx: &mut ScriptCtx<'_>,
+        terrain: Entity,
+        x: u32,
+        y: u32,
+        content: TerrainTileContent<'_>,
+    ) -> Result<(), TerrainTileError> {
+        let coord = UVec2::new(x, y);
+        let content = checked_content(ctx, terrain, coord, content)?;
+        let tile = tile_mut(ctx, terrain, coord).ok_or(TerrainTileError::NotResident)?;
+        replace_tile_content(tile, content)
+    }
+
+    /// Release the script-created tile at `(x, y)`: its data is dropped and
+    /// its GPU slot freed, and the cell is empty again.
+    pub fn release_tile(ctx: &mut ScriptCtx<'_>, terrain: Entity, x: u32, y: u32) -> Result<(), TerrainTileError> {
+        let coord = UVec2::new(x, y);
+        let component = ctx.get_on::<Terrain3D>(terrain).ok_or(TerrainTileError::NotTerrain)?;
+        check_tile_coord(&component, coord)?;
+        drop(component);
+        let tile = tile_mut(ctx, terrain, coord).ok_or(TerrainTileError::NoTile)?;
+        release_script_tile(tile)?;
+        if let Some(mut queue) = ctx.resource_mut::<TerrainGpuReleaseQueue>() {
+            queue.enqueue(terrain, coord);
+        }
+        Ok(())
+    }
+}
+
+impl TerrainStreamingSource {
+    /// The `TerrainStreamingSource` of `node`, or `None` when the node
+    /// carries none.
+    pub fn of<'c>(ctx: &'c ScriptCtx<'_>, node: Entity) -> Option<Borrow<'c, TerrainStreamingSource>> {
+        ctx.get_on::<TerrainStreamingSource>(node)
+    }
+}
+
+/// The surface of `terrain` over its tile children, or `None` when the node
+/// carries no `Terrain3D` or its data has not loaded.
+fn surface(ctx: &ScriptCtx<'_>, terrain: Entity) -> Option<TerrainSurface> {
+    let component = ctx.get_on::<Terrain3D>(terrain)?;
+    let tiles = ctx
+        .children(terrain)
+        .into_iter()
+        .filter_map(|child| ctx.get_on::<TerrainTile>(child));
+    TerrainSurface::new(&component, tiles)
+}
+
+fn checked_content(
+    ctx: &ScriptCtx<'_>,
+    terrain: Entity,
+    coord: UVec2,
+    content: TerrainTileContent<'_>,
+) -> Result<CheckedTileContent, TerrainTileError> {
+    let component = ctx.get_on::<Terrain3D>(terrain).ok_or(TerrainTileError::NotTerrain)?;
+    check_tile_content(&component, coord, &content)
+}
+
+/// The tile child of `terrain` at `coord`, to change.
+fn tile_mut<'c>(ctx: &'c mut ScriptCtx<'_>, terrain: Entity, coord: UVec2) -> Option<&'c mut TerrainTile> {
+    let child = ctx.children(terrain).into_iter().find(|child| {
+        ctx.get_on::<TerrainTile>(*child)
+            .is_some_and(|tile| tile.coord == coord)
+    })?;
+    ctx.get_on_mut::<TerrainTile>(child)
+}
+
+#[cfg(test)]
+#[path = "tests/script_world/mod.rs"]
+mod tests;

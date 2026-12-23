@@ -19,5 +19,7 @@ pub mod terrain3d {
     pub use crate::Terrain3D;
     pub use crate::TerrainData;
     pub use crate::TerrainStreamingSource;
+    pub use crate::TerrainTileContent;
     pub use crate::TerrainTileData;
+    pub use crate::TerrainTileError;
 }

@@ -96,7 +96,7 @@ impl Resource for TerrainGpuReleaseQueue {}
 impl TerrainGpuReleaseQueue {
     /// Queue the GPU texture-array slot of the tile at `coord` under the
     /// terrain `parent` for release. Called by tile eviction, including the
-    /// script-facing release in acacia-terrain3d-ffi.
+    /// script tile release of the C ABI and of `Terrain3D::release_tile`.
     pub fn enqueue(&mut self, parent: Entity, coord: UVec2) {
         self.0.push((parent, coord));
     }

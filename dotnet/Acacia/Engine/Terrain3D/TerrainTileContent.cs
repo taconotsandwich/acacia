@@ -1,20 +1,5 @@
-// C# wrapper for the Rust `acacia_terrain::Terrain3D` ECS component.
-//
-// Exposes the terrain root
-// component to scripts: read-only configuration (read through the FFI
-// from the component and its loaded `TerrainData` asset), the
-// clipmap, collision and streaming settings (read and written through
-// the FFI on the component), plus the CPU-side sampling queries
-// (`SampleHeight`, `SampleNormal`, `SampleSplat`, `IsHole`, `Raycast`)
-// wired to the generated Rust FFI exports.
-//
-// ## Entity attachment
-//
-// The wrapper is created by the native component registry for an
-// entity that carries the Rust component; scripts reach it through
-// `Node.TryGet<Terrain3D>()` or `Terrain3D.Of(entity)`. A wrapper whose
-// entity has died gets an InvalidEntityException from sampling and
-// editor APIs instead of silently querying a dangling entity.
+// C# twin of the Rust `acacia_terrain::TerrainTileContent`: the content a
+// script supplies for one terrain tile.
 #nullable enable
 
 namespace Acacia.Engine.Terrain3D;
@@ -26,7 +11,7 @@ namespace Acacia.Engine.Terrain3D;
 /// CONTENT. A <c>ref struct</c> so the backing spans can be stack data
 /// the FFI reads once, without an intermediate heap copy.
 /// </summary>
-public readonly ref struct TerrainTileData
+public readonly ref struct TerrainTileContent
 {
     /// <summary>
     /// Required. World-space heights for the tile, length

@@ -1,13 +1,9 @@
-use super::query_tiles::{collect_active_tile_data, collect_active_tile_data_with_splat};
+use super::surface::terrain_surface;
 use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_terrain::engine::terrain3d as terrain_engine;
-use acacia_terrain::{
-    Terrain3D, TileSampleData, TileSplatSample, is_hole_at_world_xz, try_sample_normal_world_xz,
-    try_sample_splat_world_xz, try_sample_terrain_height_world_xz,
-};
+use glam::Vec3;
 
 /// Try to sample the terrain height at a world-space `(x, z)`
 /// position, writing the result to `out_height` on success.
@@ -38,37 +34,11 @@ pub extern "C" fn acacia_terrain3d_try_sample_height(
         }
 
         with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("terrain entity is dead");
-                return StatusCode::EntityDead;
-            }
-            let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
-                set_last_error("entity has no Terrain3D component");
-                return StatusCode::ComponentNotFound;
+            let surface = match terrain_surface(world, acacia_core::Entity::from(entity)) {
+                Ok(surface) => surface,
+                Err(status) => return status,
             };
-            let Some(terrain_data) = terrain.terrain_data().get() else {
-                set_last_error("Terrain3D.terrain_data handle is not loaded");
-                return StatusCode::InvalidArgument;
-            };
-            let active_tiles = collect_active_tile_data(world, e);
-            let local_x = world_x - terrain.world_origin_xz().x;
-            let local_z = world_z - terrain.world_origin_xz().y;
-            let Some(height) = try_sample_terrain_height_world_xz(
-                terrain.grid_size(),
-                terrain.tile_world_size(),
-                terrain_engine::terrain_data_height_range(&terrain_data),
-                (local_x, local_z),
-                |coord| {
-                    let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
-                    Some(TileSampleData {
-                        heightmap: &tile.1.heightmap,
-                        format: terrain_engine::terrain_data_heightmap_format(&terrain_data),
-                        hole_mask: Some(&tile.1.hole_mask),
-                        resolution: terrain_engine::terrain_data_heightmap_resolution(&terrain_data),
-                    })
-                },
-            ) else {
+            let Some(height) = surface.height(Vec3::new(world_x, 0.0, world_z)) else {
                 set_last_error("terrain height is unavailable at the requested position");
                 return StatusCode::InvalidArgument;
             };
@@ -90,34 +60,10 @@ pub extern "C" fn acacia_terrain3d_try_sample_height(
 pub extern "C" fn acacia_terrain3d_is_hole(entity: FfiEntity, world_x: f32, world_z: f32) -> i32 {
     acacia_ffi_abi::guard(|| {
         with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                return -1;
-            }
-            let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
+            let Ok(surface) = terrain_surface(world, acacia_core::Entity::from(entity)) else {
                 return -1;
             };
-            let local_x = world_x - terrain.world_origin_xz().x;
-            let local_z = world_z - terrain.world_origin_xz().y;
-            let active_tiles = collect_active_tile_data(world, e);
-            let probe = is_hole_at_world_xz(
-                terrain.grid_size(),
-                terrain.tile_world_size(),
-                (local_x, local_z),
-                |coord| {
-                    let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
-                    Some(TileSampleData {
-                        heightmap: &tile.1.heightmap,
-                        format: terrain
-                            .terrain_data()
-                            .get()
-                            .map(|d| terrain_engine::terrain_data_heightmap_format(&d))
-                            .unwrap_or(acacia_core::HeightmapFormat::R16Unorm),
-                        hole_mask: Some(&tile.1.hole_mask),
-                        resolution: tile.1.hole_mask.resolution(),
-                    })
-                },
-            );
+            let probe = surface.is_hole(Vec3::new(world_x, 0.0, world_z));
             match probe {
                 Some(true) => 1,
                 Some(false) => 0,
@@ -157,57 +103,11 @@ pub extern "C" fn acacia_terrain3d_sample_normal(
             return StatusCode::InvalidArgument;
         }
         with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("terrain entity is dead");
-                return StatusCode::EntityDead;
-            }
-            let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
-                set_last_error("entity has no Terrain3D component");
-                return StatusCode::ComponentNotFound;
+            let surface = match terrain_surface(world, acacia_core::Entity::from(entity)) {
+                Ok(surface) => surface,
+                Err(status) => return status,
             };
-            let Some(terrain_data) = terrain.terrain_data().get() else {
-                set_last_error("Terrain3D.terrain_data handle is not loaded");
-                return StatusCode::InvalidArgument;
-            };
-            let active_tiles = collect_active_tile_data(world, e);
-            let local_x = world_x - terrain.world_origin_xz().x;
-            let local_z = world_z - terrain.world_origin_xz().y;
-            if try_sample_terrain_height_world_xz(
-                terrain.grid_size(),
-                terrain.tile_world_size(),
-                terrain_engine::terrain_data_height_range(&terrain_data),
-                (local_x, local_z),
-                |coord| {
-                    let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
-                    Some(TileSampleData {
-                        heightmap: &tile.1.heightmap,
-                        format: terrain_engine::terrain_data_heightmap_format(&terrain_data),
-                        hole_mask: Some(&tile.1.hole_mask),
-                        resolution: terrain_engine::terrain_data_heightmap_resolution(&terrain_data),
-                    })
-                },
-            )
-            .is_none()
-            {
-                set_last_error("terrain normal is unavailable at the requested position");
-                return StatusCode::InvalidArgument;
-            }
-            let Some(normal) = try_sample_normal_world_xz(
-                terrain.grid_size(),
-                terrain.tile_world_size(),
-                terrain_engine::terrain_data_height_range(&terrain_data),
-                (local_x, local_z),
-                |coord| {
-                    let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
-                    Some(TileSampleData {
-                        heightmap: &tile.1.heightmap,
-                        format: terrain_engine::terrain_data_heightmap_format(&terrain_data),
-                        hole_mask: Some(&tile.1.hole_mask),
-                        resolution: terrain_engine::terrain_data_heightmap_resolution(&terrain_data),
-                    })
-                },
-            ) else {
+            let Some(normal) = surface.normal(Vec3::new(world_x, 0.0, world_z)) else {
                 set_last_error("terrain normal is unavailable at the requested position");
                 return StatusCode::InvalidArgument;
             };
@@ -258,72 +158,24 @@ pub unsafe extern "C" fn acacia_terrain3d_sample_splat(
             set_last_error("terrain splat position must be finite");
             return -1;
         }
-        let result = with_world(|world| -> Result<([f32; 16], usize), i32> {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("terrain entity is dead");
-                return Err(-1);
-            }
-            let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
-                set_last_error("entity has no Terrain3D component");
-                return Err(-1);
-            };
-            let Some(terrain_data) = terrain.terrain_data().get() else {
-                set_last_error("Terrain3D.terrain_data handle is not loaded");
-                return Err(-1);
-            };
-            let layer_count = terrain_engine::terrain_data_layers(&terrain_data).len().min(16);
-            let height_tiles = collect_active_tile_data(world, e);
-            let active_tiles = collect_active_tile_data_with_splat(world, e);
-            let local_x = world_x - terrain.world_origin_xz().x;
-            let local_z = world_z - terrain.world_origin_xz().y;
-            if try_sample_terrain_height_world_xz(
-                terrain.grid_size(),
-                terrain.tile_world_size(),
-                terrain_engine::terrain_data_height_range(&terrain_data),
-                (local_x, local_z),
-                |coord| {
-                    let tile = height_tiles.iter().find(|(c, _)| *c == coord)?;
-                    Some(TileSampleData {
-                        heightmap: &tile.1.heightmap,
-                        format: terrain_engine::terrain_data_heightmap_format(&terrain_data),
-                        hole_mask: Some(&tile.1.hole_mask),
-                        resolution: terrain_engine::terrain_data_heightmap_resolution(&terrain_data),
-                    })
-                },
-            )
-            .is_none()
-            {
+        let weights = with_world(|world| {
+            let surface = terrain_surface(world, acacia_core::Entity::from(entity)).ok()?;
+            let weights = surface.splat(Vec3::new(world_x, 0.0, world_z));
+            if weights.is_none() {
                 set_last_error("terrain splat is unavailable at the requested position");
-                return Err(-1);
             }
-            let Some(weights) = try_sample_splat_world_xz(
-                terrain.grid_size(),
-                terrain.tile_world_size(),
-                (local_x, local_z),
-                |coord| {
-                    let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
-                    Some(TileSplatSample {
-                        chunks: &tile.1.chunks,
-                        resolution: tile.1.resolution,
-                    })
-                },
-            ) else {
-                set_last_error("terrain splat is unavailable at the requested position");
-                return Err(-1);
-            };
-            Ok((weights, layer_count))
+            weights
         })
         .unwrap_or_else(|| {
             set_last_error("no world pointer set");
-            Err(-1)
+            None
         });
-        let Ok((weights, layer_count)) = result else {
+        let Some(weights) = weights else {
             return -1;
         };
         if out_weights.is_empty() {
-            return layer_count as i32;
+            return weights.len() as i32;
         }
-        copy_truncating(out_weights, &weights[..layer_count]).written as i32
+        copy_truncating(out_weights, &weights).written as i32
     })
 }
