@@ -1,3 +1,4 @@
+use std::io;
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -10,9 +11,10 @@ use uuid::Uuid;
 use crate::remote::wire::{FrameReader, encode_frame, read_frame, write_frame};
 use crate::{
     ConnectionStatus, InspectToken, InspectionProvider, InspectionProviderError, InspectionRecord, InspectionRegistry,
-    InspectionRequest, InspectionTransport, InspectionUnavailable, MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES,
-    PROTOCOL_VERSION, PlaySessionId, RemoteClientOptions, RemoteEndpoint, RemoteInspectConfig, RemoteInspectionClient,
-    RemoteInspectionServer, RemoteWireError, WireMessage, identity, parse_inspect_arg,
+    InspectionReply, InspectionRequest, InspectionSnapshot, InspectionTransport, InspectionUnavailable,
+    MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES, PROTOCOL_VERSION, PlaySessionId, RemoteClientOptions, RemoteEndpoint,
+    RemoteInspectConfig, RemoteInspectionClient, RemoteInspectionServer, RemoteWireError, WireMessage, identity,
+    parse_inspect_arg,
 };
 
 struct RemoteFixtureProvider {
@@ -346,4 +348,231 @@ fn client_reports_stalled_then_disconnected_from_misbehaving_peer() {
     release.store(true, Ordering::Relaxed);
     let _ = peer.join();
     wait_for_status(&client, ConnectionStatus::Disconnected, Duration::from_secs(2));
+}
+
+/// How long a session-change test waits on a socket, a reply or the client
+/// before it fails.
+const WAIT: Duration = Duration::from_secs(3);
+
+/// Options under which a client sends no ping and reports no stall while a
+/// test runs, so the peer reads only the frames the test asks for.
+fn quiet_options() -> RemoteClientOptions {
+    RemoteClientOptions::default()
+        .with_connect_timeout(WAIT)
+        .with_request_timeout(WAIT)
+        .with_stall_timeout(Duration::from_secs(60))
+        .with_keepalive_interval(Duration::from_secs(60))
+}
+
+/// The server's end of one client connection, played on the test's thread the
+/// way a relay forwards the frames of the player behind it.
+struct FakePeer {
+    stream: TcpStream,
+}
+
+impl FakePeer {
+    /// Accepts the client's connection and answers its hello with `session`.
+    fn accept(listener: &TcpListener, session: PlaySessionId) -> Self {
+        listener.set_nonblocking(true).unwrap();
+        let deadline = Instant::now() + WAIT;
+        let stream = loop {
+            match listener.accept() {
+                Ok((stream, _)) => break stream,
+                Err(err) if err.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Err(err) => panic!("the client did not connect: {err}"),
+            }
+        };
+        stream.set_nonblocking(false).unwrap();
+        stream.set_read_timeout(Some(WAIT)).unwrap();
+        let mut peer = Self { stream };
+        assert!(matches!(peer.read(), WireMessage::ClientHello { .. }));
+        peer.send_hello(PROTOCOL_VERSION, session);
+        peer
+    }
+
+    fn read(&mut self) -> WireMessage {
+        read_frame(&mut self.stream, MAX_FRAME_BYTES).expect("the client sends a frame in time")
+    }
+
+    fn send(&mut self, msg: &WireMessage) {
+        write_frame(&mut self.stream, msg).unwrap();
+    }
+
+    fn send_hello(&mut self, protocol_version: u16, session: PlaySessionId) {
+        self.send(&WireMessage::ServerHello {
+            protocol_version,
+            session,
+        });
+    }
+
+    /// The next capture the client sends, with its sequence number.
+    fn next_capture(&mut self) -> (u64, InspectionRequest) {
+        match self.read() {
+            WireMessage::Capture { seq, request } => (seq, request),
+            other => panic!("expected a capture, got {other:?}"),
+        }
+    }
+}
+
+fn connect_quiet(listener: &TcpListener, options: RemoteClientOptions) -> RemoteInspectionClient {
+    RemoteInspectionClient::connect_with_options(
+        RemoteEndpoint::Tcp(listener.local_addr().unwrap()),
+        InspectToken::generate(),
+        options,
+    )
+}
+
+fn fixture_capture(session: PlaySessionId) -> InspectionRequest {
+    InspectionRequest {
+        session,
+        domain: "fixture.remote".to_owned(),
+        query: b"after-reload".to_vec(),
+    }
+}
+
+/// The snapshot `session` answers `request` with.
+fn snapshot_of(session: PlaySessionId, request: InspectionRequest) -> InspectionReply {
+    Ok(InspectionSnapshot {
+        session,
+        domain: request.domain,
+        frame: 1,
+        records: vec![InspectionRecord {
+            identity: identity(Uuid::nil(), None),
+            payload: request.query,
+        }],
+    })
+}
+
+fn wait_for_session(client: &RemoteInspectionClient, expected: PlaySessionId) {
+    let deadline = Instant::now() + WAIT;
+    while client.session() != Some(expected) {
+        assert!(
+            Instant::now() < deadline,
+            "the client names session {:?}, not {expected}",
+            client.session()
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn client_adopts_the_session_of_a_later_server_hello() {
+    let first = PlaySessionId::fresh();
+    let second = PlaySessionId::fresh();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let client = connect_quiet(&listener, quiet_options());
+    let mut peer = FakePeer::accept(&listener, first);
+    assert_eq!(client.wait_connected(WAIT), Ok(first));
+
+    peer.send_hello(PROTOCOL_VERSION, second);
+    wait_for_session(&client, second);
+    assert_eq!(client.status(), ConnectionStatus::Connected);
+    assert_eq!(client.last_error(), None);
+
+    let session = client.session().expect("the client names a session");
+    let pending = client.try_capture(fixture_capture(session)).expect("enqueues capture");
+    let (seq, request) = peer.next_capture();
+    assert_eq!(request.session, second);
+    peer.send(&WireMessage::Reply {
+        seq,
+        reply: snapshot_of(second, request),
+    });
+    let snapshot = pending.recv_timeout(WAIT).expect("the new session answers");
+    assert_eq!(snapshot.session, second);
+    assert_eq!(snapshot.records[0].payload, b"after-reload");
+}
+
+#[test]
+fn a_request_in_flight_when_the_session_changes_ends_with_an_error() {
+    let first = PlaySessionId::fresh();
+    let second = PlaySessionId::fresh();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let client = connect_quiet(&listener, quiet_options());
+    let mut peer = FakePeer::accept(&listener, first);
+    assert_eq!(client.wait_connected(WAIT), Ok(first));
+    let pending = client.try_capture(fixture_capture(first)).expect("enqueues capture");
+    let (seq, request) = peer.next_capture();
+
+    peer.send_hello(PROTOCOL_VERSION, second);
+    assert_eq!(
+        pending.recv_timeout(WAIT),
+        Err(InspectionUnavailable::SessionEnded {
+            detail: format!("play session {first} was replaced by play session {second}"),
+        })
+    );
+    assert_eq!(client.session(), Some(second));
+
+    // A late answer from the old session finds no request waiting for it, and
+    // the connection goes on serving the new one.
+    peer.send(&WireMessage::Reply {
+        seq,
+        reply: snapshot_of(first, request),
+    });
+    let next = client.try_capture(fixture_capture(second)).expect("enqueues capture");
+    let (next_seq, next_request) = peer.next_capture();
+    assert_ne!(next_seq, seq);
+    peer.send(&WireMessage::Reply {
+        seq: next_seq,
+        reply: snapshot_of(second, next_request),
+    });
+    assert_eq!(
+        next.recv_timeout(WAIT).expect("the new session answers").session,
+        second
+    );
+}
+
+#[test]
+fn a_repeated_server_hello_for_the_same_session_keeps_requests_in_flight() {
+    let session = PlaySessionId::fresh();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let client = connect_quiet(&listener, quiet_options());
+    let mut peer = FakePeer::accept(&listener, session);
+    assert_eq!(client.wait_connected(WAIT), Ok(session));
+    let pending = client.try_capture(fixture_capture(session)).expect("enqueues capture");
+    let (seq, request) = peer.next_capture();
+
+    peer.send_hello(PROTOCOL_VERSION, session);
+    peer.send(&WireMessage::Reply {
+        seq,
+        reply: snapshot_of(session, request),
+    });
+    assert_eq!(
+        pending.recv_timeout(WAIT).expect("the session answers").session,
+        session
+    );
+    assert_eq!(client.session(), Some(session));
+    assert_eq!(client.status(), ConnectionStatus::Connected);
+}
+
+#[test]
+fn client_refuses_a_later_server_hello_with_an_unsupported_version() {
+    let session = PlaySessionId::fresh();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let reconnect = Duration::from_millis(20);
+    let client = connect_quiet(&listener, quiet_options().with_reconnect(reconnect));
+    let mut peer = FakePeer::accept(&listener, session);
+    assert_eq!(client.wait_connected(WAIT), Ok(session));
+    let pending = client.try_capture(fixture_capture(session)).expect("enqueues capture");
+    peer.next_capture();
+
+    let unsupported = PROTOCOL_VERSION + 1;
+    peer.send_hello(unsupported, PlaySessionId::fresh());
+    let reason = format!("unsupported protocol version {unsupported}");
+    let refused = InspectionUnavailable::SessionEnded { detail: reason.clone() };
+    assert_eq!(pending.recv_timeout(WAIT), Err(refused.clone()));
+    wait_for_status(&client, ConnectionStatus::Refused, WAIT);
+    assert!(client.is_auth_refused());
+    assert_eq!(client.session(), None);
+    assert_eq!(client.last_error(), Some(reason));
+    assert_eq!(client.try_capture(fixture_capture(session)).err(), Some(refused));
+
+    // Refused like a first hello of that version: the client does not dial
+    // again, though it reconnects after a lost connection.
+    std::thread::sleep(reconnect * 5);
+    assert!(matches!(
+        listener.accept(),
+        Err(err) if err.kind() == io::ErrorKind::WouldBlock
+    ));
 }
