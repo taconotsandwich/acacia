@@ -31,10 +31,10 @@ Package: `acacia-core`. Zone: runtime.
 | `importer_dependencies`, `prebuilt_library` | Dependency checks for native importers and editor plugins; name and image checks for prebuilt libraries |
 | `native_importer` | The native importer manifest and response ABI, `LoadedNativeImporter`; `NativeImporterExport`, the manifest of an `#[asset_importer]` plugin, with a fresh importer per request |
 | `watcher` | `LibWatcher` and `WatchEvent`: library file changes for hot reload |
-| `script` | The script API (`acacia::plugin`): `export_plugin!`, `PluginExport`, `PluginHost`, `PLUGIN_OK` and `set_last_error` for a game crate that exports C functions beside its scripts, the editor service an editor plugin asks its host for, and, with `native-importer`, `#[asset_importer]`, the native importer ABI and the request codec of `acacia-import-protocol` an importer plugin answers through |
+| `script` | The script API (`acacia::plugin`): `export_plugin!`, `PluginExport`, `PluginHost`, `PLUGIN_OK` and `set_last_error` for a game crate that exports C functions beside its scripts, the editor service an editor plugin asks its host for, and, with `native-importer`, `#[asset_importer]` |
 
 `src/lib.rs` holds `export_plugin!`, `dylib_filename`, `is_engine_import_name` and, with `native-importer`,
-`__private` (`acacia::__private::plugin`): what `#[asset_importer]` expands to.
+`__private` (`acacia::__private::plugin`): what `#[asset_importer]` expands to, the raw importer ABI and codec.
 
 ## Key types
 
@@ -132,9 +132,9 @@ and only then unloads the old image.
   fixture against `include/`.
 - `tests/fixtures/`: one plugin per case. The `script-*` fixtures are built by `acacia-editor-runtime` tests.
   `script-plugin` is a game's runtime plugin, so it names only the `acacia` facade; the image that publishes its
-  script manifest is the `emit` package beside it. `test-plugin`, an importer plugin, and `linked-plugin-b` name only
-  the facade too, without `script`, so they load as libraries (`test-plugin` with `editor-assets`; the export table
-  acacia-bindgen generates for `linked-plugin-b` names `acacia::plugin`). acacia-bindgen's
+  script manifest is the `emit` package beside it. `test-plugin`, an importer plugin, and `linked-plugin-b` name the
+  facade without `script`, so they load as libraries (`test-plugin` with `editor-assets`, and `NativeImporterExport`
+  beside its own export table; the table acacia-bindgen generates for `linked-plugin-b` names `acacia::plugin`). acacia-bindgen's
   `generated_fixtures_match_their_api_files` checks the committed bindings of `c-plugin`, `linked-host` and
   `test-plugin`.
 - Steps: `breadth.acacia-dylib`, `breadth.acacia-dylib.native-importer`, `breadth.acacia-dylib.hot-reload` (runs

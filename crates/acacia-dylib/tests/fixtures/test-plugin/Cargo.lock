@@ -1218,6 +1218,7 @@ name = "test-plugin"
 version = "0.1.0"
 dependencies = [
  "acacia",
+ "acacia-dylib",
 ]
 
 [[package]]

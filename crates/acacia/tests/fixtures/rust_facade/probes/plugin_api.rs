@@ -20,7 +20,7 @@ use acacia::{
         viewports::EditorGizmos,
         windows::EditorWindows,
     },
-    plugin::{EditorService, NativeImporterManifest, PluginExport, asset_importer},
+    plugin::{EditorService, PluginExport, asset_importer},
 };
 
 #[derive(Default)]
@@ -133,7 +133,6 @@ fn main() {
     let _ = std::any::TypeId::of::<EditorGizmos>();
     let _ = std::any::TypeId::of::<EditorWindows>();
     let _ = std::any::TypeId::of::<EditorService>();
-    let _ = std::any::TypeId::of::<NativeImporterManifest>();
     let _ = std::any::TypeId::of::<PluginExport>();
     _graph_schema::<ProbeGraphSchema>();
     _graph_live::<ProbeGraphLiveAdapter>();

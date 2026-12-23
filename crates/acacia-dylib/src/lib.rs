@@ -83,13 +83,19 @@ pub use native_importer::{
 #[cfg(feature = "loader")]
 pub use registry::{FunctionRegistry, LoadedLibrary};
 
-// What `#[asset_importer]` expands to, which a plugin reaches as
-// `acacia::__private::plugin`. Not an API: its paths change with the macro.
+// What `#[asset_importer]` expands to, and the raw native importer ABI under
+// it, which a plugin reaches as `acacia::__private::plugin` and never names by
+// hand: the attribute builds the declaration, callback, manifest and export.
 #[cfg(feature = "native-importer")]
 #[doc(hidden)]
 pub mod __private {
     pub use crate::export_plugin;
-    pub use crate::native_importer::{NativeImporterExport, NativeImporterManifest};
+    pub use crate::native_importer::{
+        NATIVE_IMPORTER_ABI, NativeBytes, NativeImporterCallback, NativeImporterDeclaration, NativeImporterExport,
+        NativeImporterManifest, NativeImporterReleaseCallback, NativeImporterResponse,
+        release_owned_native_importer_response,
+    };
+    pub use acacia_import_protocol::{decode_importer_request, encode_importer_response};
 }
 #[cfg(feature = "hot-reload")]
 pub use watcher::{LibWatcher, WatchEvent};
