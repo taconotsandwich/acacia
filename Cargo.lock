@@ -4142,6 +4142,7 @@ dependencies = [
  "acacia-app",
  "acacia-audio",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-loader",
  "acacia-navigation",
@@ -5625,6 +5626,7 @@ name = "acacia-terrain2d-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-build",
@@ -5646,6 +5648,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-loader",
@@ -5662,6 +5665,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-image",
@@ -7028,6 +7032,7 @@ dependencies = [
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-host",

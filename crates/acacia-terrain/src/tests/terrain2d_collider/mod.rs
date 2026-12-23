@@ -1,23 +1,28 @@
 use super::*;
 use acacia_app::App;
 use acacia_core::Geometry2D;
+use acacia_curve::{Spline2D, SplineData, SplinePoint2D};
 use acacia_physics2d::ColliderProps2D;
 
-use crate::terrain2d::{ShapePoint, TerrainPlugin2D};
+use crate::terrain2d::{ShapePointStyle, TerrainPlugin2D};
 
 fn setup(open: bool, collider: Collider2D) -> (App, Entity) {
     let mut app = App::new();
     app.add_plugin(TerrainPlugin2D);
     app.world.register_component::<ColliderProps2D>("ColliderProps2D");
     let mut terrain = Terrain2D::default();
-    terrain.is_open_ended = open;
+    let points = [Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)]
+        .into_iter()
+        .map(|position| SplinePoint2D {
+            position,
+            ..SplinePoint2D::default()
+        })
+        .collect();
     terrain
-        .set_points(&[
-            ShapePoint::linear(Vec2::ZERO),
-            ShapePoint::linear(Vec2::new(4.0, 0.0)),
-            ShapePoint::linear(Vec2::splat(4.0)),
-            ShapePoint::linear(Vec2::new(0.0, 4.0)),
-        ])
+        .set_spline(
+            Spline2D::default().with_points(points).unwrap().with_closed(!open),
+            SplineData::new(vec![ShapePointStyle::default(); 4]),
+        )
         .unwrap();
     let entity = app.world.spawn();
     app.world.add_component(entity, terrain);

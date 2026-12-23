@@ -20,8 +20,9 @@ pub fn sync_terrain_2d_collider_system(world: &mut World) {
         }
     });
     for (entity, terrain, current) in candidates {
-        let supported = matches!(current, Collider2D::Edge { .. })
-            || (!terrain.is_open_ended && matches!(current, Collider2D::Polygon { .. }));
+        let closed = terrain.spline().closed();
+        let supported =
+            matches!(current, Collider2D::Edge { .. }) || (closed && matches!(current, Collider2D::Polygon { .. }));
         if !supported {
             if world.get_component::<ShapeColliderWarning>(entity).is_none() {
                 tracing::warn!("Terrain2D requires a polygon collider for a closed shape or an edge collider");
@@ -30,23 +31,16 @@ pub fn sync_terrain_2d_collider_system(world: &mut World) {
             continue;
         }
         let mut points = Vec::new();
-        outline::compute(
-            terrain.get_points(),
-            terrain.is_open_ended,
-            terrain.collider_detail,
-            &mut points,
-        );
+        outline::compute(terrain.spline(), terrain.collider_detail, &mut points);
         points.dedup_by(|a, b| a.distance_squared(*b) <= 1e-12);
-        if !terrain.is_open_ended && points.len() > 1 && points[0].distance_squared(points[points.len() - 1]) <= 1e-12 {
+        if closed && points.len() > 1 && points[0].distance_squared(points[points.len() - 1]) <= 1e-12 {
             points.pop();
         }
-        offset_outline(&mut points, !terrain.is_open_ended, terrain.collider_offset);
+        offset_outline(&mut points, closed, terrain.collider_offset);
         let replacement = match current {
             Collider2D::Polygon { .. } => Collider2D::polygon(points),
             Collider2D::Edge { .. } => {
-                if !terrain.is_open_ended
-                    && let Some(&first) = points.first()
-                {
+                if closed && let Some(&first) = points.first() {
                     points.push(first);
                 }
                 Collider2D::edge(points)

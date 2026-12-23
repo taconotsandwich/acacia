@@ -150,3 +150,17 @@ fn rolls_must_be_finite() {
         Err(SplineError::NonFinitePoint)
     );
 }
+
+#[test]
+fn points_serialize_with_their_roll() {
+    let point = SplinePoint3D {
+        position: Vec3::new(1.0, 2.0, 3.0),
+        mode: SplineTangentMode::Auto,
+        roll: 0.5,
+        ..SplinePoint3D::default()
+    };
+    let json = serde_json::to_value(point).unwrap();
+    assert_eq!(json["roll"], serde_json::json!(0.5));
+    assert_eq!(json["mode"], serde_json::json!("Auto"));
+    assert_eq!(serde_json::from_value::<SplinePoint3D>(json).unwrap(), point);
+}

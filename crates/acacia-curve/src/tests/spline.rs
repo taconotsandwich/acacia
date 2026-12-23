@@ -4,7 +4,9 @@ use core::f32::consts::{FRAC_PI_2, PI};
 
 use glam::Vec2;
 
-use crate::engine::{CubicSegment, MAX_SPLINE_POINTS, spline_segment_at, spline_tangent_mode_from_u8};
+use crate::engine::{
+    CubicSegment, MAX_SPLINE_POINTS, spline_segment_at, spline_tangent_mode_from_u8, spline2d_segment,
+};
 use crate::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
 
 fn assert_near(actual: Vec2, expected: Vec2, tolerance: f32, what: &str) {
@@ -429,6 +431,55 @@ fn the_engine_locates_fractions_and_decodes_modes() {
         assert_eq!(mode as u8, raw);
     }
     assert_eq!(spline_tangent_mode_from_u8(4), None);
+}
+
+#[test]
+fn the_engine_reads_each_segment_the_spline_samples() {
+    let path = spline(
+        vec![
+            point(0.0, 0.0, SplineTangentMode::Linear),
+            curved(
+                Vec2::new(4.0, 0.0),
+                Vec2::new(-1.0, 2.0),
+                Vec2::new(1.0, -2.0),
+                SplineTangentMode::Broken,
+            ),
+            point(4.0, 4.0, SplineTangentMode::Auto),
+        ],
+        true,
+    );
+    for segment in 0..3 {
+        let curve = spline2d_segment(&path, segment).unwrap();
+        for step in 0..=8 {
+            let u = step as f32 / 8.0;
+            let fraction = (segment as f32 + u) / 3.0;
+            assert_near(curve.value(u), path.position_at(fraction), 1e-4, "segment sample");
+        }
+    }
+    assert_eq!(spline2d_segment(&path, 3), None);
+    assert_eq!(spline2d_segment(&Spline2D::default(), 0), None);
+}
+
+#[test]
+fn points_serialize_by_field_and_mode_name() {
+    let point = curved(
+        Vec2::new(1.0, 2.0),
+        Vec2::new(-0.5, 0.0),
+        Vec2::new(0.5, 0.25),
+        SplineTangentMode::Continuous,
+    );
+    let json = serde_json::to_value(point).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({
+            "position": [1.0, 2.0],
+            "in_tangent": [-0.5, 0.0],
+            "out_tangent": [0.5, 0.25],
+            "mode": "Continuous",
+        })
+    );
+    assert_eq!(serde_json::from_value::<SplinePoint2D>(json).unwrap(), point);
+    assert!(serde_json::from_value::<SplineTangentMode>(serde_json::json!("Sharp")).is_err());
 }
 
 #[test]

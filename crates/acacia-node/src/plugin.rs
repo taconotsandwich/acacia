@@ -21,7 +21,7 @@ mod registry;
 mod runtime;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[path = "plugin/splines.rs"]
-mod splines;
+pub mod splines;
 mod tags;
 #[path = "plugin/world_io.rs"]
 mod world_io;

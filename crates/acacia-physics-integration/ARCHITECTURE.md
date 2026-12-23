@@ -48,7 +48,7 @@ None.
 - Unconditional (`acacia-core` package): `acacia-app`, `acacia-core`,
   `acacia-ecs`, `acacia-loader`, `acacia-node`, `glam`.
 - Optional domain crates enabled by feature: `acacia-animation3d`,
-  `acacia-audio`, `acacia-navigation`, `acacia-navigation2d`, `acacia-navigation3d`,
+  `acacia-audio`, `acacia-curve`, `acacia-navigation`, `acacia-navigation2d`, `acacia-navigation3d`,
   `acacia-physics2d`, `acacia-physics2d-rapier`, `acacia-physics3d`,
   `acacia-physics3d-rapier`, `acacia-render2d`, `acacia-terrain`,
   `acacia-tilemap`, `acacia-water`.
@@ -69,7 +69,7 @@ None.
   `acacia-physics3d-rapier`, weakly forwarding `physics` to
   `acacia-animation3d`, `physics-3d` to `acacia-tilemap`, and `physics-3d`
   to `acacia-water`.
-- `acacia-terrain2d`: enables `acacia-terrain` (`terrain2d`).
+- `acacia-terrain2d`: enables `acacia-terrain` (`terrain2d`) and `acacia-curve`.
 - `acacia-tilemap`: enables `acacia-render2d` (`asset-data`) and
   `acacia-tilemap` (`tilemap2d`).
 - `acacia-tilemap3d`: enables `acacia-tilemap` (`tilemap3d`).

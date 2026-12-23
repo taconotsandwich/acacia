@@ -120,6 +120,50 @@ fn a_2d_spline_saves_its_points_and_closure_and_loads_them_back() {
 
 #[cfg(feature = "dimension-2d")]
 #[test]
+fn a_2d_point_table_codec_is_the_one_the_spline_saves_with() {
+    use crate::plugin::splines::{decode_spline_point2d, encode_spline_point2d, spline_point2d_fields};
+
+    let fields = spline_point2d_fields();
+    let names: Vec<_> = fields.iter().map(|field| field.name.as_str()).collect();
+    assert_eq!(names, ["Position", "InTangent", "OutTangent", "Mode"]);
+    let mut registry = NodeComponentRegistry::new();
+    super::super::splines::register_spline2d_node_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Spline2D").unwrap();
+    let points = descriptor
+        .component_descriptor
+        .fields
+        .iter()
+        .find(|field| field.name == "Points")
+        .unwrap();
+    assert_eq!(
+        points.ty,
+        acacia_api_desc::FieldType::Array {
+            element: alloc::boxed::Box::new(acacia_api_desc::FieldType::Table { fields }),
+        }
+    );
+
+    let point = SplinePoint2D {
+        position: glam::Vec2::new(1.0, -2.0),
+        in_tangent: glam::Vec2::new(-0.5, 0.0),
+        out_tangent: glam::Vec2::new(0.5, 0.25),
+        mode: SplineTangentMode::Auto,
+    };
+    let table = encode_spline_point2d(&point);
+    assert_eq!(table.get("Position"), Some(&vector(&[1.0, -2.0])));
+    assert_eq!(table.get("Mode"), Some(&Value::String("Auto".into())));
+    assert_eq!(decode_spline_point2d("Terrain2D", &table).unwrap(), point);
+    let mut sharp = table.clone();
+    sharp.insert("Mode".to_string(), Value::String("Sharp".into()));
+    let error = decode_spline_point2d("Terrain2D", &sharp).unwrap_err().to_string();
+    assert!(error.contains("Terrain2D"), "{error}");
+    assert!(
+        error.contains("field 'Mode' must name a spline tangent mode"),
+        "{error}"
+    );
+}
+
+#[cfg(feature = "dimension-2d")]
+#[test]
 fn a_2d_spline_refuses_malformed_tables() {
     let mut registry = NodeComponentRegistry::new();
     super::super::splines::register_spline2d_node_descriptor(&mut registry);

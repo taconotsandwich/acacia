@@ -2,11 +2,13 @@
 
 #[cfg(feature = "host")]
 mod host;
-#[cfg(feature = "host")]
-mod outline;
 pub mod routes;
 #[cfg(feature = "plugin")]
 pub mod shape_tool;
+#[cfg(feature = "host")]
+mod spline;
+#[cfg(feature = "host")]
+mod terrain;
 #[cfg(feature = "world-view")]
 mod world_view;
 

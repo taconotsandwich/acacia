@@ -1,10 +1,11 @@
 use acacia_core::AssetId;
+use acacia_curve::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_node::NodeComponent as _;
 use acacia_node::plugin::register_node_runtime_components;
 use acacia_node::{NodeComponentRegistry, NodeDimension, create_node, load_node, save_node, to_toml_string};
-use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, register_terrain_2d_descriptor};
+use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D, register_terrain_2d_descriptor};
 use glam::Vec2;
 use uuid::Uuid;
 
@@ -15,49 +16,71 @@ fn setup_world() -> World {
     world
 }
 
-fn terrain(open_ended: bool) -> Terrain2D {
+fn terrain(open: bool) -> Terrain2D {
     let mut terrain = Terrain2D::default();
     terrain.set_profile(Handle::new(AssetId::new()));
-    terrain.set_is_open_ended(open_ended);
     terrain.set_spline_detail(23).unwrap();
     terrain.set_corner_angle_threshold(47.5).unwrap();
     terrain.set_fill_pixels_per_unit(64.0).unwrap();
-    terrain.set_world_space_uv(!open_ended);
-    terrain.set_stretch_uv(open_ended);
+    terrain.set_world_space_uv(!open);
+    terrain.set_stretch_uv(open);
     terrain
         .set_color(acacia_core::Color::new(0.125, 0.5, 0.75, 0.875))
         .unwrap();
     terrain.set_sort_layer(7);
     terrain.set_sort_order(-12);
-    terrain.set_update_collider(!open_ended);
+    terrain.set_update_collider(!open);
     terrain.set_collider_detail(11).unwrap();
     terrain.set_collider_offset(-0.25).unwrap();
+    let points = vec![
+        SplinePoint2D {
+            position: Vec2::new(-2.0, -1.0),
+            in_tangent: Vec2::new(-0.25, -0.5),
+            out_tangent: Vec2::new(0.75, 1.0),
+            mode: SplineTangentMode::Broken,
+        },
+        SplinePoint2D {
+            position: Vec2::new(2.0, 0.0),
+            in_tangent: Vec2::new(-0.5, 1.0),
+            out_tangent: Vec2::new(0.5, -1.0),
+            mode: SplineTangentMode::Continuous,
+        },
+        SplinePoint2D {
+            position: Vec2::new(0.0, 3.0),
+            ..SplinePoint2D::default()
+        },
+        SplinePoint2D {
+            position: Vec2::new(-1.0, 2.0),
+            mode: SplineTangentMode::Auto,
+            ..SplinePoint2D::default()
+        },
+    ];
+    let styles = vec![
+        ShapePointStyle {
+            height: 1.5,
+            sprite_variant: -3,
+            corner: false,
+        },
+        ShapePointStyle {
+            height: 0.75,
+            sprite_variant: 2,
+            corner: true,
+        },
+        ShapePointStyle::default(),
+        ShapePointStyle {
+            height: 0.0,
+            ..ShapePointStyle::default()
+        },
+    ];
     terrain
-        .set_points(&[
-            ShapePoint {
-                height: 1.5,
-                sprite_variant: -3,
-                corner: false,
-                ..ShapePoint::curved(
-                    Vec2::new(-2.0, -1.0),
-                    Vec2::new(-0.25, -0.5),
-                    Vec2::new(0.75, 1.0),
-                    ShapeTangentMode::Broken,
-                )
-            },
-            ShapePoint {
-                height: 0.75,
-                sprite_variant: 2,
-                ..ShapePoint::curved(
-                    Vec2::new(2.0, 0.0),
-                    Vec2::new(-0.5, 1.0),
-                    Vec2::new(0.5, -1.0),
-                    ShapeTangentMode::Continuous,
-                )
-            },
-            ShapePoint::linear(Vec2::new(0.0, 3.0)),
-        ])
-        .expect("valid authored points");
+        .set_spline(
+            Spline2D::default()
+                .with_points(points)
+                .expect("valid authored points")
+                .with_closed(!open),
+            SplineData::new(styles),
+        )
+        .expect("valid authored styles");
     terrain
 }
 
@@ -69,6 +92,7 @@ fn assert_terrain(actual: &Terrain2D, expected: &Terrain2D) {
     assert_eq!(
         keys,
         [
+            "Closed",
             "ColliderDetail",
             "ColliderOffset",
             "ColorA",
@@ -77,7 +101,6 @@ fn assert_terrain(actual: &Terrain2D, expected: &Terrain2D) {
             "ColorR",
             "CornerAngleThreshold",
             "FillPixelsPerUnit",
-            "IsOpenEnded",
             "Points",
             "Profile",
             "SortLayer",
@@ -88,9 +111,9 @@ fn assert_terrain(actual: &Terrain2D, expected: &Terrain2D) {
             "WorldSpaceUV",
         ]
     );
-    assert_eq!(actual.get_points(), expected.get_points());
+    assert_eq!(actual.spline(), expected.spline());
+    assert_eq!(actual.point_styles(), expected.point_styles());
     assert_eq!(actual.profile().id(), expected.profile().id());
-    assert_eq!(actual.is_open_ended(), expected.is_open_ended());
     assert_eq!(actual.spline_detail(), expected.spline_detail());
     assert_eq!(actual.corner_angle_threshold(), expected.corner_angle_threshold());
     assert_eq!(actual.fill_pixels_per_unit(), expected.fill_pixels_per_unit());
@@ -156,4 +179,45 @@ fn node_file_terrain2d_round_trips_its_points() {
         to_toml_string(&saved_again).expect("serialize loaded terrain node file"),
         text
     );
+}
+
+#[test]
+fn a_saved_terrain_point_carries_the_spline_keys_and_its_style() {
+    let encoded = terrain(true).encode_component();
+    let fields = encoded.as_table().expect("terrain component table");
+    assert_eq!(fields.get("Closed"), Some(&acacia_binary::Value::Boolean(false)));
+    let points = fields
+        .get("Points")
+        .and_then(acacia_binary::Value::as_array)
+        .expect("points array");
+    let first = points[0].as_table().expect("point table");
+    let mut keys: Vec<_> = first.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "Corner",
+            "Height",
+            "InTangent",
+            "Mode",
+            "OutTangent",
+            "Position",
+            "SpriteVariant"
+        ]
+    );
+    let names: Vec<_> = points
+        .iter()
+        .map(|point| point.as_table().and_then(|table| table.get("Mode")).cloned())
+        .collect();
+    assert_eq!(
+        names,
+        ["Broken", "Continuous", "Linear", "Auto"].map(|name| Some(acacia_binary::Value::String(name.into())))
+    );
+
+    // A terrain without saved points is a closed shape with none.
+    let empty = Terrain2D::decode_component(&acacia_binary::Value::Table(acacia_binary::Table::new()))
+        .expect("an empty table decodes");
+    assert!(empty.spline().closed());
+    assert!(empty.spline().points().is_empty());
+    assert!(empty.point_styles().is_empty());
 }

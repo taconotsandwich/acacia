@@ -9,7 +9,7 @@ use acacia_core::{AssetId, FilterMode, TextureColorSpace, TextureWrapMode};
 use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_render2d::{Sprite, SpriteAlphaEncoding, StoredAtlasEntry, StoredSprite, StoredTextureAtlas, TextureAtlas};
 use acacia_terrain::terrain2d::{
-    SHAPE_PROFILE_TYPE_NAME, ShapeMeshCache, ShapePoint, ShapeProfile, StoredShapeAngleRange, StoredShapeFill,
+    SHAPE_PROFILE_TYPE_NAME, ShapeMeshCache, ShapePointStyle, ShapeProfile, StoredShapeAngleRange, StoredShapeFill,
     StoredShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
 };
 use glam::Vec2;
@@ -215,13 +215,21 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
     }
 
     let mut terrain = Terrain2D::default().with_profile(Handle::new(profile_id));
+    let points = [Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)]
+        .into_iter()
+        .map(|position| acacia_curve::SplinePoint2D {
+            position,
+            ..acacia_curve::SplinePoint2D::default()
+        })
+        .collect();
     terrain
-        .set_points(&[
-            ShapePoint::linear(Vec2::ZERO),
-            ShapePoint::linear(Vec2::new(4.0, 0.0)),
-            ShapePoint::linear(Vec2::splat(4.0)),
-            ShapePoint::linear(Vec2::new(0.0, 4.0)),
-        ])
+        .set_spline(
+            acacia_curve::Spline2D::default()
+                .with_points(points)
+                .unwrap()
+                .with_closed(true),
+            acacia_curve::SplineData::new(vec![ShapePointStyle::default(); 4]),
+        )
         .unwrap();
     let entity = app.world.spawn();
     app.world.add_component(entity, terrain);

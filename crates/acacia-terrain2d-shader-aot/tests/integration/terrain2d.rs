@@ -23,7 +23,8 @@ use acacia_rhi::{
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_terrain::terrain2d::{
-    SHAPE_SHADER_VARIANTS, ShapeAngleRange, ShapeFill, ShapePoint, Terrain2D, TerrainPlugin2D, TerrainRenderPlugin2D,
+    SHAPE_SHADER_VARIANTS, ShapeAngleRange, ShapeFill, ShapePointStyle, Terrain2D, TerrainPlugin2D,
+    TerrainRenderPlugin2D,
 };
 use glam::Vec2;
 
@@ -125,13 +126,24 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
         }],
         Vec::new(),
     )));
+    let square = [
+        Vec2::new(-16.0, -16.0),
+        Vec2::new(16.0, -16.0),
+        Vec2::new(16.0, 16.0),
+        Vec2::new(-16.0, 16.0),
+    ]
+    .map(|position| acacia_curve::SplinePoint2D {
+        position,
+        ..acacia_curve::SplinePoint2D::default()
+    });
     terrain
-        .set_points(&[
-            ShapePoint::linear(Vec2::new(-16.0, -16.0)),
-            ShapePoint::linear(Vec2::new(16.0, -16.0)),
-            ShapePoint::linear(Vec2::new(16.0, 16.0)),
-            ShapePoint::linear(Vec2::new(-16.0, 16.0)),
-        ])
+        .set_spline(
+            acacia_curve::Spline2D::default()
+                .with_points(square.to_vec())
+                .unwrap()
+                .with_closed(true),
+            acacia_curve::SplineData::new(vec![ShapePointStyle::default(); square.len()]),
+        )
         .unwrap();
     let entity = app.world.spawn();
     app.world.add_component(entity, terrain);

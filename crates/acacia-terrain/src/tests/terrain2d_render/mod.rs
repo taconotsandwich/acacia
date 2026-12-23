@@ -4,7 +4,7 @@ use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, ScreenSize, Sprite};
 
 use crate::terrain2d::{
-    ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
+    ShapeAngleRange, ShapeFill, ShapePointStyle, ShapeProfile, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
 };
 
 fn ready<T: Asset>(value: T) -> Handle<T> {
@@ -54,13 +54,17 @@ fn spawn_terrain(
     terrain.profile = profile.clone();
     terrain.sort_layer = sort_layer;
     terrain.sort_order = sort_order;
+    let square = [
+        Vec2::new(-1.0, -1.0),
+        Vec2::new(1.0, -1.0),
+        Vec2::new(1.0, 1.0),
+        Vec2::new(-1.0, 1.0),
+    ];
     terrain
-        .set_points(&[
-            ShapePoint::linear(Vec2::new(-1.0, -1.0)),
-            ShapePoint::linear(Vec2::new(1.0, -1.0)),
-            ShapePoint::linear(Vec2::new(1.0, 1.0)),
-            ShapePoint::linear(Vec2::new(-1.0, 1.0)),
-        ])
+        .set_spline(
+            linear_spline(&square, true),
+            acacia_curve::SplineData::new(vec![ShapePointStyle::default(); 4]),
+        )
         .expect("valid square shape");
     let entity = world.spawn();
     world.add_component(entity, terrain);
@@ -160,20 +164,19 @@ fn edge_variants_with_one_atlas_keep_distinct_normal_maps() {
         ..ShapeProfile::default()
     };
     let loaded = sprites.each_ref().map(|sprite| sprite.get().unwrap());
-    let points = [
-        ShapePoint::linear(Vec2::ZERO),
-        ShapePoint {
+    let line = linear_spline(&[Vec2::ZERO, Vec2::X, Vec2::X * 2.0], false);
+    let styles = acacia_curve::SplineData::new(vec![
+        ShapePointStyle::default(),
+        ShapePointStyle {
             sprite_variant: 1,
-            ..ShapePoint::linear(Vec2::X)
+            ..ShapePointStyle::default()
         },
-        ShapePoint::linear(Vec2::X * 2.0),
-    ];
+        ShapePointStyle::default(),
+    ]);
     let mesh = super::super::ShapeMesh::build(
-        &points,
-        &super::super::ShapeMeshSettings {
-            open_ended: true,
-            ..Default::default()
-        },
+        &line,
+        &styles,
+        &super::super::ShapeMeshSettings::default(),
         &profile,
         |id| {
             sprites
@@ -194,4 +197,18 @@ fn edge_variants_with_one_atlas_keep_distinct_normal_maps() {
                 .all(|vertex| { vertex.tangent == Vec2::X && vertex.bitangent == Vec2::Y })
         );
     }
+}
+
+fn linear_spline(positions: &[Vec2], closed: bool) -> acacia_curve::Spline2D {
+    let points = positions
+        .iter()
+        .map(|&position| acacia_curve::SplinePoint2D {
+            position,
+            ..acacia_curve::SplinePoint2D::default()
+        })
+        .collect();
+    acacia_curve::Spline2D::default()
+        .with_points(points)
+        .expect("finite points")
+        .with_closed(closed)
 }

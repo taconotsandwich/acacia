@@ -3,68 +3,47 @@ use std::mem::MaybeUninit;
 use acacia_ffi_abi::copy_exact;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode};
+use acacia_scripting_ffi::ffi::spline::{FfiSplinePoint2D, read_spline2d};
+use acacia_terrain::terrain2d::ShapePointStyle;
 use glam::Vec2;
 
+/// The wire form of a [`ShapePointStyle`]: `corner` is zero or one, and the padding
+/// is written as zero.
 #[repr(C)]
-#[derive(Debug, Clone, Copy, Default)]
-pub struct FfiShapePoint {
-    pub position_x: f32,
-    pub position_y: f32,
-    pub left_tangent_x: f32,
-    pub left_tangent_y: f32,
-    pub right_tangent_x: f32,
-    pub right_tangent_y: f32,
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct FfiShapePointStyle {
     pub height: f32,
     pub sprite_variant: i32,
-    pub mode: u8,
     pub corner: u8,
-    pub reserved0: u8,
-    pub reserved1: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
 }
 
-impl TryFrom<FfiShapePoint> for ShapePoint {
-    type Error = StatusCode;
-
-    fn try_from(value: FfiShapePoint) -> Result<Self, StatusCode> {
-        let mode = match value.mode {
-            0 => ShapeTangentMode::Linear,
-            1 => ShapeTangentMode::Continuous,
-            2 => ShapeTangentMode::Broken,
-            _ => return Err(invalid("invalid shape tangent mode")),
-        };
-        if value.corner > 1 {
+impl FfiShapePointStyle {
+    /// The style this wire value carries; refused with the last error set when the
+    /// corner flag is not zero or one or the height is not finite and non-negative.
+    pub fn decode(self) -> Result<ShapePointStyle, StatusCode> {
+        if self.corner > 1 {
             return Err(invalid("shape corner must be zero or one"));
         }
-        let point = Self {
-            position: Vec2::new(value.position_x, value.position_y),
-            left_tangent: Vec2::new(value.left_tangent_x, value.left_tangent_y),
-            right_tangent: Vec2::new(value.right_tangent_x, value.right_tangent_y),
-            mode,
-            height: value.height,
-            sprite_variant: value.sprite_variant,
-            corner: value.corner != 0,
+        let style = ShapePointStyle {
+            height: self.height,
+            sprite_variant: self.sprite_variant,
+            corner: self.corner != 0,
         };
-        acacia_terrain::engine::terrain2d::validate_shape_point(&point).map_err(|error| invalid(error.to_string()))?;
-        Ok(point)
+        acacia_terrain::engine::terrain2d::validate_shape_point_style(&style)
+            .map_err(|error| invalid(error.to_string()))?;
+        Ok(style)
     }
-}
 
-impl From<ShapePoint> for FfiShapePoint {
-    fn from(point: ShapePoint) -> Self {
+    /// The wire value of `style`.
+    pub fn encode(style: &ShapePointStyle) -> Self {
         Self {
-            position_x: point.position.x,
-            position_y: point.position.y,
-            left_tangent_x: point.left_tangent.x,
-            left_tangent_y: point.left_tangent.y,
-            right_tangent_x: point.right_tangent.x,
-            right_tangent_y: point.right_tangent.y,
-            height: point.height,
-            sprite_variant: point.sprite_variant,
-            mode: point.mode as u8,
-            corner: u8::from(point.corner),
-            reserved0: 0,
-            reserved1: 0,
+            height: style.height,
+            sprite_variant: style.sprite_variant,
+            corner: u8::from(style.corner),
+            ..Self::default()
         }
     }
 }
@@ -74,9 +53,45 @@ pub(super) fn invalid(message: impl AsRef<str>) -> StatusCode {
     StatusCode::InvalidArgument
 }
 
-/// Validates borrowed C# shape points into engine points.
-pub(super) fn shape_points(points: &[FfiShapePoint]) -> Result<Vec<ShapePoint>, StatusCode> {
-    points.iter().copied().map(ShapePoint::try_from).collect()
+/// Refuses a closed flag other than zero or one.
+pub(super) fn closed_flag(closed: u8) -> Result<u8, StatusCode> {
+    if closed > 1 {
+        Err(invalid("closed must be zero or one"))
+    } else {
+        Ok(closed)
+    }
+}
+
+/// The spline through `count` borrowed wire points, refusing a closed flag other than
+/// zero or one.
+///
+/// # Safety
+/// `points` addresses `count` readable values when `count > 0`.
+pub(super) unsafe fn spline(
+    points: *const FfiSplinePoint2D,
+    count: u32,
+    closed: u8,
+) -> Result<acacia_curve::Spline2D, StatusCode> {
+    let closed = closed_flag(closed)?;
+    // SAFETY: forwarded caller contract.
+    unsafe { read_spline2d(points, count, closed) }
+}
+
+/// The `count` borrowed wire styles, validated.
+///
+/// # Safety
+/// `styles` addresses `count` readable values when `count > 0`.
+pub(super) unsafe fn point_styles(
+    styles: *const FfiShapePointStyle,
+    count: u32,
+) -> Result<acacia_curve::SplineData<ShapePointStyle>, StatusCode> {
+    // SAFETY: forwarded caller contract.
+    let raw = unsafe { acacia_ffi_abi::slice(styles, count) }
+        .map_err(|error| acacia_scripting_core::report("styles", error))?;
+    raw.iter()
+        .map(|style| style.decode())
+        .collect::<Result<Vec<_>, _>>()
+        .map(acacia_curve::SplineData::new)
 }
 
 /// Writes `outline` as packed (x, y) pairs when all of it fits in `output`,

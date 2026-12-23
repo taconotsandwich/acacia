@@ -1,10 +1,11 @@
 ---
 source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
+assertion_line: 87
 expression: value
 ---
 {
-  "describedRouteCount": 259,
-  "registeredRouteCount": 259,
+  "describedRouteCount": 261,
+  "registeredRouteCount": 261,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -448,7 +449,7 @@ expression: value
       "scope": "session"
     },
     {
-      "api": "Acacia.Editor.Session.ShapeOutline.Compute",
+      "api": "Acacia.Editor.Session.Terrain2D.ComputeOutline",
       "arguments": [
         {
           "name": "points",
@@ -456,7 +457,7 @@ expression: value
           "type": "list<object>"
         },
         {
-          "name": "openEnded",
+          "name": "closed",
           "required": true,
           "type": "bool"
         },
@@ -473,7 +474,7 @@ expression: value
       "scope": "session"
     },
     {
-      "api": "Acacia.Editor.Session.ShapeOutline.Evaluate",
+      "api": "Acacia.Editor.Session.Terrain2D.SplitStyle",
       "arguments": [
         {
           "name": "points",
@@ -481,17 +482,17 @@ expression: value
           "type": "list<object>"
         },
         {
-          "name": "openEnded",
+          "name": "styles",
+          "required": true,
+          "type": "list<object>"
+        },
+        {
+          "name": "closed",
           "required": true,
           "type": "bool"
         },
         {
-          "name": "segment",
-          "required": true,
-          "type": "u32"
-        },
-        {
-          "name": "t",
+          "name": "fraction",
           "required": true,
           "type": "f32"
         }
@@ -499,11 +500,26 @@ expression: value
       "kind": "query",
       "refresh": [],
       "requirements": [],
-      "result": "vec2",
+      "result": "object: { found, index, style }",
       "scope": "session"
     },
     {
-      "api": "Acacia.Editor.Session.ShapeOutline.FindNearest",
+      "api": "Acacia.Editor.Session.Spline2D.Validate",
+      "arguments": [
+        {
+          "name": "points",
+          "required": true,
+          "type": "list<object>"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [],
+      "result": "null",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Spline2D.Length",
       "arguments": [
         {
           "name": "points",
@@ -511,14 +527,59 @@ expression: value
           "type": "list<object>"
         },
         {
-          "name": "openEnded",
+          "name": "closed",
+          "required": true,
+          "type": "bool"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [],
+      "result": "f32",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Spline2D.Sample",
+      "arguments": [
+        {
+          "name": "points",
+          "required": true,
+          "type": "list<object>"
+        },
+        {
+          "name": "closed",
           "required": true,
           "type": "bool"
         },
         {
-          "name": "detail",
+          "name": "at",
           "required": true,
-          "type": "i32"
+          "type": "f32"
+        },
+        {
+          "name": "byDistance",
+          "required": true,
+          "type": "bool"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [],
+      "result": "object: { position, tangent, rotation }",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Spline2D.ClosestPoint",
+      "arguments": [
+        {
+          "name": "points",
+          "required": true,
+          "type": "list<object>"
+        },
+        {
+          "name": "closed",
+          "required": true,
+          "type": "bool"
         },
         {
           "name": "position",
@@ -529,24 +590,24 @@ expression: value
       "kind": "query",
       "refresh": [],
       "requirements": [],
-      "result": "object: { found, segment, t, distance }",
+      "result": "object: { found, fraction, position, distance }",
       "scope": "session"
     },
     {
-      "api": "Acacia.Editor.Session.ShapeOutline.Split",
+      "api": "Acacia.Editor.Session.Spline2D.Split",
       "arguments": [
         {
-          "name": "start",
+          "name": "points",
           "required": true,
-          "type": "object"
+          "type": "list<object>"
         },
         {
-          "name": "end",
+          "name": "closed",
           "required": true,
-          "type": "object"
+          "type": "bool"
         },
         {
-          "name": "t",
+          "name": "fraction",
           "required": true,
           "type": "f32"
         }
@@ -554,22 +615,7 @@ expression: value
       "kind": "query",
       "refresh": [],
       "requirements": [],
-      "result": "list<object>: updated start, inserted point, updated end",
-      "scope": "session"
-    },
-    {
-      "api": "Acacia.Editor.Session.ShapeOutline.IsClockwise",
-      "arguments": [
-        {
-          "name": "outline",
-          "required": true,
-          "type": "list<vec2>"
-        }
-      ],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [],
-      "result": "bool",
+      "result": "list<object>: the split spline's points, empty when it cannot split",
       "scope": "session"
     },
     {
@@ -591,6 +637,11 @@ expression: value
         },
         {
           "name": "point",
+          "required": true,
+          "type": "object"
+        },
+        {
+          "name": "style",
           "required": true,
           "type": "object"
         }

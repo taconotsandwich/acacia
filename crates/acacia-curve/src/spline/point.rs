@@ -1,12 +1,13 @@
 //! The points a spline passes through and how their tangents shape it.
 
 use glam::{Vec2, Vec3};
+use serde::{Deserialize, Serialize};
 
 use super::path::{Knot, Vector};
 
 /// How a spline point's tangents shape the segments on either side of it.
 #[repr(u8)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum SplineTangentMode {
     /// The point ignores its tangents. A segment between two linear points is a straight
     /// line, traced at an even pace; next to a curved point the handle sits on the point.
@@ -39,7 +40,7 @@ impl SplineTangentMode {
 /// The tangents are offsets from the position to the Bezier handles: `in_tangent` toward
 /// the previous point, `out_tangent` toward the next. Only [`SplineTangentMode::Continuous`]
 /// and [`SplineTangentMode::Broken`] points read them.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct SplinePoint2D {
     pub position: Vec2,
     pub in_tangent: Vec2,
@@ -51,7 +52,7 @@ pub struct SplinePoint2D {
 ///
 /// The tangents work as on [`SplinePoint2D`]. `roll` turns the spline's up direction about
 /// its tangent at this point, in radians; between two points it blends linearly.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct SplinePoint3D {
     pub position: Vec3,
     pub in_tangent: Vec3,

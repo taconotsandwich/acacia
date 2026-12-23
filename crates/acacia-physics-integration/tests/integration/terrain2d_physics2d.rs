@@ -2,12 +2,20 @@
 
 use acacia_app::{App, ControlledClock};
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
+use acacia_curve::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_node::NodePlugin;
 use acacia_physics2d::{Collider2D, ColliderProps2D, CollisionEvent2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
-use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, TerrainPlugin2D};
+use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D, TerrainPlugin2D};
 use glam::Vec2;
+
+/// Gives `terrain` an open spline through `points`, each in the default style.
+fn set_open_line(terrain: &mut Terrain2D, points: Vec<SplinePoint2D>) {
+    let styles = SplineData::new(vec![ShapePointStyle::default(); points.len()]);
+    let spline = Spline2D::default().with_points(points).expect("finite points");
+    terrain.set_spline(spline, styles).expect("one style per point");
+}
 
 fn insert_transform(world: &mut World, entity: Entity, position: Vec2) {
     world.add_component(
@@ -49,28 +57,30 @@ fn check_curved_ground(child: bool) {
     clock.install(&mut app).expect("valid fixed simulation clock");
 
     let mut terrain = Terrain2D::default();
-    terrain.set_is_open_ended(true);
     terrain.set_collider_detail(32).unwrap();
-    let curved_points = [
-        ShapePoint::curved(
-            Vec2::new(-4.0, 3.0),
-            Vec2::ZERO,
-            Vec2::new(2.0, -4.0),
-            ShapeTangentMode::Broken,
-        ),
-        ShapePoint::curved(
-            Vec2::new(4.0, 3.0),
-            Vec2::new(-2.0, -4.0),
-            Vec2::ZERO,
-            ShapeTangentMode::Broken,
-        ),
+    let curved_points = vec![
+        SplinePoint2D {
+            position: Vec2::new(-4.0, 3.0),
+            in_tangent: Vec2::ZERO,
+            out_tangent: Vec2::new(2.0, -4.0),
+            mode: SplineTangentMode::Broken,
+        },
+        SplinePoint2D {
+            position: Vec2::new(4.0, 3.0),
+            in_tangent: Vec2::new(-2.0, -4.0),
+            out_tangent: Vec2::ZERO,
+            mode: SplineTangentMode::Broken,
+        },
     ];
-    terrain
-        .set_points(&[
-            ShapePoint::linear(Vec2::new(-4.0, -3.0)),
-            ShapePoint::linear(Vec2::new(4.0, -3.0)),
-        ])
-        .expect("valid initial ground");
+    set_open_line(
+        &mut terrain,
+        [Vec2::new(-4.0, -3.0), Vec2::new(4.0, -3.0)]
+            .map(|position| SplinePoint2D {
+                position,
+                ..SplinePoint2D::default()
+            })
+            .to_vec(),
+    );
 
     let ground = app.world.spawn();
     app.world.add_component(ground, terrain);
@@ -91,11 +101,7 @@ fn check_curved_ground(child: bool) {
     insert_transform(&mut app.world, ground, Vec2::ZERO);
     clock.advance(&mut app);
     app.update();
-    app.world
-        .get_component_mut::<Terrain2D>(ground)
-        .unwrap()
-        .set_points(&curved_points)
-        .expect("edit the existing ground into a curve");
+    set_open_line(app.world.get_component_mut::<Terrain2D>(ground).unwrap(), curved_points);
 
     let ball = app.world.spawn();
     // A ball rolling without slipping loses almost no energy, so undamped it

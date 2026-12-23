@@ -2,16 +2,18 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_core::{AssetId, Entity};
+use acacia_curve::{Spline2D, SplineData};
 use acacia_ecs::{Active, Component, World};
 use acacia_loader::AssetServer;
 use acacia_render2d::Sprite;
 
-use super::{ShapeMesh, ShapeMeshSettings, ShapePoint, ShapeProfile, Terrain2D};
+use super::{ShapeMesh, ShapeMeshSettings, ShapePointStyle, ShapeProfile, Terrain2D};
 
 #[derive(Debug, Clone, PartialEq)]
 struct MeshInputs {
     points_revision: u64,
-    points: Vec<ShapePoint>,
+    spline: Spline2D,
+    point_styles: SplineData<ShapePointStyle>,
     settings: ShapeMeshSettings,
     profile: AssetId,
     world_space_uv: bool,
@@ -27,7 +29,8 @@ impl MeshInputs {
     fn of(terrain: &Terrain2D) -> Self {
         Self {
             points_revision: terrain.revision(),
-            points: terrain.get_points().to_vec(),
+            spline: terrain.spline().clone(),
+            point_styles: terrain.point_styles().clone(),
             settings: terrain.mesh_settings(),
             profile: terrain.profile.id(),
             world_space_uv: terrain.world_space_uv,
@@ -95,9 +98,13 @@ pub fn rebuild_terrain_2d_mesh_system(world: &mut World) {
         let revision = previous.as_deref().map_or(1, |cache| cache.revision.wrapping_add(1));
         drop(previous);
         let mesh = profile.as_deref().map_or_else(ShapeMesh::default, |profile| {
-            ShapeMesh::build(terrain.get_points(), &inputs.settings, profile, |id| {
-                sprites.get(&id).map(Arc::as_ref)
-            })
+            ShapeMesh::build(
+                terrain.spline(),
+                terrain.point_styles(),
+                &inputs.settings,
+                profile,
+                |id| sprites.get(&id).map(Arc::as_ref),
+            )
         });
         terrain.bounds = mesh.bounds;
         world.add_component(entity, terrain);

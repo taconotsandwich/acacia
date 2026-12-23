@@ -40,7 +40,8 @@ internal static partial class EditorPluginBootstrap
                         throw new InvalidOperationException("The terrain shape tool is not active.");
                     active.SetSelectedPoint(
                         checked((int)arguments["index"].AsI64()),
-                        NativeEditorHostWire.ShapePointValue(arguments["point"])
+                        NativeEditorHostWire.SplinePoint2DValue(arguments["point"]),
+                        NativeEditorHostWire.ShapePointStyleValue(arguments["style"])
                     );
                     _terrainToolResponse = "null"u8.ToArray();
                 }

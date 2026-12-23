@@ -2,6 +2,7 @@
 
 use crate::editor_driver::{fixture_from, host_frame, managed_session_turn, run_until_idle};
 use acacia_app::App;
+use acacia_curve::{Spline2D, SplineData, SplinePoint2D};
 use acacia_editor::{
     session::EditorSession,
     state::{EditorState, Node, NodeDimension},
@@ -20,7 +21,7 @@ use acacia_editor_protocol::viewport::ToolModifiers;
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_node::NodeComponent;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use acacia_terrain::terrain2d::{ShapePoint, Terrain2D};
+use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D};
 use acacia_terrain2d_editor as _;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue,
@@ -109,6 +110,13 @@ const NODE: &str = "ef400d57-941b-48cb-b4e7-cd529d11c85a";
 const PARENT: &str = "e1ecf2ee-f390-4a45-89c5-ddf810372d4a";
 const OVERLAY: &str = "acacia.terrain2d.point";
 
+/// One point of the terrain as the overlay edits it: the spline point and its style.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Point {
+    point: SplinePoint2D,
+    style: ShapePointStyle,
+}
+
 struct PointEditor {
     app: App,
     thread: SessionThread,
@@ -137,16 +145,19 @@ impl PointEditor {
         state.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
         state.new_world_with_root("assets/point.node", NodeDimension::D2);
         let mut terrain = Terrain2D::default();
+        let points = [[-0.75, -0.75], [0.75, -0.75], [0.75, 0.75], [-0.75, 0.75]]
+            .map(|position| SplinePoint2D {
+                position: position.into(),
+                ..SplinePoint2D::default()
+            })
+            .to_vec();
+        let mut styles = vec![ShapePointStyle::default(); points.len()];
+        styles[0].height = 2.25;
         terrain
-            .set_points(&[
-                ShapePoint {
-                    height: 2.25,
-                    ..ShapePoint::linear([-0.75, -0.75].into())
-                },
-                ShapePoint::linear([0.75, -0.75].into()),
-                ShapePoint::linear([0.75, 0.75].into()),
-                ShapePoint::linear([-0.75, 0.75].into()),
-            ])
+            .set_spline(
+                Spline2D::default().with_points(points).unwrap().with_closed(true),
+                SplineData::new(styles),
+            )
             .unwrap();
         let mut node =
             Node::new_with_dimension(NODE, "Terrain", NodeDimension::D2).with_transform_2d(Default::default());
@@ -231,7 +242,7 @@ impl PointEditor {
 
     fn select_point_with_modifiers(&mut self, index: usize, modifiers: ToolModifiers) {
         let at = glam::Affine2::from_scale_angle_translation([1.3, 0.7].into(), 0.3, [0.2, -0.1].into())
-            .transform_point2(self.points()[index].position);
+            .transform_point2(self.points()[index].point.position);
         self.thread
             .handle()
             .with_services(move |services| {
@@ -256,13 +267,17 @@ impl PointEditor {
         self.refresh();
     }
 
-    fn points(&self) -> Vec<ShapePoint> {
+    fn points(&self) -> Vec<Point> {
         let frame = self.thread.handle().read();
         let node = frame.snapshot.nodes.iter().find(|node| node.id == NODE).unwrap();
-        Terrain2D::decode_component(&node.components["Terrain2D"])
-            .unwrap()
-            .get_points()
-            .to_vec()
+        let terrain = Terrain2D::decode_component(&node.components["Terrain2D"]).unwrap();
+        terrain
+            .spline()
+            .points()
+            .iter()
+            .zip(terrain.point_styles().values())
+            .map(|(&point, &style)| Point { point, style })
+            .collect()
     }
 
     fn control(&self, id: &str) -> (acacia_core::Entity, UIActionSource) {
@@ -334,7 +349,7 @@ fn point_overlay_edits_height_and_corner_of_the_selected_point() {
     type_field(&mut editor.app, canvas, &source, "3.5");
     assert_eq!(editor.points(), before, "a draft does not create a world edit");
     submit_field(&mut editor.app, canvas, source);
-    assert_eq!(editor.points()[0].height, 3.5);
+    assert_eq!(editor.points()[0].style.height, 3.5);
     assert_eq!(&editor.points()[1..], &before[1..]);
     editor.undo();
     assert_eq!(editor.points(), before);
@@ -353,7 +368,7 @@ fn point_overlay_edits_height_and_corner_of_the_selected_point() {
         UIActionPayload::new(UIActionPayloadData::Value(UIValue::Boolean(false)))
     ));
     run_until_idle(&mut editor.app);
-    assert!(!editor.points()[0].corner);
+    assert!(!editor.points()[0].style.corner);
     assert_eq!(&editor.points()[1..], &before[1..]);
     editor.undo();
     assert_eq!(editor.points(), before);

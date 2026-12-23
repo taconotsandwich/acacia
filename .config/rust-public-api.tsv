@@ -8314,36 +8314,28 @@ acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Instantiate	data	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Wait	data	script
 acacia-terrain	Acacia.Engine	data_enum	TerrainError			script
 acacia-terrain	Acacia.Engine	enum	ShapeCornerKind			script
-acacia-terrain	Acacia.Engine	enum	ShapePointError			script
-acacia-terrain	Acacia.Engine	enum	ShapeTangentMode			script
-acacia-terrain	Acacia.Engine	field	ShapePoint	corner		script
-acacia-terrain	Acacia.Engine	field	ShapePoint	height		script
-acacia-terrain	Acacia.Engine	field	ShapePoint	left_tangent		script
-acacia-terrain	Acacia.Engine	field	ShapePoint	mode		script
-acacia-terrain	Acacia.Engine	field	ShapePoint	position		script
-acacia-terrain	Acacia.Engine	field	ShapePoint	right_tangent		script
-acacia-terrain	Acacia.Engine	field	ShapePoint	sprite_variant		script
+acacia-terrain	Acacia.Engine	field	ShapePointStyle	corner		script
+acacia-terrain	Acacia.Engine	field	ShapePointStyle	height		script
+acacia-terrain	Acacia.Engine	field	ShapePointStyle	sprite_variant		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	auto_save		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	hysteresis_margin		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	load_distance		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	max_concurrent_loads		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	memory_budget_mb		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	mip_streaming		script
-acacia-terrain	Acacia.Engine	method	ShapePoint	curved	assoc	script
-acacia-terrain	Acacia.Engine	method	ShapePoint	linear	assoc	script
 acacia-terrain	Acacia.Engine	method	StreamingConfig	target_mip_for_distance	self	script
 acacia-terrain	Acacia.Engine	method	StreamingConfig	unload_distance	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	collider_detail	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	collider_offset	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	color	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	compute_outline	assoc	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	corner_angle_threshold	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	fill_pixels_per_unit	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	get_outline	self	script
-acacia-terrain	Acacia.Engine	method	Terrain2D	get_points	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	insert_point	self|fallible	script
-acacia-terrain	Acacia.Engine	method	Terrain2D	is_open_ended	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	local_bounds	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	point	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	point_styles	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	profile	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	remove_point	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_collider_detail	self|fallible	script
@@ -8351,19 +8343,20 @@ acacia-terrain	Acacia.Engine	method	Terrain2D	set_collider_offset	self|fallible	
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_color	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_corner_angle_threshold	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_fill_pixels_per_unit	self|fallible	script
-acacia-terrain	Acacia.Engine	method	Terrain2D	set_is_open_ended	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_point	self|fallible	script
-acacia-terrain	Acacia.Engine	method	Terrain2D	set_points	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_profile	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_sort_layer	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_sort_order	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_spline	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_spline_detail	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_stretch_uv	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_update_collider	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_world_space_uv	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	sort_layer	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	sort_order	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	spline	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	spline_detail	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	split_style	assoc|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	stretch_uv	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	update_collider	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	with_collider_detail	self|fallible	script
@@ -8371,7 +8364,6 @@ acacia-terrain	Acacia.Engine	method	Terrain2D	with_collider_offset	self|fallible
 acacia-terrain	Acacia.Engine	method	Terrain2D	with_color	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	with_corner_angle_threshold	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	with_fill_pixels_per_unit	self|fallible	script
-acacia-terrain	Acacia.Engine	method	Terrain2D	with_is_open_ended	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	with_profile	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	with_sort_layer	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	with_sort_order	self	script
@@ -8408,7 +8400,7 @@ acacia-terrain	Acacia.Engine	method	Terrain3D	with_terrain_data	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_tile_world_size	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_world_origin_xz	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	world_origin_xz	self	script
-acacia-terrain	Acacia.Engine	struct	ShapePoint		pub_fields=position,left_tangent,right_tangent,mode,height,sprite_variant,corner	script
+acacia-terrain	Acacia.Engine	struct	ShapePointStyle		pub_fields=height,sprite_variant,corner	script
 acacia-terrain	Acacia.Engine	struct	ShapeProfile			script
 acacia-terrain	Acacia.Engine	struct	StreamingConfig		pub_fields=load_distance,hysteresis_margin,memory_budget_mb,max_concurrent_loads,mip_streaming,auto_save	script
 acacia-terrain	Acacia.Engine	struct	Terrain2D			script
@@ -8424,17 +8416,14 @@ acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	OuterBottomLeft	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	OuterBottomRight	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	OuterTopLeft	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	OuterTopRight	unit	script
-acacia-terrain	Acacia.Engine	variant	ShapePointError	NegativeHeight	unit	script
-acacia-terrain	Acacia.Engine	variant	ShapePointError	NonFinite	unit	script
-acacia-terrain	Acacia.Engine	variant	ShapeTangentMode	Broken	unit	script
-acacia-terrain	Acacia.Engine	variant	ShapeTangentMode	Continuous	unit	script
-acacia-terrain	Acacia.Engine	variant	ShapeTangentMode	Linear	unit	script
 acacia-terrain	Acacia.Engine	variant	TerrainError	CornerAngle	unit	script
 acacia-terrain	Acacia.Engine	variant	TerrainError	Detail	unit	script
 acacia-terrain	Acacia.Engine	variant	TerrainError	FillPixelsPerUnit	unit	script
 acacia-terrain	Acacia.Engine	variant	TerrainError	NonFinite	unit	script
-acacia-terrain	Acacia.Engine	variant	TerrainError	Point	data	script
+acacia-terrain	Acacia.Engine	variant	TerrainError	PointHeight	unit	script
 acacia-terrain	Acacia.Engine	variant	TerrainError	PointIndex	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainError	PointStyleCount	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainError	Spline	data	script
 acacia-test	Acacia.Testing	attribute		acacia_test	proc_macro_attribute	script
 acacia-test	Acacia.Testing	attribute		after_each	proc_macro_attribute	script
 acacia-test	Acacia.Testing	attribute		before_each	proc_macro_attribute	script

@@ -12,10 +12,17 @@ thread_local! {
     static SELECTION_CHANGES: Cell<u32> = const { Cell::new(0) };
 }
 
-fn point() -> ShapePoint {
-    ShapePoint {
+fn point() -> SplinePoint2D {
+    SplinePoint2D {
+        position: glam::Vec2::new(2.0, 3.0),
+        ..SplinePoint2D::default()
+    }
+}
+
+fn style() -> ShapePointStyle {
+    ShapePointStyle {
         height: 2.5,
-        ..ShapePoint::linear(glam::Vec2::new(2.0, 3.0))
+        ..ShapePointStyle::default()
     }
 }
 
@@ -23,16 +30,28 @@ fn point() -> ShapePoint {
 fn edit_selected_point() {
     let tool = Terrain2DShapeTool::active().unwrap().unwrap();
     assert_eq!(tool.selected_points().unwrap(), [1, 3]);
-    tool.set_selected_point(3, point()).unwrap();
+    tool.set_selected_point(3, point(), style()).unwrap();
     assert!(matches!(
         tool.set_selected_point(
             3,
-            ShapePoint {
+            point(),
+            ShapePointStyle {
                 height: -1.0,
-                ..point()
+                ..style()
             }
         ),
-        Err(Terrain2DShapeToolError::InvalidPoint(_))
+        Err(Terrain2DShapeToolError::InvalidPoint(TerrainError::PointHeight))
+    ));
+    assert!(matches!(
+        tool.set_selected_point(
+            3,
+            SplinePoint2D {
+                position: glam::Vec2::NAN,
+                ..point()
+            },
+            style()
+        ),
+        Err(Terrain2DShapeToolError::InvalidPoint(TerrainError::Spline(_)))
     ));
     TOOL.set(Some(tool));
 }
@@ -62,7 +81,7 @@ fn facade_forwards_to_the_same_host_tool_and_rejects_invalid_points() {
         requests[2].0,
         api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT
     );
-    assert_eq!(requests[2].1, json!({"index": 3, "point": point()}));
+    assert_eq!(requests[2].1, json!({"index": 3, "point": point(), "style": style()}));
     assert!(
         matches!(
             tool.selected_points(),

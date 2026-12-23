@@ -99,6 +99,7 @@ acacia-navigation3d = [
 ]
 acacia-terrain2d = [
     "acacia-rendering2d",
+    "dep:acacia-curve",
     "dep:acacia-terrain",
     "acacia-terrain/terrain2d",
     "dep:acacia-terrain2d-editor",
@@ -144,6 +145,7 @@ uuid.workspace = true
 
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = true }
+acacia-curve = { path = "../acacia-curve", optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", optional = true }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, optional = true }

@@ -3294,16 +3294,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_shadow_caster_get();
         #[cfg(feature = "acacia-lighting2d")]
         fn acacia_shadow_caster_set();
-        #[cfg(feature = "acacia-terrain2d")]
-        fn acacia_shape_outline_compute();
-        #[cfg(feature = "acacia-terrain2d")]
-        fn acacia_shape_outline_evaluate();
-        #[cfg(feature = "acacia-terrain2d")]
-        fn acacia_shape_outline_find_nearest();
-        #[cfg(feature = "acacia-terrain2d")]
-        fn acacia_shape_outline_is_clockwise();
-        #[cfg(feature = "acacia-terrain2d")]
-        fn acacia_shape_outline_split();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_skeleton_bone_count();
         #[cfg(feature = "acacia-animation3d")]
@@ -3393,6 +3383,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_set_visible();
         #[cfg(feature = "acacia-terrain2d")]
+        fn acacia_terrain2d_compute_outline();
+        #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_get_collider_detail();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_get_collider_offset();
@@ -3403,8 +3395,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_get_fill_pixels_per_unit();
         #[cfg(feature = "acacia-terrain2d")]
-        fn acacia_terrain2d_get_is_open_ended();
-        #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_get_local_bounds();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_get_outline();
@@ -3413,13 +3403,13 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_get_point_count();
         #[cfg(feature = "acacia-terrain2d")]
-        fn acacia_terrain2d_get_points();
-        #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_get_profile();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_get_sort_layer();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_get_sort_order();
+        #[cfg(feature = "acacia-terrain2d")]
+        fn acacia_terrain2d_get_spline();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_get_spline_detail();
         #[cfg(feature = "acacia-terrain2d")]
@@ -3443,17 +3433,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_set_fill_pixels_per_unit();
         #[cfg(feature = "acacia-terrain2d")]
-        fn acacia_terrain2d_set_is_open_ended();
-        #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_set_point();
-        #[cfg(feature = "acacia-terrain2d")]
-        fn acacia_terrain2d_set_points();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_set_profile();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_set_sort_layer();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_set_sort_order();
+        #[cfg(feature = "acacia-terrain2d")]
+        fn acacia_terrain2d_set_spline();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_set_spline_detail();
         #[cfg(feature = "acacia-terrain2d")]
@@ -3462,6 +3450,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_terrain2d_set_update_collider();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_set_world_space_uv();
+        #[cfg(feature = "acacia-terrain2d")]
+        fn acacia_terrain2d_split_style();
         #[cfg(feature = "acacia-terrain2d")]
         fn acacia_terrain2d_test_world_attach();
         #[cfg(feature = "acacia-terrain3d")]
@@ -7551,16 +7541,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_shadow_caster_get as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_shadow_caster_set as *const () as usize);
-    #[cfg(feature = "acacia-terrain2d")]
-    black_box(acacia_shape_outline_compute as *const () as usize);
-    #[cfg(feature = "acacia-terrain2d")]
-    black_box(acacia_shape_outline_evaluate as *const () as usize);
-    #[cfg(feature = "acacia-terrain2d")]
-    black_box(acacia_shape_outline_find_nearest as *const () as usize);
-    #[cfg(feature = "acacia-terrain2d")]
-    black_box(acacia_shape_outline_is_clockwise as *const () as usize);
-    #[cfg(feature = "acacia-terrain2d")]
-    black_box(acacia_shape_outline_split as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_skeleton_bone_count as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -7650,6 +7630,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_set_visible as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
+    black_box(acacia_terrain2d_compute_outline as *const () as usize);
+    #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_get_collider_detail as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_get_collider_offset as *const () as usize);
@@ -7660,8 +7642,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_get_fill_pixels_per_unit as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
-    black_box(acacia_terrain2d_get_is_open_ended as *const () as usize);
-    #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_get_local_bounds as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_get_outline as *const () as usize);
@@ -7670,13 +7650,13 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_get_point_count as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
-    black_box(acacia_terrain2d_get_points as *const () as usize);
-    #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_get_profile as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_get_sort_layer as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_get_sort_order as *const () as usize);
+    #[cfg(feature = "acacia-terrain2d")]
+    black_box(acacia_terrain2d_get_spline as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_get_spline_detail as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
@@ -7700,17 +7680,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_set_fill_pixels_per_unit as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
-    black_box(acacia_terrain2d_set_is_open_ended as *const () as usize);
-    #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_set_point as *const () as usize);
-    #[cfg(feature = "acacia-terrain2d")]
-    black_box(acacia_terrain2d_set_points as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_set_profile as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_set_sort_layer as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_set_sort_order as *const () as usize);
+    #[cfg(feature = "acacia-terrain2d")]
+    black_box(acacia_terrain2d_set_spline as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_set_spline_detail as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
@@ -7719,6 +7697,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_terrain2d_set_update_collider as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_set_world_space_uv as *const () as usize);
+    #[cfg(feature = "acacia-terrain2d")]
+    black_box(acacia_terrain2d_split_style as *const () as usize);
     #[cfg(feature = "acacia-terrain2d")]
     black_box(acacia_terrain2d_test_world_attach as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]

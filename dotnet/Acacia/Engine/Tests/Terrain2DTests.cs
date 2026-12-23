@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Terrain2D;
 using Xunit;
@@ -9,17 +10,29 @@ namespace Acacia.Engine.Tests;
 public class Terrain2DTests
 {
     [Fact]
-    public void SetPointsThenGetPointsRoundTrips()
+    public void SetSplineThenReadItBackRoundTrips()
     {
         WithTerrain(
             terrain =>
             {
-                ShapePoint[] points = AuthoredPoints();
-                terrain.SetPoints(points);
-                Assert.Equal(points.Length, terrain.PointCount);
-                Assert.Equal(points, terrain.GetPoints());
-                for (int index = 0; index < points.Length; index++)
-                    Assert.Equal(points[index], terrain.GetPoint(index));
+                var spline = AuthoredSpline();
+                var styles = AuthoredStyles();
+                terrain.SetSpline(spline, styles);
+                Assert.Equal(spline.Points.Count, terrain.PointCount);
+                Assert.Equal(spline.Points, terrain.Spline.Points);
+                Assert.True(terrain.Spline.Closed);
+                Assert.Equal(styles.Values, terrain.PointStyles.Values);
+                for (int index = 0; index < spline.Points.Count; index++)
+                    Assert.Equal(spline.Points[index], terrain.GetPoint(index));
+                terrain.SetSpline(new Spline2D { Points = spline.Points }, styles);
+                Assert.False(terrain.Spline.Closed);
+                Assert.Throws<ArgumentException>(() =>
+                    terrain.SetSpline(spline, new SplineData<ShapePointStyle>(styles.Values.Skip(1)))
+                );
+                Assert.Throws<ArgumentOutOfRangeException>(() =>
+                    terrain.SetPoint(0, spline.Points[0], new ShapePointStyle { Height = -1f })
+                );
+                terrain.SetSpline(spline, styles);
 
                 Assert.Null(terrain.Profile);
                 var profileId = AssetId.New();
@@ -28,7 +41,6 @@ public class Terrain2DTests
                 terrain.Profile = null;
                 Assert.Null(terrain.Profile);
 
-                terrain.IsOpenEnded = true;
                 terrain.SplineDetail = 32;
                 terrain.CornerAngleThreshold = 45f;
                 terrain.FillPixelsPerUnit = 64f;
@@ -41,7 +53,6 @@ public class Terrain2DTests
                 terrain.ColliderDetail = 12;
                 terrain.ColliderOffset = -0.25f;
 
-                Assert.True(terrain.IsOpenEnded);
                 Assert.Equal(32, terrain.SplineDetail);
                 Assert.Equal(45f, terrain.CornerAngleThreshold);
                 Assert.Equal(64f, terrain.FillPixelsPerUnit);
@@ -53,16 +64,16 @@ public class Terrain2DTests
                 Assert.False(terrain.UpdateCollider);
                 Assert.Equal(12, terrain.ColliderDetail);
                 Assert.Equal(-0.25f, terrain.ColliderOffset);
-                Assert.Equal(points, terrain.GetPoints());
+                Assert.Equal(spline.Points, terrain.Spline.Points);
             },
-            "acacia_terrain2d_set_points",
-            "acacia_terrain2d_get_points",
+            "acacia_spline2d_validate",
+            "acacia_terrain2d_set_spline",
+            "acacia_terrain2d_get_spline",
+            "acacia_terrain2d_set_point",
             "acacia_terrain2d_get_point_count",
             "acacia_terrain2d_get_point",
             "acacia_terrain2d_get_profile",
             "acacia_terrain2d_set_profile",
-            "acacia_terrain2d_get_is_open_ended",
-            "acacia_terrain2d_set_is_open_ended",
             "acacia_terrain2d_get_spline_detail",
             "acacia_terrain2d_set_spline_detail",
             "acacia_terrain2d_get_corner_angle_threshold",
@@ -94,66 +105,106 @@ public class Terrain2DTests
         WithTerrain(
             terrain =>
             {
-                ShapePoint[] points = AuthoredPoints();
-                var inserted = new ShapePoint(new Vector2(1f, 2f), SpriteVariant: -2, Corner: false);
-                var appended = new ShapePoint(new Vector2(-1f, 3f), Height: 0.5f);
-                terrain.SetPoints(points);
+                var points = AuthoredSpline().Points;
+                var styles = AuthoredStyles().Values;
+                var inserted = new SplinePoint2D(new Vector2(1f, 2f));
+                var insertedStyle = new ShapePointStyle(1f, -2, false);
+                var appended = new SplinePoint2D(new Vector2(-1f, 3f), Mode: SplineTangentMode.Auto);
+                var appendedStyle = new ShapePointStyle { Height = 0.5f };
+                terrain.SetSpline(AuthoredSpline(), AuthoredStyles());
 
-                terrain.InsertPoint(1, inserted);
+                terrain.InsertPoint(1, inserted, insertedStyle);
 
-                Assert.Equal(points.Length + 1, terrain.PointCount);
-                Assert.Equal(new[] { points[0], inserted, points[1], points[2] }, terrain.GetPoints());
-                terrain.InsertPoint(terrain.PointCount, appended);
-                Assert.Equal(points.Length + 2, terrain.PointCount);
-                Assert.Equal(new[] { points[0], inserted, points[1], points[2], appended }, terrain.GetPoints());
-                Assert.Throws<ArgumentOutOfRangeException>(() => terrain.InsertPoint(-1, inserted));
-                Assert.Throws<ArgumentOutOfRangeException>(() => terrain.InsertPoint(terrain.PointCount + 1, inserted));
+                Assert.Equal(points.Count + 1, terrain.PointCount);
+                Assert.Equal(new[] { points[0], inserted, points[1], points[2] }, terrain.Spline.Points);
+                Assert.Equal(new[] { styles[0], insertedStyle, styles[1], styles[2] }, terrain.PointStyles.Values);
+                terrain.InsertPoint(terrain.PointCount, appended, appendedStyle);
+                Assert.Equal(points.Count + 2, terrain.PointCount);
+                Assert.Equal(appended, terrain.GetPoint(4));
+                Assert.Equal(appendedStyle, terrain.PointStyles.Values[4]);
+                terrain.RemovePoint(1);
+                Assert.Equal(new[] { points[0], points[1], points[2], appended }, terrain.Spline.Points);
+                Assert.Throws<ArgumentOutOfRangeException>(() => terrain.InsertPoint(-1, inserted, insertedStyle));
+                Assert.Throws<ArgumentOutOfRangeException>(() =>
+                    terrain.InsertPoint(terrain.PointCount + 1, inserted, insertedStyle)
+                );
             },
-            "acacia_terrain2d_set_points",
-            "acacia_terrain2d_get_points",
+            "acacia_spline2d_validate",
+            "acacia_terrain2d_set_spline",
+            "acacia_terrain2d_get_spline",
             "acacia_terrain2d_get_point_count",
-            "acacia_terrain2d_insert_point"
+            "acacia_terrain2d_get_point",
+            "acacia_terrain2d_insert_point",
+            "acacia_terrain2d_remove_point"
         );
     }
 
     [Fact]
-    public void ShapeOutlineSplitKeepsTheCurve()
+    public void ASplitPointTakesTheBlendedStyleOfItsSegment()
     {
         if (
             !NativeFfiFixture.IsAvailable(
                 "terrain2d.outline",
-                "acacia_shape_outline_split",
-                "acacia_shape_outline_evaluate",
+                "acacia_spline2d_validate",
+                "acacia_terrain2d_split_style",
                 "acacia_error_get_last",
                 "acacia_error_clear"
             )
         )
             return;
 
-        ShapePoint start = AuthoredPoints()[0];
-        ShapePoint end = AuthoredPoints()[1];
-        ShapePoint[] original = { start, end };
-        foreach (float splitAt in new[] { 0.25f, 0.5f, 0.75f })
+        var spline = AuthoredSpline();
+        var open = new Spline2D { Points = spline.Points };
+        var styles = AuthoredStyles();
+        Assert.True(TerrainComponent.TrySplitStyle(open, styles, 0.25f, out int index, out var style));
+        Assert.Equal(1, index);
+        Assert.Equal(new ShapePointStyle(1.125f, -3, true), style);
+        Assert.True(TerrainComponent.TrySplitStyle(open, styles, 0.75f, out index, out style));
+        Assert.Equal(2, index);
+        Assert.Equal(new ShapePointStyle(0.875f, 2, true), style);
+        var single = new Spline2D { Points = [spline.Points[0]] };
+        Assert.False(
+            TerrainComponent.TrySplitStyle(
+                single,
+                new SplineData<ShapePointStyle>([styles.Values[0]]),
+                0.5f,
+                out _,
+                out _
+            )
+        );
+        Assert.Throws<ArgumentException>(() =>
+            TerrainComponent.TrySplitStyle(spline, new SplineData<ShapePointStyle>([]), 0.5f, out _, out _)
+        );
+    }
+
+    [Fact]
+    public void AnOutlineFollowsItsSplineCounterclockwise()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "terrain2d.outline",
+                "acacia_spline2d_validate",
+                "acacia_terrain2d_compute_outline",
+                "acacia_error_get_last",
+                "acacia_error_clear"
+            )
+        )
+            return;
+
+        Vector2[] clockwise = [new(0f, 0f), new(0f, 2f), new(2f, 2f), new(2f, 0f)];
+        var square = new Spline2D
         {
-            ShapeOutline.Split(start, end, splitAt, out var newStart, out var inserted, out var newEnd);
-            ShapePoint[] halves = { newStart, inserted, newEnd };
-            Assert.Equal(ShapeTangentMode.Continuous, inserted.Mode);
-            Assert.Equal(start.SpriteVariant, inserted.SpriteVariant);
-            Assert.Equal(start.LeftTangent, newStart.LeftTangent);
-            Assert.Equal(end.RightTangent, newEnd.RightTangent);
-            for (int sample = 0; sample <= 32; sample++)
-            {
-                float t = sample / 32f;
-                AssertNear(
-                    ShapeOutline.Evaluate(original, true, 0, splitAt * t),
-                    ShapeOutline.Evaluate(halves, true, 0, t)
-                );
-                AssertNear(
-                    ShapeOutline.Evaluate(original, true, 0, splitAt + (1f - splitAt) * t),
-                    ShapeOutline.Evaluate(halves, true, 1, t)
-                );
-            }
-        }
+            Points = clockwise.Select(position => new SplinePoint2D(position)).ToArray(),
+            Closed = true,
+        };
+        var outline = new List<Vector2> { Vector2.One };
+        TerrainComponent.ComputeOutline(square, 16, outline);
+        Assert.Equal(new[] { clockwise[0], clockwise[3], clockwise[2], clockwise[1] }, outline);
+        TerrainComponent.ComputeOutline(new Spline2D { Points = square.Points }, 16, outline);
+        Assert.Equal(clockwise, outline);
+        var pair = new Spline2D { Points = square.Points.Take(2).ToArray(), Closed = true };
+        TerrainComponent.ComputeOutline(pair, 16, outline);
+        Assert.Empty(outline);
     }
 
     [Fact]
@@ -167,31 +218,30 @@ public class Terrain2DTests
         }
     }
 
-    private static ShapePoint[] AuthoredPoints() =>
-        new[]
+    private static Spline2D AuthoredSpline() =>
+        new()
         {
-            new ShapePoint(
-                new Vector2(0f, 0f),
-                new Vector2(-1f, 0.25f),
-                new Vector2(1f, 3f),
-                ShapeTangentMode.Broken,
-                Height: 1.5f,
-                SpriteVariant: -3,
-                Corner: false
-            ),
-            new ShapePoint(
-                new Vector2(5f, 1f),
-                new Vector2(-2f, 2f),
-                new Vector2(2f, -2f),
-                ShapeTangentMode.Continuous,
-                Height: 0.75f,
-                SpriteVariant: 2
-            ),
-            new ShapePoint(new Vector2(0f, 4f)),
+            Points =
+            [
+                new SplinePoint2D(
+                    new Vector2(0f, 0f),
+                    new Vector2(-1f, 0.25f),
+                    new Vector2(1f, 3f),
+                    SplineTangentMode.Broken
+                ),
+                new SplinePoint2D(
+                    new Vector2(5f, 1f),
+                    new Vector2(-2f, 2f),
+                    new Vector2(2f, -2f),
+                    SplineTangentMode.Continuous
+                ),
+                new SplinePoint2D(new Vector2(0f, 4f)),
+            ],
+            Closed = true,
         };
 
-    private static void AssertNear(Vector2 expected, Vector2 actual) =>
-        Assert.True(Vector2.Distance(expected, actual) < 0.0001f, $"Expected {expected}, got {actual}.");
+    private static SplineData<ShapePointStyle> AuthoredStyles() =>
+        new([new ShapePointStyle(1.5f, -3, false), new ShapePointStyle(0.75f, 2, true), new ShapePointStyle()]);
 
     private static void WithTerrain(Action<TerrainComponent> test, params string[] exports)
     {

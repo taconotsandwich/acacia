@@ -2,8 +2,9 @@
 //! in that tool; this facade forwards edits to the same selected points.
 
 use crate::routes::api;
+use acacia_curve::{Spline2D, SplinePoint2D};
 use acacia_editor_rs::{EditorContext, EditorContextError, EditorEventKind};
-use acacia_terrain::terrain2d::{ShapePoint, ShapePointError};
+use acacia_terrain::terrain2d::{ShapePointStyle, TerrainError};
 use serde::Deserialize;
 
 /// Failure interacting with the active 2D terrain shape tool.
@@ -12,7 +13,7 @@ pub enum Terrain2DShapeToolError {
     #[error("The terrain shape tool is not active")]
     ToolNotActive,
     #[error("{0}")]
-    InvalidPoint(#[source] ShapePointError),
+    InvalidPoint(#[source] TerrainError),
     #[error("Invalid terrain tool state: {0}")]
     InvalidState(#[source] serde_json::Error),
     #[error("{0}")]
@@ -49,14 +50,23 @@ impl Terrain2DShapeTool {
         Ok(state.selected_points)
     }
 
-    /// Change one selected point in one undo step.
-    pub fn set_selected_point(&self, index: usize, point: ShapePoint) -> Result<(), Terrain2DShapeToolError> {
-        acacia_terrain::engine::terrain2d::validate_shape_point(&point)
+    /// Change one selected point and its style in one undo step; refused when the spline
+    /// would refuse the point or the style is invalid.
+    pub fn set_selected_point(
+        &self,
+        index: usize,
+        point: SplinePoint2D,
+        style: ShapePointStyle,
+    ) -> Result<(), Terrain2DShapeToolError> {
+        Spline2D::default()
+            .with_points(vec![point])
+            .map_err(|error| Terrain2DShapeToolError::InvalidPoint(error.into()))?;
+        acacia_terrain::engine::terrain2d::validate_shape_point_style(&style)
             .map_err(Terrain2DShapeToolError::InvalidPoint)?;
         self.context
             .invoke(
                 api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
-                serde_json::json!({"index": index, "point": point}),
+                serde_json::json!({"index": index, "point": point, "style": style}),
             )
             .map(|_| ())
             .map_err(Terrain2DShapeToolError::EditorContext)
