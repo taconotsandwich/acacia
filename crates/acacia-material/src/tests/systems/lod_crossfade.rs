@@ -143,7 +143,8 @@ struct LodScene {
     settled: Entity,
     /// Unlit, crossfading.
     unlit: Entity,
-    /// Lit, crossfading, with deformed vertices.
+    /// Lit, at level 1, crossfading, with deformed vertices of its primary
+    /// mesh.
     deformed: Entity,
     /// Lit, crossfading at its last level.
     coarsest: Entity,
@@ -209,7 +210,7 @@ fn lod_world() -> Option<LodScene> {
     let fading_out = spawn(lit, 1, CROSSFADE, levels());
     let settled = spawn(lit, 0, 0.0, levels());
     let unlit_entity = spawn(unlit, 0, CROSSFADE, levels());
-    let deformed = spawn(lit, 0, CROSSFADE, levels());
+    let deformed = spawn(lit, 1, CROSSFADE, levels());
     let coarsest = spawn(lit, 2, CROSSFADE, levels());
     let pending = acacia_loader::Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&pending);

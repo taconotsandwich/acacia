@@ -83,10 +83,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
    unreferenced meshes are freed.
 2. CPU culling, LOD and draws share `render_bounding_sphere`; deformed
    meshes with non-finite bounds are never culled. Level 0 draws the primary
-   mesh and level `L + 1` its `lods[L]` (`MeshFilter::lod_mesh`), which
-   takes over below `lods[L].screen_threshold` times the viewport height,
-   else `LOD0_SCREEN_THRESHOLD` halved by `LOD_CROSSOVER_RATIO` per level,
-   with `LodConfig` hysteresis and `LodCrossfade`; no frame target skips it.
+   mesh and level `L + 1` its `lods[L]` (`MeshFilter::lod_mesh`; the primary
+   mesh under a `MeshVertexOverrideStore` override), which takes over below
+   `lods[L].screen_threshold` times the viewport height, else
+   `LOD0_SCREEN_THRESHOLD` halved by `LOD_CROSSOVER_RATIO` per level, with
+   `LodConfig` hysteresis and `LodCrossfade`; no frame target skips it.
 3. The main camera is the highest-priority enabled base camera
    `ExclusiveCamera3D` admits (ties to lower entity index); without one,
    `FrustumCull` takes the highest-priority admitted camera. GPU culling is
@@ -115,10 +116,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - `acacia-render`, `acacia-node`, `acacia-zone` (`dimension-3d`),
   `acacia-light3d`, `acacia-mesh`, `acacia-gpu`, `acacia-rhi`,
-  `acacia-shader`, `acacia-loader`, `acacia-ecs`, `acacia-app`,
-  `acacia-core`, `acacia-binary`, `acacia-api-desc`, `acacia-derive`,
-  `glam`, `bytemuck`, `serde`, `thiserror`, `tracing`;
-  `acacia-wgsl-minify` to build.
+  `acacia-shader`, `acacia-loader`, `acacia-ecs`, `acacia-app`, `acacia-core`,
+  `acacia-binary`, `acacia-api-desc`, `acacia-derive`, `glam`, `bytemuck`,
+  `serde`, `thiserror`, `tracing`; `acacia-wgsl-minify` to build.
 - Dependents: `acacia-material`, `acacia-post` (`post3d`),
   `acacia-runtime`, `acacia`, `acacia-world-hydrate`, `acacia-lightbake`,
   `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`,
