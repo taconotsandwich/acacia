@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{AssetKey, ImportTarget, ProjectImportStore};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Rect};
 use image::ImageEncoder;
 
 use acacia_import::{ImportOutcome, ProjectImportService};
@@ -49,13 +49,7 @@ struct StoredTextureAtlasOutput {
 
 #[derive(serde::Deserialize)]
 struct StoredSpriteOutput {
-    trim_rect: Option<StoredRectOutput>,
-}
-
-#[derive(serde::Deserialize)]
-struct StoredRectOutput {
-    min: [f32; 2],
-    max: [f32; 2],
+    trim_rect: Option<Rect>,
 }
 
 fn read_atlas(path: &Path) -> StoredTextureAtlasOutput {
@@ -223,10 +217,10 @@ metadata = "sheet.json"
         .expect("sprite output");
     let sprite = read_sprite(&sprite_output.output_path);
     let trim = sprite.trim_rect.expect("trim_rect must be set");
-    assert!((trim.min[0] - 4.0).abs() < 1e-6);
-    assert!((trim.min[1] - 2.0).abs() < 1e-6);
-    assert!((trim.max[0] - 12.0).abs() < 1e-6);
-    assert!((trim.max[1] - 8.0).abs() < 1e-6);
+    assert!((trim.x - 4.0).abs() < 1e-6);
+    assert!((trim.y - 2.0).abs() < 1e-6);
+    assert!((trim.width - 8.0).abs() < 1e-6);
+    assert!((trim.height - 6.0).abs() < 1e-6);
 
     remove_project(&asset_dir);
 }

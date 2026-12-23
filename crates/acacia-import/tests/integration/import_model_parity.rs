@@ -45,7 +45,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_animation3d::{AnimationClip, MorphTargetData, Skeleton};
+use acacia_animation3d::{AnimationClip, MorphTargetData, Skeleton, engine};
 use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
 use acacia_import::ArtifactChange;
@@ -117,7 +117,7 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
                 .map(|bytes| {
                     acacia_animation3d::asset_codec::decode::<AnimationClip>(bytes)
                         .expect("deserialize clip")
-                        .duration
+                        .duration()
                 })
                 .collect();
             d.sort_by(|a, b| a.total_cmp(b));
@@ -127,12 +127,11 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
             let mut names: Vec<String> = read_all_typed(&outcome.artifacts, "acacia.animation3d.morphtargetdata")
                 .iter()
                 .flat_map(|bytes| {
-                    acacia_animation3d::asset_codec::decode::<MorphTargetData>(bytes)
-                        .expect("deserialize morph")
-                        .targets
-                        .into_iter()
-                        .map(|target| target.name)
+                    let morph =
+                        acacia_animation3d::asset_codec::decode::<MorphTargetData>(bytes).expect("deserialize morph");
+                    engine::morph_target_data_targets(&morph).to_vec()
                 })
+                .map(|target| target.name)
                 .collect();
             names.sort();
             names
@@ -356,14 +355,23 @@ fn component_sets_match_per_node() {
 fn skeleton_joint_count_names_and_hierarchy_match() {
     let (fbx, gltf) = load_twins();
 
-    assert_eq!(fbx.skeleton.bone_count, gltf.skeleton.bone_count);
-    assert_eq!(fbx.skeleton.bone_names, gltf.skeleton.bone_names);
-    assert_eq!(fbx.skeleton.parent_indices, gltf.skeleton.parent_indices);
+    assert_eq!(
+        engine::skeleton_bone_count(&fbx.skeleton),
+        engine::skeleton_bone_count(&gltf.skeleton)
+    );
+    assert_eq!(
+        engine::skeleton_bone_names(&fbx.skeleton),
+        engine::skeleton_bone_names(&gltf.skeleton)
+    );
+    assert_eq!(
+        engine::skeleton_parent_indices(&fbx.skeleton),
+        engine::skeleton_parent_indices(&gltf.skeleton)
+    );
 
     // The concrete truth both frontends must reach.
-    assert_eq!(fbx.skeleton.bone_count, 3);
-    assert_eq!(fbx.skeleton.bone_names, vec!["Rig", "Bone0", "Bone1"]);
-    assert_eq!(fbx.skeleton.parent_indices, vec![-1, 0, 1]);
+    assert_eq!(engine::skeleton_bone_count(&fbx.skeleton), 3);
+    assert_eq!(engine::skeleton_bone_names(&fbx.skeleton), ["Rig", "Bone0", "Bone1"]);
+    assert_eq!(engine::skeleton_parent_indices(&fbx.skeleton), [-1, 0, 1]);
 }
 
 /// Both frontends emit the same number of clips with matching durations.
