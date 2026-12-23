@@ -174,6 +174,118 @@ fn window_setters_update_state_and_queue_backend_commands() {
 }
 
 #[test]
+fn window_geometry_reads_and_writes_through_the_engine() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let id = PRIMARY_WINDOW_ID.0;
+        let (mut width, mut height) = (0_i32, 0_i32);
+        let (mut x, mut y) = (0_i32, 0_i32);
+
+        assert_eq!(acacia_window_is_maximized_by_id(id), 0);
+        assert_eq!(
+            acacia_window_get_min_size_by_id(id, Out::from(&mut width), Out::from(&mut height)),
+            0
+        );
+        assert_eq!(
+            acacia_window_get_position_by_id(id, Out::from(&mut x), Out::from(&mut y)),
+            0
+        );
+
+        assert_eq!(acacia_window_set_maximized_by_id(id, 1), StatusCode::Ok);
+        assert_eq!(acacia_window_set_min_size_by_id(id, 1, 640, 360), StatusCode::Ok);
+        assert_eq!(acacia_window_set_position_by_id(id, -20, 48), StatusCode::Ok);
+
+        assert_eq!(acacia_window_is_maximized_by_id(id), 1);
+        assert_eq!(
+            acacia_window_get_min_size_by_id(id, Out::from(&mut width), Out::from(&mut height)),
+            1
+        );
+        assert_eq!((width, height), (640, 360));
+        assert_eq!(
+            acacia_window_get_position_by_id(id, Out::from(&mut x), Out::from(&mut y)),
+            1
+        );
+        assert_eq!((x, y), (-20, 48));
+
+        assert_eq!(acacia_window_set_min_size_by_id(id, 0, 0, 0), StatusCode::Ok);
+        assert_eq!(
+            acacia_window_get_min_size_by_id(id, Out::from(&mut width), Out::from(&mut height)),
+            0
+        );
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.resource::<WindowCommands>().queue,
+                [
+                    WindowCommand::SetMaximized {
+                        id: PRIMARY_WINDOW_ID,
+                        maximized: true
+                    },
+                    WindowCommand::SetMinSize {
+                        id: PRIMARY_WINDOW_ID,
+                        size: Some([640, 360])
+                    },
+                    WindowCommand::SetPosition {
+                        id: PRIMARY_WINDOW_ID,
+                        position: [-20, 48]
+                    },
+                    WindowCommand::SetMinSize {
+                        id: PRIMARY_WINDOW_ID,
+                        size: None
+                    },
+                ]
+            );
+            let state = world.resource::<WindowState>().clone();
+            assert_eq!(world.resource::<Windows>().primary(), Some(&state));
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn window_geometry_refuses_bad_values_and_unknown_windows() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let id = PRIMARY_WINDOW_ID.0;
+        let (mut width, mut height) = (7_i32, 7_i32);
+
+        assert_eq!(
+            acacia_window_set_min_size_by_id(id, 1, 0, 360),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "window size must be greater than zero");
+        assert_eq!(
+            acacia_window_set_min_size_by_id(id, 1, 640, -1),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_window_set_min_size_by_id(id, 2, 640, 360),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "has min size must be 0 or 1");
+        assert_eq!(acacia_window_set_maximized_by_id(id, 2), StatusCode::InvalidArgument);
+        assert_eq!(acacia_window_set_position_by_id(999, 0, 0), StatusCode::InvalidHandle);
+        assert_eq!(acacia_window_is_maximized_by_id(999), FFI_ERROR_BOOL);
+        assert_eq!(
+            acacia_window_get_min_size_by_id(999, Out::from(&mut width), Out::from(&mut height)),
+            FFI_ERROR_BOOL
+        );
+        assert_eq!(
+            acacia_window_get_position_by_id(id, Out::null(), Out::from(&mut height)),
+            FFI_ERROR_BOOL
+        );
+        assert_eq!(peek_last_error(), "out_x: null pointer");
+        assert_eq!(
+            acacia_window_get_min_size_by_id(id, Out::from(&mut width), Out::null()),
+            FFI_ERROR_BOOL
+        );
+        assert_eq!(peek_last_error(), "out_height: null pointer");
+        assert_eq!((width, height), (7, 7));
+        scope.with_mut(|world| assert!(world.resource::<WindowCommands>().queue.is_empty()));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn window_create_allocates_id_lists_state_and_queues_create() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {

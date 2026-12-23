@@ -9,7 +9,7 @@ use acacia_window::{
     PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowId, WindowState,
     WindowTheme, Windows,
 };
-use glam::{UVec2, Vec2};
+use glam::{IVec2, UVec2, Vec2};
 
 /// A window of the game, the twin of C# `Window`.
 ///
@@ -163,6 +163,57 @@ impl Window {
     /// Whether the window is minimized.
     pub fn minimized(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
         self.read(ctx, |state| state.minimized)
+    }
+
+    /// Whether the window is maximized, as the platform last reported it.
+    pub fn maximized(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
+        self.read(ctx, |state| state.maximized)
+    }
+
+    /// Maximize the window, or restore it. The platform says after the frame
+    /// whether it did.
+    pub fn set_maximized(&self, ctx: &mut ScriptCtx<'_>, maximized: bool) -> Result<(), WindowError> {
+        self.write(ctx, WindowCommand::SetMaximized { id: self.id, maximized })
+    }
+
+    /// The smallest client area the user can resize the window to, in
+    /// physical pixels, or `None` when it has no minimum or is gone.
+    pub fn min_size(&self, ctx: &ScriptCtx<'_>) -> Option<UVec2> {
+        self.read(ctx, |state| state.min_size.map(UVec2::from_array)).flatten()
+    }
+
+    /// Keep the user from resizing the client area below `size` physical
+    /// pixels, neither of them zero, or with `None` let them make it as
+    /// small as the platform allows.
+    pub fn set_min_size(&self, ctx: &mut ScriptCtx<'_>, size: Option<UVec2>) -> Result<(), WindowError> {
+        self.write(
+            ctx,
+            WindowCommand::SetMinSize {
+                id: self.id,
+                size: size.map(|size| size.to_array()),
+            },
+        )
+    }
+
+    /// Where the window's client area sits on the desktop, its top-left
+    /// corner in physical pixels, or `None` where the platform does not say,
+    /// as on Wayland, the web and mobile, or when the window is gone.
+    pub fn position(&self, ctx: &ScriptCtx<'_>) -> Option<IVec2> {
+        self.read(ctx, |state| state.desktop_origin.map(IVec2::from_array))
+            .flatten()
+    }
+
+    /// Move the window so its client area's top-left corner sits at
+    /// `position` on the desktop, in physical pixels. A platform that keeps
+    /// windows from placing themselves leaves it where it is.
+    pub fn set_position(&self, ctx: &mut ScriptCtx<'_>, position: IVec2) -> Result<(), WindowError> {
+        self.write(
+            ctx,
+            WindowCommand::SetPosition {
+                id: self.id,
+                position: position.to_array(),
+            },
+        )
     }
 
     /// Seconds an outstanding frame request has waited to be submitted for

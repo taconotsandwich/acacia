@@ -50611,6 +50611,150 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Return 1 when a runtime window is maximized, as the platform last reported it, 0 when it is not, or 255 when the window is unknown.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_maximized_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_window_is_maximized_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_is_maximized_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_is_maximized_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_is_maximized_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_is_maximized_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Maximize a runtime window, or restore it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_maximized_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_set_maximized_by_id_native(ulong window_id, byte maximized);
+
+    internal static StatusCode acacia_window_set_maximized_by_id(ulong window_id, byte maximized)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_maximized_by_id_native(window_id, maximized);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_maximized_by_id_native(window_id, maximized);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_maximized_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Write a runtime window's minimum client area size in physical pixels and return 1, return 0 when it has no minimum, or 255 when the window is unknown or an output is null.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_min_size_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_window_get_min_size_by_id_native(ulong window_id, IntPtr out_width, IntPtr out_height);
+
+    internal static byte acacia_window_get_min_size_by_id(ulong window_id, IntPtr out_width, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_min_size_by_id_native(window_id, out_width, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_min_size_by_id_native(window_id, out_width, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_min_size_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Set a runtime window's minimum client area size in physical pixels, or with has_min_size 0 clear it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_min_size_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_set_min_size_by_id_native(ulong window_id, byte has_min_size, int width, int height);
+
+    internal static StatusCode acacia_window_set_min_size_by_id(ulong window_id, byte has_min_size, int width, int height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_min_size_by_id_native(window_id, has_min_size, width, height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_min_size_by_id_native(window_id, has_min_size, width, height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_min_size_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Write where a runtime window's client area sits on the desktop, in physical pixels, and return 1, return 0 when the platform does not say, or 255 when the window is unknown or an output is null.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_position_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_window_get_position_by_id_native(ulong window_id, IntPtr out_x, IntPtr out_y);
+
+    internal static byte acacia_window_get_position_by_id(ulong window_id, IntPtr out_x, IntPtr out_y)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_position_by_id_native(window_id, out_x, out_y);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_position_by_id_native(window_id, out_x, out_y);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_position_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Move a runtime window so its client area's top-left corner sits at a desktop position in physical pixels.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_position_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_set_position_by_id_native(ulong window_id, int x, int y);
+
+    internal static StatusCode acacia_window_set_position_by_id(ulong window_id, int x, int y)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_position_by_id_native(window_id, x, y);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_position_by_id_native(window_id, x, y);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_position_by_id", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Read a 2D zone's authored header and active scalar slots.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

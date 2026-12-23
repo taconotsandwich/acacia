@@ -1,4 +1,4 @@
-use acacia_ffi_abi::{copy_exact, query_out_slice, utf8};
+use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_window::{WindowCommand, WindowId};
@@ -284,6 +284,119 @@ pub extern "C" fn acacia_window_set_theme_by_id(window_id: u64, theme: u8) -> St
         write_window_command(WindowCommand::SetTheme {
             id: WindowId(window_id),
             theme,
+        })
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_is_maximized_by_id(window_id: u64) -> u8 {
+    acacia_ffi_abi::guard(|| {
+        with_window_state_by_id(window_id, |state| u8::from(state.maximized)).unwrap_or(FFI_ERROR_BOOL)
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_set_maximized_by_id(window_id: u64, maximized: u8) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let maximized = match bool_from_u8(maximized, "maximized") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        write_window_command(WindowCommand::SetMaximized {
+            id: WindowId(window_id),
+            maximized,
+        })
+    })
+}
+
+/// Write the window's minimum client area size into `out_width` and
+/// `out_height`, and return 1, or return 0 when the window has no minimum and
+/// 255 when the window is unknown or an output is null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_get_min_size_by_id(
+    window_id: u64,
+    out_width: Out<'_, i32>,
+    out_height: Out<'_, i32>,
+) -> u8 {
+    acacia_ffi_abi::guard(|| {
+        for (name, null) in [("out_width", out_width.is_null()), ("out_height", out_height.is_null())] {
+            if null {
+                report(name, ArgError::Null { len: None });
+                return FFI_ERROR_BOOL;
+            }
+        }
+        match with_window_state_by_id(window_id, |state| state.min_size) {
+            Some(Some([width, height])) => {
+                out_width.write(width.min(i32::MAX as u32) as i32);
+                out_height.write(height.min(i32::MAX as u32) as i32);
+                1
+            }
+            Some(None) => 0,
+            None => FFI_ERROR_BOOL,
+        }
+    })
+}
+
+/// Set the window's minimum client area size in physical pixels, or with
+/// `has_min_size` 0 let it be made as small as the platform allows.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_set_min_size_by_id(
+    window_id: u64,
+    has_min_size: u8,
+    width: i32,
+    height: i32,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let has_min_size = match bool_from_u8(has_min_size, "has min size") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        // A negative side is as empty as a zero one, and the engine refuses both.
+        let size = has_min_size.then(|| [u32::try_from(width).unwrap_or(0), u32::try_from(height).unwrap_or(0)]);
+        write_window_command(WindowCommand::SetMinSize {
+            id: WindowId(window_id),
+            size,
+        })
+    })
+}
+
+/// Write where the window's client area sits on the desktop, in physical
+/// pixels, into `out_x` and `out_y`, and return 1, or return 0 when the
+/// platform does not say and 255 when the window is unknown or an output is
+/// null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_get_position_by_id(window_id: u64, out_x: Out<'_, i32>, out_y: Out<'_, i32>) -> u8 {
+    acacia_ffi_abi::guard(|| {
+        for (name, null) in [("out_x", out_x.is_null()), ("out_y", out_y.is_null())] {
+            if null {
+                report(name, ArgError::Null { len: None });
+                return FFI_ERROR_BOOL;
+            }
+        }
+        match with_window_state_by_id(window_id, |state| state.desktop_origin) {
+            Some(Some([x, y])) => {
+                out_x.write(x);
+                out_y.write(y);
+                1
+            }
+            Some(None) => 0,
+            None => FFI_ERROR_BOOL,
+        }
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_set_position_by_id(window_id: u64, x: i32, y: i32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        write_window_command(WindowCommand::SetPosition {
+            id: WindowId(window_id),
+            position: [x, y],
         })
     })
 }

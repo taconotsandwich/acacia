@@ -30,3 +30,30 @@ fn window_title_handles_no_project_no_world_unsaved_world_and_saved_world() {
     state.new_world("assets/worlds/untitled.acacia");
     assert_eq!(window_title(&state.snapshot()), "Starship — untitled.acacia");
 }
+
+#[test]
+fn the_main_windows_minimum_size_follows_its_scale_factor() {
+    use acacia_window::WindowCommand;
+
+    let mut world = World::new();
+    world.insert_resource(DocumentChrome::default());
+    world.insert_resource(WindowState {
+        scale_factor: 2.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(WindowCommands::default());
+    let min_size = |size| WindowCommand::SetMinSize {
+        id: PRIMARY_WINDOW_ID,
+        size: Some(size),
+    };
+
+    keep_min_size(&mut world);
+    keep_min_size(&mut world);
+    world.resource_mut::<WindowState>().scale_factor = 1.5;
+    keep_min_size(&mut world);
+
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        [min_size([2200, 1440]), min_size([1650, 1080])]
+    );
+}

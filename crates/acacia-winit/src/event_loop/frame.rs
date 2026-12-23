@@ -13,7 +13,7 @@ use acacia_window::{
     CurrentRenderWindow, CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands,
     WindowId as AcaciaWindowId, WindowState, Windows,
 };
-use winit::dpi::PhysicalSize;
+use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::{CursorIcon, Fullscreen};
 
@@ -174,16 +174,37 @@ impl AcaciaApp {
                     self.update_window_state(id, |state| state.title = title.clone());
                 }
                 WindowCommand::SetMinSize { id, size } => {
+                    let size = size.map(|[width, height]| [width.max(1), height.max(1)]);
                     if let Some(window) = self.windows.get(&id) {
-                        window.set_min_inner_size(
-                            size.map(|[width, height]| winit::dpi::LogicalSize::new(width.max(1), height.max(1))),
-                        );
+                        window.set_min_inner_size(size.map(|[width, height]| PhysicalSize::new(width, height)));
                     }
+                    self.update_window_state(id, |state| state.min_size = size);
+                }
+                WindowCommand::SetPosition { id, position } => {
+                    // winit places a window by its frame, and the position
+                    // names its client area, so the frame moves by how far
+                    // the client area sits inside it. A platform that keeps
+                    // windows from placing themselves has no position.
+                    let placed = self.windows.get(&id).and_then(|window| {
+                        let inner = window.inner_position().ok()?;
+                        let outer = window.outer_position().ok()?;
+                        window.set_outer_position(PhysicalPosition::new(
+                            position[0] - (inner.x - outer.x),
+                            position[1] - (inner.y - outer.y),
+                        ));
+                        Some(position)
+                    });
+                    self.update_window_state(id, |state| state.desktop_origin = placed);
                 }
                 WindowCommand::SetMaximized { id, maximized } => {
-                    if let Some(window) = self.windows.get(&id) {
+                    // What the platform says once asked: a platform that
+                    // maximizes later reports it with the resize it makes,
+                    // and one that cannot maximize says the window is not.
+                    let maximized = self.windows.get(&id).map_or(maximized, |window| {
                         window.set_maximized(maximized);
-                    }
+                        window.is_maximized()
+                    });
+                    self.update_window_state(id, |state| state.maximized = maximized);
                 }
                 WindowCommand::SetDocumentEdited { id, edited } => {
                     #[cfg(target_os = "macos")]

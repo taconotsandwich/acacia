@@ -1,3 +1,4 @@
+using Acacia.Engine.Mathematics;
 using static Acacia.Engine.NativeErrors;
 
 namespace Acacia.Engine.Window;
@@ -145,6 +146,72 @@ public sealed class Window
 
     /// <summary>Whether the window is minimized.</summary>
     public bool Minimized => ReadBoolByte(NativeMethods.acacia_window_is_minimized_by_id(Id.Value), nameof(Minimized));
+
+    /// <summary>
+    /// Whether the window is maximized, as the platform last reported it. Setting it maximizes or restores the
+    /// window; the platform says after the frame whether it did.
+    /// </summary>
+    public bool Maximized
+    {
+        get => ReadBoolByte(NativeMethods.acacia_window_is_maximized_by_id(Id.Value), nameof(Maximized));
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_maximized_by_id(Id.Value, value ? (byte)1 : (byte)0),
+                "failed to maximize or restore the window"
+            );
+    }
+
+    /// <summary>
+    /// The smallest client area the user can resize the window to, in physical pixels, or null when it has no
+    /// minimum.
+    /// </summary>
+    public unsafe WindowSize? MinSize
+    {
+        get
+        {
+            int width = 0;
+            int height = 0;
+            byte found = NativeMethods.acacia_window_get_min_size_by_id(Id.Value, (IntPtr)(&width), (IntPtr)(&height));
+            return ReadFound(found, nameof(MinSize)) ? new WindowSize(width, height) : null;
+        }
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_min_size_by_id(
+                    Id.Value,
+                    value is null ? (byte)0 : (byte)1,
+                    value?.Width ?? 0,
+                    value?.Height ?? 0
+                ),
+                "failed to set window minimum size"
+            );
+    }
+
+    /// <summary>
+    /// Where the window's client area sits on the desktop, its top-left corner in physical pixels, or null where
+    /// the platform does not say, as on Wayland, the web and mobile.
+    /// </summary>
+    public unsafe Vector2Int? Position
+    {
+        get
+        {
+            int x = 0;
+            int y = 0;
+            byte found = NativeMethods.acacia_window_get_position_by_id(Id.Value, (IntPtr)(&x), (IntPtr)(&y));
+            return ReadFound(found, nameof(Position)) ? new Vector2Int(x, y) : null;
+        }
+    }
+
+    /// <summary>
+    /// Moves the window so its client area's top-left corner sits at <paramref name="position"/> on the desktop, in
+    /// physical pixels. A platform that keeps windows from placing themselves leaves it where it is.
+    /// </summary>
+    public void SetPosition(Vector2Int position)
+    {
+        ThrowIfFailed(
+            NativeMethods.acacia_window_set_position_by_id(Id.Value, position.X, position.Y),
+            "failed to move window"
+        );
+    }
 
     /// <summary>Seconds an outstanding frame request has waited for presentation submission.
     /// Zero when idle. This is not a display scan-out timestamp.</summary>
@@ -358,6 +425,16 @@ public sealed class Window
         if (!double.IsFinite(value) || value <= 0d)
             throw new InvalidOperationException($"Native {name} must be finite and greater than zero.");
         return value;
+    }
+
+    /// <summary>Whether a native read that answers 1 for a value, 0 for none and 255 on error found one.</summary>
+    private static bool ReadFound(byte value, string name)
+    {
+        if (value is 0)
+            return false;
+        if (value is 1)
+            return true;
+        throw new InvalidOperationException(NativeErrors.Describe($"Failed to read window {name}"));
     }
 
     private static bool ReadBoolByte(byte value, string name)

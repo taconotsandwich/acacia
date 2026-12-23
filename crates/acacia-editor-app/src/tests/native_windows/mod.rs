@@ -107,9 +107,10 @@ fn a_floating_panel_opens_at_its_own_size_below_and_right_of_the_main_window() {
         world.resource::<WindowCommands>().queue,
         vec![
             WindowCommand::Create { id, descriptor },
+            // 320 by 240 logical pixels, at the main window's scale.
             WindowCommand::SetMinSize {
                 id,
-                size: Some([320, 240]),
+                size: Some([640, 480]),
             },
         ]
     );

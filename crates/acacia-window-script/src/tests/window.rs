@@ -5,7 +5,7 @@ use acacia_window::{
     PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowId, WindowState,
     WindowTheme, Windows,
 };
-use glam::{UVec2, Vec2};
+use glam::{IVec2, UVec2, Vec2};
 
 use super::*;
 
@@ -140,6 +140,48 @@ fn writes_to_the_main_window_show_in_its_reads_and_queue_for_the_platform() {
                     theme: WindowTheme::Light
                 },
                 WindowCommand::RequestClose { id },
+            ]
+        );
+    });
+}
+
+#[test]
+fn the_windows_geometry_reads_and_writes_like_the_c_abi() {
+    let (mut harness, node) = harness();
+    harness.ctx(node, |ctx| {
+        let main = Window::main();
+
+        assert_eq!(main.maximized(ctx), Some(false));
+        assert_eq!(main.min_size(ctx), None);
+        assert_eq!(main.position(ctx), None);
+
+        main.set_maximized(ctx, true).unwrap();
+        main.set_min_size(ctx, Some(UVec2::new(640, 360))).unwrap();
+        main.set_position(ctx, IVec2::new(-20, 48)).unwrap();
+        assert_eq!(
+            main.set_min_size(ctx, Some(UVec2::new(640, 0))),
+            Err(WindowError::EmptySize)
+        );
+
+        assert_eq!(main.maximized(ctx), Some(true));
+        assert_eq!(main.min_size(ctx), Some(UVec2::new(640, 360)));
+        assert_eq!(main.position(ctx), Some(IVec2::new(-20, 48)));
+        main.set_min_size(ctx, None).unwrap();
+        assert_eq!(main.min_size(ctx), None);
+        let id = WindowId::PRIMARY;
+        assert_eq!(
+            queued(ctx),
+            [
+                WindowCommand::SetMaximized { id, maximized: true },
+                WindowCommand::SetMinSize {
+                    id,
+                    size: Some([640, 360])
+                },
+                WindowCommand::SetPosition {
+                    id,
+                    position: [-20, 48]
+                },
+                WindowCommand::SetMinSize { id, size: None },
             ]
         );
     });

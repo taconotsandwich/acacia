@@ -17,7 +17,7 @@ Package: `acacia-window`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | `register`, the `domain_ffi_exports!` table, `write_window_command` and `with_window_state_by_id` over the engine's `write_window` and `read_window_state`, `window_error_status`, `ensure_window_resources`, `u8` encodings |
 | `lifecycle` | `acacia_window_create`, `acacia_window_exists`, `acacia_window_primary_id`, `acacia_window_count`, `acacia_window_get_ids` |
-| `properties` | Per-window getters and setters: size, title, mode, scale, focus, present mode, theme, cursor, close |
+| `properties` | Per-window getters and setters: size, minimum size, position, maximize, title, mode, scale, focus, present mode, theme, cursor, close |
 | `ffi_types` | Includes `src/ffi_types_window.rs` (`FfiWindowMode`, `FfiWindowDescriptor`), written by `acacia-bindgen` from `crates/acacia-bindgen/api/window.toml` |
 
 ## Key types
@@ -37,7 +37,9 @@ Package: `acacia-window`. Zone: runtime.
    refused window publishes no id and queues no command.
 4. A primary window change updates `Windows` and `WindowState` alike.
 5. Flag and enum getters return 255 on error; the title getter returns
-   its byte length, negated when the buffer is null or too small.
+   its byte length, negated when the buffer is null or too small. The
+   minimum size and position getters write through out pointers and
+   return 1, or 0 when the window has none, or 255 on error.
 6. A write first gives the world the window resources it lacks, with
    `ensure_window_resources`, so C# can write before a backend runs.
 7. A title or size is judged with the engine's `*_values` checks before

@@ -11205,8 +11205,11 @@ acacia-window-script	Acacia.Engine	method	Window	id	self	script
 acacia-window-script	Acacia.Engine	method	Window	is_primary	self	script
 acacia-window-script	Acacia.Engine	method	Window	logical_size	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	main	assoc	script
+acacia-window-script	Acacia.Engine	method	Window	maximized	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	min_size	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	minimized	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	mode	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	position	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	present_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	presentation_wait_seconds	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	request_close	self|fallible	script
@@ -11216,7 +11219,10 @@ acacia-window-script	Acacia.Engine	method	Window	scale_factor	self|fallible	scri
 acacia-window-script	Acacia.Engine	method	Window	set_cursor_lock_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_cursor_visible	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_height	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_maximized	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_min_size	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_mode	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_position	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_present_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_resizable	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_size	self|fallible	script

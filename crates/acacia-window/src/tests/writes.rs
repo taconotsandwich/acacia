@@ -135,6 +135,15 @@ fn applying_a_write_records_what_it_changes_in_the_windows_state() {
             id,
             theme: WindowTheme::Dark,
         },
+        WindowCommand::SetMinSize {
+            id,
+            size: Some([320, 240]),
+        },
+        WindowCommand::SetPosition {
+            id,
+            position: [-40, 120],
+        },
+        WindowCommand::SetMaximized { id, maximized: true },
         WindowCommand::RequestClose { id },
     ] {
         apply_window_command_state(&mut state, &checked(command));
@@ -142,12 +151,33 @@ fn applying_a_write_records_what_it_changes_in_the_windows_state() {
 
     assert_eq!(state.title, "Lighthouse");
     assert_eq!((state.width, state.height), (800, 600));
+    assert_eq!(state.min_size, Some([320, 240]));
+    assert_eq!(state.desktop_origin, Some([-40, 120]));
+    assert!(state.maximized);
     assert!(state.resized);
     assert_eq!(state.fullscreen, WindowMode::Exclusive);
     assert!(!state.resizable);
     assert_eq!(state.present_mode, PresentMode::Mailbox);
     assert_eq!(state.theme, WindowTheme::Dark);
     assert!(state.close_requested);
+}
+
+#[test]
+fn clearing_the_minimum_size_or_restoring_the_window_records_it() {
+    let id = PRIMARY_WINDOW_ID;
+    let mut state = WindowState {
+        min_size: Some([320, 240]),
+        maximized: true,
+        ..WindowState::default()
+    };
+
+    apply_window_command_state(&mut state, &checked(WindowCommand::SetMinSize { id, size: None }));
+    apply_window_command_state(
+        &mut state,
+        &checked(WindowCommand::SetMaximized { id, maximized: false }),
+    );
+
+    assert_eq!(state, WindowState::default());
 }
 
 #[test]
@@ -296,6 +326,17 @@ fn the_values_of_a_write_or_a_window_to_open_are_judged_without_a_window() {
     assert_eq!(check_window_command_values(&size(640, 0)), Err(WindowError::EmptySize));
     assert_eq!(check_window_command_values(&size(0, 480)), Err(WindowError::EmptySize));
     assert_eq!(check_window_command_values(&size(640, 480)), Ok(()));
+    let min_size = |size| WindowCommand::SetMinSize { id: gone, size };
+    assert_eq!(
+        check_window_command_values(&min_size(Some([320, 0]))),
+        Err(WindowError::EmptySize)
+    );
+    assert_eq!(
+        check_window_command_values(&min_size(Some([0, 240]))),
+        Err(WindowError::EmptySize)
+    );
+    assert_eq!(check_window_command_values(&min_size(Some([320, 240]))), Ok(()));
+    assert_eq!(check_window_command_values(&min_size(None)), Ok(()));
     assert_eq!(
         check_window_command_values(&WindowCommand::RequestClose { id: gone }),
         Ok(())

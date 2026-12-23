@@ -273,3 +273,61 @@ params = [
     { name = "window_id", type = "u64" },
 ]
 doc = "Request that a runtime window closes."
+
+[[functions]]
+name = "acacia_window_is_maximized_by_id"
+returns = "u8"
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return 1 when a runtime window is maximized, as the platform last reported it, 0 when it is not, or 255 when the window is unknown."
+
+[[functions]]
+name = "acacia_window_set_maximized_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "maximized", type = "u8" },
+]
+doc = "Maximize a runtime window, or restore it."
+
+[[functions]]
+name = "acacia_window_get_min_size_by_id"
+returns = "u8"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out_width", type = "*mut i32" },
+    { name = "out_height", type = "*mut i32" },
+]
+doc = "Write a runtime window's minimum client area size in physical pixels and return 1, return 0 when it has no minimum, or 255 when the window is unknown or an output is null."
+
+[[functions]]
+name = "acacia_window_set_min_size_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "has_min_size", type = "u8" },
+    { name = "width", type = "i32" },
+    { name = "height", type = "i32" },
+]
+doc = "Set a runtime window's minimum client area size in physical pixels, or with has_min_size 0 clear it."
+
+[[functions]]
+name = "acacia_window_get_position_by_id"
+returns = "u8"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out_x", type = "*mut i32" },
+    { name = "out_y", type = "*mut i32" },
+]
+doc = "Write where a runtime window's client area sits on the desktop, in physical pixels, and return 1, return 0 when the platform does not say, or 255 when the window is unknown or an output is null."
+
+[[functions]]
+name = "acacia_window_set_position_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+]
+doc = "Move a runtime window so its client area's top-left corner sits at a desktop position in physical pixels."

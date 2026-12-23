@@ -86,18 +86,21 @@ event loop or window.
    retried once after recovery, then dropped until more work arrives.
 7. A cursor grab falls back from `Locked` to `Confined` to `None` when
    the platform refuses one.
-8. Clipboard exchanges run in order off the event thread, so a slow
+8. A position names the client area; winit places the frame, so it moves
+   by the client area's offset inside it. Maximized state is read from
+   the platform when set and on each resize, which maximizing causes.
+9. Clipboard exchanges run in order off the event thread, so a slow
    paste never blocks redraw or close handling.
-9. Only writing-system keys take labels from the platform layout; every
-   other key keeps its US label.
-10. A press the platform cancels ends cancelled on every platform. On
+10. Only writing-system keys take labels from the platform layout; every
+    other key keeps its US label.
+11. A press the platform cancels ends cancelled on every platform. On
     the web the canvas bridge reports the browser's `pointercancel` for
     a mouse or pen, which winit leaves out.
-11. A finger is its own touch pointer on every platform. On the web the
+12. A finger is its own touch pointer on every platform. On the web the
     canvas bridge reports each finger to the window, which winit does
     not, from `pointerdown` through `pointerup` or `pointercancel`, at
     the window position winit gives the mouse at the same spot.
-12. winit's `suspended`, `resumed` and `memory_warning` set
+13. winit's `suspended`, `resumed` and `memory_warning` set
     `ApplicationLifecycle` and request a frame, so the scripting hosts
     deliver them; where winit sends none, nothing fires.
 

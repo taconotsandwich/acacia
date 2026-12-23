@@ -54,7 +54,9 @@ Package: `acacia-window`. Zone: runtime.
    order `acacia_window::engine::write_window` runs them on a `World`.
 3. The Rust twin has no `Cursor`: setting a cursor image needs a texture
    handle a script can hold.
-4. `size` and `set_size` take a `UVec2` where C# has `WindowSize`.
+4. `size` and `min_size` take a `UVec2` where C# has `WindowSize`, and
+   `position` an `IVec2` where C# has `Vector2Int`. `min_size` and
+   `position` read `None` for a window without one, as C# reads null.
 5. `Window` lives outside `acacia-window` because `acacia-script-host`
    with its `ui` feature depends on `acacia-window` through
    `acacia-ui-mount`, so the window crate cannot depend on it in turn.

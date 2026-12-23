@@ -4083,7 +4083,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_ids();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_min_size_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_mode_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_position_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_present_mode_by_id();
         #[cfg(feature = "acacia-window")]
@@ -4103,6 +4107,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_is_focused_by_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_is_maximized_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_is_minimized_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_is_resizable_by_id();
@@ -4117,7 +4123,13 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_cursor_visible_by_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_set_maximized_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_set_min_size_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_mode_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_set_position_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_present_mode_by_id();
         #[cfg(feature = "acacia-window")]
@@ -8323,7 +8335,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_ids as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_min_size_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_mode_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_position_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_present_mode_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
@@ -8343,6 +8359,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_focused_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_is_maximized_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_minimized_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_resizable_by_id as *const () as usize);
@@ -8357,7 +8375,13 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_cursor_visible_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_set_maximized_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_set_min_size_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_mode_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_set_position_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_present_mode_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]

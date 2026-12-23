@@ -200,6 +200,9 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                         })
                 };
 
+                // Maximizing and restoring both resize the window, so a
+                // resize is when the platform's answer is read.
+                let maximized = self.windows.get(&id).is_some_and(|window| window.is_maximized());
                 self.update_window_state(id, |ws| {
                     ws.width = size.width;
                     ws.height = size.height;
@@ -208,6 +211,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                         ws.scale_factor = scale_factor;
                     }
                     ws.minimized = false;
+                    ws.maximized = maximized;
                     ws.resized = true;
                 });
                 if let Some(gpu) = self.app.world.get_resource::<GpuDevice>()
