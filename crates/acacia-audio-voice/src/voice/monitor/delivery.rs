@@ -134,14 +134,9 @@ impl std::fmt::Debug for DeliveryQueue {
 }
 
 impl AudioVoiceMonitor {
-    pub fn route_delivery(&mut self, queue: DeliveryQueue) {
-        self.route_voice_delivery(queue, &mut None);
-    }
-
-    /// Routes the monitor of a voice built before it had a route. That voice
-    /// already holds the only marker writer, which moves to the route here, so
-    /// the markers it defers still reach the monitor and reach it once.
-    pub fn route_voice_delivery(&mut self, queue: DeliveryQueue, held: &mut Option<MarkerWriter>) {
+    /// Gives an unrouted monitor its route to `queue`, with the marker writer
+    /// from `held` or, when that is empty, the monitor's own.
+    pub(super) fn attach_delivery(&mut self, queue: DeliveryQueue, held: &mut Option<MarkerWriter>) {
         if self.1.is_none() {
             let writer = held.take().or_else(|| self.0.timeline.take_marker_writer());
             self.1 = Some(Arc::new(DeliveryRoute {

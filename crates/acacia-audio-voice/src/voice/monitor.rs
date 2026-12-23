@@ -128,31 +128,6 @@ impl AudioVoiceMonitor {
             None,
         ))
     }
-    /// Meter a block on its way out of the voice. `input` is the block before
-    /// the voice's gains and `output` the block after them. Peak and RMS take
-    /// every channel, and peak falls at a bus meter's rate. Gain is the ratio of
-    /// the two blocks' energy, so a silent input leaves it as it was.
-    pub fn record_contribution(&self, input: &[f32], output: &[f32], channels: usize, sample_rate: u32) {
-        let meter = &self.0.contribution;
-        let frames = output.len() / channels;
-        let decay = acacia_audio_core::units::meter_peak_decay(frames, sample_rate);
-        let held = f32::from_bits(meter.peak.load(Ordering::Relaxed)) * decay;
-        let (peak, energy_out) = block_levels(output);
-        let (_, energy_in) = block_levels(input);
-        store_finite(&meter.peak, peak.max(held));
-        store_finite(&meter.rms, (energy_out / output.len().max(1) as f64).sqrt() as f32);
-        if energy_in > 0.0 {
-            store_finite(&meter.rendered_gain, (energy_out / energy_in).sqrt() as f32);
-        }
-    }
-
-    /// This voice puts nothing into the mix right now.
-    pub fn clear_contribution(&self) {
-        let meter = &self.0.contribution;
-        for value in [&meter.rendered_gain, &meter.peak, &meter.rms] {
-            value.store(0, Ordering::Relaxed);
-        }
-    }
 
     pub fn position_seconds(&self) -> f64 {
         self.0.timeline.position()
@@ -169,23 +144,6 @@ impl AudioVoiceMonitor {
     pub fn dropped_markers(&self) -> u64 {
         self.0.timeline.dropped()
     }
-    pub fn take_marker_writer(&self) -> Option<MarkerWriter> {
-        if self.1.is_some() {
-            return None;
-        }
-        self.0.timeline.take_marker_writer()
-    }
-
-    pub fn rebase(&self, position: f64, offset: f64) {
-        self.0.timeline.rebase(position, offset);
-    }
-    pub fn record_progress(&self, progress: RenderProgress, writer: Option<&mut MarkerWriter>) {
-        if self.1.is_some() {
-            self.defer_progress(progress);
-            return;
-        }
-        self.0.timeline.record(progress, writer);
-    }
 
     pub fn read(&self) -> AudioVoiceStatus {
         let packed = self.0.status.load(Ordering::Acquire);
@@ -200,8 +158,35 @@ impl AudioVoiceMonitor {
 #[cfg(test)]
 #[path = "../tests/voice/monitor/storage.rs"]
 mod storage_tests;
+
+/// What the engine crates do to a monitor as they render, route and seek its
+/// voice. The `acacia-audio` script module does not export it, so a script
+/// only reads a monitor.
 pub trait AudioVoiceMonitorInternal: Sized {
     fn contribution(&self) -> VoiceContribution;
+
+    /// Meter a block on its way out of the voice. `input` is the block before
+    /// the voice's gains and `output` the block after them. Peak and RMS take
+    /// every channel, and peak falls at a bus meter's rate. Gain is the ratio of
+    /// the two blocks' energy, so a silent input leaves it as it was.
+    fn record_contribution(&self, input: &[f32], output: &[f32], channels: usize, sample_rate: u32);
+
+    /// This voice puts nothing into the mix right now.
+    fn clear_contribution(&self);
+
+    /// The writer of the marker queue, once, while no delivery route holds it.
+    fn take_marker_writer(&self) -> Option<MarkerWriter>;
+
+    fn rebase(&self, position: f64, offset: f64);
+
+    fn record_progress(&self, progress: RenderProgress, writer: Option<&mut MarkerWriter>);
+
+    fn route_delivery(&mut self, queue: delivery::DeliveryQueue);
+
+    /// Routes the monitor of a voice built before it had a route. That voice
+    /// already holds the only marker writer, which moves to the route here, so
+    /// the markers it defers still reach the monitor and reach it once.
+    fn route_voice_delivery(&mut self, queue: delivery::DeliveryQueue, held: &mut Option<MarkerWriter>);
 
     fn effect_meters(&self) -> &[acacia_audio_effects::cost::EffectMeter; acacia_audio_effects::MAX_EFFECTS];
 
@@ -241,6 +226,54 @@ impl AudioVoiceMonitorInternal for AudioVoiceMonitor {
             peak: f32::from_bits(meter.peak.load(Ordering::Relaxed)),
             rms: f32::from_bits(meter.rms.load(Ordering::Relaxed)),
         }
+    }
+
+    fn record_contribution(&self, input: &[f32], output: &[f32], channels: usize, sample_rate: u32) {
+        let meter = &self.0.contribution;
+        let frames = output.len() / channels;
+        let decay = acacia_audio_core::units::meter_peak_decay(frames, sample_rate);
+        let held = f32::from_bits(meter.peak.load(Ordering::Relaxed)) * decay;
+        let (peak, energy_out) = block_levels(output);
+        let (_, energy_in) = block_levels(input);
+        store_finite(&meter.peak, peak.max(held));
+        store_finite(&meter.rms, (energy_out / output.len().max(1) as f64).sqrt() as f32);
+        if energy_in > 0.0 {
+            store_finite(&meter.rendered_gain, (energy_out / energy_in).sqrt() as f32);
+        }
+    }
+
+    fn clear_contribution(&self) {
+        let meter = &self.0.contribution;
+        for value in [&meter.rendered_gain, &meter.peak, &meter.rms] {
+            value.store(0, Ordering::Relaxed);
+        }
+    }
+
+    fn take_marker_writer(&self) -> Option<MarkerWriter> {
+        if self.1.is_some() {
+            return None;
+        }
+        self.0.timeline.take_marker_writer()
+    }
+
+    fn rebase(&self, position: f64, offset: f64) {
+        self.0.timeline.rebase(position, offset);
+    }
+
+    fn record_progress(&self, progress: RenderProgress, writer: Option<&mut MarkerWriter>) {
+        if self.1.is_some() {
+            self.defer_progress(progress);
+            return;
+        }
+        self.0.timeline.record(progress, writer);
+    }
+
+    fn route_delivery(&mut self, queue: delivery::DeliveryQueue) {
+        self.attach_delivery(queue, &mut None);
+    }
+
+    fn route_voice_delivery(&mut self, queue: delivery::DeliveryQueue, held: &mut Option<MarkerWriter>) {
+        self.attach_delivery(queue, held);
     }
 
     fn effect_meters(&self) -> &[acacia_audio_effects::cost::EffectMeter; acacia_audio_effects::MAX_EFFECTS] {
