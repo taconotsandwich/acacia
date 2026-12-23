@@ -163,6 +163,12 @@ pub mod tilemap3d {
         TileData3D::decode_bytes(bytes)
     }
 
+    /// A tileset of `tiles`, sorted by id, or the first id two tiles share.
+    /// Tilesets are authored data: games load them, never build them.
+    pub fn new_tileset_3d(tiles: Vec<TileDef3D>) -> Result<Tileset3D, u32> {
+        Tileset3D::new(tiles)
+    }
+
     pub fn tileset_3d_tiles(tileset: &Tileset3D) -> &[TileDef3D] {
         tileset.all_tiles()
     }
