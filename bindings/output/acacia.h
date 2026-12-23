@@ -4511,6 +4511,7 @@ uint32_t acacia_net_local_client_id(uint64_t* out_conn);
 uint32_t acacia_net_server_start(const acacia_ffi_server_listener* listeners, int32_t listener_count, uint8_t host, const void* validator, void* validator_context, uint64_t* out_validator_lease);
 acacia_entity acacia_node_create_with_dimension(uint8_t dimension);
 acacia_status_code acacia_node_get_dimension(acacia_entity entity, uint8_t* out_dimension);
+acacia_status_code acacia_node_get_role(acacia_entity entity, uint8_t* out_role);
 uint8_t acacia_node_is_node(acacia_entity entity);
 uint8_t acacia_node_is_loaded_root(acacia_entity entity);
 acacia_status_code acacia_node_get_loaded_root_id(acacia_entity entity, uint8_t* out_node_id);

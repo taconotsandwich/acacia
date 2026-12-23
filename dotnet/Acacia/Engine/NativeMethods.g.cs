@@ -33378,6 +33378,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Get the role a node names for itself as a wire code (0 any, 1 client, 2 server). A node that names none is any.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_get_role")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_node_get_role_native(Entity entity, IntPtr out_role);
+
+    internal static StatusCode acacia_node_get_role(Entity entity, IntPtr out_role)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_get_role_native(entity, out_role);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_get_role_native(entity, out_role);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_get_role", __ffiStart);
+        }
+    }
+
     /// <summary>Return whether an entity is a user-facing Node.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_is_node")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
