@@ -12,7 +12,6 @@
     <Compile Include="Assets/AssetChanges.cs" />
     <Compile Include="Assets/AssetPostprocessor.cs" />
     <Compile Include="Assets/EditorAssetPostprocessorEntry.cs" />
-    <Compile Include="Assets/EditorJobStart.cs" />
     <Compile Include="Assets/ManagedAssetPostprocessors.cs" />
     <Compile Include="Assets/AssetChangesJson.cs" />
     <Compile Include="Build/BuildProfileId.cs" />
@@ -86,12 +85,6 @@
     <Compile Include="Inspection/InspectorTarget.cs" />
     <Compile Include="Inspection/FieldPath.cs" />
     <Compile Include="Inspection/InspectorValues.cs" />
-    <Compile Include="Launcher/LauncherProjectStatusKind.cs" />
-    <Compile Include="Launcher/LauncherSettings.cs" />
-    <Compile Include="Launcher/LauncherProjectStatus.cs" />
-    <Compile Include="Launcher/LauncherProjectInfo.cs" />
-    <Compile Include="Launcher/NewProjectOptions.cs" />
-    <Compile Include="Launcher/Launcher.cs" />
     <Compile Include="EditorBuildProcessorEntry.cs" />
     <Compile Include="ManagedBuildProcessors.cs" />
     <Compile Include="PlayerBuildJson.cs" />
@@ -189,6 +182,7 @@
     <Compile Include="Assets/AssetImporterDescriptor.cs" />
     <Compile Include="Assets/AssetImporterRegistry.cs" />
     <Compile Include="Assets/EditorAssets.cs" />
+    <Compile Include="Assets/EditorJobStart.cs" />
     <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="OnCodeDeinitializingAttribute.cs" />
     <Compile Include="OnCodeUnloadingAttribute.cs" />

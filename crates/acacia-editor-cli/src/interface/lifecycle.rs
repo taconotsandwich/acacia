@@ -1,7 +1,7 @@
 use crate::error::EditorCliError as Error;
 use acacia_editor_host::launcher::host_headless;
 use acacia_editor_protocol::{
-    EditorHostResponse, EditorHostValue,
+    EditorHostError, EditorHostErrorKind, EditorHostResponse, EditorHostValue,
     agentic::SessionRegistration,
     editor_lock::{EditorEndpoint, EditorLockError, EditorRecord, HostMode, ensure_closed, find_editor},
 };
@@ -116,7 +116,13 @@ async fn start_host(
         "spawn_editor_host",
         project = %project.display(),
     );
-    let record = tokio::task::spawn_blocking(move || span.in_scope(|| host_headless(project, socket, idle_timeout)))
+    if socket.is_some() {
+        return Err(Error::StartHost(EditorHostError {
+            kind: EditorHostErrorKind::InvalidArguments,
+            message: "A headless editor the launcher starts chooses its own socket.".into(),
+        }));
+    }
+    let record = tokio::task::spawn_blocking(move || span.in_scope(|| host_headless(project, idle_timeout)))
         .await?
         .map_err(Error::StartHost)?;
     let endpoint = record.endpoint.ok_or(Error::StoppedDuringStartup)?;

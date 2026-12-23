@@ -4,7 +4,6 @@ pub mod activity_actions;
 
 pub mod background_work;
 pub mod builds;
-pub(crate) mod editor_starts;
 pub mod extension_hooks;
 pub mod frame_diagnostics;
 pub mod game_view_metrics;

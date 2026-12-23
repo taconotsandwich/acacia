@@ -22,8 +22,8 @@ use crate::launch::headless::HeadlessOptions;
 use crate::launch::start::{StartedEditor, StartingEditor};
 use crate::project::checks::ProjectCheck;
 use crate::project::{
-    NewProject, ProjectInfo, ProjectStart, create_project, default_template_id, listed_path, project_folder,
-    project_info, register_project, scan_projects, set_project_root,
+    NewProject, ProjectInfo, ProjectStart, clear_recent_projects, create_project, default_template_id, listed_path,
+    project_folder, project_info, prune_recent_projects, register_project, scan_projects, set_project_root,
 };
 use crate::sessions::{ensure_closed, unregister_project};
 use crate::store::LauncherStore;
@@ -45,6 +45,7 @@ pub fn dispatch(
         LauncherRoute::LauncherLauncherCreateProject => create(store, fields),
         LauncherRoute::LauncherLauncherRegisterExistingProject => register(store, fields),
         LauncherRoute::LauncherLauncherRemoveRecentProject => remove(store, fields),
+        LauncherRoute::LauncherLauncherClearRecentProjects => clear_recent(store, fields),
         LauncherRoute::LauncherLauncherValidateProjectPath => check(store, fields),
         LauncherRoute::LauncherLauncherSettings => settings(store),
         LauncherRoute::LauncherLauncherSetSettings => set_settings(store, fields),
@@ -153,6 +154,20 @@ fn remove(
         return Err(LauncherError::ProjectNotListed(listed.display().to_string()).into());
     }
     unregister_project(store, &mut config, listed)?;
+    Ok(None)
+}
+
+fn clear_recent(
+    store: &LauncherStore,
+    fields: &BTreeMap<String, EditorHostValue>,
+) -> Result<Option<EditorHostValue>, EditorHostError> {
+    let missing_only = optional(fields, "missingOnly", "a bool", EditorHostValue::as_bool)?.unwrap_or(false);
+    let mut config = store.load_config()?.config;
+    if missing_only {
+        prune_recent_projects(store, &mut config)?;
+    } else {
+        clear_recent_projects(store, &mut config)?;
+    }
     Ok(None)
 }
 

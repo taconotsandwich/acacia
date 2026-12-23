@@ -45,7 +45,6 @@ impl EditorHost {
             Route::Application(route) => session::answer_application(snapshot, route),
             Route::Build(route) => session::answer_build(snapshot, route),
             Route::Diagnostics(route) => session::answer_diagnostics(snapshot, route, request),
-            Route::Launcher(route) => session::answer_launcher(snapshot, route, request),
             Route::Undo(route) => session::answer_undo(snapshot, route),
             Route::Assets(route) => assets::answer(snapshot, route, request),
             Route::Authoring(_)
@@ -54,7 +53,8 @@ impl EditorHost {
             | Route::ManagedEditor(_)
             | Route::Project(_)
             | Route::Builtin(_)
-            | Route::Agentic(_) => None,
+            | Route::Agentic(_)
+            | Route::Launcher(_) => None,
             Route::Package(route) => super::package_routes::query(snapshot, route, request),
             Route::Inspection(route) => super::routes::inspection::answer_queries(snapshot, route, request),
             Route::World(route) => world::answer(snapshot, route, request),

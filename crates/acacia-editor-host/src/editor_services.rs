@@ -25,7 +25,6 @@ mod asset_import;
 mod asset_preview;
 mod build_pipeline;
 mod component_guis;
-mod editor_start;
 mod error;
 mod extensions;
 #[cfg(any(test, feature = "test-support"))]
@@ -168,7 +167,7 @@ impl EditorServices {
     pub fn new(inputs: EditorServiceInputs) -> Result<Self, EditorServicesInitError> {
         #[cfg(test)]
         crate::initialize_editor_registry();
-        let project_windows = Rc::new(ProjectWindowCoordinator::from_current_process()?);
+        let project_windows = Rc::new(ProjectWindowCoordinator::from_installed_cli());
         let (visible, thumbnails) = inputs.world_views.map(WorldViews::split).unzip();
         {
             let mut session = inputs.session.borrow_mut();

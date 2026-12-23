@@ -13,7 +13,6 @@ pub(super) mod build;
 pub(super) mod diagnostics;
 pub(super) mod headless;
 pub(super) mod inspection;
-pub(super) mod launcher;
 pub(super) mod packages;
 pub mod profiler;
 pub(super) mod undo;
@@ -31,15 +30,17 @@ pub(super) fn dispatch(session: &mut EditorSession, route: Route, request: &Edit
         Route::Build(route) => build::dispatch(session, route, request),
         Route::Packages(route) => packages::dispatch(session, route, request),
         Route::WorldDocument(route) => world_document::dispatch(session, route, request),
-        Route::Launcher(route) => launcher::dispatch(session, route, request),
         Route::Assets(route) => assets::dispatch(session, route, request),
         Route::Undo(route) => undo::dispatch(session, route, request),
         Route::World(route) => world::dispatch(session, route, request),
         Route::Inspection(route) => inspection::dispatch(session, route, request),
         Route::Diagnostics(route) => diagnostics::dispatch(session, route, request),
         Route::Package(route) => super::package_routes::dispatch(session, route, request),
-        Route::Live(_) | Route::ManagedEditor(_) | Route::Project(_) | Route::Builtin(_) | Route::Agentic(_) => {
-            EditorHost::missing_route(&request.api)
-        }
+        Route::Live(_)
+        | Route::ManagedEditor(_)
+        | Route::Project(_)
+        | Route::Builtin(_)
+        | Route::Agentic(_)
+        | Route::Launcher(_) => EditorHost::missing_route(&request.api),
     }
 }

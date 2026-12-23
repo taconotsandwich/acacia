@@ -3,9 +3,7 @@
 
 use std::collections::HashSet;
 
-use acacia_editor_protocol::routes::{
-    ApplicationRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, LauncherRoute, UndoRoute,
-};
+use acacia_editor_protocol::routes::{ApplicationRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, UndoRoute};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use crate::host::{
@@ -50,19 +48,6 @@ pub(in crate::host) fn answer_diagnostics(
     match route {
         DiagnosticsRoute::DiagnosticsEditorConsoleGetEntries => Some(console_entries(snapshot, request)),
         DiagnosticsRoute::DiagnosticsEditorConsoleGetCommands => Some(console_commands()),
-        _ => None,
-    }
-}
-
-pub(in crate::host) fn answer_launcher(
-    snapshot: &EditorPanelSnapshot,
-    route: LauncherRoute,
-    request: &EditorHostRequest,
-) -> Option<EditorHostResponse> {
-    match route {
-        LauncherRoute::LauncherLauncherSettings
-        | LauncherRoute::LauncherLauncherRecentProjects
-        | LauncherRoute::LauncherLauncherValidateProjectPath => Some(snapshot.launcher.dispatch(route, request)),
         _ => None,
     }
 }

@@ -132,18 +132,6 @@ impl LauncherStore {
         Ok(LoadedConfig { config, set_aside })
     }
 
-    /// The recent projects the state file holds now, and none when it cannot
-    /// be read. Unlike [`Self::load_config`] this only reads: nothing is
-    /// written, dropped or set aside.
-    pub(crate) fn recent_records(&self) -> Vec<ProjectRecord> {
-        let state = fs::read_to_string(self.state_path())
-            .ok()
-            .and_then(|text| toml::from_str::<LauncherStateFile>(&text).ok());
-        state
-            .and_then(|state| normalize_records(state.recent_projects).ok())
-            .unwrap_or_default()
-    }
-
     /// Take what the files hold now into `config`. Every launcher, editor and
     /// `acacia new` writes them, so a copy read earlier is read again before
     /// it is changed and saved. When a file is gone or cannot be read any

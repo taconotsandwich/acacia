@@ -5,9 +5,6 @@ use crate::managed_editor::{
 #[derive(Debug, thiserror::Error)]
 pub enum EditorServicesInitError {
     #[error(transparent)]
-    CurrentExecutable(#[from] std::io::Error),
-
-    #[error(transparent)]
     PlayBackend(#[from] acacia_editor::session::SessionPlayError),
 }
 

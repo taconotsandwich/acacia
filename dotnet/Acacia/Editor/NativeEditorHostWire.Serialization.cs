@@ -5,7 +5,6 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
-using Acacia.Editor.Launcher;
 using Acacia.Editor.Undo;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.World;
@@ -254,14 +253,6 @@ internal static partial class NativeEditorHostWire
                 {
                     ["startFrame"] = EditorHostWireValue.U64(typed.StartFrame),
                     ["endFrame"] = EditorHostWireValue.U64(typed.EndFrame),
-                }
-            ),
-            NewProjectOptions typed => EditorHostWireValue.Object(
-                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
-                {
-                    ["name"] = EditorHostWireValue.String(typed.Name),
-                    ["location"] = EditorHostWireValue.String(typed.Location),
-                    ["templateId"] = EditorHostWireValue.String(typed.TemplateId),
                 }
             ),
             IReadOnlyList<NodeRef> typed => EditorHostWireValue.List(

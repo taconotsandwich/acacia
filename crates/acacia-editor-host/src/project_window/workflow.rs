@@ -39,12 +39,7 @@ impl ProjectWindowCoordinator {
 
     pub fn open_recent(&self, session: &mut EditorSession, path: &Path, current: Option<&Path>) -> ProjectUpdate {
         if validate_project_directory(path) != ProjectDirectoryStatus::Valid {
-            if let Err(error) = session.prune_recent_projects() {
-                session.push_console_entry(ConsoleEntry::error(
-                    format!("Pruning recents failed: {}", error.message),
-                    "project",
-                ));
-            }
+            session.prune_recent_projects();
             return ProjectUpdate {
                 notice: Some(ProjectNotice {
                     title: "Open Recent Project",
@@ -69,7 +64,7 @@ impl ProjectWindowCoordinator {
             refresh_recents: true,
             ..Default::default()
         };
-        let entry = match self.open(session, path) {
+        let entry = match self.open(path) {
             Ok(name) => ConsoleEntry::info(format!("Opened {name} in a new editor window."), "project"),
             Err(ProjectWindowError::EditorLock(error)) => {
                 update.notice = Some(ProjectNotice {
@@ -125,7 +120,7 @@ impl ProjectWindowCoordinator {
                 "project",
             )
         };
-        let entry = match self.create(session, &validated.project_dir, template) {
+        let entry = match self.create(&validated.project_dir, template) {
             Ok(()) => ConsoleEntry::info(
                 format!("Created {} and opened it in a new editor window.", validated.name),
                 "project",

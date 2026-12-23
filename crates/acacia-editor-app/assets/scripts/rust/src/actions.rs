@@ -99,9 +99,8 @@ pub fn execute(
         return Some(
             session
                 .with_session(|session| {
-                    session
-                        .clear_recent_projects()
-                        .map_err(|error| ShellActionError::RouteRejected(error.message))
+                    session.clear_recent_projects();
+                    Ok(())
                 })
                 .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );

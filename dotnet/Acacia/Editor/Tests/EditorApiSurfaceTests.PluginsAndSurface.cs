@@ -7,16 +7,14 @@ using Acacia.Editor.Windows;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Xunit;
-using EditorLauncher = Acacia.Editor.Launcher.Launcher;
 
 namespace Acacia.Editor.Tests;
 
 public sealed partial class EditorApiSurfaceTests
 {
     [Fact]
-    public void EditorSurface_IncludesLauncherAndDiagnosticsLayers()
+    public void EditorSurface_IncludesDiagnosticsLayer()
     {
-        Assert.Throws<EditorBridgeUnavailableException>(() => EditorLauncher.RecentProjects);
         Assert.Throws<EditorBridgeUnavailableException>(() => EditorConsole.GetEntries());
     }
 

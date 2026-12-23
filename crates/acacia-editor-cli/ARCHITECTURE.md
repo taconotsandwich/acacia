@@ -50,7 +50,8 @@ Package: `acacia-editor`. Zone: tooling.
 A `headless` command with no `--socket` goes to the editor that has the
 project open (`socket_of_open_editor`). When there is none it starts a
 host in this process on an ephemeral socket, or, with `run --detach`,
-has the launcher crate run this CLI as `internal editor-host`
+runs `Acacia.Launcher.Editor.Start` with `headless` through `acacia`, which
+runs this CLI as `internal editor-host`
 (`acacia_editor_host::launcher::host_headless`). `start_host` waits until
 that editor is ready, then the command proceeds through `resolve_target`
 and `EditorClient`.

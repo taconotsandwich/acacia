@@ -9,7 +9,7 @@ use acacia_editor::{
 };
 
 use super::*;
-use crate::launcher::{StoreLauncher, tests::list_as_recent};
+use crate::launcher::tests::{FileLauncher, list_as_recent};
 
 /// The selected timeline's duration on the Timeline panel, standing in for
 /// the timeline package's file fact, which this crate does not link.
@@ -66,7 +66,7 @@ fn published_timeline_duration(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn
 /// selected, and the path of the timeline's source file.
 fn timeline_session(
     temp: &tempfile::TempDir,
-    launcher: StoreLauncher,
+    launcher: FileLauncher,
 ) -> (SessionThread, std::path::PathBuf, acacia_console::LogCollectorSender) {
     crate::initialize_editor_registry();
     let root = temp.path().join("timelines");

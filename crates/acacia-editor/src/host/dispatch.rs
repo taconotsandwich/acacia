@@ -1,5 +1,5 @@
 use acacia_editor_protocol::routes::{
-    LauncherRoute, Route, RouteKind, RouteSpec, closest_routes_hint, route_spec, validate_argument_shape,
+    Route, RouteKind, RouteSpec, closest_routes_hint, route_spec, validate_argument_shape,
 };
 
 use crate::session::EditorSession;
@@ -10,7 +10,7 @@ use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostR
 impl EditorHost {
     /// Whether this host runs the route on a session. The rest are served by
     /// the editor services, C# editor code, the socket, the command line or the
-    /// launcher app.
+    /// launcher.
     pub const fn serves(spec: &RouteSpec) -> bool {
         !matches!(
             spec.route,
@@ -19,7 +19,7 @@ impl EditorHost {
                 | Route::Agentic(_)
                 | Route::Project(_)
                 | Route::Builtin(_)
-                | Route::Launcher(LauncherRoute::LauncherFocus)
+                | Route::Launcher(_)
         )
     }
 

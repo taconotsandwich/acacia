@@ -146,7 +146,6 @@ fn operations_outside_the_atomic_rule_are_refused_before_anything_runs() {
         (api::EDITOR_SESSION_SELECTION_CLEAR, json!({})),
         (api::PROJECT_BUILD, json!({})),
         (api::EDITOR_SESSION_UNDO_UNDO, json!({})),
-        (api::LAUNCHER_PROJECTS_LIST, json!({})),
         (api::EDITOR_SESSION_JOBS_CANCEL, json!({"jobId":"any"})),
         (api::EDITOR_SESSION_CLOSE, json!({})),
         (api::PROJECT_JOBS_READ_ARTIFACT, json!({"artifact":"any"})),

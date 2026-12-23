@@ -38,12 +38,12 @@ Package: `acacia-editor`. Zone: tooling.
 | `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, domain errors (`SessionPlayError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes` (`ManagedToolQueryError`), `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle`, `ToolActivationError` |
-| `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`RouteWorker` runs a Project route in an `acacia` process), scripts, settings tables, the edit journal |
+| `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`RouteWorker` runs a Project route in an `acacia` process; `resolve_acacia_binary` finds that program), scripts, settings tables, the edit journal |
 | `presentation`, `panels`, `viewport` | View state (`BuildTargetError`, `GameViewError`), panel descriptors and availability, viewport surface types |
 | `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
 | `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |
 | `protocol` | Refresh hints, `normalize_snapshot`, the session replay log (`SessionReplayError`) |
-| `launcher` | `SessionLauncher`, `LauncherHandle`, `RecentProjectEntry`, `EditorStart`, `StartedEditor` |
+| `launcher` | `SessionLauncher`, `RecentProjectEntry`, and the session's pruning and clearing of the recent projects |
 | `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings (`SettingsValueError`, including provider defaults resolved under authored files) and preferences |
 | `asset_tree`, `project_paths`, `authoring_source`, `file_stamp`, `project_capabilities` | Path math, node asset reading (`NodeAssetReadError`), file change stamps, per-project panel and build target availability (`ManifestError`) |
 | `play`, `test_play_backend` | Re-exports `acacia-editor-play`; a play backend that runs no game (`test-support`) |
@@ -57,10 +57,11 @@ Package: `acacia-editor`. Zone: tooling.
 - `EditorHost`: a stateless dispatcher over a session.
 - `SnapshotHandle`: a versioned shared slot holding the latest
   `EditorPanelSnapshot`.
-- `SessionLauncher`: the launcher as a session calls it, given by the host
-  (`EditorSession::with_launcher`). It answers the Launcher routes, which a
-  session without one refuses, starts editors on other projects for a host that
-  follows them (`EditorStart`) and records each project the session opens.
+- `SessionLauncher`: the launcher's project list as a session calls it, given
+  by the host (`EditorSession::with_launcher`). It names the file whose change
+  means new recents, lists the recent projects and takes projects off the list.
+  The editor serves no Launcher route: the command line runs them, and a
+  session without a launcher shows no list.
 
 ## Invariants and decisions
 

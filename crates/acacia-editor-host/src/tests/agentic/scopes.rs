@@ -2,7 +2,6 @@
 //! scope each route declares.
 
 use super::*;
-use crate::launcher::tests::launcher_in;
 use crate::managed_editor::fixture::{MANAGED_TEST_LOCK, managed_editor_dir};
 use crate::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, LoadedEditorDeclarations, shutdown_startup_session,
@@ -49,7 +48,6 @@ impl Editor {
         crate::initialize_editor_registry();
         let directory = tempfile::tempdir().unwrap();
         let (session, _) = EditorSession::create_project(directory.path().join("project"), None).unwrap();
-        let session = session.with_launcher(launcher_in(&directory.path().join("user")));
         let services = if headless {
             Rc::new(EditorServices::headless(session).unwrap())
         } else {
@@ -133,12 +131,9 @@ impl Editor {
     }
 }
 
-/// The route only the open launcher app serves.
-const LAUNCHER_APP_ROUTES: [&str; 1] = [api::LAUNCHER_FOCUS];
-
 fn specs_in(scopes: &[RouteScope]) -> BTreeSet<String> {
     routes::route_specs()
-        .filter(|spec| scopes.contains(&spec.scope) && !LAUNCHER_APP_ROUTES.contains(&spec.api))
+        .filter(|spec| scopes.contains(&spec.scope))
         .map(|spec| spec.api.to_owned())
         .collect()
 }
@@ -163,8 +158,8 @@ fn each_editor_serves_the_routes_of_its_scopes_and_refuses_the_others() {
         ),
     ];
     for (headless, served) in [
-        (false, &[Project, Launcher, Session, Window][..]),
-        (true, &[Project, Launcher, Session][..]),
+        (false, &[Project, Session, Window][..]),
+        (true, &[Project, Session][..]),
     ] {
         let editor = Editor::open(headless);
         editor.load_managed_code();

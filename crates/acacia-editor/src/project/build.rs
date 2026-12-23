@@ -29,7 +29,7 @@ pub(super) use managed::{
 use managed::{prepare_sdk_dotnet, reset_metadata_assembly_list, run_script_metadata_extraction};
 pub use process::BuildCancelHandle;
 pub(in crate::project) use process::run_cancellable_command;
-pub use worker::{RouteWorker, RouteWorkerError, prepare_route_worker};
+pub use worker::{RouteWorker, RouteWorkerError, prepare_route_worker, resolve_acacia_binary};
 
 fn dotnet_sdk() -> Result<acacia_scripting_build::DotnetSdk, EditorProjectError> {
     acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())

@@ -286,8 +286,8 @@ impl EditorSession {
         &mut self.presentation
     }
 
-    /// Keep the projects the session opens on `launcher`'s list, and answer
-    /// the Launcher routes through it.
+    /// Show the recent projects of `launcher`'s list, and take projects off
+    /// it.
     pub fn with_launcher(mut self, launcher: impl SessionLauncher + 'static) -> Self {
         self.launcher = LauncherHandle::new(launcher);
         self.recents_stamp = None;

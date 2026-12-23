@@ -590,78 +590,13 @@ fn launcher_with(temp: &Path, names: &[&str]) -> (LauncherStore, LauncherConfig)
 }
 
 fn recent_names(store: &LauncherStore) -> Vec<String> {
-    recent_projects(store).into_iter().map(|project| project.name).collect()
-}
-
-#[test]
-fn an_opened_project_joins_the_list_as_the_last_opened() {
-    let temp = tempfile::tempdir().unwrap();
-    let (store, mut config) = launcher_with(temp.path(), &["first", "second"]);
-    let outside = temp.path().join("outside");
-    fs::rename(config.project_root.join("first"), &outside).unwrap();
-
-    let opened = record_opened_project(&store, &mut config, outside.join("acacia.toml")).unwrap();
-
-    assert_eq!(opened.path, outside);
-    assert!(opened.valid && opened.last_opened_unix.is_some(), "{opened:?}");
-    let saved = store.load_config().unwrap().config;
-    assert_eq!(saved, config);
-    assert_eq!(saved.recent_projects[0].path, outside);
-    assert!(scan_projects(&saved).contains(&opened));
-
-    let again = config.project_root.join("second");
-    record_opened_project(&store, &mut config, &again).unwrap();
-    let recent: Vec<_> = recent_projects(&store)
-        .into_iter()
-        .map(|project| project.path)
-        .collect();
-    assert_eq!(recent, [again, outside, config.project_root.join("first")]);
-}
-
-#[test]
-fn a_folder_that_does_not_open_is_not_recorded() {
-    let temp = tempfile::tempdir().unwrap();
-    let (store, mut config) = launcher_with(temp.path(), &["game"]);
-    let empty = temp.path().join("empty");
-    fs::create_dir(&empty).unwrap();
-    let before = config.clone();
-
-    assert!(matches!(
-        record_opened_project(&store, &mut config, temp.path().join("gone")),
-        Err(LauncherError::ProjectNotFound(_))
-    ));
-    assert!(matches!(
-        record_opened_project(&store, &mut config, &empty),
-        Err(LauncherError::Manifest(_))
-    ));
-    assert_eq!(store.load_config().unwrap().config, before);
-}
-
-#[test]
-fn a_recent_project_is_named_by_its_manifest_or_else_its_folder() {
-    let temp = tempfile::tempdir().unwrap();
-    let (store, config) = launcher_with(temp.path(), &["gone", "renamed"]);
-    fs::remove_dir_all(config.project_root.join("gone")).unwrap();
-    let manifest = config.project_root.join("renamed/acacia.toml");
-    let text = fs::read_to_string(&manifest).unwrap();
-    fs::write(&manifest, text.replace("name = \"renamed\"", "name = \"card-grid\"")).unwrap();
-
-    assert_eq!(recent_names(&store), ["card-grid", "gone"]);
-}
-
-/// Reading the recent projects leaves the files alone, so watching the state
-/// file and reading it on every change does not change it again.
-#[test]
-fn recent_projects_that_cannot_be_read_are_none_and_stay_as_they_are() {
-    let temp = tempfile::tempdir().unwrap();
-    let store = LauncherStore::at(temp.path());
-    assert_eq!(recent_projects(&store), []);
-    assert!(!store.state_path().exists());
-
-    fs::create_dir_all(store.state_path().parent().unwrap()).unwrap();
-    fs::write(store.state_path(), "not a state file").unwrap();
-    assert_eq!(recent_projects(&store), []);
-    assert_eq!(fs::read_to_string(store.state_path()).unwrap(), "not a state file");
+    let config = store.load_config().unwrap().config;
+    config
+        .recent_projects
+        .iter()
+        .filter_map(|record| record.path.file_name())
+        .map(|name| name.to_string_lossy().into_owned())
+        .collect()
 }
 
 #[test]
@@ -678,6 +613,6 @@ fn forgotten_recent_projects_stay_on_the_list() {
     assert_eq!(config.known_projects, listed);
 
     clear_recent_projects(&store, &mut config).unwrap();
-    assert_eq!(recent_projects(&store), []);
+    assert!(recent_names(&store).is_empty());
     assert_eq!(store.load_config().unwrap().config.known_projects, listed);
 }

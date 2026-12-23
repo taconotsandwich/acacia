@@ -171,7 +171,6 @@ fn list_gives_the_scope_of_every_route_and_extension_tool() {
         for (operation, scope) in [
             (routes::api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE, "session"),
             (routes::api::PROJECT_BUILD, "project"),
-            (routes::api::LAUNCHER_PROJECTS_LIST, "launcher"),
             (routes::api::EDITOR_SESSION_JOBS_CANCEL, "session"),
             (routes::api::PROJECT_JOBS_READ_ARTIFACT, "project"),
             (routes::api::EDITOR_SESSION_STATUS, "session"),
@@ -184,6 +183,32 @@ fn list_gives_the_scope_of_every_route_and_extension_tool() {
             assert_eq!(listed(window_route), "window");
         }
     }
+    services.shutdown_with_host();
+}
+
+#[test]
+fn an_editor_leaves_the_launcher_routes_to_the_command_line() {
+    let services = fixture();
+    for tool in ["list", "run"] {
+        let refused = invoke(
+            &services,
+            tool,
+            json!({"operation":routes::api::LAUNCHER_PROJECTS_LIST}),
+        );
+        assert!(!refused.is_success(), "{tool}: {refused:?}");
+        let value = serde_json::to_value(refused.value).unwrap();
+        assert_eq!(value["error"]["code"], "wrong_scope", "{tool}: {value}");
+    }
+    let listed = invoke(&services, "list", json!({"query":"Acacia.Launcher"}));
+    let listed = serde_json::to_value(listed.value).unwrap();
+    assert!(
+        listed["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|tool| tool["scope"] != "launcher"),
+        "{listed}"
+    );
     services.shutdown_with_host();
 }
 

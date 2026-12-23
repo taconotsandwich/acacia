@@ -51,11 +51,12 @@ fn needs_worker(spec: &RouteSpec, request: &EditorHostRequest) -> bool {
     }
 }
 
-/// Whether this editor serves the routes of `scope`. Only a headed editor has
-/// windows for a route to act on.
+/// Whether this editor serves the routes of `scope`. The command line runs the
+/// Launcher routes, and only a headed editor has windows for a route to act on.
 fn serves_scope(services: &EditorServices, scope: RouteScope) -> bool {
     match scope {
-        RouteScope::Project | RouteScope::Launcher | RouteScope::Session => true,
+        RouteScope::Project | RouteScope::Session => true,
+        RouteScope::Launcher => false,
         RouteScope::Window => !services.agentic_board.headless(),
     }
 }

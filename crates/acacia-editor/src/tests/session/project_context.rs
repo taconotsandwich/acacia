@@ -135,8 +135,9 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
     let second_root = root.join("second");
     let (mut session, _) = EditorSession::create_project(&first_root, None).unwrap();
     EditorSession::create_project(&second_root, None).unwrap();
-    session = session.with_launcher(FileLauncher::new(temp.path().join("recents")));
-    session.record_opened_project(&first_root).unwrap();
+    let launcher = FileLauncher::new(temp.path().join("recents"));
+    launcher.list(&first_root);
+    session = session.with_launcher(launcher);
     session.replace_component_editors([("test.replacement.Marker".to_string(), false)], None);
 
     session.set_settings_categories(player_settings_categories());
@@ -374,19 +375,18 @@ fn the_session_rereads_the_recents_only_once_their_stamp_moves() {
     assert!(session.reread_recent_projects(), "a changed stamp reads the file");
     assert_eq!(published(&session), ["Other"], "another window's write shows");
 
-    session.clear_recent_projects().unwrap();
+    session.clear_recent_projects();
+    session.reread_recent_projects();
     assert!(published(&session).is_empty(), "the session's own write shows");
 }
 
-/// A session nobody handed a launcher opens a project and keeps no list.
+/// A session nobody handed a launcher shows no list, and has none to change.
 #[test]
 fn a_default_session_keeps_no_recent_projects() {
-    let temp = tempfile::tempdir().unwrap();
-    let project = temp.path().join("project");
-    EditorSession::create_project(&project, None).unwrap();
     let mut session = EditorSession::default();
 
-    assert_eq!(session.record_opened_project(&project), Ok(None));
+    session.prune_recent_projects();
+    session.clear_recent_projects();
 
     assert!(session.recent_projects().is_empty());
     assert!(session.publish_snapshot().recent_projects.is_empty());

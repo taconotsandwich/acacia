@@ -9,9 +9,7 @@ use acacia_editor::{
 };
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
-    routes::{
-        AssetsRoute, AuthoringRoute, LauncherRoute, Route, RouteKind, job_start_value, viewport_active_tool_value,
-    },
+    routes::{AssetsRoute, AuthoringRoute, Route, RouteKind, job_start_value, viewport_active_tool_value},
 };
 
 pub struct LiveOutcome {
@@ -205,7 +203,6 @@ fn answer_host(
             request,
         )
         .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
-        Route::Launcher(LauncherRoute::LauncherLauncherStartEditor) => return services.start_editor_route(request),
         _ => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
     };
     response.into()

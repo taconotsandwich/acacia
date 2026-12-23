@@ -122,7 +122,8 @@ pub(super) use asset_lifecycle::{
 pub use asset_lifecycle::{load_asset_registry, project_import_dependency_index, project_importable_extensions};
 pub use build::{
     BuildCancelHandle, BuildOutcome, BuildScriptsParams, RouteWorker, RouteWorkerError, ScriptBuildReport,
-    build_project_scripts, prepare_build_scripts_params, prepare_route_worker, run_build_scripts_blocking,
+    build_project_scripts, prepare_build_scripts_params, prepare_route_worker, resolve_acacia_binary,
+    run_build_scripts_blocking,
 };
 #[cfg(test)]
 use build::{

@@ -108,7 +108,7 @@ impl Fixture {
             logs,
             Some(Box::new(TestWorldView::new(1, 1))),
             &session.borrow(),
-            Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
+            Rc::new(ProjectWindowCoordinator::from_installed_cli()),
         );
         let (release, released) = std::sync::mpsc::channel();
         let builder = Arc::new(Builder {

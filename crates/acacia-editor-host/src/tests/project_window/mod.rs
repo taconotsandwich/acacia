@@ -1,24 +1,18 @@
-use std::collections::BTreeMap;
-use std::ffi::{OsStr, OsString};
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::editor_lock::{EditorLock, HostMode};
 
 use super::*;
 use crate::launcher::tests::launcher_in;
-use acacia_project::toolchain::PROCESS_LOCAL_STARTUP_ENVIRONMENT;
+use acacia_editor::project::RouteWorkerError;
+use acacia_editor_protocol::routes::api;
+use acacia_process_supervisor::write_executable;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     crate::initialize_editor_registry();
     EditorSession::default().with_launcher(launcher_in(&temp.path().join("user")))
-}
-
-fn command_environment(command: &Command) -> BTreeMap<OsString, Option<OsString>> {
-    command
-        .get_envs()
-        .map(|(key, value)| (key.to_os_string(), value.map(OsStr::to_os_string)))
-        .collect()
 }
 
 #[test]
@@ -49,8 +43,13 @@ fn child_reaping_preserves_a_live_sibling_then_reaps_it_after_exit() {
         .stderr(Stdio::null())
         .spawn()
         .expect("spawn child fixture");
-    let coordinator = ProjectWindowCoordinator::new(PathBuf::from("unused"));
-    coordinator.children.borrow_mut().push(child);
+    let coordinator = ProjectWindowCoordinator::new(Ok(PathBuf::from("unused")));
+    coordinator.children.borrow_mut().push(StartingEditor {
+        project: "fixture".into(),
+        child,
+        ended: None,
+        last_line: None,
+    });
 
     let deadline = Instant::now() + Duration::from_secs(2);
     while !ready_path.is_file() && Instant::now() < deadline {
@@ -72,59 +71,12 @@ fn child_reaping_preserves_a_live_sibling_then_reaps_it_after_exit() {
 }
 
 #[test]
-fn project_command_targets_the_bound_editor_and_selected_project() {
-    let coordinator = ProjectWindowCoordinator::new(PathBuf::from("/opt/acacia/bin/acacia-editor-app"));
-    let project = Path::new("/work/games/forest");
-
-    let command = coordinator.command_for_project(project);
-    let environment = command_environment(&command);
-
-    assert_eq!(command.get_program(), OsStr::new("/opt/acacia/bin/acacia-editor-app"));
-    assert_eq!(command.get_args().count(), 0);
-    assert_eq!(
-        environment.get(OsStr::new("ACACIA_EDITOR_PROJECT")),
-        Some(&Some(project.as_os_str().to_os_string()))
-    );
-}
-
-#[test]
-fn project_command_does_not_forward_process_local_startup_modes() {
-    let coordinator = ProjectWindowCoordinator::new(PathBuf::from("acacia-editor-app"));
-
-    let command = coordinator.command_for_project(Path::new("/work/games/forest"));
-    let environment = command_environment(&command);
-
-    for key in PROCESS_LOCAL_STARTUP_ENVIRONMENT {
-        assert_eq!(
-            environment.get(OsStr::new(key)),
-            Some(&None),
-            "{key} must be removed from the child environment"
-        );
-    }
-}
-
-#[test]
-fn project_command_inherits_the_graphics_backend_choice() {
-    let coordinator = ProjectWindowCoordinator::new(PathBuf::from("acacia-editor-app"));
-
-    let command = coordinator.command_for_project(Path::new("/work/games/forest"));
-
-    // Neither set nor removed, so a sibling window opens on the backend the
-    // launcher chose for the window that spawned it.
-    assert_eq!(
-        command_environment(&command).get(OsStr::new("ACACIA_GRAPHICS_BACKEND")),
-        None
-    );
-}
-
-#[test]
 fn open_reports_project_validation_before_attempting_to_spawn() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
-    let mut session = isolated_session(&temp);
+    let coordinator = ProjectWindowCoordinator::new(Ok(temp.path().join("missing-acacia")));
 
     let error = coordinator
-        .open(&mut session, &temp.path().join("missing-project"))
+        .open(&temp.path().join("missing-project"))
         .expect_err("invalid project must be rejected");
 
     assert!(matches!(error, ProjectWindowError::Project(_)));
@@ -135,13 +87,13 @@ fn a_project_that_is_open_is_refused_before_an_editor_starts_on_it() {
     let temp = tempfile::tempdir().expect("tempdir");
     let project = temp.path().join("open-project");
     EditorSession::create_project(&project, None).expect("create project");
-    let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
+    let coordinator = ProjectWindowCoordinator::new(Ok(temp.path().join("missing-acacia")));
     let mut session = isolated_session(&temp);
     let open = EditorLock::acquire(&project, HostMode::Live).expect("open the project");
     let named = format!("windowed editor with process id {}", std::process::id());
 
     let refused = coordinator
-        .open(&mut session, &project.join("acacia.toml"))
+        .open(&project.join("acacia.toml"))
         .expect_err("the project is open");
     assert!(matches!(refused, ProjectWindowError::EditorLock(_)), "{refused}");
     assert!(refused.to_string().contains(&named), "{refused}");
@@ -161,54 +113,131 @@ fn a_project_that_is_open_is_refused_before_an_editor_starts_on_it() {
     assert!(session.recent_projects().is_empty());
 
     drop(open);
-    assert!(matches!(
-        coordinator.open(&mut session, &project),
-        Err(ProjectWindowError::Spawn(_))
-    ));
-    let recents = session.recent_projects();
-    assert_eq!(recents.len(), 1, "a project is listed before its editor starts");
-    assert_eq!(Path::new(&recents[0].path), project.canonicalize().unwrap());
+    assert!(matches!(coordinator.open(&project), Err(ProjectWindowError::Spawn(_))));
 }
 
+/// An `acacia` that logs the route and arguments of each call in `calls`, and
+/// then does `more`.
+#[cfg(unix)]
+fn logging_acacia(folder: &Path, more: &str) -> (PathBuf, PathBuf) {
+    let acacia = folder.join("acacia");
+    let calls = folder.join("calls");
+    let script = format!("#!/bin/sh\necho \"$2 $4\" >> '{}'\n{more}\n", calls.display());
+    write_executable(&acacia, script.as_bytes()).unwrap();
+    (acacia, calls)
+}
+
+/// Wait for the `acacia` processes the coordinator started to end.
+fn finish_children(coordinator: &ProjectWindowCoordinator) {
+    for starting in coordinator.children.borrow_mut().iter_mut() {
+        starting.child.wait().unwrap();
+    }
+}
+
+#[cfg(unix)]
 #[test]
-fn a_created_project_stays_when_its_editor_does_not_start() {
+fn a_new_project_is_created_by_the_launcher_and_then_opened_by_it() {
     let temp = tempfile::tempdir().expect("tempdir");
     let project = temp.path().join("created-project");
-    let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
-    let mut session = isolated_session(&temp);
+    let (acacia, calls) = logging_acacia(temp.path(), "");
+    let coordinator = ProjectWindowCoordinator::new(Ok(acacia));
 
-    let error = coordinator
-        .create(&mut session, &project, "sample-core")
-        .expect_err("missing editor executable must reject the spawn");
+    coordinator
+        .create(&project, "sample-core")
+        .expect("created and started");
+    finish_children(&coordinator);
 
-    let ProjectWindowError::Spawn(source) = error else {
-        panic!("the created project must reach the spawn boundary: {error}");
-    };
-    assert_eq!(source.kind(), std::io::ErrorKind::NotFound);
-    assert!(project.join("acacia.toml").is_file());
-    assert!(session.project_path().is_empty());
-
-    let again = coordinator
-        .create(&mut session, &project, "sample-core")
-        .expect_err("the folder is taken");
-    assert!(matches!(again, ProjectWindowError::Project(_)), "{again}");
+    let create = format!(
+        "{} {}",
+        api::LAUNCHER_PROJECTS_CREATE,
+        serde_json::json!({"path": project.display().to_string(), "options": {"templateId": "sample-core"}})
+    );
+    let start = format!(
+        "{} {}",
+        api::LAUNCHER_EDITOR_START,
+        serde_json::json!({"project": project.display().to_string()})
+    );
+    assert_eq!(
+        std::fs::read_to_string(calls).unwrap().lines().collect::<Vec<_>>(),
+        [create, start]
+    );
 }
 
+#[cfg(unix)]
 #[test]
-fn a_new_project_starts_from_the_template_it_was_given() {
+fn a_project_the_launcher_refuses_to_create_is_not_opened() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
-    let mut session = isolated_session(&temp);
+    let (acacia, calls) = logging_acacia(
+        temp.path(),
+        "echo 'error: The template no-such-template does not exist.' >&2\nexit 1",
+    );
+    let coordinator = ProjectWindowCoordinator::new(Ok(acacia));
 
     let error = coordinator
-        .create(&mut session, &temp.path().join("forest"), "no-such-template")
+        .create(&temp.path().join("forest"), "no-such-template")
         .expect_err("the template does not exist");
 
     let ProjectWindowError::Project(error) = error else {
         panic!("the launcher refuses the template: {error}");
     };
-    assert!(error.message.contains("no-such-template"), "{}", error.message);
-    assert!(!temp.path().join("forest").exists());
+    assert_eq!(error.message, "The template no-such-template does not exist.");
+    assert_eq!(
+        std::fs::read_to_string(calls).unwrap().lines().count(),
+        1,
+        "no editor started"
+    );
+    assert!(coordinator.children.borrow().is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_start_the_launcher_refuses_reaches_the_console_with_the_project_name() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (acacia, _) = logging_acacia(
+        temp.path(),
+        &format!(
+            "case \"$2\" in {}) echo 'error: The editor package is missing.' >&2; exit 1;; esac",
+            api::LAUNCHER_EDITOR_START
+        ),
+    );
+    let coordinator = ProjectWindowCoordinator::new(Ok(acacia));
+    coordinator
+        .create(&temp.path().join("forest"), "sample-core")
+        .expect("created and started");
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut failures = Vec::new();
+    while failures.is_empty() && Instant::now() < deadline {
+        coordinator.reap_finished();
+        failures = coordinator.take_start_failures();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    assert_eq!(
+        failures,
+        ["Could not start an editor on forest: The editor package is missing."]
+    );
+    assert!(coordinator.children.borrow().is_empty());
+}
+
+#[test]
+fn without_the_command_line_no_window_opens_and_the_user_is_told_why() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let missing = RouteWorkerError::CliNotFound("could not find the `acacia` CLI".into());
+    let coordinator = ProjectWindowCoordinator::new(Err(missing));
+
+    let error = coordinator
+        .create(&temp.path().join("forest"), "sample-core")
+        .expect_err("there is no acacia to ask");
+
+    let ProjectWindowError::Spawn(source) = error else {
+        panic!("{error}");
+    };
+    assert_eq!(source.kind(), std::io::ErrorKind::NotFound);
+    assert!(
+        source.to_string().contains("could not find the `acacia` CLI"),
+        "{source}"
+    );
 }
 
 #[test]
@@ -219,12 +248,12 @@ fn opening_a_project_leaves_the_session_on_the_one_it_has() {
     let current_project = root.join("current-project");
     let candidate_project = root.join("candidate-project");
     let (session, _) = EditorSession::create_project(&current_project, None).expect("create current project");
-    let mut session = session.with_launcher(launcher_in(&temp.path().join("user")));
+    let session = session.with_launcher(launcher_in(&temp.path().join("user")));
     EditorSession::create_project(&candidate_project, None).expect("create candidate project");
-    let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
+    let coordinator = ProjectWindowCoordinator::new(Ok(temp.path().join("missing-acacia")));
 
     let error = coordinator
-        .open(&mut session, &candidate_project)
+        .open(&candidate_project)
         .expect_err("there is no editor to start");
 
     assert!(matches!(error, ProjectWindowError::Spawn(_)), "{error}");
@@ -234,7 +263,7 @@ fn opening_a_project_leaves_the_session_on_the_one_it_has() {
 #[test]
 fn open_recent_handles_missing_and_valid_projects_according_to_directory_status() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
+    let coordinator = ProjectWindowCoordinator::new(Ok(temp.path().join("missing-acacia")));
     let mut session = isolated_session(&temp);
 
     let missing = temp.path().join("missing-project");

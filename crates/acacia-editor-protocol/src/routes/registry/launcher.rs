@@ -139,6 +139,25 @@ route_group! {
         refresh: [],
         notes: [],
     }
+    LAUNCHER_PROJECTS_CLEAR_RECENT => LauncherLauncherClearRecentProjects {
+        api: "Acacia.Launcher.Projects.ClearRecent",
+        kind: Command,
+        scope: Launcher,
+        agent: true,
+        description: "Forget which projects were opened last. The list keeps every project.",
+        arguments: [
+            (
+                "missingOnly",
+                "bool",
+                false,
+                "Forget only the recent projects that would not open any more; defaults to false."
+            ),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
     LAUNCHER_FOCUS => LauncherFocus {
         api: "Acacia.Launcher.Focus",
         kind: Command,

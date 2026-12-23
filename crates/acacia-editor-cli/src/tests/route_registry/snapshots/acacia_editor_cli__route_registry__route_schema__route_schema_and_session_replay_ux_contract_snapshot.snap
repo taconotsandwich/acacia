@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 259,
-  "registeredRouteCount": 259,
+  "describedRouteCount": 260,
+  "registeredRouteCount": 260,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -1158,6 +1158,21 @@ expression: value
           "name": "path",
           "required": true,
           "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [],
+      "result": "command result",
+      "scope": "launcher"
+    },
+    {
+      "api": "Acacia.Launcher.Projects.ClearRecent",
+      "arguments": [
+        {
+          "name": "missingOnly",
+          "required": false,
+          "type": "bool"
         }
       ],
       "kind": "command",

@@ -134,7 +134,7 @@ weighs each step by how long it took in the project's `last.json`.
   `acacia-process-supervisor`, `acacia-scripting-tools` (`RouteError`);
   `objc2-foundation` for the macOS trash, `trash` elsewhere.
 - Dependents: `acacia-launcher-app`, `acacia-launcher-ui`, `acacia-cli`
-  (`acacia new`), `acacia-editor-host` (the Launcher routes of its session).
+  (`acacia new`, the Launcher routes of `acacia run` and `acacia mcp`).
 
 ## Testing
 
