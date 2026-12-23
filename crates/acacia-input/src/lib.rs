@@ -109,9 +109,16 @@ pub mod __private {
     pub use crate::fixed::{FixedFrameSample, InputButtonState};
     pub use crate::{ActionId, InputValue, MapId};
 
+    /// The handle of action `id` at `path`, whose value type is `kind`
+    /// (numbered as `InputValueKind::ffi_kind` numbers it) named `value`.
     #[cfg(feature = "action-maps")]
-    pub const fn input_action_from_generated<T>(id: u64, path: &'static str) -> crate::InputAction<T> {
-        crate::InputAction::from_generated(id, path)
+    pub const fn input_action_from_generated<T>(
+        id: u64,
+        path: &'static str,
+        kind: u8,
+        value: &'static str,
+    ) -> crate::InputAction<T> {
+        crate::InputAction::from_generated(id, path, crate::controls::InputValueType::from_generated(kind, value))
     }
 
     #[cfg(feature = "action-maps")]

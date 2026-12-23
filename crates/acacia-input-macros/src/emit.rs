@@ -86,12 +86,14 @@ fn map_items(module: &syn::Ident, map: &Map) -> syn::Result<(TokenStream, TokenS
     let handles = map.actions.iter().map(|action| handle_type(action.value));
     let ids = map.actions.iter().map(|action| action.id);
     let paths = map.actions.iter().map(|action| format!("{}/{}", map.name, action.name));
+    let kinds = map.actions.iter().map(|action| action.value_type.0);
+    let value_names = map.actions.iter().map(|action| action.value_type.1.as_str());
     let map_id = map.id;
     let map_name = &map.name;
     let input_api = input_api();
     let constant = quote! {
         pub const #constant: #module::#map_type = #module::#map_type {
-            #(#fields: #input_api::input_action_from_generated(#ids, #paths),)*
+            #(#fields: #input_api::input_action_from_generated(#ids, #paths, #kinds, #value_names),)*
         };
     };
     let frame = frame_items(map, &map_type, &fields)?;

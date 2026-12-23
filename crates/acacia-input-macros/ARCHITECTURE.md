@@ -29,6 +29,9 @@ Package: `acacia-input`. Zone: runtime.
   layouts plus the files listed in `layouts = [...]`.
 - `ValueKind`: what an action reads, choosing its `InputAction` type and
   its field in the map's `InputMapFrame`.
+- `Action::value_type`: the value type the action declares, its kind as
+  `InputValueKind::ffi_kind` numbers it and its name as C# names it, which
+  the handle's `InputValueType` carries.
 
 ## Invariants and decisions
 

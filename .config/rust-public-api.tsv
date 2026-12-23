@@ -5159,8 +5159,10 @@ acacia-input	Acacia.Engine	method	InputAction	raw_value	self	script
 acacia-input	Acacia.Engine	method	InputAction	read	self|fallible	script
 acacia-input	Acacia.Engine	method	InputAction	read_history	self	script
 acacia-input	Acacia.Engine	method	InputAction	read_value_or_default	self	script
+acacia-input	Acacia.Engine	method	InputAction	untyped	self	script
 acacia-input	Acacia.Engine	method	InputAction	user	self	script
 acacia-input	Acacia.Engine	method	InputAction	value	self	script
+acacia-input	Acacia.Engine	method	InputAction	value_type	self	script
 acacia-input	Acacia.Engine	method	InputAction	was_canceled_within	self	script
 acacia-input	Acacia.Engine	method	InputAction	was_performed_within	self	script
 acacia-input	Acacia.Engine	method	InputAction	with_user	self	script
@@ -5236,6 +5238,10 @@ acacia-input	Acacia.Engine	method	InputValueKind	from_action_type	assoc	script
 acacia-input	Acacia.Engine	method	InputValueKind	from_binding_kind	assoc	script
 acacia-input	Acacia.Engine	method	InputValueKind	from_editor_name	assoc	script
 acacia-input	Acacia.Engine	method	InputValueKind	type_id	self	script
+acacia-input	Acacia.Engine	method	InputValueType	kind	self	script
+acacia-input	Acacia.Engine	method	InputValueType	name	self	script
+acacia-input	Acacia.Engine	method	InputValueType	read	self|fallible	script
+acacia-input	Acacia.Engine	method	InputValueType	type_id	self	script
 acacia-input	Acacia.Engine	method	Key	code	self	script
 acacia-input	Acacia.Engine	method	Key	from_code	assoc|fallible	script
 acacia-input	Acacia.Engine	method	Key	from_index	assoc|fallible	script
@@ -5300,6 +5306,7 @@ acacia-input	Acacia.Engine	struct	InputUnpairedDeviceUse		pub_fields=device,cont
 acacia-input	Acacia.Engine	struct	InputUsage			script
 acacia-input	Acacia.Engine	struct	InputUsages			script
 acacia-input	Acacia.Engine	struct	InputUser			script
+acacia-input	Acacia.Engine	struct	InputValueType			script
 acacia-input	Acacia.Engine	struct	Keyboard			script
 acacia-input	Acacia.Engine	struct	KeyboardDevice			script
 acacia-input	Acacia.Engine	struct	MapId			script
