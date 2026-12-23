@@ -74,7 +74,9 @@ Package: `acacia-core`. Zone: runtime.
 2. `Update` pushes coalesce per event id, source, target and subject
    within the unread tail of the open frame: the latest payload wins and
    keeps its sequence. `Start`, `End` and `Cancel` keep exact order and
-   end any coalescing for their key.
+   end any coalescing for their key. Once at least half of a half-full
+   arena holds payloads that merges replaced, the next push compacts it,
+   so merging updates never crowd out other events.
 3. A caller cursor beyond the head or older than the window is reported
    in `status_flags` (`BATCH_STATUS_INVALID_CURSOR`,
    `BATCH_STATUS_CURSOR_OVERRUN`); a full buffer stops the batch with
