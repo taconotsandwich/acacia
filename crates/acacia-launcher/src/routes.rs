@@ -12,6 +12,7 @@ use acacia_editor_protocol::routes::LauncherRoute;
 use acacia_editor_protocol::{
     EditorHostError, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
+use acacia_pkg::error::PkgError;
 use acacia_project::manifest::ProjectManifest;
 use serde_json::json;
 
@@ -22,9 +23,9 @@ use crate::launch::headless::HeadlessOptions;
 use crate::launch::start::{StartedEditor, StartingEditor};
 use crate::project::checks::ProjectCheck;
 use crate::project::{
-    NewProject, ProjectInfo, ProjectStart, clear_recent_projects, create_project, default_template_id, listed_path,
-    project_folder, project_info, prune_recent_projects, register_project, scan_projects, set_package_root,
-    set_project_root,
+    NewProject, ProjectInfo, ProjectStart, clear_recent_projects, create_package, create_project, default_template_id,
+    listed_path, project_folder, project_info, prune_recent_projects, register_project, scan_projects,
+    set_package_root, set_project_root,
 };
 use crate::sessions::{ensure_closed, unregister_project};
 use crate::store::LauncherStore;
@@ -44,6 +45,7 @@ pub fn dispatch(
     let answer = match route {
         LauncherRoute::LauncherLauncherRecentProjects => list(store, fields),
         LauncherRoute::LauncherLauncherCreateProject => create(store, fields),
+        LauncherRoute::LauncherPackagesCreate => make_package(store, fields),
         LauncherRoute::LauncherLauncherRegisterExistingProject => register(store, fields),
         LauncherRoute::LauncherLauncherRemoveRecentProject => remove(store, fields),
         LauncherRoute::LauncherLauncherClearRecentProjects => clear_recent(store, fields),
@@ -99,16 +101,8 @@ fn new_project(
     config: &LauncherConfig,
     fields: &BTreeMap<String, EditorHostValue>,
 ) -> Result<NewProject, EditorHostError> {
-    const OPTIONS: [&str; 5] = ["name", "location", "templateId", "packages", "skipGitInit"];
-
     let none = BTreeMap::new();
-    let options = optional(fields, "options", "an object", object)?.unwrap_or(&none);
-    if let Some(unknown) = options.keys().find(|key| !OPTIONS.contains(&key.as_str())) {
-        return Err(invalid(format!(
-            "'options' has no '{unknown}'. It takes {}.",
-            OPTIONS.join(", ")
-        )));
-    }
+    let options = options(fields, &["name", "location", "templateId", "packages", "skipGitInit"])?.unwrap_or(&none);
     let name = optional(options, "name", "a string", EditorHostValue::as_str)?;
     let location = optional(options, "location", "a string", EditorHostValue::as_str)?;
     let template = optional(options, "templateId", "a string", EditorHostValue::as_str)?;
@@ -142,6 +136,54 @@ fn new_project(
         skip_git_init: optional(options, "skipGitInit", "a bool", EditorHostValue::as_bool)?.unwrap_or(false),
         ..new
     })
+}
+
+/// Create the package the arguments of `Packages.Create` describe, and answer
+/// its name and folder.
+fn make_package(
+    store: &LauncherStore,
+    fields: &BTreeMap<String, EditorHostValue>,
+) -> Result<Option<EditorHostValue>, EditorHostError> {
+    let config = store.load_config()?.config;
+    let (dir, name) = new_package(&config, fields)?;
+    let folder = create_package(&dir, &name)?;
+    Ok(Some(EditorHostValue::from_json(json!({
+        "name": name,
+        "path": folder.display().to_string(),
+    }))))
+}
+
+/// The folder and name of the package the arguments of `Packages.Create`
+/// describe: the folder `path`, which names it, or `options.name` in the
+/// folder `options.location`, for which the package root stands in.
+fn new_package(
+    config: &LauncherConfig,
+    fields: &BTreeMap<String, EditorHostValue>,
+) -> Result<(PathBuf, String), EditorHostError> {
+    let none = BTreeMap::new();
+    let options = options(fields, &["name", "location"])?.unwrap_or(&none);
+    let name = optional(options, "name", "a string", EditorHostValue::as_str)?;
+    let location = optional(options, "location", "a string", EditorHostValue::as_str)?;
+    match (optional(fields, "path", "a string", EditorHostValue::as_str)?, name) {
+        (Some(path), None) if location.is_none() => {
+            let dir = PathBuf::from(path);
+            let name = dir
+                .file_name()
+                .unwrap_or(dir.as_os_str())
+                .to_string_lossy()
+                .into_owned();
+            Ok((dir, name))
+        }
+        // Joined to the location, a name with a separator in it would leave
+        // only its last part to be checked.
+        (None, Some(name)) => Ok((
+            location.map_or(config.package_root.as_path(), Path::new).join(name),
+            name.to_owned(),
+        )),
+        _ => Err(invalid(
+            "A new package takes either 'path', or 'name' and a 'location' in 'options'.",
+        )),
+    }
 }
 
 fn register(
@@ -352,6 +394,26 @@ fn optional<'a, T>(
     }
 }
 
+/// The `options` object in `fields`, when there is one. A key other than
+/// those in `known` is refused, so a misspelt option is never ignored.
+fn options<'a>(
+    fields: &'a BTreeMap<String, EditorHostValue>,
+    known: &[&str],
+) -> Result<Option<&'a BTreeMap<String, EditorHostValue>>, EditorHostError> {
+    let options = optional(fields, "options", "an object", object)?;
+    if let Some(unknown) = options
+        .into_iter()
+        .flat_map(BTreeMap::keys)
+        .find(|key| !known.contains(&key.as_str()))
+    {
+        return Err(invalid(format!(
+            "'options' has no '{unknown}'. It takes {}.",
+            known.join(", ")
+        )));
+    }
+    Ok(options)
+}
+
 fn object(value: &EditorHostValue) -> Option<&BTreeMap<String, EditorHostValue>> {
     match value {
         EditorHostValue::Object(fields) => Some(fields),
@@ -386,7 +448,9 @@ impl From<LauncherError> for EditorHostError {
             LauncherError::EmptyProjectRoot
             | LauncherError::EmptyPackageRoot
             | LauncherError::InvalidProjectName(_)
-            | LauncherError::InvalidProjectPath(_) => EditorHostErrorKind::Validation,
+            | LauncherError::InvalidProjectPath(_)
+            | LauncherError::InvalidPackagePath(_)
+            | LauncherError::PackageCreate(PkgError::InvalidPackageName { .. }) => EditorHostErrorKind::Validation,
             LauncherError::NoProjectSelected
             | LauncherError::ProjectNotListed(_)
             | LauncherError::ProjectRemovalUnavailable
@@ -394,6 +458,7 @@ impl From<LauncherError> for EditorHostError {
             | LauncherError::SocketExists(_)
             | LauncherError::StartCancelled => EditorHostErrorKind::State,
             LauncherError::ProjectAlreadyExists(_)
+            | LauncherError::PackageCreate(PkgError::DirectoryExists { .. })
             | LauncherError::ProjectNotFound(_)
             | LauncherError::ProjectCreate(_)
             | LauncherError::ProjectNotOpened(_)
@@ -401,6 +466,7 @@ impl From<LauncherError> for EditorHostError {
             | LauncherError::EnginePackages(_)
             | LauncherError::UnsupportedEditorPackages { .. } => EditorHostErrorKind::Project,
             LauncherError::ConfigIO(_)
+            | LauncherError::PackageCreate(PkgError::IO(_))
             | LauncherError::EditorLock { .. }
             | LauncherError::StartupDir { .. }
             | LauncherError::LaunchLog { .. }
@@ -415,7 +481,9 @@ impl From<LauncherError> for EditorHostError {
             | LauncherError::StartNotFollowed(_)
             | LauncherError::ConfigDeserialize(_)
             | LauncherError::ConfigSerialize(_)
-            | LauncherError::EditorPackageManifestParse { .. } => EditorHostErrorKind::HostFailure,
+            | LauncherError::EditorPackageManifestParse { .. }
+            // `create_package` fails only in the ways above.
+            | LauncherError::PackageCreate(_) => EditorHostErrorKind::HostFailure,
         };
         Self {
             kind,

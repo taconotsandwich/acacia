@@ -35,6 +35,12 @@ pub enum LauncherError {
     #[error("project already exists at {0}")]
     ProjectAlreadyExists(String),
 
+    #[error("'{0}' is not a package folder's path")]
+    InvalidPackagePath(String),
+
+    #[error("failed to create package: {0}")]
+    PackageCreate(#[from] acacia_pkg::error::PkgError),
+
     #[error("project does not exist at {0}")]
     ProjectNotFound(String),
 

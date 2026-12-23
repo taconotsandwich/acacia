@@ -119,6 +119,27 @@ route_group! {
             "Without a template or a list of engine packages, the project starts from the default template.",
         ],
     }
+    LAUNCHER_PACKAGES_CREATE => LauncherPackagesCreate {
+        api: "Acacia.Launcher.Packages.Create",
+        kind: CommandValue,
+        scope: Launcher,
+        agent: true,
+        description: "Create a package: its manifest, asset and world folders, C# project and git repository.",
+        arguments: [
+            ("path", "string", false, "Folder of the new package, which names it. Alternative to a name in options."),
+            ("options", "object { name?: string, location?: string }", false, "Name and parent folder of the package."),
+        ],
+        result: "object { name: string, path: string }",
+        requirements: [],
+        refresh: [],
+        notes: [
+            "Either path or a name in options is required.",
+            "Without a location, the package goes into the launcher's folder for new packages.",
+            "The name is one folder name of ASCII letters, digits, '-', '_' and '.'.",
+            "A name that starts with '.' or is a Windows device name such as NUL is refused.",
+            "A folder that already exists is refused and left as it is.",
+        ],
+    }
     LAUNCHER_PROJECTS_REGISTER => LauncherLauncherRegisterExistingProject {
         api: "Acacia.Launcher.Projects.Register",
         kind: CommandValue,

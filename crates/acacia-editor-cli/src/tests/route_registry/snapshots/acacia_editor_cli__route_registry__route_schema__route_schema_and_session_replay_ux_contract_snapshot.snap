@@ -1198,6 +1198,26 @@ expression: value
       "scope": "launcher"
     },
     {
+      "api": "Acacia.Launcher.Packages.Create",
+      "arguments": [
+        {
+          "name": "path",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "options",
+          "required": false,
+          "type": "object { name?: string, location?: string }"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { name: string, path: string }",
+      "scope": "launcher"
+    },
+    {
       "api": "Acacia.Launcher.Projects.Register",
       "arguments": [
         {
@@ -5318,21 +5338,6 @@ expression: value
         "open-project"
       ],
       "result": "object { path: string }",
-      "scope": "project"
-    },
-    {
-      "api": "Acacia.Project.Packages.New",
-      "arguments": [
-        {
-          "name": "name",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "kind": "command",
-      "refresh": [],
-      "requirements": [],
-      "result": "command result",
       "scope": "project"
     },
     {

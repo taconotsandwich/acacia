@@ -24,9 +24,7 @@ pub use route::{
     cmd_pkg_add, cmd_pkg_install, cmd_pkg_list, cmd_pkg_new, cmd_pkg_override_path, cmd_pkg_publish, cmd_pkg_remove,
     cmd_pkg_update,
 };
-pub(crate) use route::{
-    run_add, run_install, run_list, run_new, run_override_path, run_publish, run_remove, run_update,
-};
+pub(crate) use route::{run_add, run_install, run_list, run_override_path, run_publish, run_remove, run_update};
 
 /// One package of a project's `packages.lock`.
 #[derive(Debug, Deserialize, Serialize)]

@@ -14,7 +14,8 @@ Package: none. Zone: tooling.
   cache and each project's checkout tree (`project_packages_dir`).
 - Owns the package boundary rules: package assets merge under `pkg://`
   keys, and package C# scripts compile from the package's own project.
-- Makes a new package's files (`scaffold`) for `acacia pkg new`.
+- Makes a new package's files (`scaffold`) for `acacia pkg new` and the
+  launcher's `Acacia.Launcher.Packages.Create`.
 - Holds no command-line surface and writes no project manifest: the
   `acacia pkg` commands in `acacia-cli` edit `acacia.toml` and
   `packages.lock` and call this crate.
@@ -115,8 +116,8 @@ Package: none. Zone: tooling.
   (cache, checkout and override locations), `acacia-process-supervisor`
   and `acacia-file-lock` (child processes and locks), `acacia-asset` and
   `acacia-binary` (asset registries and node values).
-- Dependents: `acacia-cli` (`acacia pkg`), `acacia-build`
-  (`crates/acacia-build/src/build/packages.rs`,
+- Dependents: `acacia-cli` (`acacia pkg`), `acacia-launcher` (`scaffold`),
+  `acacia-build` (`crates/acacia-build/src/build/packages.rs`,
   `crates/acacia-build/src/build/assets.rs`,
   `crates/acacia-build/src/build/managed_packages.rs`) and `acacia-editor`
   (`crates/acacia-editor/src/project/build/managed.rs`).

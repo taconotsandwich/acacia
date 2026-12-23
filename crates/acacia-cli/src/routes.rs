@@ -118,10 +118,6 @@ static ROUTES: &[HostedRoute] = &[
         run: pkg::run_override_path,
     },
     HostedRoute {
-        api: api::PROJECT_PACKAGES_NEW,
-        run: pkg::run_new,
-    },
-    HostedRoute {
         api: api::PROJECT_PACKAGES_PUBLISH,
         run: pkg::run_publish,
     },

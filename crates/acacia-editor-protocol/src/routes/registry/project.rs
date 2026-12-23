@@ -11,7 +11,6 @@ pub mod api {
     pub const PROJECT_PACKAGES_UPDATE: &str = "Acacia.Project.Packages.Update";
     pub const PROJECT_PACKAGES_LIST: &str = "Acacia.Project.Packages.List";
     pub const PROJECT_PACKAGES_OVERRIDE_PATH: &str = "Acacia.Project.Packages.OverridePath";
-    pub const PROJECT_PACKAGES_NEW: &str = "Acacia.Project.Packages.New";
     pub const PROJECT_PACKAGES_PUBLISH: &str = "Acacia.Project.Packages.Publish";
 }
 
@@ -33,7 +32,6 @@ pub enum ProjectRoute {
     PackagesUpdate,
     PackagesList,
     PackagesOverridePath,
-    PackagesNew,
     PackagesPublish,
 }
 
@@ -516,26 +514,6 @@ pub static ROUTES: &[RouteSpec] = &[
         refresh: &[],
         notes: &[],
         route: Route::Project(ProjectRoute::PackagesOverridePath),
-    },
-    RouteSpec {
-        constant: "PROJECT_PACKAGES_NEW",
-        api: api::PROJECT_PACKAGES_NEW,
-        kind: RouteKind::Command,
-        scope: RouteScope::Project,
-        requirements: &[],
-        agent: true,
-        off_thread: false,
-        description: "Create a package scaffold and its git repository in the working directory.",
-        arguments: &[RouteArgument {
-            name: "name",
-            ty: "string",
-            required: true,
-            description: "Package name, also the folder name.",
-        }],
-        result: "command result",
-        refresh: &[],
-        notes: &[],
-        route: Route::Project(ProjectRoute::PackagesNew),
     },
     RouteSpec {
         constant: "PROJECT_PACKAGES_PUBLISH",

@@ -102,6 +102,15 @@ pub fn set_package_root(
     store.save_config(config)
 }
 
+/// Create the package `name` in the folder `dir`, which must not exist yet,
+/// and answer that folder, made absolute.
+pub fn create_package(dir: &Path, name: &str) -> Result<PathBuf, LauncherError> {
+    let folder = std::path::absolute(expand_user_path(dir)?)
+        .map_err(|_| LauncherError::InvalidPackagePath(dir.display().to_string()))?;
+    acacia_pkg::scaffold::create_package(&folder, name, &scaffold::pinned_project_global_json())?;
+    Ok(folder)
+}
+
 pub fn scan_projects(config: &LauncherConfig) -> Vec<ProjectInfo> {
     scan_projects_with_editor_manifest(config, None)
 }
