@@ -2,6 +2,7 @@
 
 using System.Reflection;
 using Acacia.Engine.Behavior;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine.Tests;
 

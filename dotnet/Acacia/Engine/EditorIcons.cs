@@ -11,11 +11,7 @@ namespace Acacia.Tooling
 namespace Acacia.Engine
 #endif
 {
-#if ACACIA_EDITOR_ICONS_TOOLING && !ACACIA_ENGINE_PACKAGE_FILTERED
     internal static class EditorIcons
-#else
-    public static class EditorIcons
-#endif
     {
         public const string Camera = "editor:camera";
         public const string Photo = "editor:photo";

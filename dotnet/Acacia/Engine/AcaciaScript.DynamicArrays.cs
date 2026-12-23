@@ -20,6 +20,7 @@ public abstract partial class AcaciaScript
         return payload.Length < sizeof(int) ? null : DecodeStringPayload(payload);
     }
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected bool IsDynamicCollectionNull(uint fieldId, string name)
     {
         if (!ScriptThread.IsCurrent)
@@ -107,6 +108,7 @@ public abstract partial class AcaciaScript
     /// <see cref="AcaciaScript"/>
     /// subclasses and invoke these helpers through <c>this</c>. Never authored API.
     /// </remarks>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected int ReadArrayLength(uint fieldId, string name)
     {
         if (!ScriptThread.IsCurrent)
@@ -128,6 +130,7 @@ public abstract partial class AcaciaScript
     /// of native storage. <paramref name="tag"/> is the element's dynamic type tag,
     /// which the native side uses to bound the element width.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected T ReadArrayElementValue<T>(uint fieldId, string name, int index, byte tag)
         where T : unmanaged
     {
@@ -144,6 +147,7 @@ public abstract partial class AcaciaScript
     /// Overwrite one fixed-width (unmanaged) element of a woven array field in
     /// native storage, restamping the field.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteArrayElementValue<T>(uint fieldId, string name, int index, byte tag, T value)
         where T : unmanaged
     {
@@ -160,6 +164,7 @@ public abstract partial class AcaciaScript
     /// Read one string element of a woven array field, decoding the length-prefixed
     /// wire format. A <c>-1</c>-prefixed (null) element reads as <c>null</c>.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected string? ReadArrayElementString(uint fieldId, string name, int index)
     {
         if (!ScriptThread.IsCurrent)
@@ -170,6 +175,7 @@ public abstract partial class AcaciaScript
     }
 
     /// <summary>Overwrite one string element of a woven array field, restamping the field.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteArrayElementString(uint fieldId, string name, int index, string? value)
     {
         if (!ScriptThread.IsCurrent)
@@ -190,6 +196,7 @@ public abstract partial class AcaciaScript
     /// <c>null</c>. Backs a whole-array assignment (<c>arr = new T[n]</c>,
     /// <c>arr = null</c>), which restamps the field.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteArrayValue<T>(uint fieldId, string name, byte tag, T[]? value)
         where T : unmanaged
     {
@@ -203,6 +210,7 @@ public abstract partial class AcaciaScript
     /// Replace a woven string-array field's entire payload, or a null collection
     /// when <paramref name="value"/> is <c>null</c>. Restamps the field.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteArrayStringValue(uint fieldId, string name, string[]? value)
     {
         if (!ScriptThread.IsCurrent)
@@ -211,6 +219,7 @@ public abstract partial class AcaciaScript
         StoreDynamicFieldPayload(fieldId, EncodeStringArrayPayload(value));
     }
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected T ReadAggregateArrayElement<T>(uint fieldId, string name, int index, Func<byte[], T> decode)
     {
         if (!ScriptThread.IsCurrent)
@@ -219,6 +228,7 @@ public abstract partial class AcaciaScript
         return ScriptCollectionCodec<T>.DecodeAggregate(payload, decode);
     }
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteAggregateArrayElement<T>(uint fieldId, string name, int index, T value, Func<T, byte[]> encode)
     {
         if (!ScriptThread.IsCurrent)
@@ -227,6 +237,7 @@ public abstract partial class AcaciaScript
         SetArrayElement(fieldId, name, index, ArrayElementAggregateTag, payload);
     }
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeAggregateArray<T>(uint fieldId, string name, T[]? value, Func<T, byte[]> encode)
     {
         if (!ScriptThread.IsCurrent)

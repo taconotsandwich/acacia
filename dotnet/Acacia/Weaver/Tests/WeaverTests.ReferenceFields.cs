@@ -62,7 +62,7 @@ public sealed partial class WeaverTests
         // The per-type woven table records name:offset:size:tag for all three, in
         // offset order, with the 16-byte GUID-slot size and the ref tags (17/18).
         var attribute = Assert.Single(type.CustomAttributes, a =>
-            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            a.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         Assert.Equal(
             "1:AssetField:0:16:17;2:NodeField:16:16:18;3:CameraField:32:16:18",

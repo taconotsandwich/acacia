@@ -454,7 +454,7 @@ public sealed partial class ImportSafetyTests
         Assert.Single(getter.Overrides);
         Assert.Equal("Acacia.Engine.AcaciaScript", getter.Overrides[0].DeclaringType.FullName);
         CustomAttribute attribute = type.CustomAttributes.Single(candidate =>
-            candidate.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            candidate.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         Assert.Equal(layoutId, Assert.IsType<ulong>(attribute.ConstructorArguments[1].Value));
     }

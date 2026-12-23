@@ -36,6 +36,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.JavaScript;
 using System.Threading.Tasks;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine
 {

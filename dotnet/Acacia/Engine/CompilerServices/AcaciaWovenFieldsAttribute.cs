@@ -1,4 +1,6 @@
-namespace Acacia.Engine;
+using System.ComponentModel;
+
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Stamped by the Acacia IL weaver for every shipped script or reference layout, and for
@@ -24,6 +26,7 @@ namespace Acacia.Engine;
 /// </para>
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
+[EditorBrowsable(EditorBrowsableState.Never)]
 [NoRustTwin("The C# weaver and source generator read this marker; Rust has no weaver.")]
 public sealed class AcaciaWovenFieldsAttribute : Attribute
 {

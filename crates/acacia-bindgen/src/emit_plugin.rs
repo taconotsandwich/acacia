@@ -417,7 +417,7 @@ impl Plugin<'_> {
             out,
             "\n    [ModuleInitializer]\n    \
              internal static void RequireSignatures() =>\n        \
-             global::Acacia.Engine.NativePluginSignatures.Require(\n            \
+             global::Acacia.Engine.CompilerServices.NativePluginSignatures.Require(\n            \
              typeof({class}).Assembly,\n            \
              Library,\n            \
              \"{name}\"",

@@ -32,7 +32,7 @@ public sealed partial class WeaverTests
         // The weaver added exactly one private read-cache field, of the engine's
         // ScriptStringFieldCache type, to back the property.
         var cacheField = Assert.Single(type.Fields, f =>
-            f.FieldType.FullName == "Acacia.Engine.ScriptStringFieldCache"
+            f.FieldType.FullName == "Acacia.Engine.CompilerServices.ScriptStringFieldCache"
         );
         Assert.False(cacheField.IsPublic, "the read cache is a private implementation field");
 
@@ -65,7 +65,7 @@ public sealed partial class WeaverTests
         // A dynamic string has no fixed blob width, so its woven-table record is
         // name:0:0:13 (offset 0, size 0, dynamic-string tag 13).
         var attribute = Assert.Single(type.CustomAttributes, a =>
-            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            a.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         Assert.Equal("1:Message:0:0:13", (string)attribute.ConstructorArguments[2].Value);
     }
@@ -165,7 +165,7 @@ public sealed partial class WeaverTests
         // A dynamic array has no fixed blob slot, so its woven-table record is
         // name:0:0:19 (offset 0, size 0, dynamic-array tag 19).
         var attribute = Assert.Single(type.CustomAttributes, a =>
-            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            a.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         Assert.Equal("1:Numbers:0:0:240", (string)attribute.ConstructorArguments[2].Value);
     }
@@ -195,7 +195,7 @@ public sealed partial class WeaverTests
         Assert.Equal(0, CountCalls(getter.Body.Instructions, "ReadArrayElementValue"));
 
         var attribute = Assert.Single(type.CustomAttributes, a =>
-            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            a.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         Assert.Equal("1:Names:0:0:240", (string)attribute.ConstructorArguments[2].Value);
     }

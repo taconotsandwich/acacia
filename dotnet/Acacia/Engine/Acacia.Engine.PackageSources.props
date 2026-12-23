@@ -31,14 +31,14 @@
     <Compile Include="AcaciaScript.cs" />
     <Compile Include="AcaciaScript2D.cs" />
     <Compile Include="AcaciaScript3D.cs" />
-    <Compile Include="ScriptStringFieldCache.cs" />
+    <Compile Include="CompilerServices/ScriptStringFieldCache.cs" />
     <Compile Include="AcaciaScriptDictionary.cs" />
     <Compile Include="DictionaryWriteResult.cs" />
     <Compile Include="AcaciaScriptHashSet.cs" />
     <Compile Include="AcaciaScriptList.cs" />
-    <Compile Include="AcaciaWeavedAttribute.cs" />
-    <Compile Include="AcaciaInheritableFieldAttribute.cs" />
-    <Compile Include="AcaciaWovenFieldsAttribute.cs" />
+    <Compile Include="CompilerServices/AcaciaWeavedAttribute.cs" />
+    <Compile Include="CompilerServices/AcaciaInheritableFieldAttribute.cs" />
+    <Compile Include="CompilerServices/AcaciaWovenFieldsAttribute.cs" />
     <Compile Include="AddComponentMenuAttribute.cs" />
     <Compile Include="Application.cs" />
     <Compile Include="FrameRenderMode.cs" />
@@ -139,7 +139,7 @@
     <Compile Include="IEnableableComponent.cs" />
     <Compile Include="NativeComponentEnablement.cs" />
     <Compile Include="IHandle.cs" />
-    <Compile Include="IGeneratedScriptMethods.cs" />
+    <Compile Include="CompilerServices/IGeneratedScriptMethods.cs" />
     <Compile Include="IAwake.cs" />
     <Compile Include="IFixedUpdate.cs" />
     <Compile Include="ILateUpdate.cs" />
@@ -203,7 +203,7 @@
     <Compile Include="NativeLibraryResolver.cs" />
     <Compile Include="NativeMethods.cs" />
     <Compile Include="NativeMethods.g.cs" />
-    <Compile Include="NativePluginSignatures.cs" />
+    <Compile Include="CompilerServices/NativePluginSignatures.cs" />
     <Compile Include="NativeText.cs" />
     <Compile Include="Node.Hierarchy.cs" />
     <Compile Include="Node2D.cs" />
@@ -217,9 +217,9 @@
     <Compile Include="NodePose2D.cs" />
     <Compile Include="NodePose3D.cs" />
     <Compile Include="PhysicsGuards.cs" />
-    <Compile Include="PlayModeRuntime.Callbacks.cs" />
+    <Compile Include="CompilerServices/PlayModeRuntime.Callbacks.cs" />
     <Compile Include="ManagedServiceStartGate.cs" />
-    <Compile Include="PlayModeRuntime.cs" />
+    <Compile Include="CompilerServices/PlayModeRuntime.cs" />
     <Compile Include="Rendering/ColorSpace.cs" />
     <Compile Include="PlayerSettingsAsset.cs" />
     <Compile Include="PluginError.cs" />
@@ -1384,7 +1384,7 @@
     <Compile Include="Input/MouseDevice.cs" />
     <Compile Include="Input/PanGesture.cs" />
     <Compile Include="Input/PinchGesture.cs" />
-    <Compile Include="PlayModeRuntime.Input.cs" />
+    <Compile Include="CompilerServices/PlayModeRuntime.Input.cs" />
     <Compile Include="SchemeChangedDispatcher.cs" />
     <Compile Include="Input/TextInputOptions.cs" />
     <Compile Include="Input/TextInputSession.cs" />

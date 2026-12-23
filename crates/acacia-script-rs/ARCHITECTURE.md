@@ -10,8 +10,10 @@ Package: `acacia-core`. Zone: runtime.
 
 - Owns the game-facing surface, one explicit `pub use` per item: `script`
   re-exports the lifecycle traits, `ScriptCtx` and its handles, `Behavior`,
-  `Profiler`, `NodeRef`, the macros and `EditorIcons`; `script::editor`
-  holds the editor attributes (`plugin` only).
+  `Profiler`, `NodeRef` and the macros; `script::editor` holds the editor
+  attributes (`plugin` only). A script names an editor icon by its string,
+  as C# does, so `EditorIcons` is in `__private` only, for the default
+  icon the derive output names.
 - Owns `test_harness` (`test-harness`), the one `pub use` of
   `ScriptHarness` a game's tests name. It sits outside `script` because no
   script names it, so it is not script API and has no C# twin.
@@ -66,7 +68,7 @@ Package: `acacia-core`. Zone: runtime.
 ## Dependencies
 
 - `acacia-app`, `acacia-script-host`, `acacia-script-rs-derive` (`plugin`),
-  `acacia-api-desc`.
+  `acacia-api-desc` (`EditorIcons` in `__private`).
 - Dependents: games and project script crates, `acacia-runtime` through
   `scripting-rs` (its tests use the macros), the editor crates whose
   windows are Rust scripts, `acacia-boot-linkcheck`, and the test

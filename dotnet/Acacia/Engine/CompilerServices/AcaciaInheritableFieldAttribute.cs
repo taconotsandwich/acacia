@@ -1,4 +1,6 @@
-namespace Acacia.Engine;
+using System.ComponentModel;
+
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Emitted by the source generator for each serialized field a public, unsealed script
@@ -11,6 +13,7 @@ namespace Acacia.Engine;
 /// fields of <see cref="DeclaringType"/>, and its defaults.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+[EditorBrowsable(EditorBrowsableState.Never)]
 [NoRustTwin("The C# weaver and source generator read this marker; Rust has no weaver.")]
 public sealed class AcaciaInheritableFieldAttribute : Attribute
 {

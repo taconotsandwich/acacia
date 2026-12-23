@@ -200,9 +200,9 @@ namespace Acacia.Engine.Generated
     }
 }
 namespace Game {
-partial class @Pilot : global::Acacia.Engine.IGeneratedScriptMethods
+partial class @Pilot : global::Acacia.Engine.CompilerServices.IGeneratedScriptMethods
 {
-    void global::Acacia.Engine.IGeneratedScriptMethods.InvokeScriptMethod(ulong methodId, global::System.ReadOnlySpan<byte> arguments)
+    void global::Acacia.Engine.CompilerServices.IGeneratedScriptMethods.InvokeScriptMethod(ulong methodId, global::System.ReadOnlySpan<byte> arguments)
     {
         global::Acacia.Engine.Networking.RpcContext __context = global::Acacia.Engine.Networking.RpcContext.Read(ref arguments);
         var __reader = new global::Acacia.Engine.Networking.PostcardReader(arguments);

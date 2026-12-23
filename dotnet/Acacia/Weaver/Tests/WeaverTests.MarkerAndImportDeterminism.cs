@@ -128,7 +128,7 @@ public sealed partial class WeaverTests
     private const uint SelfDefinedTimestamp = 0x5F5E1000;
 
     /// Synthesize an assembly named "Acacia.Engine" that DEFINES
-    /// Acacia.Engine.AcaciaWeavedAttribute itself (a single-int-arg attribute) and
+    /// Acacia.Engine.CompilerServices.AcaciaWeavedAttribute itself (a single-int-arg attribute) and
     /// a method carrying sequence points, then write it with a portable PDB. This
     /// mirrors the real engine assembly's self-defined marker: the type lives in
     /// the module, and the module carries no Acacia.Engine reference. A fixed MVID,
@@ -147,7 +147,7 @@ public sealed partial class WeaverTests
 
         var attributeBase = module.ImportReference(typeof(Attribute));
         var attributeType = new TypeDefinition(
-            "Acacia.Engine",
+            "Acacia.Engine.CompilerServices",
             "AcaciaWeavedAttribute",
             TypeAttributes.Public | TypeAttributes.Sealed,
             attributeBase
@@ -402,7 +402,7 @@ public sealed partial class WeaverTests
             foreach (
                 (string name, string icon) in new[]
                 {
-                    ("Imported.Script2D", Acacia.Engine.EditorIcons.Camera),
+                    ("Imported.Script2D", "editor:camera"),
                     ("Imported.Script3D", "assets/icons/imported.png"),
                 }
             )
@@ -445,9 +445,9 @@ public sealed partial class WeaverTests
                 row => row.GetProperty("icon").GetString()!,
                 StringComparer.Ordinal
             );
-        Assert.Equal(Acacia.Engine.EditorIcons.Camera, icons["script://GameAssembly/Imported.Script2D"]);
+        Assert.Equal("editor:camera", icons["script://GameAssembly/Imported.Script2D"]);
         Assert.Equal("assets/icons/imported.png", icons["script://GameAssembly/Imported.Script3D"]);
-        Assert.Equal(Acacia.Engine.EditorIcons.Script, icons["script://GameAssembly/" + PlayerFqn]);
+        Assert.Equal("editor:code-bracket", icons["script://GameAssembly/" + PlayerFqn]);
         Assert.Contains(
             "acacia.component.SampleRequiredComponent",
             shipped.DescriptorManifestJson,

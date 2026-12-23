@@ -317,22 +317,33 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_play_enter\")]");
             sb.AppendLine(
                 "        public static int NativePlayEnter(nint bufPtr, int bufLen, nint outBufPtrPtr, nint "
-                    + "outBufLenPtr) => PlayModeRuntime.InvokeEnter(bufPtr, bufLen, outBufPtrPtr, outBufLenPtr);"
+                    + "outBufLenPtr) => global::Acacia.Engine.CompilerServices.PlayModeRuntime.InvokeEnter(bufPtr, "
+                    + "bufLen, outBufPtrPtr, outBufLenPtr);"
             );
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_play_begin_generation\")]");
             sb.AppendLine(
-                "        public static int NativePlayBeginGeneration() => PlayModeRuntime.InvokeBeginGeneration();"
+                "        public static int NativePlayBeginGeneration() => "
+                    + "global::Acacia.Engine.CompilerServices.PlayModeRuntime.InvokeBeginGeneration();"
             );
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_play_begin_exit\")]");
-            sb.AppendLine("        public static int NativePlayBeginExit() => PlayModeRuntime.InvokeBeginExit();");
+            sb.AppendLine(
+                "        public static int NativePlayBeginExit() => "
+                    + "global::Acacia.Engine.CompilerServices.PlayModeRuntime.InvokeBeginExit();"
+            );
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_play_exit\")]");
-            sb.AppendLine("        public static int NativePlayExit() => PlayModeRuntime.InvokeExit();");
+            sb.AppendLine(
+                "        public static int NativePlayExit() => "
+                    + "global::Acacia.Engine.CompilerServices.PlayModeRuntime.InvokeExit();"
+            );
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_play_free\")]");
-            sb.AppendLine("        public static void NativePlayFree(nint ptr) => PlayModeRuntime.InvokeFree(ptr);");
+            sb.AppendLine(
+                "        public static void NativePlayFree(nint ptr) => "
+                    + "global::Acacia.Engine.CompilerServices.PlayModeRuntime.InvokeFree(ptr);"
+            );
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_data_load\")]");
             sb.AppendLine(

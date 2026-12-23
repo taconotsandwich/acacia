@@ -105,11 +105,14 @@ namespace Acacia.SourceGenerator
             {
                 if (script.Namespace.Length != 0)
                     sb.AppendLine("namespace " + script.Namespace + " {");
-                sb.AppendLine($"partial class @{script.ClassName} : global::Acacia.Engine.IGeneratedScriptMethods");
+                sb.AppendLine(
+                    $"partial class @{script.ClassName} : "
+                        + "global::Acacia.Engine.CompilerServices.IGeneratedScriptMethods"
+                );
                 sb.AppendLine("{");
                 sb.AppendLine(
-                    "    void global::Acacia.Engine.IGeneratedScriptMethods.InvokeScriptMethod(ulong methodId, global::"
-                        + "System.ReadOnlySpan<byte> arguments)"
+                    "    void global::Acacia.Engine.CompilerServices.IGeneratedScriptMethods.InvokeScriptMethod("
+                        + "ulong methodId, global::System.ReadOnlySpan<byte> arguments)"
                 );
                 sb.AppendLine("    {");
                 sb.AppendLine(

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Http;
 using Microsoft.CodeAnalysis;
 using Xunit;

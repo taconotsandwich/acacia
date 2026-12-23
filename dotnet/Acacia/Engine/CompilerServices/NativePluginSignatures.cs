@@ -1,9 +1,10 @@
+using System.ComponentModel;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Checks a native plugin's generated bindings against the plugin they call. The
@@ -11,6 +12,7 @@ namespace Acacia.Engine;
 /// engine refuses to bind their imports while the plugin exports any of those
 /// functions with another signature, or with none.
 /// </summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 [NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static class NativePluginSignatures
 {

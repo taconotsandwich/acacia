@@ -115,7 +115,13 @@ namespace Acacia.SourceGenerator
             var fields = new List<(int Order, WovenInheritedField Field)>();
             foreach (AttributeData attribute in owner.ContainingAssembly.GetAttributes())
             {
-                if (!GeneratorTypes.IsExactEngineType(attribute.AttributeClass, "AcaciaInheritableFieldAttribute"))
+                if (
+                    !GeneratorTypes.IsEngineType(
+                        attribute.AttributeClass,
+                        "Acacia.Engine.CompilerServices",
+                        "AcaciaInheritableFieldAttribute"
+                    )
+                )
                     continue;
                 ImmutableArray<TypedConstant> arguments = attribute.ConstructorArguments;
                 if (!SymbolEqualityComparer.Default.Equals(arguments[0].Value as ISymbol, owner))
@@ -281,7 +287,7 @@ namespace Acacia.SourceGenerator
                 {
                     InheritableFieldDescription field = script.DeclaredFields[order];
                     string descriptorDefault = GeneratorStrings.Quote(field.Default.DescriptorDefaultValueJson);
-                    sb.Append("[assembly: global::Acacia.Engine.AcaciaInheritableField(typeof(")
+                    sb.Append("[assembly: global::Acacia.Engine.CompilerServices.AcaciaInheritableField(typeof(")
                         .Append(script.CodeQualifiedName)
                         .Append("), ")
                         .Append(GeneratorStrings.Quote(field.Name))

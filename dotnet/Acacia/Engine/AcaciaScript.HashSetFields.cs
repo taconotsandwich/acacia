@@ -7,6 +7,7 @@ namespace Acacia.Engine;
 
 public abstract partial class AcaciaScript
 {
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeDictionaryComponentRefs<TKey, TValue>(
         uint fieldId,
         string name,
@@ -23,6 +24,7 @@ public abstract partial class AcaciaScript
             ScriptCollectionCodec<TValue>.CreateReference(18, ResolveComponentElement<TValue>, ExtractComponentElement)
         );
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeHashSetValue<T>(
         uint fieldId,
         string name,
@@ -30,6 +32,7 @@ public abstract partial class AcaciaScript
         System.Collections.Generic.HashSet<T>? value
     ) => WriteWholeHashSet(fieldId, name, value, ScriptCollectionCodec<T>.CreateValue(elementTag));
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeAggregateHashSet<T>(
         uint fieldId,
         string name,
@@ -47,6 +50,7 @@ public abstract partial class AcaciaScript
             )
         );
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeHashSetAssetRefs<T>(
         uint fieldId,
         string name,
@@ -59,6 +63,7 @@ public abstract partial class AcaciaScript
             ScriptCollectionCodec<T>.CreateReference(17, GuidToAssetRef<T>, AssetRefToGuid<T>)
         );
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeHashSetNodeRefs<T>(uint fieldId, string name, System.Collections.Generic.HashSet<T>? value)
         where T : Node =>
         WriteWholeHashSet(
@@ -73,6 +78,7 @@ public abstract partial class AcaciaScript
             )
         );
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeHashSetComponentRefs<T>(
         uint fieldId,
         string name,
@@ -271,12 +277,14 @@ public abstract partial class AcaciaScript
             throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
     }
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected AggregateRootWriteBatch BeginAggregateRootWrite()
     {
         RequireCollectionThread();
         return new AggregateRootWriteBatch(this);
     }
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void CommitAggregateRootWrite(AggregateRootWriteBatch batch)
     {
         ArgumentNullException.ThrowIfNull(batch);

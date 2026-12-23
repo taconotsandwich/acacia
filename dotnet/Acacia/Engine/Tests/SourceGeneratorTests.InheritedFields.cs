@@ -66,6 +66,7 @@ public partial class SourceGeneratorTests
 
     private const string ProtectedWovenBaseLibrary = """
         using Acacia.Engine;
+        using Acacia.Engine.CompilerServices;
 
         [assembly: AcaciaInheritableField(typeof(Library.TickingBase), "_tickInterval", 0, true, "1", null)]
 
@@ -264,6 +265,7 @@ public partial class SourceGeneratorTests
 
     private const string PrivateWovenBaseLibrary = """
         using Acacia.Engine;
+        using Acacia.Engine.CompilerServices;
 
         [assembly: AcaciaInheritableField(typeof(Library.SharedBase), "_health", 0, true, "7", null)]
         [assembly: AcaciaInheritableField(typeof(Library.SharedBase), "_speed", 1, false, "0", null)]

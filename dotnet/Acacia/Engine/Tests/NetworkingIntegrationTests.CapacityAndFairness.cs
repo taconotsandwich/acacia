@@ -20,6 +20,7 @@
 
 using System.Net;
 using System.Net.Sockets;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Networking;
 using Xunit;
 
