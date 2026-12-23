@@ -32,7 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `file` | `NodeFile`, `NodeData`, `transforms`, `metadata`, `fields`, reference tables (`SerializedReferenceError`), `stable_node_uuid`, `stable_component_payload` and `ComponentPayloadError` |
 | `binary` | Packed format; `read`, `write` (`authoring`), `layout`, `read_layout`, `read_fault`, `entries`, `value_intern`, `references` (`node-references`), `scripts` |
-| `node_component` | `NodeComponent`, `DescriptorField`, `DescriptorFieldGroup`, the derive's registration glue |
+| `node_component` | `NodeComponent`, `DescriptorField`, `DescriptorFieldGroup` with `OptionalEntityRefField` and `OptionalCurveField` (a scalar `Curve` in its serde table, absent when unset), the derive's registration glue |
 | `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry`, `add_default_component` |
 | `load` | `format`, `validation`, `node_name`, `components`, `common`, `tree`, `instantiate`, `remap`, `transforms` |
 | `node_instance` | Instance expansion, override merging, script layer normalization |

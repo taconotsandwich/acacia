@@ -68,7 +68,9 @@ debugger window sends `ZoneDebugQueryRequest` (point, layers, anchor, type
 filter) to `acacia.zone` on the Play inspection session;
 `ZoneInspectionProvider` answers with `build_zone_debug_report` JSON.
 Without Play, `evaluate_session_state` and `evaluate_snapshot` build the
-same report from authored nodes and on-disk profiles in a scratch `World`.
+same report from authored nodes (with their `Falloff` curves) and on-disk
+profiles in a scratch `World`; each row's factor is `RawZoneRow::factor`,
+the falloff a query applies.
 
 ## Invariants and decisions
 

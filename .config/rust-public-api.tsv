@@ -10393,10 +10393,12 @@ acacia-zone	Acacia.Engine	field	ZoneHit	priority		script
 acacia-zone	Acacia.Engine	field	ZoneHit	profile		script
 acacia-zone	Acacia.Engine	field	ZoneHit	source		script
 acacia-zone	Acacia.Engine	method	Zone2D	blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	falloff	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone2D	layers	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	priority	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	profile	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	set_blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	set_falloff	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	set_layers	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	set_priority	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	set_profile	self	script
@@ -10406,16 +10408,19 @@ acacia-zone	Acacia.Engine	method	Zone2D	shape	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	validate	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone2D	weight	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	with_blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	with_falloff	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	with_layers	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	with_priority	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	with_profile	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	with_shape	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	with_weight	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	falloff	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone3D	layers	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	priority	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	profile	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	set_blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	set_falloff	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	set_layers	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	set_priority	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	set_profile	self	script
@@ -10425,6 +10430,7 @@ acacia-zone	Acacia.Engine	method	Zone3D	shape	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	validate	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone3D	weight	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	with_blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	with_falloff	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	with_layers	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	with_priority	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	with_profile	self	script

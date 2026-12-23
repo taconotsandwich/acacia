@@ -91,6 +91,70 @@ fn blend_distance_fades_the_zone_out_to_its_edge() {
     assert_eq!(density_at(&mut world, Vec3::new(9.0, 0.0, 0.0)), 0.0, "beyond");
 }
 
+/// A falloff that holds most of the weight through the first half of the
+/// band, then drops away.
+fn shoulder() -> Curve<f32> {
+    Curve::from_pairs([(0.0, 1.0), (0.5, 0.75), (1.0, 0.0)])
+}
+
+#[test]
+fn a_falloff_curve_shapes_the_fade_across_the_blend_band() {
+    let mut world = world();
+    let zone = sphere(1.0, 2.0, 1.0).with_falloff(Some(shoulder()));
+    spawn(&mut world, zone, Some(transform(Vec3::ZERO)));
+
+    assert_eq!(density_at(&mut world, Vec3::new(0.5, 0.0, 0.0)), 1.0, "inside");
+    assert_eq!(density_at(&mut world, Vec3::new(1.5, 0.0, 0.0)), 0.875, "a quarter in");
+    assert_eq!(density_at(&mut world, Vec3::new(2.0, 0.0, 0.0)), 0.75, "halfway");
+    assert_eq!(density_at(&mut world, Vec3::new(2.5, 0.0, 0.0)), 0.375);
+    assert_eq!(density_at(&mut world, Vec3::new(3.0, 0.0, 0.0)), 0.0, "blend edge");
+    assert_eq!(density_at(&mut world, Vec3::new(9.0, 0.0, 0.0)), 0.0, "beyond");
+}
+
+#[test]
+fn a_falloff_curve_is_clamped_to_the_unit_interval_and_scaled_by_weight() {
+    let mut world = world();
+    let overshoot = Curve::from_pairs([(0.0, 2.0), (0.5, -1.0), (1.0, 0.0)]);
+    let zone = Zone3D {
+        weight: 0.5,
+        ..sphere(1.0, 2.0, 1.0).with_falloff(Some(overshoot))
+    };
+    spawn(&mut world, zone, Some(transform(Vec3::ZERO)));
+
+    assert_eq!(density_at(&mut world, Vec3::new(1.0, 0.0, 0.0)), 0.5, "surface");
+    assert_eq!(density_at(&mut world, Vec3::new(1.25, 0.0, 0.0)), 0.5, "above one");
+    assert_eq!(density_at(&mut world, Vec3::new(2.0, 0.0, 0.0)), 0.0, "below zero");
+}
+
+#[test]
+fn a_falloff_that_is_not_normalized_fades_linearly_and_fails_validation() {
+    let mut world = world();
+    let stretched = Curve::from_pairs([(0.0, 1.0), (2.0, 1.0)]);
+    let zone = sphere(1.0, 2.0, 1.0).with_falloff(Some(stretched));
+    let error = zone.validate().unwrap_err();
+    assert_eq!(error.code, crate::ZoneErrorCode::InvalidValue);
+    assert_eq!(error.field.as_deref(), Some("falloff"));
+    spawn(&mut world, zone, Some(transform(Vec3::ZERO)));
+
+    assert_eq!(density_at(&mut world, Vec3::new(2.0, 0.0, 0.0)), 0.5, "linear halfway");
+    assert!(sphere(1.0, 2.0, 1.0).with_falloff(Some(shoulder())).validate().is_ok());
+}
+
+#[test]
+fn a_hit_reports_the_factor_its_falloff_gives() {
+    let mut world = world();
+    let near = spawn(
+        &mut world,
+        sphere(1.0, 2.0, 1.0).with_falloff(Some(shoulder())),
+        Some(transform(Vec3::ZERO)),
+    );
+    prepare_zones(&mut world);
+
+    let query = query_zones_3d(&world, Vec3::new(2.0, 0.0, 0.0), ZoneLayerMask::ALL).unwrap();
+    let hits: Vec<(Entity, f32)> = query.hits().map(|hit| (hit.source, hit.factor)).collect();
+    assert_eq!(hits, [(near, 0.75)]);
+}
+
 #[test]
 fn box_blend_measures_distance_to_the_nearest_point_of_the_box() {
     let mut world = world();

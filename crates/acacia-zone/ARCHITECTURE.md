@@ -9,8 +9,8 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the `Zone2D` and `Zone3D` node components, their shapes, and
-  `ZoneGeometry2D` and `ZoneGeometry3D` with projection and bounds.
+- Owns the `Zone2D` and `Zone3D` node components, their shapes and
+  falloff curves, and `ZoneGeometry2D`/`3D` with projection and bounds.
 - Owns `ZoneOverrideRegistry`, the `ZoneOverride` trait, `ZoneType`
   bindings and `ZoneRegistration` batches. A zone type registers a
   `SettingSchema` from `acacia-core` with a `ZoneResolveMode`; the
@@ -27,7 +27,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | Module wiring and crate-level re-exports |
-| `zone`, `zone2d`, `zone3d` | The components, their node descriptors and shape field groups |
+| `zone`, `zone2d`, `zone3d` | The components, their node descriptors, shape groups and `Falloff` (`OptionalCurveField`) |
 | `geometry2d`, `geometry3d` | Shapes, shape validation, `parry` geometry, `PlacedZone2D`, `PlacedZone3D` |
 | `registry`, `native_schemas` | Registry, bindings, batches; native schema records and the `__private` items the derive uses |
 | `resolve_mode`, `field_block` | `ZoneResolveMode`; building a `SettingBlock` from a `ZoneType` |
@@ -51,9 +51,9 @@ Package: `acacia-core`. Zone: runtime.
   the editor and engine build it with `engine::insert_zone_override`.
 - `SettingBlock` (core): one type's values, each a `SettingOverride`
   whose `overrides` flag says whether the zone sets that field.
-- `ZoneSnapshot3D` (and 2D): the prepared zones at a revision, global
-  rows and rows with bounds grown by the blend distance. `ZoneQuery3D`
-  holds one point's `ZoneHit`s (`hits`, `hits_into`); `ZoneQuery` wraps either.
+- `ZoneSnapshot3D` (and 2D): the prepared zones at a revision, global rows
+  and rows with bounds grown by the blend distance and their falloff.
+  `ZoneQuery3D` holds one point's `ZoneHit`s (`hits`, `hits_into`).
 
 ## Flow
 
@@ -67,9 +67,10 @@ rows of zones and transforms that changed, recompiles profiles when a
 profile's state or revision or the registry epoch changed, and publishes
 the next snapshot revision; with nothing changed the snapshot stays.
 A query skips rows outside its layer mask or the grown bounds, projects
-the point onto the rest, and takes the factor as the weight times a
-falloff of 1 inside, falling linearly to 0 at the blend distance. Hits
-sort by priority, global before bounded at a tie, then by entity.
+the point onto the rest, and takes the factor as the weight times 1
+inside, then the `falloff` curve (clamped to 0 to 1) at the fraction of
+the blend band, or a linear fall to 0 without one (`RawZoneRow::factor`).
+Hits sort by priority, global before bounded at a tie, then by entity.
 `resolve` starts from the caller's base value. Ordered types apply each
 overriding field in hit order, Lerp by the factor and Step once the
 factor reaches 0.5. Normalized types split weight from the highest
@@ -83,7 +84,8 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
    distance, invalid geometry, or a shape without an active global
    transform leaves the zone out with a `tracing` warning; a weight
    outside 0 to 1 is clamped, a negative blend distance is a hard edge,
-   and a missing or failing profile leaves the zone with no overrides.
+   a falloff not normalized over 0 to 1 fades linearly, and a missing or
+   failing profile leaves the zone with no overrides.
 2. Each type name has one owner, and one batch is pending at a time. A
    commit replaces only its owner's schemas, recompiles every live
    profile and advances the epoch when anything changed. Dropping a
@@ -108,7 +110,7 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
 ## Dependencies
 
 - Workspace: `acacia-api-desc`, `acacia-binary`, `acacia-core`,
-  `acacia-derive`; `acacia-ecs`, `acacia-loader`, `acacia-node` and
+  `acacia-curve`, `acacia-derive`; `acacia-ecs`, `acacia-loader`, `acacia-node` and
   `acacia-scripting-core` without default features. External: `glam`,
   `linkme`, `serde`, `tracing`; `parry2d` and `parry3d` by dimension.
 - `dependency_contract` (`zone_core_excludes_render_audio_and_physics`)
@@ -119,9 +121,8 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
   `parry2d` and `parry3d` optional, pinned to 0.31.1, and limited to the
   `alloc` and `required-features` features.
 - Edge feature purity (`crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs`) flags a game-linkable edge that turns on `authoring` here.
-- Dependents: 18 crates: the render, post, material, environment and
-  audio crates, `acacia-runtime`, `acacia-build`, `acacia-scripting-ffi`
-  and `acacia-zone-editor`.
+- Dependents: 18 crates: the render, post, material, environment and audio
+  crates, `acacia-runtime`, `acacia-build`, `acacia-scripting-ffi`, `acacia-zone-editor`.
 
 ## Features
 
@@ -140,8 +141,7 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
   nothing and that resolution allocations stay bounded.
 - `breadth.acacia-zone` runs the tests with the default features; the
   feature-coverage rows check each feature on Linux, macOS and Windows.
-- `formal.reachability.benchmark-workloads` compiles
-  `benches/zone_budget.rs` and `benches/zone_budget_wall.rs`.
+- `formal.reachability.benchmark-workloads` compiles `benches/zone_budget.rs` and `benches/zone_budget_wall.rs`.
 
 ## Entry points
 

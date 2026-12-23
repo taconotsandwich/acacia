@@ -2,6 +2,8 @@
 use std::sync::Arc;
 
 use acacia_core::{AssetRef, Entity};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_curve::Curve;
 #[cfg(feature = "dimension-2d")]
 use glam::Vec2;
 #[cfg(feature = "dimension-3d")]
@@ -39,6 +41,7 @@ pub(crate) struct BoundedZoneRow<G, B> {
     pub layers: u32,
     pub weight: f32,
     pub blend_distance: f32,
+    pub falloff: Option<Arc<Curve<f32>>>,
     pub expanded_bounds: B,
     pub geometry: Arc<G>,
     pub profile_slot: usize,
@@ -201,12 +204,20 @@ pub struct ZoneContribution<T> {
     pub value: T,
 }
 
+/// The factor a zone applies with at `distance` outside its shape: its full
+/// weight inside, then across the blend band the share `curve` gives at the
+/// distance's fraction of the band, or a linear fade without one, and nothing
+/// past the band.
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub(crate) fn falloff(weight: f32, blend_distance: f32, distance: f32) -> f32 {
+pub(crate) fn falloff(weight: f32, blend_distance: f32, curve: Option<&Curve<f32>>, distance: f32) -> f32 {
     let f = if distance <= 0.0 {
         1.0
-    } else if blend_distance > 0.0 {
-        (1.0 - distance / blend_distance).max(0.0)
+    } else if blend_distance > 0.0 && distance <= blend_distance {
+        let t = distance / blend_distance;
+        match curve {
+            Some(curve) => curve.sample(t).clamp(0.0, 1.0),
+            None => 1.0 - t,
+        }
     } else {
         0.0
     };
@@ -255,7 +266,7 @@ fn evaluate_snapshot_2d(
         if row.layers & mask == 0 {
             continue;
         }
-        let factor = falloff(row.weight, 0.0, 0.0);
+        let factor = falloff(row.weight, 0.0, None, 0.0);
         if factor == 0.0 {
             continue;
         }
@@ -284,7 +295,7 @@ fn evaluate_snapshot_2d(
             continue;
         }
         let d = row.geometry.project(point).distance;
-        let factor = falloff(row.weight, row.blend_distance, d);
+        let factor = falloff(row.weight, row.blend_distance, row.falloff.as_deref(), d);
         if factor == 0.0 {
             continue;
         }
@@ -328,7 +339,7 @@ fn evaluate_snapshot_3d(
         if row.layers & mask == 0 {
             continue;
         }
-        let factor = falloff(row.weight, 0.0, 0.0);
+        let factor = falloff(row.weight, 0.0, None, 0.0);
         if factor == 0.0 {
             continue;
         }
@@ -359,7 +370,7 @@ fn evaluate_snapshot_3d(
             continue;
         }
         let d = row.geometry.project(point).distance;
-        let factor = falloff(row.weight, row.blend_distance, d);
+        let factor = falloff(row.weight, row.blend_distance, row.falloff.as_deref(), d);
         if factor == 0.0 {
             continue;
         }
@@ -453,8 +464,18 @@ pub struct RawZoneRow<'a, G> {
     pub layers: ZoneLayerMask,
     pub weight: f32,
     pub blend_distance: f32,
+    pub falloff: Option<&'a Curve<f32>>,
     pub geometry: Option<&'a Arc<G>>,
     pub profile_slot: usize,
+}
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+impl<G> RawZoneRow<'_, G> {
+    /// The factor this zone applies with at `distance` outside its shape, as
+    /// a query weighs it.
+    pub fn factor(&self, distance: f32) -> f32 {
+        falloff(self.weight, self.blend_distance, self.falloff, distance)
+    }
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -466,6 +487,7 @@ impl<G, B> SnapshotData<G, B> {
             layers: ZoneLayerMask::new(row.layers),
             weight: row.weight,
             blend_distance: 0.0,
+            falloff: None,
             geometry: None,
             profile_slot: row.profile_slot,
         });
@@ -475,6 +497,7 @@ impl<G, B> SnapshotData<G, B> {
             layers: ZoneLayerMask::new(row.layers),
             weight: row.weight,
             blend_distance: row.blend_distance,
+            falloff: row.falloff.as_deref(),
             geometry: Some(&row.geometry),
             profile_slot: row.profile_slot,
         });

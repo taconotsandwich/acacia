@@ -50866,6 +50866,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Copy a 2D zone's falloff curve keys and write their count, interpolation and extrapolations; a zone that fades linearly has none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_get_falloff")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone2d_get_falloff_native(Entity entity, IntPtr out_keys, uint capacity, IntPtr out_count, IntPtr out_interpolation, IntPtr out_pre_extrapolation, IntPtr out_post_extrapolation);
+
+    internal static StatusCode acacia_zone2d_get_falloff(Entity entity, IntPtr out_keys, uint capacity, IntPtr out_count, IntPtr out_interpolation, IntPtr out_pre_extrapolation, IntPtr out_post_extrapolation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone2d_get_falloff_native(entity, out_keys, capacity, out_count, out_interpolation, out_pre_extrapolation, out_post_extrapolation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone2d_get_falloff_native(entity, out_keys, capacity, out_count, out_interpolation, out_pre_extrapolation, out_post_extrapolation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.SnapshotRead, "acacia_zone2d_get_falloff", __ffiStart);
+        }
+    }
+
+    /// <summary>Set a 2D zone's falloff curve from keys normalized over [0, 1], or clear it with no keys; never inserts the component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_set_falloff")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone2d_set_falloff_native(Entity entity, IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation);
+
+    internal static StatusCode acacia_zone2d_set_falloff(Entity entity, IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone2d_set_falloff_native(entity, keys, count, interpolation, pre_extrapolation, post_extrapolation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone2d_set_falloff_native(entity, keys, count, interpolation, pre_extrapolation, post_extrapolation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.CommandWrite, "acacia_zone2d_set_falloff", __ffiStart);
+        }
+    }
+
     /// <summary>Read a 3D zone's authored header and active scalar slots.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -50929,6 +50973,50 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Zones", FfiCallMode.CommandWrite, "acacia_zone3d_set", __ffiStart);
+        }
+    }
+
+    /// <summary>Copy a 3D zone's falloff curve keys and write their count, interpolation and extrapolations; a zone that fades linearly has none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_get_falloff")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone3d_get_falloff_native(Entity entity, IntPtr out_keys, uint capacity, IntPtr out_count, IntPtr out_interpolation, IntPtr out_pre_extrapolation, IntPtr out_post_extrapolation);
+
+    internal static StatusCode acacia_zone3d_get_falloff(Entity entity, IntPtr out_keys, uint capacity, IntPtr out_count, IntPtr out_interpolation, IntPtr out_pre_extrapolation, IntPtr out_post_extrapolation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone3d_get_falloff_native(entity, out_keys, capacity, out_count, out_interpolation, out_pre_extrapolation, out_post_extrapolation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone3d_get_falloff_native(entity, out_keys, capacity, out_count, out_interpolation, out_pre_extrapolation, out_post_extrapolation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.SnapshotRead, "acacia_zone3d_get_falloff", __ffiStart);
+        }
+    }
+
+    /// <summary>Set a 3D zone's falloff curve from keys normalized over [0, 1], or clear it with no keys; never inserts the component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_set_falloff")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone3d_set_falloff_native(Entity entity, IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation);
+
+    internal static StatusCode acacia_zone3d_set_falloff(Entity entity, IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone3d_set_falloff_native(entity, keys, count, interpolation, pre_extrapolation, post_extrapolation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone3d_set_falloff_native(entity, keys, count, interpolation, pre_extrapolation, post_extrapolation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.CommandWrite, "acacia_zone3d_set_falloff", __ffiStart);
         }
     }
 

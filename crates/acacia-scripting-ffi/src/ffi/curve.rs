@@ -196,6 +196,51 @@ fn to_curve_key<T>(key: &FfiCurveKey, unpack: fn(FfiCurveValue) -> T) -> Result<
     })
 }
 
+/// A scalar curve key as the C ABI carries it, the inverse of reading one.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub(crate) fn scalar_key_to_ffi(key: &CurveKey<f32>) -> FfiCurveKey {
+    let flag = |set: bool, flag: u32| if set { flag } else { 0 };
+    FfiCurveKey {
+        time: key.time,
+        value: pack_float(key.value),
+        in_tangent: pack_float(key.in_tangent.unwrap_or(0.0)),
+        out_tangent: pack_float(key.out_tangent.unwrap_or(0.0)),
+        in_weight: key.in_weight.unwrap_or(0.0),
+        out_weight: key.out_weight.unwrap_or(0.0),
+        ease: key
+            .ease
+            .map(|ease| acacia_curve::engine::ease_to_wire(ease).into())
+            .unwrap_or_default(),
+        flags: flag(key.in_tangent.is_some(), FLAG_HAS_IN_TANGENT)
+            | flag(key.out_tangent.is_some(), FLAG_HAS_OUT_TANGENT)
+            | flag(key.ease.is_some(), FLAG_HAS_EASE)
+            | flag(key.in_weight.is_some(), FLAG_HAS_IN_WEIGHT)
+            | flag(key.out_weight.is_some(), FLAG_HAS_OUT_WEIGHT),
+    }
+}
+
+/// A scalar curve normalized over `[0, 1]` read from C ABI keys and the bytes
+/// of its interpolation and extrapolations, as the sampling exports read them.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub(crate) fn normalized_scalar_curve_from_ffi(
+    keys: &[FfiCurveKey],
+    interpolation: u8,
+    pre_extrapolation: u8,
+    post_extrapolation: u8,
+) -> Result<Curve<f32>, StatusCode> {
+    let interpolation = decode_interpolation(interpolation)?;
+    let pre_extrapolation = decode_extrapolation(pre_extrapolation)?;
+    let post_extrapolation = decode_extrapolation(post_extrapolation)?;
+    let keys = keys
+        .iter()
+        .map(|key| to_curve_key(key, unpack_float))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut curve = Curve::try_normalized(&keys, interpolation).map_err(curve_err)?;
+    curve.pre_extrapolation = pre_extrapolation;
+    curve.post_extrapolation = post_extrapolation;
+    Ok(curve)
+}
+
 fn validate_typed<T: CurveValue>(
     raw: &[FfiCurveKey],
     unpack: fn(FfiCurveValue) -> T,

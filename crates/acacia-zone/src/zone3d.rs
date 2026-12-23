@@ -1,9 +1,10 @@
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
+use acacia_curve::Curve;
 use acacia_ecs::{Component, World, WorldTransform3D};
 use acacia_loader::Handle;
-use acacia_node::node_component::group_key;
+use acacia_node::node_component::{OptionalCurveField, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 use glam::Vec3;
 
@@ -32,6 +33,8 @@ pub struct Zone3D {
     pub(crate) priority: i32,
     #[node_component(rename = "BlendDistance")]
     pub(crate) blend_distance: f32,
+    #[node_component(rename = "Falloff", group = OptionalCurveField)]
+    pub(crate) falloff: Option<Curve<f32>>,
     #[node_component(rename = "Weight", default = 1.0)]
     pub(crate) weight: f32,
     #[node_component(rename = "Layers", default = 1, attribute = "ZoneLayers")]
@@ -46,6 +49,7 @@ impl Default for Zone3D {
             shape: ZoneShape3D::Global,
             priority: 0,
             blend_distance: 0.0,
+            falloff: None,
             weight: 1.0,
             layers: 1,
             profile: Handle::new(AssetId::NIL),
@@ -90,6 +94,23 @@ impl Zone3D {
 
     pub fn with_blend_distance(mut self, blend_distance: f32) -> Self {
         self.blend_distance = blend_distance;
+        self
+    }
+
+    /// How the zone fades across its blend distance: a curve over `[0, 1]`,
+    /// from the shape's edge at 0 to the blend distance at 1, giving the
+    /// share of the weight that applies there, clamped to `[0, 1]`. `None`
+    /// fades linearly from full weight to none.
+    pub fn falloff(&self) -> Option<&Curve<f32>> {
+        self.falloff.as_ref()
+    }
+
+    pub fn set_falloff(&mut self, falloff: Option<Curve<f32>>) {
+        self.falloff = falloff;
+    }
+
+    pub fn with_falloff(mut self, falloff: Option<Curve<f32>>) -> Self {
+        self.falloff = falloff;
         self
     }
 
@@ -138,7 +159,7 @@ impl Zone3D {
             type_name: Some("Zone3D".into()),
             ..err
         })?;
-        check_zone_falloff("Zone3D", self.blend_distance, self.weight)
+        check_zone_falloff("Zone3D", self.blend_distance, self.weight, self.falloff.as_ref())
     }
 }
 

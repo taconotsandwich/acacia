@@ -4148,15 +4148,23 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone2d_get();
         #[cfg(feature = "dimension-2d")]
+        fn acacia_zone2d_get_falloff();
+        #[cfg(feature = "dimension-2d")]
         fn acacia_zone2d_get_points();
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone2d_set();
+        #[cfg(feature = "dimension-2d")]
+        fn acacia_zone2d_set_falloff();
         #[cfg(feature = "dimension-3d")]
         fn acacia_zone3d_get();
+        #[cfg(feature = "dimension-3d")]
+        fn acacia_zone3d_get_falloff();
         #[cfg(feature = "dimension-3d")]
         fn acacia_zone3d_get_points();
         #[cfg(feature = "dimension-3d")]
         fn acacia_zone3d_set();
+        #[cfg(feature = "dimension-3d")]
+        fn acacia_zone3d_set_falloff();
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone_geometry2d_bounds();
         #[cfg(feature = "dimension-2d")]
@@ -8397,15 +8405,23 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone2d_get as *const () as usize);
     #[cfg(feature = "dimension-2d")]
+    black_box(acacia_zone2d_get_falloff as *const () as usize);
+    #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone2d_get_points as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone2d_set as *const () as usize);
+    #[cfg(feature = "dimension-2d")]
+    black_box(acacia_zone2d_set_falloff as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_zone3d_get as *const () as usize);
+    #[cfg(feature = "dimension-3d")]
+    black_box(acacia_zone3d_get_falloff as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_zone3d_get_points as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_zone3d_set as *const () as usize);
+    #[cfg(feature = "dimension-3d")]
+    black_box(acacia_zone3d_set_falloff as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone_geometry2d_bounds as *const () as usize);
     #[cfg(feature = "dimension-2d")]

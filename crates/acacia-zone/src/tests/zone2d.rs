@@ -25,11 +25,21 @@ field 5 Priority
   id 58434aad-0542-57a7-b30f-28add8ea1da9
 field 6 BlendDistance
   id 4f2d3287-c8da-56a0-a3e8-fdd1d79c15f9
-field 7 Weight
+field 7 Falloff
+  id 2917e752-c7b9-5fa6-b22c-a4b521ee46f6
+field 0 Falloff.keys
+  id b6d16d2f-2407-58b5-b88b-8398de47a6cc
+field 1 Falloff.interpolation
+  id eca109e0-63a8-53ad-a3d2-45b513f5d39c
+field 2 Falloff.pre_extrapolation
+  id 471723fc-7101-52c0-bacc-b6d6e4837e46
+field 3 Falloff.post_extrapolation
+  id 2fcab76a-6673-54a0-9161-81f0e6bbdc27
+field 8 Weight
   id b98ab5cc-4e6d-5924-91e6-fee2f3790072
-field 8 Layers
+field 9 Layers
   id 8bce9a3f-f9d9-5752-87a7-560d5348a2a2
-field 9 Profile
+field 10 Profile
   id d8d648be-1292-599e-9928-c882c2a33559
 "#;
 
@@ -97,6 +107,7 @@ fn assert_same(actual: &Zone2D, expected: &Zone2D) {
     assert_eq!(actual.shape, expected.shape);
     assert_eq!(actual.priority, expected.priority);
     assert_eq!(actual.blend_distance, expected.blend_distance);
+    assert_eq!(actual.falloff, expected.falloff);
     assert_eq!(actual.weight, expected.weight);
     assert_eq!(actual.layers, expected.layers);
     assert_eq!(actual.profile.id(), expected.profile.id());
@@ -299,6 +310,7 @@ fn zone2d_saves_and_loads_through_its_node_registration() {
             shape,
             priority: -3,
             blend_distance: 2.5,
+            falloff: Some(Curve::from_pairs([(0.0, 1.0), (0.25, 0.5), (1.0, 0.0)])),
             weight: 0.75,
             layers: 0b101,
             profile: Handle::new(AssetId::new()),

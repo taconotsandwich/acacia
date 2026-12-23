@@ -304,16 +304,9 @@ fn evaluate_type_2d(
         let factor = if !layer_matched {
             0.0
         } else if let Some(geom) = row.geometry {
-            let proj = geom.project(point);
-            if proj.distance <= 0.0 {
-                row.weight
-            } else if row.blend_distance > 0.0 {
-                row.weight * (1.0 - proj.distance / row.blend_distance).max(0.0)
-            } else {
-                0.0
-            }
+            row.factor(geom.project(point).distance)
         } else {
-            row.weight
+            row.factor(0.0)
         };
         contributions.push(ZoneContributionReport {
             source_bits: bits,
@@ -375,16 +368,9 @@ fn evaluate_type_3d(
         let factor = if !layer_matched {
             0.0
         } else if let Some(geom) = row.geometry {
-            let proj = geom.project(point);
-            if proj.distance <= 0.0 {
-                row.weight
-            } else if row.blend_distance > 0.0 {
-                row.weight * (1.0 - proj.distance / row.blend_distance).max(0.0)
-            } else {
-                0.0
-            }
+            row.factor(geom.project(point).distance)
         } else {
-            row.weight
+            row.factor(0.0)
         };
         contributions.push(ZoneContributionReport {
             source_bits: bits,

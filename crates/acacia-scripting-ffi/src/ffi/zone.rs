@@ -22,19 +22,29 @@ pub use geometry::{
     acacia_zone_geometry3d_release,
 };
 #[cfg(feature = "dimension-2d")]
-pub use zone2d::{acacia_zone2d_get, acacia_zone2d_get_points, acacia_zone2d_set};
+pub use zone2d::{
+    acacia_zone2d_get, acacia_zone2d_get_falloff, acacia_zone2d_get_points, acacia_zone2d_set,
+    acacia_zone2d_set_falloff,
+};
 #[cfg(feature = "dimension-3d")]
-pub use zone3d::{acacia_zone3d_get, acacia_zone3d_get_points, acacia_zone3d_set};
+pub use zone3d::{
+    acacia_zone3d_get, acacia_zone3d_get_falloff, acacia_zone3d_get_points, acacia_zone3d_set,
+    acacia_zone3d_set_falloff,
+};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::collections::BTreeMap;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::ffi::curve::{FfiCurveKey, normalized_scalar_curve_from_ffi, scalar_key_to_ffi};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::{AssetId, Entity};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_curve::Curve;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::{Resource, World};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_ffi_abi::{ArgError, In, Out, required};
+use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, required, write_iter};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_loader::Handle;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -169,6 +179,90 @@ trait ZoneFfiComponent: Sized + 'static {
     fn raw_profile(raw: &Self::Raw) -> [u8; 16];
     fn apply(zone: &mut Self, shape: Self::Shape, raw: &Self::Raw, profile: Option<Handle<ZoneProfile>>);
     fn bump_rev(revisions: &mut ZoneRevisions, entity: Entity);
+    fn falloff(zone: &Self) -> Option<&Curve<f32>>;
+    fn set_falloff(zone: &mut Self, falloff: Option<Curve<f32>>);
+}
+
+/// Write a zone's falloff curve through `out_keys` as C ABI curve keys, its
+/// key count to `out_count` and its interpolation and extrapolations to the
+/// sampling outputs. A zone that fades linearly has no curve and writes a
+/// count of zero.
+///
+/// # Safety
+/// `out_keys` must be valid for `capacity` writable keys when non-null.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+unsafe fn read_falloff<Z: ZoneFfiComponent>(
+    entity: FfiEntity,
+    out_keys: *mut FfiCurveKey,
+    capacity: u32,
+    out_count: Out<'_, u32>,
+    sampling: [Out<'_, u8>; 3],
+) -> StatusCode {
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
+    if sampling.iter().any(Out::is_null) {
+        return report("out_interpolation", ArgError::Null { len: None });
+    }
+    // SAFETY: the caller supplies `capacity` writable keys when non-null; null asks for the count.
+    let out = match unsafe { query_out_slice::<FfiCurveKey>(out_keys, capacity) } {
+        Ok(out) => out,
+        Err(err) => return report("out_keys", err),
+    };
+    read_zone_with_world::<Z>(entity, Z::MISSING, |_, _, zone| {
+        let Some(curve) = Z::falloff(zone) else {
+            out_count.write(0);
+            return StatusCode::Ok;
+        };
+        let Ok(count) = u32::try_from(curve.len()) else {
+            set_last_error("zone falloff key count overflows u32");
+            return StatusCode::InvalidArgument;
+        };
+        out_count.write(count);
+        let [interpolation, pre_extrapolation, post_extrapolation] = sampling;
+        interpolation.write(curve.interpolation as u8);
+        pre_extrapolation.write(curve.pre_extrapolation as u8);
+        post_extrapolation.write(curve.post_extrapolation as u8);
+        if out.len() < curve.len() {
+            set_last_error("InsufficientCapacity: insufficient zone falloff key capacity");
+            return StatusCode::InvalidArgument;
+        }
+        write_iter(out, curve.keyframes().map(|key| scalar_key_to_ffi(&key)));
+        StatusCode::Ok
+    })
+}
+
+/// Set a zone's falloff curve from C ABI curve keys, or clear it when `keys`
+/// is empty. The curve must be normalized over `[0, 1]`, the fraction of the
+/// blend band it is sampled at.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+fn write_falloff<Z: ZoneFfiComponent>(entity: FfiEntity, keys: &[FfiCurveKey], sampling: [u8; 3]) -> StatusCode {
+    let falloff = if keys.is_empty() {
+        None
+    } else {
+        let [interpolation, pre_extrapolation, post_extrapolation] = sampling;
+        match normalized_scalar_curve_from_ffi(keys, interpolation, pre_extrapolation, post_extrapolation) {
+            Ok(curve) => Some(curve),
+            Err(status) => return status,
+        }
+    };
+    let entity = Entity::from(entity);
+    write_world(|world| {
+        if !world.is_alive(entity) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let Some(zone) = world.get_component_mut::<Z>(entity) else {
+            set_last_error(Z::MISSING);
+            return StatusCode::ComponentNotFound;
+        };
+        Z::set_falloff(zone, falloff);
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

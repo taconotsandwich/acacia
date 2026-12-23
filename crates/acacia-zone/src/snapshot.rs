@@ -8,6 +8,8 @@ use std::sync::{Arc, Mutex};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::{AssetId, AssetState, ComponentTypeId, Entity};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_curve::Curve;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::change_detection::ChangeReader;
 use acacia_ecs::layers::ZoneLayerNames;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -48,6 +50,7 @@ struct CachedZoneRow<G, B> {
     layers: u32,
     weight: f32,
     blend_distance: f32,
+    falloff: Option<Arc<Curve<f32>>>,
     shape: PreparedShape<G, B>,
     profile_handle: Handle<ZoneProfile>,
     profile_id: AssetId,
@@ -65,6 +68,7 @@ trait PreparedDimension: 'static {
     fn is_global(zone: &Self::ZoneComp) -> bool;
     fn priority(zone: &Self::ZoneComp) -> i32;
     fn blend_distance(zone: &Self::ZoneComp) -> f32;
+    fn falloff(zone: &Self::ZoneComp) -> Option<&Curve<f32>>;
     fn weight(zone: &Self::ZoneComp) -> f32;
     fn layers(zone: &Self::ZoneComp) -> u32;
     fn profile(zone: &Self::ZoneComp) -> &Handle<ZoneProfile>;
@@ -94,6 +98,9 @@ impl PreparedDimension for Dim2D {
     }
     fn blend_distance(zone: &Self::ZoneComp) -> f32 {
         zone.blend_distance
+    }
+    fn falloff(zone: &Self::ZoneComp) -> Option<&Curve<f32>> {
+        zone.falloff.as_ref()
     }
     fn weight(zone: &Self::ZoneComp) -> f32 {
         zone.weight
@@ -151,6 +158,9 @@ impl PreparedDimension for Dim3D {
     }
     fn blend_distance(zone: &Self::ZoneComp) -> f32 {
         zone.blend_distance
+    }
+    fn falloff(zone: &Self::ZoneComp) -> Option<&Curve<f32>> {
+        zone.falloff.as_ref()
     }
     fn weight(zone: &Self::ZoneComp) -> f32 {
         zone.weight
@@ -405,6 +415,7 @@ impl<D: PreparedDimension> DimensionTracker<D> {
                     layers: row.layers,
                     weight: row.weight,
                     blend_distance: row.blend_distance,
+                    falloff: row.falloff.clone(),
                     expanded_bounds: expanded_bounds.clone(),
                     geometry: geometry.clone(),
                     profile_slot,
@@ -468,6 +479,19 @@ fn prepare_row<D: PreparedDimension>(
         raw_blend
     };
 
+    let falloff = D::falloff(zone).and_then(|curve| match acacia_curve::engine::curve_validate_normalized(curve) {
+        Ok(()) => Some(Arc::new(curve.clone())),
+        Err(error) => {
+            tracing::warn!(
+                target: "acacia_zone",
+                source = ?entity,
+                %error,
+                "fading zone linearly: its falloff is not a curve normalized over [0, 1]"
+            );
+            None
+        }
+    });
+
     let shape = if D::is_global(zone) {
         PreparedShape::Global
     } else {
@@ -497,6 +521,7 @@ fn prepare_row<D: PreparedDimension>(
         layers: D::layers(zone),
         weight,
         blend_distance,
+        falloff,
         shape,
         profile_handle: profile,
         profile_id,

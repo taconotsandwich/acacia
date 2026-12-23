@@ -23,11 +23,21 @@ field 5 Priority
   id 207e90bf-29a8-510f-a68b-5c02b63797b0
 field 6 BlendDistance
   id 041deab5-794e-558c-b9ad-3617cedbcef9
-field 7 Weight
+field 7 Falloff
+  id 5c6cea75-37d0-5fd8-b329-df2ac05fef07
+field 0 Falloff.keys
+  id e382070e-6eb0-5a42-bfa5-36bfbf64ebc4
+field 1 Falloff.interpolation
+  id 0086222b-c6e5-5e77-a4dd-fb8472311022
+field 2 Falloff.pre_extrapolation
+  id ed9ab6a1-529a-5b90-9f7a-f42820ea3255
+field 3 Falloff.post_extrapolation
+  id cc00fe6c-1f80-5183-bb49-efed7c6c1fc0
+field 8 Weight
   id 100e3b3c-2843-52b6-8eda-b64e52e122a0
-field 8 Layers
+field 9 Layers
   id 1032103a-167c-5ce8-a102-fe8cdb2cfad3
-field 9 Profile
+field 10 Profile
   id 5cf0a56a-487d-522e-81e3-a1b8a83e09e9
 "#;
 
@@ -44,6 +54,7 @@ fn assert_same(actual: &Zone3D, expected: &Zone3D) {
     assert_eq!(actual.shape, expected.shape);
     assert_eq!(actual.priority, expected.priority);
     assert_eq!(actual.blend_distance, expected.blend_distance);
+    assert_eq!(actual.falloff, expected.falloff);
     assert_eq!(actual.weight, expected.weight);
     assert_eq!(actual.layers, expected.layers);
     assert_eq!(actual.profile.id(), expected.profile.id());
@@ -94,6 +105,7 @@ fn zone3d_round_trips_all_shapes_through_node_encoding() {
             shape,
             priority: -3,
             blend_distance: 2.5,
+            falloff: Some(Curve::from_pairs([(0.0, 1.0), (0.25, 0.5), (1.0, 0.0)])),
             weight: 0.75,
             layers: 0b101,
             profile: Handle::new(AssetId::new()),

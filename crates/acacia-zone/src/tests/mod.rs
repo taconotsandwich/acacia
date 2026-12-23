@@ -1,4 +1,5 @@
 use acacia_core::{AssetId, AssetRef};
+use acacia_curve::Curve;
 use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
