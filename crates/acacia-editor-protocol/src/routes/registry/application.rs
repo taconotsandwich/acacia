@@ -34,11 +34,15 @@ route_group! {
         agent: true,
         description: "Enter play mode for the editor session.",
         arguments: [
+            ("plan", "string", false, "The plan to start instead of the chosen one, which stays chosen."),
         ],
         result: "command result",
         requirements: [crate::routes::RouteRequirement::RuntimeBackend, crate::routes::RouteRequirement::ActiveWorld],
         refresh: [crate::routes::RefreshTarget::PlayState, crate::routes::RefreshTarget::World],
-        notes: ["Loads the current world document into the installed runtime backend and runs entry lifecycle."],
+        notes: [
+            "Starts each game of the plan in the world it names, or else in the current world document.",
+            "A game that refers to what another one publishes starts once it is published.",
+        ],
     }
     EDITOR_SESSION_APPLICATION_PAUSE_PLAY_MODE => EditorApplicationPausePlayMode {
         api: "Acacia.Editor.Session.Application.PausePlayMode",
@@ -205,6 +209,36 @@ route_group! {
         requirements: [],
         refresh: [],
         notes: [],
+    }
+    EDITOR_SESSION_PLAY_PLANS => EditorApplicationPlayPlans {
+        api: "Acacia.Editor.Session.Play.Plans",
+        kind: CommandValue,
+        scope: Session,
+        agent: true,
+        description: "List the plans play mode can start, with the numbers of those that take some.",
+        arguments: [],
+        result: "list<object { name: string, source: \"editor\" | \"project\" | \"package\", package: string | null, \
+            chosen: bool, counts: object { servers, clients, bots } of object { value, default, limit } | null }>",
+        requirements: [],
+        refresh: [],
+        notes: ["The session reads the project's plans from acacia.toml, so a published snapshot cannot answer."],
+    }
+    EDITOR_SESSION_PLAY_CHOOSE_PLAN => EditorApplicationChoosePlayPlan {
+        api: "Acacia.Editor.Session.Play.ChoosePlan",
+        kind: Command,
+        scope: Session,
+        agent: true,
+        description: "Choose the plan play mode starts for this project.",
+        arguments: [
+            ("plan", "string", true, "The name of the plan, from Play.Plans."),
+            ("servers", "integer", false, "How many servers a preset starts; absent keeps its number."),
+            ("clients", "integer", false, "How many clients a preset starts; absent keeps its number."),
+            ("bots", "integer", false, "How many bots a preset starts; absent keeps its number."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::PlayState],
+        notes: ["The editor keeps the choice for the user and the project, outside acacia.toml."],
     }
     EDITOR_SESSION_PLAY_INSPECT => EditorApplicationPlayInspect {
         api: "Acacia.Editor.Session.Play.Inspect",

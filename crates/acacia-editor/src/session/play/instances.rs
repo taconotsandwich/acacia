@@ -1,19 +1,25 @@
 //! The games of Play as one list: how an action reaches each of them, which
 //! one has the focus, and whether Play goes on once one of them ended.
 
+use std::path::Path;
+
 use crate::play::{PlayError, PlayFailedLoad, PlayLaunchValue, PlaySessionState, PlayViewport};
 
 use super::error::{PlayInstanceError, SessionPlayError};
 use super::instance::{PlayInstance, state_after_failure};
-use super::{GameStart, GameViewSetup, PlayDomain, PlayInstanceStatus};
+use super::plan_choice::PlanChoice;
+use super::waiting::PlayingTime;
+use super::{GameViewSetup, PlayDomain, PlayInstanceStatus};
 
 impl Default for PlayDomain {
     fn default() -> Self {
         Self {
             session_state: PlaySessionState::default(),
+            playing_time: PlayingTime::default(),
             instances: vec![PlayInstance::default()],
             focused: 0,
             game_view: GameViewSetup::default(),
+            plan_choice: PlanChoice::default(),
             logs: Vec::new(),
             console_error_pause_enabled: false,
             console_collapse_enabled: false,
@@ -42,8 +48,8 @@ impl PlayDomain {
         self.focused
     }
 
-    /// The games of Play in the order they started, those that ended
-    /// included, until Play ends.
+    /// The games of Play in the order of their plan, those that wait and
+    /// those that ended included, until Play ends.
     pub(super) fn instance_statuses(&self) -> Vec<PlayInstanceStatus> {
         if !self.session_state.is_active() {
             return Vec::new();
@@ -108,38 +114,27 @@ impl PlayDomain {
         Ok(())
     }
 
-    /// Start each of `games` in its instance, up to the first refusal.
-    pub(super) fn enter_in_order(
-        &mut self,
-        games: &[GameStart],
-        project_root: &std::path::Path,
-    ) -> Result<(), PlayError> {
-        for (instance, game) in self.instances.iter_mut().zip(games) {
-            let entered = instance.enter(game, project_root, &self.game_view);
-            self.game_view.follow_refusal(instance);
-            self.logs.extend(instance.take_logs());
-            entered?;
-        }
-        Ok(())
+    /// End Play after a failure: stop the games that run, and leave those
+    /// that wait unstarted. The games that did not stop leave Play stopping,
+    /// and are returned.
+    pub(super) fn end_failed(&mut self) -> Vec<PlayInstanceError> {
+        let failures = self.each(PlayInstance::is_running, |_, game, _| game.exit());
+        self.stop_waiting(PlaySessionState::Failed);
+        self.fail();
+        failures
     }
 
-    /// Stop the games that started before one was refused, and leave those
-    /// after it unstarted. The refusal is what the caller hears; a game that
-    /// does not stop leaves Play stopping, and says why when it is stopped
-    /// again.
-    pub(super) fn abandon_enter(&mut self) {
-        let _ = self.each(PlayInstance::is_running, |_, game, _| game.exit());
+    /// Leave the games that wait unstarted, in `state`.
+    pub(super) fn stop_waiting(&mut self, state: PlaySessionState) {
         for game in &mut self.instances {
-            game.fail_unless_entered();
+            game.stop_waiting(state);
         }
-        self.fail();
-        self.drop_extras();
     }
 
     /// The state a failure leaves Play in: a game whose backend still runs
     /// waits for Play to stop it.
     pub(super) fn fail(&mut self) {
-        self.session_state = state_after_failure(self.is_runtime_active());
+        self.set_state(state_after_failure(self.is_runtime_active()));
     }
 
     /// The first game that shows frames, else the first one that runs.
@@ -150,25 +145,42 @@ impl PlayDomain {
             .unwrap_or_default()
     }
 
-    /// Follow the games that ended on their own. Play ends with an essential
-    /// one, and with the last one, and the games still running then stop.
-    /// Otherwise they run on, and one of them takes the focus of a game that
-    /// ended.
-    pub(super) fn follow_ended_games(&mut self) -> Vec<PlayInstanceError> {
+    /// Follow what the games did in a step, and start those that wait for
+    /// nothing more. Play ends with an essential game, with the last one that
+    /// runs, and with a game that cannot start; the games still running then
+    /// stop.
+    pub(super) fn follow_games(&mut self, project_root: &Path) -> Vec<PlayInstanceError> {
+        self.look_for_awaited_values();
         let essential_ended = self
             .instances
             .iter()
-            .any(|game| game.is_essential() && !game.is_running());
-        if essential_ended || !self.instances.iter().any(PlayInstance::is_running) {
-            let failures = self.each(PlayInstance::is_running, |_, game, _| game.exit());
-            self.fail();
+            .any(|game| game.is_essential() && game.has_ended());
+        let started = if essential_ended {
+            Ok(false)
+        } else {
+            self.start_ready_games(project_root)
+        };
+        let (started, mut failures) = match started {
+            Ok(started) => (started, self.lost_waits()),
+            Err(refused) => (false, vec![refused.into_failure()]),
+        };
+        if essential_ended || !failures.is_empty() || !self.instances.iter().any(PlayInstance::is_running) {
+            failures.extend(self.end_failed());
             return failures;
         }
-        if self.focused().is_running() {
-            return Vec::new();
+        self.follow_focus(started)
+    }
+
+    /// Move the focus off a game that ended, and off one that shows no frames
+    /// to one that does once more games `started`. A game that started also
+    /// hears of the Game View.
+    fn follow_focus(&mut self, started: bool) -> Vec<PlayInstanceError> {
+        let next = self.first_to_show();
+        let shows_first_frames = started && !self.focused().presents_frames() && self.instances[next].presents_frames();
+        if shows_first_frames || !self.focused().is_running() {
+            return self.change_focus(next);
         }
-        self.move_focus(self.first_to_show());
-        self.send_viewport()
+        if started { self.send_viewport() } else { Vec::new() }
     }
 
     /// Give the running game `index` the focus. The game before it lets go
@@ -180,10 +192,15 @@ impl PlayDomain {
         if index == self.focused {
             return Ok(());
         }
+        let failures = self.change_focus(index);
+        self.outcome(failures)
+    }
+
+    fn change_focus(&mut self, index: usize) -> Vec<PlayInstanceError> {
         let mut failures = self.each(PlayInstance::is_running, |_, game, _| game.release_held_input());
         self.move_focus(index);
         failures.extend(self.send_viewport());
-        self.outcome(failures)
+        failures
     }
 
     /// Show the game `index` in the panels that showed the focused one.
@@ -238,7 +255,7 @@ impl PlayDomain {
 
 impl GameViewSetup {
     /// Share no more textures once `game` could not use them.
-    fn follow_refusal(&mut self, game: &PlayInstance) {
+    pub(super) fn follow_refusal(&mut self, game: &PlayInstance) {
         if game.refused_textures() {
             self.frame_exporter = None;
         }

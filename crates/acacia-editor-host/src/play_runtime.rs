@@ -3,6 +3,8 @@ use acacia_editor::session::{EditorCommandResult, EditorSession, SessionPlayErro
 use acacia_editor::state::EditorStateError;
 use acacia_node::NodeFile;
 
+use crate::viewport_preview::authoring_world;
+
 #[derive(Debug, thiserror::Error)]
 pub enum ExitPlayError {
     #[error(transparent)]
@@ -50,24 +52,25 @@ impl std::fmt::Display for PlayActionError {
     }
 }
 
-/// Start the backend and seed its renderer as one transaction. A failed seed
-/// follows the same cleanup path as a failed backend lifecycle callback.
+/// Start `plan`, or the chosen one, and seed the renderer with the authoring
+/// world as one transaction. A failed seed follows the same cleanup path as a
+/// failed backend lifecycle callback.
 pub fn enter_play(
     session: &mut EditorSession,
     viewport: PlayViewport,
+    plan: Option<&str>,
     seed: impl FnOnce(&NodeFile) -> Result<(), crate::render_coordinator::RenderCoordinatorError>,
 ) -> Result<EditorCommandResult, PlayActionError> {
     if !session.play_session_state().can_enter() {
-        return session.enter_play_mode().map_err(PlayActionError::from);
+        return session.enter_play_plan(plan).map_err(PlayActionError::from);
     }
     session
         .set_play_viewport(viewport)
         .map_err(|error| PlayError::backend(error.to_string()))?;
     let result = (|| {
-        let command = session.enter_play_mode()?;
-        let world = session
-            .to_node_file()
-            .map_err(|error| PlayError::backend(format!("play serialize failed: {error}")))?;
+        let command = session.enter_play_plan(plan)?;
+        let world =
+            authoring_world(session).map_err(|error| PlayError::backend(format!("play serialize failed: {error}")))?;
         seed(&world).map_err(|error| PlayError::backend(error.to_string()))?;
         Ok(command)
     })();
@@ -88,8 +91,7 @@ pub fn exit_play(
     }
     let command = session.exit_play_mode()?;
     clear_scrub();
-    let world = session.to_node_file()?;
-    restore(&world)?;
+    restore(&authoring_world(session)?)?;
     Ok(command)
 }
 

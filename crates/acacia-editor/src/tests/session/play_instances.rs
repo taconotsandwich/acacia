@@ -3,6 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use acacia_asset::RuntimeRole;
 use acacia_inspection::{InspectionRequest, InspectionUnavailable};
 use acacia_project::play_plan::InstanceView;
 use acacia_scripting_core::ScriptReloadMode;
@@ -15,7 +16,7 @@ use crate::play::{
 use crate::session::fixture::{FixtureBackend, play_session};
 use crate::session::{FrameSlotExportError, FrameSlotExporter, SessionPlayError};
 
-use super::{GameStart, PlayInstanceStatus};
+use super::PlayInstanceStatus;
 
 #[path = "play_instances/console.rs"]
 mod console;
@@ -25,8 +26,12 @@ mod games;
 mod headless;
 #[path = "play_instances/launch_values.rs"]
 mod launch_values;
+#[path = "play_instances/plans.rs"]
+mod plans;
+#[path = "play_instances/waiting.rs"]
+mod waiting;
 
-use games::{End, Game, NAMES, Play, authored_node, failed_load, running_node};
+use games::{End, Game, NAMES, Play, authored_node, entered, failed_load, running_node};
 
 use PlaySessionState::{Failed, Paused, Playing, Stopped, Stopping};
 
@@ -35,6 +40,18 @@ fn viewport(width: u32, height: u32) -> PlayViewport {
         width,
         height,
         ..PlayViewport::default()
+    }
+}
+
+/// A client with a window that waits for nothing.
+fn status(name: &str, state: PlaySessionState, frame: u64) -> PlayInstanceStatus {
+    PlayInstanceStatus {
+        name: name.to_owned(),
+        role: RuntimeRole::Client,
+        state,
+        frame,
+        view: InstanceView::Window,
+        waits_for: Vec::new(),
     }
 }
 
@@ -74,13 +91,9 @@ fn play_starts_its_games_in_order_and_lets_go_of_all_but_the_first_when_it_ends(
     for _ in 0..2 {
         play.enter().unwrap();
 
-        assert_eq!(play.calls(), ["0 enter", "1 enter", "2 enter"]);
+        assert_eq!(play.calls(), [entered(0, ""), entered(1, ""), entered(2, "")]);
         assert_eq!(play.session.play_session_state(), Playing);
-        let started = NAMES.map(|name| PlayInstanceStatus {
-            name: name.to_owned(),
-            state: Playing,
-            frame: 0,
-        });
+        let started = NAMES.map(|name| status(name, Playing, 0));
         assert_eq!(play.session.play_instances(), started);
         assert_eq!(play.session.focused_play_instance(), Some(0));
 
@@ -99,12 +112,7 @@ fn entering_play_starts_one_client() {
 
     session.enter_play_mode().unwrap();
 
-    let client = PlayInstanceStatus {
-        name: "client".to_owned(),
-        state: Playing,
-        frame: 0,
-    };
-    assert_eq!(session.play_instances(), [client]);
+    assert_eq!(session.play_instances(), [status("client", Playing, 0)]);
 }
 
 #[test]
@@ -124,14 +132,14 @@ fn a_backend_that_runs_one_game_only_refuses_a_second_before_it_starts_any() {
     let mut alone = Play::with([Game::default()]);
     alone.run_one_game_only();
     alone.enter().unwrap();
-    assert_eq!(alone.calls(), ["0 enter"]);
+    assert_eq!(alone.calls(), [entered(0, "")]);
 }
 
 #[test]
 fn play_needs_a_game_to_start() {
     let mut play = Play::with([]);
 
-    let refusal = play.enter().unwrap_err();
+    let refusal = play.session.enter_games(Vec::new()).unwrap_err();
 
     assert!(
         matches!(&refusal, PlayError::Backend(message) if message.contains("no game to start")),
@@ -147,7 +155,8 @@ fn a_game_that_cannot_start_stops_those_before_it_and_leaves_those_after_it() {
     let refusal = play.enter().unwrap_err();
 
     assert!(matches!(refusal, PlayError::Undecodable { .. }), "{refusal:?}");
-    assert_eq!(play.calls(), ["0 enter", "1 enter", "0 exit", "1 dropped", "2 dropped"]);
+    let stopped = ["0 exit", "1 dropped", "2 dropped"].map(str::to_owned);
+    assert_eq!(play.calls(), [&[entered(0, ""), entered(1, "")], &stopped[..]].concat());
     assert_eq!(play.session.play_session_state(), Failed);
     assert!(!play.session.play_backend_active());
     assert_eq!(play.session.play_instances(), []);
@@ -765,11 +774,7 @@ fn play_goes_on_without_a_game_that_is_not_essential() {
 
     assert_eq!(failure.to_string(), "server: Play failed: server ended");
     assert_eq!(play.session.play_session_state(), Playing);
-    let ended = PlayInstanceStatus {
-        name: "server".to_owned(),
-        state: Failed,
-        frame: 1,
-    };
+    let ended = status("server", Failed, 1);
     assert_eq!(play.session.play_instances()[1], ended);
     assert_eq!(play.states(), [Playing, Failed, Playing]);
     assert_eq!(play.session.focused_play_instance(), Some(0));
@@ -943,17 +948,10 @@ fn a_size_a_game_cannot_take_in_textures_turns_them_off_for_all() {
 
 #[test]
 fn a_game_starts_in_the_world_it_was_given() {
-    let mut play = Play::with([Game::default()]);
-    let start = GameStart {
-        name: "level".to_owned(),
-        essential: false,
-        world: play.session.to_node_file().unwrap(),
-        launch_values: Vec::new(),
-        view: InstanceView::Window,
-    };
+    let mut play = Play::running([Game::default(), Game::default()]);
 
-    play.session.enter_games(&[start]).unwrap();
-
-    assert_eq!(play.session.play_instances()[0].name, "level");
-    assert_eq!(play.session.play_snapshot().unwrap().nodes[0].id, authored_node());
+    for index in 0..2 {
+        play.session.focus_play_instance(index).unwrap();
+        assert_eq!(play.session.play_snapshot().unwrap().nodes[0].id, running_node(index));
+    }
 }

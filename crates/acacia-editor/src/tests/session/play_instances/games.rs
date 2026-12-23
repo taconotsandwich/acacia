@@ -1,12 +1,14 @@
 //! Games a test puts in Play together. All of them write what the editor asks
 //! of them into one list, and each does what the test wants of it.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use acacia_asset::RuntimeRole;
 use acacia_inspection::{InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId};
 use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings};
-use acacia_project::play_plan::InstanceView;
+use acacia_project::play_plan::{InstanceSpec, InstanceTarget, InstanceView, PlayPlan};
 use acacia_scripting_core::ScriptReloadMode;
 use uuid::Uuid;
 
@@ -39,7 +41,8 @@ pub(super) struct Game {
     pub(super) own_loop: bool,
     pub(super) presents: bool,
     pub(super) headless: bool,
-    /// The launch values Play gives the game.
+    pub(super) role: RuntimeRole,
+    /// The launch values the plan gives the game.
     pub(super) launch_values: Vec<PlayLaunchValue>,
     /// How the game reloads its scripts, when it has any.
     pub(super) scripts: Option<ScriptReloadMode>,
@@ -79,6 +82,14 @@ impl Game {
     pub(super) fn refusing(call: &'static str) -> Self {
         Self {
             refuses: vec![call],
+            ..Self::default()
+        }
+    }
+
+    /// A game whose plan gives it `value` as `key`.
+    pub(super) fn given(key: &str, value: &str) -> Self {
+        Self {
+            launch_values: vec![PlayLaunchValue::new(key, value)],
             ..Self::default()
         }
     }
@@ -394,10 +405,15 @@ pub(super) struct Play {
 impl Play {
     /// A session with `games` to start, whose open world holds one node.
     pub(super) fn with(games: impl IntoIterator<Item = Game>) -> Self {
+        Self::of_project(Path::new("/tmp/play-instances-without-a-project"), games)
+    }
+
+    /// As [`with`](Self::with), with the project at `root` open.
+    pub(super) fn of_project(root: &Path, games: impl IntoIterator<Item = Game>) -> Self {
         let stage = SharedStage::default();
         stage.lock().unwrap().games = games.into_iter().collect();
         let mut state = EditorState::default();
-        state.set_project("Play", "/tmp/play-instances-without-a-project", "Loaded");
+        state.set_project("Play", root.to_string_lossy(), "Loaded");
         state.set_world_document("assets/worlds/main.acacia", &world(0).header);
         state.set_nodes(vec![Node::new_with_dimension(
             authored_node().to_string(),
@@ -425,24 +441,31 @@ impl Play {
 
     /// Start every game, those at `essential` as essential ones.
     pub(super) fn enter_with(&mut self, essential: &[usize]) -> Result<(), PlayError> {
-        let games: Vec<GameStart> = self
-            .stage()
-            .games
+        let plan = PlayPlan {
+            instances: self
+                .stage()
+                .games
+                .iter()
+                .enumerate()
+                .map(|(index, game)| spec(index, game, essential.contains(&index)))
+                .collect(),
+        };
+        let resolved = plan.resolve().unwrap();
+        let games = resolved
+            .instances()
             .iter()
             .enumerate()
-            .map(|(index, game)| GameStart {
-                name: NAMES[index].to_owned(),
-                essential: essential.contains(&index),
-                world: world(index),
-                launch_values: game.launch_values.clone(),
-                view: if game.headless {
-                    InstanceView::Headless
-                } else {
-                    InstanceView::Window
-                },
+            .map(|(index, instance)| GameStart {
+                instance: instance.clone(),
+                world: Arc::new(world(index)),
             })
             .collect();
-        self.session.enter_games(&games).map(|_| ())
+        self.session.enter_games(games).map(|_| ())
+    }
+
+    /// Have the game at `index` publish `value` as `key` in its next step.
+    pub(super) fn publish(&self, index: usize, key: &str, value: &str) {
+        self.change(index, |game| game.publishes = vec![PlayLaunchValue::new(key, value)]);
     }
 
     pub(super) fn step(&mut self) -> Result<(), crate::session::SessionPlayError> {
@@ -496,6 +519,34 @@ impl Play {
     }
 }
 
+/// What a plan says of the game at `index`.
+fn spec(index: usize, game: &Game, essential: bool) -> InstanceSpec {
+    let launch: BTreeMap<String, String> = game
+        .launch_values
+        .iter()
+        .map(|given| (given.key.clone(), given.value.clone()))
+        .collect();
+    InstanceSpec {
+        name: NAMES[index].to_owned(),
+        count: 1,
+        role: game.role,
+        target: InstanceTarget::Native,
+        world: None,
+        view: game.headless.then_some(InstanceView::Headless),
+        essential,
+        launch,
+    }
+}
+
+/// The call that starts the game at `index` in a window, with `values` beside
+/// those every game is given.
+pub(super) fn entered(index: usize, values: &str) -> String {
+    format!(
+        "{index} enter instance.name={} instance.view=window{values}",
+        NAMES[index]
+    )
+}
+
 /// The one node of the open world.
 pub(super) fn authored_node() -> Uuid {
     Uuid::from_u128(100)
@@ -506,7 +557,8 @@ pub(super) fn running_node(index: usize) -> Uuid {
     Uuid::from_u128(200 + index as u128)
 }
 
-fn world(index: usize) -> NodeFile {
+/// The world the game at `index` starts in, when the test names none.
+pub(super) fn world(index: usize) -> NodeFile {
     NodeFile {
         header: NodeHeader {
             id: Uuid::from_u128(300 + index as u128),

@@ -20,6 +20,8 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_APPLICATION_SAVE_ALL = "Acacia.Editor.Session.Application.SaveAll";
     internal const string EDITOR_WINDOW_APPLICATION_REPAINT_ALL = "Acacia.Editor.Window.Application.RepaintAll";
     internal const string EDITOR_SESSION_PLAY_SESSION = "Acacia.Editor.Session.Play.Session";
+    internal const string EDITOR_SESSION_PLAY_PLANS = "Acacia.Editor.Session.Play.Plans";
+    internal const string EDITOR_SESSION_PLAY_CHOOSE_PLAN = "Acacia.Editor.Session.Play.ChoosePlan";
     internal const string EDITOR_SESSION_PLAY_INSPECT = "Acacia.Editor.Session.Play.Inspect";
     internal const string EDITOR_SESSION_PLAY_COMMAND = "Acacia.Editor.Session.Play.Command";
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D

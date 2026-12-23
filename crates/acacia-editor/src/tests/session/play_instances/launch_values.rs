@@ -28,7 +28,10 @@ fn each_game_is_given_its_own_launch_values() {
 
     play.enter().unwrap();
 
-    assert_eq!(play.calls(), ["0 enter", "1 enter net.role=server net.port=0"]);
+    assert_eq!(
+        play.calls(),
+        [entered(0, ""), entered(1, " net.port=0 net.role=server")]
+    );
 }
 
 #[test]
@@ -106,7 +109,7 @@ fn a_published_value_reaches_neither_the_console_nor_a_log() {
     assert_eq!(published(&play, 0), [("net.token", "hunter2")]);
     // The fake game's own list of calls spells what it was given, and this
     // empties it: whatever still shows the value is the editor's.
-    assert_eq!(play.calls_to("enter"), ["0 enter net.password=swordfish"]);
+    assert_eq!(play.calls_to("enter"), [entered(0, " net.password=swordfish")]);
 
     let shown = format!("{:?}{:?}", play.session.snapshot(), play.session);
 

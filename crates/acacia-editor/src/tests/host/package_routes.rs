@@ -59,4 +59,6 @@ fn a_live_handler_answers_its_package_and_leaves_the_rest_to_the_session() {
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(HANDLER);
+    registry.add(super::play_plans::MATCH);
+    registry.add(super::play_plans::NAMESAKE);
 }

@@ -7,7 +7,9 @@ use std::path::Path;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 use acacia_import::ProjectImportService;
 use acacia_node::{NodeFile, TransformData2D, TransformData3D};
+use acacia_project::play_plan::PlayPlan;
 use image::RgbaImage;
+use serde::{Deserialize, Serialize};
 
 use crate::data_fields::DataFieldDescriptor;
 use crate::presentation::asset_structure::AssetStructurePanel;
@@ -223,6 +225,58 @@ pub struct BuiltinDataSchemaProvider {
     /// The type's name: the last segment of its header.
     pub name: &'static str,
     pub fields: fn() -> Vec<DataFieldDescriptor>,
+}
+
+/// The number of each kind of game a preset starts, or what is said of it.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PresetCounts<T> {
+    pub servers: T,
+    pub clients: T,
+    pub bots: T,
+}
+
+impl<T> PresetCounts<T> {
+    pub(crate) fn map<U>(self, each: impl Fn(T) -> U) -> PresetCounts<U> {
+        PresetCounts {
+            servers: each(self.servers),
+            clients: each(self.clients),
+            bots: each(self.bots),
+        }
+    }
+
+    pub(crate) fn zip_with<U, V>(self, other: PresetCounts<U>, each: impl Fn(T, U) -> V) -> PresetCounts<V> {
+        PresetCounts {
+            servers: each(self.servers, other.servers),
+            clients: each(self.clients, other.clients),
+            bots: each(self.bots, other.bots),
+        }
+    }
+}
+
+/// What a preset says of one of its numbers.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PresetCount {
+    /// The number until the user sets it.
+    pub default: u16,
+    /// The largest the user can set.
+    pub limit: u16,
+}
+
+/// Makes the plan of a preset for the project at a folder, with a number of
+/// each kind of game.
+pub type MakePresetPlan = fn(&Path, PresetCounts<u16>) -> Result<PlayPlan, Box<dyn std::error::Error + Send + Sync>>;
+
+/// A plan a package makes for a project that wrote none, from the numbers
+/// the user sets in the editor.
+pub struct PlayPreset {
+    pub package: &'static str,
+    /// The name of the plan. A plan of the project with the same name takes
+    /// its place.
+    pub name: &'static str,
+    pub counts: PresetCounts<PresetCount>,
+    /// No number it is given is above its limit.
+    pub plan: MakePresetPlan,
 }
 
 fn by_package<T>(entries: &'static [T], package: fn(&T) -> &'static str) -> Vec<&'static T> {
@@ -466,6 +520,13 @@ pub(crate) fn session_lifecycle_hooks() -> Vec<&'static SessionLifecycleHooks> {
     by_package(
         acacia_editor_protocol::editor_registry().entries::<SessionLifecycleHooks>(),
         |hook| hook.package,
+    )
+}
+
+pub(crate) fn play_presets() -> Vec<&'static PlayPreset> {
+    by_package(
+        acacia_editor_protocol::editor_registry().entries::<PlayPreset>(),
+        |preset| preset.package,
     )
 }
 

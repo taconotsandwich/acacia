@@ -1,13 +1,43 @@
 use std::path::PathBuf;
 
 use crate::{
-    host::{command_response, node_file_to_host_value, object_list_string_field, render_frame_value, request_number},
-    session::{EditorCommandResult, EditorSession},
+    host::{
+        command_response, node_file_to_host_value, object, object_list_string_field, render_frame_value, request_number,
+    },
+    package::PresetCounts,
+    session::{EditorCommandResult, EditorSession, PlayPlanCount, PlayPlanOption, PlayPlanSource},
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
-pub(super) fn enter(session: &mut EditorSession) -> EditorHostResponse {
-    command_result(session.enter_play_mode().map_err(|error| error.to_string()))
+pub(super) fn enter(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+    let plan = request.arguments.get("plan").and_then(EditorHostValue::as_str);
+    command_result(session.enter_play_plan(plan))
+}
+
+pub(super) fn plans(session: &EditorSession) -> EditorHostResponse {
+    match session.play_plans() {
+        Ok(plans) => {
+            EditorHostResponse::success(Some(EditorHostValue::List(plans.into_iter().map(plan_value).collect())))
+        }
+        Err(error) => state_error(error),
+    }
+}
+
+pub(super) fn choose_plan(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+    let Some(plan) = request.arguments.get("plan").and_then(EditorHostValue::as_str) else {
+        return invalid("ChoosePlan requires a 'plan' string argument (the name of a plan).");
+    };
+    let counts = || {
+        Ok(PresetCounts {
+            servers: count(request, "servers")?,
+            clients: count(request, "clients")?,
+            bots: count(request, "bots")?,
+        })
+    };
+    match counts() {
+        Ok(counts) => command_result(session.choose_play_plan(plan, counts)),
+        Err(response) => response,
+    }
 }
 
 pub(super) fn pause(session: &mut EditorSession) -> EditorHostResponse {
@@ -95,6 +125,51 @@ pub(super) fn render_frame(session: &mut EditorSession, request: &EditorHostRequ
     match session.render_play_frame(&PathBuf::from(path), width, height) {
         Ok(frame) => EditorHostResponse::success(Some(render_frame_value(&frame))),
         Err(message) => state_error(message),
+    }
+}
+
+fn plan_value(plan: PlayPlanOption) -> EditorHostValue {
+    let (source, package) = match plan.source {
+        PlayPlanSource::Editor => ("editor", EditorHostValue::Null),
+        PlayPlanSource::Project => ("project", EditorHostValue::Null),
+        PlayPlanSource::Package(package) => ("package", package.to_owned().into()),
+    };
+    object([
+        ("name", plan.name.into()),
+        ("source", source.to_owned().into()),
+        ("package", package),
+        ("chosen", plan.chosen.into()),
+        ("counts", plan.counts.map_or(EditorHostValue::Null, counts_value)),
+    ])
+}
+
+fn counts_value(counts: PresetCounts<PlayPlanCount>) -> EditorHostValue {
+    object([
+        ("servers", count_value(counts.servers)),
+        ("clients", count_value(counts.clients)),
+        ("bots", count_value(counts.bots)),
+    ])
+}
+
+fn count_value(count: PlayPlanCount) -> EditorHostValue {
+    object([
+        ("value", u64::from(count.value).into()),
+        ("default", u64::from(count.default).into()),
+        ("limit", u64::from(count.limit).into()),
+    ])
+}
+
+/// The number `key` of a preset, when the request sets it.
+fn count(request: &EditorHostRequest, key: &str) -> Result<Option<u16>, EditorHostResponse> {
+    let Some(value) = request.arguments.get(key) else {
+        return Ok(None);
+    };
+    match value.as_u64().and_then(|value| u16::try_from(value).ok()) {
+        Some(count) => Ok(Some(count)),
+        None => Err(invalid(format!(
+            "ChoosePlan '{key}' must be a whole number from 0 to {}.",
+            u16::MAX
+        ))),
     }
 }
 

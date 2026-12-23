@@ -1,3 +1,5 @@
+#[cfg(test)]
+pub(crate) mod arena_project;
 pub mod editor_events;
 pub mod managed_editor;
 #[cfg(test)]

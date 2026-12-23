@@ -1,0 +1,410 @@
+//! The plans Play can start - the editor's own, the project's and those
+//! packages offer - with the choice among them and the games of the one
+//! that is started.
+
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use acacia_asset::RuntimeRole;
+use acacia_node::NodeFile;
+use acacia_project::manifest::{ManifestError, ProjectManifest};
+use acacia_project::play_plan::{InstanceSpec, InstanceTarget, PlayPlan, ReferenceSource, ResolvedInstance};
+
+use crate::package::{PlayPreset, PresetCounts};
+use crate::play::PlayError;
+use crate::project::load_project_world_file;
+use crate::session::{EditorCommandResult, EditorSession};
+use crate::state::ConsoleEntry;
+
+use super::GameStart;
+use super::commands::project_command;
+use super::error::SessionPlanError;
+use super::plan_choice::PlanChoice;
+use super::waiting::read_launch_values;
+
+/// The plan of the editor: one client in the open document.
+pub const CLIENT_PLAN: &str = "Client";
+
+/// The launch value that names the world a built player starts in.
+const WORLD_STARTUP: &str = "world.startup";
+
+/// Who a plan comes from.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlayPlanSource {
+    /// The editor itself, for every project.
+    Editor,
+    /// `[plans]` of the project.
+    Project,
+    /// A preset of the package of this name.
+    Package(&'static str),
+}
+
+/// One plan Play can start.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PlayPlanOption {
+    pub name: String,
+    pub source: PlayPlanSource,
+    /// Whether Play starts this one.
+    pub chosen: bool,
+    /// The numbers of a preset, which no other plan takes.
+    pub counts: Option<PresetCounts<PlayPlanCount>>,
+}
+
+/// A number of a preset, as Play starts it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PlayPlanCount {
+    pub value: u16,
+    /// What `value` is until the user sets it.
+    pub default: u16,
+    /// The largest `value` can be.
+    pub limit: u16,
+}
+
+/// A plan with what its games come from.
+enum OfferedPlan {
+    Client,
+    Project { name: String, plan: PlayPlan },
+    Preset(&'static PlayPreset),
+}
+
+impl OfferedPlan {
+    fn name(&self) -> &str {
+        match self {
+            Self::Client => CLIENT_PLAN,
+            Self::Project { name, .. } => name,
+            Self::Preset(preset) => preset.name,
+        }
+    }
+
+    fn source(&self) -> PlayPlanSource {
+        match self {
+            Self::Client => PlayPlanSource::Editor,
+            Self::Project { .. } => PlayPlanSource::Project,
+            Self::Preset(preset) => PlayPlanSource::Package(preset.package),
+        }
+    }
+
+    /// The preset the plan is, when it takes numbers.
+    fn preset(&self) -> Option<&'static PlayPreset> {
+        match self {
+            Self::Preset(preset) => Some(preset),
+            Self::Client | Self::Project { .. } => None,
+        }
+    }
+}
+
+impl EditorSession {
+    /// The plans Play can start: the editor's own, the project's by name, and
+    /// those of the packages. A name two of them use belongs to the first.
+    pub fn play_plans(&self) -> Result<Vec<PlayPlanOption>, SessionPlanError> {
+        let plans = self.offered_plans()?;
+        let chosen = self.play.plan_choice.plan();
+        let chosen = if plans.iter().any(|plan| plan.name() == chosen) {
+            chosen
+        } else {
+            CLIENT_PLAN
+        };
+        Ok(plans
+            .iter()
+            .map(|plan| PlayPlanOption {
+                name: plan.name().to_owned(),
+                source: plan.source(),
+                chosen: plan.name() == chosen,
+                counts: plan.preset().map(|preset| self.preset_counts(preset)),
+            })
+            .collect())
+    }
+
+    /// Have Play start `plan` from now on, for this project alone. A preset
+    /// takes the numbers `counts` sets and keeps its others.
+    pub fn choose_play_plan(
+        &mut self,
+        plan: &str,
+        counts: PresetCounts<Option<u16>>,
+    ) -> Result<EditorCommandResult, SessionPlanError> {
+        let offered = find_plan(self.offered_plans()?, plan)?;
+        match offered.preset() {
+            Some(preset) => {
+                check_limits(preset, counts)?;
+                self.play.plan_choice.set_counts(preset.name, counts);
+            }
+            None if counts != PresetCounts::default() => {
+                return Err(SessionPlanError::TakesNoCounts { plan: plan.to_owned() });
+            }
+            None => {}
+        }
+        self.play.plan_choice.choose(plan);
+        self.save_play_plan_choice();
+        self.publish_snapshot();
+        Ok(project_command(&format!("Play starts '{plan}'.")))
+    }
+
+    /// Enter Play with the chosen plan, reporting a refusal as the
+    /// [`PlayError`] it was raised as. A host that recovers from one kind of
+    /// refusal - the editor shell offers to build a native plugin that was
+    /// never built - reads the variant, so this path must not flatten it into
+    /// a message on the way out.
+    pub fn enter_play_mode(&mut self) -> Result<EditorCommandResult, PlayError> {
+        self.enter_play_plan(None)
+    }
+
+    /// Enter Play with `plan`, or with the chosen one, as
+    /// [`enter_play_mode`](Self::enter_play_mode) does. The choice stays.
+    pub fn enter_play_plan(&mut self, plan: Option<&str>) -> Result<EditorCommandResult, PlayError> {
+        let clear_console = self.play.validate_enter().map_err(PlayError::backend)?;
+        let mut lost_choice = None;
+        let offered = match plan {
+            Some(plan) => self.plan_named(plan),
+            None => match self.plan_named(self.play.plan_choice.plan()) {
+                Err(SessionPlanError::UnknownPlan { plan, .. }) => {
+                    lost_choice = Some(plan);
+                    Ok(OfferedPlan::Client)
+                }
+                chosen => chosen,
+            },
+        };
+        let games = offered.and_then(|plan| self.games_of(&plan));
+        if games.is_ok() && clear_console {
+            let _ = self.clear_console();
+        }
+        if let Some(plan) = lost_choice {
+            self.play.plan_choice.choose(CLIENT_PLAN);
+            self.save_play_plan_choice();
+            self.push_console_entry(ConsoleEntry::warn(
+                format!("Play starts '{CLIENT_PLAN}': the chosen plan '{plan}' is gone."),
+                "play",
+            ));
+            self.publish_snapshot();
+        }
+        self.enter_games(games.map_err(|refusal| PlayError::backend(refusal.to_string()))?)
+    }
+
+    /// Read the choice stored for the open project.
+    pub(in crate::session) fn load_play_plan_choice(&mut self) {
+        self.play.plan_choice = PlanChoice::default();
+        let Some(path) = self.play_plan_choice_path() else {
+            return;
+        };
+        match PlanChoice::load(&path) {
+            Ok(choice) => self.play.plan_choice = choice,
+            Err(error) => self.push_console_entry(ConsoleEntry::error(
+                format!("Rejected the saved choice of a Play plan: {error}"),
+                "play",
+            )),
+        }
+    }
+
+    fn save_play_plan_choice(&mut self) {
+        let Some(path) = self.play_plan_choice_path() else {
+            return;
+        };
+        if let Err(error) = self.play.plan_choice.save(&path) {
+            self.push_console_entry(ConsoleEntry::error(
+                format!("Could not save the choice of a Play plan: {error}"),
+                "play",
+            ));
+        }
+    }
+
+    fn play_plan_choice_path(&self) -> Option<PathBuf> {
+        self.project_state_file("play-plan.toml")
+    }
+
+    fn offered_plans(&self) -> Result<Vec<OfferedPlan>, SessionPlanError> {
+        let mut plans = vec![OfferedPlan::Client];
+        let project = project_plans(Path::new(self.project_path()))?;
+        plans.extend(
+            project
+                .into_iter()
+                .map(|(name, plan)| OfferedPlan::Project { name, plan }),
+        );
+        for preset in crate::package::play_presets() {
+            if !plans.iter().any(|plan| plan.name() == preset.name) {
+                plans.push(OfferedPlan::Preset(preset));
+            }
+        }
+        Ok(plans)
+    }
+
+    /// The plan `name`. The editor's own needs nothing of the project.
+    fn plan_named(&self, name: &str) -> Result<OfferedPlan, SessionPlanError> {
+        if name == CLIENT_PLAN {
+            return Ok(OfferedPlan::Client);
+        }
+        find_plan(self.offered_plans()?, name)
+    }
+
+    /// The numbers `preset` starts with, none above its limit.
+    fn preset_counts(&self, preset: &PlayPreset) -> PresetCounts<PlayPlanCount> {
+        self.play
+            .plan_choice
+            .counts(preset.name)
+            .zip_with(preset.counts, |set, count| PlayPlanCount {
+                value: set.unwrap_or(count.default).min(count.limit),
+                default: count.default,
+                limit: count.limit,
+            })
+    }
+
+    /// The games of `plan`, each with its world. It fails when one of them
+    /// cannot run in Play, before any is started.
+    fn games_of(&self, plan: &OfferedPlan) -> Result<Vec<GameStart>, SessionPlanError> {
+        let project_root = Path::new(self.project_path());
+        let name = plan.name();
+        let games = match plan {
+            OfferedPlan::Client => Cow::Owned(client_plan()),
+            OfferedPlan::Project { plan, .. } => Cow::Borrowed(plan),
+            OfferedPlan::Preset(preset) => {
+                let counts = self.preset_counts(preset).map(|count| count.value);
+                let made = (preset.plan)(project_root, counts).map_err(|source| SessionPlanError::Preset {
+                    plan: name.to_owned(),
+                    source,
+                })?;
+                Cow::Owned(made)
+            }
+        };
+        let resolved = games.resolve().map_err(|source| SessionPlanError::Unresolved {
+            plan: name.to_owned(),
+            source,
+        })?;
+        for game in resolved.instances() {
+            check_game(name, game)?;
+        }
+        let mut worlds = BTreeMap::new();
+        resolved
+            .instances()
+            .iter()
+            .map(|game| {
+                let world = match worlds.get(&game.world()) {
+                    Some(world) => Arc::clone(world),
+                    None => {
+                        let world = Arc::new(self.world_of(name, game)?);
+                        worlds.insert(game.world(), Arc::clone(&world));
+                        world
+                    }
+                };
+                Ok(GameStart {
+                    instance: game.clone(),
+                    world,
+                })
+            })
+            .collect()
+    }
+
+    /// The world `game` starts in: the one it names, or the open document.
+    fn world_of(&self, plan: &str, game: &ResolvedInstance) -> Result<NodeFile, SessionPlanError> {
+        let Some(world) = game.world() else {
+            if !self.has_world() {
+                return Err(SessionPlanError::NoOpenWorld);
+            }
+            return self
+                .to_node_file()
+                .map_err(|source| SessionPlanError::SerializeOpenWorld(Box::new(source)));
+        };
+        load_project_world_file(Path::new(self.project_path()), world)
+            .map(|(_, world)| world)
+            .map_err(|source| SessionPlanError::World {
+                plan: plan.to_owned(),
+                instance: game.name().to_owned(),
+                world: world.to_owned(),
+                source: Box::new(source),
+            })
+    }
+}
+
+/// What Play starts without a plan of the project: one client with a window.
+fn client_plan() -> PlayPlan {
+    PlayPlan {
+        instances: vec![InstanceSpec {
+            name: "client".to_owned(),
+            count: 1,
+            role: RuntimeRole::Client,
+            target: InstanceTarget::Native,
+            world: None,
+            view: None,
+            essential: true,
+            launch: BTreeMap::new(),
+        }],
+    }
+}
+
+/// The plans of the project at `project_root`. There is none without an
+/// `acacia.toml`.
+fn project_plans(project_root: &Path) -> Result<BTreeMap<String, PlayPlan>, SessionPlanError> {
+    if project_root.as_os_str().is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    match ProjectManifest::load(project_root) {
+        Ok(manifest) => Ok(manifest.plans),
+        Err(ManifestError::NotFound(_)) => Ok(BTreeMap::new()),
+        Err(error) => Err(SessionPlanError::Manifest(Box::new(error))),
+    }
+}
+
+fn find_plan(plans: Vec<OfferedPlan>, name: &str) -> Result<OfferedPlan, SessionPlanError> {
+    let names = plans.iter().map(|plan| plan.name().to_owned()).collect();
+    plans
+        .into_iter()
+        .find(|plan| plan.name() == name)
+        .ok_or_else(|| SessionPlanError::UnknownPlan {
+            plan: name.to_owned(),
+            plans: names,
+        })
+}
+
+fn check_limits(preset: &PlayPreset, counts: PresetCounts<Option<u16>>) -> Result<(), SessionPlanError> {
+    let kinds = [
+        ("servers", counts.servers, preset.counts.servers.limit),
+        ("clients", counts.clients, preset.counts.clients.limit),
+        ("bots", counts.bots, preset.counts.bots.limit),
+    ];
+    for (kind, count, limit) in kinds {
+        if let Some(count) = count.filter(|count| *count > limit) {
+            return Err(SessionPlanError::AboveLimit {
+                plan: preset.name.to_owned(),
+                kind,
+                count,
+                limit,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Refuse a game Play cannot run.
+fn check_game(plan: &str, game: &ResolvedInstance) -> Result<(), SessionPlanError> {
+    let plan = || plan.to_owned();
+    let instance = || game.name().to_owned();
+    if game.target() == InstanceTarget::Web {
+        return Err(SessionPlanError::WebInstance {
+            plan: plan(),
+            instance: instance(),
+        });
+    }
+    if game.role().is_server() {
+        return Err(SessionPlanError::ServerInstance {
+            plan: plan(),
+            instance: instance(),
+        });
+    }
+    let (values, references) = read_launch_values(game, &BTreeMap::new());
+    if values.contains_key(WORLD_STARTUP) {
+        return Err(SessionPlanError::WorldLaunchValue {
+            plan: plan(),
+            instance: instance(),
+        });
+    }
+    match references
+        .into_iter()
+        .find(|reference| reference.source == ReferenceSource::Session)
+    {
+        Some(reference) => Err(SessionPlanError::SessionValue {
+            plan: plan(),
+            instance: instance(),
+            key: reference.key,
+        }),
+        None => Ok(()),
+    }
+}

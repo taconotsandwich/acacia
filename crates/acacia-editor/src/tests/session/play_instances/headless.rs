@@ -25,7 +25,10 @@ fn a_headless_game_is_told_nothing_of_the_game_view() {
     };
 
     play.enter().unwrap();
-    assert_eq!(told_the_server(&play), ["1 enter headless"]);
+    assert_eq!(
+        told_the_server(&play),
+        ["1 enter instance.name=server instance.view=headless headless"]
+    );
     assert_eq!(play.session.focused_play_instance(), Some(0));
 
     play.session.set_play_viewport(viewport(320, 240)).unwrap();

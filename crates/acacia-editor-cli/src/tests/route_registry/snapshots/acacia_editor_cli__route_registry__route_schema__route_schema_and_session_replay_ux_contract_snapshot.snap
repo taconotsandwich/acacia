@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 262,
-  "registeredRouteCount": 262,
+  "describedRouteCount": 264,
+  "registeredRouteCount": 264,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -89,7 +89,13 @@ expression: value
     },
     {
       "api": "Acacia.Editor.Session.Application.EnterPlayMode",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "plan",
+          "required": false,
+          "type": "string"
+        }
+      ],
       "kind": "command",
       "refresh": [
         "play-state",
@@ -310,6 +316,47 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object: { session: string|null }",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Play.Plans",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "list<object { name: string, source: \"editor\" | \"project\" | \"package\", package: string | null, chosen: bool, counts: object { servers, clients, bots } of object { value, default, limit } | null }>",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Play.ChoosePlan",
+      "arguments": [
+        {
+          "name": "plan",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "servers",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "clients",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "bots",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "play-state"
+      ],
+      "requirements": [],
+      "result": "command result",
       "scope": "session"
     },
     {
