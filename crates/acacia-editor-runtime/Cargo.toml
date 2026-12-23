@@ -12,6 +12,15 @@ path = "src/lib.rs"
 [features]
 dimension-2d = ["acacia-runtime/dimension-2d"]
 dimension-3d = ["acacia-runtime/dimension-3d"]
+# The engine packages that present a game to its player. Every host that plays a
+# client turns it on. A host that plays a dedicated server leaves it off, so it
+# links none of them, as a built server does.
+presentation = [
+    "acacia-runtime/acacia-input",
+    "acacia-runtime/acacia-rendering",
+    "acacia-runtime/acacia-ui",
+    "acacia-runtime/acacia-window",
+]
 # In-process native (Rust) play: loading a project's plugin dylibs into the
 # editor's own play session and wiring the Rust scripts they carry. Off by
 # default, because it is the only thing that puts the script ABI - and with it
@@ -22,7 +31,7 @@ dimension-3d = ["acacia-runtime/dimension-3d"]
 # is read by acacia-editor-manifest and needs none of this.
 native-play = ["dep:acacia-script-host", "acacia-runtime/scripting-rs", "acacia-runtime/native-plugin-dylib"]
 test-support = []
-project-tests = ["test-support", "native-play", "dep:acacia-test", "dep:acacia-test-host", "acacia-runtime/project-tests"]
+project-tests = ["test-support", "native-play", "presentation", "dep:acacia-test", "dep:acacia-test-host", "acacia-runtime/project-tests"]
 editor-project-tests = ["project-tests", "dep:acacia-editor", "dep:tempfile"]
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
 
@@ -61,10 +70,6 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
     "linux-decorations",
     "scripting",
     "editor-host",
-    "acacia-input",
-    "acacia-rendering",
-    "acacia-ui",
-    "acacia-window",
 ] }
 # The script ABI, for the in-process native play path alone; see `native-play`.
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }

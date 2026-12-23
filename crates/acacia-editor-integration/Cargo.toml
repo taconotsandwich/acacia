@@ -481,7 +481,7 @@ acacia-behavior = { path = "../acacia-behavior", features = ["inspection"], opti
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-curve = { path = "../acacia-curve", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["native-play"], optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["native-play", "presentation"], optional = true }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, optional = true }
 acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }

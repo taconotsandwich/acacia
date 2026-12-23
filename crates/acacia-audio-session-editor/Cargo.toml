@@ -54,7 +54,7 @@ acacia-bindgen = { path = "../acacia-bindgen", default-features = false, optiona
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"], optional = true }
 acacia-inspection = { path = "../acacia-inspection", features = ["remote"], optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-paths = { path = "../acacia-paths" }
@@ -78,7 +78,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation", "test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 # The Play test links the audio package into the runtime it enters.

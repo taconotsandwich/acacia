@@ -61,7 +61,7 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"], optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render", optional = true }
@@ -101,7 +101,7 @@ acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation", "test-support"] }
 acacia-rendering-editor = { path = "../acacia-rendering-editor", default-features = false, features = ["runtime"] }
 acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["ui-fixtures"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }

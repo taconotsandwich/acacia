@@ -77,7 +77,7 @@ acacia-editor = { path = "../acacia-editor", default-features = false, optional 
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"], optional = true }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, features = ["acacia-rendering"], optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
@@ -121,7 +121,7 @@ tempfile = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation", "test-support"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-window = { path = "../acacia-window" }
 serde_json.workspace = true

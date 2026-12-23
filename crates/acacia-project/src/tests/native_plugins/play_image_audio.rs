@@ -1,4 +1,5 @@
 use acacia_asset::RuntimeRole;
+use acacia_engine_packages::server_runtime_cargo_features_for_package;
 
 use super::{ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode, render};
 use crate::manifest::{BuildFeaturesSection, BuildSection, ProjectManifest};
@@ -72,7 +73,17 @@ fn backend_selection_does_not_expand_inspection_images() {
                     assert_eq!(runtime.is_some(), mode == ScriptImageMode::Play);
                     if let Some(runtime) = runtime {
                         let mut expected = BuildFeaturesSection::default().play_cargo_features();
-                        if audio_asio && !role.is_server() {
+                        if role.is_server() {
+                            let packages = project.resolve_engine_packages().unwrap();
+                            for package in packages.enabled() {
+                                for feature in server_runtime_cargo_features_for_package(package) {
+                                    if !expected.contains(feature) {
+                                        expected.push(feature);
+                                    }
+                                }
+                            }
+                            expected.push("server");
+                        } else if audio_asio {
                             expected.push("audio-asio");
                             expected.sort_unstable();
                         }

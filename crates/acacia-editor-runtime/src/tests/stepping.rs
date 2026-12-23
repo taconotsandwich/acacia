@@ -34,6 +34,7 @@ fn controlled_timestep_rejects_non_physical_values_exactly() {
     );
 }
 
+#[cfg(feature = "presentation")]
 #[test]
 fn active_session_updates_screen_rejects_late_present_and_commands_without_scripts() {
     let project = no_package_project();

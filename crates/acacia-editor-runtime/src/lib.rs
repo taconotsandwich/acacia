@@ -14,6 +14,7 @@
 use std::path::Path;
 
 use acacia_app::App;
+use acacia_asset::RuntimeRole;
 #[cfg(test)]
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::{PlayError, PlayViewport, PresentTarget, SharedFrameSlots};
@@ -65,6 +66,9 @@ pub struct RuntimePlayBackend {
     /// the ones this crate links itself. Play refuses a project that enables
     /// any other package with play child features.
     linked_packages: &'static [&'static str],
+    /// Whether the host plays the game's client or its dedicated server. The
+    /// engine packages and the scripts of a session follow it.
+    role: RuntimeRole,
     session: Option<PlaySession>,
     user_paths: Option<AcaciaPaths>,
     cleanup_pending: Option<CleanupPendingSession>,
@@ -102,12 +106,25 @@ impl std::fmt::Debug for RuntimePlayBackend {
 }
 
 impl RuntimePlayBackend {
-    /// A backend for a host that links `linked_packages`.
+    /// A backend for a host that links `linked_packages` and plays a game's
+    /// client.
     pub fn new(linked_packages: &'static [&'static str]) -> Self {
+        Self::with_role(linked_packages, RuntimeRole::Client)
+    }
+
+    /// A backend for a host that links `linked_packages` and plays a game's
+    /// dedicated server: no window, graphics device, audio output or input
+    /// device, and the scripts built for the server.
+    pub fn new_server(linked_packages: &'static [&'static str]) -> Self {
+        Self::with_role(linked_packages, RuntimeRole::Server)
+    }
+
+    fn with_role(linked_packages: &'static [&'static str], role: RuntimeRole) -> Self {
         #[cfg(test)]
         initialize_editor_registry();
         Self {
             linked_packages,
+            role,
             session: None,
             user_paths: None,
             cleanup_pending: None,
@@ -326,6 +343,7 @@ impl RuntimePlayBackend {
             project_root,
             Self::new(linked_packages).game_screen(),
             presenter::PlayAdapter::Project,
+            RuntimeRole::Client,
             linked_packages,
         )
     }
@@ -345,8 +363,12 @@ impl RuntimePlayBackend {
     /// all, and a project that declares native plugins is refused rather than
     /// played without them: a silently script-less session looks like a project
     /// whose scripts do nothing.
-    fn load_native_play_plugins(app: &mut App, project_root: &Path) -> Result<Vec<String>, PlayError> {
-        let plugins = project_config::resolve_native_plugins(project_root)?;
+    fn load_native_play_plugins(
+        app: &mut App,
+        project_root: &Path,
+        role: RuntimeRole,
+    ) -> Result<Vec<String>, PlayError> {
+        let plugins = project_config::resolve_native_plugins(project_root, role)?;
         let prebuilt = project_config::resolve_prebuilt_plugins(project_root)?;
         #[cfg(not(feature = "native-play"))]
         if plugins.is_empty() && prebuilt.is_empty() {
@@ -371,10 +393,11 @@ impl RuntimePlayBackend {
             if plugins.is_empty() && prebuilt.is_empty() && !Self::project_selects_rust_scripts(project_root) {
                 return Ok(Vec::new());
             }
-            // Emit the native behaviour manifest beside the C# manifests (the editor
-            // script-output dir), so a later project load lists these Rust scripts in
-            // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
-            let scripts_dir = acacia_paths::editor_scripts_native_dir(project_root);
+            // Emit the native behaviour manifest beside the role's C# manifests (its
+            // editor script-output dir). A project load lists the client's Rust scripts
+            // from there in the Inspector attach list. Same dir the C#
+            // `behavior_manifest.json` lives.
+            let scripts_dir = project_config::scripts_dir(project_root, role);
             native_play::load_and_wire(app, &plugins, &prebuilt)?;
             native_play::write_manifest(app, &scripts_dir).map_err(PlayError::backend)?;
             Ok(plugins
@@ -392,14 +415,14 @@ impl RuntimePlayBackend {
     /// runtime's language-agnostic pending-script fields the native attach drains.
     /// A resolution failure conservatively reports `false`; the real, actionable
     /// error then surfaces from `load_native_play_plugins` during the load itself.
-    fn project_has_native_scripts(project_root: &Path) -> bool {
+    fn project_has_native_scripts(project_root: &Path, role: RuntimeRole) -> bool {
         #[cfg(feature = "native-play")]
         if acacia_script_host::registry::NativeScriptRegistry::has_linked_records()
             && Self::project_selects_rust_scripts(project_root)
         {
             return true;
         }
-        project_config::resolve_native_plugins(project_root)
+        project_config::resolve_native_plugins(project_root, role)
             .map(|plugins| !plugins.is_empty())
             .unwrap_or(false)
     }

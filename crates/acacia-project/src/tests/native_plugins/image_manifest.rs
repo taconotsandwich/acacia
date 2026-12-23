@@ -151,6 +151,7 @@ fn generated_images_use_only_the_selected_play_switches() {
                         expected_child.push(feature.into());
                     }
                 }
+                expected_child.push("presentation".into());
                 assert_eq!(child.as_array().unwrap(), &expected_child, "{project:?}");
                 let runtime = &dependencies["acacia-runtime"];
                 assert_eq!(runtime["default-features"].as_bool(), Some(false));
@@ -238,7 +239,7 @@ fn child_capability_switches_cover_defaults_each_off_alone_and_all_off() {
                 let backend = tests.child_backend_feature();
                 let mut expected_child = vec![backend, "dimension-2d", "dimension-3d"];
                 expected_child.extend_from_slice(expected_switches);
-                expected_child.push("editor-package-acacia-input");
+                expected_child.extend(["presentation", "editor-package-acacia-input"]);
                 assert_eq!(child, expected_child, "tests={tests:?}, {extra:?}");
 
                 let runtime: Vec<_> = dependencies["acacia-runtime"]["features"]

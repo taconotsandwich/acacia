@@ -121,7 +121,7 @@ pub const PLAY_CHILD: Fixture = Fixture {
         "--bin",
         "acacia-play-child",
         "--features",
-        "test-support",
+        "presentation,test-support",
     ],
     scope: ProfileScope::PlayChild,
     executable: binary("Play child fixture", &["acacia-play-child"]),
@@ -203,6 +203,7 @@ impl Fixture {
             ProfileScope::None => return self.build_args().into_iter().map(str::to_owned).collect(),
             ProfileScope::PlayChild => {
                 let mut features = scoped_cargo_features(CargoFeatureContext::PlayChild, packages);
+                push_unique(&mut features, "presentation");
                 push_unique(&mut features, "test-support");
                 ("acacia-play-child", "acacia-play-child", features)
             }

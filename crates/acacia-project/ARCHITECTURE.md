@@ -61,18 +61,17 @@ Package: none. Zone: tooling.
 
 ## Flow
 
-`build_runtime_plugins` resolves the plugins, then `build_plugin_library`
-builds each one that does not link the script API under its own build lock.
-Script crates go to `ProjectImageBuild::generate`, which pins `EngineSource`
-(the engine source they build against, with its `EngineBuildIdentity`), picks
-the shared build directory and writes a generated crate whose Play and test
-manifests forward `gamepad`, `input-maps` and `node-references` to
-`acacia-play-child` and `acacia-runtime`. `ProjectImageBuild::command` builds
-it; `publish` copies the executable into its digest directory, checks
-`--emit-script-manifests` and `--emit-editor-declarations` and writes
-`current.json` last. `editor_native::build` then publishes editor plugins.
-`build_server_play_image` builds the server's image alone, with or without
-scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild` too.
+`build_runtime_plugins` resolves the plugins, then `build_plugin_library` builds each one that does not
+link the script API under its own build lock. Script crates go to `ProjectImageBuild::generate`, which
+pins `EngineSource` (the engine source they build against, with its `EngineBuildIdentity`), picks the
+shared build directory and writes a generated crate whose Play and test manifests forward `gamepad`,
+`input-maps` and `node-references` to `acacia-play-child` and `acacia-runtime`, and whose `main.rs` names
+the role and its `engine_packages_for_role`. A client links them through the child's `presentation` and
+`editor-package-*`; a server has neither, and its `server_runtime_features` go to `acacia-runtime`.
+`ProjectImageBuild::command` builds it; `publish` copies the executable into its digest directory, checks
+`--emit-script-manifests` and `--emit-editor-declarations` and writes `current.json` last.
+`editor_native::build` then publishes editor plugins. `build_server_play_image` builds the server's image
+alone, with or without scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild` too.
 
 ## Invariants and decisions
 

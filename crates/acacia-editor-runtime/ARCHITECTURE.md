@@ -16,6 +16,7 @@ Package: `acacia-editor`. Zone: tooling.
   settings, imported assets and scripts: C# scripts through
   `acacia-script-cs`, and Rust scripts linked into the image or loaded
   from plugin dylibs with `native-play`.
+- Plays a game's client, or its dedicated server for a host that says so.
 - Renders a world to an image outside Play (`render_frame`) in an app of
   its own built on the player's plugin assembly.
 - Drives frames from a `ControlledClock` instead of wall time when a test
@@ -43,8 +44,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Key types
 
-- `RuntimePlayBackend`: built with the engine packages its host links;
-  holds at most one `PlaySession` and the providers its host adds. Each
+- `RuntimePlayBackend`: built with the engine packages its host links,
+  for a client (`new`) or a dedicated server (`new_server`); holds at
+  most one `PlaySession` and the providers its host adds. Each
   session's inspection registry is built at `enter` from those and the
   ones the session's plugins register in its world, the profiler among
   them, and is dropped with the session. Registration order is the host's
@@ -63,9 +65,14 @@ Package: `acacia-editor`. Zone: tooling.
    `entries`: a package editor crate registers its presenter, setup,
    session extension, UI provider, camera describer or baker, and
    carrying the package is all the runtime does about it.
-2. Play refuses a project that enables an engine package the host does
-   not link. A package the host links brings the packages it requires,
-   so only the packages the project names are checked.
+2. A session runs the enabled packages that
+   `acacia_engine_packages::engine_package_runs_in_role` gives its role,
+   and Play refuses one of them the host does not link. A client host's
+   package brings those it requires, so only the packages the project
+   names are checked; a server host names every package it links.
+   A server has no window, graphics device, audio output or input device:
+   the window and input crates it links as libraries register nothing.
+   Its scripts are in `acacia_paths::editor_server_scripts_native_dir`.
 3. With no presenter linked, Play runs the game headless and draws
    nothing; a bake with no baker registered is refused.
 4. Entry keeps a built player's boot order: authored settings, packages,
@@ -95,56 +102,49 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-editor-play`, `acacia-editor-protocol`,
-  `acacia-editor-manifest`, `acacia-app`, `acacia-runtime`, `acacia-ecs`,
-  `acacia-node`, `acacia-asset`, `acacia-loader`, `acacia-inspection`,
-  `acacia-project`, `acacia-script-cs`, `acacia-scripting-core`,
-  `acacia-script-fields`, `acacia-scripting-ffi`, `acacia-dylib`, `thiserror`;
-  optional `acacia-script-host`, `acacia-test`, `acacia-test-host` and
-  `acacia-editor`.
+- `acacia-editor-play`, `acacia-editor-protocol`, `acacia-editor-manifest`, `acacia-app`,
+  `acacia-runtime`, `acacia-ecs`, `acacia-node`, `acacia-asset`, `acacia-loader`,
+  `acacia-inspection`, `acacia-project`, `acacia-engine-packages`, `acacia-script-cs`,
+  `acacia-scripting-core`, `acacia-script-fields`, `acacia-scripting-ffi`, `acacia-dylib`,
+  `thiserror`; optional `acacia-script-host`, `acacia-test`, `acacia-test-host`, `acacia-editor`.
 - Dependents: `acacia-play-child`, `acacia-editor-app` and the package
   editor crates.
 
 ## Features
 
-- The Play backend renders offscreen into Game View. The shared runtime
-  keeps its winit backends linkable on Linux, and a project's X11,
-  Wayland, decorations and platform accessibility switches apply only
-  to its native-window builds. The Play image selects its own codec,
-  effect, input-map and parallel runtime features.
+- The Play backend renders offscreen into Game View. The shared runtime keeps its winit backends
+  linkable on Linux, and a project's X11, Wayland, decorations and platform accessibility
+  switches apply only to its native-window builds. The Play image selects its own codec, effect,
+  input-map and parallel runtime features.
+- `presentation`: links input, rendering, UI and window through `acacia-runtime`. Every host that
+  plays a client turns it on; the image of a dedicated server leaves it off.
 - `native-play`: loads project plugin dylibs and registers their Rust
   scripts in process.
 - `project-tests`: discovery and `TestHost::App` project test sessions;
-  implies `native-play` and `test-support` without linking `acacia-editor`.
-- `editor-project-tests`: implies `project-tests` and adds `acacia-editor`,
-  `tempfile`, `testing::editor` and `editor_capture` for `TestHost::Editor`
-  authoring sessions.
+  implies `native-play`, `presentation` and `test-support` without linking `acacia-editor`.
+- `editor-project-tests`: implies `project-tests` and adds `acacia-editor`, `tempfile`,
+  `testing::editor` and `editor_capture` for `TestHost::Editor` authoring sessions.
 - `dimension-2d`, `dimension-3d`: forwarded to `acacia-runtime`.
 - `test-support`, `import-worker-fixtures`.
 
 ## Testing
 
-- `src/tests/`: the backend contract and backend equivalence, entry
-  hydration and hooks, the loaded world's ownership, stepping, world
-  diffs, live authoring, script reloads, native plugins, offscreen render,
-  camera status, inspection and logs.
-- The test project that hosts the script scheduler carries a published
-  editor-target import manifest, including when an authoring case edits a
-  separate copy of its fixture project.
-- `tests/scripted_play.rs`, `tests/native_live_fields.rs`,
-  `tests/editor_play_native_payload.rs`, `tests/presenter_linked.rs`,
-  `tests/integration/`.
-- Steps: `fast.editor-runtime-tests`,
-  `fast.editor-runtime-plugin-embedded-host`,
-  `fast.test-framework-sessions`, `fast.test-framework-clocks`,
-  `coreclr.scripted-play-compile`, `coreclr.scripted-play`,
-  `editor.native-live-fields`, `editor.project-tests-enter-hooks`,
+- `src/tests/`: the backend contract and backend equivalence, entry hydration and hooks, the role
+  a host plays, the loaded world's ownership, stepping, world diffs, live authoring, script
+  reloads, native plugins, offscreen render, camera status, inspection and logs.
+- The test project that hosts the script scheduler carries a published editor-target import
+  manifest, including when an authoring case edits a separate copy of its fixture project.
+- `tests/scripted_play.rs`, `tests/native_live_fields.rs`, `tests/editor_play_native_payload.rs`,
+  `tests/presenter_linked.rs`, `tests/integration/`.
+- Steps: `fast.editor-runtime-tests`, `fast.editor-runtime-plugin-embedded-host`,
+  `fast.test-framework-sessions`, `fast.test-framework-clocks`, `coreclr.scripted-play-compile`,
+  `coreclr.scripted-play`, `editor.native-live-fields`, `editor.project-tests-enter-hooks`,
   `editor.project-tests-logs`, `editor.project-tests-authoring`,
   `isolation.editor-runtime-editor-only-lint`.
 
 ## Entry points
 
-- `RuntimePlayBackend::new` with the host's linked packages, then
+- `RuntimePlayBackend::new` or `new_server` with the host's linked packages, then
   `with_inspection_provider` for each domain the session's plugins do not
   register themselves.
 - `enable_modifiable_assemblies` from a process's `main`.

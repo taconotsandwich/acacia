@@ -1,6 +1,10 @@
 use std::path::Path;
 
 use acacia_asset::RuntimeRole;
+use acacia_engine_packages::{
+    CargoFeatureContext, cargo_features_for_packages, engine_packages_for_role,
+    server_runtime_cargo_features_for_package,
+};
 
 use super::{
     ResolvedNativePlugin,
@@ -11,12 +15,20 @@ const CHILD_SWITCH_FEATURES: [&str; 3] = ["gamepad", "input-maps", "node-referen
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 pub(super) struct ImageFeatures {
+    /// The engine packages the image plays with, by the rule that says which
+    /// package runs in which role.
     pub(super) packages: Vec<String>,
+    /// The features of `acacia-play-child`.
     pub(super) child: Vec<String>,
+    /// The features of `acacia-runtime`.
     pub(super) runtime: Vec<&'static str>,
 }
 
 impl ImageFeatures {
+    /// A client links its packages through the child's `presentation` and
+    /// `editor-package-*` features, with their inspection. Those features reach
+    /// the client's side of the runtime, so a server turns on none of them: its
+    /// packages go to `acacia-runtime` as the features a built server has.
     pub(super) fn resolve(
         project: &crate::manifest::ProjectManifest,
         mode: ScriptImageMode,
@@ -40,18 +52,24 @@ impl ImageFeatures {
                 .filter(|feature| runtime.contains(feature))
                 .map(str::to_owned),
         );
-        let packages = project.resolve_engine_packages()?;
-        let mut package_features = acacia_engine_packages::cargo_features_for_packages(
-            acacia_engine_packages::CargoFeatureContext::PlayChild,
-            &packages,
-        );
-        package_features.sort_unstable();
-        child.extend(package_features);
-        let mut packages = packages.enabled().to_vec();
-        packages.sort_unstable();
+        let enabled = project.resolve_engine_packages()?;
+        let packages = engine_packages_for_role(&enabled, role.is_server());
         if role.is_server() {
             let backends = project.build.features.audio_backend_cargo_features();
             runtime.retain(|feature| !backends.contains(feature));
+            for package in &packages {
+                for feature in server_runtime_cargo_features_for_package(package) {
+                    if !runtime.contains(feature) {
+                        runtime.push(feature);
+                    }
+                }
+            }
+            runtime.push("server");
+        } else {
+            child.push("presentation".to_owned());
+            let mut package_features = cargo_features_for_packages(CargoFeatureContext::PlayChild, &enabled);
+            package_features.sort_unstable();
+            child.extend(package_features);
         }
         Ok(Self {
             packages,
@@ -129,11 +147,17 @@ pub(super) fn render_selected(
         main.push_str(&format!("extern crate project_script_{index};\n"));
     }
     manifest.insert("dependencies".into(), toml::Value::Table(dependencies));
-    main.push_str(concat!(
-        "fn main() -> std::process::ExitCode {\n",
-        "    // SAFETY: this is the process's `main`, and no thread has started.\n",
-        "    unsafe { acacia_play_child::main() }\n",
-        "}\n",
+    let image = match role {
+        RuntimeRole::Client => "Client",
+        RuntimeRole::Server => "Server",
+    };
+    main.push_str(&format!(
+        "fn main() -> std::process::ExitCode {{\n    \
+             let image = acacia_play_child::PlayImage::{image}(&{packages:?});\n    \
+             // SAFETY: this is the process's `main`, and no thread has started.\n    \
+             unsafe {{ acacia_play_child::main(image) }}\n\
+         }}\n",
+        packages = features.packages,
     ));
     Ok((toml::to_string(&manifest)?, main))
 }

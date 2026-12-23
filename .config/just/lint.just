@@ -39,7 +39,7 @@ lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
     if [ "$quick" = true ]; then
         set -- --no-deps
         if [ "$scope" = editor ]; then
-            exec cargo clippy --no-deps -p acacia-editor -p acacia-editor-ffi -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets --locked -- -D warnings
+            exec cargo clippy --no-deps -p acacia-editor -p acacia-editor-ffi -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets --locked --features acacia-editor-runtime/presentation -- -D warnings
         fi
     fi
     # The clippy runs below take the given profile, else the one a verifier

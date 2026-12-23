@@ -208,6 +208,10 @@ fn build_products_root_is_beside_the_machine_local_directory() {
         editor_scripts_native_dir(project_root).strip_prefix(project_builds_dir(project_root)),
         Ok(Path::new("editor/debug/scripts-native"))
     );
+    assert_eq!(
+        editor_server_scripts_native_dir(project_root),
+        Path::new("/projects/hero/builds/editor/debug/scripts-native-server")
+    );
 }
 
 #[test]

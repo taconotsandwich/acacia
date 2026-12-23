@@ -75,7 +75,7 @@ acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features 
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-tilemap3d-editor = { path = "../acacia-tilemap3d-editor", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"] }
 acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

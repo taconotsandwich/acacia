@@ -28,7 +28,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"], optional = true }
 acacia-input = { path = "../acacia-input", default-features = false }
 # The input handlers of the managed scripts, for the play input debugger.
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting"], optional = true }
@@ -44,7 +44,7 @@ acacia-ui-input = { path = "../acacia-ui-input" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation", "test-support"] }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
 acacia-ui = { path = "../acacia-ui" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }

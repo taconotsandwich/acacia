@@ -93,6 +93,8 @@ pub(super) fn cli_cargo_features_for_packages(packages: &ResolvedEnginePackages)
 
 pub(super) fn play_child_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
     let mut features = scoped_cargo_features(CargoFeatureContext::PlayChild, packages);
+    // The bundled child plays a client.
+    features.push("presentation".to_string());
     features.extend(
         BuildFeaturesSection::default()
             .play_cargo_features()

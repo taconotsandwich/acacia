@@ -12,7 +12,7 @@ runtime = ["dep:acacia-editor-runtime", "dep:acacia-runtime"]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app" }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"], optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["acacia-persistence"], optional = true }
 

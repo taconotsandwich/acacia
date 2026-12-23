@@ -134,7 +134,8 @@ fn scoped_fixtures_build_with_engine_profile() {
         assert_eq!(fixture.build_args_for_profile(Some(&core)), base, "{}", fixture.name);
     }
 
-    // play-child scopes acacia-play-child with PlayChild context + test-support.
+    // play-child scopes acacia-play-child with PlayChild context, and plays a client.
+    assert!(PLAY_CHILD.build_args().contains(&"presentation,test-support"));
     let child_2d = PLAY_CHILD.build_args_for_profile(Some(&two_d));
     assert!(child_2d.contains(&"--no-default-features".to_owned()));
     let child_feats = &child_2d[child_2d.iter().position(|a| a == "--features").unwrap() + 1];
@@ -143,6 +144,7 @@ fn scoped_fixtures_build_with_engine_profile() {
     assert!(child_feats.split(',').any(|f| f == "input-maps"));
     assert!(child_feats.split(',').any(|f| f == "node-references"));
     assert!(child_feats.split(',').any(|f| f == "editor-package-acacia-editor"));
+    assert!(child_feats.split(',').any(|f| f == "presentation"));
     assert!(child_feats.split(',').any(|f| f == "test-support"));
     assert!(!child_feats.split(',').any(|f| f == "editor-package-acacia-rendering3d"));
 

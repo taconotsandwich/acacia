@@ -93,6 +93,7 @@ fn enter_reports_the_player_settings_target_frame_rate() {
 
 /// The game reads the window its project describes, as in the player, on the
 /// screen the Game View gives it.
+#[cfg(feature = "presentation")]
 #[test]
 fn enter_describes_the_games_window_from_the_projects_settings() {
     let project = tempfile::tempdir().unwrap();
