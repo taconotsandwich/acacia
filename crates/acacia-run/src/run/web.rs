@@ -19,6 +19,9 @@ pub(super) fn run_web(
     inspect: Option<RunInspectConfig>,
     cancellation: &Arc<AtomicBool>,
 ) -> Result<(), RunError> {
+    if let Some(inspect) = &inspect {
+        WebInspectRelay::check_listen_addr(inspect.listen_addr)?;
+    }
     let bundle_dir = build_bundle(project_dir, profile, cancellation)?;
     let relay = inspect.map(WebInspectRelay::bind).transpose()?;
     let result = start_server(&bundle_dir, port, relay.as_ref()).and_then(|server| {

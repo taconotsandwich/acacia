@@ -54,13 +54,9 @@ Package: none. Zone: tooling.
   as long as the browser runs, or be the browser.
 - `InstanceLaunch`: a `ResolvedInstance` with its executable, or with the
   bundle directory of a web one.
-- `WebInspectRelay`: bridges the browser player's WebSocket at
-  `/__acacia/inspect/player` and native `RemoteInspectionClient` peers, over
-  raw TCP on the inspect address or WebSocket at `/__acacia/inspect/client`.
-  It forwards frames without reading them, to the newest player and the newest
-  client; one that leaves detaches only itself. The page's address sets the
-  player's launch values `inspect.connect` and `inspect.token`, and the
-  handshake runs end to end. Up to `MAX_PENDING_FRAMES` wait for a player.
+- `WebInspectRelay`: relays frames between the newest browser player, at
+  `/__acacia/inspect/player/<secret>`, and the newest admitted client, over TCP
+  or `/__acacia/inspect/client`; a peer that leaves detaches only itself.
 
 ## Flow
 
@@ -115,6 +111,10 @@ waits for. A plan of pages in windows alone runs until it is cancelled.
    console has no end, so there it always takes that long.
 9. Nothing tells the run that a page in a window was closed: an instance that
    waits for a value of one waits until the run ends.
+10. A player trusts every client once one is admitted, so the loopback relay
+    admits a peer only with a secret, compared in constant time: a player the
+    relay's in its path, a client the token in an opening `ClientHello`, or
+    `AuthRejected`. Every player gets that hello first; `MAX_` caps the waits.
 
 ## Dependencies
 
@@ -141,7 +141,7 @@ waits for. A plan of pages in windows alone runs until it is cancelled.
   deadline and cancellation; `plan` covers what a plan needs before it starts,
   its `supervisor.rs` plans of shell scripts, its `pages.rs` those with
   headless pages and consoles; `run/web` serving, the port and a relay round
-  trip; `run/web_relay.rs` which connection gets the frames; `run/browser.rs`
+  trip; `run/web_relay.rs` who is admitted and gets frames; `run/browser.rs`
   the opener and the query. No test opens a browser: a script stands in for it.
 - Steps: `breadth.acacia-run`.
 

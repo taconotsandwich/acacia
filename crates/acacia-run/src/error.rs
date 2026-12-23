@@ -333,6 +333,12 @@ pub enum RunError {
     )]
     UnsupportedBrowserHostOs { os: String },
 
+    #[error(
+        "the Web inspect relay listens only on a loopback address such as 127.0.0.1:{}, not on {addr}",
+        .addr.port()
+    )]
+    WebRelayNotLoopback { addr: SocketAddr },
+
     #[error("failed to bind Web inspect relay on {addr}: {source}")]
     WebRelayBind {
         addr: SocketAddr,
