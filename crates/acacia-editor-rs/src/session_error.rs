@@ -13,6 +13,8 @@ pub enum EditorGuiError {
     WindowRetired,
     #[error("The editor GUI has retired")]
     SurfaceRetired,
+    #[error("This GUI belongs to a panel, not a window")]
+    NoWindow,
     #[error("Editor UI documents must use a project-relative path or package://<package>/<path>, separated by '/'")]
     InvalidDocumentPath,
     #[error("An action element id must not be empty")]

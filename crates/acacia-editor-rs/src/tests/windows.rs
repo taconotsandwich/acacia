@@ -55,7 +55,7 @@ impl EditorWindow for Palette {
         gui.load("assets/editor/Palette.html")?;
         gui.on_action("apply", |window, gui, _| {
             window.value += 1;
-            gui.window().properties_mut()?.has_unsaved_changes = true;
+            gui.window()?.properties_mut()?.has_unsaved_changes = true;
             gui.request_repaint()?;
             Ok(())
         })?;

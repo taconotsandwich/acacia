@@ -207,10 +207,12 @@ pub struct Document {
 }
 
 impl<T: EditorWindow> EditorGui<T> {
-    pub fn window(&self) -> &WindowHandle {
+    /// The window this GUI belongs to; `NoWindow` when a panel's surface
+    /// owns it instead.
+    pub fn window(&self) -> Result<&WindowHandle, EditorGuiError> {
         match &self.owner {
-            GuiOwner::Window(window) => window,
-            GuiOwner::Surface(_) => panic!("This GUI belongs to a panel, not a window"),
+            GuiOwner::Window(window) => Ok(window),
+            GuiOwner::Surface(_) => Err(EditorGuiError::NoWindow),
         }
     }
 }

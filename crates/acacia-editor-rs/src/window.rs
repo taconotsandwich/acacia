@@ -238,12 +238,13 @@ pub trait WindowInstance {
 
 struct Instance<T: EditorWindow> {
     value: T,
+    window: WindowHandle,
     gui: EditorGui<T>,
 }
 
 impl<T: EditorWindow> WindowInstance for Instance<T> {
     fn invoke(&mut self, callback: &str) -> Result<(), crate::EditorSessionError> {
-        let window = self.gui.window();
+        let window = &self.window;
         let result = match callback {
             "enable" => self.value.on_enable(window),
             "gui" => self.value.create_gui(&self.gui),
@@ -270,7 +271,7 @@ impl<T: EditorWindow> WindowInstance for Instance<T> {
     }
     fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), crate::EditorSessionError> {
         self.value
-            .on_asset_opened(self.gui.window(), asset, path)
+            .on_asset_opened(&self.window, asset, path)
             .map_err(crate::EditorSessionError::Callback)
     }
     fn action(&mut self, event: &UIEvent) -> Result<(), crate::EditorSessionError> {
@@ -297,7 +298,8 @@ pub fn create_window<T: EditorWindow + Default>(window: WindowHandle, gui: Rc<Gu
 fn instance<T: EditorWindow>(value: T, window: WindowHandle, gui: Rc<GuiState>) -> Box<dyn WindowInstance> {
     Box::new(Instance {
         value,
-        gui: EditorGui::new(window, gui),
+        gui: EditorGui::new(window.clone(), gui),
+        window,
     })
 }
 

@@ -226,6 +226,38 @@ pub(super) fn retired_gui() -> (EditorPluginSession, EditorGui<Retained>) {
     (session, gui)
 }
 
+/// A window type's GUI that a panel's surface owns has no window to give.
+#[test]
+fn a_gui_a_panel_owns_has_no_window() {
+    use crate::{
+        EditorGuiError,
+        gui::{GuiOwner, GuiState, Surface},
+        native::{GuiTarget, HostRequest},
+        plugins::PluginScope,
+    };
+
+    let context = EditorContext::scoped(
+        Rc::new(|request| match request {
+            HostRequest::ClaimToken => Ok(json!(7)),
+            _ => Ok(Value::Null),
+        }),
+        PluginScope::default(),
+        None,
+    );
+    context.with(|| {
+        let surface = Surface::new(
+            context.clone(),
+            GuiTarget::Overlay {
+                viewport: "main".into(),
+                id: "panel.test".into(),
+            },
+        )
+        .unwrap();
+        let gui: EditorGui<Reserved> = EditorGui::for_owner(GuiOwner::Surface(surface), Rc::new(GuiState::default()));
+        assert!(matches!(gui.window(), Err(EditorGuiError::NoWindow)));
+    });
+}
+
 #[test]
 fn old_canvas_presentations_and_retired_gui_handles_cannot_write() {
     use crate::native::{HostRequest, PresentationOperation};
