@@ -97,6 +97,14 @@ public partial class SourceGeneratorTests
                     public void OnApplicationFocusGained() {}
                     public void OnApplicationFocusLost() {}
                 }
+
+                public sealed class Platform : AcaciaScript,
+                    IOnApplicationSuspended, IOnApplicationResumed, IOnLowMemory
+                {
+                    public void OnApplicationSuspended() {}
+                    public void OnApplicationResumed() {}
+                    public void OnLowMemory() {}
+                }
             }
             """;
 
@@ -127,6 +135,10 @@ public partial class SourceGeneratorTests
         Assert.DoesNotContain("0x7FF)", registrationSource);
         Assert.DoesNotContain("callbackMask = 0x7FF;", factorySource);
         Assert.Contains("out ushort callbackMask", factorySource);
+
+        // The suspend, resume and low-memory callbacks are bits 11 to 13.
+        Assert.Contains(", 0x3800)", registrationSource);
+        Assert.Contains("callbackMask = 0x3800;", factorySource);
     }
 
     [Fact]

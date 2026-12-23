@@ -37,9 +37,12 @@ internal static class ManagedTypeNames
     internal const string IOnApplicationFocusGained = EngineNamespacePrefix + "IOnApplicationFocusGained";
     internal const string IOnApplicationFocusLost = EngineNamespacePrefix + "IOnApplicationFocusLost";
     internal const string IOnApplicationQuit = EngineNamespacePrefix + "IOnApplicationQuit";
+    internal const string IOnApplicationResumed = EngineNamespacePrefix + "IOnApplicationResumed";
+    internal const string IOnApplicationSuspended = EngineNamespacePrefix + "IOnApplicationSuspended";
     internal const string IOnDestroy = EngineNamespacePrefix + "IOnDestroy";
     internal const string IOnDisable = EngineNamespacePrefix + "IOnDisable";
     internal const string IOnEnable = EngineNamespacePrefix + "IOnEnable";
+    internal const string IOnLowMemory = EngineNamespacePrefix + "IOnLowMemory";
     internal const string IStart = EngineNamespacePrefix + "IStart";
     internal const string IUpdate = EngineNamespacePrefix + "IUpdate";
     internal const string Node = EngineNamespacePrefix + "Node";

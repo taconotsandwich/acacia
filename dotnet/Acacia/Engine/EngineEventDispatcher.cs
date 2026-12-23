@@ -547,6 +547,15 @@ internal static class EngineEventDispatcher
             case EngineEventId.AppFocusLost:
                 Events.Send(new ApplicationFocusEvent(false));
                 break;
+            case EngineEventId.AppSuspended:
+                Events.Send(new ApplicationSuspendEvent(true));
+                break;
+            case EngineEventId.AppResumed:
+                Events.Send(new ApplicationSuspendEvent(false));
+                break;
+            case EngineEventId.AppLowMemory:
+                Events.Send(new ApplicationLowMemoryEvent());
+                break;
         }
     }
 

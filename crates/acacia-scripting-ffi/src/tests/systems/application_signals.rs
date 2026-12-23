@@ -7,7 +7,7 @@
 //! the edge detection lives: it is the schedule, not the dispatch, that decides
 //! a signal is owed at all.
 
-use acacia_app::{App, AppExit, ApplicationFocus, MinimalPlugins};
+use acacia_app::{App, AppExit, ApplicationFocus, ApplicationLifecycle, MinimalPlugins};
 
 use crate::ScriptingPlugin;
 
@@ -17,6 +17,9 @@ use super::*;
 const QUIT: u16 = CallbackMask::CB_APPLICATION_QUIT;
 const GAINED: u16 = CallbackMask::CB_APPLICATION_FOCUS_GAINED;
 const LOST: u16 = CallbackMask::CB_APPLICATION_FOCUS_LOST;
+const SUSPENDED: u16 = CallbackMask::CB_APPLICATION_SUSPENDED;
+const RESUMED: u16 = CallbackMask::CB_APPLICATION_RESUMED;
+const LOW_MEMORY: u16 = CallbackMask::CB_LOW_MEMORY;
 
 /// Register one script type and attach one instance of it.
 fn add_signal_script(
@@ -156,7 +159,7 @@ fn a_signal_with_no_recipient_makes_no_crossing() {
 }
 
 /// An `App` with the scripting plugin, the mock managed dispatcher, and one
-/// script that has opted into all three application callbacks.
+/// script that has opted into every application callback.
 fn app_with_signal_script(gc_handle: u64) -> App {
     install_counting_hooks();
     let mut app = App::new();
@@ -169,7 +172,7 @@ fn app_with_signal_script(gc_handle: u64) -> App {
         entity,
         ScriptTypeId::from_raw_unchecked(97),
         gc_handle,
-        QUIT | GAINED | LOST,
+        QUIT | GAINED | LOST | SUSPENDED | RESUMED | LOW_MEMORY,
         true,
         true,
     );
@@ -228,5 +231,59 @@ fn focus_signals_follow_the_edges_of_application_focus() {
             (ScriptDispatchControl::ApplicationFocusLost, 980),
         ],
         "lost fires on the focused-to-zero edge, once"
+    );
+}
+
+#[test]
+fn suspend_signals_follow_the_platform_and_come_after_the_focus_loss() {
+    reset_counts();
+
+    let mut app = app_with_signal_script(990);
+    app.world.resource_mut::<ApplicationFocus>().set_focused(true);
+    app.update();
+
+    app.world.resource_mut::<ApplicationFocus>().set_focused(false);
+    app.world.resource_mut::<ApplicationLifecycle>().set_suspended(true);
+    app.update();
+    app.update();
+    app.world.resource_mut::<ApplicationLifecycle>().set_suspended(false);
+    app.world.resource_mut::<ApplicationFocus>().set_focused(true);
+    app.update();
+    app.update();
+
+    assert_eq!(
+        signal_calls(),
+        vec![
+            (ScriptDispatchControl::ApplicationFocusGained, 990),
+            (ScriptDispatchControl::ApplicationFocusLost, 990),
+            (ScriptDispatchControl::ApplicationSuspended, 990),
+            (ScriptDispatchControl::ApplicationResumed, 990),
+            (ScriptDispatchControl::ApplicationFocusGained, 990),
+        ],
+        "focus is lost before the suspension and gained after the resume, each once"
+    );
+}
+
+#[test]
+fn low_memory_fires_once_per_frame_that_saw_a_warning() {
+    reset_counts();
+
+    let mut app = app_with_signal_script(1000);
+    app.update();
+
+    app.world.resource_mut::<ApplicationLifecycle>().warn_low_memory();
+    app.world.resource_mut::<ApplicationLifecycle>().warn_low_memory();
+    app.update();
+    app.update();
+    app.world.resource_mut::<ApplicationLifecycle>().warn_low_memory();
+    app.update();
+
+    assert_eq!(
+        signal_calls(),
+        vec![
+            (ScriptDispatchControl::LowMemory, 1000),
+            (ScriptDispatchControl::LowMemory, 1000),
+        ],
+        "two warnings in one frame are one signal, and a later warning is another"
     );
 }

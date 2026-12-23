@@ -213,6 +213,9 @@ pub(crate) fn dispatch_lifecycle_controls(view: &PacketView<'_>) -> WireResult<(
             | ScriptDispatchControl::ApplicationQuit
             | ScriptDispatchControl::ApplicationFocusGained
             | ScriptDispatchControl::ApplicationFocusLost
+            | ScriptDispatchControl::ApplicationSuspended
+            | ScriptDispatchControl::ApplicationResumed
+            | ScriptDispatchControl::LowMemory
             | ScriptDispatchControl::BindAttachment
             | ScriptDispatchControl::InvokeMethod
             | ScriptDispatchControl::InputFixedStep

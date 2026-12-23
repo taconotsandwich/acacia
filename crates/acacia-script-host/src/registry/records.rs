@@ -299,7 +299,7 @@ pub struct ScriptRecord {
     /// The derived `<crate>::<TypeIdent>` name.
     pub name: &'static str,
     /// Callback mask bits (an [`acacia_scripting_core::CallbackMask`] value).
-    /// Must agree with the `Some`-ness of the eleven thunk slots below.
+    /// Must agree with the `Some`-ness of the fourteen thunk slots below.
     pub callback_mask: u16,
     /// The script's execution order: lower runs earlier within a stage, `0` is
     /// the default, negative is allowed. Scripts with equal order run in
@@ -338,6 +338,12 @@ pub struct ScriptRecord {
     pub on_application_focus_gained: OptCallbackThunk,
     /// `OnApplicationFocusLost` thunk, if implemented.
     pub on_application_focus_lost: OptCallbackThunk,
+    /// `OnApplicationSuspended` thunk, if implemented.
+    pub on_application_suspended: OptCallbackThunk,
+    /// `OnApplicationResumed` thunk, if implemented.
+    pub on_application_resumed: OptCallbackThunk,
+    /// `OnLowMemory` thunk, if implemented.
+    pub on_low_memory: OptCallbackThunk,
     pub network_type_id: u64,
     pub rpc_methods: &'static [crate::rpc::ScriptRpcMethod],
     pub invoke_rpc: Option<crate::rpc::RpcThunk>,

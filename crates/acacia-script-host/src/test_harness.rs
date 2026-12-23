@@ -250,6 +250,21 @@ impl ScriptHarness {
         self.run(|world, registry| run_native_application_signal(world, registry, Callback::OnApplicationFocusLost));
     }
 
+    /// Run `OnApplicationSuspended` on started instances.
+    pub fn on_application_suspended(&mut self) {
+        self.run(|world, registry| run_native_application_signal(world, registry, Callback::OnApplicationSuspended));
+    }
+
+    /// Run `OnApplicationResumed` on started instances.
+    pub fn on_application_resumed(&mut self) {
+        self.run(|world, registry| run_native_application_signal(world, registry, Callback::OnApplicationResumed));
+    }
+
+    /// Run `OnLowMemory` on started instances.
+    pub fn on_low_memory(&mut self) {
+        self.run(|world, registry| run_native_application_signal(world, registry, Callback::OnLowMemory));
+    }
+
     /// Destroy `node` and its descendants: `OnDisable` and `OnDestroy` run on
     /// their scripts before the nodes go.
     pub fn destroy(&mut self, node: Entity) {

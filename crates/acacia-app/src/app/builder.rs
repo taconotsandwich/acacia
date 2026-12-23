@@ -14,6 +14,8 @@ impl App {
         world.insert_resource(super::signals::AppEventSignalCursor::default());
         world.register_event::<super::signals::ApplicationQuitEvent>();
         world.register_event::<super::signals::ApplicationFocusEvent>();
+        world.register_event::<super::signals::ApplicationSuspendEvent>();
+        world.register_event::<super::signals::ApplicationLowMemoryEvent>();
         Self {
             world,
             schedule: Schedule::new(),

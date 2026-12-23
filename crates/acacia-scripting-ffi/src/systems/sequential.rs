@@ -132,7 +132,7 @@ fn dispatch_tick_phase(world: &mut World, delta_time: f32, phase: ScriptDispatch
 /// The batch crosses as one `DispatchControlBatch::Lifecycle` under exclusive
 /// world access rather than through the managed lifecycle event graph: an
 /// application signal is not per-entity, arrives at most once per frame, and
-/// every script's descriptor for these three callbacks is world-exclusive, so a
+/// every script's descriptor for these callbacks is world-exclusive, so a
 /// per-type parallel graph would buy nothing.
 pub fn script_application_signal(world: &mut World, control: ScriptDispatchControl, mask_bit: u16) {
     debug_assert!(matches!(
@@ -140,6 +140,9 @@ pub fn script_application_signal(world: &mut World, control: ScriptDispatchContr
         ScriptDispatchControl::ApplicationQuit
             | ScriptDispatchControl::ApplicationFocusGained
             | ScriptDispatchControl::ApplicationFocusLost
+            | ScriptDispatchControl::ApplicationSuspended
+            | ScriptDispatchControl::ApplicationResumed
+            | ScriptDispatchControl::LowMemory
     ));
     if world.resource::<ScriptDispatcher>().dispatch_packet.is_none() {
         return;

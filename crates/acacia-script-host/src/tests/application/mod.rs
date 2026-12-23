@@ -21,7 +21,10 @@ use acacia_ecs::{Component, Schedule, World};
 use super::run_native_application_signal;
 use crate::access::resolve_script_access;
 use crate::attach::attach_pending_native_scripts;
-use crate::callbacks::{OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy, OnDisable};
+use crate::callbacks::{
+    OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnApplicationResumed, OnApplicationSuspended,
+    OnDestroy, OnDisable, OnLowMemory,
+};
 use crate::ctx::ScriptCtx;
 use crate::export::{
     AccessList, AccessName, AuthoredFieldError, AuthoredScriptFields, DeserializeFields, access_list, access_name,
@@ -51,7 +54,7 @@ macro_rules! nofields {
 macro_rules! record_reading_position {
     ($ty:ty, $name:expr) => {{
         use crate::export::*;
-        let slots: [crate::registry::records::OptCallbackThunk; 11] = [
+        let slots: [crate::registry::records::OptCallbackThunk; 14] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_enable_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).start_slot(),
@@ -63,6 +66,9 @@ macro_rules! record_reading_position {
             (&Probe::<$ty>(::core::marker::PhantomData)).on_application_quit_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_application_focus_gained_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_application_focus_lost_slot(),
+            (&Probe::<$ty>(::core::marker::PhantomData)).on_application_suspended_slot(),
+            (&Probe::<$ty>(::core::marker::PhantomData)).on_application_resumed_slot(),
+            (&Probe::<$ty>(::core::marker::PhantomData)).on_low_memory_slot(),
         ];
         make_record::<$ty>(
             $name,
@@ -119,7 +125,7 @@ fn whole_log() -> Vec<(&'static str, char)> {
 
 // ---- Fixtures --------------------------------------------------------------
 
-/// Implements all three application callbacks plus teardown, so one instance can
+/// Implements every application callback plus teardown, so one instance can
 /// witness both the fan-out and its order against `OnDisable`/`OnDestroy`.
 #[derive(Default, Clone)]
 struct Listener;
@@ -137,6 +143,21 @@ impl OnApplicationFocusGained for Listener {
 impl OnApplicationFocusLost for Listener {
     fn on_application_focus_lost(&mut self, _cx: &mut ScriptCtx) {
         log("Listener", 'L');
+    }
+}
+impl OnApplicationSuspended for Listener {
+    fn on_application_suspended(&mut self, _cx: &mut ScriptCtx) {
+        log("Listener", 'S');
+    }
+}
+impl OnApplicationResumed for Listener {
+    fn on_application_resumed(&mut self, _cx: &mut ScriptCtx) {
+        log("Listener", 'R');
+    }
+}
+impl OnLowMemory for Listener {
+    fn on_low_memory(&mut self, _cx: &mut ScriptCtx) {
+        log("Listener", 'M');
     }
 }
 impl OnDisable for Listener {
@@ -214,14 +235,18 @@ fn each_signal_reaches_only_the_scripts_that_implement_it() {
 
     let gained = run_native_application_signal(&mut world, &registry, Callback::OnApplicationFocusGained);
     let lost = run_native_application_signal(&mut world, &registry, Callback::OnApplicationFocusLost);
+    let suspended = run_native_application_signal(&mut world, &registry, Callback::OnApplicationSuspended);
+    let resumed = run_native_application_signal(&mut world, &registry, Callback::OnApplicationResumed);
+    let low_memory = run_native_application_signal(&mut world, &registry, Callback::OnLowMemory);
     let quit = run_native_application_signal(&mut world, &registry, Callback::OnApplicationQuit);
 
-    assert_eq!(events("Listener"), vec!['G', 'L', 'Q']);
+    assert_eq!(events("Listener"), vec!['G', 'L', 'S', 'R', 'M', 'Q']);
     assert_eq!(
         events("QuitOnly"),
         vec!['Q'],
-        "focus signals are their own callbacks, not a shared one"
+        "focus, suspend and memory signals are their own callbacks, not a shared one"
     );
+    assert_eq!((suspended.invoked, resumed.invoked, low_memory.invoked), (1, 1, 1));
     assert!(events("Deaf").is_empty());
     assert_eq!((gained.invoked, lost.invoked), (1, 1));
     assert_eq!(quit.invoked, 2);

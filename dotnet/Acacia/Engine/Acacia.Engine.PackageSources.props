@@ -103,7 +103,9 @@
     <Compile Include="EngineEventId.cs" />
     <Compile Include="EngineEventPhase.cs" />
     <Compile Include="ApplicationFocusEvent.cs" />
+    <Compile Include="ApplicationLowMemoryEvent.cs" />
     <Compile Include="ApplicationQuitEvent.cs" />
+    <Compile Include="ApplicationSuspendEvent.cs" />
     <Compile Include="Physics3D/CollisionEvent3D.cs" />
     <Compile Include="Physics/CombineMode.cs" />
     <Compile Include="Physics2D/ContactPoint2D.cs" />
@@ -146,6 +148,9 @@
     <Compile Include="IOnApplicationFocusGained.cs" />
     <Compile Include="IOnApplicationFocusLost.cs" />
     <Compile Include="IOnApplicationQuit.cs" />
+    <Compile Include="IOnApplicationResumed.cs" />
+    <Compile Include="IOnApplicationSuspended.cs" />
+    <Compile Include="IOnLowMemory.cs" />
     <Compile Include="IOnDestroy.cs" />
     <Compile Include="IOnDisable.cs" />
     <Compile Include="IOnEnable.cs" />

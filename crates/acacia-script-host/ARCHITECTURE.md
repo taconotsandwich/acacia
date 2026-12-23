@@ -10,8 +10,8 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the Rust script model: eleven opt-in callback traits mirroring
-  the managed `IAwake` ... `IOnApplicationFocusLost` interfaces, the
+- Owns the Rust script model: fourteen opt-in callback traits mirroring
+  the managed `IAwake` ... `IOnLowMemory` interfaces, the
   `ScriptCtx` a callback programs the world through, and `Behavior` tasks.
 - Owns the host type tables, one dynamic ECS blob column per script type,
   the attach router, stage runners, declared parallel nodes, despawn
@@ -22,7 +22,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `callbacks`, `mask`, `identity` | The eleven traits; `Callback` to `CallbackMask` bits; `ScriptName` (`<crate>::<TypeIdent>`) and its `ScriptTypeId` |
+| `callbacks`, `mask`, `identity` | The fourteen traits; `Callback` to `CallbackMask` bits; `ScriptName` (`<crate>::<TypeIdent>`) and its `ScriptTypeId` |
 | `export` (`src/export.rs`), `fields`, `field_access` | Macro support, re-exported by `acacia-script-rs::__private`: `SCRIPT_RECORD_BUILDERS`, `DATA_RECORD_BUILDERS`, `OPTIONS_SCHEMA_BUILDERS`, the `Probe` callback probes, `make_record`; `FieldValue`, `FieldElement`, `DeserializeFields`, `field_deserialize_thunk`; generated `ScriptFieldAccess` |
 | `registry` | `NativeScriptRegistry`, `NativeDataRegistry` (each `DataTypeEntry` names the `header` its data assets carry as their catalog type), `ForeignClaims`; `ScriptRecord`, the thunk types in `src/registry/records.rs`, with `SCRIPT_ABI_REVISION` from `acacia-script-manifest`; `src/registry/linked.rs`, the staging core every path shares |
 | `storage`, `access` | `register_script_components`; `resolve_script_access`, declared names to an `Access`; the `ResourceAccessRegistry` and `EventAccessRegistry` allowlists |

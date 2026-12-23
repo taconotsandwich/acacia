@@ -365,6 +365,9 @@ fn control_layout(control: &DispatchControlBatch) -> (ScriptDispatchControl, usi
                     | ScriptDispatchControl::ApplicationQuit
                     | ScriptDispatchControl::ApplicationFocusGained
                     | ScriptDispatchControl::ApplicationFocusLost
+                    | ScriptDispatchControl::ApplicationSuspended
+                    | ScriptDispatchControl::ApplicationResumed
+                    | ScriptDispatchControl::LowMemory
             ));
             assert!(!entries.is_empty());
             (*control, entries.len(), DispatchLifecycleEntry::SIZE, 0, 0, 0)

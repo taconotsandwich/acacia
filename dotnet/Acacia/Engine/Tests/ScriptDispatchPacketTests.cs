@@ -309,22 +309,41 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         ulong handle = MarshalHelper.Alloc(new DispatchPacketApplicationSignalScript());
         try
         {
-            // One control per signal, exactly as the host emits them: the three
-            // are separate callbacks, never one call carrying a flag.
+            // One control per signal, exactly as the host emits them: each is a
+            // separate callback, never one call carrying a flag.
             byte[] packet = BuildLifecycleControls(
                 (ScriptDispatchControlKind.ApplicationFocusGained, [handle]),
                 (ScriptDispatchControlKind.ApplicationFocusLost, [handle]),
+                (ScriptDispatchControlKind.ApplicationSuspended, [handle]),
+                (ScriptDispatchControlKind.ApplicationResumed, [handle]),
+                (ScriptDispatchControlKind.LowMemory, [handle]),
                 (ScriptDispatchControlKind.ApplicationQuit, [handle])
             );
 
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
-            Assert.Equal(new[] { "gained", "lost", "quit" }, DispatchPacketApplicationSignalScript.Calls);
+            Assert.Equal(
+                new[] { "gained", "lost", "suspended", "resumed", "low memory", "quit" },
+                DispatchPacketApplicationSignalScript.Calls
+            );
         }
         finally
         {
             AcaciaScript.Current = null;
             MarshalHelper.Free(handle);
         }
+    }
+
+    [Fact]
+    public void ControlKindPastTheLastKnownIsRejected()
+    {
+        byte[] packet = BuildLifecycleControls((ScriptDispatchControlKind.LowMemory, [0x1234UL]));
+        // The writer refuses an undefined kind, so the record is patched after it.
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(
+            packet.AsSpan(ScriptPacketWire.HeaderSize),
+            (ushort)(ScriptDispatchControlKind.LowMemory + 1)
+        );
+
+        AssertInvalidPacket(packet);
     }
 
     [Fact]

@@ -199,6 +199,9 @@ fn validate_callback_bit(callback_bit: u16) -> Result<(), ManagedLifecycleRegist
             | CallbackMask::CB_APPLICATION_QUIT
             | CallbackMask::CB_APPLICATION_FOCUS_GAINED
             | CallbackMask::CB_APPLICATION_FOCUS_LOST
+            | CallbackMask::CB_APPLICATION_SUSPENDED
+            | CallbackMask::CB_APPLICATION_RESUMED
+            | CallbackMask::CB_LOW_MEMORY
     ) {
         Ok(())
     } else {

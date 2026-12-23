@@ -249,7 +249,10 @@ internal static partial class ScriptPacketWire
                 or ScriptDispatchControlKind.Destroy
                 or ScriptDispatchControlKind.ApplicationQuit
                 or ScriptDispatchControlKind.ApplicationFocusGained
-                or ScriptDispatchControlKind.ApplicationFocusLost;
+                or ScriptDispatchControlKind.ApplicationFocusLost
+                or ScriptDispatchControlKind.ApplicationSuspended
+                or ScriptDispatchControlKind.ApplicationResumed
+                or ScriptDispatchControlKind.LowMemory;
         if (emptyKind)
         {
             if (record.EntriesOffset != 0 || record.EntryCount != 0 || record.ContextEntityBits != 0)

@@ -28,6 +28,9 @@ pub(in crate::registry) const fn callback_index(cb: Callback) -> usize {
         Callback::OnApplicationQuit => 8,
         Callback::OnApplicationFocusGained => 9,
         Callback::OnApplicationFocusLost => 10,
+        Callback::OnApplicationSuspended => 11,
+        Callback::OnApplicationResumed => 12,
+        Callback::OnLowMemory => 13,
     }
 }
 
@@ -45,6 +48,9 @@ fn record_slot(record: &ScriptRecord, cb: Callback) -> Option<CallbackThunk> {
         Callback::OnApplicationQuit => record.on_application_quit,
         Callback::OnApplicationFocusGained => record.on_application_focus_gained,
         Callback::OnApplicationFocusLost => record.on_application_focus_lost,
+        Callback::OnApplicationSuspended => record.on_application_suspended,
+        Callback::OnApplicationResumed => record.on_application_resumed,
+        Callback::OnLowMemory => record.on_low_memory,
     }
 }
 
@@ -59,7 +65,7 @@ pub(in crate::registry) fn build_entry(record: &ScriptRecord) -> Result<ScriptTy
     // builder derives the mask from the slots, so this only ever catches a
     // hand-written record - which is exactly who it is for.
     let mask = CallbackMask(record.callback_mask);
-    let mut callbacks: [Option<CallbackThunk>; 11] = [None; 11];
+    let mut callbacks: [Option<CallbackThunk>; 14] = [None; 14];
     for cb in Callback::ALL {
         let mask_declares = mask.has(cb.mask_bit());
         let slot = record_slot(record, cb);

@@ -23,7 +23,8 @@ pub const NATIVE_SCRIPTS_FIXED_UPDATE_SET: &str = "acacia_native_scripts_fixed_u
 pub const NATIVE_SCRIPTS_LATE_UPDATE_SET: &str = "acacia_native_scripts_late_update";
 
 /// Set of the world-exclusive native application-signal runner
-/// (`OnApplicationQuit` / `OnApplicationFocusGained` / `OnApplicationFocusLost`).
+/// (`OnApplicationQuit`, the focus, suspend and resume callbacks, and
+/// `OnLowMemory`).
 /// Application signals arrive out of band and fan out to every registered type,
 /// so there is no declared-access sibling set for this one.
 pub const NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET: &str = "acacia_native_scripts_application_signal";

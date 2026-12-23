@@ -4,7 +4,10 @@ internal sealed partial class DispatchPacketApplicationSignalScript
     : AcaciaScript,
         IOnApplicationQuit,
         IOnApplicationFocusGained,
-        IOnApplicationFocusLost
+        IOnApplicationFocusLost,
+        IOnApplicationSuspended,
+        IOnApplicationResumed,
+        IOnLowMemory
 {
     internal static readonly List<string> Calls = new();
 
@@ -13,4 +16,10 @@ internal sealed partial class DispatchPacketApplicationSignalScript
     public void OnApplicationFocusGained() => Calls.Add("gained");
 
     public void OnApplicationFocusLost() => Calls.Add("lost");
+
+    public void OnApplicationSuspended() => Calls.Add("suspended");
+
+    public void OnApplicationResumed() => Calls.Add("resumed");
+
+    public void OnLowMemory() => Calls.Add("low memory");
 }

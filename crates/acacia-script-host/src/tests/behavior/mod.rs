@@ -262,14 +262,14 @@ impl Fixture {
             make_record::<Left>(
                 Left::name(),
                 deserialize_thunk::<Left>,
-                [None; 11],
+                [None; 14],
                 access,
                 EMPTY_FIELDS,
             ),
             make_record::<Right>(
                 Right::name(),
                 deserialize_thunk::<Right>,
-                [None; 11],
+                [None; 14],
                 access,
                 EMPTY_FIELDS,
             ),

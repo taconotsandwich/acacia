@@ -26,6 +26,9 @@ namespace Acacia.Shared
                     new LifecycleCallback("IOnApplicationQuit", "OnApplicationQuit", 1 << 8, true),
                     new LifecycleCallback("IOnApplicationFocusGained", "OnApplicationFocusGained", 1 << 9, true),
                     new LifecycleCallback("IOnApplicationFocusLost", "OnApplicationFocusLost", 1 << 10, true),
+                    new LifecycleCallback("IOnApplicationSuspended", "OnApplicationSuspended", 1 << 11, true),
+                    new LifecycleCallback("IOnApplicationResumed", "OnApplicationResumed", 1 << 12, true),
+                    new LifecycleCallback("IOnLowMemory", "OnLowMemory", 1 << 13, true),
                 }
             );
 

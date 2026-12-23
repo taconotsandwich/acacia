@@ -22,18 +22,22 @@ fn callback_mask_has_checks_bits() {
 
 #[test]
 fn callback_mask_holds_bits_above_the_first_byte() {
-    // The mask is sixteen bits wide. Bits 8..11 are the application callbacks;
-    // bits 11..16 carry none yet, but the type must already store and test them,
-    // or narrowing it back to a byte would go unnoticed until one is claimed.
-    let spare = 1u16 << 11;
+    // The mask is sixteen bits wide. Bits 8..14 are the application callbacks;
+    // bits 14..16 carry none yet, but the type must already store and test them,
+    // or narrowing it back would go unnoticed until one is claimed.
+    let spare = 1u16 << 14;
     let mask = CallbackMask(CallbackMask::CB_AWAKE | spare);
-    assert_eq!(mask.0, 0x0801);
+    assert_eq!(mask.0, 0x4001);
     assert!(mask.has(spare));
     assert!(mask.has(CallbackMask::CB_AWAKE));
-    assert!(!mask.has(1 << 12));
+    assert!(!mask.has(1 << 15));
     assert!(
         CallbackMask::ALL.has(CallbackMask::CB_APPLICATION_QUIT),
         "a callback above the first byte is a real member of ALL"
+    );
+    assert!(
+        CallbackMask::ALL.has(CallbackMask::CB_LOW_MEMORY),
+        "the highest claimed bit is a real member of ALL"
     );
     assert!(!CallbackMask::ALL.has(spare), "ALL claims no spare bit");
 }
@@ -52,6 +56,9 @@ fn callback_mask_all_has_every_bit() {
     assert!(mask.has(CallbackMask::CB_APPLICATION_QUIT));
     assert!(mask.has(CallbackMask::CB_APPLICATION_FOCUS_GAINED));
     assert!(mask.has(CallbackMask::CB_APPLICATION_FOCUS_LOST));
+    assert!(mask.has(CallbackMask::CB_APPLICATION_SUSPENDED));
+    assert!(mask.has(CallbackMask::CB_APPLICATION_RESUMED));
+    assert!(mask.has(CallbackMask::CB_LOW_MEMORY));
 }
 
 #[test]
@@ -68,4 +75,7 @@ fn callback_mask_none_has_no_bits() {
     assert!(!mask.has(CallbackMask::CB_APPLICATION_QUIT));
     assert!(!mask.has(CallbackMask::CB_APPLICATION_FOCUS_GAINED));
     assert!(!mask.has(CallbackMask::CB_APPLICATION_FOCUS_LOST));
+    assert!(!mask.has(CallbackMask::CB_APPLICATION_SUSPENDED));
+    assert!(!mask.has(CallbackMask::CB_APPLICATION_RESUMED));
+    assert!(!mask.has(CallbackMask::CB_LOW_MEMORY));
 }

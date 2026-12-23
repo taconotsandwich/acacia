@@ -432,6 +432,9 @@ public class EventTests : IDisposable
             [
                 new FfiEngineEvent { EventId = EngineEventId.AppFocusGained, Phase = (byte)EngineEventPhase.End },
                 new FfiEngineEvent { EventId = EngineEventId.AppFocusLost, Phase = (byte)EngineEventPhase.End },
+                new FfiEngineEvent { EventId = EngineEventId.AppSuspended, Phase = (byte)EngineEventPhase.End },
+                new FfiEngineEvent { EventId = EngineEventId.AppResumed, Phase = (byte)EngineEventPhase.Start },
+                new FfiEngineEvent { EventId = EngineEventId.AppLowMemory, Phase = (byte)EngineEventPhase.Start },
                 new FfiEngineEvent { EventId = EngineEventId.AppQuit, Phase = (byte)EngineEventPhase.End },
             ],
             ReadOnlySpan<byte>.Empty
@@ -443,6 +446,11 @@ public class EventTests : IDisposable
         Assert.Equal(2, focusEvents.Count);
         Assert.True(focusEvents[0].Focused);
         Assert.False(focusEvents[1].Focused);
+        var suspendEvents = Read<ApplicationSuspendEvent>();
+        Assert.Equal(2, suspendEvents.Count);
+        Assert.True(suspendEvents[0].Suspended);
+        Assert.False(suspendEvents[1].Suspended);
+        Assert.Equal(1, Read<ApplicationLowMemoryEvent>().Count);
         Assert.Equal(1, Read<ApplicationQuitEvent>().Count);
     }
 

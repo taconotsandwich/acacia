@@ -433,6 +433,9 @@ fn needs_update_pass(entry: &ScriptTypeEntry) -> bool {
         || entry.callback(Callback::OnApplicationQuit).is_some()
         || entry.callback(Callback::OnApplicationFocusGained).is_some()
         || entry.callback(Callback::OnApplicationFocusLost).is_some()
+        || entry.callback(Callback::OnApplicationSuspended).is_some()
+        || entry.callback(Callback::OnApplicationResumed).is_some()
+        || entry.callback(Callback::OnLowMemory).is_some()
 }
 
 #[cfg(test)]

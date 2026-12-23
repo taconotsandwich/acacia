@@ -1,4 +1,4 @@
-//! The eleven opt-in lifecycle callback traits.
+//! The fourteen opt-in lifecycle callback traits.
 //!
 //! Each trait mirrors exactly one C# `ILifecycle` interface and has a single
 //! required method whose name is the snake_case of the trait. A script opts
@@ -18,6 +18,9 @@
 //! | [`OnApplicationQuit`]          | `on_application_quit`          | `IOnApplicationQuit`           |
 //! | [`OnApplicationFocusGained`]   | `on_application_focus_gained`  | `IOnApplicationFocusGained`    |
 //! | [`OnApplicationFocusLost`]     | `on_application_focus_lost`    | `IOnApplicationFocusLost`      |
+//! | [`OnApplicationSuspended`]     | `on_application_suspended`     | `IOnApplicationSuspended`      |
+//! | [`OnApplicationResumed`]       | `on_application_resumed`       | `IOnApplicationResumed`        |
+//! | [`OnLowMemory`]                | `on_low_memory`                | `IOnLowMemory`                 |
 
 use crate::ctx::ScriptCtx;
 
@@ -93,6 +96,31 @@ pub trait OnApplicationFocusGained {
 pub trait OnApplicationFocusLost {
     /// Run the focus-lost step.
     fn on_application_focus_lost(&mut self, cx: &mut ScriptCtx);
+}
+
+/// Called when the platform suspends the application: Android stops its
+/// activity, iOS moves it out of the foreground, a browser puts the page in
+/// its back/forward cache. A desktop application is never suspended. The
+/// platform may end a suspended application without another callback, so
+/// this is the place to save. Mirrors C# `IOnApplicationSuspended`.
+pub trait OnApplicationSuspended {
+    /// Run the suspended step.
+    fn on_application_suspended(&mut self, cx: &mut ScriptCtx);
+}
+
+/// Called when the platform resumes the suspended application. Mirrors C#
+/// `IOnApplicationResumed`.
+pub trait OnApplicationResumed {
+    /// Run the resumed step.
+    fn on_application_resumed(&mut self, cx: &mut ScriptCtx);
+}
+
+/// Called when the platform warns that memory is low, so the script can let
+/// go of what it can rebuild. Only iOS and Android send the warning.
+/// Mirrors C# `IOnLowMemory`.
+pub trait OnLowMemory {
+    /// Run the low-memory step.
+    fn on_low_memory(&mut self, cx: &mut ScriptCtx);
 }
 
 #[cfg(test)]

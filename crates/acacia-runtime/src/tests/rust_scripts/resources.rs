@@ -23,7 +23,7 @@ impl Update for ServiceClient {
 
 fn wire(app: &mut App) -> Result<(), NativeScriptHostError> {
     use acacia_script_host::{export::deserialize_thunk, export::make_record, export::update_thunk};
-    let mut callbacks = [None; 11];
+    let mut callbacks = [None; 14];
     callbacks[3] = Some(update_thunk::<ServiceClient> as acacia_script_host::registry::records::CallbackThunk);
     let record = make_record::<ServiceClient>(
         "application::ServiceClient",

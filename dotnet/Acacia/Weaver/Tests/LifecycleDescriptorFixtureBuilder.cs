@@ -170,11 +170,14 @@ internal static partial class LifecycleDescriptorFixtureBuilder
 
         AddEmptyCallback(module, script, typeof(IOnDestroy), "OnDestroy");
 
-        // Bodies as pure as they get: these three are exclusive because the
-        // callback table says so, never because their IL forced it.
+        // Bodies as pure as they get: the application callbacks are exclusive
+        // because the callback table says so, never because their IL forced it.
         AddEmptyCallback(module, script, typeof(IOnApplicationQuit), "OnApplicationQuit");
         AddEmptyCallback(module, script, typeof(IOnApplicationFocusGained), "OnApplicationFocusGained");
         AddEmptyCallback(module, script, typeof(IOnApplicationFocusLost), "OnApplicationFocusLost");
+        AddEmptyCallback(module, script, typeof(IOnApplicationSuspended), "OnApplicationSuspended");
+        AddEmptyCallback(module, script, typeof(IOnApplicationResumed), "OnApplicationResumed");
+        AddEmptyCallback(module, script, typeof(IOnLowMemory), "OnLowMemory");
     }
 
     private static void AddOpaqueScript(ModuleDefinition module)

@@ -96,6 +96,9 @@ event loop or window.
     canvas bridge reports each finger to the window, which winit does
     not, from `pointerdown` through `pointerup` or `pointercancel`, at
     the window position winit gives the mouse at the same spot.
+12. winit's `suspended`, `resumed` and `memory_warning` set
+    `ApplicationLifecycle` and request a frame, so the scripting hosts
+    deliver them; where winit sends none, nothing fires.
 
 ## Dependencies
 

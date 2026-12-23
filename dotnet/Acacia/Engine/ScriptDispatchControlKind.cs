@@ -20,4 +20,7 @@ internal enum ScriptDispatchControlKind : ushort
     InputProviders = 19,
     DispatchUIEvent = 20,
     ReleaseGCHandles = 21,
+    ApplicationSuspended = 22,
+    ApplicationResumed = 23,
+    LowMemory = 24,
 }
