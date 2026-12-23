@@ -231,6 +231,21 @@ fn a_run_that_cannot_start_fails_its_job_with_the_printed_error() {
     );
 }
 
+#[cfg(feature = "run")]
+#[test]
+fn a_run_of_an_unknown_plan_names_the_plans_there_are() {
+    let directory = tempfile::tempdir().unwrap();
+    write_project(directory.path());
+    let manifest = directory.path().join("acacia.toml");
+    let mut text = fs::read_to_string(&manifest).unwrap();
+    text.push_str("\n[[plans.versus.instance]]\nname = \"client\"\n");
+    fs::write(&manifest, text).unwrap();
+    let arguments = ["run", "--plan", "duel"];
+    let (stdout, stderr) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    assert_eq!(stdout, "");
+    assert_eq!(stderr, "error: the project has no plan 'duel'; its plans are: versus\n");
+}
+
 #[test]
 fn check_reads_a_staged_file_from_stdin() {
     let directory = tempfile::tempdir().unwrap();

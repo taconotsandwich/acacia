@@ -139,6 +139,37 @@ fn a_cancelled_route_ends_its_job_cancelled() {
     }
 }
 
+#[cfg(feature = "run")]
+#[test]
+fn the_run_route_takes_a_plan_without_what_the_plan_decides() {
+    let project = project();
+    let run = |arguments: Value| {
+        let reply = call(api::PROJECT_RUN, Some(project.path()), arguments).unwrap();
+        assert_eq!(recorded(project.path(), &reply).status, JobStatus::Failed);
+        reply.error.unwrap()
+    };
+    for (name, value) in [
+        ("target", json!("linux")),
+        ("role", json!("client")),
+        ("webPort", json!(0)),
+        ("noOpen", json!(false)),
+        ("inspect", json!("127.0.0.1:0")),
+    ] {
+        let error = run(json!({"plan": "versus", name: value}));
+        assert!(
+            matches!(&error, CliError::PlanRunArgument { argument } if *argument == name),
+            "{name}: {error}"
+        );
+    }
+    let error = run(json!({"plan": "versus", "smokeSeconds": 3, "profile": "release"}));
+    assert_eq!(
+        error.to_string(),
+        "the project has no plan 'versus'; acacia.toml has no [plans]"
+    );
+    let error = run(json!({"plan": "versus", "smokeSeconds": 0}));
+    assert_eq!(error.to_string(), "--smoke-seconds must be at least 1");
+}
+
 #[test]
 fn a_process_runs_one_command_after_another_in_the_foreground() {
     let project = project();

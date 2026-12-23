@@ -85,6 +85,9 @@ pub enum CliError {
     #[error("--smoke-seconds is not available for dedicated server runs")]
     ServerSmokeUnsupported,
 
+    #[error("a plan run takes no '{argument}'; each instance of the plan sets its own")]
+    PlanRunArgument { argument: &'static str },
+
     #[cfg(feature = "lighting")]
     #[error("failed to read {}: {source}", .path.display())]
     LightingProfileRead {

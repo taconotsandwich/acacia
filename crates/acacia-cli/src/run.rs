@@ -26,6 +26,22 @@ pub struct RunArguments {
     pub web_port: Option<u16>,
     pub no_open: Option<bool>,
     pub inspect: Option<String>,
+    pub plan: Option<String>,
+}
+
+impl RunArguments {
+    /// The first argument given that a plan decides for each of its instances.
+    fn decided_by_plan(&self) -> Option<&'static str> {
+        [
+            ("target", self.target.is_some()),
+            ("role", self.role.is_some()),
+            ("webPort", self.web_port.is_some()),
+            ("noOpen", self.no_open.is_some()),
+            ("inspect", self.inspect.is_some()),
+        ]
+        .into_iter()
+        .find_map(|(argument, given)| given.then_some(argument))
+    }
 }
 
 pub fn cmd_run(project: &Path, arguments: RunArguments) -> Result<(), CliError> {
@@ -41,9 +57,15 @@ pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
     })
 }
 
-/// Build what changed and run the player until it ends, or the call is cancelled.
+/// Build what changed and run the player, or the instances of a plan, until it
+/// ends or the call is cancelled.
 pub(crate) fn play(call: &RouteCall, arguments: RunArguments) -> Result<(), CliError> {
     let project = call.required_project()?;
+    if arguments.plan.is_some()
+        && let Some(argument) = arguments.decided_by_plan()
+    {
+        return Err(CliError::PlanRunArgument { argument });
+    }
     let profile = arguments.profile.as_deref().unwrap_or("dev").parse()?;
     let target = match arguments.target {
         Some(target) => target.parse()?,
@@ -51,12 +73,15 @@ pub(crate) fn play(call: &RouteCall, arguments: RunArguments) -> Result<(), CliE
     };
     let inspect = arguments.inspect.as_deref();
     let cancellation = Arc::clone(&call.cancellation);
-    let ended = if arguments.role.unwrap_or_default().is_server() {
+    let overrides = || EnvOverrides::read(|name| std::env::var_os(name));
+    let ended = if let Some(plan) = &arguments.plan {
+        let smoke_seconds = arguments.smoke_seconds;
+        acacia_run::cmd_run_plan(project, profile, target, plan, overrides(), smoke_seconds, cancellation)
+    } else if arguments.role.unwrap_or_default().is_server() {
         if arguments.smoke_seconds.is_some() {
             return Err(CliError::ServerSmokeUnsupported);
         }
-        let overrides = EnvOverrides::read(|name| std::env::var_os(name));
-        acacia_run::cmd_run_server(project, profile, target, overrides, inspect, cancellation)
+        acacia_run::cmd_run_server(project, profile, target, overrides(), inspect, cancellation)
     } else {
         let options = RunOptions {
             smoke_seconds: arguments.smoke_seconds,
