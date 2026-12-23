@@ -46,20 +46,16 @@ pub extern "C" fn acacia_animator3d_play_montage(
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        if !speed.is_finite() {
-            return invalid_argument("montage speed must be finite");
-        }
         let Some(replacement) = engine::slot_replacement_from_raw(replacement) else {
             return invalid_argument("unknown slot replacement policy");
         };
         let Some(on_owner_exit) = acacia_core::engine::playback_stop_from_raw(on_owner_exit) else {
             return invalid_argument("unknown playback stop mode");
         };
-        let options = MontagePlayOptions {
-            speed,
-            owner: acacia_core::engine::playback_owner_from_raw(owner),
-            replacement,
-            on_owner_exit,
+        let owner = acacia_core::engine::playback_owner_from_raw(owner);
+        let options = match engine::check_play_montage(speed, owner, replacement, on_owner_exit) {
+            Ok(options) => options,
+            Err(message) => return invalid_argument(message),
         };
 
         // Look up the montage asset via the FFI handle table.
@@ -85,16 +81,13 @@ pub extern "C" fn acacia_animator3d_play_montage_authored(
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        if !speed.is_finite() {
-            return invalid_argument("montage speed must be finite");
-        }
         let Some((montage, montage_id)) = resolve_montage_asset(montage_handle) else {
             return invalid_argument("montage asset not loaded or invalid handle");
         };
-        let options = MontagePlayOptions {
-            speed,
-            owner: acacia_core::engine::playback_owner_from_raw(owner),
-            ..MontagePlayOptions::authored(&montage)
+        let owner = acacia_core::engine::playback_owner_from_raw(owner);
+        let options = match engine::check_play_montage_authored(&montage, speed, owner) {
+            Ok(options) => options,
+            Err(message) => return invalid_argument(message),
         };
         play_montage(entity, montage, montage_id, options, out)
     })

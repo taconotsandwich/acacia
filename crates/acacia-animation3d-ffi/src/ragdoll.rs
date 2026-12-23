@@ -2,8 +2,11 @@ use super::{FfiEntity, StatusCode, set_last_error, with_world, with_world_mut};
 use crate::commands::AnimationCommand;
 use crate::ffi_types::FfiRagdollBoneBinding;
 use acacia_animation3d::components::SkeletonRef;
-use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollControl, RagdollMapping, RagdollPhase};
-use acacia_animation3d::{AnimationUpdateMode, Animator3D, BoneTransform};
+use acacia_animation3d::engine;
+use acacia_animation3d::ragdoll::{
+    RagdollBoneBinding, RagdollControl, RagdollMapping, RagdollPhase, RagdollTransitionError,
+};
+use acacia_animation3d::{Animator3D, BoneTransform};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_ffi::domain_commands::push_domain_command;
@@ -13,20 +16,26 @@ fn error(status: StatusCode, message: impl AsRef<str>) -> StatusCode {
     status
 }
 
+fn transition_error(refused: RagdollTransitionError) -> StatusCode {
+    let status = match refused {
+        RagdollTransitionError::MissingAnimator | RagdollTransitionError::Unconfigured => StatusCode::ComponentNotFound,
+        RagdollTransitionError::UpdateMode | RagdollTransitionError::Duration => StatusCode::InvalidArgument,
+    };
+    error(status, refused.to_string())
+}
+
+fn alive(world: &World, entity: Entity) -> Result<(), StatusCode> {
+    if world.is_alive(entity) {
+        Ok(())
+    } else {
+        Err(error(StatusCode::EntityDead, "ragdoll controller is not alive"))
+    }
+}
+
 fn controller(world: &World, entity: Entity, require_fixed: bool) -> Result<(), StatusCode> {
-    if !world.is_alive(entity) {
-        return Err(error(StatusCode::EntityDead, "ragdoll controller is not alive"));
-    }
-    let animator = world
-        .get_component::<Animator3D>(entity)
-        .ok_or_else(|| error(StatusCode::ComponentNotFound, "entity has no Animator3D"))?;
-    if require_fixed && animator.update_mode() != AnimationUpdateMode::Fixed {
-        return Err(error(
-            StatusCode::InvalidArgument,
-            "ragdoll requires Animator3D.UpdateMode = Fixed",
-        ));
-    }
-    Ok(())
+    alive(world, entity)?;
+    let animator = world.get_component::<Animator3D>(entity);
+    engine::ragdoll::check_animator(animator.as_deref(), require_fixed).map_err(transition_error)
 }
 
 fn validate_mapping(
@@ -116,23 +125,22 @@ pub(crate) fn configure(world: &mut World, entity: Entity, root: u16, mapping: R
 }
 
 pub(crate) fn transition(world: &mut World, entity: Entity, simulate: bool, seconds: f32) -> StatusCode {
-    if let Err(status) = controller(world, entity, true) {
+    if let Err(status) = alive(world, entity) {
         return status;
     }
-    let Some(control) = world.get_component_mut::<RagdollControl>(entity) else {
-        return error(
-            StatusCode::ComponentNotFound,
-            "configure ragdoll bindings before requesting a transition",
-        );
-    };
-    let result = if simulate {
-        control.enter(seconds)
-    } else {
-        control.recover(seconds)
-    };
-    match result {
-        Ok(()) => StatusCode::Ok,
-        Err(e) => error(StatusCode::InvalidArgument, e.to_string()),
+    let checked = engine::ragdoll::check_transition(
+        world.get_component::<Animator3D>(entity).as_deref(),
+        world.get_component::<RagdollControl>(entity).as_deref(),
+        seconds,
+    );
+    match checked {
+        Ok(seconds) => {
+            if let Some(control) = world.get_component_mut::<RagdollControl>(entity) {
+                engine::ragdoll::apply_transition(control, simulate, seconds);
+            }
+            StatusCode::Ok
+        }
+        Err(refused) => transition_error(refused),
     }
 }
 
@@ -259,16 +267,17 @@ pub unsafe extern "C" fn acacia_animator3d_ragdoll_state(
             entity.into(),
             "entity has no configured ragdoll",
             |control| {
+                let state = engine::ragdoll::state(control);
                 // SAFETY: the three outputs were checked non-null and C# passes each as one writable value.
                 unsafe {
-                    *phase = match control.phase() {
+                    *phase = match state.phase {
                         RagdollPhase::Animated => 0,
                         RagdollPhase::Entering => 1,
                         RagdollPhase::Simulated => 2,
                         RagdollPhase::Recovering => 3,
                     };
-                    *weight = control.weight();
-                    *owns_root_motion = u8::from(control.owns_root_motion());
+                    *weight = state.weight;
+                    *owns_root_motion = u8::from(state.owns_root_motion);
                 }
                 StatusCode::Ok
             },

@@ -5,10 +5,12 @@
 //! editors, importers, and integration tests without exposing non-script types
 //! or public fields on [`crate::script`].
 
+pub mod ragdoll;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackTable};
+use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop, PlaybackTable};
 use acacia_core::{AssetId, ClockId, SkinInfluence};
 use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
@@ -437,6 +439,40 @@ pub fn check_play_state(
         sync,
         owner,
     })
+}
+
+/// A montage play's options, checked as scripts and the C ABI give them.
+pub fn check_play_montage(
+    speed: f32,
+    owner: PlaybackOwner,
+    replacement: SlotReplacement,
+    on_owner_exit: PlaybackStop,
+) -> Result<MontagePlayOptions, &'static str> {
+    if !speed.is_finite() {
+        return Err("montage speed must be finite");
+    }
+    Ok(MontagePlayOptions {
+        speed,
+        owner,
+        replacement,
+        on_owner_exit,
+    })
+}
+
+/// [`check_play_montage`] under the interruption policy authored on `montage`.
+pub fn check_play_montage_authored(
+    montage: &Montage,
+    speed: f32,
+    owner: PlaybackOwner,
+) -> Result<MontagePlayOptions, &'static str> {
+    let authored = MontagePlayOptions::authored(montage);
+    check_play_montage(speed, owner, authored.replacement, authored.on_owner_exit)
+}
+
+/// The root motion a node moved by this frame: its [`RootMotionDelta`], or no
+/// motion when it has none.
+pub fn root_motion_delta(delta: Option<&RootMotionDelta>) -> RootMotionDelta {
+    delta.copied().unwrap_or_default()
 }
 
 /// A state seek's normalized time, which must be finite.

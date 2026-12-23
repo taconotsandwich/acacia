@@ -29,11 +29,11 @@ Package: `acacia-animation3d`. Zone: runtime.
 | `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraphLoader`), `node` (`GraphNode`, `AnimationGraph`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter`; `authoring` with `graph-authoring` |
 | `components`, `update_mode`, `lod_mode` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment`; play requests, `AnimatorState`; `AnimationUpdateMode`, `AnimationLodMode` |
 | `montage`, `sync`, `tags`, `root_motion`, `socket` | Montages, sections and `SlotReplacement`; sync markers; `AnimationTagEvent`; `RootMotionDelta`; `SocketAttachmentCache` |
-| `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries`, `RetargetMap`, `RagdollMapping` and `RagdollControl` |
+| `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries`, `RetargetMap`, `RagdollMapping`, `RagdollControl` and `RagdollState` |
 | `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationCheckpoint`, `benchmarks`; canonical checkpoint encoding |
 | `runtime_plugin`, `plugin`, `node_descriptors` | `AnimationRuntimePlugin`, `AnimationPlugin3D` (`runtime-render`), node component descriptors |
 | `inspection`, `debug`, `hydrate` | `AnimatorInspectionProvider`, `AnimationPreview`; `AnimatorDebug3D`; loading import-store artifacts into an editor world through an `ArtifactReader`, which hears of each that does not decode |
-| `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers |
+| `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers; `engine::ragdoll`, the ragdoll transition checks |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types

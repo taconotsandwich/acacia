@@ -63,6 +63,29 @@ pub enum RagdollError {
     Transform(String),
 }
 
+/// Where a ragdoll controller is between animation and simulation, as a
+/// script reads it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RagdollState {
+    pub phase: RagdollPhase,
+    /// Zero shows the animated pose; one shows the simulated bodies.
+    pub weight: f32,
+    pub owns_root_motion: bool,
+}
+
+/// Why a request to enter or leave a ragdoll did not start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum RagdollTransitionError {
+    #[error("entity has no Animator3D")]
+    MissingAnimator,
+    #[error("ragdoll requires Animator3D.UpdateMode = Fixed")]
+    UpdateMode,
+    #[error("configure ragdoll bindings before requesting a transition")]
+    Unconfigured,
+    #[error("ragdoll transition duration must be finite and nonnegative")]
+    Duration,
+}
+
 #[derive(Clone, Copy)]
 #[cfg(any(feature = "physics", test))]
 pub(crate) struct RagdollBodyTarget {
