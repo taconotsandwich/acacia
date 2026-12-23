@@ -212,11 +212,17 @@ fn declared_scripts_can_read_zones_and_the_zone_override_registry() {
 fn physics3d_scripts_reach_the_world_settings_and_debug_configuration() {
     let resources = super::wiring::build_resource_access_registry();
     let expected = [
-        ("PhysicsWorld3D", TypeId::of::<acacia_physics3d::PhysicsWorld3D>()),
-        ("PhysicsSettings3D", TypeId::of::<acacia_physics3d::PhysicsSettings3D>()),
+        (
+            "PhysicsWorld3D",
+            std::any::TypeId::of::<acacia_physics3d::PhysicsWorld3D>(),
+        ),
+        (
+            "PhysicsSettings3D",
+            std::any::TypeId::of::<acacia_physics3d::PhysicsSettings3D>(),
+        ),
         (
             "PhysicsDebugConfig",
-            TypeId::of::<acacia_physics3d::PhysicsDebugConfig>(),
+            std::any::TypeId::of::<acacia_physics3d::PhysicsDebugConfig>(),
         ),
     ];
     for (name, type_id) in expected {
@@ -235,8 +241,14 @@ fn physics3d_scripts_reach_the_world_settings_and_debug_configuration() {
 fn physics2d_scripts_reach_the_worlds_and_settings() {
     let resources = super::wiring::build_resource_access_registry();
     let expected = [
-        ("PhysicsWorlds2D", TypeId::of::<acacia_physics2d::PhysicsWorlds2D>()),
-        ("PhysicsSettings2D", TypeId::of::<acacia_physics2d::PhysicsSettings2D>()),
+        (
+            "PhysicsWorlds2D",
+            std::any::TypeId::of::<acacia_physics2d::PhysicsWorlds2D>(),
+        ),
+        (
+            "PhysicsSettings2D",
+            std::any::TypeId::of::<acacia_physics2d::PhysicsSettings2D>(),
+        ),
     ];
     for (name, type_id) in expected {
         assert_eq!(
