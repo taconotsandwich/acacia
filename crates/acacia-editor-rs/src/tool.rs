@@ -285,7 +285,7 @@ impl EditorTools {
     pub fn set_active(tool: &str) -> Result<(), crate::EditorContextError> {
         crate::EditorContext::current()?
             .invoke(
-                "Acacia.Editor.Window.Tools.SetActive",
+                acacia_editor_protocol::routes::api::EDITOR_WINDOW_TOOLS_SET_ACTIVE,
                 serde_json::json!({"tool": tool}),
             )
             .map(|_| ())
