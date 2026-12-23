@@ -12,9 +12,10 @@ use super::{RpcContext, RpcPhase, ScriptRpcError, ScriptRpcInvocation, ScriptRpc
 use crate::core::net::ConnectionId;
 use crate::core::net::SessionRole;
 use crate::prediction::{InputBuffer, InputFrame, InputSeq};
+use crate::replication::script::LocalSnapshotBatch;
 use crate::replication::{
-    EcsIrReplicationStatus, EcsIrScriptKey, EcsIrSnapshotBatch, NetworkEntityId, ReplicationBridgeSession,
-    network_identity, network_input_ack,
+    EcsIrReplicationStatus, EcsIrScriptKey, NetworkEntityId, ReplicationBridgeSession, network_identity,
+    network_input_ack,
 };
 
 use crate::replication::script_state::ScriptState;
@@ -183,7 +184,7 @@ pub(crate) fn queue(world: &mut World, request: PredictionRequest) -> Result<Arc
     result
 }
 
-pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &EcsIrSnapshotBatch) {
+pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &LocalSnapshotBatch<'_>) {
     let Some(mut predictions) = world.remove_resource::<ScriptPrediction>() else {
         return;
     };
@@ -192,11 +193,7 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
             return true;
         }
         let key = EcsIrScriptKey::new(state.network, state.script).expect("live prediction identity");
-        let replaced = batch.scripts().iter().any(|bytes| {
-            let snapshot =
-                crate::replication::script::decode_script_snapshot(bytes).expect("committed snapshot was validated");
-            snapshot.entity() == state.network && snapshot.script_type_id() == state.script
-        });
+        let replaced = batch.script_keys().binary_search(&key).is_ok();
         let removed = batch.despawns().binary_search(&state.network).is_ok()
             || batch.removed_scripts().binary_search(&key).is_ok()
             || batch

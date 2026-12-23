@@ -1,14 +1,15 @@
 use super::*;
 use crate::prediction::InputSeq;
 use crate::replication::ecs_ir_wire::{EcsIrInputAck, EcsIrMessage, EcsIrWireError};
+use crate::replication::script::ScriptReplicationError;
 use crate::replication::{EcsIrEntityOwner, decode_ecs_ir_message, encode_ecs_ir_message};
 
-fn with_ack(batch: EcsIrSnapshotBatch, owner: u64) -> EcsIrSnapshotBatch {
-    let snapshot = crate::replication::script::decode_script_snapshot(&batch.scripts()[0]).unwrap();
+fn with_ack(fixture: &Fixture, batch: EcsIrSnapshotBatch, owner: u64) -> EcsIrSnapshotBatch {
+    let script_type = fixture.catalog.network_type_id(SCRIPT_TYPE_ID).unwrap();
     batch
         .with_input_acks(vec![
             EcsIrInputAck::new(
-                EcsIrScriptKey::new(snapshot.entity(), snapshot.script_type_id()).unwrap(),
+                EcsIrScriptKey::new(fixture.network_id, script_type).unwrap(),
                 ConnectionId(owner),
                 InputSeq(u32::MAX),
             )
@@ -20,7 +21,7 @@ fn with_ack(batch: EcsIrSnapshotBatch, owner: u64) -> EcsIrSnapshotBatch {
 #[test]
 fn input_ack_wire_keeps_state_and_rejects_malformed_receipts() {
     let fixture = Fixture::new();
-    let batch = with_ack(fixture.snapshot_batch(1), 7);
+    let batch = with_ack(&fixture, fixture.snapshot_batch(1), 7);
     let message = EcsIrMessage::Snapshot(batch.clone());
     let bytes = encode_ecs_ir_message(&message).unwrap();
     assert_eq!(decode_ecs_ir_message(&bytes).unwrap(), message);
@@ -60,7 +61,7 @@ fn input_ack_owner_is_checked_before_any_state_is_published() {
             EcsIrEntityOwner::new(fixture.network_id, Some(fixture.peer)).unwrap(),
         ])
         .unwrap();
-    let invalid = with_ack(batch.clone(), 42);
+    let invalid = with_ack(&fixture, batch.clone(), 42);
     assert!(
         fixture
             .client
@@ -69,9 +70,10 @@ fn input_ack_owner_is_checked_before_any_state_is_published() {
     );
     assert_eq!(fixture.world.alive_count(), 0);
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
+    let valid = with_ack(&fixture, batch, 7);
     fixture
         .client
-        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &with_ack(batch, 7))
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &valid)
         .unwrap();
     assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
 }
@@ -80,7 +82,7 @@ fn input_ack_owner_is_checked_before_any_state_is_published() {
 fn input_ack_cannot_confirm_a_partial_script_state() {
     let mut fixture = Fixture::new();
     let batch = fixture.snapshot_batch(1);
-    let snapshot = crate::replication::script::decode_script_snapshot(&batch.scripts()[0]).unwrap();
+    let snapshot = crate::replication::script::decode_script_snapshot(&fixture.catalog, &batch.scripts()[0]).unwrap();
     assert!(snapshot.fields().len() > 1);
     let partial = ScriptSnapshot::try_new(
         snapshot.entity(),
@@ -97,21 +99,90 @@ fn input_ack_cannot_confirm_a_partial_script_state() {
         batch.spawns().to_vec(),
         vec![],
         vec![],
-        vec![encode_script_snapshot(&partial).unwrap()],
+        vec![encode_script_snapshot(&fixture.catalog, &partial).unwrap()],
     )
     .unwrap()
     .with_owners(vec![
         EcsIrEntityOwner::new(fixture.network_id, Some(fixture.peer)).unwrap(),
     ])
     .unwrap();
+    let batch = with_ack(&fixture, batch, 7);
     assert!(
         fixture
             .client
-            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &with_ack(batch, 7))
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
             .is_err()
     );
     assert_eq!(fixture.world.alive_count(), 0);
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
+}
+
+#[test]
+fn input_ack_without_its_script_publishes_nothing() {
+    let mut fixture = Fixture::new();
+    let other = NetworkEntityId::new(10).unwrap();
+    let script_type = fixture.catalog.network_type_id(SCRIPT_TYPE_ID).unwrap();
+    let ack = |entity| {
+        let key = EcsIrScriptKey::new(entity, script_type).unwrap();
+        EcsIrInputAck::new(key, fixture.peer, InputSeq(1)).unwrap()
+    };
+    let batch = fixture
+        .snapshot_batch(1)
+        .with_owners(vec![
+            EcsIrEntityOwner::new(fixture.network_id, Some(fixture.peer)).unwrap(),
+        ])
+        .unwrap()
+        .with_input_acks(vec![ack(other)])
+        .unwrap();
+    assert!(matches!(
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch),
+        Err(EcsIrClientApplyError::Script(ScriptReplicationError::InvalidMetadata(
+            _
+        )))
+    ));
+    assert_eq!(fixture.world.alive_count(), 0);
+    assert_eq!(fixture.client.last_applied(fixture.peer), None);
+}
+
+#[test]
+fn a_batch_cannot_both_hold_a_script_and_take_it_away() {
+    let mut fixture = Fixture::new();
+    let first = fixture.snapshot_batch(1);
+    fixture
+        .client
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &first)
+        .unwrap();
+    let update = fixture.snapshot_batch_with_health(2, 5, false);
+    let network_id = fixture.network_id;
+    let script_type = fixture.catalog.network_type_id(SCRIPT_TYPE_ID).unwrap();
+    let mut refusal = |despawns, removals| {
+        let batch = EcsIrSnapshotBatch::new(
+            update.sequence(),
+            update.time(),
+            vec![],
+            despawns,
+            removals,
+            update.scripts().to_vec(),
+        )
+        .unwrap();
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
+            .unwrap_err()
+    };
+    assert!(matches!(
+        refusal(vec![network_id], vec![]),
+        EcsIrClientApplyError::StateForDespawn(refused) if refused == network_id
+    ));
+    let removal = EcsIrScriptKey::new(network_id, script_type).unwrap();
+    let EcsIrClientApplyError::ConflictingScriptMutation { entity, script_type_id } = refusal(vec![], vec![removal])
+    else {
+        panic!("a script both held and removed must be a conflict");
+    };
+    assert_eq!((entity, script_type_id), (network_id, SCRIPT_TYPE_ID));
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
 }
 
 #[test]

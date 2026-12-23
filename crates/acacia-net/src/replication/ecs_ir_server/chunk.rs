@@ -13,6 +13,11 @@ use super::baseline::{PeerBaseline, ScriptSnapshotFingerprint};
 use super::errors::EcsIrServerError;
 use super::report::PeerEmission;
 
+/// The most bytes the varint length of a script takes: a byte holds seven
+/// bits, and no script outgrows an application payload.
+const MAX_SCRIPT_LENGTH_BYTES: usize = 4;
+const _: () = assert!(MAX_APPLICATION_PAYLOAD_BYTES < 1 << (7 * MAX_SCRIPT_LENGTH_BYTES));
+
 pub(super) enum Change {
     Spawn(InitialSpawn),
     Owner(EcsIrEntityOwner),
@@ -38,7 +43,11 @@ impl InitialSpawn {
             .iter()
             .map(|(_, node)| 24 + node.as_ref().map_or(0, |node| node.encoded_len()))
             .sum::<usize>()
-            + self.scripts.iter().map(|(_, _, bytes)| 4 + bytes.len()).sum::<usize>()
+            + self
+                .scripts
+                .iter()
+                .map(|(_, _, bytes)| MAX_SCRIPT_LENGTH_BYTES + bytes.len())
+                .sum::<usize>()
             + self.input_acks.len() * EcsIrInputAck::ENCODED_LEN
     }
 }
@@ -199,7 +208,7 @@ impl PendingChunk {
                 if scripts >= MAX_SCRIPT_SNAPSHOTS_PER_BATCH {
                     return false;
                 }
-                let Some(additional) = 4usize.checked_add(bytes.len()) else {
+                let Some(additional) = MAX_SCRIPT_LENGTH_BYTES.checked_add(bytes.len()) else {
                     return false;
                 };
                 additional + ack.map_or(0, |_| EcsIrInputAck::ENCODED_LEN)
@@ -244,7 +253,7 @@ impl PendingChunk {
                     self.input_acks.push(ack);
                     self.encoded_bytes += EcsIrInputAck::ENCODED_LEN;
                 }
-                self.encoded_bytes += 4 + bytes.len();
+                self.encoded_bytes += MAX_SCRIPT_LENGTH_BYTES + bytes.len();
                 self.script_fingerprints.push((key, fingerprint));
                 self.scripts.push(bytes);
             }

@@ -273,7 +273,7 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
             Vec::new(),
             Vec::new(),
             Vec::new(),
-            vec![encode_script_snapshot(&snapshot).unwrap()],
+            vec![encode_script_snapshot(catalog, &snapshot).unwrap()],
         )
         .unwrap();
         catalog.encode_network_batch(&batch).unwrap().scripts()[0].clone()

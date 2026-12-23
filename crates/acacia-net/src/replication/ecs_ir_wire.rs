@@ -5,6 +5,7 @@ use acacia_binary::{BinaryError, binary_io::ByteReader};
 
 use super::ecs_ir_ownership::EcsIrEntityOwner;
 use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
+use crate::core::net_serializable::NetReader;
 use crate::replication::entity::NetworkEntityId;
 use crate::replication::schema::{ScriptSchemaAccept, ScriptSchemaOffer};
 
@@ -23,6 +24,8 @@ pub const MAX_STRUCTURAL_ENTITIES_PER_MESSAGE: usize = 65_536;
 const MAGIC: [u8; 4] = *b"ACIR";
 const ECS_IR_WIRE_VERSION: u8 = 0;
 const HEADER_BYTES: usize = 8;
+/// A script takes a length and at least one byte.
+const MIN_SCRIPT_BYTES: usize = 2;
 const KIND_SCHEMA_OFFER: u8 = 1;
 const KIND_SCHEMA_ACCEPT: u8 = 2;
 const KIND_SNAPSHOT: u8 = 3;
@@ -440,6 +443,33 @@ impl<'a> Cursor<'a> {
             identities.push(NetworkEntityId::new(raw).ok_or(EcsIrWireError::InvalidHeader)?);
         }
         Ok(identities)
+    }
+
+    /// Reads `count` scripts, each behind its varint length.
+    fn read_scripts(&mut self, count: usize) -> Result<Vec<Vec<u8>>, EcsIrWireError> {
+        if self.remaining() < count * MIN_SCRIPT_BYTES {
+            return Err(EcsIrWireError::Truncated);
+        }
+        let mut reader = NetReader::new(self.read_bytes(self.remaining())?);
+        let mut scripts = Vec::with_capacity(count);
+        for _ in 0..count {
+            let length = reader.read_seq_len().map_err(|_| {
+                if reader.truncated {
+                    EcsIrWireError::Truncated
+                } else {
+                    EcsIrWireError::LengthOverflow
+                }
+            })?;
+            if length > MAX_APPLICATION_PAYLOAD_BYTES {
+                return Err(EcsIrWireError::PayloadLimit);
+            }
+            if length == 0 {
+                return Err(EcsIrWireError::EmptyScriptSnapshot);
+            }
+            scripts.push(reader.take(length).map_err(|_| EcsIrWireError::Truncated)?.to_vec());
+        }
+        *self = Self::new(reader.take(reader.remaining()).map_err(|_| EcsIrWireError::Truncated)?);
+        Ok(scripts)
     }
 
     fn read_bytes(&mut self, length: usize) -> Result<&'a [u8], EcsIrWireError> {

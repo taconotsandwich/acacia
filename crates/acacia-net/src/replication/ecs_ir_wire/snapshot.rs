@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::net_serializable::NetWriter;
 
 pub(super) fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) -> Result<(), EcsIrWireError> {
     output.extend_from_slice(&batch.sequence.get().to_le_bytes());
@@ -19,7 +20,7 @@ pub(super) fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) 
     }
     write_count(output, batch.scripts.len())?;
     for script in &batch.scripts {
-        write_count(output, script.len())?;
+        NetWriter::new(output).write_seq_len(script.len());
         checked_extend(output, script)?;
     }
     write_count(output, batch.owners.len())?;
@@ -66,14 +67,7 @@ pub(super) fn decode_snapshot(bytes: &[u8]) -> Result<EcsIrSnapshotBatch, EcsIrW
         .checked_sub(removal_count)
         .ok_or(EcsIrWireError::ScriptLimit)?;
     let script_count = cursor.read_count(remaining_scripts, EcsIrWireError::ScriptLimit)?;
-    let mut scripts = Vec::with_capacity(script_count);
-    for _ in 0..script_count {
-        let length = cursor.read_count(MAX_APPLICATION_PAYLOAD_BYTES, EcsIrWireError::PayloadLimit)?;
-        if length == 0 {
-            return Err(EcsIrWireError::EmptyScriptSnapshot);
-        }
-        scripts.push(cursor.read_bytes(length)?.to_vec());
-    }
+    let scripts = cursor.read_scripts(script_count)?;
     let owner_count = cursor.read_count(MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, EcsIrWireError::StructuralLimit)?;
     if cursor.remaining() < owner_count * 16 {
         return Err(EcsIrWireError::Truncated);

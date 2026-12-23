@@ -93,7 +93,9 @@ fn native_transport_predicts_before_the_server_runs_and_settles_to_authority() {
 
 #[test]
 fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() {
-    use acacia_net::replication::script::{ScriptSnapshot, decode_script_snapshot, encode_script_snapshot};
+    use acacia_net::replication::script::{
+        ScriptSnapshot, decode_script_snapshot, discover_world_script_replication_catalog, encode_script_snapshot,
+    };
     use acacia_net::replication::{EcsIrMessage, EcsIrSnapshotBatch, decode_ecs_ir_message, encode_ecs_ir_message};
     let (mut server, mut client, _, replica) = ready_pair();
     client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
@@ -101,6 +103,7 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
     transfer(&client, &server);
     server.app.update();
     let bridge = server.app.world.resource::<ReplicationBridgeSession>().clone();
+    let catalog = discover_world_script_replication_catalog(&server.app.world).unwrap();
     let mut found = false;
     while let Some(length) = bridge.next_outbound_len().unwrap() {
         let mut bytes = vec![0; length];
@@ -109,7 +112,7 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
         let EcsIrMessage::Snapshot(batch) = decode_ecs_ir_message(&bytes).unwrap() else {
             continue;
         };
-        let full = decode_script_snapshot(&batch.scripts()[0]).unwrap();
+        let full = decode_script_snapshot(&catalog, &batch.scripts()[0]).unwrap();
         assert_eq!(full.fields().len(), 2);
         let partial = ScriptSnapshot::try_new(
             full.entity(),
@@ -126,7 +129,7 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
             vec![],
             vec![],
             vec![],
-            vec![encode_script_snapshot(&partial).unwrap()],
+            vec![encode_script_snapshot(&catalog, &partial).unwrap()],
         )
         .unwrap();
         client

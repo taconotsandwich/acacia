@@ -1,11 +1,12 @@
-use super::ecs_ir_wire::{EcsIrInputAck, EcsIrScriptKey, EcsIrSnapshotBatch};
+use super::ecs_ir_wire::{EcsIrInputAck, EcsIrScriptKey};
+use super::script::LocalSnapshotBatch;
 use super::{EcsIrReplicationStatus, ReplicationBridgeSession, network_identity};
 use crate::core::net::ConnectionId;
 use crate::core::net::SessionRole;
 use crate::prediction::InputSeq;
 use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// A processed input confirmed by the script state applied in the same batch.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -57,20 +58,16 @@ impl ScriptInputProgress {
         self.server.clear();
     }
 
-    pub(crate) fn publish(&mut self, world: &World, generation: u64, peer: ConnectionId, batch: &EcsIrSnapshotBatch) {
-        let replaced = batch
-            .scripts()
-            .iter()
-            .map(|bytes| {
-                let snapshot =
-                    super::script::decode_script_snapshot(bytes).expect("published script snapshot was validated");
-                EcsIrScriptKey::new(snapshot.entity(), snapshot.script_type_id())
-                    .expect("published script identity was validated")
-            })
-            .collect::<BTreeSet<_>>();
+    pub(crate) fn publish(
+        &mut self,
+        world: &World,
+        generation: u64,
+        peer: ConnectionId,
+        batch: &LocalSnapshotBatch<'_>,
+    ) {
         self.client.retain(|(source, key), input| {
             *source != peer.0
-                || (!replaced.contains(key)
+                || (batch.script_keys().binary_search(key).is_err()
                     && input.generation == generation
                     && batch.despawns().binary_search(&key.entity()).is_err()
                     && batch.removed_scripts().binary_search(key).is_err()
@@ -171,25 +168,8 @@ pub(crate) fn server_ack(world: &World, key: EcsIrScriptKey, peer: ConnectionId)
 pub(crate) fn validate_client(
     world: &World,
     peer: ConnectionId,
-    catalog: &super::ScriptReplicationCatalog,
-    batch: &EcsIrSnapshotBatch,
+    batch: &LocalSnapshotBatch<'_>,
 ) -> Result<(), super::EcsIrClientApplyError> {
-    let mut field_counts = BTreeMap::new();
-    for bytes in batch.scripts() {
-        let snapshot = super::script::decode_script_snapshot(bytes)?;
-        if catalog.record(snapshot.script_type_id()).is_some_and(|record| {
-            record
-                .fields()
-                .iter()
-                .any(|field| field.policy().predict || field.policy().interpolate)
-                && record.fields().len() != snapshot.fields().len()
-        }) {
-            return Err(super::EcsIrClientApplyError::CommitInvariant(
-                "predicted or interpolated scripts require complete authoritative state",
-            ));
-        }
-        field_counts.insert((snapshot.entity(), snapshot.script_type_id()), snapshot.fields().len());
-    }
     for ack in batch.input_acks() {
         let owner = batch
             .owners()
@@ -205,19 +185,6 @@ pub(crate) fn validate_client(
         if owner != Some(ack.owner()) {
             return Err(super::EcsIrClientApplyError::CommitInvariant(
                 "input acknowledgment owner mismatch",
-            ));
-        }
-        let field_count = field_counts
-            .get(&(ack.key().entity(), ack.key().script_type_id()))
-            .ok_or(super::EcsIrClientApplyError::CommitInvariant(
-                "input acknowledgment has no state",
-            ))?;
-        if catalog
-            .record(ack.key().script_type_id())
-            .is_none_or(|record| record.fields().len() != *field_count)
-        {
-            return Err(super::EcsIrClientApplyError::CommitInvariant(
-                "input acknowledgment requires complete state",
             ));
         }
     }

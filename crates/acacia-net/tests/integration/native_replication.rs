@@ -339,7 +339,7 @@ fn malformed_native_field_rejects_mixed_spawn_without_publishing_storage() {
         .scripts()
         .iter()
         .map(|bytes| {
-            let snapshot = decode_script_snapshot(bytes).unwrap();
+            let snapshot = decode_script_snapshot(&source.catalog, bytes).unwrap();
             if snapshot.script_type_id() != native_id {
                 return bytes.clone();
             }
@@ -356,6 +356,7 @@ fn malformed_native_field_rejects_mixed_spawn_without_publishing_storage() {
                 })
                 .collect();
             encode_script_snapshot(
+                &source.catalog,
                 &ScriptSnapshot::try_new(
                     snapshot.entity(),
                     native_id,

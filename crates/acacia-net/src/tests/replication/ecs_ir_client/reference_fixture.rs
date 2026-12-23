@@ -144,7 +144,7 @@ impl ReferenceFixture {
                 Some(detached),
             )
             .unwrap();
-            snapshots.push(encode_script_snapshot(&snapshot).unwrap());
+            snapshots.push(encode_script_snapshot(&self.catalog, &snapshot).unwrap());
         }
         let batch = EcsIrSnapshotBatch::new(
             NonZeroU64::new(sequence).unwrap(),

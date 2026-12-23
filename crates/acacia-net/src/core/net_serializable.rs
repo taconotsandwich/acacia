@@ -114,6 +114,11 @@ impl<'a> NetWriter<'a> {
         super::codec::encode_bounded_value_into(value, self.out).map_err(|error| NetError::Codec(error.to_string()))
     }
 
+    /// Writes bytes whose count the reader knows.
+    pub(crate) fn write_raw(&mut self, bytes: &[u8]) {
+        self.out.extend_from_slice(bytes);
+    }
+
     fn varint(&mut self, mut value: u64) {
         while value >= 0x80 {
             self.out.push(value as u8 | 0x80);
@@ -174,7 +179,7 @@ impl<'a> NetWriter<'a> {
     /// Writes bytes behind their varint length.
     pub fn write_bytes(&mut self, bytes: &[u8]) {
         self.write_seq_len(bytes.len());
-        self.out.extend_from_slice(bytes);
+        self.write_raw(bytes);
     }
 
     /// Writes the varint length of a sequence whose elements follow.
@@ -228,7 +233,8 @@ impl<'a> NetWriter<'a> {
 pub struct NetReader<'a> {
     bytes: &'a [u8],
     depth: usize,
-    truncated: bool,
+    /// Whether a read ran past the end of the payload.
+    pub(crate) truncated: bool,
     pub(super) receive: Option<&'a mut ReceiveEntity<'a>>,
     pub(super) last_codec_error: Option<NetCodecError>,
 }
@@ -254,7 +260,8 @@ impl<'a> NetReader<'a> {
         super::codec::take_bounded_value(&mut self.bytes).map_err(|error| NetError::Codec(error.to_string()))
     }
 
-    fn take(&mut self, count: usize) -> Result<&'a [u8], NetError> {
+    /// Reads `count` bytes in place.
+    pub(crate) fn take(&mut self, count: usize) -> Result<&'a [u8], NetError> {
         let Some((bytes, rest)) = self.bytes.split_at_checked(count) else {
             self.truncated = true;
             return Err(NetError::Codec(postcard::Error::DeserializeUnexpectedEnd.to_string()));

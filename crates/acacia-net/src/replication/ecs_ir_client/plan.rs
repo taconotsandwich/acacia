@@ -109,6 +109,8 @@ pub(super) struct ClientOwnershipState<'a> {
 pub(super) struct ClientReplicationState<'a> {
     pub(super) references: ClientReferenceMappingState<'a>,
     pub(super) ownership: ClientOwnershipState<'a>,
+    /// The entities already built from the assets that the batch spawns.
+    pub(super) hydrated: &'a BTreeMap<NetworkEntityId, Entity>,
 }
 
 pub(super) struct SpawnPlan {

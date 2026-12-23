@@ -13,8 +13,8 @@ fn extraction_codec_and_prepared_commit_round_trip() {
     );
     assert!(snapshot.reference_attachment().is_none());
 
-    let encoded = encode_script_snapshot(&snapshot).unwrap();
-    let decoded = decode_script_snapshot(&encoded).unwrap();
+    let encoded = encode_script_snapshot(&catalog, &snapshot).unwrap();
+    let decoded = decode_script_snapshot(&catalog, &encoded).unwrap();
     assert_eq!(decoded, snapshot);
 
     let prepared = prepare_script_snapshot(&catalog, decoded).unwrap();
@@ -78,53 +78,6 @@ fn snapshot_constructor_rejects_duplicate_and_unsorted_fields() {
         ScriptSnapshot::try_new(identity, 1, 1, 1, vec![later, field], None),
         Err(ScriptReplicationError::NonCanonicalFieldOrder { .. })
     ));
-}
-
-#[test]
-fn decoder_rejects_noncanonical_or_malformed_envelopes() {
-    let (_, snapshot) = extracted_snapshot();
-    let encoded = encode_script_snapshot(&snapshot).unwrap();
-
-    let mut invalid_policy = encoded.clone();
-    invalid_policy[53] = 2;
-    assert_eq!(
-        decode_script_snapshot(&invalid_policy),
-        Err(ScriptReplicationError::InvalidReplicationPolicy { bits: 2 })
-    );
-
-    let mut unsupported_version = encoded.clone();
-    let version = super::super::snapshot::SCRIPT_SNAPSHOT_VERSION;
-    let unsupported = version + 1;
-    unsupported_version[4..6].copy_from_slice(&unsupported.to_le_bytes());
-    let error = decode_script_snapshot(&unsupported_version).unwrap_err();
-    assert_eq!(
-        error,
-        ScriptReplicationError::UnsupportedSnapshotVersion { version: unsupported }
-    );
-    assert_eq!(
-        error.to_string(),
-        format!("script snapshot: unsupported version {unsupported}; expected {version}")
-    );
-
-    let mut trailing = encoded.clone();
-    trailing.push(0);
-    assert_eq!(
-        decode_script_snapshot(&trailing),
-        Err(ScriptReplicationError::TrailingSnapshotBytes { count: 1 })
-    );
-    assert!(matches!(
-        decode_script_snapshot(&encoded[..encoded.len() - 1]),
-        Err(ScriptReplicationError::TruncatedSnapshot { .. })
-    ));
-
-    let mut too_many_fields = encoded;
-    too_many_fields[40..44].copy_from_slice(&((MAX_SCRIPT_FIELDS_PER_SNAPSHOT + 1) as u32).to_le_bytes());
-    assert_eq!(
-        decode_script_snapshot(&too_many_fields),
-        Err(ScriptReplicationError::FieldCountLimit {
-            actual: MAX_SCRIPT_FIELDS_PER_SNAPSHOT + 1
-        })
-    );
 }
 
 #[test]

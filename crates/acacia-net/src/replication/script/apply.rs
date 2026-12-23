@@ -2,7 +2,7 @@ use acacia_script_fields::field_map::validate_dynamic_field_payload;
 use acacia_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
 
 use super::super::entity::NetworkEntityId;
-use super::catalog::{ScriptFieldSchema, ScriptFieldStorage, ScriptReplicationCatalog};
+use super::catalog::{ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog};
 use super::error::ScriptReplicationError;
 use super::snapshot::{ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, validate_field_order};
 
@@ -298,47 +298,14 @@ pub fn prepare_script_snapshot(
     catalog: &ScriptReplicationCatalog,
     snapshot: ScriptSnapshot,
 ) -> Result<PreparedScriptApply, ScriptReplicationError> {
-    let schema = catalog
-        .record(snapshot.script_type_id())
-        .ok_or(ScriptReplicationError::UnknownScriptSchema {
-            script_type_id: snapshot.script_type_id(),
-        })?;
-    if snapshot.layout_id() != schema.layout_id.get() || snapshot.network_schema_id() != schema.network_schema_id.get()
-    {
-        return Err(ScriptReplicationError::SchemaIdentityMismatch {
-            script_type_id: snapshot.script_type_id(),
-            expected_layout: schema.layout_id.get(),
-            actual_layout: snapshot.layout_id(),
-            expected_network_schema: schema.network_schema_id.get(),
-            actual_network_schema: snapshot.network_schema_id(),
-        });
-    }
-
-    for field in &snapshot.fields {
-        let expected = schema
-            .field(field.field_id)
-            .ok_or(ScriptReplicationError::UnexpectedField {
-                field_id: field.field_id,
-            })?;
-        validate_field_record(expected, field)?;
-    }
+    let schema = matching_schema(catalog, &snapshot)?;
     for expected in &schema.fields {
-        if snapshot
-            .fields
-            .binary_search_by_key(&expected.field_id, ScriptFieldRecord::field_id)
-            .is_err()
-        {
-            return Err(ScriptReplicationError::MissingField {
+        let field = snapshot
+            .field(expected.field_id)
+            .ok_or(ScriptReplicationError::MissingField {
                 field_id: expected.field_id,
-            });
-        }
-    }
-
-    let has_reference_fields = schema.fields.iter().any(|field| field.contains_reference_ordinals);
-    match (has_reference_fields, snapshot.reference_attachment.is_some()) {
-        (true, false) => return Err(ScriptReplicationError::MissingReferenceAttachment),
-        (false, true) => return Err(ScriptReplicationError::ReferenceAttachmentWithoutFields),
-        _ => {}
+            })?;
+        validate_field_payload(expected, field)?;
     }
 
     let mut fixed = Vec::new();
@@ -390,7 +357,50 @@ pub fn prepare_script_snapshot(
     })
 }
 
+/// The local schema of `snapshot`, once its identity, the shape of the fields
+/// it holds and its reference attachment agree with it.
+pub(super) fn matching_schema<'a>(
+    catalog: &'a ScriptReplicationCatalog,
+    snapshot: &ScriptSnapshot,
+) -> Result<&'a ScriptRecordSchema, ScriptReplicationError> {
+    let schema = catalog
+        .record(snapshot.script_type_id())
+        .ok_or(ScriptReplicationError::UnknownScriptSchema {
+            script_type_id: snapshot.script_type_id(),
+        })?;
+    if snapshot.layout_id != schema.layout_id || snapshot.network_schema_id != schema.network_schema_id {
+        return Err(ScriptReplicationError::SchemaIdentityMismatch {
+            script_type_id: snapshot.script_type_id(),
+            expected_layout: schema.layout_id.get(),
+            actual_layout: snapshot.layout_id(),
+            expected_network_schema: schema.network_schema_id.get(),
+            actual_network_schema: snapshot.network_schema_id(),
+        });
+    }
+    for field in &snapshot.fields {
+        let expected = schema
+            .field(field.field_id)
+            .ok_or(ScriptReplicationError::UnexpectedField {
+                field_id: field.field_id,
+            })?;
+        validate_field_shape(expected, field)?;
+    }
+    match (schema.has_references(), snapshot.reference_attachment.is_some()) {
+        (true, false) => Err(ScriptReplicationError::MissingReferenceAttachment),
+        (false, true) => Err(ScriptReplicationError::ReferenceAttachmentWithoutFields),
+        _ => Ok(schema),
+    }
+}
+
 fn validate_field_record(
+    expected: &ScriptFieldSchema,
+    actual: &ScriptFieldRecord,
+) -> Result<(), ScriptReplicationError> {
+    validate_field_shape(expected, actual)?;
+    validate_field_payload(expected, actual)
+}
+
+fn validate_field_shape(
     expected: &ScriptFieldSchema,
     actual: &ScriptFieldRecord,
 ) -> Result<(), ScriptReplicationError> {
@@ -408,25 +418,26 @@ fn validate_field_record(
             actual: actual.policy,
         });
     }
-    match expected.storage {
-        ScriptFieldStorage::Fixed => {
-            let expected_size = expected.fixed_size.expect("fixed field size");
-            if actual.bytes.len() != expected_size {
-                return Err(ScriptReplicationError::FixedFieldSizeMismatch {
-                    field_id: actual.field_id,
-                    expected: expected_size,
-                    actual: actual.bytes.len(),
-                });
-            }
-        }
-        ScriptFieldStorage::Dynamic => {
-            let metadata = expected.dynamic_entry.as_ref().expect("dynamic metadata");
-            if !validate_dynamic_field_payload(&actual.bytes, metadata) {
-                return Err(ScriptReplicationError::MalformedDynamicField {
-                    field_id: actual.field_id,
-                });
-            }
-        }
+    match expected.fixed_size {
+        Some(size) if actual.bytes.len() != size => Err(ScriptReplicationError::FixedFieldSizeMismatch {
+            field_id: actual.field_id,
+            expected: size,
+            actual: actual.bytes.len(),
+        }),
+        _ => Ok(()),
     }
-    Ok(())
+}
+
+fn validate_field_payload(
+    expected: &ScriptFieldSchema,
+    actual: &ScriptFieldRecord,
+) -> Result<(), ScriptReplicationError> {
+    match &expected.dynamic_entry {
+        Some(metadata) if !validate_dynamic_field_payload(&actual.bytes, metadata) => {
+            Err(ScriptReplicationError::MalformedDynamicField {
+                field_id: actual.field_id,
+            })
+        }
+        _ => Ok(()),
+    }
 }

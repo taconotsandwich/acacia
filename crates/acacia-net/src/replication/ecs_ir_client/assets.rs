@@ -7,7 +7,7 @@ use acacia_loader::{AssetServer, Handle};
 use acacia_node::{NodeAsset, NodeComponentRegistry, NodeFile, NodeInstantiationOptions};
 use uuid::Uuid;
 
-use super::super::ecs_ir_wire::EcsIrSnapshotBatch;
+use super::super::ecs_ir_wire::EcsIrNode;
 use super::super::entity::{NetworkEntityId, NetworkEntityMappings};
 use super::EcsIrClientApplyError;
 use crate::core::net::ConnectionId;
@@ -29,10 +29,10 @@ impl AssetLoads {
         &mut self,
         world: &World,
         peer: ConnectionId,
-        batch: &EcsIrSnapshotBatch,
+        nodes: &[EcsIrNode],
     ) -> Result<Vec<LoadedInstance>, EcsIrClientApplyError> {
         let mut groups = BTreeMap::<NetworkEntityId, (AssetId, HashMap<Uuid, NetworkEntityId>)>::new();
-        for node in batch.nodes() {
+        for node in nodes {
             if let Some(source) = node.source {
                 groups
                     .entry(source.instance_root)

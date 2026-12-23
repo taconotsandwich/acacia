@@ -30,7 +30,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator` (covers components and Rust scripts, not C# script state), `AuthorityPlugin` (`net_validate`) |
 | `interest` | `InterestPlugin`, `InterestTracker`: the entities relevant to each client, from a spatial grid and visibility rules (`net_interest`) |
-| `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | Script replication in `src/replication`: server emission, client apply, wire types, the plugin |
+| `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | Script replication in `src/replication`: server emission, client apply, wire types, the plugin; `src/replication/script/` holds the schema catalog and the snapshot codec |
 | `src/replication/entity.rs`, `src/replication/entity/` | `NetworkEntityId`, `NetworkEntityRegistry` (ids of the server's entities), `NetworkEntityMappings` (the local entity behind each peer's ids, reserved ahead of its snapshot or active) |
 | `src/replication/bridge.rs`, `native_transport` | `ReplicationBridgeSession` (bounded batch leases) and the native carrier of its batches |
 | `interpolation`, `src/replication/script_interpolation.rs` | `InterpolationConfig` and the blend of one value (`Interpolate`); the samples and the pass that writes blended script fields |
@@ -91,18 +91,18 @@ Package: `acacia-networking`. Zone: runtime.
 5. Ids hash names (xxh64), never `TypeId`, so peers built apart and C#
    compute the same message type ids.
 6. Each `NetInbox<T>` has one consumer.
-7. Interest and authority drop per-connection state on
-   `NetEvent::Disconnected`; script replication drops that of every peer
-   that has left the session when it next receives.
-8. With `replication`, every session start passes
-   `enter_managed_play_service_start`, which refuses it while managed play
-   administration blocks service starts.
+7. Interest and authority drop per-connection state on `NetEvent::Disconnected`;
+   script replication drops that of a departed peer when it next receives.
+8. With `replication`, `enter_managed_play_service_start` refuses a session
+   start while managed play administration blocks service starts.
 9. The verifier that accepts any certificate exists only with
    `insecure-skip-verify` or in tests; the `smoke` example requires it.
 10. A launch value can be a secret: its error names the key, never the value.
 11. The `net.sim.*` launch keys are read once per session start and simulated in
     the driver, for every transport and role. C# WebSocket clients do not use
     this driver: only the server side of their connection simulates.
+12. A script snapshot names its type and fields by position in the agreed schema
+    and holds every replicated field: only a catalog of that schema can read it.
 
 ## Dependencies
 
