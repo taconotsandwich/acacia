@@ -34,7 +34,7 @@ Package: `acacia-collections`. Zone: runtime.
 | `space` | The private `Space` trait: a dimension's point and bounds types and the operations the trees run on them, so each tree algorithm is written once |
 | `spatial_map` | `SpatialMap2D`, `SpatialMap3D` and their configs; the region tree storage in `src/spatial_map/tree.rs` and the traversals in `src/spatial_map/query.rs`, the overlap walk and the best-first search, both generic over `Space` |
 | `kd_tree` | `KdTree2D`, `KdTree3D`, `NearestResult2D`, `NearestResult3D` over the generic `PointTree`; construction in `src/kd_tree/build.rs`, search in `src/kd_tree/query.rs` |
-| `bvh_tree` | `BvhTree3D`, `RayHit`; traversal in `src/bvh_tree/query.rs` |
+| `bvh_tree` | `BvhTree3D`, `RayHit`; the slot table in `src/bvh_tree/store.rs` and the traversals in `src/bvh_tree/query.rs`, generic over the private `BvhSpace` in `src/bvh_tree/parry.rs`, which bridges each `Space` to its parry BVH |
 | `src/script.rs` | Explicit opt-in script API re-exports, `RingBuffer`, `OverflowPolicy` and `ObjectPool` from `acacia-core` among them |
 
 ## Key types
@@ -45,8 +45,9 @@ Package: `acacia-collections`. Zone: runtime.
   `insert`, `insert_batch`, `remove`, `update`, `clear`, `rebuild`.
 - `KdTree2D<T>` and `KdTree3D<T>`: a `PointTree`, an arena of nodes with
   sentinel child links; `build` and `empty`.
-- `BvhTree3D<T>`: a slot table with a free list over a `parry3d` `Bvh`;
-  `build`, `insert`, `insert_batch`, `remove`, `update`, `rebuild`.
+- `BvhTree3D<T>`: a `BvhStore`, a slot table with a free list over a
+  `parry3d` `Bvh`; `build`, `empty`, `insert`, `insert_batch`, `remove`,
+  `update`, `rebuild`.
 - Every multi-result query comes in two forms: one returns an iterator, and
   its `_into` twin appends to a caller `Vec` and returns how many it
   appended, so a hot path reuses one buffer.
@@ -73,11 +74,13 @@ Package: `acacia-collections`. Zone: runtime.
    points means a rebuild.
 4. 2D and 3D share one region tree and one k-d tree, generic over the
    private `Space` trait; each public container only names its own point,
-   bounds and result types. `BvhTree2D` does not exist: it needs
-   `parry2d`.
-5. Every `BvhTree3D` mutation rebuilds the `parry3d` BVH at once, trading
-   mutation throughput for tree quality and queries that never see a
-   stale tree.
+   bounds and result types. The BVH store is generic over `BvhSpace`, which
+   extends `Space` with the calls into `parry3d`. `BvhTree2D` does not
+   exist: it needs `parry2d`.
+5. Every BVH mutation rebuilds the parry BVH at once, trading mutation
+   throughput for tree quality and queries that never see a stale tree.
+   The rebuild hands parry compact leaf keys and maps them back to slots,
+   since parry's one- and two-leaf builds assume keys from 0.
 6. `k_nearest` orders by ascending squared distance and `raycast_all` by
    ascending entry distance; `within_radius` and the overlap queries are
    unordered. `k_nearest` caps `k` at the point count, so a huge `k`

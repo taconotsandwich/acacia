@@ -1,5 +1,8 @@
 use super::*;
+use crate::bvh_tree::BvhTree3D;
 use crate::handle::BvhHandle;
+use acacia_core::Aabb3D;
+use glam::Vec3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 

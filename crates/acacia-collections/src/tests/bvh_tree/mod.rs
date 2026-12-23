@@ -274,3 +274,16 @@ fn insert_batch_inserts_and_queries_correctly() {
     hits.sort();
     assert_eq!(hits, vec![0, 1, 2]);
 }
+
+#[test]
+fn query_sphere_nan_radius_counts_as_zero() {
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
+    tree.insert(cube_at(Vec3::ZERO, 1.0), 1);
+    tree.insert(cube_at(Vec3::splat(5.0), 1.0), 2);
+    assert_eq!(
+        tree.query_sphere(Vec3::splat(0.5), f32::NAN)
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![1]
+    );
+}
