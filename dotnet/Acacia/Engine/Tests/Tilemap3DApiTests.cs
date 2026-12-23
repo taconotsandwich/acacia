@@ -78,6 +78,19 @@ public class Tilemap3DApiTests
     }
 
     [Fact]
+    public void WorldCallsCommitPendingTransformWrites()
+    {
+        TilemapComponent tilemap = Detached();
+
+        PendingTransformWrites.AssertCommittedBy(
+            tilemap.Entity,
+            () => tilemap.WorldToTile(Vector3.One),
+            () => tilemap.TileToWorld(Vector3Int.One),
+            () => tilemap.Raycast(Vector3.Zero, Vector3.UnitX, 1f, out _)
+        );
+    }
+
+    [Fact]
     public void CallsRejectInvalidArgumentsBeforeNativeCall()
     {
         TilemapComponent tilemap = Detached();

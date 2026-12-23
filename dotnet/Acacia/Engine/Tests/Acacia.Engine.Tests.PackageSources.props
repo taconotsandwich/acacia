@@ -221,6 +221,7 @@
     <Compile Include="TestEvent.cs" />
     <Compile Include="TimelineFfiAvailability.cs" />
     <Compile Include="Transform2DPoseTests.cs" />
+    <Compile Include="PendingTransformWrites.cs" />
     <Compile Include="TransformBatchApiTests.cs" />
     <Compile Include="TransformFrameCacheTests.cs" />
     <Compile Include="TreeScriptAsset.cs" />

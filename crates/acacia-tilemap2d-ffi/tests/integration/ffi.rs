@@ -503,3 +503,42 @@ fn domain_table_registers_every_no_mangle_export() {
     );
     assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "tilemap");
 }
+
+/// A tilemap whose parent moved since propagation converts cells from where
+/// the parent is now.
+#[test]
+fn world_coordinates_follow_a_parent_moved_since_propagation() {
+    use acacia_ecs::{Children, Parent, Transform2D};
+
+    let mut world = setup_world();
+    world.register_component::<Transform2D>("Transform2D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    let at = |x, y| Transform2D::identity().with_local_position(Vec2::new(x, y));
+    enter_world(&mut world, |_| {
+        let tileset = loaded_tileset_handle(UVec2::new(100, 100), vec![open_def()]);
+        let entity = spawn_tilemap(tileset, UVec2::new(4, 4), vec![TileCell2D::EMPTY; 16]);
+        with_world_mut(|w| {
+            let parent = w.spawn();
+            w.add_component(parent, at(1.0, 0.0));
+            w.add_component(entity.into(), at(0.0, 2.0));
+            w.set_parent(entity.into(), parent);
+            w.propagate_transforms_2d();
+            *w.get_component_mut::<Transform2D>(parent).expect("transform present") = at(8.0, 0.0);
+        });
+
+        let mut centre = Slot::new(FfiVec2 { x: 0.0, y: 0.0 });
+        assert_eq!(
+            acacia_tilemap2d_tile_to_world(entity, 0, 0, centre.out()),
+            StatusCode::Ok
+        );
+        assert_eq!((centre.get().x, centre.get().y), (8.5, 2.5));
+        let [mut x, mut y] = [Slot::new(i32::MIN), Slot::new(i32::MIN)];
+        assert_eq!(
+            acacia_tilemap2d_world_to_tile(entity, FfiVec2 { x: 9.5, y: 4.5 }, x.out(), y.out()),
+            StatusCode::Ok
+        );
+        assert_eq!((x.get(), y.get()), (1, 2));
+    })
+    .expect("no world is bound");
+}

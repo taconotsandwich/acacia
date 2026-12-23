@@ -283,6 +283,7 @@ public sealed partial class Tilemap2D : Component2D
     {
         RuntimeReferenceGuards.RequireFinite(worldPosition, nameof(worldPosition));
         int* cell = stackalloc int[2];
+        TransformFrameCache.CommitPendingWrites();
         ThrowIfFailed(
             NativeMethods.acacia_tilemap2d_world_to_tile(
                 Entity,
@@ -302,6 +303,7 @@ public sealed partial class Tilemap2D : Component2D
     public unsafe Vector2 TileToWorld(Vector2Int tile)
     {
         Vec2* world = stackalloc Vec2[1];
+        TransformFrameCache.CommitPendingWrites();
         ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_to_world(Entity, tile.X, tile.Y, (IntPtr)world));
         return new Vector2(world->X, world->Y);
     }

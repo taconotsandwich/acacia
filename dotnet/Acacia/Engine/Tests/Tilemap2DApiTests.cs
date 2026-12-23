@@ -74,6 +74,18 @@ public class Tilemap2DApiTests
     }
 
     [Fact]
+    public void WorldConversionsCommitPendingTransformWrites()
+    {
+        TilemapComponent tilemap = Detached();
+
+        PendingTransformWrites.AssertCommittedBy(
+            tilemap.Entity,
+            () => tilemap.WorldToTile(Vector2.One),
+            () => tilemap.TileToWorld(Vector2Int.One)
+        );
+    }
+
+    [Fact]
     public void NavigationQueriesReportAMissingNativeComponent()
     {
         ulong world = NativeTestFixtures.acacia_test_world_install();

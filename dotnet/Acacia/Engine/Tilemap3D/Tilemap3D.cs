@@ -239,6 +239,7 @@ public sealed partial class Tilemap3D : Component3D
     {
         RuntimeReferenceGuards.RequireFinite(worldPosition, nameof(worldPosition));
         int* cell = stackalloc int[3];
+        TransformFrameCache.CommitPendingWrites();
         ThrowIfFailed(
             NativeMethods.acacia_tilemap3d_world_to_tile(Entity, CellValues.Ffi(worldPosition), (IntPtr)cell)
         );
@@ -250,6 +251,7 @@ public sealed partial class Tilemap3D : Component3D
     public unsafe Vector3 TileToWorld(Vector3Int tile)
     {
         Vec3 world;
+        TransformFrameCache.CommitPendingWrites();
         ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_to_world(Entity, tile.X, tile.Y, tile.Z, (IntPtr)(&world)));
         return new Vector3(world.X, world.Y, world.Z);
     }
@@ -289,6 +291,7 @@ public sealed partial class Tilemap3D : Component3D
         int tile;
         byte orientation;
         byte found;
+        TransformFrameCache.CommitPendingWrites();
         ThrowIfFailed(
             NativeMethods.acacia_tilemap3d_raycast(
                 Entity,

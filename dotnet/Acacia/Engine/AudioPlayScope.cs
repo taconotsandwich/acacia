@@ -9,6 +9,8 @@ namespace Acacia.Engine;
 /// Owns the native arguments of one play call: the options struct and the
 /// spatializer name, voice preset, marker positions, concurrency options,
 /// mix matrix, ambisonic options and attenuation curve passed beside it.
+/// The play call reads the world pose of the node it plays at, so opening the
+/// scope commits the pending transform writes.
 /// </summary>
 internal sealed class AudioPlayScope : IDisposable
 {
@@ -84,6 +86,7 @@ internal sealed class AudioPlayScope : IDisposable
             _concurrency = new AudioConcurrencyPins(options.Concurrency);
             _mixMatrix = new AudioMixMatrixPins(options.MixMatrix);
             _ambisonic = new AudioAmbisonicPins(options.Ambisonic);
+            TransformFrameCache.CommitPendingWrites();
         }
         catch
         {

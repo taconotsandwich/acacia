@@ -1,11 +1,12 @@
 use crate::overlays::overlay_get_camera_2d;
 use acacia_core::Entity;
-use acacia_ecs::{Transform2D, World, WorldTransform2D};
+use acacia_ecs::{Transform2D, World};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access;
+use acacia_scripting_core::ffi::transform2d::world::world_transform_2d;
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::types::{FfiEntity, FfiVec2};
 use glam::Vec2;
@@ -26,8 +27,7 @@ fn camera2d_context(world: &World, entity: Entity) -> Result<(Camera2D, Vec2, Sc
             height: pending.viewport_height,
         });
     }
-    let position = world
-        .get_component::<WorldTransform2D>(entity)
+    let position = world_transform_2d(world, entity)
         .map(|transform| transform.position())
         .or_else(|| {
             world

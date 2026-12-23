@@ -3153,6 +3153,7 @@ files = [
   "TestEvent.cs",
   "TimelineFfiAvailability.cs",
   "Transform2DPoseTests.cs",
+  "PendingTransformWrites.cs",
   "TransformBatchApiTests.cs",
   "TransformFrameCacheTests.cs",
   "TreeScriptAsset.cs",
