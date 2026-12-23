@@ -79,6 +79,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         // The editor shows the frame the last tick drew.
         if frames > 0
+            && !session.headless
             && let Some(presenter) = presenter::linked()
         {
             presenter.present(&mut session.app.world)?;
@@ -126,7 +127,7 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 
     fn camera_status(&self) -> Option<String> {
-        let session = self.session.as_ref()?;
+        let session = self.session.as_ref().filter(|session| !session.headless)?;
         let screen = self.game_screen();
         Some(super::camera_status::describe(
             &session.app.world,
@@ -222,7 +223,8 @@ impl PlayModeBackend for RuntimePlayBackend {
     fn refresh_imports(&mut self) -> Result<(), PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        project_config::mount_project_imports(&mut session.app, &session.project_root)
+        let presenter = presenter::linked().filter(|_| !session.headless);
+        project_config::mount_project_imports(&mut session.app, &session.project_root, presenter)
     }
 
     fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {
@@ -246,6 +248,9 @@ impl PlayModeBackend for RuntimePlayBackend {
         output: &Path,
     ) -> Result<RenderedFrame, PlayError> {
         self.ensure_drivable()?;
+        if self.session.as_ref().is_some_and(|session| session.headless) {
+            return Err(presenter::no_picture());
+        }
         // A session that presents answers with the frame it drew last, which
         // is the frame the Game View shows.
         if let Some(session) = self.session.as_ref()

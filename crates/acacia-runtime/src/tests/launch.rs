@@ -398,29 +398,31 @@ fn a_setting_is_trimmed_and_blank_means_unset() {
     assert_eq!(launch_value(&values, "inspect.listen"), None);
 }
 
-#[cfg(not(feature = "server"))]
 #[test]
 fn a_client_shows_its_game_where_the_launch_says() {
-    use crate::PlayerOutput;
+    use crate::{PlayerOutput, StartupError};
 
     let set = |view: &str| from_args(&["--set", &format!("instance.view={view}")]);
     for runs_headless in [true, false] {
         for values in [from_args(&[]), set(""), set(" "), set("window"), set(" window ")] {
-            assert_eq!(player_output(&values, runs_headless), Ok(PlayerOutput::Window));
+            assert_eq!(output_of_view(&values, runs_headless), Ok(PlayerOutput::Window));
         }
         for view in [SECRET, "Headless", "windowed"] {
             assert_eq!(
-                player_output(&set(view), runs_headless),
-                Err("instance.view: must be `window` or `headless`".to_owned())
+                output_of_view(&set(view), runs_headless),
+                Err(StartupError::new("instance.view: must be `window` or `headless`"))
             );
         }
     }
     for view in ["headless", " headless "] {
-        assert_eq!(player_output(&set(view), true), Ok(PlayerOutput::Headless));
+        assert_eq!(output_of_view(&set(view), true), Ok(PlayerOutput::Headless));
         assert_eq!(
-            player_output(&set(view), false),
-            Err("instance.view: must be `window`, because this platform has no `headless` client".to_owned())
+            output_of_view(&set(view), false),
+            Err(StartupError::new(
+                "instance.view: must be `window`, because this platform has no `headless` client"
+            ))
         );
+        assert_eq!(player_output(&set(view)), Ok(PlayerOutput::Headless));
     }
 }
 

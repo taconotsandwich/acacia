@@ -17,7 +17,7 @@ use super::*;
 /// The packages the fixtures below were started for, by project.
 static STARTED: Mutex<Vec<(PathBuf, &str)>> = Mutex::new(Vec::new());
 
-fn started(project: &Path) -> Vec<&'static str> {
+pub(super) fn started(project: &Path) -> Vec<&'static str> {
     STARTED
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -36,6 +36,10 @@ fn record_start(project: &Path, package: &'static str) {
 
 pub(super) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(PlayStart {
+        package: "acacia-audio",
+        start: |_, project| record_start(project, "acacia-audio"),
+    });
+    registry.add(PlayStart {
         package: "acacia-ui",
         start: |_, project| record_start(project, "acacia-ui"),
     });
@@ -45,7 +49,7 @@ pub(super) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     });
 }
 
-fn project_with(packages: &[&str]) -> tempfile::TempDir {
+pub(super) fn project_with(packages: &[&str]) -> tempfile::TempDir {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), packages, "");
@@ -250,7 +254,7 @@ fn held<R: Resource>(world: &World) -> Option<&'static str> {
 }
 
 /// Every resource a windowed game keeps of its window, pointer and input.
-fn window_resources(world: &World) -> Vec<&'static str> {
+pub(super) fn window_resources(world: &World) -> Vec<&'static str> {
     [
         held::<acacia_window::CurrentRenderWindow>(world),
         held::<acacia_window::NativeWindowHandles>(world),

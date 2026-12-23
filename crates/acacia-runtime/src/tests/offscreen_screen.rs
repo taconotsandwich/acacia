@@ -305,3 +305,29 @@ fn offscreen_player_reports_the_projects_window_settings_on_its_own_screen() {
     assert_eq!(state.cursor_grab, acacia_core::CursorLockMode::Locked);
     assert_eq!(app.world.resource::<Windows>().primary(), Some(&state));
 }
+
+/// A headless game's window takes the size its project's settings ask for
+/// once they are in. A host that presents the frames keeps its own.
+#[test]
+fn a_composition_sizes_the_window_of_a_headless_game_by_its_settings() {
+    for (output, expected) in [
+        (PlayerOutput::Headless, (1280, 720, 1.0)),
+        (PlayerOutput::Offscreen(SCREEN), (320, 180, 2.0)),
+    ] {
+        let mut app = offscreen_player();
+        app.world.insert_resource(acacia_app::PlayerSettings {
+            default_width: 1280,
+            default_height: 720,
+            ..acacia_app::PlayerSettings::default()
+        });
+        let composition = crate::PlayerComposition::new(Vec::new(), Default::default(), output);
+
+        composition.apply_window_settings(&mut app, "Harbour");
+        app.update();
+
+        let seen = last_seen(&app);
+        assert_eq!((seen.width, seen.height, seen.scale_factor), expected, "{output:?}");
+        assert!(seen.focused);
+        assert_eq!(app.world.resource::<WindowState>().title, "Harbour");
+    }
+}

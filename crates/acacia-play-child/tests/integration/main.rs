@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_editor_play::{PlayChild, PlayLaunchValue, PlayModeBackend, PlaySessionStart};
-use acacia_project::{manifest::ProjectManifest, native_plugins::build_runtime_plugins};
+use acacia_project::{manifest::ProjectManifest, native_plugins::build_runtime_plugins, play_plan::InstanceView};
 
 fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
@@ -26,6 +26,7 @@ fn play_child() -> PathBuf {
 // the same package features as this test.
 #[cfg(feature = "editor-package-acacia-behavior")]
 mod behavior_inspection;
+mod headless;
 mod launch_values;
 mod native_snapshots;
 #[cfg(feature = "editor-package-acacia-persistence")]
@@ -131,6 +132,12 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     let temp = tempfile::tempdir().unwrap();
     let first = project(&temp.path().join("first"), 2, 4);
     let second = project(&temp.path().join("second"), 5, 6);
+    let first_source = first.join("script_first/src/lib.rs");
+    std::fs::write(
+        &first_source,
+        headless::publishing_view(&script_source(2), "first.view"),
+    )
+    .unwrap();
     // These fixture builds run sequentially and can reuse the caller's compiled
     // engine dependencies without making two complete copies of the target tree.
     if let Some(target) = std::env::var_os("CARGO_TARGET_DIR") {
@@ -182,8 +189,26 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     assert!(!backend.is_active());
     native_snapshots::member_fields_reach_the_live_inspector(&first);
 
-    std::fs::write(first.join("script_first/src/lib.rs"), script_source(1)).unwrap();
+    // A headless game takes the rebuilt code as any other does.
+    let headless_values = headless::launch_values();
+    let headless_game = PlaySessionStart {
+        launch_values: &headless_values,
+        view: InstanceView::Headless,
+        ..PlaySessionStart::new(&world, &first)
+    };
+    backend.enter(headless_game).unwrap();
+    headless::assert_plays_without_a_picture(&mut backend, headless_game, "first.view");
+    std::fs::write(
+        &first_source,
+        headless::publishing_view(&script_source(1), "rebuilt.view"),
+    )
+    .unwrap();
     build(&first);
+    let reload = backend.reload_scripts(&first).unwrap();
+    assert!(reload.message.contains("Restarted"), "{}", reload.message);
+    headless::assert_plays_without_a_picture(&mut backend, headless_game, "rebuilt.view");
+    backend.exit().unwrap();
+
     backend.enter(PlaySessionStart::new(&world, &first)).unwrap();
     backend.step(1).unwrap();
     assert!(!has(&backend, "First"), "rebuild must execute the new callback");
@@ -196,7 +221,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     assert!(has(&backend, "Second"));
     backend.exit().unwrap();
 
-    std::fs::write(first.join("script_first/src/lib.rs"), "invalid Rust").unwrap();
+    std::fs::write(&first_source, "invalid Rust").unwrap();
     let before = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
     let manifest = ProjectManifest::load(&first).unwrap();
     assert!(build_runtime_plugins(&first, &manifest, acacia_asset::RuntimeRole::Client, &|| false).is_err());

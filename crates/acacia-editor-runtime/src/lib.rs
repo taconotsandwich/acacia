@@ -223,10 +223,11 @@ impl RuntimePlayBackend {
         }
     }
 
-    /// Report the screen the game sees to the running session, if any.
+    /// Report the screen the game sees to the running session, if any. A
+    /// headless game keeps the window its own settings gave it.
     fn sync_game_screen(&mut self) {
         let screen = self.game_screen();
-        if let Some(session) = self.session.as_mut() {
+        if let Some(session) = self.session.as_mut().filter(|session| !session.headless) {
             acacia_runtime::set_offscreen_screen(&mut session.app.world, screen);
         }
     }

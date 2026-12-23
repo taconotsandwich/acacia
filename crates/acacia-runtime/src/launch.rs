@@ -196,18 +196,30 @@ pub(crate) fn is_headless(values: &LaunchValues) -> bool {
     launch_value(values, INSTANCE_VIEW) == Some("headless")
 }
 
-/// Where the frames of a client started with `values` go, by [`INSTANCE_VIEW`].
-/// `runs_headless` is whether the platform has a client without a window.
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "server")))]
-pub(crate) fn player_output(values: &LaunchValues, runs_headless: bool) -> Result<crate::PlayerOutput, String> {
-    use crate::PlayerOutput;
+/// Where the frames of a client started with `values` go, by `instance.view`:
+/// to its window when the key says `window` or has no value, nowhere when it
+/// says `headless`. Any other text is an error that names the key, and so is
+/// `headless` on a platform without a client that has no window. The key says
+/// nothing about a dedicated server, whose host does not ask.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn player_output(values: &LaunchValues) -> Result<crate::PlayerOutput, crate::StartupError> {
+    output_of_view(values, cfg!(not(any(target_os = "android", target_os = "ios"))))
+}
+
+/// The rule of [`player_output`] on a platform that has a client without a
+/// window when `runs_headless` says so.
+#[cfg(not(target_arch = "wasm32"))]
+fn output_of_view(values: &LaunchValues, runs_headless: bool) -> Result<crate::PlayerOutput, crate::StartupError> {
+    use crate::{PlayerOutput, StartupError};
     match launch_value(values, INSTANCE_VIEW) {
         None | Some("window") => Ok(PlayerOutput::Window),
         Some("headless") if runs_headless => Ok(PlayerOutput::Headless),
-        Some("headless") => Err(format!(
+        Some("headless") => Err(StartupError::new(format!(
             "{INSTANCE_VIEW}: must be `window`, because this platform has no `headless` client"
-        )),
-        Some(_) => Err(format!("{INSTANCE_VIEW}: must be `window` or `headless`")),
+        ))),
+        Some(_) => Err(StartupError::new(format!(
+            "{INSTANCE_VIEW}: must be `window` or `headless`"
+        ))),
     }
 }
 

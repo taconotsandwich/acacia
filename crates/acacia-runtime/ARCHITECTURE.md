@@ -18,7 +18,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs`, `src/main.rs`, `src/boot.rs`, `src/boot/native.rs`, `src/project_boot.rs`, `src/config.rs`, `src/asset_data.rs`, `src/launch.rs`, `src/project_time.rs`, `src/compute_bridge.rs`, `src/plugins/` | Run functions, error types, C exports, `android_main`; the binary runs a server or a client by feature; `AppBoot`, `build_app`, `build_test_app`; project loading and the boot sequence; `RuntimeConfig` from the manifest; data discovery and mounting; `launch_values`, the Android launch file, the launch values of a page address, and the lines of published launch values; native and web boot put the `[launch]` values of `runtime.bin` under the process's own as soon as they have the config; fixed timestep and controlled clock; `compute_bridge` (`RenderGraphComputeBridge` when `acacia-compute` + `acacia-rendering`); Plugin assembly: `pipeline`, `base`, `render`, `packages`, `tail`; with `acacia-input` and `acacia-window`, `base` claims the window's text input for the scripts' text sessions each `LateUpdate` |
+| `src/lib.rs`, `src/main.rs`, `src/boot.rs`, `src/boot/native.rs`, `src/project_boot.rs`, `src/config.rs`, `src/asset_data.rs`, `src/launch.rs`, `src/project_time.rs`, `src/compute_bridge.rs`, `src/plugins/` | Run functions, error types, C exports, `android_main`; the binary runs a server or a client by feature; `AppBoot`, `build_app`, `build_test_app`; project loading and the boot sequence; `RuntimeConfig` from the manifest; data discovery and mounting; `launch_values`, the Android launch file, the launch values of a page address, `player_output`, the rule that reads `instance.view`, and the lines of published launch values; fixed timestep and controlled clock; `compute_bridge` (`RenderGraphComputeBridge` when `acacia-compute` + `acacia-rendering`); Plugin assembly: `pipeline`, `base`, `render`, `packages`, `tail`; with `acacia-input` and `acacia-window`, `base` claims the window's text input for the scripts' text sessions each `LateUpdate` |
 | `src/player_composition.rs`, `src/graphics.rs`, `src/graphics_backend_override.rs`, `src/offscreen_screen.rs`, `src/world_boot.rs`, `src/scene_assets.rs`, `src/headless_loop.rs` | `PlayerComposition`, `PlayerGraphics`, `PlayerOutput`; backend selection; the `ACACIA_GRAPHICS_BACKEND` override, built in every feature set; the screen a host presents offscreen frames on; Startup node; script asset references of scenes, data assets left out; the fixed-tick loop of a server and of a headless client |
 | `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs`, `src/package_ffi.rs`, `src/test_world.rs` (`test-fixtures`: the `acacia_test_world_*` exports; install builds a world with every enabled package but `acacia-tweening` (the managed tween suites choose their capacity) through the runtime plugin assembly up to the GPU stage plus the post wiring, with `acacia-rendering` assemble_renderers assembles its camera renderers at empty quality levels, and load_zone_profile loads a zone profile document into its asset server), `src/pending_scripts/`, `src/pending_script_diagnostics.rs`, `src/rust_scripts.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked; generated `-ffi` package registration; Attaching authored scripts, the per-frame attach pass, native Rust scripts |
 | `src/web.rs`, `src/web/`, `src/web_boot.rs`, `src/web_settings.rs`, `src/android.rs`, `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | Web entry, boot data fetch, managed bridge; the browser-free web boot steps (launch values, app ownership hand-off, scripting-off metadata check, canvas id check) that the host test build also compiles; Android asset extraction; `APPLICATION_PLUGINS`; `PlayerPersistence`, whose install also sets the store C# threads with no world bound reach (`acacia_persistence_ffi::set_store`), the shutdown hook that takes it back from them and then flushes the store, its flush when the application loses focus, on the web its drain of the queued writes, and its failed-write log each `LateUpdate`; `script_persistence_seam`, which hands Rust scripts the world's `SaveSystem`, `Options` and `PersistenceRegistry` as one `PersistenceStore` (a script's handle shares that store, so one kept past exit keeps the store and its worker alive); `RemoteInspectionPlugin`, serving the providers plugins registered before it, and in a browser the connection to the relay at `inspect.connect`; `init_logging` |
@@ -31,16 +31,16 @@ Package: `acacia-core`. Zone: runtime.
 - `StartupError` collects boot errors; run, loop, composition and scripting host failures have their own errors
   (`HeadlessRunError`, `NativeRunError`, `ServerRunError`, `NativeScriptHostError`, `ManagedPlayError`, ...).
 - `PlayerComposition`: the plugins a packed player of the same project
-  adds, in the same order, plus its renderer assembly, for an unpacked one.
-  `PlayerGraphics` is `Open` from settings or a host-opened `Device`;
-  `PlayerOutput` is `Window`, `Offscreen` or `Headless`.
+  adds, in the same order, its window settings and its renderer assembly,
+  for an unpacked one. `PlayerGraphics` is `Open` from settings or a host's
+  `Device`; `PlayerOutput` is `Window`, `Offscreen` or `Headless`.
 
 ## Flow
 
 `build_app`, or `boot_web_app` in a browser, puts the `LaunchValues` in the world before `DefaultPlugins` (or
-`ServerPlugins`); `load_project` loads `RuntimeConfig`, with the world `world.startup` and a client's
-output `instance.view` name if set (not on the web), and `add_platform_plugins_for_config` adds the plugins before the
-GPU, the device, then render, package and tail plugins. `boot_project` runs: plugin product check, persistence, asset mount, settings, window
+`ServerPlugins`); `load_project` loads `RuntimeConfig`, puts its `[launch]` values under the process's own, as the web
+boot does, and reads `world.startup` and a client's `player_output`; `add_platform_plugins_for_config` adds the plugins
+before the GPU, the device, then render, package and tail plugins. `boot_project` runs: plugin product check, persistence, asset mount, settings, window
 (`apply_window_settings`), fixed timestep, color space, audio output, application services, native plugins, C#
 scripts, Rust scripts, data pre-cache, renderer assembly, startup node, `prepare`, script routing and the attach
 pass. Once per process `install_video_backends` puts Vulkan Video (Linux, Windows; needs the device) or
@@ -142,7 +142,7 @@ VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
 
 - The `acacia-runtime` binary (an empty stub on wasm32); `run_native`,
   `run_headless_once`, `run_server`, `build_app`, `build_test_app`;
-  `launch_values` for a host's own entry point.
+  `launch_values` and `player_output` for a host's own entry point.
 - C exports `acacia_runtime_entry` (headless), `acacia_runtime_run_native`
   (not Android), `android_main`; on the web `acacia_runtime_run_web`,
   `acacia_web_bridge_alloc`, `acacia_web_bridge_free`.

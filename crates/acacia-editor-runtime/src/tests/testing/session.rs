@@ -320,6 +320,34 @@ fn missing_managed_host_rejects_csharp_capability_and_releases_the_started_app()
     assert!(native::snapshot().is_none());
 }
 
+/// The host names what a project test shows its game in. The view of the
+/// process it runs in does not, so one the player would refuse stops no test.
+#[test]
+fn a_project_test_keeps_its_hosts_view() {
+    const VIEW: &str = "ACACIA_INSTANCE_VIEW";
+    if std::env::var_os(VIEW).is_some() {
+        let (_directory, mut backend) = start("PassingCase", 10, &["acacia-script-rs"]);
+        assert!(backend.camera_status().is_some());
+        backend.test_session(TestSessionRequest::Advance).unwrap();
+        assert!(finish(&mut backend).passed());
+        return;
+    }
+
+    for view in ["headless", "offscreen"] {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "testing::tests::session_tests::a_project_test_keeps_its_hosts_view",
+                "--exact",
+            ])
+            .env(VIEW, view)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success(), "{view}: {said}");
+        assert!(said.contains("1 passed"), "the case did not run: {said}");
+    }
+}
+
 /// The values `LaunchValuesCase` is to find, in the process the test below
 /// starts for it. The name has no `ACACIA_` prefix, so it is no launch value.
 const EXPECTED_VALUES: &str = "PROJECT_TEST_EXPECTED_VALUES";

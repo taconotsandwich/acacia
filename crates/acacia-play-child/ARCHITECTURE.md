@@ -113,8 +113,11 @@ The Play input extension forwards a text-bearing key as one IPC request.
   mixed C# and Rust playback with a native export through `acacia::plugin`
   and launch values both languages read, also after a reload that starts
   the child again, standard error lines (`launch_values.rs`),
-  behavior and UI inspection, and persistence save protection through the
-  staged child. Each of those tests builds only with its package's `editor-package-<id>` feature, since
+  behavior and UI inspection, persistence save protection through the
+  staged child, and headless games (`headless.rs`): one in the shipped
+  child, one in a project's child across a script reload, and one whose
+  process holds no device on Linux.
+  Each test of a package builds only with that package's `editor-package-<id>` feature, since
   its project enables that package and the staged child is built with the
   same package features: `breadth.acacia-play-child` runs them,
   the two `fast` steps do not.

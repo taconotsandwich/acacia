@@ -7,7 +7,8 @@ use acacia_app::App;
 /// What a package starts in a Play session once the authored settings are in
 /// and before the world loads, for a project that enables the package. A
 /// package's editor runtime crate adds its own here, so the play child starts
-/// what the package needs by carrying the crate.
+/// what the package needs by carrying the crate. A client without a view runs
+/// none, as its packaged player opens no output.
 pub struct PlayStart {
     /// The engine package whose projects this runs for.
     pub package: &'static str,

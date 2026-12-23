@@ -33,12 +33,11 @@ pub(crate) fn load_project(
     // A dedicated server has no view, so it leaves the key that names one alone.
     #[cfg(not(feature = "server"))]
     {
-        let runs_headless = cfg!(not(any(target_os = "android", target_os = "ios")));
-        let output = crate::launch::player_output(&app.world.resource::<LaunchValues>(), runs_headless);
+        let output = crate::player_output(&app.world.resource::<LaunchValues>());
         match output {
             Ok(output) => config.output = output,
             Err(error) => {
-                StartupError::record(app, error);
+                StartupError::record(app, error.summary());
                 return None;
             }
         }
@@ -158,11 +157,7 @@ pub(crate) fn boot_project(
         );
         return;
     }
-    if config.output == crate::PlayerOutput::Headless {
-        let screen = crate::offscreen_screen::headless_screen(&app.world);
-        crate::set_offscreen_screen(&mut app.world, screen);
-    }
-    crate::apply_window_settings(&mut app.world, &config.project_name);
+    player.apply_window_settings(app, &config.project_name);
     if let Err(err) = configure_fixed_timestep(app, &config.engine_packages) {
         StartupError::record(app, err.to_string());
         return;

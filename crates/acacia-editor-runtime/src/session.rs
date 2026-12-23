@@ -16,6 +16,9 @@ pub struct PlaySession {
     /// What an inspection request names to mean this session.
     pub(super) id: PlaySessionId,
     pub(super) app: OwnedApp,
+    /// Whether the session plays a client without a view, which has no
+    /// picture and is told nothing of a Game View.
+    pub(super) headless: bool,
     /// The project the session entered, whose imports it serves.
     pub(super) project_root: PathBuf,
     pub(super) node_id: Uuid,

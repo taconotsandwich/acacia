@@ -15,7 +15,7 @@ use acacia_project::native_plugins::{
 use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
 
 use super::failed_loads::ServedImports;
-use super::presenter::{self, PlayAdapter};
+use super::presenter::{self, PlayAdapter, PlayPresenter};
 use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
 
 /// Where an editor script build puts what a session of `role` loads.
@@ -86,8 +86,13 @@ pub(super) fn configure_fixed_timestep(app: &mut App, project_root: &Path) -> Re
 
 /// Serve the project's imported assets to `app`, which already carries an
 /// asset server, from the import store the editor writes, and keep the
-/// generation served as the world's [`ServedImports`].
-pub(super) fn mount_project_imports(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+/// generation served as the world's [`ServedImports`]. `presenter` is the one
+/// that draws the app, if any, and takes the project's shaders with them.
+pub(super) fn mount_project_imports(
+    app: &mut App,
+    project_root: &Path,
+    presenter: Option<&dyn PlayPresenter>,
+) -> Result<(), PlayError> {
     let store = std::sync::Arc::new(
         acacia_asset::ProjectImportStore::open(project_root)
             .map_err(|error| PlayError::backend(format!("failed to open Play imports: {error}")))?,
@@ -99,7 +104,7 @@ pub(super) fn mount_project_imports(app: &mut App, project_root: &Path) -> Resul
         target.clone(),
     )
     .map_err(|error| PlayError::backend(format!("failed to mount imported Play assets: {error}")))?;
-    if let Some(presenter) = presenter::linked() {
+    if let Some(presenter) = presenter {
         presenter.sync_project_shaders(&mut app.world, &store, &target)?;
     }
     app.world.insert_resource(ServedImports(store));
@@ -133,18 +138,15 @@ pub(super) fn stage_native_payload(project_root: &Path, user_paths: &AcaciaPaths
     })
 }
 
-/// Apply runtime packages declared by the source project manifest before
-/// loading the authored world. This mirrors `acacia build`'s explicit
-/// `[engine.packages]` model for editor play: a session of `role` leaves out
-/// the packages a build for that role ships without.
-pub(super) fn apply_engine_packages(
-    app: &mut App,
+/// The engine packages a session of `role` runs: those the project enables and
+/// every package they require, without the ones a build for that role ships
+/// without. A host linking `linked_packages` that lacks one refuses to play
+/// the project, naming the package.
+pub(super) fn linked_engine_packages(
     project_root: &Path,
-    screen: OffscreenScreen,
-    adapter: PlayAdapter,
     role: RuntimeRole,
     linked_packages: &[&str],
-) -> Result<(), PlayError> {
+) -> Result<Vec<String>, PlayError> {
     let manifest = load_manifest(project_root, "play mode")?;
     let packages = manifest
         .resolve_engine_packages()
@@ -169,6 +171,22 @@ pub(super) fn apply_engine_packages(
             "engine package `{package}` is not linked into this Play host"
         )));
     }
+    Ok(running)
+}
+
+/// Apply runtime packages declared by the source project manifest before
+/// loading the authored world. This mirrors `acacia build`'s explicit
+/// `[engine.packages]` model for editor play: a session of `role` leaves out
+/// the packages a build for that role ships without.
+pub(super) fn apply_engine_packages(
+    app: &mut App,
+    project_root: &Path,
+    screen: OffscreenScreen,
+    adapter: PlayAdapter,
+    role: RuntimeRole,
+    linked_packages: &[&str],
+) -> Result<(), PlayError> {
+    let running = linked_engine_packages(project_root, role, linked_packages)?;
     let graphics = if running.iter().any(|package| package == "acacia-rendering") {
         presenter::install_device(app, project_root, adapter)?
     } else {

@@ -96,6 +96,20 @@ impl PlayerComposition {
         }
     }
 
+    /// Make the game's window the one the project's loaded player settings
+    /// describe, titled `project_name`, as a packed player does once its
+    /// settings are in. With [`PlayerOutput::Headless`] the game sees it at the
+    /// size they ask for; with [`PlayerOutput::Offscreen`] it keeps the screen
+    /// its host presents on.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn apply_window_settings(&self, app: &mut App, project_name: &str) {
+        if self.config.output == PlayerOutput::Headless {
+            let screen = crate::offscreen_screen::headless_screen(&app.world);
+            crate::set_offscreen_screen(&mut app.world, screen);
+        }
+        crate::apply_window_settings(&mut app.world, project_name);
+    }
+
     /// Assemble the camera renderers from what the plugins registered and
     /// the project's baked renderers, as a packed player does once its
     /// settings are in and before its startup world loads. Each feature a

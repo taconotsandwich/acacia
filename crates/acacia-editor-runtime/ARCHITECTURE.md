@@ -16,7 +16,7 @@ Package: `acacia-editor`. Zone: tooling.
   settings, imported assets and scripts: C# scripts through
   `acacia-script-cs`, and Rust scripts linked into the image or loaded
   from plugin dylibs with `native-play`.
-- Plays a game's client, or its dedicated server for a host that says so.
+- Plays a game's client, with a picture or headless, or its dedicated server.
 - Renders a world to an image outside Play (`render_frame`) in an app of
   its own built on the player's plugin assembly.
 - Drives frames from a `ControlledClock` instead of wall time when a test
@@ -63,17 +63,17 @@ Package: `acacia-editor`. Zone: tooling.
 
 1. Extension points are entries in the editor registry, read with `entries`: a package
    editor crate registers its presenter, setup, session extension, UI provider, camera
-   describer or baker, and carrying the package is all the runtime does about it.
+   describer or baker, and carrying the package is all the runtime does about it. A bake
+   with no baker registered is refused.
 2. A session runs the enabled packages that
    `acacia_engine_packages::engine_package_runs_in_role` gives its role,
-   and Play refuses one of them the host does not link. A client host's
-   package brings those it requires, so only the packages the project
-   names are checked; a server host names every package it links.
-   A server has no window, graphics device, audio output or input device:
-   the window and input crates it links as libraries register nothing.
-   Its scripts are in `acacia_paths::editor_server_scripts_native_dir`.
-3. With no presenter linked, Play runs the game headless and draws
-   nothing; a bake with no baker registered is refused.
+   and Play refuses one of them the host does not link. A client host's package brings those
+   it requires, so only those the project names are checked; a server host names all it links.
+   A server and a client whose `instance.view` is `headless` open no window, graphics device, audio
+   output or input device: the window and input crates a server links as libraries register nothing.
+   A server's scripts are in `acacia_paths::editor_server_scripts_native_dir`.
+3. A headless client (`acacia_runtime::player_output`) is the player's `Headless` assembly, with no
+   presenter, package start, Game View size or frame. With no presenter linked, Play draws nothing.
 4. Entry keeps a built player's boot order: launch values, authored
    settings, packages, native plugins, the game's window as the player settings
    describe it on the Game View's screen, C# scripts, the world, then its nodes'
@@ -130,8 +130,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: the backend contract, backend equivalence (with `presentation`), entry hydration and
-  hooks, the role a host plays, the loaded world's ownership, stepping, world diffs, live authoring,
-  script reloads, native plugins, offscreen render, camera status, inspection, logs, launch values.
+  hooks, the role a host plays, headless games, the loaded world's ownership, stepping, world diffs, live
+  authoring, script reloads, native plugins, offscreen render, camera status, inspection, logs, launch values.
 - The test project that hosts the script scheduler carries a published editor-target import
   manifest, including when an authoring case edits a separate copy of its fixture project.
 - `tests/scripted_play.rs`, `tests/native_live_fields.rs`, `tests/editor_play_native_payload.rs`,
