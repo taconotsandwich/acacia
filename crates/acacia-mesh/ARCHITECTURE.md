@@ -35,7 +35,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
   one pipeline layout.
 - `SurfaceVertex`: position, normal, UV, colour, tangent and lightmap UV.
 - `LodGroup`: LOD levels ordered highest detail first, each with the
-  screen coverage below which a coarser level takes over.
+  screen coverage below which it replaces the next finer level (the base
+  mesh for the first).
 
 ## Invariants and decisions
 

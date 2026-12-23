@@ -13,7 +13,7 @@ fn mesh_handle_with_indices(index_count: usize) -> Handle<Mesh> {
 }
 
 #[test]
-fn lod_mesh_selects_indexed_lod_when_in_range() {
+fn lod_mesh_draws_the_primary_mesh_at_level_zero_and_each_lod_mesh_after() {
     let filter = MeshFilter {
         mesh: mesh_handle_with_indices(3),
         lod_meshes: vec![
@@ -22,9 +22,10 @@ fn lod_mesh_selects_indexed_lod_when_in_range() {
             mesh_handle_with_indices(90),
         ],
     };
-    assert_eq!(filter.lod_mesh(0).get().unwrap().index_count(), 30);
-    assert_eq!(filter.lod_mesh(1).get().unwrap().index_count(), 60);
-    assert_eq!(filter.lod_mesh(2).get().unwrap().index_count(), 90);
+    assert_eq!(filter.lod_mesh(0).get().unwrap().index_count(), 3);
+    assert_eq!(filter.lod_mesh(1).get().unwrap().index_count(), 30);
+    assert_eq!(filter.lod_mesh(2).get().unwrap().index_count(), 60);
+    assert_eq!(filter.lod_mesh(3).get().unwrap().index_count(), 90);
 }
 
 #[test]
@@ -43,8 +44,8 @@ fn lod_mesh_falls_back_to_primary_when_out_of_range() {
         mesh: mesh_handle_with_indices(3),
         lod_meshes: vec![mesh_handle_with_indices(30)],
     };
-    assert_eq!(filter.lod_mesh(0).get().unwrap().index_count(), 30);
-    assert_eq!(filter.lod_mesh(1).get().unwrap().index_count(), 3);
+    assert_eq!(filter.lod_mesh(1).get().unwrap().index_count(), 30);
+    assert_eq!(filter.lod_mesh(2).get().unwrap().index_count(), 3);
 }
 
 #[test]

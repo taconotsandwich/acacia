@@ -82,9 +82,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
    included); asset events invalidate uploads, and every 30 frames
    unreferenced meshes are freed.
 2. CPU culling, LOD and draws share `render_bounding_sphere`; deformed
-   meshes with non-finite bounds are never culled. The boundary from LOD
-   level `L` to `L + 1` is the primary mesh's `lods[L].screen_threshold`
-   times the viewport height (drawn by `MeshFilter::lod_mesh(L)`),
+   meshes with non-finite bounds are never culled. Level 0 draws the primary
+   mesh and level `L + 1` its `lods[L]` (`MeshFilter::lod_mesh`), which
+   takes over below `lods[L].screen_threshold` times the viewport height,
    else `LOD0_SCREEN_THRESHOLD` halved by `LOD_CROSSOVER_RATIO` per level,
    with `LodConfig` hysteresis and `LodCrossfade`; no frame target skips it.
 3. The main camera is the highest-priority enabled base camera

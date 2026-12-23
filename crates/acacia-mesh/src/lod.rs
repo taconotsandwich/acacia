@@ -5,13 +5,14 @@ use serde::{Deserialize, Serialize};
 use crate::Mesh;
 
 /// A single LOD level with its mesh and the screen coverage threshold
-/// at which to switch to a coarser level.
+/// at which it replaces the next finer level.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LodLevel {
     /// The mesh for this LOD level. Its own `lods` field is always empty.
     pub mesh: Mesh,
     /// Screen coverage threshold (0.0-1.0). When the projected screen size
-    /// falls below this threshold, the next coarser LOD is used.
+    /// falls below this threshold, this level is used instead of the next
+    /// finer one: the base mesh for the first level, else the level before.
     pub screen_threshold: f32,
 }
 

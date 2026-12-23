@@ -86,11 +86,11 @@ fn lod_threshold(level: u8) -> f32 {
 /// Pixel screen size at which the transition from `level` to `level + 1` is
 /// centred for a mesh whose LOD table is `levels`.
 ///
-/// `levels[L]` describes the geometry `MeshFilter::lod_mesh(L)` draws, and
+/// `levels[L]` describes the geometry `MeshFilter::lod_mesh(L + 1)` draws, and
 /// its `screen_threshold` is the fraction of the viewport height below which
-/// the next coarser level takes over, so the pixel threshold is that fraction
-/// of `viewport_height`. A boundary the table does not cover uses the
-/// geometric [`lod_threshold`].
+/// it takes over from the finer level (the primary mesh for `levels[0]`), so
+/// the pixel threshold is that fraction of `viewport_height`. A boundary the
+/// table does not cover uses the geometric [`lod_threshold`].
 fn boundary_threshold(levels: &[LodLevel], level: u8, viewport_height: f32) -> f32 {
     levels
         .get(usize::from(level))
@@ -290,7 +290,8 @@ pub fn lod_select_system(
         };
         let (center, radius) = render_bounding_sphere(&mesh.bounds(), transform, skinned);
 
-        let lod_count = mesh_filter.lod_meshes.len().min(u8::MAX as usize) as u8;
+        // Level 0 draws the primary mesh and each LOD mesh adds a level.
+        let lod_count = (mesh_filter.lod_meshes.len() + 1).min(u8::MAX as usize) as u8;
 
         let distance = (center - cam_pos).length();
         let screen_size = lod_screen_size(radius, distance, fov_y, viewport_height);

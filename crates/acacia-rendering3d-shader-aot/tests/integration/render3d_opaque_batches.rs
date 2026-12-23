@@ -487,7 +487,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     let crossfade_entity = app.world.spawn();
     app.world.add_component(
         crossfade_entity,
-        MeshFilter::new(cube.clone()).with_lod_meshes(vec![cube.clone(), lod1_cube.clone()]),
+        MeshFilter::new(cube.clone()).with_lod_meshes(vec![lod1_cube.clone()]),
     );
     app.world.add_component(crossfade_entity, LodIndex(0));
     app.world.add_component(crossfade_entity, LodCrossfade(0.45));

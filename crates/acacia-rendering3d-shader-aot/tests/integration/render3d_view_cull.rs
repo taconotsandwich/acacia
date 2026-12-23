@@ -523,8 +523,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
             lods: Vec::new(),
         });
         let filter = if use_lod1 {
-            MeshFilter::new(shared_cube.clone())
-                .with_lod_meshes(vec![shared_cube.clone(), acacia_shader_test_support::loaded(lod1_mesh)])
+            MeshFilter::new(shared_cube.clone()).with_lod_meshes(vec![acacia_shader_test_support::loaded(lod1_mesh)])
         } else {
             MeshFilter::new(shared_cube.clone())
         };

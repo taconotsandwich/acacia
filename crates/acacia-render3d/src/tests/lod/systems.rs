@@ -91,20 +91,21 @@ fn spawn_test_camera(world: &mut acacia_ecs::World) -> acacia_core::Entity {
     camera
 }
 
-/// Spawn a visible LOD entity at the given position, with `lod_count`
-/// LOD slots all pointing at the same `mesh` handle.
+/// Spawn a visible LOD entity at the given position, with `lod_meshes`
+/// LOD meshes all pointing at the same `mesh` handle, so levels
+/// `0..=lod_meshes`.
 #[cfg(test)]
 fn spawn_visible_lod_entity(
     world: &mut acacia_ecs::World,
     position: glam::Vec3,
     mesh: acacia_loader::Handle<acacia_mesh::Mesh>,
-    lod_count: usize,
+    lod_meshes: usize,
 ) -> acacia_core::Entity {
     use crate::components::MeshFilter;
     use crate::visibility::VisibilityBitset3D;
     use glam::{Quat, Vec3};
 
-    let lods = (0..lod_count).map(|_| mesh.clone()).collect();
+    let lods = (0..lod_meshes).map(|_| mesh.clone()).collect();
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -161,8 +162,8 @@ fn lod_select_uses_mesh_bounds_radius() {
     let small_mesh = make_mesh_handle_with_bounds([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
     let large_mesh = make_mesh_handle_with_bounds([-5.0, -5.0, -5.0], [5.0, 5.0, 5.0]);
 
-    let small = spawn_visible_lod_entity(&mut world, Vec3::new(0.0, 0.0, -50.0), small_mesh, 3);
-    let large = spawn_visible_lod_entity(&mut world, Vec3::new(0.0, 0.0, -50.0), large_mesh, 3);
+    let small = spawn_visible_lod_entity(&mut world, Vec3::new(0.0, 0.0, -50.0), small_mesh, 2);
+    let large = spawn_visible_lod_entity(&mut world, Vec3::new(0.0, 0.0, -50.0), large_mesh, 2);
 
     run_lod_select(&mut world);
 
@@ -205,7 +206,7 @@ fn lod_select_uses_camera_viewport_height() {
     insert_frame_target(&mut world_1080, 1920, 1080);
     spawn_test_camera(&mut world_1080);
     let mesh_1080 = make_mesh_handle_with_bounds([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
-    let entity_1080 = spawn_visible_lod_entity(&mut world_1080, position, mesh_1080, 3);
+    let entity_1080 = spawn_visible_lod_entity(&mut world_1080, position, mesh_1080, 2);
     run_lod_select(&mut world_1080);
     let lvl_1080 = world_1080
         .get_component::<LodIndex>(entity_1080)
@@ -216,7 +217,7 @@ fn lod_select_uses_camera_viewport_height() {
     insert_frame_target(&mut world_720, 1280, 720);
     spawn_test_camera(&mut world_720);
     let mesh_720 = make_mesh_handle_with_bounds([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
-    let entity_720 = spawn_visible_lod_entity(&mut world_720, position, mesh_720, 3);
+    let entity_720 = spawn_visible_lod_entity(&mut world_720, position, mesh_720, 2);
     run_lod_select(&mut world_720);
     let lvl_720 = world_720
         .get_component::<LodIndex>(entity_720)
@@ -430,7 +431,7 @@ fn lod_select_skips_when_no_frame_target() {
     let mut world = make_lod_world();
     spawn_test_camera(&mut world);
     let mesh = make_mesh_handle_with_bounds([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
-    let entity = spawn_visible_lod_entity(&mut world, Vec3::new(0.0, 0.0, -50.0), mesh, 3);
+    let entity = spawn_visible_lod_entity(&mut world, Vec3::new(0.0, 0.0, -50.0), mesh, 2);
 
     // Deliberately do NOT insert a FrameTarget resource.
     run_lod_select(&mut world);
@@ -446,19 +447,19 @@ fn lod_select_skips_when_no_frame_target() {
 }
 
 /// Run LOD selection on a 1080p target for one unit-bounds entity at
-/// `distance` with `lod_count` LOD slots, whose mesh carries `thresholds`,
+/// `distance` with `lod_meshes` LOD meshes, whose mesh carries `thresholds`,
 /// and return the written `(LodIndex, LodCrossfade)`.
 ///
 /// With the test camera's FOV of pi/2 the entity covers
 /// `sqrt(3) / distance` of the viewport height, `sqrt(3) * 1080 / distance`
 /// pixels.
 #[cfg(test)]
-fn select_unit_mesh_lod(thresholds: &[f32], lod_count: usize, distance: f32) -> (u8, f32) {
+fn select_unit_mesh_lod(thresholds: &[f32], lod_meshes: usize, distance: f32) -> (u8, f32) {
     let mut world = make_lod_world();
     insert_frame_target(&mut world, 1920, 1080);
     spawn_test_camera(&mut world);
     let mesh = make_unit_mesh_handle_with_thresholds(thresholds);
-    let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, -distance), mesh, lod_count);
+    let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, -distance), mesh, lod_meshes);
     run_lod_select(&mut world);
     let level = world.get_component::<LodIndex>(entity).expect("LodIndex is written").0;
     let crossfade = world
@@ -471,14 +472,18 @@ fn select_unit_mesh_lod(thresholds: &[f32], lod_count: usize, distance: f32) -> 
 #[test]
 fn lod_select_uses_the_mesh_lod_thresholds() {
     // The import default: two levels whose first boundary sits at 0.4 of the
-    // viewport height, 432 px at 1080p, against the geometric 256 px.
+    // viewport height, 432 px at 1080p, against the geometric 256 px, and
+    // whose second sits at 0.15, 162 px, against the geometric 128 px.
     let thresholds = [0.4, 0.15];
 
-    // ~312 px: below the mesh's band (410.4..453.6 px), above the geometric
-    // one (243.2..268.8 px).
+    // ~312 px: below the mesh's first band (410.4..453.6 px), above the
+    // geometric one (243.2..268.8 px).
     assert_eq!(select_unit_mesh_lod(&thresholds, 2, 6.0), (1, 0.0));
     // ~468 px: above the mesh's band.
     assert_eq!(select_unit_mesh_lod(&thresholds, 2, 4.0), (0, 0.0));
+    // ~144 px: below the mesh's second band (153.9..170.1 px), above the
+    // geometric one (121.6..134.4 px).
+    assert_eq!(select_unit_mesh_lod(&thresholds, 2, 13.0), (2, 0.0));
 
     // On the boundary itself the entity is halfway through its crossfade.
     let on_boundary = 3f32.sqrt() * 1080.0 / 432.0;
@@ -518,11 +523,69 @@ fn lod_select_computes_distance_relative_to_offset_camera() {
         acacia_ecs::engine::world_transform_3d(glam::Vec3::new(0.0, 0.0, 10.0), global.rotation(), global.scale());
 
     let mesh = make_unit_mesh_handle_with_thresholds(&[]);
-    let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, 14.0), mesh, 3);
+    let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, 14.0), mesh, 2);
     run_lod_select(&mut world);
 
     assert_eq!(
         world.get_component::<LodIndex>(entity).expect("LodIndex is written").0,
         0
+    );
+}
+
+#[test]
+fn an_imported_mesh_draws_its_base_up_close_and_each_level_one_boundary_further() {
+    use crate::components::MeshFilter;
+    use acacia_core::{Aabb3D, AssetId};
+    use acacia_ecs::{IntoSystem, System};
+    use acacia_loader::Handle;
+    use acacia_mesh::Mesh;
+
+    // A base mesh with two imported levels at the import default thresholds:
+    // 432 px and 162 px at 1080p.
+    let base_id = AssetId::new();
+    let base: Handle<Mesh> = Handle::new(base_id);
+    acacia_loader::engine::handle_set_loading(&base);
+    acacia_loader::engine::handle_set_loaded(
+        &base,
+        acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
+            bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
+            lods: vec![reference_level(0.4), reference_level(0.15)],
+            ..Default::default()
+        }),
+    );
+    let lod = |index: usize| AssetId::subasset(base_id, &format!("lod/{index}"));
+
+    // The drawn mesh and the mesh it fades toward, at `distance`.
+    let drawn = |distance: f32| {
+        let mut world = make_lod_world();
+        insert_frame_target(&mut world, 1920, 1080);
+        spawn_test_camera(&mut world);
+        let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, -distance), base.clone(), 0);
+        let mut bridge = lod_bridge_system.into_system();
+        bridge.initialize(&mut world);
+        bridge.run(&mut world);
+        run_lod_select(&mut world);
+        let level = world.get_component::<LodIndex>(entity).expect("LodIndex is written").0;
+        let crossfade = world
+            .get_component::<LodCrossfade>(entity)
+            .expect("LodCrossfade is written")
+            .0;
+        let filter = world.get_component::<MeshFilter>(entity).expect("MeshFilter present");
+        (
+            filter.lod_mesh(level).id(),
+            filter.lod_meshes().get(usize::from(level)).map(Handle::id),
+            crossfade,
+        )
+    };
+
+    assert_eq!(drawn(4.0), (base_id, Some(lod(0)), 0.0), "~468 px: the base mesh");
+    assert_eq!(drawn(6.0), (lod(0), Some(lod(1)), 0.0), "~312 px: one boundary out");
+    assert_eq!(drawn(13.0), (lod(1), None, 0.0), "~144 px: past the second boundary");
+
+    let (mesh, incoming, crossfade) = drawn(3f32.sqrt() * 1080.0 / 162.0);
+    assert_eq!((mesh, incoming), (lod(0), Some(lod(1))), "fading from lod/0 toward lod/1");
+    assert!(
+        (crossfade - 0.5).abs() < 1e-3,
+        "the second boundary sits at the band midpoint, got {crossfade}"
     );
 }

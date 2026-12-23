@@ -49,9 +49,11 @@ impl DescriptorField for MaterialId {
 pub struct MeshFilter {
     #[node_component(rename = "Mesh")]
     pub(crate) mesh: Handle<Mesh>,
-    /// LOD mesh alternatives, ordered highest to lowest detail.
-    /// If empty, only `mesh` is used (no LOD switching). The LOD bridge fills
-    /// this from the mesh asset, so it is derived state and never authored.
+    /// Coarser alternatives to `mesh`, ordered highest to lowest detail, one
+    /// per entry of the mesh asset's LOD table: LOD level `L + 1` draws
+    /// `lod_meshes[L]`, and level 0 draws `mesh`. If empty, only `mesh` is
+    /// used (no LOD switching). The LOD bridge fills this from the mesh
+    /// asset, so it is derived state and never authored.
     #[node_component(skip)]
     pub(crate) lod_meshes: Vec<Handle<Mesh>>,
 }
@@ -102,12 +104,15 @@ impl MeshFilter {
 
     /// Resolve the mesh handle for a selected LOD `level`.
     ///
-    /// `level` indexes `lod_meshes` directly, matching the range
-    /// `lod_select_system` produces (`0..lod_meshes.len()`). Falls back to the
-    /// primary `mesh` when `lod_meshes` is empty or `level` is out of range, so
-    /// the common (no-LOD) case keeps drawing `mesh`.
+    /// Level 0 is the primary `mesh` and level `L` is `lod_meshes[L - 1]`,
+    /// matching the range `lod_select_system` produces
+    /// (`0..=lod_meshes.len()`). Falls back to the primary `mesh` when `level`
+    /// is out of range, so the common (no-LOD) case keeps drawing `mesh`.
     pub fn lod_mesh(&self, level: u8) -> &Handle<Mesh> {
-        self.lod_meshes.get(level as usize).unwrap_or(&self.mesh)
+        usize::from(level)
+            .checked_sub(1)
+            .and_then(|index| self.lod_meshes.get(index))
+            .unwrap_or(&self.mesh)
     }
 }
 
