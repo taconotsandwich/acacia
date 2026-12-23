@@ -66,18 +66,33 @@ fn a_reference_needs_both_parts_and_a_colon() {
 }
 
 #[test]
-fn a_launch_key_is_not_empty() {
+fn a_launch_key_follows_the_rule_of_every_launch_key() {
+    for key in ["", "port", "instance", "instance.", "Net.Listen", "net.listen_addr"] {
+        assert_eq!(
+            plan([launching("client", &[("net.connect", "a"), (key, "{")])]).resolve(),
+            Err(PlayPlanError::InvalidLaunchKey {
+                instance: "client".to_owned(),
+                source: LaunchValueError::InvalidKey { key: key.to_owned() },
+            })
+        );
+    }
+}
+
+#[test]
+fn a_wrong_launch_key_is_named_with_its_instance_and_no_value() {
+    let error = plan([spec("server"), launching("client", &[("port", "s3cret-value")])])
+        .resolve()
+        .unwrap_err();
     assert_eq!(
-        plan([launching("client", &[("", "value")])]).resolve(),
-        Err(PlayPlanError::EmptyLaunchKey {
-            instance: "client".to_owned()
-        })
+        error.to_string(),
+        "instance 'client': launch key \"port\" is not valid: a key is two or more segments joined by `.`, each one \
+         or more ASCII lowercase letters or digits, such as `net.listen`"
     );
 }
 
 #[test]
 fn launch_keys_starting_with_instance_are_reserved() {
-    for key in ["instance.", "instance.name", "instance.view", "instance.color"] {
+    for key in ["instance.name", "instance.view", "instance.color"] {
         assert_eq!(
             plan([launching("client", &[(key, "value")])]).resolve(),
             Err(PlayPlanError::ReservedLaunchKey {
@@ -86,7 +101,7 @@ fn launch_keys_starting_with_instance_are_reserved() {
             })
         );
     }
-    for key in ["instance", "instances.max", "game.instance.name"] {
+    for key in ["instances.max", "game.instance.name"] {
         assert!(
             plan([launching("client", &[(key, "value")])]).resolve().is_ok(),
             "{key:?}"
@@ -97,7 +112,7 @@ fn launch_keys_starting_with_instance_are_reserved() {
 #[test]
 fn a_reference_names_an_instance_that_exists() {
     let error = plan([
-        launching("server", &[("a", "{client:key}")]),
+        launching("server", &[("game.a", "{client:key}")]),
         counted("client", 2),
         spec("viewer"),
     ])
@@ -107,20 +122,20 @@ fn a_reference_names_an_instance_that_exists() {
         error,
         PlayPlanError::UnknownInstance {
             instance: "server".to_owned(),
-            key: "a".to_owned(),
+            key: "game.a".to_owned(),
             referenced: "client".to_owned(),
             existing: ["server", "client-1", "client-2", "viewer"].map(str::to_owned).to_vec(),
         }
     );
     assert_eq!(
         error.to_string(),
-        "the launch value 'a' of instance 'server' refers to 'client', which is no instance of the plan; \
+        "the launch value 'game.a' of instance 'server' refers to 'client', which is no instance of the plan; \
          refer to one of: server, client-1, client-2, viewer"
     );
 
     let error = plan([InstanceSpec {
         count: 2,
-        ..launching("client", &[("a", "{session:key}{host:key}")])
+        ..launching("client", &[("game.a", "{session:key}{host:key}")])
     }])
     .resolve()
     .unwrap_err();
@@ -128,7 +143,7 @@ fn a_reference_names_an_instance_that_exists() {
         error,
         PlayPlanError::UnknownInstance {
             instance: "client-1".to_owned(),
-            key: "a".to_owned(),
+            key: "game.a".to_owned(),
             referenced: "host".to_owned(),
             existing: ["client-1", "client-2"].map(str::to_owned).to_vec(),
         }
@@ -138,21 +153,21 @@ fn a_reference_names_an_instance_that_exists() {
 #[test]
 fn an_instance_does_not_refer_to_itself() {
     assert_eq!(
-        plan([launching("server", &[("a", "x"), ("b", "{server:key}")])]).resolve(),
+        plan([launching("server", &[("game.a", "x"), ("game.b", "{server:key}")])]).resolve(),
         Err(PlayPlanError::SelfReference {
             instance: "server".to_owned(),
-            key: "b".to_owned(),
+            key: "game.b".to_owned(),
         })
     );
     assert_eq!(
         plan([InstanceSpec {
             count: 3,
-            ..launching("client", &[("a", "{client-2:key}")])
+            ..launching("client", &[("game.a", "{client-2:key}")])
         }])
         .resolve(),
         Err(PlayPlanError::SelfReference {
             instance: "client-2".to_owned(),
-            key: "a".to_owned(),
+            key: "game.a".to_owned(),
         })
     );
 }
@@ -161,9 +176,9 @@ fn an_instance_does_not_refer_to_itself() {
 fn a_reference_cycle_names_its_members_in_reference_order() {
     assert_eq!(
         cycle_members([
-            launching("a", &[("k", "{c:key}")]),
-            launching("b", &[("k", "{a:key}")]),
-            launching("c", &[("k", "{b:key}")]),
+            launching("a", &[("game.k", "{c:key}")]),
+            launching("b", &[("game.k", "{a:key}")]),
+            launching("c", &[("game.k", "{b:key}")]),
         ]),
         ["a", "c", "b"]
     );
@@ -181,11 +196,11 @@ fn a_reference_cycle_names_its_members_in_reference_order() {
 fn a_reference_cycle_leaves_out_the_instances_around_it() {
     assert_eq!(
         cycle_members([
-            launching("viewer", &[("k", "{relay:key}")]),
+            launching("viewer", &[("game.k", "{relay:key}")]),
             spec("server"),
-            launching("relay", &[("k", "{server:key}{lobby:key}")]),
-            launching("lobby", &[("j", "{server:key}"), ("k", "{relay-host:key}")]),
-            launching("relay-host", &[("k", "{lobby:key}")]),
+            launching("relay", &[("game.k", "{server:key}{lobby:key}")]),
+            launching("lobby", &[("game.j", "{server:key}"), ("game.k", "{relay-host:key}")]),
+            launching("relay-host", &[("game.k", "{lobby:key}")]),
         ]),
         ["lobby", "relay-host"]
     );
@@ -195,10 +210,10 @@ fn a_reference_cycle_leaves_out_the_instances_around_it() {
 fn a_counted_instance_can_close_a_cycle() {
     assert_eq!(
         cycle_members([
-            launching("server", &[("k", "{client-2:key}")]),
+            launching("server", &[("game.k", "{client-2:key}")]),
             InstanceSpec {
                 count: 2,
-                ..launching("client", &[("k", "{server:key}")])
+                ..launching("client", &[("game.k", "{server:key}")])
             },
         ]),
         ["server", "client-2"]
@@ -208,8 +223,8 @@ fn a_counted_instance_can_close_a_cycle() {
 #[test]
 fn references_that_share_an_instance_make_no_cycle() {
     let resolved = plan([
-        launching("viewer", &[("k", "{relay:key}{server:key}")]),
-        launching("relay", &[("k", "{server:key}")]),
+        launching("viewer", &[("game.k", "{relay:key}{server:key}")]),
+        launching("relay", &[("game.k", "{server:key}")]),
         spec("server"),
     ])
     .resolve()

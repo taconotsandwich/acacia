@@ -110,6 +110,7 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
+        launch: Vec::new(),
         renderers: Default::default(),
     };
     std::fs::write(

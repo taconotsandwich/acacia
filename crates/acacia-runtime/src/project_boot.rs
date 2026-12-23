@@ -13,7 +13,7 @@ use crate::persistence::configure_persistence;
 use crate::{
     RuntimeConfig,
     asset_data::{discover_data_dir, mount_asset_data},
-    launch::{DATA_DIR, WORLD_STARTUP, launch_value},
+    launch::{DATA_DIR, WORLD_STARTUP, add_packed_launch_values, launch_value},
     project_time::configure_fixed_timestep,
     world_boot::load_startup_node,
 };
@@ -29,6 +29,7 @@ pub(crate) fn load_project(
         discover_data_dir(launch_value(&values, DATA_DIR).map(std::path::Path::new))
     });
     let (data_dir, mut config) = load_discovered_project(app, data_dir)?;
+    add_packed_launch_values(app.world.resource_mut::<LaunchValues>(), &config.launch);
     let selected = select_startup_world(&app.world.resource::<LaunchValues>(), &data_dir, &mut config);
     if let Err(error) = selected {
         StartupError::record(app, error);
@@ -358,9 +359,22 @@ pub(crate) fn encode_runtime_manifest_with_packages(packages: &[&str]) -> Vec<u8
             Vec::new()
         },
         native_plugins: Vec::new(),
+        launch: Vec::new(),
         renderers: RendererManifest::default(),
     })
     .expect("test runtime manifest should encode")
+}
+
+/// Pack `launch` into the `runtime.bin` a test wrote to `data_dir`.
+#[cfg(test)]
+pub(crate) fn pack_launch_values(data_dir: &std::path::Path, launch: &[(&str, &str)]) {
+    let path = data_dir.join("runtime.bin");
+    let mut manifest = acacia_loader::binary_manifest::from_bytes(&std::fs::read(&path).unwrap()).unwrap();
+    manifest.launch = launch
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect();
+    std::fs::write(path, acacia_loader::binary_manifest::encode(&manifest).unwrap()).unwrap();
 }
 
 #[cfg(test)]

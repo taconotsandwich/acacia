@@ -25,6 +25,7 @@
 
 use std::collections::BTreeMap;
 
+use acacia_app::LaunchValueError;
 use acacia_asset::RuntimeRole;
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +39,9 @@ pub use resolved::{ResolvedInstance, ResolvedPlan};
 
 /// The name references use for the supervisor's own values.
 const SESSION: &str = "session";
+
+/// The start of the launch keys only [`ResolvedInstance::launch_values`] sets.
+const RESERVED_KEY_PREFIX: &str = "instance.";
 
 /// One plan under `[plans]`: the game processes to start together.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,8 +150,8 @@ pub enum PlayPlanError {
         reason: &'static str,
     },
 
-    #[error("instance '{instance}' has a launch value with an empty key; name the value")]
-    EmptyLaunchKey { instance: String },
+    #[error("instance '{instance}': {source}")]
+    InvalidLaunchKey { instance: String, source: LaunchValueError },
 
     #[error(
         "instance '{instance}' sets the launch value '{key}'; keys starting with 'instance.' \
@@ -205,6 +209,12 @@ pub(crate) fn validate_play_name(name: &str) -> Result<(), PlayNameError> {
         return Err(PlayNameError::Reserved);
     }
     Ok(())
+}
+
+/// Whether whoever starts several instances sets `key`, so nothing a project
+/// writes can.
+pub(crate) fn is_reserved_launch_key(key: &str) -> bool {
+    key.starts_with(RESERVED_KEY_PREFIX)
 }
 
 const fn default_count() -> u16 {

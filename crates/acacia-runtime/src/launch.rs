@@ -44,6 +44,9 @@ const DEFAULT_INSPECT_LISTEN: &str = "127.0.0.1:0";
 /// [<address>]` and `--inspect=<address>` set `inspect.listen`, by default to
 /// any free loopback port. An argument is stronger than the environment and a
 /// later argument than an earlier one. Any other argument is left alone.
+/// `[launch]` in acacia.toml is weaker than both and is not among these:
+/// [`build_app`](crate::build_app) adds it once `data.dir` has led it to the
+/// packed project.
 ///
 /// An error names the key at most, because a value can be a secret.
 #[cfg(not(target_arch = "wasm32"))]
@@ -173,6 +176,19 @@ fn decode_query_component(raw: &str) -> Option<String> {
         });
     }
     String::from_utf8(decoded).ok()
+}
+
+/// Put the launch values a build packed, `[launch]` in acacia.toml, under the
+/// ones the process already has. A key that is set keeps its value, also a
+/// blank one, which is how a start turns a packed value off.
+///
+/// Every player calls this as soon as it has its config, before anything but
+/// [`DATA_DIR`] is read.
+pub(crate) fn add_packed_launch_values(values: &mut LaunchValues, packed: &[(LaunchKey, String)]) {
+    let state = LaunchValuesState::of_mut(values);
+    for (key, value) in packed {
+        state.set_if_unset(key.clone(), value.as_str());
+    }
 }
 
 /// The value of `key`, trimmed. A blank value means unset.

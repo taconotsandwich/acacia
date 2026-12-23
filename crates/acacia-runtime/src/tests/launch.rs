@@ -163,6 +163,62 @@ fn an_argument_after_a_bare_inspect_is_still_read() {
     assert_eq!(values.get("net.listen"), Some("here"));
 }
 
+/// What `key` is for a process with `values` once its build's one packed value,
+/// `net.listen=packed`, is under them.
+fn over_packed(mut values: LaunchValues) -> Option<String> {
+    let packed = [(LaunchKey::new("net.listen").unwrap(), "packed".to_owned())];
+    add_packed_launch_values(&mut values, &packed);
+    values.get("net.listen").map(str::to_owned)
+}
+
+#[test]
+fn a_packed_value_counts_when_the_process_says_nothing_about_its_key() {
+    let values = launch_values(
+        vars(&[("ACACIA_NET_CONNECT", "env")]),
+        args(&["--set", "game.mode=set"]),
+    )
+    .unwrap();
+    assert_eq!(over_packed(values.clone()).as_deref(), Some("packed"));
+
+    let packed =
+        [("net.listen", "a"), ("test.mode", "b")].map(|(key, value)| (LaunchKey::new(key).unwrap(), value.to_owned()));
+    let mut both = values;
+    add_packed_launch_values(&mut both, &packed);
+    for (key, value) in [
+        ("net.listen", "a"),
+        ("test.mode", "b"),
+        ("net.connect", "env"),
+        ("game.mode", "set"),
+    ] {
+        assert_eq!(both.get(key), Some(value), "{key}");
+    }
+}
+
+#[test]
+fn the_environment_beats_a_packed_value() {
+    let values = launch_values(vars(&[("ACACIA_NET_LISTEN", "env")]), args(&[])).unwrap();
+    assert_eq!(over_packed(values).as_deref(), Some("env"));
+}
+
+#[test]
+fn an_argument_beats_a_packed_value() {
+    assert_eq!(
+        over_packed(from_args(&["--set", "net.listen=set"])).as_deref(),
+        Some("set")
+    );
+}
+
+#[test]
+fn a_blank_argument_turns_a_packed_value_off() {
+    assert_eq!(over_packed(from_args(&["--set", "net.listen="])).as_deref(), Some(""));
+}
+
+#[test]
+fn a_blank_variable_is_no_value_and_leaves_the_packed_one() {
+    let values = launch_values(vars(&[("ACACIA_NET_LISTEN", " ")]), args(&[])).unwrap();
+    assert_eq!(over_packed(values).as_deref(), Some("packed"));
+}
+
 /// The WARN lines a subscriber saw.
 #[derive(Clone, Default)]
 struct Warnings(Arc<Mutex<Vec<String>>>);

@@ -10,6 +10,7 @@ acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
 camino.workspace = true
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 cargo_metadata.workspace = true
+acacia-app = { path = "../acacia-app", default-features = false }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "importer-validation"] }
 acacia-file-lock = { path = "../acacia-file-lock" }

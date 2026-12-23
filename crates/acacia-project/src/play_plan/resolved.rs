@@ -2,14 +2,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use acacia_app::engine::LaunchKey;
 use acacia_asset::RuntimeRole;
 
 use super::launch_text::{LaunchReference, LaunchText};
-use super::{InstanceSpec, InstanceTarget, InstanceView, PlayPlan, PlayPlanError, validate_play_name};
+use super::{
+    InstanceSpec, InstanceTarget, InstanceView, PlayPlan, PlayPlanError, RESERVED_KEY_PREFIX, is_reserved_launch_key,
+    validate_play_name,
+};
 use crate::manifest::check_project_relative_path;
-
-/// The start of the launch keys only [`ResolvedInstance::launch_values`] sets.
-const RESERVED_KEY_PREFIX: &str = "instance.";
 
 /// A plan [`PlayPlan::resolve`] accepted: every reference names one of its
 /// other instances, and some order starts them all.
@@ -152,10 +153,11 @@ impl InstanceSpec {
         }
         let mut launch = BTreeMap::new();
         for (key, text) in &self.launch {
-            if key.is_empty() {
-                return Err(PlayPlanError::EmptyLaunchKey { instance: instance() });
-            }
-            if key.starts_with(RESERVED_KEY_PREFIX) {
+            LaunchKey::new(key).map_err(|source| PlayPlanError::InvalidLaunchKey {
+                instance: instance(),
+                source,
+            })?;
+            if is_reserved_launch_key(key) {
                 return Err(PlayPlanError::ReservedLaunchKey {
                     instance: instance(),
                     key: key.clone(),

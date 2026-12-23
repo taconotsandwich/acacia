@@ -67,6 +67,7 @@ fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
+        launch: Vec::new(),
         renderers: acacia_loader::RendererManifest::default(),
     }
 }
@@ -83,6 +84,7 @@ fn runtime_config_load_maps_binary_manifest_fields() {
     manifest.graphics.software_adapter = acacia_core::SoftwareAdapterPolicy::Require;
     manifest.embedded_native_plugins = vec!["physics".to_string()];
     manifest.native_plugins = vec![("audio".to_string(), "plugins/audio.dylib".to_string())];
+    manifest.launch = vec![("net.listen".to_string(), " quic://0.0.0.0:7777".to_string())];
     let renderer = acacia_core::AssetId::from_stable_name("mapped-renderer");
     manifest.renderers = acacia_loader::RendererManifest {
         renderers: vec![acacia_loader::BakedRenderer {
@@ -114,7 +116,34 @@ fn runtime_config_load_maps_binary_manifest_fields() {
         config.native_plugins.get("audio").map(String::as_str),
         Some("plugins/audio.dylib")
     );
+    assert_eq!(
+        config.launch,
+        [(
+            acacia_app::engine::LaunchKey::new("net.listen").unwrap(),
+            " quic://0.0.0.0:7777".to_string()
+        )]
+    );
     assert_eq!(config.renderers, manifest.renderers);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_packed_launch_key_that_is_none_is_refused_by_name() {
+    let mut manifest = minimal_binary_manifest();
+    manifest.launch = [("net.listen", "a"), ("port", "s3cret-value")]
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .to_vec();
+
+    let error = RuntimeConfig::from_manifest(manifest).unwrap_err();
+
+    let acacia_loader::AssetError::Deserialize(message) = error else {
+        panic!("{error:?}");
+    };
+    assert_eq!(
+        message,
+        "binary manifest: launch key \"port\" is not valid: a key is two or more segments joined by `.`, each one or \
+         more ASCII lowercase letters or digits, such as `net.listen`"
+    );
 }
 
 #[test]

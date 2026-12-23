@@ -10,6 +10,7 @@ use crate::play_plan::{PlayNameError, PlayPlan, PlayPlanError, validate_play_nam
 mod build_config;
 mod engine_packages;
 mod graphics_config;
+mod launch;
 mod native_build;
 mod native_plugin_dep;
 pub use build_config::{
@@ -18,6 +19,7 @@ pub use build_config::{
 };
 pub use engine_packages::{engine_packages_manifest_bytes, engine_packages_value};
 pub use graphics_config::GraphicsSection;
+pub use launch::LaunchTableError;
 pub use native_build::{NativeBuildStep, VALID_NATIVE_BUILD_TARGETS};
 pub use native_plugin_dep::{NativePluginDep, NativePluginSource};
 
@@ -56,6 +58,9 @@ pub enum ManifestError {
 
     #[error("invalid play plan '{plan}': {source}")]
     InvalidPlayPlan { plan: String, source: Box<PlayPlanError> },
+
+    #[error("invalid [launch] table: {0}")]
+    InvalidLaunchTable(#[from] LaunchTableError),
 
     #[error("{0}")]
     EnginePackages(#[from] EnginePackageError),
@@ -210,6 +215,11 @@ pub struct ProjectManifest {
     /// `[plans.<name>]`: the game processes Play starts together.
     #[serde(default)]
     pub plans: BTreeMap<String, PlayPlan>,
+
+    /// `[launch]`: launch values by key, packed into every build. Everything
+    /// a process is started with is stronger.
+    #[serde(default)]
+    pub launch: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -584,6 +594,9 @@ impl ProjectManifest {
         let has_packages = raw.get("engine").and_then(|engine| engine.get("packages")).is_some();
         if !has_packages {
             return Err(ManifestError::MissingEnginePackages);
+        }
+        if let Some(table) = raw.get("launch").and_then(toml::Value::as_table) {
+            launch::check_launch_table(table)?;
         }
         let mut manifest: Self = raw.try_into()?;
         validate_project_name(&manifest.project.name)?;

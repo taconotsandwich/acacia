@@ -162,7 +162,7 @@ fn a_plan_reads_back_equal_after_writing() {
         essential: true,
         ..launching(
             "bot",
-            &[("net.connect", "{server:net.bound.quic}"), ("note", "{{plain}}")],
+            &[("net.connect", "{server:net.bound.quic}"), ("game.note", "{{plain}}")],
         )
     };
     let web = InstanceSpec {

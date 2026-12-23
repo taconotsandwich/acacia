@@ -124,6 +124,11 @@ pub struct RuntimeManifest {
     /// Sorted `(key, value)` native plugin pairs. The authoring encoder writes
     /// them in the given order, so its caller owns deterministic sorting.
     pub native_plugins: Vec<(String, String)>,
+    /// Sorted `(key, value)` launch values, `[launch]` in acacia.toml. The
+    /// authoring encoder writes them in the given order, so its caller owns
+    /// deterministic sorting. A key is any text here: the runtime holds the
+    /// rule of a launch key and checks each one.
+    pub launch: Vec<(String, String)>,
     pub renderers: RendererManifest,
 }
 
@@ -200,14 +205,8 @@ pub fn encode(manifest: &RuntimeManifest) -> Result<Vec<u8>, BinaryError> {
     write_opt_str(&mut buf, manifest.persistence_secret_key_env.as_deref())?;
     write_str_vec(&mut buf, &manifest.embedded_native_plugins)?;
 
-    write_u16(
-        &mut buf,
-        checked_u16_len(manifest.native_plugins.len(), "native plugin count")?,
-    );
-    for (key, value) in &manifest.native_plugins {
-        write_str(&mut buf, key)?;
-        write_str(&mut buf, value)?;
-    }
+    write_str_pairs(&mut buf, &manifest.native_plugins, "native plugin count")?;
+    write_str_pairs(&mut buf, &manifest.launch, "launch value count")?;
 
     write_str(&mut buf, manifest.engine_identity.version())?;
     write_str(&mut buf, manifest.engine_identity.commit())?;
@@ -215,6 +214,17 @@ pub fn encode(manifest: &RuntimeManifest) -> Result<Vec<u8>, BinaryError> {
     encode_renderers(&mut buf, &manifest.renderers)?;
 
     Ok(buf)
+}
+
+/// Write the pair count, named `what` when it does not fit, then each pair.
+#[cfg(any(feature = "authoring", test))]
+fn write_str_pairs(buf: &mut Vec<u8>, pairs: &[(String, String)], what: &'static str) -> Result<(), BinaryError> {
+    write_u16(buf, checked_u16_len(pairs.len(), what)?);
+    for (key, value) in pairs {
+        write_str(buf, key)?;
+        write_str(buf, value)?;
+    }
+    Ok(())
 }
 
 /// Write the renderer count, each renderer's id and length-prefixed pipeline
@@ -389,13 +399,8 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
     let persistence_secret_key_env = read_opt_str(bytes, &mut pos)?;
     let embedded_native_plugins = read_str_vec(bytes, &mut pos)?;
 
-    let plugin_count = read_u16(bytes, &mut pos)? as usize;
-    let mut native_plugins = Vec::with_capacity(plugin_count);
-    for _ in 0..plugin_count {
-        let key = read_str(bytes, &mut pos)?.to_owned();
-        let value = read_str(bytes, &mut pos)?.to_owned();
-        native_plugins.push((key, value));
-    }
+    let native_plugins = read_str_pairs(bytes, &mut pos)?;
+    let launch = read_str_pairs(bytes, &mut pos)?;
 
     let engine_version = read_str(bytes, &mut pos)?.to_owned();
     let engine_commit = read_str(bytes, &mut pos)?.to_owned();
@@ -433,8 +438,21 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
         persistence_secret_key_env,
         embedded_native_plugins,
         native_plugins,
+        launch,
         renderers,
     })
+}
+
+/// Read the pairs written by [`write_str_pairs`].
+fn read_str_pairs(bytes: &[u8], pos: &mut usize) -> Result<Vec<(String, String)>, AssetError> {
+    let count = read_u16(bytes, pos)? as usize;
+    let mut pairs = Vec::with_capacity(count);
+    for _ in 0..count {
+        let key = read_str(bytes, pos)?.to_owned();
+        let value = read_str(bytes, pos)?.to_owned();
+        pairs.push((key, value));
+    }
+    Ok(pairs)
 }
 
 fn decode_graphics(bytes: &[u8], pos: &mut usize) -> Result<GraphicsManifest, AssetError> {

@@ -4449,6 +4449,7 @@ name = "acacia-project"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
+ "acacia-app",
  "acacia-asset",
  "acacia-benchmark-support",
  "acacia-core",

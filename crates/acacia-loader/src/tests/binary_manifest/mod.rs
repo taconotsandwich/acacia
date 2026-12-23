@@ -27,6 +27,10 @@ fn full_manifest() -> RuntimeManifest {
             ("audio".to_string(), "plugins/audio.dylib".to_string()),
             ("net".to_string(), "plugins/net.dylib".to_string()),
         ],
+        launch: vec![
+            ("net.listen".to_string(), "quic://0.0.0.0:7777".to_string()),
+            ("test.mode".to_string(), String::new()),
+        ],
         renderers: RendererManifest {
             renderers: vec![
                 BakedRenderer {
@@ -68,6 +72,7 @@ fn minimal_manifest() -> RuntimeManifest {
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
+        launch: Vec::new(),
         renderers: RendererManifest::default(),
     }
 }
@@ -78,6 +83,67 @@ fn full_round_trip() {
     let bytes = encode(&manifest).unwrap();
     let decoded = from_bytes(&bytes).expect("from_bytes failed");
     assert_eq!(decoded, manifest);
+}
+
+#[test]
+fn launch_values_round_trip_as_text_in_the_given_order() {
+    let mut manifest = minimal_manifest();
+    manifest.launch = [("test.mode", " a=b "), ("net.listen", ""), ("No Key", "\u{1f680}\n")]
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .to_vec();
+    let decoded = from_bytes(&encode(&manifest).unwrap()).expect("from_bytes failed");
+    assert_eq!(decoded, manifest);
+}
+
+/// The bytes of a manifest with one launch value, and where its key starts.
+fn packed_launch_value() -> (Vec<u8>, usize) {
+    let mut manifest = minimal_manifest();
+    manifest.launch = vec![("net.listen".to_string(), "quic://a".to_string())];
+    let bytes = encode(&manifest).unwrap();
+    let key = bytes
+        .windows(b"net.listen".len())
+        .position(|window| window == b"net.listen")
+        .unwrap();
+    assert_eq!(
+        bytes[key - 4..key],
+        [1, 0, 10, 0],
+        "the count and the length of the key"
+    );
+    (bytes, key)
+}
+
+#[test]
+fn a_launch_table_cut_short_returns_error() {
+    let (bytes, key) = packed_launch_value();
+    let end = key + b"net.listen".len() + 2 + b"quic://a".len();
+    assert_eq!(&bytes[end - 8..end], b"quic://a");
+    for length in key - 4..end {
+        let err = from_bytes(&bytes[..length]).expect_err("a cut launch table should fail");
+        assert!(matches!(err, AssetError::Deserialize(_)), "{length}: {err:?}");
+    }
+}
+
+#[test]
+fn a_launch_count_or_length_past_the_end_returns_error() {
+    let (bytes, key) = packed_launch_value();
+    let value_length = key + b"net.listen".len();
+    for prefix in [key - 4, key - 2, value_length] {
+        let mut damaged = bytes.clone();
+        damaged[prefix..prefix + 2].copy_from_slice(&u16::MAX.to_le_bytes());
+        let err = from_bytes(&damaged).expect_err("a prefix past the end should fail");
+        assert!(matches!(err, AssetError::Deserialize(_)), "{prefix}: {err:?}");
+    }
+}
+
+#[test]
+fn a_launch_value_that_is_not_utf8_returns_error() {
+    let (bytes, key) = packed_launch_value();
+    for at in [key, key + b"net.listen".len() + 2] {
+        let mut damaged = bytes.clone();
+        damaged[at] = 0xff;
+        let err = from_bytes(&damaged).expect_err("bytes that are not text should fail");
+        assert!(matches!(err, AssetError::Deserialize(_)), "{at}: {err:?}");
+    }
 }
 
 #[test]
@@ -303,6 +369,17 @@ fn encode_rejects_strings_and_counts_past_their_prefix() {
         err,
         BinaryError::Length {
             what: "native plugin count",
+            ..
+        }
+    ));
+
+    let mut manifest = minimal_manifest();
+    manifest.launch = vec![(String::new(), String::new()); u16::MAX as usize + 1];
+    let err = encode(&manifest).expect_err("the launch value count must not wrap");
+    assert!(matches!(
+        err,
+        BinaryError::Length {
+            what: "launch value count",
             ..
         }
     ));

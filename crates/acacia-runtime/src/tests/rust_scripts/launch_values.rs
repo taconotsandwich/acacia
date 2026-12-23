@@ -1,6 +1,6 @@
-use acacia_app::MinimalPlugins;
 use acacia_app::engine::LaunchValuesState;
 use acacia_app::script::LaunchValues;
+use acacia_app::{App, MinimalPlugins};
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
 
@@ -20,10 +20,8 @@ impl Update for LaunchReporter {
     }
 }
 
-#[test]
-fn declared_script_reads_a_launch_value_and_publishes_one() {
-    let mut app = fixture_app();
-    app.add_resource(crate::launch_values([("ACACIA_TEST_MODE".into(), "fast".into())], []).unwrap());
+/// The line [`LaunchReporter`] publishes in an app that has its launch values.
+fn reported(mut app: App) -> Vec<String> {
     app.add_plugins(MinimalPlugins);
 
     wire_native_rust_scripts(&mut app).expect("LaunchValues declared access should resolve");
@@ -33,9 +31,37 @@ fn declared_script_reads_a_launch_value_and_publishes_one() {
 
     app.run_once();
 
-    let published = LaunchValuesState::of_mut(app.world.resource_mut::<LaunchValues>()).drain_published();
-    assert_eq!(
-        published.map(|value| value.to_string()).collect::<Vec<_>>(),
-        ["acacia:published test.reported=fast"]
-    );
+    LaunchValuesState::of_mut(app.world.resource_mut::<LaunchValues>())
+        .drain_published()
+        .map(|value| value.to_string())
+        .collect()
+}
+
+#[test]
+fn declared_script_reads_a_launch_value_and_publishes_one() {
+    let mut app = fixture_app();
+    app.add_resource(crate::launch_values([("ACACIA_TEST_MODE".into(), "fast".into())], []).unwrap());
+    assert_eq!(reported(app), ["acacia:published test.reported=fast"]);
+}
+
+#[test]
+fn a_script_reads_a_launch_value_the_build_packed() {
+    let data_dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        data_dir.path().join("runtime.bin"),
+        crate::project_boot::encode_minimal_runtime_manifest(),
+    )
+    .unwrap();
+    std::fs::write(
+        data_dir.path().join("catalog.bin"),
+        acacia_loader::BinaryCatalog::encode(&[], &[]).unwrap(),
+    )
+    .unwrap();
+    crate::project_boot::pack_launch_values(data_dir.path(), &[("test.mode", "packed")]);
+    let mut app = fixture_app();
+    app.add_resource(LaunchValues::default());
+
+    crate::project_boot::load_project(&mut app, Some(data_dir.path().to_owned())).expect("the project should load");
+
+    assert_eq!(reported(app), ["acacia:published test.reported=packed"]);
 }

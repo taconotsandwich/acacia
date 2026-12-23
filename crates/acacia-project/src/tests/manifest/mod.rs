@@ -425,6 +425,7 @@ mod build;
 mod bundle;
 mod graphics;
 mod import_cache_retry;
+mod launch;
 mod native_build;
 mod native_plugins;
 mod play_plans;

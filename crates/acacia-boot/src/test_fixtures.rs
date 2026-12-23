@@ -26,6 +26,7 @@ pub fn runtime_manifest(settings: Vec<String>, startup_node: Option<&str>) -> Ru
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
+        launch: Vec::new(),
         renderers: RendererManifest::default(),
     }
 }

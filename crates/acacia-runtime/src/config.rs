@@ -1,6 +1,8 @@
 #[cfg(not(target_arch = "wasm32"))]
 use crate::RuntimeError;
+use acacia_app::engine::LaunchKey;
 use acacia_core::{DevicePreference, SoftwareAdapterPolicy};
+use acacia_loader::AssetError;
 
 #[derive(Debug, Clone)]
 #[cfg_attr(any(not(feature = "acacia-rendering"), feature = "server"), allow(dead_code))]
@@ -66,6 +68,9 @@ pub(crate) struct RuntimeConfig {
     /// for hot-reload) by `load_native_plugins`.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) native_plugins: std::collections::HashMap<String, String>,
+    /// The launch values of `acacia.toml`'s `[launch]`. `add_packed_launch_values`
+    /// puts them under the ones the process was started with.
+    pub(crate) launch: Vec<(LaunchKey, String)>,
     /// The project's camera renderers, compiled at build time to binary
     /// `acacia_render::AcaciaRendererConfig` payloads, with a default per camera
     /// kind. Assembled at boot by `PlayerComposition::apply_renderers`; only
@@ -104,6 +109,7 @@ impl Default for RuntimeConfig {
             persistence_secret_key_env: None,
             embedded_native_plugins: Vec::new(),
             native_plugins: std::collections::HashMap::new(),
+            launch: Vec::new(),
             renderers: acacia_loader::RendererManifest::default(),
             output: crate::PlayerOutput::Window,
         }
@@ -151,8 +157,19 @@ impl RuntimeConfig {
     /// Rebuild a [`RuntimeConfig`] from the baked binary runtime manifest
     /// (`data/runtime.bin`) produced by `acacia-build`. This is the sole decode
     /// path for the manifest on both native and web; there is no text parse.
-    pub(crate) fn from_manifest(manifest: acacia_loader::RuntimeManifest) -> Self {
-        Self {
+    ///
+    /// A packed launch key that is none is an error, which names the key and
+    /// not its value.
+    pub(crate) fn from_manifest(manifest: acacia_loader::RuntimeManifest) -> Result<Self, AssetError> {
+        let launch = manifest
+            .launch
+            .into_iter()
+            .map(|(key, value)| match LaunchKey::new(&key) {
+                Ok(key) => Ok((key, value)),
+                Err(error) => Err(AssetError::Deserialize(format!("binary manifest: {error}"))),
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
             engine_identity: manifest.engine_identity,
             project_name: manifest.project_name,
             startup_world: manifest.startup_world,
@@ -166,9 +183,10 @@ impl RuntimeConfig {
             persistence_secret_key_env: manifest.persistence_secret_key_env,
             embedded_native_plugins: manifest.embedded_native_plugins,
             native_plugins: manifest.native_plugins.into_iter().collect(),
+            launch,
             renderers: manifest.renderers,
             output: crate::PlayerOutput::Window,
-        }
+        })
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -176,7 +194,7 @@ impl RuntimeConfig {
         let path = data_dir.join("runtime.bin");
         let bytes = std::fs::read(&path)?;
         let manifest = acacia_loader::binary_manifest::from_bytes(&bytes)?;
-        Ok(Self::from_manifest(manifest))
+        Ok(Self::from_manifest(manifest)?)
     }
 }
 
