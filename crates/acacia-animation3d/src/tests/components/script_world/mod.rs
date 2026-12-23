@@ -9,6 +9,7 @@ use crate::graph::node::AnimationGraph;
 use crate::graph::parameter::ParameterLayout;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::{BoneIndex, BoneTransform, Skeleton, SkeletonLoader};
+use crate::systems::{AnimationCheckpointError, AnimationCheckpoints};
 
 mod montage;
 #[cfg(feature = "physics")]
@@ -187,4 +188,25 @@ fn set_graph_instance_refuses_what_it_cannot_bind() {
         GraphInstanceError::EmptyGraph.to_string(),
         "the animation graph reference is empty"
     );
+}
+
+#[test]
+fn capture_checkpoint_queues_a_capture_in_the_store_of_the_world() {
+    let mut harness = ScriptHarness::new();
+    let node = harness.spawn();
+    harness.add_component(node, animator());
+    let bare = harness.spawn();
+
+    let unstored = harness.ctx(node, |ctx| Animator3D::capture_checkpoint(ctx, node).map(|_| ()));
+    harness.insert_resource(AnimationCheckpoints::new());
+    let (missing, queued) = harness.ctx(node, |ctx| {
+        (
+            Animator3D::capture_checkpoint(ctx, bare).map(|_| ()),
+            Animator3D::capture_checkpoint(ctx, node).unwrap().is_ready(),
+        )
+    });
+
+    assert_eq!(unstored, Err(AnimationCheckpointError::NoCheckpointStore));
+    assert_eq!(missing, Err(AnimationCheckpointError::MissingAnimator));
+    assert_eq!(queued, Ok(false));
 }

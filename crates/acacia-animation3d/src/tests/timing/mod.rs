@@ -37,6 +37,7 @@ use crate::update_mode::AnimationUpdateMode;
 use super::AnimationSnapshot;
 
 mod cadence;
+mod checkpoints;
 mod debug;
 mod evaluation;
 mod montage_events;

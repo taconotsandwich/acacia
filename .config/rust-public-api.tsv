@@ -35,6 +35,7 @@ acacia-animation2d	Acacia.Engine	variant	SpritePlayError	Speed	unit	script
 acacia-animation2d	Acacia.Engine	variant	SpritePlayError	UnresolvedClip	unit	script
 acacia-animation2d	Acacia.Engine	variant	SpriteReplacement	Interrupt	unit	script
 acacia-animation2d	Acacia.Engine	variant	SpriteReplacement	Reject	unit	script
+acacia-animation3d	Acacia.Engine	data_enum	AnimationCheckpointError			script
 acacia-animation3d	Acacia.Engine	enum	AnimationLodMode			script
 acacia-animation3d	Acacia.Engine	enum	AnimationRestart			script
 acacia-animation3d	Acacia.Engine	enum	AnimationSeekEvents			script
@@ -65,6 +66,8 @@ acacia-animation3d	Acacia.Engine	field	RagdollState	owns_root_motion		script
 acacia-animation3d	Acacia.Engine	field	RagdollState	phase		script
 acacia-animation3d	Acacia.Engine	field	RagdollState	weight		script
 acacia-animation3d	Acacia.Engine	method	AnimationBool	name	self	script
+acacia-animation3d	Acacia.Engine	method	AnimationCheckpoint	is_ready	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	AnimationCheckpoint	request_restore	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	AnimationClip	duration	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationClip	sample_rate	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationClip	track_count	self	script
@@ -78,6 +81,7 @@ acacia-animation3d	Acacia.Engine	method	AnimationInt	name	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationTrigger	name	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationVector3	name	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	bone_count	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	capture_checkpoint	ctx|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	clock	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	delta_position	ctx|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	delta_rotation	ctx|fallible	script
@@ -126,6 +130,7 @@ acacia-animation3d	Acacia.Engine	method	Animator3D	update_mode	self	script
 acacia-animation3d	Acacia.Engine	method	BoneMask	new	assoc	script
 acacia-animation3d	Acacia.Engine	method	BoneMask	weights	self	script
 acacia-animation3d	Acacia.Engine	struct	AnimationBool			script
+acacia-animation3d	Acacia.Engine	struct	AnimationCheckpoint			script
 acacia-animation3d	Acacia.Engine	struct	AnimationClip			script
 acacia-animation3d	Acacia.Engine	struct	AnimationFade		pub_fields=seconds,curve	script
 acacia-animation3d	Acacia.Engine	struct	AnimationFloat			script
@@ -153,6 +158,12 @@ acacia-animation3d	Acacia.Engine	struct	RagdollState		pub_fields=phase,weight,ow
 acacia-animation3d	Acacia.Engine	struct	RetargetMap			script
 acacia-animation3d	Acacia.Engine	struct	Skeleton			script
 acacia-animation3d	Acacia.Engine	struct	Skin			script
+acacia-animation3d	Acacia.Engine	variant	AnimationCheckpointError	CaptureRejected	data	script
+acacia-animation3d	Acacia.Engine	variant	AnimationCheckpointError	MissingAnimator	unit	script
+acacia-animation3d	Acacia.Engine	variant	AnimationCheckpointError	NoCheckpointStore	unit	script
+acacia-animation3d	Acacia.Engine	variant	AnimationCheckpointError	Pending	unit	script
+acacia-animation3d	Acacia.Engine	variant	AnimationCheckpointError	RestoreRejected	data	script
+acacia-animation3d	Acacia.Engine	variant	AnimationCheckpointError	WorldDropped	unit	script
 acacia-animation3d	Acacia.Engine	variant	AnimationLodMode	Manual	unit	script
 acacia-animation3d	Acacia.Engine	variant	AnimationLodMode	View	unit	script
 acacia-animation3d	Acacia.Engine	variant	AnimationRestart	Continue	unit	script

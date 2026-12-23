@@ -290,6 +290,10 @@ mod wiring {
         acacia_script_host::ui::install_ui_listener_host(&mut app.world, handle.clone());
         install_lifecycle_systems(app, &handle);
         acacia_script_host::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
+        // The checkpoints `Animator3D::capture_checkpoint` queues, shared with
+        // the managed host's.
+        #[cfg(feature = "acacia-animation3d")]
+        acacia_animation3d::engine::checkpoints::install(app);
 
         // Keep the registry alive for the process and mark wiring done.
         app.world.insert_resource(NativeScriptRegistryHandle(handle));
@@ -531,6 +535,9 @@ mod wiring {
             resources.register::<acacia_physics3d::PhysicsSettings3D>();
             resources.register::<acacia_physics3d::PhysicsDebugConfig>();
         }
+        // The checkpoint store `Animator3D::capture_checkpoint` queues into.
+        #[cfg(feature = "acacia-animation3d")]
+        resources.register::<acacia_animation3d::systems::AnimationCheckpoints>();
         #[cfg(feature = "acacia-physics2d")]
         {
             resources.register::<acacia_physics2d::resources::PhysicsWorlds2D>();

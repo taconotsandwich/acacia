@@ -5,6 +5,7 @@
 //! editors, importers, and integration tests without exposing non-script types
 //! or public fields on [`crate::script`].
 
+pub mod checkpoints;
 pub mod ragdoll;
 
 use std::collections::HashMap;

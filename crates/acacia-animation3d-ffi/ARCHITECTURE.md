@@ -40,9 +40,14 @@ Package: `acacia-animation3d`. Zone: runtime.
    call order; a refused play still gets a handle that reads `Rejected`.
 3. A gone target reads `TargetLost` and an empty handle `Unknown`; a
    query never fails because a playback ended.
-4. Checkpoints run only in `AnimationCheckpointRestore` (early update)
-   and `AnimationCheckpointCapture` (late update), installed by the
-   `before_dispatch` hook. Ragdolls need `AnimationUpdateMode::Fixed`.
+4. Checkpoints live in the `acacia-animation3d` `AnimationCheckpoints`
+   store, which Rust scripts share, and run only in its
+   `AnimationCheckpointRestore` (early update) and
+   `AnimationCheckpointCapture` (late update) systems, installed by the
+   `before_dispatch` hook. A C# checkpoint holds an id into a static table
+   of store handles, so its finalizer releases it with no world; dropping
+   the world releases the ids it issued. Ragdolls need
+   `AnimationUpdateMode::Fixed`.
 5. Montage play options, the root motion read and ragdoll transitions and
    state go through the `acacia-animation3d` `engine` code
    (`check_play_montage`, `root_motion_delta`, `engine::ragdoll`), the one

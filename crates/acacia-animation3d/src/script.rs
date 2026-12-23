@@ -82,3 +82,7 @@ pub use crate::ragdoll::RagdollTransitionError;
 pub use crate::root_motion::RootMotionMode;
 #[cfg(feature = "runtime")]
 pub use crate::skeleton::BoneIndex;
+#[cfg(feature = "runtime")]
+pub use crate::systems::AnimationCheckpoint;
+#[cfg(feature = "runtime")]
+pub use crate::systems::AnimationCheckpointError;

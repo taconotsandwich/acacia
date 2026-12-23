@@ -1,10 +1,14 @@
 use super::*;
-use acacia_animation3d::components::PoseOutput;
+use acacia_animation3d::components::{PoseOutput, SkeletonRef};
+use acacia_animation3d::engine::checkpoints::{capture_pending, restore_pending};
 use acacia_animation3d::graph::node::GraphNode;
-use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, ParameterLayout, SkinningData};
-use acacia_core::AssetId;
-use acacia_ecs::FrameExecution;
+use acacia_animation3d::systems::AnimationSnapshot;
+use acacia_animation3d::{AnimationRuntimePlugin, Animator3D, BoneTransform, ParameterLayout, Skeleton, SkinningData};
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::{FrameExecution, Phase};
+use acacia_loader::Handle;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use std::sync::Arc;
 
 /// Runs `call` with `world` bound, as a script call into the engine runs.
 fn script<R>(world: &mut World, call: impl FnOnce() -> R) -> R {

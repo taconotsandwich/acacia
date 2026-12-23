@@ -1,6 +1,6 @@
 //! The `Animator3D` calls of a Rust script that reach past the animator: to
-//! the skeleton, root motion or ragdoll of its node, or to a graph or montage
-//! asset.
+//! the skeleton, root motion, checkpoints or ragdoll of its node, or to a graph
+//! or montage asset.
 //! Each runs the engine code the C ABI export behind its C# twin runs, and
 //! reaches the world only through the script context and asset handles.
 
@@ -15,6 +15,7 @@ use crate::graph::node::AnimationGraph;
 use crate::montage::{Montage, MontageSectionError, SlotReplacement};
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::{BoneIndex, Skeleton};
+use crate::systems::{AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints};
 
 impl Animator3D {
     /// The animator on `entity`, or `None` when the node is dead or has none.
@@ -47,6 +48,23 @@ impl Animator3D {
         animator.reset_graph_state();
         acacia_script_host::engine::store_loader_handle(&graph, &mut animator.graph_instance.graph)
             .map_err(|_| GraphInstanceError::UnresolvedGraph)
+    }
+
+    /// Queue a checkpoint of the animator of `entity`, captured at the end of
+    /// this update; poll [`AnimationCheckpoint::is_ready`] for it. A
+    /// declared script declares `read` for [`Animator3D`] and `resource_read`
+    /// for `AnimationCheckpoints`.
+    pub fn capture_checkpoint(
+        ctx: &ScriptCtx<'_>,
+        entity: Entity,
+    ) -> Result<AnimationCheckpoint, AnimationCheckpointError> {
+        if ctx.get_on::<Self>(entity).is_none() {
+            return Err(AnimationCheckpointError::MissingAnimator);
+        }
+        let checkpoints = ctx
+            .resource::<AnimationCheckpoints>()
+            .ok_or(AnimationCheckpointError::NoCheckpointStore)?;
+        Ok(engine::checkpoints::request(&checkpoints, entity))
     }
 
     /// How far root motion moved `entity` this frame: zero when the node has
