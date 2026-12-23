@@ -5,7 +5,7 @@
 //! camera's assigned renderer and below any spatial [`acacia_zone`] overrides:
 //! `renderer < CameraRenderOverrides < Zone`.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
@@ -818,21 +818,42 @@ pub fn current_camera_render_overrides(world: &World) -> Option<CameraRenderOver
 
 /// World-owned cache of feature instances reconstructed for non-dynamic
 /// [`CameraRenderOverrides`] setting overrides, avoiding per-frame GPU pipeline
-/// rebuilds. Cleared whenever renderers are reassembled.
+/// rebuilds. A frame that looks instances up keeps only those it looked up,
+/// so a setting that changes every frame holds one instance, not one per
+/// value. Cleared whenever renderers are reassembled.
 #[derive(Default)]
 pub struct CameraOverrideFeatureCache {
-    entries: HashMap<(String, CameraSourceKind, Vec<u8>), Arc<dyn NativeRenderFeature>>,
+    entries: Vec<CachedOverrideFeature>,
+}
+
+/// One reconstructed instance: its feature id, camera kind and encoded
+/// settings, and whether the frame under way looked it up.
+struct CachedOverrideFeature {
+    id: String,
+    kind: CameraSourceKind,
+    encoded: Vec<u8>,
+    feature: Arc<dyn NativeRenderFeature>,
+    used: bool,
 }
 
 impl Resource for CameraOverrideFeatureCache {}
 
 impl CameraOverrideFeatureCache {
-    pub(crate) fn get(&self, id: &str, kind: CameraSourceKind, encoded: &[u8]) -> Option<Arc<dyn NativeRenderFeature>> {
-        self.entries
-            .get(&(id.to_owned(), kind, encoded.to_vec()))
-            .map(Arc::clone)
+    pub(crate) fn get(
+        &mut self,
+        id: &str,
+        kind: CameraSourceKind,
+        encoded: &[u8],
+    ) -> Option<Arc<dyn NativeRenderFeature>> {
+        let entry = self
+            .entries
+            .iter_mut()
+            .find(|entry| entry.id == id && entry.kind == kind && entry.encoded == encoded)?;
+        entry.used = true;
+        Some(Arc::clone(&entry.feature))
     }
 
+    /// Hold `feature` for a lookup that missed.
     pub(crate) fn insert(
         &mut self,
         id: String,
@@ -840,7 +861,30 @@ impl CameraOverrideFeatureCache {
         encoded: Vec<u8>,
         feature: Arc<dyn NativeRenderFeature>,
     ) {
-        self.entries.insert((id, kind, encoded), feature);
+        self.entries.push(CachedOverrideFeature {
+            id,
+            kind,
+            encoded,
+            feature,
+            used: true,
+        });
+    }
+
+    /// End a frame: one that looked instances up forgets each it did not.
+    /// A frame that did not render, or rendered no setting override, looked
+    /// nothing up and keeps them all, so a redraw after it builds nothing.
+    fn end_frame(&mut self) {
+        if self.entries.iter().any(|entry| entry.used) {
+            self.entries.retain_mut(|entry| std::mem::take(&mut entry.used));
+        }
+    }
+}
+
+/// Frame-end step: forget the override instances the frame's outputs did
+/// not use.
+pub(crate) fn end_camera_override_frame(world: &mut World) {
+    if let Some(cache) = world.get_resource_mut::<CameraOverrideFeatureCache>() {
+        cache.end_frame();
     }
 }
 
