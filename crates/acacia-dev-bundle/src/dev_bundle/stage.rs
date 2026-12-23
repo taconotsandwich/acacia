@@ -195,7 +195,9 @@ pub(super) fn stage_linux_acacia_bundle(bundle_dir: &Path, stage: AcaciaBundleSt
     stage_tool_copy(&bundle, Tool::Editor, editor_bin)?;
     super::project::stage_payload(editor_payload, &bundle_dir.join("share/acacia-editor-app"))?;
     stage_tool_link(&bundle, Tool::PlayChild, play_child_bin)?;
-    stage_tool_link(&bundle, Tool::Cli, cli_bin)?;
+    // Linux names a running program by the file its link points at, and the CLI
+    // starts the editor beside it, so it is a file of the bundle.
+    stage_tool_copy(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;

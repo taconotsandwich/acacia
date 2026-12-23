@@ -529,7 +529,7 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
     .unwrap();
 
     let staged_bin = bundle_dir.join("bin");
-    assert_eq!(std::fs::read_link(staged_bin.join("acacia")).unwrap(), cli_bin);
+    assert_eq!(std::fs::read(staged_bin.join("acacia")).unwrap(), b"CLI");
     assert_eq!(
         std::fs::read(staged_bin.join("acacia-launcher-app")).unwrap(),
         b"LAUNCHER"
@@ -750,10 +750,9 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
 
     let cli_entry = bundle_dir.join("bin/acacia");
     assert!(
-        std::fs::symlink_metadata(&cli_entry).unwrap().file_type().is_symlink(),
-        "the full Linux bundle must stage the CLI"
+        std::fs::symlink_metadata(&cli_entry).unwrap().file_type().is_file(),
+        "the full Linux bundle must stage the CLI as a file of its own"
     );
-    assert_eq!(std::fs::read_link(&cli_entry).unwrap(), cli_bin);
     assert_eq!(std::fs::read(&cli_entry).unwrap(), b"CLI");
 }
 

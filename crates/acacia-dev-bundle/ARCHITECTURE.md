@@ -81,13 +81,13 @@ Package: none. Zone: dev.
    before `dotnet` runs). The whole engine's plain editor build owns its
    `dotnet`, where the source generator, weaver and `Acacia.Sdk` build.
 6. Native libraries are bundled into real-file copies only: a staged bundle
-   links its tools into the cargo output and finds the pinned libraries through
-   the development environment (absolute install names on macOS,
-   `LD_LIBRARY_PATH` on Linux), and `finish_native_libs` refuses a linked tool,
-   so it never edits build output. A library comes from a native prefix, a lib
-   folder whose sibling `share/licenses` holds the license files, source
-   archives and `SOURCES.txt`; one without them, or from two prefixes, is not
-   bundled; those files go to `resources/licenses/native`.
+   links its tools (bar the headed Linux CLI) into the cargo output and finds
+   the pinned libraries through the development environment (absolute install
+   names on macOS, `LD_LIBRARY_PATH` on Linux), and `finish_native_libs` refuses
+   a linked tool, so it never edits build output. A library comes from a native
+   prefix, a lib folder whose sibling `share/licenses` holds the license files,
+   source archives and `SOURCES.txt`; one without them, or from two prefixes, is
+   not bundled; those files go to `resources/licenses/native`.
 7. Every bundle carries the engine source it was built from at
    `Bundle::engine_source_dir`, the samples inside it, because every game build
    compiles engine source: the files Git tracks, with their working-tree
