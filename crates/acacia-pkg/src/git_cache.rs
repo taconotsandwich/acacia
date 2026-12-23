@@ -5,6 +5,7 @@ use acacia_paths::AcaciaPaths;
 
 use crate::control::PackageControl;
 use crate::error::PkgError;
+use crate::lockfile::is_full_commit_sha;
 use crate::manifest::require_package_name;
 
 /// Build a `git` command pre-authorized to operate inside the bare clones this
@@ -106,11 +107,14 @@ impl GitCache {
         Ok(tags)
     }
 
-    /// Resolve a ref (tag, branch, or rev) to a full commit SHA.
+    /// Resolve a ref (tag, branch, or rev) to a full commit SHA. The ref
+    /// comes from a manifest or the registry: after `--end-of-options` git
+    /// reads one that starts with `-` as a revision, never as an option, and
+    /// `--verify` prints only the object name of exactly one revision.
     pub fn resolve_ref(&self, name: &str, url: &str, refspec: &str) -> Result<String, PkgError> {
         let dir = self.ensure_cloned(name, url)?;
         let output = self.control.run(
-            git_in_bare(&dir).args(["rev-parse", refspec]),
+            git_in_bare(&dir).args(["rev-parse", "--verify", "--end-of-options", refspec]),
             "resolve package revision",
         )?;
         if !output.status.success() {
@@ -123,7 +127,8 @@ impl GitCache {
         Ok(sha)
     }
 
-    /// Read a file from the bare repo at a specific commit.
+    /// Read a file from the bare repo at a specific commit. The commit
+    /// reaches `git show` as a revision, so only a full SHA is accepted.
     pub fn read_file_at_commit(
         &self,
         name: &str,
@@ -131,6 +136,12 @@ impl GitCache {
         commit: &str,
         file_path: &str,
     ) -> Result<String, PkgError> {
+        if !is_full_commit_sha(commit) {
+            return Err(PkgError::InvalidCommit {
+                name: name.to_string(),
+                commit: commit.to_string(),
+            });
+        }
         let dir = self.ensure_cloned(name, url)?;
         let output = self.control.run(
             git_in_bare(&dir).args(["show", &format!("{commit}:{file_path}")]),

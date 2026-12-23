@@ -107,6 +107,46 @@ fn resolve_ref_returns_sha() {
 
     let sha = cache.resolve_ref("test-pkg", bare.to_str().unwrap(), "v1.0.0").unwrap();
     assert_eq!(sha.len(), 40);
+    assert_eq!(
+        cache.resolve_ref("test-pkg", bare.to_str().unwrap(), "HEAD").unwrap(),
+        cache.resolve_ref("test-pkg", bare.to_str().unwrap(), "v1.1.0").unwrap()
+    );
+}
+
+#[test]
+fn resolve_ref_reads_a_ref_that_starts_with_a_dash_as_a_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    let bare = create_bare_fixture(dir.path());
+    let cache = GitCache::with_dir(dir.path().join("cache")).unwrap();
+    let output_option = format!("--output={}", dir.path().join("written").display());
+
+    for refspec in ["--git-dir", "--all", output_option.as_str()] {
+        let result = cache.resolve_ref("test-pkg", bare.to_str().unwrap(), refspec);
+        assert!(
+            matches!(&result, Err(PkgError::CommitNotFound { commit, .. }) if commit == refspec),
+            "{refspec}: {result:?}"
+        );
+    }
+}
+
+#[test]
+fn read_file_at_commit_refuses_a_commit_that_is_no_full_sha() {
+    let dir = tempfile::tempdir().unwrap();
+    let bare = create_bare_fixture(dir.path());
+    let url = bare.to_str().unwrap();
+    let cache = GitCache::with_dir(dir.path().join("cache")).unwrap();
+    let sha = cache.resolve_ref("test-pkg", url, "v1.0.0").unwrap();
+    let before = entries(dir.path());
+    let output_option = format!("--output={}", dir.path().join("written").display());
+
+    for commit in ["v1.0.0", "HEAD", &sha[..12], output_option.as_str()] {
+        let result = cache.read_file_at_commit("test-pkg", url, commit, "package.toml");
+        assert!(
+            matches!(&result, Err(PkgError::InvalidCommit { commit: refused, .. }) if refused == commit),
+            "{commit}: {result:?}"
+        );
+    }
+    assert_eq!(entries(dir.path()), before, "no git command wrote a file");
 }
 
 #[test]
@@ -145,6 +185,9 @@ fn resolve_nonexistent_ref_fails() {
     assert!(result.is_err());
 }
 
+/// A full SHA that names no object in the fixture.
+const ABSENT_COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
 fn entries(dir: &Path) -> Vec<std::ffi::OsString> {
     let mut names: Vec<_> = std::fs::read_dir(dir)
         .unwrap()
@@ -167,7 +210,9 @@ fn every_method_refuses_a_name_that_leaves_the_cache() {
             cache.ensure_cloned(name, url).map(drop),
             cache.list_tags(name, url).map(drop),
             cache.resolve_ref(name, url, "v1.0.0").map(drop),
-            cache.read_file_at_commit(name, url, "v1.0.0", "package.toml").map(drop),
+            cache
+                .read_file_at_commit(name, url, ABSENT_COMMIT, "package.toml")
+                .map(drop),
         ] {
             assert!(
                 matches!(&result, Err(PkgError::InvalidPackageName { name: refused, .. }) if refused == name),

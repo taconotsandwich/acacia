@@ -85,7 +85,10 @@ Package: none. Zone: tooling.
    `GIT_WORK_TREE` and `GIT_INDEX_FILE`, so host git settings and an
    inherited repository never redirect cache commands. A failed fetch
    warns and keeps the cached revisions; a failed clone publishes
-   nothing.
+   nothing. No value from a manifest, lock or the registry reaches git
+   as an option: a clone URL follows `--`, `GitCache::resolve_ref` hands
+   its ref to `rev-parse --verify` after `--end-of-options`, and a commit
+   is a full SHA (invariant 9).
 6. Overrides are machine state: `LocalOverrides` reads only
    `AcaciaPaths::package_overrides_file`, never a file in the project.
 7. Only canonical `pkg://` and `builtin://` keys cross a package
@@ -99,9 +102,10 @@ Package: none. Zone: tooling.
    dependencies' names, `Lockfile::from_toml` every entry's name and
    dependencies, and every `Checkout` and `GitCache` method the name it is
    given, before it builds a path or takes a lock. So every path built
-   from a name stays under its root. A commit reaches `git archive` as a
-   revision, so `Lockfile::from_toml` and `Checkout::checkout` accept only
-   a full SHA of 40 or 64 hex digits (`is_full_commit_sha`).
+   from a name stays under its root. A commit reaches `git archive` and
+   `git show` as a revision, so `Lockfile::from_toml`, `Checkout::checkout`
+   and `GitCache::read_file_at_commit` accept only a full SHA of 40 or 64
+   hex digits (`is_full_commit_sha`).
 
 ## Dependencies
 
