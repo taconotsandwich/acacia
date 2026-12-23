@@ -120,8 +120,9 @@ Package: `acacia-physics3d`. Zone: runtime.
   implements `AuthoringSettingsProvider` for `PhysicsSettings3D`. Turned
   on by the `editor-host` feature of `acacia-runtime` and by
   `acacia-editor-manifest`.
-- `native-scripts`: the `Rigidbody3D` script calls, through
-  `acacia-script-host`. Turned on by the `script` feature of `acacia`.
+- `native-scripts`: the `Rigidbody3D` script calls, and the
+  `CharacterController3D` one of `acacia-physics-core`. Turned on by the
+  `script` feature of `acacia`.
 
 ## Testing
 
@@ -140,4 +141,4 @@ Package: `acacia-physics3d`. Zone: runtime.
   `acacia-physics3d-rapier`.
 - The four descriptor functions listed under Layout, for a node
   component registry.
-- `script`: opt-in script surface re-exporting 3D physics components, events, `ContactPoint3D`, `PhysicsLayerMask`, queries and debug flags, and with `native-scripts` `RigidbodyError`.
+- `script`: opt-in script surface re-exporting 3D physics components, events, `ContactPoint3D`, `PhysicsLayerMask`, queries and debug flags, and with `native-scripts` `RigidbodyError` and `CharacterControllerError`.

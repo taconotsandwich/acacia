@@ -7116,6 +7116,7 @@ acacia-physics-core	Acacia.Engine	method	PhysicsLayerMask	new	assoc	script
 acacia-physics-core	Acacia.Engine	method	PhysicsLayerMask	value	self	script
 acacia-physics-core	Acacia.Engine	struct	PhysicsLayerMask			script
 acacia-physics2d	Acacia.Engine	const	Collider2D	EDGE_MIN_POINTS		script
+acacia-physics2d	Acacia.Engine	data_enum	CharacterControllerError			script
 acacia-physics2d	Acacia.Engine	data_enum	Collider2D			script
 acacia-physics2d	Acacia.Engine	data_enum	JointType2D			script
 acacia-physics2d	Acacia.Engine	data_enum	QueryShape2D			script
@@ -7173,6 +7174,7 @@ acacia-physics2d	Acacia.Engine	field	PhysicsQueryFilter2D	trigger_mode		script
 acacia-physics2d	Acacia.Engine	field	TriggerEvent2D	entity_a		script
 acacia-physics2d	Acacia.Engine	field	TriggerEvent2D	entity_b		script
 acacia-physics2d	Acacia.Engine	field	TriggerEvent2D	phase		script
+acacia-physics2d	Acacia.Engine	method	CharacterController2D	move_by	ctx|fallible	script
 acacia-physics2d	Acacia.Engine	method	Collider2D	capsule	assoc	script
 acacia-physics2d	Acacia.Engine	method	Collider2D	circle	assoc	script
 acacia-physics2d	Acacia.Engine	method	Collider2D	edge	assoc	script
@@ -7233,6 +7235,9 @@ acacia-physics2d	Acacia.Engine	struct	TriggerEvent2D		pub_fields=entity_a,entity
 acacia-physics2d	Acacia.Engine	type_alias	CharacterController2D		alias_of=acacia-physics-core::CharacterController|alias_kind=struct|pub_fields=shape,skin_width,slope_limit,step_height,snap_to_ground,layers,max_iterations,is_grounded,ground_normal,velocity,ground_entity	script
 acacia-physics2d	Acacia.Engine	type_alias	ContactPoint2D		alias_of=acacia-physics-core::ContactPoint|alias_kind=struct|pub_fields=position,normal,penetration,normal_impulse	script
 acacia-physics2d	Acacia.Engine	type_alias	Joint2D		alias_of=acacia-physics-core::Joint|alias_kind=struct|pub_fields=body_a,body_b,joint_type,anchor_a,anchor_b,break_force,break_torque,enable_collision,broken	script
+acacia-physics2d	Acacia.Engine	variant	CharacterControllerError	DeadNode	unit	script
+acacia-physics2d	Acacia.Engine	variant	CharacterControllerError	MissingMotionBuffer	unit	script
+acacia-physics2d	Acacia.Engine	variant	CharacterControllerError	NotFinite	data	script
 acacia-physics2d	Acacia.Engine	variant	Collider2D	Box	data	script
 acacia-physics2d	Acacia.Engine	variant	Collider2D	Capsule	data	script
 acacia-physics2d	Acacia.Engine	variant	Collider2D	Circle	data	script
@@ -7289,10 +7294,22 @@ acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	JOINT_ANCHORS		script
 acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	JOINT_LIMITS		script
 acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	SLEEPING_STATE		script
 acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	VELOCITY_VECTORS		script
+acacia-physics3d	Acacia.Engine	data_enum	CharacterControllerError			script
 acacia-physics3d	Acacia.Engine	data_enum	Collider3D			script
 acacia-physics3d	Acacia.Engine	data_enum	QueryShape3D			script
 acacia-physics3d	Acacia.Engine	data_enum	RigidbodyError			script
 acacia-physics3d	Acacia.Engine	enum	QueryTriggerMode3D			script
+acacia-physics3d	Acacia.Engine	field	CharacterController3D	ground_entity		script
+acacia-physics3d	Acacia.Engine	field	CharacterController3D	ground_normal		script
+acacia-physics3d	Acacia.Engine	field	CharacterController3D	is_grounded		script
+acacia-physics3d	Acacia.Engine	field	CharacterController3D	layers		script
+acacia-physics3d	Acacia.Engine	field	CharacterController3D	max_iterations		script
+acacia-physics3d	Acacia.Engine	field	CharacterController3D	shape		script
+acacia-physics3d	Acacia.Engine	field	CharacterController3D	skin_width		script
+acacia-physics3d	Acacia.Engine	field	CharacterController3D	slope_limit		script
+acacia-physics3d	Acacia.Engine	field	CharacterController3D	snap_to_ground		script
+acacia-physics3d	Acacia.Engine	field	CharacterController3D	step_height		script
+acacia-physics3d	Acacia.Engine	field	CharacterController3D	velocity		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	entity_a		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	entity_b		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	phase		script
@@ -7320,6 +7337,7 @@ acacia-physics3d	Acacia.Engine	field	PhysicsQueryFilter3D	trigger_mode		script
 acacia-physics3d	Acacia.Engine	field	TriggerEvent3D	entity_a		script
 acacia-physics3d	Acacia.Engine	field	TriggerEvent3D	entity_b		script
 acacia-physics3d	Acacia.Engine	field	TriggerEvent3D	phase		script
+acacia-physics3d	Acacia.Engine	method	CharacterController3D	move_by	ctx|fallible	script
 acacia-physics3d	Acacia.Engine	method	Collider3D	capsule	assoc	script
 acacia-physics3d	Acacia.Engine	method	Collider3D	cone	assoc	script
 acacia-physics3d	Acacia.Engine	method	Collider3D	convex_hull	assoc	script
@@ -7400,7 +7418,11 @@ acacia-physics3d	Acacia.Engine	struct	PhysicsOverlap3D		pub_fields=entity	script
 acacia-physics3d	Acacia.Engine	struct	PhysicsQueryFilter3D		pub_fields=layers,trigger_mode,hit_backfaces,ignore	script
 acacia-physics3d	Acacia.Engine	struct	Rigidbody3D			script
 acacia-physics3d	Acacia.Engine	struct	TriggerEvent3D		pub_fields=entity_a,entity_b,phase	script
+acacia-physics3d	Acacia.Engine	type_alias	CharacterController3D		alias_of=acacia-physics-core::CharacterController|alias_kind=struct|pub_fields=shape,skin_width,slope_limit,step_height,snap_to_ground,layers,max_iterations,is_grounded,ground_normal,velocity,ground_entity	script
 acacia-physics3d	Acacia.Engine	type_alias	ContactPoint3D		alias_of=acacia-physics-core::ContactPoint|alias_kind=struct|pub_fields=position,normal,penetration,normal_impulse	script
+acacia-physics3d	Acacia.Engine	variant	CharacterControllerError	DeadNode	unit	script
+acacia-physics3d	Acacia.Engine	variant	CharacterControllerError	MissingMotionBuffer	unit	script
+acacia-physics3d	Acacia.Engine	variant	CharacterControllerError	NotFinite	data	script
 acacia-physics3d	Acacia.Engine	variant	Collider3D	Box	data	script
 acacia-physics3d	Acacia.Engine	variant	Collider3D	Capsule	data	script
 acacia-physics3d	Acacia.Engine	variant	Collider3D	Cone	data	script

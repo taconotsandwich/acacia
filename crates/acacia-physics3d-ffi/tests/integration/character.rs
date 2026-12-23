@@ -1,6 +1,7 @@
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
-use acacia_physics3d::{CharacterController3D, CharacterMotionBuffer3D};
+use acacia_physics_core::CharacterMotionBuffer3D;
+use acacia_physics3d::CharacterController3D;
 use acacia_physics3d_ffi::character::{
     acacia_character_controller3d_get_ground_normal, acacia_character_controller3d_get_is_grounded,
     acacia_character_controller3d_get_velocity, acacia_character_controller3d_move_by,

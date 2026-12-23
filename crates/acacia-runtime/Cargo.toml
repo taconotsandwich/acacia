@@ -635,7 +635,10 @@ acacia-tilemap3d = [
     "acacia-tilemap?/render-3d",
     "dep:acacia-tilemap3d-ffi",
 ]
-acacia-physics = ["acacia-core"]
+acacia-physics = [
+    "acacia-core",
+    "dep:acacia-physics-core",
+]
 
 [dependencies]
 acacia-console = { path = "../acacia-console", optional = true, features = ["tracing-layer"] }
@@ -679,6 +682,7 @@ acacia-http-server = { path = "../acacia-http-server", default-features = false,
 # node.load console command) is only registered by the editor shell, which
 # reaches acacia-node through its own default edge.
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+acacia-physics-core = { path = "../acacia-physics-core", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

@@ -112,8 +112,7 @@ force routing, step, writeback and publish once at the given dt.
 - `acacia-physics-core` (generic components, character solver, config
   checks, inspection), `acacia-core`, `acacia-ecs`, `acacia-events`,
   `acacia-app` (settings), `acacia-node` and `acacia-api-desc`
-  (descriptors), `acacia-binary`; `acacia-script-host` with
-  `native-scripts`.
+  (descriptors), `acacia-binary`; `acacia-script-host` with `native-scripts`.
 - Dependents: `acacia-physics2d-rapier`, `acacia-physics2d-ffi`,
   `acacia-navigation2d`, `acacia-particles2d`, `acacia-tilemap`,
   `acacia-terrain`, `acacia-audio-event`, `acacia-runtime`, `acacia`,
@@ -126,16 +125,17 @@ force routing, step, writeback and publish once at the given dt.
   `AuthoringSettingsProvider` for `PhysicsSettings2D` and adds the
   collider descriptor's serializer. Turned on by the `editor-host`
   feature of `acacia-runtime` and by `acacia-editor-manifest`.
-- `native-scripts`: the `Rigidbody2D` script calls, through
-  `acacia-script-host`. Turned on by the `script` feature of `acacia`.
+- `native-scripts`: the `Rigidbody2D` script calls, and the
+  `CharacterController2D` one of `acacia-physics-core`. Turned on by the
+  `script` feature of `acacia`.
 
 ## Testing
 
 - Unit tests under `src/tests/` (components, events, node descriptors,
   queries, settings, world, sync, character, publish) run without a real
   backend; the rigidbody script calls run in a `ScriptHarness` over a
-  backend that keeps hand-built bodies.
-  Backend-driven tests live in `acacia-physics2d-rapier`.
+  backend that keeps hand-built bodies. Backend-driven tests live in
+  `acacia-physics2d-rapier`.
 - Steps: `physics.2d-api`, `isolation.editor-runtime-2d-check`,
   `tilemap.collision-invalidation`, `tilemap.collision-integration`,
   `formal.reachability.tilemap-collision-regeneration`.
@@ -147,4 +147,4 @@ force routing, step, writeback and publish once at the given dt.
   `acacia-physics2d-rapier`.
 - `register_rigidbody_descriptor_2d` and its sibling descriptor
   functions, for a node component registry.
-- `script`: opt-in script surface re-exporting 2D physics components, events, `ContactPoint2D`, `JointType2D`, `JointMotor`, `PhysicsLayerMask` and query types, and with `native-scripts` `RigidbodyError`.
+- `script`: opt-in script surface re-exporting 2D physics components, events, `ContactPoint2D`, `JointType2D`, `JointMotor`, `PhysicsLayerMask` and query types, and with `native-scripts` `RigidbodyError` and `CharacterControllerError`.

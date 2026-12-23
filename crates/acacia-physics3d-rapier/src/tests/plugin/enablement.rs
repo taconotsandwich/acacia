@@ -1,5 +1,6 @@
 use acacia_core::Entity;
-use acacia_physics3d::{CharacterMotionBuffer3D, Joint3D, JointType3D};
+use acacia_physics_core::CharacterMotionBuffer3D;
+use acacia_physics3d::{Joint3D, JointType3D};
 
 use super::*;
 

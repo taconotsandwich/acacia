@@ -1,5 +1,9 @@
-use core::ops::{Add, AddAssign, Mul, Sub, SubAssign};
+use core::ops::{Add, AddAssign, DerefMut, Mul, Sub, SubAssign};
+
+use acacia_ecs::Resource;
 use glam::{Vec2, Vec3};
+
+use crate::character::{CharacterMotionBuffer, CharacterMotionBuffer2D, CharacterMotionBuffer3D};
 
 mod sealed {
     pub trait Sealed {}
@@ -31,6 +35,9 @@ pub trait PhysicsVector:
     const CHARACTER_CONTROLLER_NAME: &'static str;
     const JOINT_NAME: &'static str;
 
+    /// The resource the character motions of this dimension queue in.
+    type MotionBuffer: Resource + DerefMut<Target = CharacterMotionBuffer<Self>>;
+
     fn y(self) -> f32;
     fn dot(self, rhs: Self) -> f32;
     fn length(self) -> f32;
@@ -45,6 +52,8 @@ impl PhysicsVector for Vec2 {
     const COLLIDER_PROPS_NAME: &'static str = "ColliderProps2D";
     const CHARACTER_CONTROLLER_NAME: &'static str = "CharacterController2D";
     const JOINT_NAME: &'static str = "Joint2D";
+
+    type MotionBuffer = CharacterMotionBuffer2D;
 
     fn y(self) -> f32 {
         self.y
@@ -77,6 +86,8 @@ impl PhysicsVector for Vec3 {
     const COLLIDER_PROPS_NAME: &'static str = "ColliderProps3D";
     const CHARACTER_CONTROLLER_NAME: &'static str = "CharacterController3D";
     const JOINT_NAME: &'static str = "Joint3D";
+
+    type MotionBuffer = CharacterMotionBuffer3D;
 
     fn y(self) -> f32 {
         self.y

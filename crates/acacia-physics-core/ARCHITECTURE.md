@@ -22,10 +22,10 @@ Package: `acacia-physics`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `math` | `PhysicsVector`, sealed over `Vec2` and `Vec3`; it names each generic component per dimension (`COLLIDER_PROPS_NAME`, `CHARACTER_CONTROLLER_NAME`, `JOINT_NAME`) |
+| `math` | `PhysicsVector`, sealed over `Vec2` and `Vec3`; it names each generic component per dimension (`COLLIDER_PROPS_NAME`, `CHARACTER_CONTROLLER_NAME`, `JOINT_NAME`) and the resource its character motions queue in (`MotionBuffer`) |
 | `collider`, `material`, `events`, `layer_mask` | `ColliderProps<V>` (filter, offset, trigger, material, density, contact skin); `PhysicsMaterial` and its combine rules; `ContactPoint`; `PhysicsLayerMask` |
 | `joint` | `Joint<V, J>` over a dimension's joint kind, `JointMotor`, `evaluate_joint_break` |
-| `character` | `CharacterController<V>`, `CharacterShape`, `CollisionFlags`, `CharacterMotionBuffer`, the `CharacterWorldQuery` trait and `resolve_character_motion` |
+| `character` | `CharacterController<V>`, `CharacterShape`, `CollisionFlags`, `CharacterMotionBuffer` and its resource types `CharacterMotionBuffer2D` and `CharacterMotionBuffer3D`, the `CharacterWorldQuery` trait and `resolve_character_motion`; with `native-scripts`, the script call `CharacterController::move_by` and `CharacterControllerError` |
 | `force_buffer` | `ForceBuffer<V, T>` of `ForceEntry` commands, which each dimension wraps in a resource type of its own |
 | `config` | `RigidbodyError` (what a rigidbody setter or script call refuses), `validate_base_config` and the field checks, `fixed_update_delta`, `load_config_from_table`, `prepare_config_apply` |
 | `sync`, `parent_transform_cache`, `writeback`, `backend` | `resolve_owning_body_by`; `PhysicsParentTransformCache`; `f32_slice_bits_equal`; `PhysicsLiveEntities` for a backend's dead-entity pass |
@@ -79,15 +79,23 @@ Package: `acacia-physics`. Zone: runtime.
 8. A clone redirects a `Joint`'s bodies and a `CharacterController`'s
    `ground_entity` to their copies when it copies them (`MapEntities`), so
    a joint inside a cloned subtree joins the copies.
+9. A Rust script's `CharacterController::move_by` queues in the motion
+   buffer of its dimension through `ScriptCtx` and refuses with
+   `CharacterControllerError` what the C ABI refuses, in its order: a
+   motion that is not finite, a dead node, no buffer. Each dimension's
+   buffer is its own type because a script names a resource by its bare
+   type name, which the shared buffer would give both.
 
 ## Dependencies
 
 - `acacia-core`, `acacia-ecs`, `acacia-app` (settings errors),
   `acacia-binary` (settings tables, typed payloads), `acacia-api-desc`
-  (descriptors), `acacia-inspection`.
+  (descriptors), `acacia-inspection`; `acacia-script-host` with
+  `native-scripts`.
 - Dependents: `acacia-physics-rapier`, `acacia-physics2d`,
-  `acacia-physics3d`, their `-rapier` and `-ffi` crates, and
-  `acacia-terrain`.
+  `acacia-physics3d`, their `-rapier` and `-ffi` crates,
+  `acacia-terrain` and `acacia-runtime`, which exposes the motion buffers
+  to scripts.
 
 ## Features
 
@@ -95,13 +103,18 @@ Package: `acacia-physics`. Zone: runtime.
   `acacia-binary`, and marks layer-mask descriptor fields with the
   `PhysicsLayers` picker and their defaults. Turned on by the `authoring`
   features of `acacia-physics2d` and `acacia-physics3d`.
+- `native-scripts`: the character controller script call, through
+  `acacia-script-host`. Turned on by `native-scripts` of
+  `acacia-physics2d` and `acacia-physics3d`.
 
 ## Testing
 
 - `src/tests/mod.rs` covers materials, components, buffers, configuration
   and the character solver without a backend; `src/tests/inspection.rs`
   drives the provider with both readers; `src/tests/clone.rs` clones
-  joints and controllers with their entity references.
+  joints and controllers with their entity references;
+  `src/tests/character/script_world.rs` runs the script call in a
+  `ScriptHarness`.
 - Steps: `breadth.acacia-physics-core`.
 
 ## Entry points

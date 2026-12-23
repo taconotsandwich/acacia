@@ -130,11 +130,11 @@ fn terrain_scripts_reach_the_gpu_release_queue_by_its_bare_type_name() {
     );
 }
 
-/// A script's `Rigidbody3D` calls reach the physics world and the force buffer
-/// by their bare type names.
+/// A script's `Rigidbody3D` and `CharacterController3D` calls reach the physics
+/// world and the force and motion buffers by their bare type names.
 #[cfg(feature = "acacia-physics3d")]
 #[test]
-fn rigidbody_scripts_reach_the_3d_physics_world_and_force_buffer_by_name() {
+fn physics_scripts_reach_the_3d_physics_world_force_and_motion_buffers_by_name() {
     let resources = super::wiring::build_resource_access_registry();
     assert_eq!(
         resources.resolve("PhysicsWorld3D").map(|accessor| accessor.type_id()),
@@ -144,13 +144,19 @@ fn rigidbody_scripts_reach_the_3d_physics_world_and_force_buffer_by_name() {
         resources.resolve("ForceBuffer3D").map(|accessor| accessor.type_id()),
         Some(std::any::TypeId::of::<acacia_physics3d::ForceBuffer3D>())
     );
+    assert_eq!(
+        resources
+            .resolve("CharacterMotionBuffer3D")
+            .map(|accessor| accessor.type_id()),
+        Some(std::any::TypeId::of::<acacia_physics_core::CharacterMotionBuffer3D>())
+    );
 }
 
-/// A script's `Rigidbody2D` calls reach the physics worlds and the force buffer
-/// by their bare type names.
+/// A script's `Rigidbody2D` and `CharacterController2D` calls reach the physics
+/// worlds and the force and motion buffers by their bare type names.
 #[cfg(feature = "acacia-physics2d")]
 #[test]
-fn rigidbody_scripts_reach_the_2d_physics_worlds_and_force_buffer_by_name() {
+fn physics_scripts_reach_the_2d_physics_worlds_force_and_motion_buffers_by_name() {
     let resources = super::wiring::build_resource_access_registry();
     assert_eq!(
         resources.resolve("PhysicsWorlds2D").map(|accessor| accessor.type_id()),
@@ -159,6 +165,12 @@ fn rigidbody_scripts_reach_the_2d_physics_worlds_and_force_buffer_by_name() {
     assert_eq!(
         resources.resolve("ForceBuffer2D").map(|accessor| accessor.type_id()),
         Some(std::any::TypeId::of::<acacia_physics2d::resources::ForceBuffer2D>())
+    );
+    assert_eq!(
+        resources
+            .resolve("CharacterMotionBuffer2D")
+            .map(|accessor| accessor.type_id()),
+        Some(std::any::TypeId::of::<acacia_physics_core::CharacterMotionBuffer2D>())
     );
 }
 

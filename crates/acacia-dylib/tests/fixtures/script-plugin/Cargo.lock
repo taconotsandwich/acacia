@@ -472,6 +472,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-inspection",
+ "acacia-script-host",
  "bitflags",
  "glam 0.34.2",
  "hashbrown 0.17.1",

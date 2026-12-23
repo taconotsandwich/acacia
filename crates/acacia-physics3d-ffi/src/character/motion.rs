@@ -1,4 +1,4 @@
-use acacia_physics3d::CharacterMotionBuffer3D;
+use acacia_physics_core::CharacterMotionBuffer3D;
 use acacia_scripting_core::ffi::access::with_alive_resource_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 

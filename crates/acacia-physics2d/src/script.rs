@@ -18,4 +18,6 @@ pub use crate::Rigidbody2D;
 pub use crate::TriggerEvent2D;
 pub use acacia_physics_core::JointMotor;
 #[cfg(feature = "native-scripts")]
+pub use acacia_physics_core::character::CharacterControllerError;
+#[cfg(feature = "native-scripts")]
 pub use acacia_physics_core::config::RigidbodyError;
