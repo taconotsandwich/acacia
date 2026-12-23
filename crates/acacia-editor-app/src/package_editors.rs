@@ -132,6 +132,13 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
             plugin: "acacia_navigation_core_editor",
         });
     }
+    #[cfg(feature = "editor-package-acacia-networking")]
+    {
+        acacia_net_editor::register(_registry);
+        _registry.add(acacia_editor_protocol::LinkedPackageEditor {
+            plugin: "acacia_net_editor",
+        });
+    }
     #[cfg(feature = "editor-package-acacia-persistence")]
     {
         acacia_persistence_editor::register(_registry);

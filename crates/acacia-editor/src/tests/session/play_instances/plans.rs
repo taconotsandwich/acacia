@@ -41,8 +41,8 @@ role = "server"
 name = "player"
 "#;
 
-/// A project with `plans`, the world "arena" and a folder for the editor's
-/// state beside it.
+/// A project with `plans`, the package of the presets, the world "arena" and
+/// a folder for the editor's state beside it.
 struct Project {
     temp: tempfile::TempDir,
 }
@@ -65,9 +65,14 @@ impl Project {
     }
 
     fn write_plans(&self, plans: &str) {
+        self.write_manifest(&[MATCH.package], plans);
+    }
+
+    fn write_manifest(&self, packages: &[&str], plans: &str) {
         std::fs::create_dir_all(self.root()).unwrap();
         let manifest = format!(
-            "[project]\nname = \"arena-game\"\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n{plans}"
+            "[project]\nname = \"arena-game\"\nversion = \"0.1.0\"\n\n\
+             [engine.packages]\nenabled = {packages:?}\n{plans}"
         );
         std::fs::write(self.root().join("acacia.toml"), manifest).unwrap();
     }
@@ -196,7 +201,7 @@ fn play_offers_the_editors_plan_then_the_projects_then_the_packages() {
             default: count.default,
             limit: count.limit,
         })),
-        ..option("match", PlayPlanSource::Package("acacia-match-test"))
+        ..option("match", PlayPlanSource::Package("acacia-http"))
     };
     assert_eq!(
         plans,
@@ -210,12 +215,38 @@ fn play_offers_the_editors_plan_then_the_projects_then_the_packages() {
 }
 
 #[test]
-fn the_plans_need_no_manifest_and_no_project() {
+fn without_a_manifest_or_a_project_the_client_plan_is_the_only_one() {
     let project = Project::new("");
     std::fs::remove_file(project.root().join("acacia.toml")).unwrap();
 
-    assert_eq!(offered(&project.open().session), ["Client", "match"]);
-    assert_eq!(offered(&EditorSession::new()), ["Client", "match"]);
+    assert_eq!(offered(&project.open().session), ["Client"]);
+    assert_eq!(offered(&EditorSession::new()), ["Client"]);
+}
+
+#[test]
+fn a_preset_is_on_offer_only_with_its_package() {
+    let project = Project::new("");
+    let mut play = project.open();
+
+    let with: [&[&str]; 2] = [&["acacia-http"], &["acacia-http-server"]];
+    for packages in with {
+        project.write_manifest(packages, DUEL_AND_SOLO);
+        assert_eq!(
+            offered(&play.session),
+            ["Client", "duel", "solo", "match"],
+            "{packages:?}"
+        );
+    }
+    let without: [&[&str]; 2] = [&[], &["acacia-persistence"]];
+    for packages in without {
+        project.write_manifest(packages, DUEL_AND_SOLO);
+        assert_eq!(offered(&play.session), ["Client", "duel", "solo"], "{packages:?}");
+    }
+    let refusal = play.session.choose_play_plan("match", KEPT).unwrap_err();
+    assert_eq!(
+        refusal.to_string(),
+        "Play has no plan 'match'; its plans are: Client, duel, solo"
+    );
 }
 
 #[test]
@@ -246,6 +277,11 @@ fn a_manifest_that_cannot_be_read_is_refused_and_not_fatal() {
     play.session.choose_play_plan("broken", KEPT).unwrap_err();
     play.session.enter_play_plan(Some("broken")).unwrap_err();
     assert!(play.calls().is_empty());
+
+    project.write_manifest(&["acacia-of-another-engine"], "");
+    let error = play.session.play_plans().unwrap_err();
+    assert!(matches!(error, SessionPlanError::Manifest(_)), "{error:?}");
+    assert!(error.to_string().contains("acacia-of-another-engine"), "{error}");
 }
 
 #[test]
@@ -321,6 +357,29 @@ fn the_snapshot_follows_a_manifest_the_choice_or_play_found_changed() {
     project.write_plans("");
     play.session.enter_play_mode().unwrap();
     assert_eq!(published_names(&play.session), shown("Client", ["Client", "match"]));
+}
+
+#[test]
+fn the_snapshot_shows_a_preset_only_while_the_project_enables_its_package() {
+    let project = Project::new("");
+    let mut play = project.open();
+    let follow = |play: &mut Play| {
+        assert!(play.session.reread_play_plans(), "the plans on offer changed");
+        play.session.publish_snapshot();
+        assert!(!play.session.reread_play_plans(), "the change is published");
+        published_names(&play.session)
+    };
+    play.session.publish_snapshot();
+    assert_eq!(published_names(&play.session), shown("Client", ["Client", "match"]));
+
+    project.write_manifest(&[], "");
+    assert_eq!(follow(&mut play), shown("Client", ["Client"]));
+
+    let namesake = "[[plans.match.instance]]\nname = \"one\"\n";
+    project.write_manifest(&[MATCH.package], namesake);
+    assert_eq!(follow(&mut play), shown("Client", ["Client", "match"]));
+    let plans = published(&play.session).options;
+    assert_eq!(plans[1].source, PlayPlanSource::Project);
 }
 
 #[test]
@@ -605,6 +664,23 @@ fn a_chosen_plan_that_is_gone_gives_way_to_the_client_and_says_so_once() {
         CLIENT_PLAN,
         "the choice is made anew"
     );
+}
+
+#[test]
+fn a_chosen_preset_whose_package_is_disabled_is_a_plan_that_is_gone() {
+    let project = Project::new("");
+    let mut play = project.open();
+    play.session.choose_play_plan("match", KEPT).unwrap();
+    project.write_manifest(&[], "");
+    assert_eq!(chosen(&play.session).name, CLIENT_PLAN);
+    play.session.set_console_clear_on_play(false);
+
+    for _ in 0..2 {
+        play.session.enter_play_mode().unwrap();
+        assert_eq!(started_names(&play), ["client"]);
+        assert_eq!(said(&play, "Play starts 'Client': the chosen plan 'match' is gone."), 1);
+        play.session.exit_play_mode().unwrap();
+    }
 }
 
 #[test]

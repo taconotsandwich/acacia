@@ -105,8 +105,8 @@ Package: `acacia-editor`. Zone: tooling.
     undo step that preserves the multi-selection. Custom component editors and field drawers that
     support multi-edit get a section listing every selected node; the others get none, and their rows
     stay read-only under multi-selection.
-11. Play starts a plan: the editor's own, the project's or a package's `PlayPreset`, and the first
-    of them to use a name has it. A plan is refused before any of its games starts;
+11. Play starts a plan: the editor's, the project's or the `PlayPreset` of a package the project
+    enables; the first to use a name has it. A plan is refused before any of its games starts;
     `chosen_play_roles` names the roles whose builds it needs. A game starts in the world its plan
     names, a server without one in `[build].server_startup_world`, any other in the open document,
     which also stands for its own file, unsaved changes included. A game that refers to a published

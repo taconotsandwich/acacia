@@ -22,7 +22,7 @@ use support::{click_at, pointer_frame, run_until_idle, service_fixture_with};
 
 /// A preset that never uses bots.
 const MATCH: PlayPreset = PlayPreset {
-    package: "acacia-match-test",
+    package: "acacia-http",
     name: "match",
     counts: PresetCounts {
         servers: PresetCount { default: 0, limit: 1 },
@@ -43,7 +43,8 @@ pub(crate) fn initialize_editor_registry() {
     });
 }
 
-/// The editor with a project that wrote no plan.
+/// The editor with a project that wrote no plan and enables the package of the
+/// preset.
 struct Editor {
     _project: tempfile::TempDir,
     app: App,
@@ -57,7 +58,10 @@ impl Editor {
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
             project.path().join("acacia.toml"),
-            "[project]\nname = \"presets\"\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+            format!(
+                "[project]\nname = \"presets\"\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{:?}]\n",
+                MATCH.package
+            ),
         )
         .unwrap();
         let mut state = EditorState::default();

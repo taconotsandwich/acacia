@@ -177,6 +177,7 @@ members = [
     "crates/acacia-timeline-editor",
     "crates/acacia-tweening-editor",
     "crates/acacia-persistence-editor",
+    "crates/acacia-net-editor",
     "crates/acacia-video-editor",
     "crates/acacia-input-editor",
     "crates/acacia-window-editor",

@@ -31,6 +31,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"], optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-persistence-editor = { path = "../acacia-persistence-editor", optional = true }
+acacia-net-editor = { path = "../acacia-net-editor", default-features = false, optional = true }
 acacia-video-editor = { path = "../acacia-video-editor", optional = true }
 acacia-input-editor = { path = "../acacia-input-editor", optional = true }
 acacia-window-editor = { path = "../acacia-window-editor", optional = true }
@@ -482,6 +483,8 @@ editor-package-acacia-networking = [
     "acacia-editor-manifest/editor-package-acacia-networking",
     "acacia-import/acacia-networking",
     "acacia-editor-shaders/acacia-networking",
+    "acacia-net-editor/host",
+    "dep:acacia-net-editor",
 ]
 editor-package-acacia-persistence = [
     "acacia-runtime/acacia-persistence",

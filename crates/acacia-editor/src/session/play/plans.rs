@@ -79,33 +79,33 @@ pub struct PlayPlans {
 }
 
 impl PlayPlans {
-    /// What these plans say of the project's own.
+    /// What these plans say of the project's.
     pub(in crate::session) fn of_project(&self) -> ProjectPlanNames {
         match &self.problem {
             Some(problem) => Err(problem.clone()),
             None => Ok(self
                 .options
                 .iter()
-                .filter(|plan| plan.source == PlayPlanSource::Project)
-                .map(|plan| plan.name.clone())
+                .filter(|plan| plan.source != PlayPlanSource::Editor)
+                .map(|plan| (plan.name.clone(), plan.source))
                 .collect()),
         }
     }
 }
 
-/// The names of the project's plans in their order, or why they cannot be
-/// read.
-pub(in crate::session) type ProjectPlanNames = Result<Vec<String>, String>;
+/// The plans a project has beside the editor's own, in their order: those it
+/// wrote and those of the packages it enables. An error says why they cannot
+/// be read.
+pub(in crate::session) type ProjectPlanNames = Result<Vec<(String, PlayPlanSource)>, String>;
 
-/// A plan with what its games come from. `P` is what is known of a plan of the
-/// project beside its name.
-enum OfferedPlan<P = PlayPlan> {
+/// A plan with what its games come from.
+enum OfferedPlan {
     Client,
-    Project { name: String, plan: P },
+    Project { name: String, plan: PlayPlan },
     Preset(&'static PlayPreset),
 }
 
-impl<P> OfferedPlan<P> {
+impl OfferedPlan {
     fn name(&self) -> &str {
         match self {
             Self::Client => CLIENT_PLAN,
@@ -133,18 +133,22 @@ impl<P> OfferedPlan<P> {
 
 impl EditorSession {
     /// The plans Play can start: the editor's own, the project's by name, and
-    /// those of the packages. A name two of them use belongs to the first.
+    /// those of the packages the project enables. A name two of them use
+    /// belongs to the first.
     pub fn play_plans(&self) -> Result<Vec<PlayPlanOption>, SessionPlanError> {
-        let plans = self.offered_plans()?;
-        Ok(self.plan_options(&plans, self.chosen_among(&plans)))
+        let plans = named(&offered_plans(Path::new(self.project_path()))?);
+        let chosen = self.chosen_among(&plans);
+        Ok(self.plan_options(plans, chosen))
     }
 
-    /// The plans the editor shows, given the names of the project's.
+    /// The plans the editor shows, given the project's.
     pub(in crate::session) fn shown_play_plans(&self, project: ProjectPlanNames) -> PlayPlans {
-        let (plans, problem) = match project {
-            Ok(names) => (offered(names.into_iter().map(|name| (name, ()))), None),
-            Err(problem) => (vec![OfferedPlan::Client], Some(problem)),
+        let (project, problem) = match project {
+            Ok(plans) => (plans, None),
+            Err(problem) => (Vec::new(), Some(problem)),
         };
+        let mut plans = named(&[OfferedPlan::Client]);
+        plans.extend(project);
         // Play starts the stored choice alone while nobody can tell whether the
         // project still has it.
         let chosen = match &problem {
@@ -153,29 +157,32 @@ impl EditorSession {
         };
         PlayPlans {
             chosen: chosen.to_owned(),
-            options: self.plan_options(&plans, chosen),
+            options: self.plan_options(plans, chosen),
             problem,
         }
     }
 
     /// The name of the plan Play starts when it offers `plans`.
-    fn chosen_among<P>(&self, plans: &[OfferedPlan<P>]) -> &str {
+    fn chosen_among(&self, plans: &[(String, PlayPlanSource)]) -> &str {
         let chosen = self.play.plan_choice.plan();
-        if plans.iter().any(|plan| plan.name() == chosen) {
+        if plans.iter().any(|(name, _)| name == chosen) {
             chosen
         } else {
             CLIENT_PLAN
         }
     }
 
-    fn plan_options<P>(&self, plans: &[OfferedPlan<P>], chosen: &str) -> Vec<PlayPlanOption> {
+    fn plan_options(&self, plans: Vec<(String, PlayPlanSource)>, chosen: &str) -> Vec<PlayPlanOption> {
         plans
-            .iter()
-            .map(|plan| PlayPlanOption {
-                name: plan.name().to_owned(),
-                source: plan.source(),
-                chosen: plan.name() == chosen,
-                counts: plan.preset().map(|preset| self.preset_counts(preset)),
+            .into_iter()
+            .map(|(name, source)| PlayPlanOption {
+                chosen: name == chosen,
+                counts: crate::package::play_presets()
+                    .into_iter()
+                    .find(|preset| preset.name == name && source == PlayPlanSource::Package(preset.package))
+                    .map(|preset| self.preset_counts(preset)),
+                name,
+                source,
             })
             .collect()
     }
@@ -279,11 +286,6 @@ impl EditorSession {
         self.project_state_file("play-plan.toml")
     }
 
-    fn offered_plans(&self) -> Result<Vec<OfferedPlan>, SessionPlanError> {
-        let project = project_manifest(Path::new(self.project_path()))?;
-        Ok(offered(project.into_iter().flat_map(|project| project.plans)))
-    }
-
     /// The plan Play starts, with the name of the chosen one when that one is
     /// gone and the editor's own takes its place.
     fn chosen_plan(&self) -> Result<(OfferedPlan, Option<String>), SessionPlanError> {
@@ -299,7 +301,7 @@ impl EditorSession {
         if name == CLIENT_PLAN {
             return Ok(OfferedPlan::Client);
         }
-        find_plan(self.offered_plans()?, name)
+        find_plan(offered_plans(Path::new(self.project_path()))?, name)
     }
 
     /// The numbers `preset` starts with, none above its limit.
@@ -427,36 +429,45 @@ fn client_plan() -> PlayPlan {
     }
 }
 
-/// The editor's plan, then those of `project`, then the presets of the
-/// packages. A name two of them use belongs to the first.
-fn offered<P>(project: impl IntoIterator<Item = (String, P)>) -> Vec<OfferedPlan<P>> {
+/// The editor's plan, then those of the project at `project_root`, then the
+/// presets of the packages it enables. A name two of them use belongs to the
+/// first.
+fn offered_plans(project_root: &Path) -> Result<Vec<OfferedPlan>, SessionPlanError> {
     let mut plans = vec![OfferedPlan::Client];
+    let Some(manifest) = project_manifest(project_root)? else {
+        return Ok(plans);
+    };
+    let packages = manifest.resolve_engine_packages().map_err(unreadable_manifest)?;
     plans.extend(
-        project
+        manifest
+            .plans
             .into_iter()
             .map(|(name, plan)| OfferedPlan::Project { name, plan }),
     );
     for preset in crate::package::play_presets() {
-        if !plans.iter().any(|plan| plan.name() == preset.name) {
+        if packages.contains(preset.package) && !plans.iter().any(|plan| plan.name() == preset.name) {
             plans.push(OfferedPlan::Preset(preset));
         }
     }
+    Ok(plans)
+}
+
+fn named(plans: &[OfferedPlan]) -> Vec<(String, PlayPlanSource)> {
     plans
+        .iter()
+        .map(|plan| (plan.name().to_owned(), plan.source()))
+        .collect()
 }
 
-/// The names of the plans of the project at `project_root`.
+/// The plans the project at `project_root` has beside the editor's own.
 pub(in crate::session) fn project_plan_names(project_root: &Path) -> ProjectPlanNames {
-    project_manifest(project_root)
-        .map(|project| {
-            project
-                .into_iter()
-                .flat_map(|project| project.plans.into_keys())
-                .collect()
-        })
-        .map_err(|error| error.to_string())
+    let mut plans = named(&offered_plans(project_root).map_err(|error| error.to_string())?);
+    plans.retain(|(_, source)| *source != PlayPlanSource::Editor);
+    Ok(plans)
 }
 
-/// The `acacia.toml` of the project at `project_root`, when it has one.
+/// The manifest of the project at `project_root`. There is none without an
+/// `acacia.toml`.
 fn project_manifest(project_root: &Path) -> Result<Option<ProjectManifest>, SessionPlanError> {
     if project_root.as_os_str().is_empty() {
         return Ok(None);
@@ -464,8 +475,12 @@ fn project_manifest(project_root: &Path) -> Result<Option<ProjectManifest>, Sess
     match ProjectManifest::load(project_root) {
         Ok(manifest) => Ok(Some(manifest)),
         Err(ManifestError::NotFound(_)) => Ok(None),
-        Err(error) => Err(SessionPlanError::Manifest(Box::new(error))),
+        Err(error) => Err(unreadable_manifest(error)),
     }
+}
+
+fn unreadable_manifest(error: ManifestError) -> SessionPlanError {
+    SessionPlanError::Manifest(Box::new(error))
 }
 
 fn find_plan(plans: Vec<OfferedPlan>, name: &str) -> Result<OfferedPlan, SessionPlanError> {

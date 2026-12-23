@@ -2098,6 +2098,7 @@ dependencies = [
  "acacia-navigation-core-editor",
  "acacia-navigation2d-editor",
  "acacia-navigation3d-editor",
+ "acacia-net-editor",
  "acacia-node",
  "acacia-package-editor-fixture",
  "acacia-paths",
@@ -2183,6 +2184,7 @@ dependencies = [
  "acacia-import",
  "acacia-input-editor",
  "acacia-navigation-core-editor",
+ "acacia-net-editor",
  "acacia-project",
  "acacia-rendering-editor",
  "acacia-rendering2d-editor",
@@ -3934,6 +3936,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "acacia-net-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-editor",
+ "acacia-editor-protocol",
+ "acacia-engine-packages",
+ "acacia-project",
+ "tempfile",
 ]
 
 [[package]]
