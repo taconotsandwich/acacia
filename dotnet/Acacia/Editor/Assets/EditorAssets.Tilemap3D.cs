@@ -10,7 +10,7 @@ public static partial class EditorAssets
     /// <paramref name="projectPath"/>, as one undo step.
     /// </summary>
     /// <returns>The id of the asset written.</returns>
-    public static AssetId WriteTileData(string projectPath, TileData3D data, string undoLabel)
+    public static AssetId WriteTileData3D(string projectPath, TileData3D data, string undoLabel)
     {
         EditorApi.RequireBridge();
         ArgumentNullException.ThrowIfNull(data);

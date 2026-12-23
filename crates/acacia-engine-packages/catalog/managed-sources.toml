@@ -2895,7 +2895,7 @@ files = [
 ]
 
 [[projects.groups]]
-requirements = [["acacia-tilemap"]]
+requirements = [["acacia-tilemap"], ["acacia-rendering"], ["acacia-ui"]]
 files = [
   "Assets/EditorAssets.Tilemap2D.cs",
 ]
@@ -2904,12 +2904,12 @@ files = [
 requirements = [["acacia-tilemap3d"]]
 files = [
   "Tilemap3D/EditorTileData3D.cs",
-  "Assets/EditorAssets.Tilemap3D.cs",
 ]
 
 [[projects.groups]]
 requirements = [["acacia-tilemap3d"], ["acacia-rendering"], ["acacia-ui"]]
 files = [
+  "Assets/EditorAssets.Tilemap3D.cs",
   "Tilemap3D/Tilemap3DPaintMode.cs",
   "Tilemap3D/Tilemap3DBrush.cs",
   "EditorPluginBootstrap.Tilemap3D.cs",

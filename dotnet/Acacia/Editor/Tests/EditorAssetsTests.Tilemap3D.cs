@@ -9,7 +9,7 @@ namespace Acacia.Editor.Tests;
 public sealed partial class EditorAssetsTests
 {
     [Fact]
-    public void WriteTileDataSavesTheTileData3DGridAsOneUndoStep()
+    public void WriteTileData3DSavesTheGridAsOneUndoStep()
     {
         string library =
             OperatingSystem.IsWindows() ? "acacia_editor.dll"
@@ -30,7 +30,7 @@ public sealed partial class EditorAssetsTests
         {
             using var data = new TileData3D();
             data.SetTile(cell, 7, CellOrientation.Identity.RotateX());
-            id = EditorAssets.WriteTileData("assets/levels/dungeon.tile-data-3d", data, "Paint dungeon");
+            id = EditorAssets.WriteTileData3D("assets/levels/dungeon.tile-data-3d", data, "Paint dungeon");
             using var saved = TileData3D.FromBytes(EditorAssets.ReadBytes(id));
             (written, writtenBounds) = (data.GetTile(cell), data.CellBounds);
             (read, readBounds) = (saved.GetTile(cell), saved.CellBounds);

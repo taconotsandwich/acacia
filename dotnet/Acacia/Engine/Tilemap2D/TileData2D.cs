@@ -11,7 +11,7 @@ namespace Acacia.Engine.Tilemap2D;
 /// tileset: the data names none. Backed by a native handle; release it with
 /// <see cref="Dispose"/>. The asset byte codec is internal to the engine
 /// and the editor, since building asset bytes is authoring; an editor
-/// script saves the grid with <c>EditorAssets.WriteTileData</c>.
+/// script saves the grid with <c>EditorAssets.WriteTileData2D</c>.
 /// </remarks>
 public sealed class TileData2D : IDisposable
 {
