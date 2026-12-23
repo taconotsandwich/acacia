@@ -64,7 +64,10 @@ sender, so several applications in one process share that subscriber.
    anything else.
 4. The tracing layer keeps every error and every warning except Vulkan
    loader chatter, keeps info and debug only from first-party targets,
-   and drops trace. Errors carry a backtrace when one is captured.
+   and drops trace. Errors carry a backtrace when one is captured. An
+   entry's text is the event's message, then its other fields as
+   `name=value`, as the `tracing_subscriber` formatter writes them, less
+   the `log.` fields of a bridged `log` record.
 5. Dropping a `ConsoleLogSubscription` removes its sender under the lock,
    so no delivery reaches it afterwards and its channel closes.
 6. No `unsafe` code (`forbid(unsafe_code)`).

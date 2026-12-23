@@ -6,7 +6,9 @@ use std::sync::Arc;
 use acacia_console::LogLevel;
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_events::{EngineEventQueue, EventBlock, EventDraft, EventId, EventPhase, entity_to_u64};
+use acacia_events::{
+    EngineEventQueue, EventBlock, EventDraft, EventId, EventPhase, RETAINED_EVENT_FRAMES, entity_to_u64,
+};
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBindingId, UIBindingWrite, UICollectionChange,
     UICollectionField, UICollectionId, UICollectionKey, UICollectionRecord, UICommandError, UIEventId, UIEventPhase,
@@ -505,6 +507,31 @@ fn events_the_proxy_cannot_decode_are_dropped_with_a_warning_that_counts_them() 
     );
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].authored_id(), "go");
+}
+
+#[test]
+fn ui_events_retired_before_they_are_forwarded_are_named_in_the_warning() {
+    let (mut world, canvas) = mount_world();
+    let mut forwarder = EditorDomForwarder::default();
+    forwarder.present(canvas);
+    forwarder.forward(&world).expect("the canvas is sent");
+    let first = world.resource::<EngineEventQueue>().next_cursor();
+    push_undecodable(&mut world, canvas);
+    push_undecodable(&mut world, canvas);
+    for _ in 0..RETAINED_EVENT_FRAMES {
+        world.resource_mut::<EngineEventQueue>().begin_frame();
+    }
+    let oldest = world.resource::<EngineEventQueue>().oldest_cursor();
+    assert!(oldest > first + 1, "both events retired");
+
+    let warnings = logged(LogLevel::Warning, || assert!(forwarder.forward(&world).is_none()));
+    assert_eq!(
+        warnings,
+        [format!(
+            "UI events retired before they were forwarded to the editor session thread cursor={first} \
+             oldest={oldest}"
+        )]
+    );
 }
 
 #[test]

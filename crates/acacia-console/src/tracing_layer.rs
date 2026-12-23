@@ -43,9 +43,9 @@ where
     fn on_event(&self, event: &Event<'_>, _ctx: layer::Context<'_, S>) {
         let metadata = event.metadata();
 
-        let mut message = String::new();
-        let mut visitor = MessageVisitor(&mut message);
-        event.record(&mut visitor);
+        let mut text = EntryText::default();
+        event.record(&mut text);
+        let message = text.into_message();
 
         if !should_capture(*metadata.level(), metadata.target(), &message) {
             return;
@@ -132,23 +132,41 @@ fn is_vulkan_loader_noise(message: &str) -> bool {
         || trimmed.contains("objects: (type:")
 }
 
-/// Visitor that extracts the message field from a tracing event.
-struct MessageVisitor<'a>(&'a mut String);
+/// The text of an entry: the event's message, then its other fields as
+/// `name=value`, the way `tracing_subscriber`'s formatter writes them. The
+/// `log.` fields that `tracing-log` adds to a bridged `log` record are left
+/// out, as that formatter leaves them out.
+#[derive(Default)]
+struct EntryText {
+    message: String,
+    fields: Vec<String>,
+}
 
-impl<'a> tracing::field::Visit for MessageVisitor<'a> {
+impl EntryText {
+    fn into_message(self) -> String {
+        let mut parts = Vec::with_capacity(self.fields.len() + 1);
+        if !self.message.is_empty() {
+            parts.push(self.message);
+        }
+        parts.extend(self.fields);
+        parts.join(" ")
+    }
+}
+
+impl tracing::field::Visit for EntryText {
     fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
-        if field.name() == "message" {
-            *self.0 = format!("{:?}", value);
-        } else if self.0.is_empty() {
-            *self.0 = format!("{} = {:?}", field.name(), value);
+        match field.name() {
+            "message" => self.message = format!("{value:?}"),
+            name if name.starts_with("log.") => {}
+            name => self.fields.push(format!("{name}={value:?}")),
         }
     }
 
     fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
         if field.name() == "message" {
-            *self.0 = value.to_string();
-        } else if self.0.is_empty() {
-            *self.0 = format!("{} = {}", field.name(), value);
+            self.message = value.to_owned();
+        } else {
+            self.record_debug(field, &value);
         }
     }
 }
