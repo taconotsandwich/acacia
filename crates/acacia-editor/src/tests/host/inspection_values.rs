@@ -203,6 +203,74 @@ fn set_value_writes_an_array_of_tables_and_undo_restores_it() {
     assert!(!host.session.snapshot().can_undo, "one SetValue is one undo step");
 }
 
+/// SetValue on a component's scalar field writes the node it names and
+/// leaves the selection alone, so the edit is its only undo step.
+#[test]
+fn set_value_on_a_component_field_keeps_the_selection() {
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.Marker").unwrap(),
+        "Marker",
+        "Test Marker",
+        ComponentCategory::Rendering,
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("weight", "Weight", FieldType::F32));
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+    let nodes = ["a", "b"].map(|id| {
+        let mut node = Node::new(id, id.to_uppercase());
+        node.components.insert(
+            "Marker".to_string(),
+            acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+                "weight".to_string(),
+                acacia_binary::Value::Float(1.0),
+            )])),
+        );
+        node
+    });
+    let mut state = EditorState::default();
+    state.set_component_manifest(manifest);
+    state.set_nodes(nodes.to_vec());
+    state.select_node("a");
+    let mut host = EditorFixture::with_session(EditorSession::from_state(state));
+    let weight = |host: &EditorFixture, node: usize| {
+        host.session.snapshot().nodes[node].components["Marker"]
+            .get("weight")
+            .and_then(acacia_binary::Value::as_float)
+    };
+    let head = host.session.undo_history_head();
+
+    let set = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
+            .with_argument("node", "b".into())
+            .with_argument("componentType", "acacia.test.Marker".into())
+            .with_argument("path", "weight".into())
+            .with_argument(
+                "value",
+                object([
+                    ("kind", "Value".into()),
+                    ("value", object([("float", EditorHostValue::F64(2.0))])),
+                ]),
+            ),
+    );
+    assert!(set.is_success(), "{set:?}");
+    assert_eq!(weight(&host, 1), Some(2.0));
+    assert_eq!(host.session.snapshot().selected_node_ids, ["a"]);
+
+    let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Undo"));
+    assert!(undo.is_success(), "{undo:?}");
+    assert_eq!(weight(&host, 1), Some(1.0));
+    assert_eq!(
+        host.session.undo_history_head().0,
+        head.0,
+        "one SetValue is one undo step"
+    );
+    assert_eq!(host.session.snapshot().selected_node_ids, ["a"]);
+}
+
 const TURRET: &str = "script://GameAssembly/Game.Turret";
 
 /// A turret's component editor: it refuses a negative `Count` and keeps
