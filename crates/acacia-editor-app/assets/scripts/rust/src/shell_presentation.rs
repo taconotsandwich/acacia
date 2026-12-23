@@ -171,6 +171,7 @@ impl EditorShell {
             self.projects.reset_dialog();
             self.rename = rename::Rename::default();
             self.build = build::Build::default();
+            self.plans = play_plans::PlanMenu::default();
             self.viewport.game = Default::default();
             self.viewport.tools = Default::default();
             self.activity.clear();
@@ -298,6 +299,7 @@ impl EditorShell {
         presentation::publish_transport(&doc, &snapshot.snapshot, &workflow);
         self.build
             .publish(&doc, &snapshot.snapshot, &workflow, &mut self.collections);
+        self.plans.publish(&doc, &snapshot.snapshot, &mut self.collections);
         self.activity.publish(&doc, &snapshot.snapshot, &mut self.collections);
         self.profiler.publish(
             &doc,

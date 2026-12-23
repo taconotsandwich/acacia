@@ -52,19 +52,6 @@ const PRIMARY_MODIFIER: &str = if cfg!(target_os = "macos") {
     "ControlLeft"
 };
 
-fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
-    frames.begin_frame();
-    frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
-    host_frame(app);
-}
-
-fn click_at(app: &mut App, position: [f32; 2]) {
-    pointer_frame(app, position, true);
-    pointer_frame(app, position, false);
-    run_until_idle(app);
-}
-
 /// Where paint draws an edge `x` layout pixels into the primary window: on
 /// the nearest edge of the window's device pixels, halves up. Layout keeps
 /// fractions, and the f32 sums that place two boxes in the window can leave
@@ -301,6 +288,8 @@ mod build;
 
 #[path = "editor/game_input.rs"]
 mod game_input;
+#[path = "editor/play_plans.rs"]
+mod play_plans;
 #[path = "editor/transport.rs"]
 mod transport;
 

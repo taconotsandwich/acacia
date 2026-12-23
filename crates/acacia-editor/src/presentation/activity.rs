@@ -1,7 +1,7 @@
 mod input_debugger;
 mod log_view;
 pub use input_debugger::{input_debugger_rows, input_debugger_status, input_trace_rows};
-pub use log_view::{LogPanel, LogView};
+pub use log_view::{LogGame, LogGames, LogPanel, LogView};
 
 use std::collections::HashSet;
 
@@ -14,6 +14,9 @@ pub struct LogRow {
     pub summary: String,
     pub detail: String,
     pub source: String,
+    /// The game that wrote the entry. Empty for the editor's own entries, and
+    /// while the Console does not tell the games apart.
+    pub game: String,
     pub selected: bool,
 }
 
@@ -47,17 +50,25 @@ pub struct LogOptions {
     pub collapse_duplicates: bool,
 }
 
-pub fn visible_log_entries(snapshot: &EditorPanelSnapshot, options: LogOptions) -> Vec<(usize, ConsoleEntry)> {
+/// The entries `options` show, by their place in the Console. `game` names
+/// whose entries those are once the Console tells the games apart; an entry
+/// then repeats only what the same game wrote.
+pub fn visible_log_entries(
+    snapshot: &EditorPanelSnapshot,
+    options: LogOptions,
+    game: Option<&LogGame>,
+) -> Vec<(usize, ConsoleEntry)> {
     let mut rows = Vec::new();
-    let mut seen = HashSet::<(&'static str, String, String)>::new();
+    let mut seen = HashSet::<(&'static str, String, String, Option<String>)>::new();
     for (index, entry) in console_entries_with_diagnostics(snapshot).into_iter().enumerate() {
-        if !log_level_visible(&entry.level, options) {
+        if !log_level_visible(&entry.level, options) || game.is_some_and(|game| !game.shows(&entry)) {
             continue;
         }
         let signature = (
             log_level_label(&entry.level),
             entry.source.clone(),
             entry.message.clone(),
+            entry.instance.clone().filter(|_| game.is_some()),
         );
         if options.collapse_duplicates && !seen.insert(signature) {
             continue;
@@ -122,13 +133,16 @@ fn task_message(job: &RunJobSnapshot) -> String {
     }
 }
 
-pub fn log_row(index: usize, entry: &ConsoleEntry, selected: bool) -> LogRow {
+/// The row of `entry`, which names its game when the Console tells the games
+/// apart.
+pub fn log_row(index: usize, entry: &ConsoleEntry, selected: bool, names_games: bool) -> LogRow {
     LogRow {
         index: index as i32,
         level: String::from(log_level_label(&entry.level)),
         summary: String::from(log_summary(&entry.message).as_str()),
         detail: String::from(entry.message.as_str()),
         source: String::from(entry.source.as_str()),
+        game: entry.instance.clone().filter(|_| names_games).unwrap_or_default(),
         selected,
     }
 }

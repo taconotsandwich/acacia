@@ -89,10 +89,11 @@ fn log_rows_filter_collapse_and_keep_detail() {
             show_error: true,
             collapse_duplicates: true,
         },
+        None,
     );
     assert_eq!(visible.iter().map(|(i, _)| *i).collect::<Vec<_>>(), vec![1, 2]);
 
-    let row = log_row(2, &visible[1].1, true);
+    let row = log_row(2, &visible[1].1, true, false);
     assert_eq!(row.index, 2);
     assert_eq!(row.level.as_str(), "Error");
     assert_eq!(row.summary.as_str(), "Script build failed");
@@ -121,10 +122,11 @@ fn log_rows_include_derived_validation_diagnostics() {
             show_error: true,
             collapse_duplicates: false,
         },
+        None,
     );
 
     assert_eq!(visible.iter().map(|(i, _)| *i).collect::<Vec<_>>(), vec![1]);
-    let row = log_row(visible[0].0, &visible[0].1, true);
+    let row = log_row(visible[0].0, &visible[0].1, true, false);
     assert_eq!(row.index, 1);
     assert_eq!(row.level.as_str(), "Warn");
     assert_eq!(row.source.as_str(), "validation");

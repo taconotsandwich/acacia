@@ -202,6 +202,7 @@ impl EditorState {
             play_session_state: crate::play::PlaySessionState::Stopped,
             play_instances: Vec::new(),
             play_focus: None,
+            play_plans: Default::default(),
             script_reload_locked: false,
             console_collapse_enabled: false,
             package_refresh_recovery_pending: false,

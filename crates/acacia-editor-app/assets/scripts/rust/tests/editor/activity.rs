@@ -7,6 +7,8 @@ use acacia_ui_api::{
 
 #[path = "activity/follow.rs"]
 mod follow;
+#[path = "activity/games.rs"]
+mod games;
 
 pub(super) fn show(app: &mut App, panel: &str) {
     select(app, panel);

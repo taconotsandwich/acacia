@@ -4,11 +4,13 @@ use std::sync::{
 };
 
 use acacia_editor::play::{
-    PlayCursor, PlayError, PlayInput, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayTextInput, PlayViewport,
+    PlayCursor, PlayError, PlayInput, PlayLaunchValue, PlayModeBackend, PlaySessionStart, PlayStepResult,
+    PlayTextInput, PlayViewport,
 };
 use acacia_node::NodeFile;
 
-#[derive(Debug, Default)]
+/// A game that draws nothing. The games of a plan share all but their worlds.
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Backend {
     world: Option<NodeFile>,
     pub(crate) steps: Arc<AtomicUsize>,
@@ -21,6 +23,8 @@ pub(crate) struct Backend {
     /// The input the editor sent the game, in order.
     pub(crate) inputs: Arc<Mutex<Vec<PlayInput>>>,
     pub(crate) pending_input: Arc<Mutex<acacia_input::injection::PendingInput>>,
+    /// The launch values the next game that steps publishes.
+    pub(crate) publishes: Arc<Mutex<Vec<PlayLaunchValue>>>,
 }
 
 impl PlayModeBackend for Backend {
@@ -39,7 +43,10 @@ impl PlayModeBackend for Backend {
             return Err(PlayError::backend("the step broke"));
         }
         self.steps.fetch_add(frames as usize, Ordering::SeqCst);
-        Ok(PlayStepResult::default())
+        Ok(PlayStepResult {
+            published_values: std::mem::take(&mut *self.publishes.lock().unwrap()),
+            ..PlayStepResult::default()
+        })
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
@@ -49,6 +56,13 @@ impl PlayModeBackend for Backend {
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
         self.world.clone().ok_or(PlayError::NotActive)
+    }
+
+    fn new_instance(&self) -> Option<Box<dyn PlayModeBackend + Send>> {
+        Some(Box::new(Self {
+            world: None,
+            ..self.clone()
+        }))
     }
 
     fn is_active(&self) -> bool {

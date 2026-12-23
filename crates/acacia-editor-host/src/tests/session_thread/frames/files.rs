@@ -102,7 +102,7 @@ fn timeline_session(
 
 /// Wait until the published snapshot `shows` what the test looks for, and say
 /// whether that happened before [`HANDOFF_TIMEOUT`].
-fn publishes(handle: &SessionHandle, shows: impl Fn(&EditorPanelSnapshot) -> bool) -> bool {
+pub(super) fn publishes(handle: &SessionHandle, shows: impl Fn(&EditorPanelSnapshot) -> bool) -> bool {
     let started = Instant::now();
     while started.elapsed() < HANDOFF_TIMEOUT {
         if shows(&handle.read().snapshot) {
@@ -163,6 +163,39 @@ fn an_idle_live_session_shows_player_settings_another_editor_wrote() {
     assert!(
         publishes(&handle, |snapshot| snapshot.player_window_size == (640, 360)),
         "the player settings on disk never reached the frontend"
+    );
+    thread.stop().unwrap();
+}
+
+#[test]
+fn an_idle_live_session_offers_the_plans_another_editor_wrote() {
+    crate::initialize_editor_registry();
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("plans");
+    let launcher = launcher_in(&temp.path().join("user"));
+    EditorSession::create_project(&root, None).unwrap();
+    let manifest = root.join("acacia.toml");
+    let (thread, _logs) = live_session_of(move || {
+        let (session, _) = EditorSession::open_project(&root, None).unwrap();
+        session.with_launcher(launcher)
+    });
+    let handle = thread.handle();
+    watched(&handle);
+    assert!(settles(&handle), "an idle session keeps finding news");
+
+    let authored = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(
+        &manifest,
+        format!("{authored}\n[[plans.solo.instance]]\nname = \"one\"\n"),
+    )
+    .unwrap();
+
+    assert!(
+        publishes(&handle, |snapshot| {
+            let plans = snapshot.play_plans.options.iter();
+            plans.map(|plan| plan.name.as_str()).eq(["Client", "solo"])
+        }),
+        "the plans on disk never reached the frontend"
     );
     thread.stop().unwrap();
 }

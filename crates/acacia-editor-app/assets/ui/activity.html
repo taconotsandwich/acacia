@@ -11,6 +11,9 @@ input[type="checkbox"].mono-check::before, input[type="checkbox"].mono-check::af
 input[type="checkbox"].mono-check:checked { background-color: var(--accent); }
 input[type="checkbox"].mono-check:checked::after { content: ""; display: block; position: absolute; left: 3px; top: 3px; width: 4px; height: 4px; border-radius: 1px; background-color: var(--text-on-accent); }
 .mono-check-wrap span { white-space: nowrap; }
+.log-games { flex-shrink: 0; }
+#log-game { appearance: base-select; width: 132px; height: 22px; min-height: 0; padding: 0 7px; border-width: 0; overflow: hidden; font-size: 11px; }
+#log-game:open ~ .tooltip { visibility: hidden; }
 #console-command { flex-grow: 1; min-width: 0; height: 22px; padding: 0 7px; background-color: var(--bg-inset); border-width: 0; border-radius: var(--r-sm); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); font-size: 12px; }
 #console-command:focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
 #logs, #tasks, #debugger, #input-debugger, #input-trace { flex-grow: 1; min-height: 0; padding: 2px 4px; }
@@ -27,6 +30,7 @@ input[type="checkbox"].mono-check:checked::after { content: ""; display: block; 
 .log-row.Warn .log-summary, .log-detail-heading.Warn .log-level { color: var(--warn); }
 .log-row.Error .log-summary, .log-detail-heading.Error .log-level { color: var(--danger); }
 .log-source { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: var(--text-3); }
+.log-game { max-width: 96px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); font-weight: 600; }
 .log-detail { display: flex; flex-direction: column; height: 33.333%; min-height: 76px; max-height: 220px; flex-shrink: 0; margin: 4px; padding: 6px 8px; gap: 4px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-subpanel); overflow: hidden; }
 .log-detail-heading { display: flex; flex-direction: row; align-items: flex-start; height: 32px; flex-shrink: 0; gap: 6px; }
 .log-level { min-width: 56px; flex-shrink: 0; white-space: nowrap; font-weight: 700; }
@@ -65,9 +69,13 @@ progress.task-progress { width: 60px; height: 4px; flex-shrink: 0; border-width:
   <div id="log-row" class="log-row" acacia-item-key="$key" acacia-bind-class="$item.class" acacia-focusable="false" interestfor="log-row-tip" style="height: 20px">
     <div class="row-icon"></div>
     <label class="log-summary" acacia-bind-text="$item.summary"></label>
+    <label id="log-row-game" class="log-game" acacia-bind-hidden="!$item.named" acacia-bind-text="$item.game"></label>
     <label class="log-source" acacia-bind-text="$item.source"></label>
     <editor-bound-tooltip text="$item.summary" variant="inset-tip" style="position-area: bottom span-right;" id="log-row-tip"></editor-bound-tooltip>
   </div>
+</template>
+<template name="log-game-option">
+  <option id="log-game-option" class="field-enum-option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>
 </template>
 <template name="task-row">
   <div class="task-row" acacia-item-key="$key" acacia-bind-class="$item.class" style="height: 24px">
@@ -99,6 +107,7 @@ progress.task-progress { width: 60px; height: 4px; flex-shrink: 0; border-width:
       <label class="flat-toggle-wrap" interestfor="log-warn-tip"><input id="log-warn" type="checkbox" class="flat-toggle" acacia-bind-checked="log-warn" acacia-focusable="false" aria-label="Show warning messages"><img src="project://assets/ui/icons/exclamation-triangle.png"><editor-tooltip text="Show warning messages" id="log-warn-tip"></editor-tooltip></label>
       <label class="flat-toggle-wrap" interestfor="log-error-tip"><input id="log-error" type="checkbox" class="flat-toggle" acacia-bind-checked="log-error" acacia-focusable="false" aria-label="Show error messages"><img src="project://assets/ui/icons/x-circle.png"><editor-tooltip text="Show error messages" id="log-error-tip"></editor-tooltip></label>
       <label class="mono-check-wrap" interestfor="log-collapse-tip"><input id="log-collapse" type="checkbox" class="mono-check" acacia-bind-checked="log-collapse" acacia-focusable="false"><span>Collapse</span><editor-tooltip text="Collapse duplicate entries" style="position-area: bottom span-right;" id="log-collapse-tip"></editor-tooltip></label>
+      <div id="log-games" class="log-games" acacia-bind-hidden="!log-games"><select id="log-game" class="select" acacia-items="log-game-options" acacia-item-template="log-game-option" aria-label="Show entries of" interestfor="log-game-tip"></select><editor-tooltip text="Show the entries of one game" id="log-game-tip"></editor-tooltip></div>
       <input id="console-command" placeholder="command (e.g. help, spawn-empty)">
     </div>
     <acacia-list-view id="logs" acacia-items="logs" acacia-item-template="log-row" aria-multiselectable="false" acacia-overscan="3"></acacia-list-view>
@@ -106,6 +115,7 @@ progress.task-progress { width: 60px; height: 4px; flex-shrink: 0; border-width:
       <div class="log-detail-heading" acacia-bind-class="log-selected-class">
         <label class="log-level" acacia-bind-text="log-selected-level"></label>
         <label class="log-detail-summary" acacia-bind-text="log-selected-summary"></label>
+        <label id="log-detail-game" class="log-game" acacia-bind-hidden="!log-selected-named" acacia-bind-text="log-selected-game"></label>
         <label class="log-detail-source" acacia-bind-text="log-selected-source"></label>
       </div>
       <label class="log-detail-message" acacia-bind-text="log-selected-detail"></label>

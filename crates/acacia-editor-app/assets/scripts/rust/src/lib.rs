@@ -1,5 +1,10 @@
 #![forbid(unsafe_code)]
 
+/// The editor driver, which the integration tests share, names this crate as
+/// they do.
+#[cfg(test)]
+extern crate self as acacia_editor_ui;
+
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
 
 use acacia_core::Entity;
@@ -15,6 +20,9 @@ use platform::EditorPlatform;
 use profiler::EditorProfiler;
 use surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use workflow::EditorWorkflow;
+
+#[cfg(test)]
+use play_plans::tests::initialize_editor_registry;
 
 pub mod actions;
 pub mod authoring;
@@ -46,6 +54,7 @@ mod native_context;
 mod notifications;
 pub mod panels;
 pub mod platform;
+mod play_plans;
 pub mod presentation;
 pub mod profiler;
 mod projects;
@@ -94,6 +103,7 @@ pub struct EditorShell {
     dock: dock::view::DockView,
     activity: activity::Activity,
     build: build::Build,
+    plans: play_plans::PlanMenu,
     profiler: profiler::Profiler,
     notifications: notifications::Notifications,
     menus: menus::Menus,
@@ -415,7 +425,7 @@ impl Update for EditorShell {
             let build = cx
                 .resource::<EditorWorkflow>()
                 .and_then(|workflow| self.build.handle(event, &session, &workflow, Some(&doc)));
-            if let Some(result) = build {
+            if let Some(result) = build.or_else(|| self.plans.handle(event, &session, &doc)) {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;

@@ -6,6 +6,7 @@ use crate::state::EditorState;
 use crate::{EditorHistoryReplay, EditorTransactionId};
 use acacia_import::ProjectImportService;
 
+use super::play::{ProjectPlanNames, project_plan_names};
 use super::project;
 use crate::project::EditorProjectError;
 
@@ -160,6 +161,9 @@ pub(super) struct WorkspaceDomain {
     /// once it changed.
     player_settings_stamp: Option<FileStamp>,
     player_window_size: (u32, u32),
+    /// The same of the project's `acacia.toml` and the names of its plans.
+    play_plans_stamp: Option<FileStamp>,
+    project_plans: ProjectPlanNames,
 }
 
 impl Default for WorkspaceDomain {
@@ -185,8 +189,11 @@ impl WorkspaceDomain {
             import_worker: None,
             player_settings_stamp: None,
             player_window_size: project::player_window_size(None),
+            play_plans_stamp: None,
+            project_plans: Ok(Vec::new()),
         };
         workspace.reread_player_settings();
+        workspace.reread_play_plans();
         workspace
     }
 
@@ -205,6 +212,8 @@ impl WorkspaceDomain {
         self.import_service = Some(import_service);
         self.player_settings_stamp = None;
         self.reread_player_settings();
+        self.play_plans_stamp = None;
+        self.reread_play_plans();
     }
 
     /// The window size the project's player settings give the built player,
@@ -224,6 +233,22 @@ impl WorkspaceDomain {
             })
         }) {
             self.player_window_size = size;
+        }
+    }
+
+    /// The names of the project's plans, as the workspace last read them.
+    pub(super) fn project_plans(&self) -> &ProjectPlanNames {
+        &self.project_plans
+    }
+
+    /// Read the names of the project's plans again if its `acacia.toml` changed
+    /// since the workspace last read it. The editor and the user both write it.
+    pub(super) fn reread_play_plans(&mut self) {
+        let project_root = Path::new(self.state.project_path());
+        if let Some(plans) = read_if_changed(&project_root.join("acacia.toml"), &mut self.play_plans_stamp, |_| {
+            project_plan_names(project_root)
+        }) {
+            self.project_plans = plans;
         }
     }
 

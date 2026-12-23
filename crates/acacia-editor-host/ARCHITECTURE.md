@@ -29,7 +29,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `startup`, `launcher`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, the session's launcher, the `acacia` command line that runs the Launcher routes (`CliLauncher`, `run_route`), project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
-| `editor_services`, `background_work`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
+| `editor_services`, `background_work`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator` (its scan also finds an `acacia.toml` another program wrote), `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter`; `SessionFrame::close_requested` hands a request to close to the frontend of an editor with a window |
 | `live_routes`, `live_response` | `live_routes` serves a route by its scope, on the session, in the services, from the board, in loaded C# editor code or, for a Project route whose work or arguments no crate linked here handles, in an `acacia` worker (`ControlRoute`); a headless editor refuses the Window scope |
 | `builds`, `script_build`, `play_builds` | `BuildService` and its workers, the `BuildRoles` a build or a check of the builds is about, `RouteRunner` (`builds::route_runner`) running a Project route in an `acacia` process among them; the play build gate |

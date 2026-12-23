@@ -480,8 +480,12 @@ impl BackgroundWorkCoordinator {
         if scan_due && session.reread_recent_projects() {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
         }
-        // Another editor rewriting the player settings is checked the same way.
+        // Another editor rewriting the player settings or the plans of the
+        // project is checked the same way.
         if scan_due && session.reread_player_settings() {
+            extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
+        }
+        if scan_due && session.reread_play_plans() {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
         }
         if !asset_changes.is_empty() {

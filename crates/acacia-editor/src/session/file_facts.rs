@@ -1,4 +1,5 @@
 use super::EditorSession;
+use super::play::ProjectPlanNames;
 use crate::package::{FileFact, file_facts};
 use crate::presentation::GameViewSize;
 use crate::{
@@ -8,15 +9,18 @@ use crate::{
 };
 
 /// What the snapshot shows from files the session does not own: another
-/// window can rewrite the recents, and any editor a package's file facts
-/// or the player settings. A package's facts come from assets, so the
-/// import watcher reports their edits; the recents and the
-/// player settings are checked by [`EditorSession::reread_recent_projects`]
-/// and [`EditorSession::reread_player_settings`]. The engine packages of a
-/// viewed role stay with the session's role view, which reads them here.
+/// window can rewrite the recents, and any editor a package's file facts,
+/// the player settings or the project's plans. A package's facts come from
+/// assets, so the import watcher reports their edits; the recents, the player
+/// settings and the plans are checked by
+/// [`EditorSession::reread_recent_projects`],
+/// [`EditorSession::reread_player_settings`] and
+/// [`EditorSession::reread_play_plans`]. The engine packages of a viewed role
+/// stay with the session's role view, which reads them here.
 pub(super) struct FileFacts {
     recent_projects: Vec<RecentProjectEntry>,
     player_window_size: (u32, u32),
+    project_plans: ProjectPlanNames,
     /// The packages' facts, in package order.
     packages: Vec<Box<dyn FileFact>>,
 }
@@ -28,6 +32,7 @@ impl FileFacts {
         Self {
             recent_projects: session.recent_projects.clone(),
             player_window_size: session.workspace.player_window_size(),
+            project_plans: session.workspace.project_plans().clone(),
             packages: file_facts()
                 .into_iter()
                 .filter_map(|provider| (provider.read)(session))
@@ -41,6 +46,7 @@ impl FileFacts {
         Self {
             recent_projects: snapshot.recent_projects.clone(),
             player_window_size: snapshot.player_window_size,
+            project_plans: snapshot.play_plans.of_project(),
             packages: file_facts()
                 .into_iter()
                 .filter_map(|provider| (provider.of)(snapshot))
@@ -48,9 +54,10 @@ impl FileFacts {
         }
     }
 
-    pub(super) fn fill(self, snapshot: &mut EditorPanelSnapshot) {
+    pub(super) fn fill(self, session: &EditorSession, snapshot: &mut EditorPanelSnapshot) {
         snapshot.recent_projects = self.recent_projects;
         snapshot.player_window_size = self.player_window_size;
+        snapshot.play_plans = session.shown_play_plans(self.project_plans);
         // A package's fact goes on top of the core ones, in package order.
         // The packages that fill the Timeline panel exclude each other by
         // asset type, so this order shows in no snapshot.
@@ -97,6 +104,14 @@ impl EditorSession {
     pub fn reread_player_settings(&mut self) -> bool {
         self.workspace.reread_player_settings();
         self.workspace.player_window_size() != self.snapshots.read().snapshot.player_window_size
+    }
+
+    /// Read the project's plans again if its `acacia.toml` changed since this
+    /// last read it, and report whether their names differ from the published
+    /// ones, so a caller polling the disk can publish.
+    pub fn reread_play_plans(&mut self) -> bool {
+        self.workspace.reread_play_plans();
+        *self.workspace.project_plans() != self.snapshots.read().snapshot.play_plans.of_project()
     }
 
     /// The sizes the Game View offers, from the player settings the published

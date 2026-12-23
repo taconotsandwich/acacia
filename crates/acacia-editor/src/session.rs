@@ -88,7 +88,7 @@ use extensions::ExtensionDomain;
 use jobs::JobDomain;
 pub use jobs::{EditorJobId, EditorJobKind, EditorJobSnapshot, EditorJobStatus, RunJobSnapshot};
 use play::PlayDomain;
-pub use play::{CLIENT_PLAN, PlayPlanCount, PlayPlanOption, PlayPlanSource};
+pub use play::{CLIENT_PLAN, PlayPlanCount, PlayPlanOption, PlayPlanSource, PlayPlans};
 pub use play::{FrameSlotExportError, PlayInstanceError, PlayKeyError, SessionPlanError, SessionPlayError};
 pub use play::{FrameSlotExporter, PlayFrame, PlayKeyCheck, PlayStatus, overlay_live_transforms};
 pub use play::{PlayAwaitedValue, PlayInstanceStatus};
@@ -410,7 +410,7 @@ impl EditorSession {
 
     pub fn clear_console(&mut self) -> EditorCommandResult {
         self.workspace.state.clear_console();
-        self.log_view.clear_selection();
+        self.log_view.console_cleared();
         EditorCommandResult::succeeded("Console cleared.", "console", vec![EditorRefreshHint::Console])
     }
 

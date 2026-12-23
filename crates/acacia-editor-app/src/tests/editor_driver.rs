@@ -89,6 +89,21 @@ pub fn host_frame_after(app: &mut App, seconds: f32) -> Vec<WindowCommand> {
     commands
 }
 
+/// Run one frame with the pointer at `position`, the left button held or not.
+pub fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
+    let frames = app.world.resource_mut::<WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
+    host_frame(app);
+}
+
+/// Click at `position` and run the frames that follow.
+pub fn click_at(app: &mut App, position: [f32; 2]) {
+    pointer_frame(app, position, true);
+    pointer_frame(app, position, false);
+    run_until_idle(app);
+}
+
 /// Let `seconds` pass with nothing happening, then run the frame a host wakes
 /// for after them, a timer's or the next input's, and the frames it asks for.
 pub fn wait(app: &mut App, seconds: f32) {

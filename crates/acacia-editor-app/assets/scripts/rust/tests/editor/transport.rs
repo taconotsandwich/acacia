@@ -11,7 +11,7 @@ use std::sync::atomic::Ordering;
 mod backend;
 pub(super) use backend::Backend;
 
-fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool) {
+pub(super) fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool) {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let handle = document.element_handle(&app.world, id).unwrap();
@@ -26,24 +26,28 @@ fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool)
     )
 }
 
-fn press(app: &mut App, entity: acacia_core::Entity, id: &str) {
+pub(super) fn press(app: &mut App, entity: acacia_core::Entity, id: &str) {
     let point = menus::point(app, entity, id, None);
     click_at(app, point);
 }
 
-fn play_state(thread: &SessionThread) -> PlaySessionState {
+pub(super) fn play_state(thread: &SessionThread) -> PlaySessionState {
     thread.handle().read().snapshot.play_session_state
 }
 
-/// A project with one world, playing on `backend`.
+/// A project with one world and no plan, playing on `backend`.
 pub(super) fn project(backend: Backend) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
+    project_with(backend, "")
+}
+
+/// [`project`] with `plans` in its manifest.
+pub(super) fn project_with(
+    backend: Backend,
+    plans: &str,
+) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
-    std::fs::write(
-        temp.path().join("acacia.toml"),
-        "[project]\nname = \"transport\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
-    )
-    .unwrap();
+    write_manifest(temp.path(), plans);
     let mut editor = EditorState::default();
     editor.set_project("Transport", temp.path().display().to_string(), "Loaded");
     editor.new_world("assets/worlds/main.acacia");
@@ -57,12 +61,25 @@ pub(super) fn project(backend: Backend) -> (tempfile::TempDir, App, SessionThrea
     (temp, app, thread, entity)
 }
 
+/// Write the project's manifest with `plans`.
+pub(super) fn write_manifest(project: &std::path::Path, plans: &str) {
+    let manifest = format!(
+        "[project]\nname = \"transport\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n{plans}"
+    );
+    std::fs::write(project.join("acacia.toml"), manifest).unwrap();
+}
+
 /// Press play and wait out the build check until play mode runs.
 pub(super) fn enter(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity) {
+    try_enter(app, thread, entity).unwrap();
+}
+
+/// [`enter`], or the reason Play was refused with.
+pub(super) fn try_enter(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity) -> Result<(), String> {
     press(app, entity, "world-transport-play");
     for _ in 0..200 {
         if play_state(thread) == PlaySessionState::Playing {
-            break;
+            return Ok(());
         }
         thread
             .handle()
@@ -73,11 +90,10 @@ pub(super) fn enter(app: &mut App, thread: &SessionThread, entity: acacia_core::
                     .map(|_| ())
                     .map_err(|error| error.to_string())
             })
-            .unwrap()
-            .unwrap();
+            .unwrap()?;
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    assert_eq!(play_state(thread), PlaySessionState::Playing);
+    panic!("the build check left Play {:?}", play_state(thread));
 }
 
 #[test]

@@ -27,7 +27,8 @@ mod world;
 pub use error::{FrameSlotExportError, PlayInstanceError, PlayKeyError, SessionPlanError, SessionPlayError};
 pub use frames::FrameSlotExporter;
 pub use input::PlayKeyCheck;
-pub use plans::{CLIENT_PLAN, PlayPlanCount, PlayPlanOption, PlayPlanSource};
+pub use plans::{CLIENT_PLAN, PlayPlanCount, PlayPlanOption, PlayPlanSource, PlayPlans};
+pub(super) use plans::{ProjectPlanNames, project_plan_names};
 
 /// The running world as the editor last heard of it, for a surface that
 /// draws it.

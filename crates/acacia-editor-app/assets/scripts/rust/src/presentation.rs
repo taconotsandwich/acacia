@@ -63,6 +63,11 @@ pub fn publish(doc: &Document<'_>, snapshot: &EditorPanelSnapshot) {
     for (name, value) in [("status-has-warnings", warnings > 0), ("status-has-errors", errors > 0)] {
         flag(doc, name, value);
     }
+    let play_status = if play.playing {
+        play_status(play.label, snapshot)
+    } else {
+        String::new()
+    };
     let shortcut = if cfg!(target_os = "macos") { "⌘K" } else { "Ctrl+K" };
     for (name, value) in [
         ("selected-node", snapshot.selected_node_name.as_str()),
@@ -71,12 +76,28 @@ pub fn publish(doc: &Document<'_>, snapshot: &EditorPanelSnapshot) {
         ("status-mode", mode_label),
         ("status-mode-class", mode_class),
         ("status-context", context.as_str()),
-        ("status-play", if play.playing { play.label } else { "" }),
+        ("status-play", play_status.as_str()),
         ("status-warning-count", warning_count.as_str()),
         ("status-error-count", error_count.as_str()),
     ] {
         text(doc, name, value);
     }
+}
+
+/// The state of Play, with the games that still wait to start.
+fn play_status(label: &str, snapshot: &EditorPanelSnapshot) -> String {
+    let waiting: Vec<_> = snapshot
+        .play_instances
+        .iter()
+        .filter(|game| !game.waits_for.is_empty())
+        .map(|game| game.name.as_str())
+        .collect();
+    let counted = match waiting.len() {
+        0 => return label.to_owned(),
+        1 => "1 game waits".to_owned(),
+        count => format!("{count} games wait"),
+    };
+    format!("{label} | {counted}: {}", waiting.join(", "))
 }
 
 pub fn publish_transport(
