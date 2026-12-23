@@ -105,10 +105,10 @@ where
                 edges[key] |= 1_u64 << i;
             }
         }
+        // Every stored send orders its source before its target, whatever its
+        // level: automation and modulation can raise a send stored at zero.
         for send in self.sends.iter().flatten() {
-            if send.level > 0.0 {
-                edges[send.source as usize] |= 1_u64 << send.target;
-            }
+            edges[send.source as usize] |= 1_u64 << send.target;
         }
         let mut indegree = [0_u16; MAX_BUSES];
         for edge in &edges[..self.routes.len()] {
