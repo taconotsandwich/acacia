@@ -62,17 +62,16 @@ Package: none. Zone: tooling.
 
 ## Invariants and decisions
 
-1. The CLI owns no build validation, and its manifest names neither `acacia-core` nor
-   `acacia-loader`.
+1. The CLI owns no build validation; its manifest names neither `acacia-core` nor `acacia-loader`.
 2. `check` and `doctor` write only job records. `check` reports every failing input.
 3. `--watch` re-executes its command line without the flag as a child in its own process group,
    restarting it when an input changes: the end of the child's stdin cancels its work, here or in
    the editor, and after `CANCEL_GRACE` it is ended. It counts only writes, waits for `QUIET`, and
    ignores hidden entries and a build's `bin`, `obj`, `target` and `caches`.
-4. `pkg` keeps `acacia.toml` formatting through `toml_edit`. Path dependencies and overrides never
-   reach `packages.lock`. `remove` refuses a name `validate_package_name` refuses before it reads
-   or writes either file, and a package another entry depends on. `publish` commits, tags
-   `v<version>` and pushes; only the push may fail, with a warning.
+4. `pkg` keeps `acacia.toml` formatting through `toml_edit`. `lockfile_entry` builds every lock
+   entry, so path dependencies and overrides never reach `packages.lock`. `remove` refuses, before
+   it writes either file, a name `validate_package_name` refuses and a package another entry depends
+   on. `publish` commits, tags `v<version>` and pushes; only the push may fail, with a warning.
 5. On Linux `build.rs` exports the binary's `acacia_*` symbols, where CoreCLR finds its `acacia_ffi`
    entry points, and sets the run path `$ORIGIN/../lib`.
 6. A job's `value` is the `--json` report (the `--format json` output of `test`, a bake's files

@@ -1,3 +1,5 @@
+use acacia_pkg::resolved::{ResolvedEntry, ResolvedGraph};
+
 use super::*;
 
 fn create_test_project(dir: &Path, packages_toml: &str) -> PathBuf {
@@ -336,4 +338,89 @@ fn parse_source_url_extracts_git_url() {
         parse_source_url("git+git@github.com:foo/bar.git?branch=main"),
         "git@github.com:foo/bar.git"
     );
+}
+
+const LOCKED_COMMIT: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const RESOLVED_COMMIT: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+fn registry_source(name: &str) -> String {
+    format!("git+https://example.com/{name}?tag=v1.2.0")
+}
+
+fn registry_entry(name: &str, commit: &str) -> ResolvedEntry {
+    ResolvedEntry {
+        name: name.to_string(),
+        version: Version::new(1, 2, 0),
+        commit: commit.to_string(),
+        source: registry_source(name),
+        dependencies: Vec::new(),
+        is_local: false,
+    }
+}
+
+fn local_entry(name: &str) -> ResolvedEntry {
+    ResolvedEntry {
+        name: name.to_string(),
+        version: Version::new(0, 0, 0),
+        commit: String::new(),
+        source: format!("path ../{name}"),
+        dependencies: Vec::new(),
+        is_local: true,
+    }
+}
+
+fn locked(name: &str, commit: &str) -> LockfileEntry {
+    LockfileEntry {
+        name: name.to_string(),
+        version: "1.2.0".to_string(),
+        source: registry_source(name),
+        commit: commit.to_string(),
+        dependencies: Vec::new(),
+    }
+}
+
+fn read_back(lockfile: &Lockfile) -> Lockfile {
+    Lockfile::from_toml(&lockfile.to_toml().unwrap()).unwrap()
+}
+
+#[test]
+fn graph_to_lockfile_leaves_a_local_package_out_of_a_lock_that_reads_back() {
+    let graph = ResolvedGraph {
+        entries: vec![registry_entry("pixel-fx", RESOLVED_COMMIT), local_entry("local-fx")],
+    };
+
+    let lockfile = read_back(&graph_to_lockfile(&graph));
+
+    assert_eq!(lockfile.packages, vec![locked("pixel-fx", RESOLVED_COMMIT)]);
+}
+
+#[test]
+fn relock_package_drops_a_package_that_resolves_local_from_a_lock_that_reads_back() {
+    let mut lockfile = Lockfile::new();
+    lockfile.packages = vec![locked("pixel-fx", LOCKED_COMMIT), locked("ui-toolkit", LOCKED_COMMIT)];
+    let graph = ResolvedGraph {
+        entries: vec![local_entry("pixel-fx"), registry_entry("ui-toolkit", RESOLVED_COMMIT)],
+    };
+
+    relock_package(&mut lockfile, &graph, "pixel-fx");
+
+    let lockfile = read_back(&lockfile);
+    assert_eq!(
+        lockfile.packages,
+        vec![locked("ui-toolkit", LOCKED_COMMIT)],
+        "only the named package is relocked"
+    );
+}
+
+#[test]
+fn relock_package_replaces_the_named_entry_with_the_resolved_one() {
+    let mut lockfile = Lockfile::new();
+    lockfile.packages = vec![locked("pixel-fx", LOCKED_COMMIT)];
+    let graph = ResolvedGraph {
+        entries: vec![registry_entry("pixel-fx", RESOLVED_COMMIT)],
+    };
+
+    relock_package(&mut lockfile, &graph, "pixel-fx");
+
+    assert_eq!(read_back(&lockfile).packages, vec![locked("pixel-fx", RESOLVED_COMMIT)]);
 }

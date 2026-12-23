@@ -280,17 +280,7 @@ fn update(call: &RouteCall, project_dir: &Path, name: Option<&str>) -> Result<Ve
 
         // Re-resolve all deps (the resolver is flat, so we need full context)
         let graph = resolver.resolve(&deps)?;
-        // Update only the named entry
-        if let Some(entry) = graph.find(name) {
-            lockfile.remove(name);
-            lockfile.packages.push(LockfileEntry {
-                name: entry.name.clone(),
-                version: entry.version.to_string(),
-                source: entry.source.clone(),
-                commit: entry.commit.clone(),
-                dependencies: entry.dependencies.clone(),
-            });
-        }
+        relock_package(&mut lockfile, &graph, name);
 
         let toml_str = lockfile.to_toml()?;
         std::fs::write(&lockfile_path, &toml_str)?;
