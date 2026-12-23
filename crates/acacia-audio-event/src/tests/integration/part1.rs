@@ -13,8 +13,8 @@ use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 use acacia_audio_spatial::spatial::doppler::doppler_pitch;
 use acacia_audio_spatial::spatial::panning::compute_pan_angle;
 use acacia_audio_spatial::spatial::panning::constant_power_pan;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::source::VoiceSource;
 use glam::Vec3;
 use std::sync::Arc;
@@ -23,8 +23,14 @@ fn default_config() -> AudioMixerSettings {
     AudioMixerSettings::default()
 }
 
-fn start_spatial_voice(mixer: &mut MixerEngine, id: u32, position: Vec3, priority: u8, volume: f32) -> VoiceMonitor {
-    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+fn start_spatial_voice(
+    mixer: &mut MixerEngine,
+    id: u32,
+    position: Vec3,
+    priority: u8,
+    volume: f32,
+) -> AudioVoiceMonitor {
+    let monitor = AudioVoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     mixer
         .apply_command(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(id),

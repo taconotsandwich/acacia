@@ -8,10 +8,10 @@ use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::{
     voice::granular::GranularOptions, voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
-    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::VoiceMonitor,
+    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::AudioVoiceMonitor,
     voice::oscillator::AudioOscillatorOptions, voice::preset::AudioPreset, voice::source::VoiceSource,
     voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
 };
@@ -48,10 +48,10 @@ fn engine(
     source: Source,
     playback_rate: f32,
     modulator: Option<Modulator>,
-) -> (MixerEngine, VoiceMonitor, Option<StreamingVoiceProducer>) {
+) -> (MixerEngine, AudioVoiceMonitor, Option<StreamingVoiceProducer>) {
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let data: Arc<[f32]> = (0..8192).map(|frame| (frame as f32 * 0.03).sin()).collect();
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[72.0 / 48_000.0],
         48_000,
         0.0,

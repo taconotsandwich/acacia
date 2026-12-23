@@ -128,7 +128,7 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
         ..Default::default()
     });
     app.add_plugin(AudioPlugin::without_output());
-    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
+    let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::default();
     let state_audio = app.world.resource::<Audio>();
     let state = AudioState::of(&state_audio);
     let clock = state.clock_handle();

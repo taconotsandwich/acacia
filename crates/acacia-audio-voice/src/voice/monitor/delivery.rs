@@ -1,5 +1,5 @@
-use super::{MarkerWriter, RenderProgress, VoiceMonitor};
-use crate::voice::monitor::VoiceMonitorInternal;
+use super::{AudioVoiceMonitor, MarkerWriter, RenderProgress};
+use crate::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::vector::DspVec;
@@ -57,13 +57,13 @@ impl Default for DeliveryQueue {
 
 enum Publication {
     State {
-        monitor: VoiceMonitor,
+        monitor: AudioVoiceMonitor,
         state: AudioRenderState,
         sample: u64,
         delivered: bool,
     },
     Progress {
-        monitor: VoiceMonitor,
+        monitor: AudioVoiceMonitor,
         progress: RenderProgress,
         writer: Arc<MarkerDelivery>,
         consumed: Option<std::ops::Range<u64>>,
@@ -133,7 +133,7 @@ impl std::fmt::Debug for DeliveryQueue {
     }
 }
 
-impl VoiceMonitor {
+impl AudioVoiceMonitor {
     pub fn route_delivery(&mut self, queue: DeliveryQueue) {
         self.route_voice_delivery(queue, &mut None);
     }

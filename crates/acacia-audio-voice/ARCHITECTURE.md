@@ -20,7 +20,7 @@ Package: `acacia-audio`. Zone: runtime.
   `ModulatorSource`, `ModulationTarget`) with sidechain inputs.
 - Owns routing and presets: `VoiceSend` (`MAX_VOICE_SENDS`),
   `AudioPreset`, `AudioEffectPreset` and `EffectDefinition`.
-- Owns `VoiceMonitor` meters and delivery, `GroupStart`, and
+- Owns `AudioVoiceMonitor` meters and delivery, `GroupStart`, and
   `AudioDiagnostics` counters.
 - Owns `DriftMeter`, which bends monitor resampling to follow an
   independent input clock.
@@ -37,7 +37,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `voice::modulation`, `voice::effect_modulation`, `voice::sidechain` | `Modulator`, `ModulatorSource` (sidechain, LFO, AHDSR, random), `ModulationTarget`, `MAX_MODULATORS`; effect-bound modulators; `SidechainInputs`, `SidechainBus` |
 | `voice::oscillator`, `voice::granular`, `voice::time_stretch` | `AudioOscillatorOptions`, `Oscillator`; `GranularOptions`, `GrainEnvelope` and the grain engine; `AudioTimeStretchOptions`, `TimeStretchQuality`, `PreparedTimeStretch` |
 | `voice::routing`, `voice::preset`, `voice::group` | `VoiceSend`, `update_send`; `AudioPreset`, `AudioEffectPreset`, `EffectDefinition`; `GroupStart`, `MAX_GROUP_VOICES` |
-| `voice::monitor` | `VoiceMonitor`, `VoiceStatus`, `VoiceContribution`; `delivery` (`DeliveryQueue`) and `timeline` |
+| `voice::monitor` | `AudioVoiceMonitor`, `AudioVoiceStatus`, `AudioVoiceMarker`, `VoiceContribution`; `delivery` (`DeliveryQueue`) and `timeline` |
 | `drift` | `AudioInputDriftOptions`, `AudioInputDriftStatus`, `DriftMeter` |
 
 ## Key types
@@ -65,7 +65,7 @@ request; the worker thread (or `pump` on wasm32) gives each open stream
 one decode quantum per round, rotating which goes first, and writes PCM
 into its producer. On the render thread the mixer reads the consumer,
 runs time stretch, granular or oscillator sources, applies modulators
-and sends, and meters the result into the `VoiceMonitor`.
+and sends, and meters the result into the `AudioVoiceMonitor`.
 
 ## Invariants and decisions
 

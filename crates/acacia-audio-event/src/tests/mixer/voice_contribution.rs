@@ -15,9 +15,9 @@ use acacia_audio_mixer::{
     schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::AudioPlayOptions,
 };
 use acacia_audio_spatial::spatial::listeners::AudioListener;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::{
-    voice::monitor::VoiceMonitor, voice::oscillator::AudioOscillatorOptions, voice::source::VoiceSource,
+    voice::monitor::AudioVoiceMonitor, voice::oscillator::AudioOscillatorOptions, voice::source::VoiceSource,
 };
 use glam::Vec3;
 use std::f32::consts::FRAC_1_SQRT_2;
@@ -310,7 +310,7 @@ fn a_spatial_voice_reads_what_the_listener_path_rendered() {
                 }),
             })
             .unwrap();
-        let monitor = VoiceMonitor::default();
+        let monitor = AudioVoiceMonitor::default();
         let start = VoiceStart {
             monitor: Some(monitor.clone()),
             spatial: Some(SpatialParams {
@@ -505,7 +505,7 @@ fn a_finished_voice_leaves_the_list() {
 
 #[test]
 fn a_bad_sample_neither_pins_the_meter_nor_reaches_the_json() {
-    let monitor = VoiceMonitor::default();
+    let monitor = AudioVoiceMonitor::default();
     monitor.record_contribution(&[1.0, 1.0], &[f32::INFINITY, f32::NAN], 2, 48_000);
     let bad = monitor.contribution();
     assert!(

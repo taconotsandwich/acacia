@@ -11,7 +11,7 @@ use acacia_audio_spatial::PanningSpatializer;
 use acacia_audio_spatial::PreparedSpatializers;
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_voice::voice::{
-    monitor::{VoiceMonitor, VoiceMonitorInternal},
+    monitor::{AudioVoiceMonitor, AudioVoiceMonitorInternal},
     source::VoiceSource,
 };
 use glam::Vec3;
@@ -50,8 +50,8 @@ fn set_listener(engine: &mut MixerEngine, index: usize, listener: Option<AudioLi
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
 }
 
-fn play(engine: &mut MixerEngine, id: u32, samples: &[f32], mut start: VoiceStart) -> VoiceMonitor {
-    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+fn play(engine: &mut MixerEngine, id: u32, samples: &[f32], mut start: VoiceStart) -> AudioVoiceMonitor {
+    let monitor = AudioVoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     start.monitor = Some(monitor.clone());
     start.spatial = Some(SpatialParams {
         position: Vec3::ZERO,

@@ -4,7 +4,7 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-/// Last completed render block. The ordinary VoiceMonitor also reports the
+/// Last completed render block. The ordinary AudioVoiceMonitor also reports the
 /// containing voice's scheduling, pause and lifetime state.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct MidiSamplerStatus {

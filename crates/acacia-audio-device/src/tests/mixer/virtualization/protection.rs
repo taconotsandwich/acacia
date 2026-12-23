@@ -5,7 +5,7 @@ use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::source::VoiceSource;
 
@@ -114,7 +114,7 @@ fn protected_pcm_monitoring_uses_the_same_capacity_policy_as_clip_voices() {
 fn render_tables_reject_stealing_protected_active_and_scheduled_voices() {
     for scheduled in [false, true] {
         let mut h = Harness::new(1, 1);
-        let monitors = [VoiceMonitor::default(), VoiceMonitor::default()];
+        let monitors = [AudioVoiceMonitor::default(), AudioVoiceMonitor::default()];
         for (index, monitor) in monitors.iter().enumerate() {
             let command = AudioCommand::PlayVoice {
                 voice_id: AudioVoiceId(index as u32),

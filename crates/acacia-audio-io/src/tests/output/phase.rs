@@ -2,7 +2,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::source::VoiceSource;
 use std::ptr::NonNull;
 
@@ -189,7 +189,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         resources.format.as_ref().unwrap().backend,
         acacia_audio_mixer::backend::AudioBackend::Phase
     );
-    let monitor = VoiceMonitor::default();
+    let monitor = AudioVoiceMonitor::default();
     resources
         .commands
         .try_send(RuntimeAudioCommand {

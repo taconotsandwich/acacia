@@ -46,7 +46,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
     assert_eq!(state.output_fallback_backend(), None);
     let clock = state.clock_handle();
     let (control, generation) = state.runtime_lifecycle().unwrap();
-    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
+    let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::default();
     state
         .try_send(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(1),

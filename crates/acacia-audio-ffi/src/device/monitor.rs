@@ -4,11 +4,11 @@ use acacia_scripting_core::{StatusCode, error_buffer::set_last_error};
 
 use crate::value;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 
-static MONITORS: SyncHandleTable<VoiceMonitor> = SyncHandleTable::new();
+static MONITORS: SyncHandleTable<AudioVoiceMonitor> = SyncHandleTable::new();
 
-fn monitor(handle: u64) -> Result<VoiceMonitor, StatusCode> {
+fn monitor(handle: u64) -> Result<AudioVoiceMonitor, StatusCode> {
     MONITORS
         .with(handle, Clone::clone)
         .ok_or_else(|| value::invalid("audio monitor handle is invalid"))

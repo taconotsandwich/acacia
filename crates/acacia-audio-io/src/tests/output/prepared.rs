@@ -6,8 +6,8 @@ use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioMixerSettings};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::VoiceSource};
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
+use acacia_audio_voice::{voice::monitor::AudioVoiceMonitor, voice::source::VoiceSource};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -98,7 +98,7 @@ pub(super) fn play(
 #[test]
 fn consumer_copies_prepared_pitch_conversion_and_delivers_completion_after_consumption() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[0.0, 4.0 / 24_000.0],
         24_000,
         0.0,
@@ -168,7 +168,7 @@ fn pause_preserves_queued_audio_and_output_clock() {
 #[test]
 fn generation_change_discards_prepared_audio_without_callback_destruction() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    let monitor = VoiceMonitor::default();
+    let monitor = AudioVoiceMonitor::default();
     play(
         &sender,
         &control,
@@ -307,7 +307,7 @@ fn stream_playback_cursor_holds_during_starvation_and_tracks_partial_blocks() {
 #[test]
 fn buffer_position_and_markers_follow_copied_pcm_even_when_a_rendered_block_is_late() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[0.0, 12.0 / 48_000.0],
         48_000,
         0.0,

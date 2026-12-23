@@ -12,7 +12,7 @@ use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::pool::VoicePoolInternal;
 
 pub(super) struct PreparedVoice {
@@ -23,7 +23,7 @@ pub(super) struct PreparedVoice {
 }
 
 impl PreparedVoice {
-    pub(super) fn preset_monitor(&self) -> Option<acacia_audio_voice::voice::monitor::VoiceMonitor> {
+    pub(super) fn preset_monitor(&self) -> Option<acacia_audio_voice::voice::monitor::AudioVoiceMonitor> {
         (!self.tracked.monitor.preset_ready()).then(|| self.tracked.monitor.clone())
     }
 
@@ -259,14 +259,14 @@ impl AudioState {
             0.0
         };
         let monitor = match cue_markers {
-            Some(cues) => acacia_audio_voice::voice::monitor::VoiceMonitor::from_cues(
+            Some(cues) => acacia_audio_voice::voice::monitor::AudioVoiceMonitor::from_cues(
                 cues,
                 sample_rate,
                 start_seconds,
                 offset,
                 &self.memory(),
             ),
-            None => acacia_audio_voice::voice::monitor::VoiceMonitor::new(
+            None => acacia_audio_voice::voice::monitor::AudioVoiceMonitor::new(
                 &options.marker_positions,
                 sample_rate,
                 start_seconds,

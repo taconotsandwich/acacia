@@ -2,8 +2,8 @@ use super::*;
 use crate::AudioState;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 
 fn clip() -> AudioClip {
     let mut clip = AudioClip::buffered(Arc::from([0.5; 1024]), 48_000, 1, 1024, 1024.0 / 48_000.0);
@@ -88,7 +88,7 @@ fn long_clip_cues_keep_single_frame_precision_with_stream_offsets() {
     let rate = 48_000.0;
     for offset in [0.0, (frame - 2) as f64 / rate] {
         let start = (frame - 2) as f64 / rate - offset;
-        let monitor = VoiceMonitor::from_cues(
+        let monitor = AudioVoiceMonitor::from_cues(
             &cues,
             rate as u32,
             start + offset,
@@ -111,7 +111,7 @@ fn long_clip_cues_keep_single_frame_precision_with_stream_offsets() {
         );
         assert_eq!(
             monitor.poll_marker(),
-            Some(acacia_audio_voice::voice::monitor::VoiceMarker {
+            Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
                 index: 0,
                 dsp_sample: 102
             })

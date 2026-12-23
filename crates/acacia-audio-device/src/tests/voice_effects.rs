@@ -7,7 +7,7 @@ use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, channels::AudioSpe
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_voice::{voice::monitor::VoiceStatus, voice::stream::streaming_voice_with_latency};
+use acacia_audio_voice::{voice::monitor::AudioVoiceStatus, voice::stream::streaming_voice_with_latency};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
@@ -126,7 +126,7 @@ fn serial_effect_tails_finish_at_the_exact_output_frame() {
     assert_eq!(h.render::<4>(), [0.0, 0.0, 0.0, 1.0]);
     assert_eq!(
         monitor.read(),
-        VoiceStatus {
+        AudioVoiceStatus {
             state: AudioRenderState::Finished,
             dsp_sample: 8
         }
@@ -164,7 +164,7 @@ fn live_pcm_voices_drain_effect_tails_after_the_producer_finishes() {
     assert_eq!(h.render::<3>(), [0.0, 1.0, 0.0]);
     assert_eq!(
         monitor.read(),
-        VoiceStatus {
+        AudioVoiceStatus {
             state: AudioRenderState::Finished,
             dsp_sample: 5
         }
@@ -210,7 +210,7 @@ fn pause_freezes_an_effect_tail_and_stop_cuts_it() {
     assert_eq!(h.render::<8>(), [0.0; 8]);
     assert_eq!(
         monitor.read(),
-        VoiceStatus {
+        AudioVoiceStatus {
             state: AudioRenderState::Stopped,
             dsp_sample: 19
         }

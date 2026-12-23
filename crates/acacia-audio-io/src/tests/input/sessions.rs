@@ -71,7 +71,7 @@ impl crate::input::MonitorHost for StubMonitorHost {
     ) -> Result<
         (
             acacia_audio_core::AudioVoiceId,
-            acacia_audio_voice::voice::monitor::VoiceMonitor,
+            acacia_audio_voice::voice::monitor::AudioVoiceMonitor,
         ),
         AudioError,
     > {

@@ -7,13 +7,13 @@ pub type MarkerWriter = Box<MarkerSender>;
 
 #[derive(Debug)]
 pub struct MarkerSender {
-    producer: rtrb::Producer<VoiceMarker>,
+    producer: rtrb::Producer<AudioVoiceMarker>,
     _ring: std::sync::Arc<acacia_audio_core::memory::MemoryReservation>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
 impl std::ops::Deref for MarkerSender {
-    type Target = rtrb::Producer<VoiceMarker>;
+    type Target = rtrb::Producer<AudioVoiceMarker>;
     fn deref(&self) -> &Self::Target {
         &self.producer
     }
@@ -26,7 +26,7 @@ impl std::ops::DerefMut for MarkerSender {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct VoiceMarker {
+pub struct AudioVoiceMarker {
     pub index: u32,
     pub dsp_sample: u64,
 }
@@ -74,7 +74,7 @@ struct Markers {
     positions: acacia_audio_core::memory::buffer::DspBuffer<(f64, u32)>,
     sample_rate: f64,
     writer: acacia_audio_clock::transport::Mailbox<MarkerSender>,
-    receiver: Mutex<rtrb::Consumer<VoiceMarker>>,
+    receiver: Mutex<rtrb::Consumer<AudioVoiceMarker>>,
     dropped: AtomicU64,
     started: AtomicBool,
     _ring: std::sync::Arc<acacia_audio_core::memory::MemoryReservation>,
@@ -103,8 +103,8 @@ impl PlaybackTimeline {
         } else {
             positions.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             let capacity = positions.len().saturating_mul(4).clamp(64, 4096);
-            let ring_bytes = capacity * size_of::<VoiceMarker>()
-                + acacia_audio_core::memory::arc_storage_bytes::<rtrb::RingBuffer<VoiceMarker>>()
+            let ring_bytes = capacity * size_of::<AudioVoiceMarker>()
+                + acacia_audio_core::memory::arc_storage_bytes::<rtrb::RingBuffer<AudioVoiceMarker>>()
                 + acacia_audio_core::memory::arc_storage_bytes::<acacia_audio_core::memory::MemoryReservation>();
             let ring = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, ring_bytes as u64)?;
             let storage = memory.reserve(
@@ -151,7 +151,7 @@ impl PlaybackTimeline {
     pub(super) fn sustaining(&self) -> bool {
         self.sustaining.load(Ordering::Acquire)
     }
-    pub(super) fn poll_marker(&self) -> Option<VoiceMarker> {
+    pub(super) fn poll_marker(&self) -> Option<AudioVoiceMarker> {
         self.markers.as_ref()?.receiver.try_lock().ok()?.pop().ok()
     }
     pub(super) fn take_marker_writer(&self) -> Option<MarkerWriter> {
@@ -244,7 +244,7 @@ impl PlaybackTimeline {
                     continue;
                 }
                 if writer
-                    .push(VoiceMarker {
+                    .push(AudioVoiceMarker {
                         index,
                         dsp_sample: progress.dsp_sample.saturating_add(frame as u64),
                     })

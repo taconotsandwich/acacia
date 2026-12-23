@@ -329,7 +329,7 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
     let (old_sender, mut receiver) = runtime_channel(1);
     let samples: std::sync::Arc<[f32]> = std::sync::Arc::from([0.25]);
     let weak = std::sync::Arc::downgrade(&samples);
-    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
+    let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::default();
     old_sender
         .try_send(RuntimeAudioCommand {
             generation: active,

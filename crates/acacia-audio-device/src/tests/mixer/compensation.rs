@@ -25,7 +25,7 @@ use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAud
 use acacia_audio_spatial::{MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::monitor::VoiceStatus, voice::source::AudioPlaybackState,
+    voice::monitor::AudioVoiceStatus, voice::source::AudioPlaybackState,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 #[cfg(feature = "dimension-3d")]
@@ -256,7 +256,7 @@ fn compensation_keeps_short_voice_alive_until_its_delay_drains() {
     assert_eq!(h.render::<3>(), [0.25, 0.0, 0.0]);
     assert_eq!(
         monitor.read(),
-        VoiceStatus {
+        AudioVoiceStatus {
             state: AudioRenderState::Finished,
             dsp_sample: 9
         }

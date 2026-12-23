@@ -181,7 +181,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
                     acacia_audio_core::PreparedMixMatrix::copy(matrix, &acacia_audio_core::AudioMemory::default())
                         .unwrap()
                 }),
-                monitor: Some(acacia_audio_voice::voice::monitor::VoiceMonitor::default()),
+                monitor: Some(acacia_audio_voice::voice::monitor::AudioVoiceMonitor::default()),
                 bus: AudioBusId(1),
                 looping: true,
                 volume: 0.01,

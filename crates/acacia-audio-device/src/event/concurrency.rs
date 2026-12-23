@@ -17,7 +17,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_event_model::AudioEvent;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 pub use decisions::{
     ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyReason, ConcurrencyScope,
 };
@@ -51,7 +51,7 @@ pub struct Member {
     pub position: Option<glam::Vec3>,
     pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection,
     pub protected: bool,
-    pub monitor: Option<VoiceMonitor>,
+    pub monitor: Option<AudioVoiceMonitor>,
 }
 
 impl Member {

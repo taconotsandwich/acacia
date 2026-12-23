@@ -2,11 +2,11 @@ use super::AudioState;
 use crate::state::source_tracking::AudioSourceTrackingInternal as _;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 
 impl AudioState {
-    pub fn voice_monitor(&self, voice: AudioVoiceId) -> Option<VoiceMonitor> {
+    pub fn voice_monitor(&self, voice: AudioVoiceId) -> Option<AudioVoiceMonitor> {
         self.tracked_voices.get(&voice).map(|tracked| tracked.monitor.clone())
     }
 

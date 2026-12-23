@@ -3,7 +3,7 @@ use crate::event::VirtualBehavior;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_spatial::PreparedSpatializersInternal;
 use acacia_audio_spatial::VoicePathsInternal;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 
 impl MixerEngine {
     pub(super) fn select_physical_voices(&mut self, sample: u64) {

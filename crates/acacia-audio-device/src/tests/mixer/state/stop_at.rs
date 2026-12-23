@@ -22,8 +22,8 @@ fn monitored_ramp(
     mixer: &mut MixerEngine,
     clip: &Arc<[f32]>,
     start_at: Option<u64>,
-) -> acacia_audio_voice::voice::monitor::VoiceMonitor {
-    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
+) -> acacia_audio_voice::voice::monitor::AudioVoiceMonitor {
+    let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::new(
         &[],
         48_000,
         0.0,

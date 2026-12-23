@@ -8,7 +8,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::ActiveVoice;
 use acacia_audio_voice::voice::group::GroupStart;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 use acacia_audio_voice::voice::stream::{StreamingVoiceProducer, streaming_voice_with_latency};
 
@@ -18,7 +18,7 @@ fn group(
     AudioCommand,
     StreamingVoiceProducer,
     Arc<GroupStart>,
-    [acacia_audio_voice::voice::monitor::VoiceMonitor; 2],
+    [acacia_audio_voice::voice::monitor::AudioVoiceMonitor; 2],
 ) {
     let (producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
     let gate = Arc::new(
@@ -29,7 +29,7 @@ fn group(
         .unwrap(),
     );
     let monitors = std::array::from_fn(|_| {
-        acacia_audio_voice::voice::monitor::VoiceMonitor::new(
+        acacia_audio_voice::voice::monitor::AudioVoiceMonitor::new(
             &[0.0],
             48_000,
             0.0,

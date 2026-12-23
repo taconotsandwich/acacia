@@ -8,7 +8,7 @@ use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -164,7 +164,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     let mut adapter =
         convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout, &consumer.memory).unwrap();
     let generation = control.current_generation();
-    let monitor = VoiceMonitor::default();
+    let monitor = AudioVoiceMonitor::default();
     let (tap, recording) =
         acacia_audio_pcm::recording::start(consumer.format, AudioRecordingOptions { max_frames: 64 }, None, None)
             .unwrap();
@@ -339,7 +339,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
     let generation = control.begin_generation();
     let (mut stream, resources) =
         AudioOutputStream::open(&config, AudioDiagnostics::default(), control.clone(), None).unwrap();
-    let monitor = VoiceMonitor::default();
+    let monitor = AudioVoiceMonitor::default();
     resources
         .commands
         .try_send(RuntimeAudioCommand {

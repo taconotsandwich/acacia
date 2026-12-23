@@ -9,13 +9,13 @@ pub mod delivery;
 pub mod timeline;
 #[cfg(not(feature = "test-support"))]
 mod timeline;
+pub use timeline::AudioVoiceMarker;
 pub use timeline::MarkerWriter;
 use timeline::PlaybackTimeline;
 pub use timeline::RenderProgress;
-pub use timeline::VoiceMarker;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct VoiceStatus {
+pub struct AudioVoiceStatus {
     pub state: AudioRenderState,
     pub dsp_sample: u64,
 }
@@ -36,7 +36,7 @@ struct ContributionMeter {
 }
 
 #[derive(Clone)]
-pub struct VoiceMonitor(Arc<MonitorData>, Option<Arc<delivery::DeliveryRoute>>);
+pub struct AudioVoiceMonitor(Arc<MonitorData>, Option<Arc<delivery::DeliveryRoute>>);
 
 struct MonitorData {
     status: AtomicU64,
@@ -49,20 +49,20 @@ struct MonitorData {
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
-impl Default for VoiceMonitor {
+impl Default for AudioVoiceMonitor {
     fn default() -> Self {
         Self::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default())
             .expect("unlimited standalone voice monitor")
     }
 }
 
-impl std::fmt::Debug for VoiceMonitor {
+impl std::fmt::Debug for AudioVoiceMonitor {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.read().fmt(f)
     }
 }
 
-impl PartialEq for VoiceMonitor {
+impl PartialEq for AudioVoiceMonitor {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
@@ -99,7 +99,7 @@ fn store_finite(slot: &AtomicU32, value: f32) {
     slot.store(value.to_bits(), Ordering::Relaxed);
 }
 
-impl VoiceMonitor {
+impl AudioVoiceMonitor {
     fn from_frames(
         positions: impl ExactSizeIterator<Item = (f64, u32)>,
         rate: u32,
@@ -163,7 +163,7 @@ impl VoiceMonitor {
     pub fn sustaining(&self) -> bool {
         self.0.timeline.sustaining()
     }
-    pub fn poll_marker(&self) -> Option<VoiceMarker> {
+    pub fn poll_marker(&self) -> Option<AudioVoiceMarker> {
         self.0.timeline.poll_marker()
     }
     pub fn dropped_markers(&self) -> u64 {
@@ -187,10 +187,10 @@ impl VoiceMonitor {
         self.0.timeline.record(progress, writer);
     }
 
-    pub fn read(&self) -> VoiceStatus {
+    pub fn read(&self) -> AudioVoiceStatus {
         let packed = self.0.status.load(Ordering::Acquire);
         let state = AudioRenderState::from_code((packed & 15) as u8);
-        VoiceStatus {
+        AudioVoiceStatus {
             state,
             dsp_sample: packed >> 4,
         }
@@ -200,7 +200,7 @@ impl VoiceMonitor {
 #[cfg(test)]
 #[path = "../tests/voice/monitor/storage.rs"]
 mod storage_tests;
-pub trait VoiceMonitorInternal: Sized {
+pub trait AudioVoiceMonitorInternal: Sized {
     fn contribution(&self) -> VoiceContribution;
 
     fn effect_meters(&self) -> &[acacia_audio_effects::cost::EffectMeter; acacia_audio_effects::MAX_EFFECTS];
@@ -233,7 +233,7 @@ pub trait VoiceMonitorInternal: Sized {
     fn set_preset_ready(&self, ready: bool);
 }
 
-impl VoiceMonitorInternal for VoiceMonitor {
+impl AudioVoiceMonitorInternal for AudioVoiceMonitor {
     fn contribution(&self) -> VoiceContribution {
         let meter = &self.0.contribution;
         VoiceContribution {

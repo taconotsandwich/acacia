@@ -126,7 +126,7 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
     let generation = control.begin_generation();
     let (owner, resources) =
         OutputLifetime::open(config.clone(), AudioDiagnostics::default(), control.clone(), None).unwrap();
-    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
+    let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::default();
     resources
         .commands
         .try_send(RuntimeAudioCommand {

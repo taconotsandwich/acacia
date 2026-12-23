@@ -70,7 +70,7 @@ fn check_device_cycles(
             .expect("open the default device on its owner thread");
         let samples: Arc<[f32]> = vec![0.0; 96_000].into();
         let weak = Arc::downgrade(&samples);
-        let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
+        let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::default();
         let submitted = resources.clock.current_samples();
         acacia_audio_mixer::state::command_sink::send_uncaptured(
             &AudioCommandSender::Runtime(resources.commands.clone()),

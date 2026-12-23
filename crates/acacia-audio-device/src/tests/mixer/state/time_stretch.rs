@@ -4,12 +4,13 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_voice::{
-    voice::monitor::VoiceMonitor, voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::TimeStretchQuality,
+    voice::monitor::AudioVoiceMonitor, voice::time_stretch::AudioTimeStretchOptions,
+    voice::time_stretch::TimeStretchQuality,
 };
 
 #[path = "time_stretch_cost.rs"]
@@ -33,7 +34,7 @@ fn tone(frames: usize, hz: f32) -> Arc<[f32]> {
         .into()
 }
 
-fn start(options: AudioTimeStretchOptions, monitor: &VoiceMonitor) -> VoiceStart {
+fn start(options: AudioTimeStretchOptions, monitor: &AudioVoiceMonitor) -> VoiceStart {
     VoiceStart {
         time_stretch: Some(
             PreparedTimeStretch::new(options, 1, 48_000, &acacia_audio_core::AudioMemory::default()).unwrap(),
@@ -47,7 +48,7 @@ fn start(options: AudioTimeStretchOptions, monitor: &VoiceMonitor) -> VoiceStart
 fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
     for (tempo, transpose, playback) in [(0.5, 12.0, 1.0), (1.5, -12.0, 1.0), (1.0, 7.0, 1.5)] {
         let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
-        let monitor = VoiceMonitor::new(
+        let monitor = AudioVoiceMonitor::new(
             &[0.0, 0.1],
             48_000,
             0.0,
@@ -84,7 +85,7 @@ fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
 #[test]
 fn loop_markers_follow_emitted_source_time_instead_of_fft_lookahead() {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[0.0, 1000.0 / 48_000.0, 1500.0 / 48_000.0],
         48_000,
         0.0,
@@ -119,7 +120,7 @@ fn loop_markers_follow_emitted_source_time_instead_of_fft_lookahead() {
 #[test]
 fn seek_discards_processed_lookahead_and_rearms_source_markers() {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[0.0, 10_000.0 / 48_000.0],
         48_000,
         0.0,
@@ -135,7 +136,7 @@ fn seek_discards_processed_lookahead_and_rearms_source_markers() {
     assert_eq!(output[95], 0.0);
     assert_eq!(
         monitor.poll_marker(),
-        Some(acacia_audio_voice::voice::monitor::VoiceMarker {
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 1,
             dsp_sample: 352
         })
@@ -147,7 +148,7 @@ fn seek_discards_processed_lookahead_and_rearms_source_markers() {
 fn pcm_stream_cursor_tracks_playback_while_the_processor_reads_ahead() {
     let clip = tone(4000, 440.0);
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let monitor = AudioVoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     let (mut producer, consumer) = streaming_voice(48_000, 1).unwrap();
     let feed = consumer.monitor();
     producer.write_interleaved(&clip);
@@ -167,7 +168,7 @@ fn pcm_stream_cursor_tracks_playback_while_the_processor_reads_ahead() {
     play_ramp(
         &mut reference,
         &clip,
-        start(options(0.5, 12.0), &VoiceMonitor::default()),
+        start(options(0.5, 12.0), &AudioVoiceMonitor::default()),
     );
     assert_eq!(first, render_mono(&mut reference, 64));
     assert_eq!(render_mono(&mut engine, 8000), render_mono(&mut reference, 8000));
@@ -186,7 +187,7 @@ fn a_stream_flush_discards_old_processed_pcm_and_publishes_the_new_generation() 
             voice_id: AudioVoiceId(1),
             stream: consumer,
             release: None,
-            start: start(options(0.5, 0.0), &VoiceMonitor::default()),
+            start: start(options(0.5, 0.0), &AudioVoiceMonitor::default()),
         })
         .unwrap();
     render_mono(&mut engine, 128);
@@ -198,7 +199,7 @@ fn a_stream_flush_discards_old_processed_pcm_and_publishes_the_new_generation() 
     play_ramp(
         &mut reference,
         &clip,
-        start(options(0.5, 0.0), &VoiceMonitor::default()),
+        start(options(0.5, 0.0), &AudioVoiceMonitor::default()),
     );
     assert_eq!(render_mono(&mut engine, 512), render_mono(&mut reference, 512));
     assert_eq!(feed.cursor().unwrap().generation, generation);
@@ -208,7 +209,7 @@ fn a_stream_flush_discards_old_processed_pcm_and_publishes_the_new_generation() 
 #[test]
 fn live_rates_reuse_analysis_without_allocating_or_rewinding() {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let monitor = AudioVoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     play_ramp(&mut engine, &tone(48_000, 440.0), start(options(0.7, 0.0), &monitor));
     render_mono(&mut engine, 256);
     let mut output = [0.0; 64];
@@ -241,7 +242,7 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let delivery = DeliveryQueue::default();
     engine.defer_publications(delivery.clone());
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[0.0, 80.0 / 48_000.0],
         48_000,
         0.0,
@@ -283,7 +284,7 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
 #[test]
 fn replacing_a_processed_stream_retires_its_routes_and_rebases_its_timeline() {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[2_000.0 / 48_000.0],
         48_000,
         0.0,
@@ -320,7 +321,7 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
     tail.finish();
     let public_tail = release.monitor();
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[2000.0 / 48_000.0],
         48_000,
         1000.0 / 48_000.0,
@@ -357,7 +358,7 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
 #[test]
 fn enabling_a_buffered_loop_after_prefetch_reached_eof_keeps_the_voice_alive() {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[0.0, 250.0 / 48_000.0],
         48_000,
         0.0,

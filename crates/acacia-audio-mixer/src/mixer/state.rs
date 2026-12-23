@@ -1,4 +1,4 @@
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use std::sync::Arc;
 
 use acacia_audio_clock::DspClock;
@@ -73,7 +73,7 @@ pub struct ActiveVoice {
     pub compensation_tail: usize,
     pub spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
     pub listeners: acacia_audio_spatial::ListenerSelection,
-    pub monitor: Option<acacia_audio_voice::voice::monitor::VoiceMonitor>,
+    pub monitor: Option<acacia_audio_voice::voice::monitor::AudioVoiceMonitor>,
     pub(crate) marker_writer: Option<acacia_audio_voice::voice::monitor::MarkerWriter>,
     pub id: AudioVoiceId,
     pub sample_source: VoiceSampleSource,

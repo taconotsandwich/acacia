@@ -103,7 +103,7 @@ fn seek_wraps_into_the_loop_region() {
 fn seek_to_the_end_finishes_a_one_shot_voice() {
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(480);
-    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
+    let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::new(
         &[],
         48_000,
         0.0,
@@ -133,7 +133,7 @@ fn seek_to_the_end_finishes_a_one_shot_voice() {
 fn seek_on_a_scheduled_voice_moves_the_start_without_a_ramp() {
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
-    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
+    let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::new(
         &[],
         48_000,
         0.0,
@@ -165,7 +165,7 @@ fn seek_onto_a_marker_fires_it_at_the_jump() {
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     let markers = [0.0, 2_000.0 / 48_000.0, 3_000.0 / 48_000.0];
-    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
+    let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::new(
         &markers,
         48_000,
         0.0,
@@ -184,7 +184,7 @@ fn seek_onto_a_marker_fires_it_at_the_jump() {
     render_mono(&mut mixer, 256);
     assert_eq!(
         monitor.poll_marker(),
-        Some(acacia_audio_voice::voice::monitor::VoiceMarker {
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 0,
             dsp_sample: 0
         })
@@ -197,7 +197,7 @@ fn seek_onto_a_marker_fires_it_at_the_jump() {
     // The marker sitting on the landing frame fires at the jump sample.
     assert_eq!(
         monitor.poll_marker(),
-        Some(acacia_audio_voice::voice::monitor::VoiceMarker {
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 1,
             dsp_sample: 352
         })
@@ -207,7 +207,7 @@ fn seek_onto_a_marker_fires_it_at_the_jump() {
     render_mono(&mut mixer, 1_024);
     assert_eq!(
         monitor.poll_marker(),
-        Some(acacia_audio_voice::voice::monitor::VoiceMarker {
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 2,
             dsp_sample: 1_352
         })
@@ -218,7 +218,7 @@ fn seek_onto_a_marker_fires_it_at_the_jump() {
 fn seek_moves_the_reported_position_even_while_the_bus_is_paused() {
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
-    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
+    let monitor = acacia_audio_voice::voice::monitor::AudioVoiceMonitor::new(
         &[],
         48_000,
         0.0,

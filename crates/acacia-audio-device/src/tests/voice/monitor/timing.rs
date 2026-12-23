@@ -3,8 +3,8 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_voice::voice::monitor::VoiceMonitor;
-use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
+use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 
 #[path = "marker_boundaries.rs"]
 mod marker_boundaries;
@@ -12,7 +12,7 @@ mod marker_boundaries;
 #[test]
 fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes() {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[0.0, 0.005, 0.01],
         48_000,
         0.0,
@@ -46,7 +46,7 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
     assert_eq!(monitor.played_seconds(), 120.0 / 48_000.0);
     assert_eq!(
         monitor.poll_marker(),
-        Some(acacia_audio_voice::voice::monitor::VoiceMarker {
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 0,
             dsp_sample: 0
         })
@@ -61,14 +61,14 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
     assert_eq!(operations.deallocations, 0);
     assert_eq!(
         monitor.poll_marker(),
-        Some(acacia_audio_voice::voice::monitor::VoiceMarker {
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 1,
             dsp_sample: 1080
         })
     );
     assert_eq!(
         monitor.poll_marker(),
-        Some(acacia_audio_voice::voice::monitor::VoiceMarker {
+        Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 2,
             dsp_sample: 1320
         })
@@ -80,7 +80,7 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
 #[test]
 fn marker_backpressure_is_bounded_without_callback_allocations() {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let monitor = AudioVoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(1),
@@ -110,7 +110,7 @@ fn marker_backpressure_is_bounded_without_callback_allocations() {
 #[test]
 fn markers_crossed_on_the_last_pitched_stride_arrive_at_the_callback_boundary_once() {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let monitor = VoiceMonitor::new(
+    let monitor = AudioVoiceMonitor::new(
         &[0.0, 1.0 / 48_000.0, 2.0 / 48_000.0],
         48_000,
         0.0,

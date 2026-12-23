@@ -3,7 +3,7 @@ use super::live_support::{Fixture, InputProbe};
 use acacia_audio::{
     AudioBackend, AudioClipData, AudioClock, AudioInput, AudioInputOptions, AudioInputSession,
     AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, AudioFade,
-    AudioRenderState, AudioVoiceId, VoiceMonitor,
+    AudioRenderState, AudioVoiceId, AudioVoiceMonitor,
 };
 use acacia::script::ScriptCtx;
 use acacia_test::native::{EventProbe, Expect, ScriptTest, TestContext, TestStep};
@@ -31,7 +31,7 @@ enum Phase {
 struct LiveLifecycle {
     fixture: Option<Fixture>,
     voice: Option<AudioVoiceId>,
-    monitor: Option<VoiceMonitor>,
+    monitor: Option<AudioVoiceMonitor>,
     capture: Option<AudioInputSession>,
     recording: Option<AudioRecording>,
     notices: Option<EventProbe<AudioNotice>>,
