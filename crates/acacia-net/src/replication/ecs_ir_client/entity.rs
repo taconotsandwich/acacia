@@ -23,8 +23,8 @@ use super::schema::{CompiledRequirementPlan, MetadataSnapshot};
 
 mod storage;
 use storage::{
-    collect_present_scripts, complete_reference_payload, pending_origin, read_fixed_blob, remove_pending_script,
-    retirement_identities, script_has_references, seed_dynamic_defaults,
+    collect_present_scripts, complete_reference_payload, pending_origin, read_fixed_blob, read_received_fields,
+    remove_pending_script, retirement_identities, script_has_references, seed_dynamic_defaults,
 };
 
 pub(super) fn ensure_alive(
@@ -208,20 +208,11 @@ pub(super) fn prepare_entity(
         let script_type_id = script.key.script_type_id();
         let info = &metadata.scripts[&script_type_id];
         if let std::collections::btree_map::Entry::Vacant(entry) = fixed.entry(script_type_id) {
-            #[cfg(feature = "native-script-replication")]
-            if info.native_component.is_some() {
-                let entity = existing.ok_or(EcsIrClientApplyError::MissingFixedStorage {
-                    entity: network_id,
-                    script_type_id,
-                })?;
-                let snapshot = super::native::capture(world, entity, info)?;
-                for (name, value) in snapshot.dynamic.iter_script(script_type_id) {
-                    dynamic.set(script_type_id, name.to_owned(), value.clone());
-                }
-                entry.insert(snapshot.fixed);
-                continue;
-            }
-            entry.insert(read_fixed_blob(world, existing, network_id, script_type_id, info)?);
+            let entity = existing.ok_or(EcsIrClientApplyError::MissingFixedStorage {
+                entity: network_id,
+                script_type_id,
+            })?;
+            entry.insert(read_received_fields(world, entity, network_id, info, &mut dynamic)?);
         }
     }
 

@@ -205,35 +205,110 @@ pub fn encode_script_snapshot(
     catalog: &ScriptReplicationCatalog,
     snapshot: &ScriptSnapshot,
 ) -> Result<Vec<u8>, ScriptReplicationError> {
-    matching_schema(catalog, snapshot)?;
-    let contract = &catalog.wire.records[&snapshot.script_type_id()];
-    let mut output = Vec::with_capacity(snapshot.payload_len()? + ENCODED_KEY_CAPACITY);
-    let mut writer = NetWriter::new(&mut output);
-    writer.write_u64(snapshot.entity.value());
-    writer.write_u64(contract.position);
-    for fields in contract.fields.chunks(MASK_BITS) {
-        let mask = fields.iter().enumerate().fold(0, |mask, (bit, field_id)| {
-            mask | u8::from(snapshot.field(*field_id).is_some()) << bit
-        });
-        writer.write_u8(mask);
-    }
-    for field in contract.fields.iter().filter_map(|field_id| snapshot.field(*field_id)) {
-        match field.storage {
-            ScriptFieldStorage::Fixed => writer.write_raw(&field.bytes),
-            ScriptFieldStorage::Dynamic => writer.write_bytes(&field.bytes),
-        }
-    }
-    if let Some(attachment) = &snapshot.reference_attachment {
-        writer.write_bytes(&attachment.bytes);
-    }
-    if output.len() > MAX_SCRIPT_SNAPSHOT_BYTES {
-        return Err(ScriptReplicationError::SnapshotBytesLimit { actual: output.len() });
-    }
-    Ok(output)
+    EncodedScript::encode(catalog, snapshot).map(|encoded| encoded.bytes)
 }
 
-/// Decodes the bytes [`encode_script_snapshot`] wrote, in local identities.
-/// Every replicated field of the type must be present.
+/// An encoded snapshot and where its parts are, so that the snapshot of some of
+/// its fields is cut from it. Fields go by their position in the type's row.
+pub(crate) struct EncodedScript {
+    bytes: Vec<u8>,
+    /// Where the key ends and the presence mask starts.
+    mask_start: usize,
+    /// Where each field ends. One that the snapshot lacks takes no bytes.
+    field_ends: Vec<usize>,
+}
+
+impl EncodedScript {
+    pub(crate) fn encode(
+        catalog: &ScriptReplicationCatalog,
+        snapshot: &ScriptSnapshot,
+    ) -> Result<Self, ScriptReplicationError> {
+        matching_schema(catalog, snapshot)?;
+        let contract = &catalog.wire.records[&snapshot.script_type_id()];
+        let mut bytes = Vec::with_capacity(snapshot.payload_len()? + ENCODED_KEY_CAPACITY);
+        let mut writer = NetWriter::new(&mut bytes);
+        writer.write_u64(snapshot.entity.value());
+        writer.write_u64(contract.position);
+        let mask_start = bytes.len();
+        write_mask(&mut bytes, contract.fields.len(), |position| {
+            snapshot.field(contract.fields[position]).is_some()
+        });
+        let mut field_ends = Vec::with_capacity(contract.fields.len());
+        for field_id in &contract.fields {
+            if let Some(field) = snapshot.field(*field_id) {
+                let mut writer = NetWriter::new(&mut bytes);
+                match field.storage {
+                    ScriptFieldStorage::Fixed => writer.write_raw(&field.bytes),
+                    ScriptFieldStorage::Dynamic => writer.write_bytes(&field.bytes),
+                }
+            }
+            field_ends.push(bytes.len());
+        }
+        if let Some(attachment) = &snapshot.reference_attachment {
+            NetWriter::new(&mut bytes).write_bytes(&attachment.bytes);
+        }
+        if bytes.len() > MAX_SCRIPT_SNAPSHOT_BYTES {
+            return Err(ScriptReplicationError::SnapshotBytesLimit { actual: bytes.len() });
+        }
+        Ok(Self {
+            bytes,
+            mask_start,
+            field_ends,
+        })
+    }
+
+    /// The whole snapshot.
+    pub(crate) fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    pub(crate) fn field_count(&self) -> usize {
+        self.field_ends.len()
+    }
+
+    pub(crate) fn field(&self, position: usize) -> &[u8] {
+        let start = match position.checked_sub(1) {
+            Some(previous) => self.field_ends[previous],
+            None => self.mask_start + mask_len(self.field_ends.len()),
+        };
+        &self.bytes[start..self.field_ends[position]]
+    }
+
+    /// The reference attachment with its length, or nothing.
+    pub(crate) fn attachment(&self) -> &[u8] {
+        self.field_ends.last().map_or(&[], |end| &self.bytes[*end..])
+    }
+
+    /// The encoded snapshot of the fields that `is_kept` names, and of the
+    /// attachment when they are the ones that need it.
+    pub(crate) fn cut(&self, is_kept: impl Fn(usize) -> bool, with_attachment: bool) -> Vec<u8> {
+        let mut bytes = self.bytes[..self.mask_start].to_vec();
+        write_mask(&mut bytes, self.field_count(), &is_kept);
+        for position in (0..self.field_count()).filter(|position| is_kept(*position)) {
+            bytes.extend_from_slice(self.field(position));
+        }
+        if with_attachment {
+            bytes.extend_from_slice(self.attachment());
+        }
+        bytes
+    }
+}
+
+/// The bytes of a presence mask over `fields` fields.
+const fn mask_len(fields: usize) -> usize {
+    fields.div_ceil(MASK_BITS)
+}
+
+fn write_mask(output: &mut Vec<u8>, fields: usize, is_present: impl Fn(usize) -> bool) {
+    let start = output.len();
+    output.resize(start + mask_len(fields), 0);
+    for position in (0..fields).filter(|position| is_present(*position)) {
+        output[start + position / MASK_BITS] |= 1 << (position % MASK_BITS);
+    }
+}
+
+/// Decodes the bytes [`encode_script_snapshot`] wrote, in local identities. The
+/// snapshot holds the fields that its sender marked, which can be some of them.
 pub fn decode_script_snapshot(
     catalog: &ScriptReplicationCatalog,
     bytes: &[u8],
@@ -247,22 +322,21 @@ pub fn decode_script_snapshot(
     let schema = &catalog.records[&local_type];
     let contract = &catalog.wire.records[&local_type];
 
-    let mask = reader.take(contract.fields.len().div_ceil(MASK_BITS))?;
+    let mask = reader.take(mask_len(contract.fields.len()))?;
     let is_present = |position: usize| mask[position / MASK_BITS] >> (position % MASK_BITS) & 1 != 0;
     if let Some(position) = (contract.fields.len()..mask.len() * MASK_BITS).find(|position| is_present(*position)) {
         return Err(ScriptReplicationError::UnknownFieldPosition { position });
     }
-    if let Some(position) = (0..contract.fields.len()).find(|position| !is_present(*position)) {
-        return Err(ScriptReplicationError::MissingField {
-            field_id: contract.fields[position],
-        });
-    }
 
     let mut fields = Vec::with_capacity(contract.fields.len());
-    for &field_id in &contract.fields {
-        let field = schema
-            .field(field_id)
-            .expect("a contract names the fields of its schema");
+    let mut holds_references = false;
+    let marked = catalog
+        .row_fields(local_type)
+        .enumerate()
+        .filter(|(position, _)| is_present(*position));
+    for (_, field) in marked {
+        let field_id = field.field_id;
+        holds_references |= field.contains_reference_ordinals;
         let field_bytes = match field.fixed_size {
             Some(size) => reader.take(size)?,
             None => reader.read_sized(MAX_DYNAMIC_FIELD_BYTES, |actual| {
@@ -281,7 +355,7 @@ pub fn decode_script_snapshot(
         });
     }
     fields.sort_unstable_by_key(ScriptFieldRecord::field_id);
-    let reference_attachment = if schema.has_references() {
+    let reference_attachment = if holds_references {
         let attachment = reader.read_sized(MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, |actual| {
             ScriptReplicationError::ReferenceAttachmentLimit { actual }
         })?;

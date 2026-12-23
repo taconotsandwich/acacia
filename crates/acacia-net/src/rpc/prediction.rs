@@ -1,5 +1,6 @@
 use acacia_app::Time;
 use acacia_ecs::{Entity, Resource, World};
+use acacia_script_fields::{DynamicScriptFields, field_map::FieldBlobEntry};
 use acacia_script_time::time::TimeSnapshot;
 use acacia_scripting_core::script_commands::DeferredWorldScope;
 use std::collections::BTreeMap;
@@ -18,7 +19,7 @@ use crate::replication::{
     network_input_ack,
 };
 
-use crate::replication::script_state::ScriptState;
+use crate::replication::script_state::{ScriptState, schema_identity};
 
 struct Input {
     invocation: ScriptRpcInvocation,
@@ -79,6 +80,25 @@ pub(crate) struct ScriptPrediction {
     attachments: BTreeMap<(Entity, u64), Attachment>,
 }
 impl Resource for ScriptPrediction {}
+
+impl ScriptPrediction {
+    /// Puts the last received values of a script's predicted fields into its
+    /// storage, where the script holds the ones its inputs led to.
+    pub(crate) fn write_received(
+        &self,
+        entity: Entity,
+        metadata: &FieldBlobEntry,
+        fixed: &mut [u8],
+        dynamic: &mut DynamicScriptFields,
+    ) -> Result<(), String> {
+        match self.attachments.get(&(entity, metadata.type_id)) {
+            Some(state) if state.authoritative.schema_identity() == schema_identity(metadata) => {
+                state.authoritative.write_predicted(fixed, dynamic)
+            }
+            _ => Ok(()),
+        }
+    }
+}
 
 pub(crate) struct PredictionRequest {
     pub entity: Entity,

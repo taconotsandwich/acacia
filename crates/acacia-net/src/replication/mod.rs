@@ -6,8 +6,8 @@
 //!
 //! - `ecs_ir_runtime`: the plugin, its system sets and the per-frame work of
 //!   both roles.
-//! - `ecs_ir_server`: what each client has confirmed, and the snapshots that
-//!   bring it up to date.
+//! - `ecs_ir_server`: when each field last changed, and the snapshots that
+//!   bring each client up to date.
 //! - `ecs_ir_client`: snapshots prepared, checked and applied as one step.
 //! - `ecs_ir_wire`: the messages between them and their limits.
 //! - `schema`, `script`, `script_reference`: the script types both sides

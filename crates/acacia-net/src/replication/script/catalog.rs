@@ -102,11 +102,6 @@ impl ScriptRecordSchema {
             .ok()
             .map(|index| &self.fields[index])
     }
-
-    /// Whether a snapshot of this type carries a reference attachment.
-    pub(super) fn has_references(&self) -> bool {
-        self.fields.iter().any(|field| field.contains_reference_ordinals)
-    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

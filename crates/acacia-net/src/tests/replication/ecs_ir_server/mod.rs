@@ -26,7 +26,8 @@ use super::ordering::*;
 use super::references::*;
 use super::report::*;
 use super::server::EcsIrServerReplication;
-use super::{MAX_ECS_IR_SERVER_RETAINED_ENTITIES, MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS};
+use super::snapshots::SentScript;
+use super::{MAX_ECS_IR_SERVER_RETAINED_ENTITIES, MAX_ECS_IR_SERVER_RETAINED_SCRIPTS};
 use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 use crate::core::net::{ConnectionId, SessionRole};
 use crate::interest::{InterestConfig, InterestTracker};
@@ -208,11 +209,11 @@ fn assert_retained_counts(server: &EcsIrServerReplication) {
             .sum::<usize>()
     );
     assert_eq!(
-        server.retained_script_fingerprints,
+        server.retained_scripts,
         server
             .peers
             .values()
-            .map(|baseline| baseline.script_fingerprints.len())
+            .map(|baseline| baseline.scripts.len())
             .sum::<usize>()
     );
 }
@@ -265,7 +266,7 @@ fn run_saturated_phase(
             Err(error) => panic!("unexpected saturated emission error: {error}"),
         }
     }
-    let reference_fingerprints = &server.peers[&peers[0]].script_fingerprints;
+    let reference_scripts = &server.peers[&peers[0]].scripts;
     let diagnostics = peers
         .iter()
         .map(|peer| {
@@ -274,11 +275,11 @@ fn run_saturated_phase(
                 *peer,
                 seen.get(peer).map_or(0, BTreeMap::len),
                 seen.get(peer).map_or(0, |keys| keys.values().copied().sum::<usize>()),
-                baseline.script_fingerprints.len(),
+                baseline.scripts.len(),
                 baseline
-                    .script_fingerprints
+                    .scripts
                     .iter()
-                    .filter(|(key, fingerprint)| reference_fingerprints.get(key) != Some(fingerprint))
+                    .filter(|(key, sent)| reference_scripts.get(key) != Some(sent))
                     .count(),
                 baseline.initialized,
                 baseline.script_scan_cursor,
@@ -322,6 +323,7 @@ fn set_entity_health(fixture: &mut Fixture, entity: Entity, health: i32) {
         .copy_from_slice(&health.to_le_bytes());
 }
 
+mod changed_fields;
 mod dependencies;
 mod runtime;
 mod snapshots;

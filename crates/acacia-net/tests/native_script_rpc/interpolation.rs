@@ -129,6 +129,44 @@ fn gaining_ownership_restores_latest_sample_and_discards_observer_history() {
     assert_eq!(state.local_calls, 71);
 }
 
+/// The server changes `health` alone, one tick after `advance`.
+fn change_health(server: &mut Fixture, client: &mut Fixture, entity: Entity) {
+    let time_state = TimeState::of_mut(server.app.world.resource_mut::<Time>());
+    time_state.set_fixed_elapsed_secs(501.0);
+    time_state.set_fixed_tick_count(501);
+    let mut state = read(server, entity);
+    state.health = 81;
+    write(server, entity, state);
+    server.app.update();
+    transfer(server, client);
+    client.app.update();
+}
+
+#[test]
+fn a_change_to_another_field_keeps_the_last_sample_of_a_blended_one() {
+    let (mut server, mut client, entity, replica) = pair(false);
+    advance(&mut server, &mut client, entity);
+    change_health(&mut server, &mut client, entity);
+    let state = read(&client, replica);
+    assert_eq!((state.position, state.predicted_position), (0.0, 0.0));
+    assert_eq!((state.health, state.local_calls), (81, 71));
+    set_network_owner(&mut server.app.world, entity, Some(PEER)).unwrap();
+    pump(&mut server, &mut client);
+    let state = read(&client, replica);
+    assert_eq!((state.position, state.predicted_position), (20.0, 40.0));
+    assert_eq!((state.health, state.local_calls), (81, 71));
+}
+
+#[test]
+fn a_change_to_another_field_that_comes_with_ownership_restores_the_last_sample() {
+    let (mut server, mut client, entity, replica) = pair(false);
+    advance(&mut server, &mut client, entity);
+    set_network_owner(&mut server.app.world, entity, Some(PEER)).unwrap();
+    change_health(&mut server, &mut client, entity);
+    let state = read(&client, replica);
+    assert_eq!((state.predicted_position, state.health), (40.0, 81));
+}
+
 #[test]
 fn despawn_and_reconnect_do_not_reuse_old_interpolation_samples() {
     let (mut server, mut client, entity, replica) = pair(false);

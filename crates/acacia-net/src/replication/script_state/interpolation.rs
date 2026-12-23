@@ -1,5 +1,5 @@
 use super::ScriptState;
-use acacia_script_fields::field_map::element_fixed_size;
+use acacia_script_fields::field_map::{FieldBlobEntry, element_fixed_size};
 
 impl ScriptState {
     pub(crate) fn interpolation_sample(&self, owned: bool) -> Result<Vec<u8>, String> {
@@ -21,37 +21,48 @@ impl ScriptState {
     }
 
     pub(crate) fn interpolate(&mut self, older: &[u8], newer: &[u8], alpha: f64, owned: bool) -> Result<bool, String> {
-        if older.len() != newer.len() || !alpha.is_finite() {
-            return Err("invalid interpolation sample".into());
-        }
-        let mut cursor = 0;
-        let mut changed = false;
-        for field in &self.metadata.fields {
-            if !field.replication.interpolate || (owned && field.replication.predict) {
-                continue;
-            }
-            let size = element_fixed_size(field.type_tag).ok_or("invalid interpolation field")?;
-            let end = cursor + size;
-            let a = older.get(cursor..end).ok_or("interpolation layout changed")?;
-            let b = newer.get(cursor..end).ok_or("interpolation layout changed")?;
-            let start = usize::from(field.ecs_offset);
-            let destination = self
-                .fields
-                .fixed
-                .get_mut(start..start + size)
-                .ok_or("invalid interpolation layout")?;
-            let mut blended = [0_u8; 16];
-            let value = &mut blended[..size];
-            blend(field.type_tag, a, b, alpha.clamp(0.0, 1.0), value);
-            changed |= destination != value;
-            destination.copy_from_slice(value);
-            cursor = end;
-        }
-        if cursor != newer.len() {
-            return Err("interpolation layout changed".into());
-        }
-        Ok(changed)
+        interpolate_fields(&self.metadata, &mut self.fields.fixed, older, newer, alpha, owned)
     }
+}
+
+/// Blends two samples into the fixed storage of a script and says whether that
+/// changed it.
+pub(crate) fn interpolate_fields(
+    metadata: &FieldBlobEntry,
+    fixed: &mut [u8],
+    older: &[u8],
+    newer: &[u8],
+    alpha: f64,
+    owned: bool,
+) -> Result<bool, String> {
+    if older.len() != newer.len() || !alpha.is_finite() {
+        return Err("invalid interpolation sample".into());
+    }
+    let mut cursor = 0;
+    let mut changed = false;
+    for field in &metadata.fields {
+        if !field.replication.interpolate || (owned && field.replication.predict) {
+            continue;
+        }
+        let size = element_fixed_size(field.type_tag).ok_or("invalid interpolation field")?;
+        let end = cursor + size;
+        let a = older.get(cursor..end).ok_or("interpolation layout changed")?;
+        let b = newer.get(cursor..end).ok_or("interpolation layout changed")?;
+        let start = usize::from(field.ecs_offset);
+        let destination = fixed
+            .get_mut(start..start + size)
+            .ok_or("invalid interpolation layout")?;
+        let mut blended = [0_u8; 16];
+        let value = &mut blended[..size];
+        blend(field.type_tag, a, b, alpha.clamp(0.0, 1.0), value);
+        changed |= destination != value;
+        destination.copy_from_slice(value);
+        cursor = end;
+    }
+    if cursor != newer.len() {
+        return Err("interpolation layout changed".into());
+    }
+    Ok(changed)
 }
 
 fn blend(tag: u8, a: &[u8], b: &[u8], alpha: f64, output: &mut [u8]) {

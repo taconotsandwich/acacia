@@ -22,6 +22,7 @@ pub use error::ScriptReplicationError;
 #[cfg(feature = "native-script-replication")]
 pub use native::{NativeScriptReplication, NativeScriptReplicationError};
 pub use registration::{ScriptReplicationType, ScriptReplicationTypes};
+pub(crate) use snapshot::EncodedScript;
 pub use snapshot::{
     ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, decode_script_snapshot, encode_script_snapshot,
 };

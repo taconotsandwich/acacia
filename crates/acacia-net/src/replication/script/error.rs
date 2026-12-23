@@ -80,7 +80,7 @@ pub enum ScriptReplicationError {
     },
     #[error("script snapshot contains unknown field {field_id}")]
     UnexpectedField { field_id: NonZeroU32 },
-    #[error("script snapshot is missing replicated field {field_id}")]
+    #[error("script snapshot holds some reference fields but not {field_id}")]
     MissingField { field_id: NonZeroU32 },
     #[error("script field {field_id} storage mismatch: expected {expected:?}, got {actual:?}")]
     FieldStorageMismatch {

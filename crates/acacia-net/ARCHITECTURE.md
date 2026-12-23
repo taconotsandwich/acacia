@@ -62,18 +62,16 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Flow
 
-1. `EarlyUpdate`: `net_drain` pumps the driver, fills the inboxes and
-   sends `NetEvent`s. `net_interest` and `net_validate` follow it to take
-   disconnects, and `net_publish_bound` to turn a newly bound server's
-   endpoints into launch values.
+1. `EarlyUpdate`: `net_drain` pumps the driver, fills the inboxes and sends
+   `NetEvent`s. `net_interest` and `net_validate` follow it to take disconnects,
+   and `net_publish_bound` to publish a server's bound endpoints as launch values.
 2. `EarlyUpdate`: `net_replication_transport_receive` feeds the bridge, then
    `net_replication_apply` applies the batches, dispatches script RPCs,
    replays predicted ones and writes the interpolated fields.
 3. `LateUpdate`: `net_validate` (after the late updates of scripts) and
    `net_interest` run before `net_replication_emit`, which
    `net_replication_transport_send` follows.
-4. `net_flush` runs last in `LateUpdate` and pumps the driver, so this
-   frame's sends reach the wire.
+4. `net_flush` ends `LateUpdate` and pumps the driver: this frame's sends go out.
 
 ## Invariants and decisions
 
@@ -101,8 +99,10 @@ Package: `acacia-networking`. Zone: runtime.
 11. The `net.sim.*` launch keys are read once per session start and simulated in
     the driver, for every transport and role. C# WebSocket clients do not use
     this driver: only the server side of their connection simulates.
-12. A script snapshot names its type and fields by position in the agreed schema
-    and holds every replicated field: only a catalog of that schema can read it.
+12. A script snapshot names its type and fields by position in the agreed
+    schema: only a catalog of that schema can read it. It holds the fields changed
+    since the client's last one, or all of them after a full resync. The client
+    refuses fewer for a script it lacks or beside an input acknowledgement.
 
 ## Dependencies
 

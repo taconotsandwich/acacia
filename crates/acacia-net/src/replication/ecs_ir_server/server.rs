@@ -10,7 +10,7 @@ use crate::core::net::ConnectionId;
 use super::super::bridge::{MAX_REPLICATION_BRIDGE_PEERS, ReplicationBridgeSession};
 use super::super::entity::{MAX_ACTIVE_NETWORK_ENTITIES, NetworkEntityRegistry};
 use super::super::script::ScriptReplicationCatalog;
-use super::baseline::{PeerBaseline, SnapshotMaterializationCache};
+use super::baseline::PeerBaseline;
 #[cfg(feature = "native-script-replication")]
 use super::current::collect_native_dirty_scripts;
 use super::current::{collect_current_scripts, collect_dirty_scripts};
@@ -22,9 +22,8 @@ use super::report::{
     EcsIrServerEmission, EcsIrServerPeerFailure, PeerEmission, PeerEmissionErrorDisposition,
     global_bridge_backpressure, peer_emission_error_disposition, projected_replacement_count, rotate_ready_peers,
 };
-use super::{
-    MAX_ECS_IR_SERVER_RETAINED_ENTITIES, MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS, MAX_ECS_IR_SERVER_SCRIPTS,
-};
+use super::snapshots::ScriptSnapshots;
+use super::{MAX_ECS_IR_SERVER_RETAINED_ENTITIES, MAX_ECS_IR_SERVER_RETAINED_SCRIPTS, MAX_ECS_IR_SERVER_SCRIPTS};
 use crate::core::net::SessionRole;
 
 #[derive(Default)]
@@ -35,10 +34,11 @@ pub struct EcsIrServerReplication {
     pub(super) registry_instance: Option<u64>,
     pub(super) peers: HashMap<ConnectionId, PeerBaseline>,
     pub(super) retained_entities: usize,
-    pub(super) retained_script_fingerprints: usize,
+    pub(super) retained_scripts: usize,
     pub(super) ready_peer_cursor: Option<ConnectionId>,
     pub(super) reference_identities: ServerReferenceIdentities,
     pub(super) membership: ServerMembershipCache,
+    pub(super) snapshots: ScriptSnapshots,
     native_changes: ChangeReader,
     #[cfg(test)]
     pub(super) last_emit_work: ServerEmitWork,
@@ -65,16 +65,12 @@ impl EcsIrServerReplication {
     fn clear_peer_baselines(&mut self) {
         self.peers.clear();
         self.retained_entities = 0;
-        self.retained_script_fingerprints = 0;
+        self.retained_scripts = 0;
     }
 
     fn recompute_retained_counts(&mut self) {
         self.retained_entities = self.peers.values().map(|baseline| baseline.known_entities.len()).sum();
-        self.retained_script_fingerprints = self
-            .peers
-            .values()
-            .map(|baseline| baseline.script_fingerprints.len())
-            .sum();
+        self.retained_scripts = self.peers.values().map(|baseline| baseline.scripts.len()).sum();
     }
 
     pub(super) fn preflight_peer_baseline(
@@ -99,16 +95,13 @@ impl EcsIrServerReplication {
                 limit: MAX_ECS_IR_SERVER_RETAINED_ENTITIES,
             });
         }
-        let projected_scripts = projected_replacement_count(
-            self.retained_script_fingerprints,
-            baseline.script_fingerprints.len(),
-            target_scripts,
-        )?;
-        if projected_scripts > MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS {
+        let projected_scripts =
+            projected_replacement_count(self.retained_scripts, baseline.scripts.len(), target_scripts)?;
+        if projected_scripts > MAX_ECS_IR_SERVER_RETAINED_SCRIPTS {
             return Err(EcsIrServerError::AggregatePeerScriptBaselineLimit {
                 peer,
                 projected: projected_scripts,
-                limit: MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS,
+                limit: MAX_ECS_IR_SERVER_RETAINED_SCRIPTS,
             });
         }
         Ok(())
@@ -120,10 +113,10 @@ impl EcsIrServerReplication {
             .checked_sub(entities_before)
             .and_then(|count| count.checked_add(baseline.known_entities.len()))
             .expect("server entity baseline accounting remains within its preflighted limit");
-        self.retained_script_fingerprints = self
-            .retained_script_fingerprints
+        self.retained_scripts = self
+            .retained_scripts
             .checked_sub(scripts_before)
-            .and_then(|count| count.checked_add(baseline.script_fingerprints.len()))
+            .and_then(|count| count.checked_add(baseline.scripts.len()))
             .expect("server script baseline accounting remains within its preflighted limit");
     }
 
@@ -162,8 +155,8 @@ impl EcsIrServerReplication {
             );
         }
         for baseline in self.peers.values() {
-            dirty.extend(baseline.script_fingerprints.iter().filter_map(|(key, fingerprint)| {
-                (fingerprint.input_ack.is_some()
+            dirty.extend(baseline.scripts.iter().filter_map(|(key, sent)| {
+                (sent.input_ack.is_some()
                     && current.scripts.contains_key(key)
                     && world
                         .get_resource::<super::super::ScriptInputProgress>()
@@ -178,7 +171,7 @@ impl EcsIrServerReplication {
             collect_native_dirty_scripts(world, native_read, &current, &mut dirty);
             dirty
         };
-        let mut snapshot_cache = SnapshotMaterializationCache::new();
+        self.snapshots.begin_emit(&current, membership_revision)?;
         let mut retained_chunks = 0usize;
         let mut retained_bytes = 0usize;
         let mut blocked_peers = Vec::new();
@@ -209,7 +202,7 @@ impl EcsIrServerReplication {
 
             let desired = (!peer_current).then(|| desired_peer_membership(world, peer, &current, interest_source));
             let entities_before = baseline.known_entities.len();
-            let scripts_before = baseline.script_fingerprints.len();
+            let scripts_before = baseline.scripts.len();
             let target_entities = desired
                 .as_ref()
                 .map_or(entities_before, |desired| desired.entities.len());
@@ -228,7 +221,7 @@ impl EcsIrServerReplication {
                             global_backpressure = Some(source);
                             break;
                         }
-                        work.snapshot_materializations = snapshot_cache.materializations;
+                        work.snapshot_materializations = self.snapshots.materializations;
                         self.record_emit_work(work);
                         return Err(error);
                     }
@@ -250,7 +243,7 @@ impl EcsIrServerReplication {
                 interest_source,
                 &dirty,
                 mutations.full_resync_required,
-                &mut snapshot_cache,
+                &mut self.snapshots,
                 &mut self.reference_identities,
                 bridge,
                 &mut work,
@@ -285,7 +278,7 @@ impl EcsIrServerReplication {
                                 global_backpressure = Some(source);
                                 break;
                             }
-                            work.snapshot_materializations = snapshot_cache.materializations;
+                            work.snapshot_materializations = self.snapshots.materializations;
                             self.record_emit_work(work);
                             return Err(error);
                         }
@@ -294,7 +287,7 @@ impl EcsIrServerReplication {
             }
         }
 
-        work.snapshot_materializations = snapshot_cache.materializations;
+        work.snapshot_materializations = self.snapshots.materializations;
         self.record_emit_work(work);
 
         if blocked_peers.is_empty() && global_backpressure.is_none() {
@@ -342,7 +335,7 @@ impl EcsIrServerReplication {
             return false;
         };
         self.retained_entities -= baseline.known_entities.len();
-        self.retained_script_fingerprints -= baseline.script_fingerprints.len();
+        self.retained_scripts -= baseline.scripts.len();
         true
     }
 
@@ -355,6 +348,7 @@ impl EcsIrServerReplication {
         self.ready_peer_cursor = None;
         self.reference_identities.clear();
         self.membership.clear();
+        self.snapshots.clear();
         self.native_changes = ChangeReader::from_start();
     }
 
@@ -446,6 +440,9 @@ impl EcsIrServerReplication {
         self.peers
             .retain(|peer, _| ready.binary_search_by_key(&peer.0, |ready| ready.0).is_ok());
         self.recompute_retained_counts();
+        if self.peers.is_empty() {
+            self.snapshots.clear();
+        }
         Ok(ready)
     }
 }

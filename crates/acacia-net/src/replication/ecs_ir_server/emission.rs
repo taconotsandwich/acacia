@@ -8,14 +8,15 @@ use crate::core::net::ConnectionId;
 use super::super::bridge::ReplicationBridgeSession;
 use super::super::ecs_ir_wire::EcsIrScriptKey;
 use super::super::script::ScriptReplicationCatalog;
-use super::baseline::{MaterializedSnapshot, PeerBaseline, ScriptSnapshotFingerprint, SnapshotMaterializationCache};
+use super::baseline::PeerBaseline;
 use super::chunk::{Change, InitialSpawn, PendingChunk, flush_chunk, push_change};
-use super::current::{CurrentScripts, RuntimeScriptStorage};
+use super::current::CurrentScripts;
 use super::errors::EcsIrServerError;
 use super::membership::{DesiredPeerMembership, InterestSourceRevision, ServerEmitWork, ServerMembershipCache};
 use super::ordering::{ScriptDependencyDirection, order_peer_snapshot_candidates, order_script_keys};
-use super::references::{ServerReferenceIdentities, materialize_script_snapshot};
+use super::references::ServerReferenceIdentities;
 use super::report::PeerEmission;
+use super::snapshots::{ScriptSnapshots, SentScript};
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn emit_peer(
@@ -31,7 +32,7 @@ pub(super) fn emit_peer(
     interest_source: InterestSourceRevision,
     dirty: &BTreeSet<EcsIrScriptKey>,
     full_resync: bool,
-    snapshot_cache: &mut SnapshotMaterializationCache,
+    snapshots: &mut ScriptSnapshots,
     reference_identities: &mut ServerReferenceIdentities,
     bridge: &ReplicationBridgeSession,
     work: &mut ServerEmitWork,
@@ -41,10 +42,8 @@ pub(super) fn emit_peer(
         (Vec::new(), Vec::new(), Vec::new())
     } else {
         let desired = desired.expect("stale peer has desired membership");
-        work.peer_membership_keys_walked += desired.entities.len()
-            + baseline.known_entities.len()
-            + desired.scripts.len()
-            + baseline.script_fingerprints.len();
+        work.peer_membership_keys_walked +=
+            desired.entities.len() + baseline.known_entities.len() + desired.scripts.len() + baseline.scripts.len();
         let spawns = desired
             .entities
             .difference(&baseline.known_entities)
@@ -57,7 +56,7 @@ pub(super) fn emit_peer(
             .collect::<Vec<_>>();
         let structural = spawns.iter().chain(&despawns).copied().collect::<HashSet<_>>();
         let removals = baseline
-            .script_fingerprints
+            .scripts
             .keys()
             .filter(|key| !desired.scripts.contains(key) && !structural.contains(&key.entity()))
             .copied()
@@ -71,9 +70,9 @@ pub(super) fn emit_peer(
     };
 
     let force_all = !baseline.initialized || full_resync;
-    let mut snapshots = if force_all {
+    let mut candidates = if force_all {
         if peer_current {
-            baseline.script_fingerprints.keys().copied().collect()
+            baseline.scripts.keys().copied().collect()
         } else {
             desired.expect("stale peer has desired membership").scripts.clone()
         }
@@ -84,11 +83,11 @@ pub(super) fn emit_peer(
             .expect("stale peer has desired membership")
             .scripts
             .iter()
-            .filter(|key| !baseline.script_fingerprints.contains_key(key))
+            .filter(|key| !baseline.scripts.contains_key(key))
             .copied()
             .collect()
     };
-    snapshots.extend(
+    candidates.extend(
         dirty
             .iter()
             .filter(|key| {
@@ -148,20 +147,12 @@ pub(super) fn emit_peer(
             ));
             if let Some(keys) = current.entity_scripts.get(&current.local_entities[&entity]) {
                 for key in keys {
-                    let snapshot = materialize_cached_snapshot(
-                        world,
-                        catalog,
-                        *key,
-                        current.scripts[key],
-                        snapshot_cache,
-                        reference_identities,
-                    )?;
+                    let sending = snapshots.revision;
+                    let state = snapshots.read(world, catalog, *key, current.scripts[key], reference_identities)?;
                     let ack = super::super::input_progress::server_ack(world, *key, peer);
                     group.input_acks.extend(ack);
-                    group
-                        .scripts
-                        .push((*key, snapshot.fingerprint.with_input_ack(ack), snapshot.bytes));
-                    snapshots.remove(key);
+                    group.scripts.push((*key, SentScript::new(sending, ack), state.full()));
+                    candidates.remove(key);
                 }
             }
         }
@@ -197,16 +188,17 @@ pub(super) fn emit_peer(
         )?;
     }
 
-    work.peer_snapshot_candidates_walked += snapshots.len();
-    let ordered_snapshots = order_peer_snapshot_candidates(membership, &snapshots, baseline);
+    work.peer_snapshot_candidates_walked += candidates.len();
+    let ordered_candidates = order_peer_snapshot_candidates(membership, &candidates, baseline);
     emit_script_range(
-        ordered_snapshots.into_iter(),
+        ordered_candidates.into_iter(),
         peer,
         baseline,
         world,
         catalog,
         current,
-        snapshot_cache,
+        full_resync,
+        snapshots,
         reference_identities,
         &mut pending,
         bridge,
@@ -227,32 +219,36 @@ fn emit_script_range(
     world: &World,
     catalog: &ScriptReplicationCatalog,
     current: &CurrentScripts,
-    snapshot_cache: &mut SnapshotMaterializationCache,
+    full_resync: bool,
+    snapshots: &mut ScriptSnapshots,
     reference_identities: &mut ServerReferenceIdentities,
     pending: &mut PendingChunk,
     bridge: &ReplicationBridgeSession,
     report: &mut PeerEmission,
 ) -> Result<(), EcsIrServerError> {
     for key in keys {
-        let snapshot = materialize_cached_snapshot(
-            world,
-            catalog,
-            key,
-            *current
-                .scripts
-                .get(&key)
-                .expect("snapshot key came from current scripts"),
-            snapshot_cache,
-            reference_identities,
-        )?;
+        let runtime = *current
+            .scripts
+            .get(&key)
+            .expect("snapshot key came from current scripts");
+        let sending = snapshots.revision;
+        let state = snapshots.read(world, catalog, key, runtime, reference_identities)?;
         let ack = super::super::input_progress::server_ack(world, key, peer);
-        let fingerprint = snapshot.fingerprint.with_input_ack(ack);
-        if baseline.script_fingerprints.get(&key) == Some(&fingerprint) {
-            advance_scan_cursor(baseline, pending, key);
-            continue;
-        }
+        let next = SentScript::new(sending, ack);
+        let bytes = match baseline.scripts.get(&key) {
+            Some(sent) if sent.input_ack == next.input_ack && !state.changed_since(sent.revision) => {
+                advance_scan_cursor(baseline, pending, key);
+                continue;
+            }
+            // A client that predicts can hold a value the server never changed, so
+            // it gets every field while its input is acknowledged and once after.
+            Some(sent) if !full_resync && sent.input_ack.is_none() && ack.is_none() => {
+                state.changes_since(catalog, key.script_type_id(), sent.revision)
+            }
+            _ => state.full(),
+        };
         push_change(
-            Change::Script(key, fingerprint, snapshot.bytes, ack),
+            Change::Script(key, next, bytes, ack),
             peer,
             baseline,
             pending,
@@ -271,28 +267,4 @@ fn advance_scan_cursor(baseline: &mut PeerBaseline, pending: &mut PendingChunk, 
     } else {
         pending.scan_cursor_after = Some(cursor);
     }
-}
-
-fn materialize_cached_snapshot(
-    world: &World,
-    catalog: &ScriptReplicationCatalog,
-    key: EcsIrScriptKey,
-    runtime: RuntimeScriptStorage,
-    cache: &mut SnapshotMaterializationCache,
-    reference_identities: &mut ServerReferenceIdentities,
-) -> Result<MaterializedSnapshot, EcsIrServerError> {
-    if let Some(snapshot) = cache.get(key) {
-        return Ok(snapshot);
-    }
-    cache.materializations = cache
-        .materializations
-        .checked_add(1)
-        .ok_or(EcsIrServerError::CounterOverflow)?;
-    let bytes = materialize_script_snapshot(world, catalog, key, runtime, reference_identities)?;
-    let snapshot = MaterializedSnapshot {
-        fingerprint: ScriptSnapshotFingerprint::from_encoded(&bytes),
-        bytes,
-    };
-    cache.retain(key, &snapshot);
-    Ok(snapshot)
 }

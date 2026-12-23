@@ -11,8 +11,8 @@ fn aggregate_budget_projection_has_exact_boundary_and_replacement_semantics() {
         Ok(MAX_ECS_IR_SERVER_RETAINED_ENTITIES + 1)
     );
     assert_eq!(
-        projected_replacement_count(MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS, 7, 3,),
-        Ok(MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS - 4)
+        projected_replacement_count(MAX_ECS_IR_SERVER_RETAINED_SCRIPTS, 7, 3,),
+        Ok(MAX_ECS_IR_SERVER_RETAINED_SCRIPTS - 4)
     );
 }
 
@@ -35,11 +35,11 @@ fn removing_peer_releases_aggregate_baseline_budget_for_reuse() {
         .unwrap();
     take_message(&bridge);
     assert_eq!(server.retained_entities, 1);
-    assert_eq!(server.retained_script_fingerprints, 1);
+    assert_eq!(server.retained_scripts, 1);
 
     assert!(server.remove_peer(first));
     assert_eq!(server.retained_entities, 0);
-    assert_eq!(server.retained_script_fingerprints, 0);
+    assert_eq!(server.retained_scripts, 0);
 
     server
         .emit(
@@ -52,7 +52,7 @@ fn removing_peer_releases_aggregate_baseline_budget_for_reuse() {
         .unwrap();
     take_message(&bridge);
     assert_eq!(server.retained_entities, 1);
-    assert_eq!(server.retained_script_fingerprints, 1);
+    assert_eq!(server.retained_scripts, 1);
     assert_retained_counts(&server);
 }
 
@@ -71,14 +71,7 @@ fn stale_cursor_cannot_rotate_new_dependencies_behind_known_updates() {
     .unwrap();
     let baseline = PeerBaseline {
         owners: BTreeMap::new(),
-        script_fingerprints: BTreeMap::from([(
-            known_update,
-            ScriptSnapshotFingerprint {
-                input_ack: None,
-                digest: 3,
-                encoded_len: 1,
-            },
-        )]),
+        scripts: BTreeMap::from([(known_update, SentScript::new(1, None))]),
         script_scan_cursor: Some(dependent),
         ..PeerBaseline::default()
     };
@@ -133,7 +126,7 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
     for key in order {
         let bytes = chunk_snapshot(&catalog, key);
         push_change(
-            Change::Script(key, ScriptSnapshotFingerprint::from_encoded(&bytes), bytes, None),
+            Change::Script(key, SentScript::new(1, None), bytes, None),
             peer,
             &mut baseline,
             &mut pending,
@@ -145,10 +138,7 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
     }
 
     assert_eq!(report.chunks, 1);
-    assert_eq!(
-        baseline.script_fingerprints.keys().copied().collect::<Vec<_>>(),
-        vec![prerequisite]
-    );
+    assert_eq!(baseline.scripts.keys().copied().collect::<Vec<_>>(), vec![prerequisite]);
     let (_, EcsIrMessage::Snapshot(first)) = take_message(&bridge) else {
         panic!("expected prerequisite snapshot")
     };
@@ -184,23 +174,9 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
     let mut baseline = PeerBaseline {
         initialized: true,
         known_entities: BTreeSet::from([entity]),
-        script_fingerprints: BTreeMap::from([
-            (
-                prerequisite,
-                ScriptSnapshotFingerprint {
-                    input_ack: None,
-                    digest: 1,
-                    encoded_len: 1,
-                },
-            ),
-            (
-                dependent,
-                ScriptSnapshotFingerprint {
-                    input_ack: None,
-                    digest: 2,
-                    encoded_len: 1,
-                },
-            ),
+        scripts: BTreeMap::from([
+            (prerequisite, SentScript::new(1, None)),
+            (dependent, SentScript::new(1, None)),
         ]),
         ..PeerBaseline::default()
     };
@@ -221,10 +197,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
     }
 
     assert_eq!(report.chunks, 1);
-    assert_eq!(
-        baseline.script_fingerprints.keys().copied().collect::<Vec<_>>(),
-        vec![prerequisite]
-    );
+    assert_eq!(baseline.scripts.keys().copied().collect::<Vec<_>>(), vec![prerequisite]);
     let (_, EcsIrMessage::Snapshot(first)) = take_message(&bridge) else {
         panic!("expected dependent removal")
     };
@@ -259,7 +232,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
     for key in add_order {
         let bytes = chunk_snapshot(&catalog, key);
         push_change(
-            Change::Script(key, ScriptSnapshotFingerprint::from_encoded(&bytes), bytes, None),
+            Change::Script(key, SentScript::new(1, None), bytes, None),
             peer,
             &mut add_baseline,
             &mut add_pending,
@@ -297,23 +270,9 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
     let mut remove_baseline = PeerBaseline {
         initialized: true,
         known_entities: BTreeSet::from([entity]),
-        script_fingerprints: BTreeMap::from([
-            (
-                remove_prerequisite,
-                ScriptSnapshotFingerprint {
-                    input_ack: None,
-                    digest: 1,
-                    encoded_len: 1,
-                },
-            ),
-            (
-                remove_dependent,
-                ScriptSnapshotFingerprint {
-                    input_ack: None,
-                    digest: 2,
-                    encoded_len: 1,
-                },
-            ),
+        scripts: BTreeMap::from([
+            (remove_prerequisite, SentScript::new(1, None)),
+            (remove_dependent, SentScript::new(1, None)),
         ]),
         ..PeerBaseline::default()
     };
@@ -357,19 +316,10 @@ pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKe
         fully_emitted_membership_revision: None,
         fully_emitted_interest_source: None,
         known_entities: keys.iter().map(|key| key.entity()).collect(),
-        script_fingerprints: keys
+        scripts: keys
             .iter()
             .copied()
-            .map(|key| {
-                (
-                    key,
-                    ScriptSnapshotFingerprint {
-                        input_ack: None,
-                        digest: key.script_type_id() as u128,
-                        encoded_len: 1,
-                    },
-                )
-            })
+            .map(|key| (key, SentScript::new(1, None)))
             .collect(),
         script_scan_cursor: None,
         next_sequence: Some(NonZeroU64::MIN),
@@ -437,7 +387,7 @@ fn aggregate_baseline_errors_identify_only_the_offending_peer() {
     );
 
     server.retained_entities = 0;
-    server.retained_script_fingerprints = MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS;
+    server.retained_scripts = MAX_ECS_IR_SERVER_RETAINED_SCRIPTS;
     current.entities.clear();
     current.scripts.insert(
         EcsIrScriptKey::new(NetworkEntityId::new(1).unwrap(), 1).unwrap(),
@@ -450,8 +400,8 @@ fn aggregate_baseline_errors_identify_only_the_offending_peer() {
         server.preflight_peer_baseline(peer, &baseline, 0, current.scripts.len()),
         Err(EcsIrServerError::AggregatePeerScriptBaselineLimit {
             peer,
-            projected: MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS + 1,
-            limit: MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS,
+            projected: MAX_ECS_IR_SERVER_RETAINED_SCRIPTS + 1,
+            limit: MAX_ECS_IR_SERVER_RETAINED_SCRIPTS,
         })
     );
 }

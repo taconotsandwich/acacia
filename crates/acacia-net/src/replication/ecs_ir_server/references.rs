@@ -17,7 +17,7 @@ use super::super::entity::NetworkEntityId;
 #[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;
 use super::super::script::{
-    ScriptFieldRecord, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog, encode_script_snapshot,
+    EncodedScript, ScriptFieldRecord, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog,
     extract_script_snapshot,
 };
 use super::super::script_reference::{
@@ -168,7 +168,7 @@ pub(super) fn materialize_script_snapshot(
     key: EcsIrScriptKey,
     runtime: RuntimeScriptStorage,
     reference_identities: &mut ServerReferenceIdentities,
-) -> Result<Vec<u8>, EcsIrServerError> {
+) -> Result<EncodedScript, EcsIrServerError> {
     let schema = catalog
         .record(key.script_type_id())
         .ok_or(EcsIrServerError::MissingCatalogScript {
@@ -267,7 +267,7 @@ pub(super) fn materialize_script_snapshot(
         dynamic_fields,
         detached,
     )?;
-    Ok(encode_script_snapshot(catalog, &snapshot)?)
+    Ok(EncodedScript::encode(catalog, &snapshot)?)
 }
 
 fn collect_reference_field_records(

@@ -212,6 +212,14 @@ impl Fixture {
             .clone()
     }
 
+    fn write(&mut self, entity: Entity, state: Player) {
+        let component = self.component;
+        self.app
+            .world
+            .add_boxed_component_by_id(entity, component, Box::new(state))
+            .unwrap();
+    }
+
     /// Put this peer in fixed step `step`: the calls it sends take the step's
     /// low 32 bits as input tick. Without a fixed step schedule the count
     /// lives in the peer's clock.

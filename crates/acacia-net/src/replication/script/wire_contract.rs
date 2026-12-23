@@ -14,8 +14,8 @@ use super::super::entity::NetworkEntityId;
 use super::super::schema::ScriptSchemaRow;
 use super::snapshot::read_script_key;
 use super::{
-    ScriptRecordSchema, ScriptReplicationCatalog, ScriptReplicationError, ScriptReplicationType, ScriptSnapshot,
-    decode_script_snapshot,
+    ScriptFieldSchema, ScriptRecordSchema, ScriptReplicationCatalog, ScriptReplicationError, ScriptReplicationType,
+    ScriptSnapshot, decode_script_snapshot,
 };
 
 /// What both peers agree on for one script type.
@@ -200,6 +200,16 @@ impl WireContracts {
 }
 
 impl ScriptReplicationCatalog {
+    /// The replicated fields of a type of the catalog, in the order of its row.
+    pub(crate) fn row_fields(&self, local_type: u64) -> impl Iterator<Item = &ScriptFieldSchema> {
+        let schema = &self.records[&local_type];
+        self.wire.records[&local_type].fields.iter().map(|field_id| {
+            schema
+                .field(*field_id)
+                .expect("a contract names the fields of its schema")
+        })
+    }
+
     pub fn network_type_id(&self, local_type: u64) -> Option<u64> {
         self.wire.records.get(&local_type).map(|record| record.type_id)
     }
@@ -244,7 +254,7 @@ impl ScriptReplicationCatalog {
     }
 
     /// Reads a received batch once: its identities in local terms, and its
-    /// scripts, each complete and of a known type.
+    /// scripts, each of a known type and with the fields its sender marked.
     pub(crate) fn decode_network_batch<'a>(
         &self,
         batch: &'a EcsIrSnapshotBatch,

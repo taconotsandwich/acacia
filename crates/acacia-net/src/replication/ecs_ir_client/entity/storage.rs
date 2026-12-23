@@ -1,7 +1,9 @@
 use super::super::super::entity::NetworkEntityId;
+use super::super::super::script_interpolation::ScriptInterpolation;
 use super::super::EcsIrClientApplyError;
 use super::super::plan::ScriptOwnership;
 use super::super::schema::{MetadataSnapshot, ScriptMetadata};
+use crate::rpc::prediction::ScriptPrediction;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_script_fields::field_map::{DynamicFieldDefault, FIELD_TAG_REFERENCE_RID, FieldBlobEntry};
@@ -99,6 +101,47 @@ pub(super) fn read_fixed_blob(
         return Err(EcsIrClientApplyError::FixedStorageMetadata { script_type_id });
     }
     Ok(bytes)
+}
+
+/// The fields that a snapshot of an existing script is applied over: `dynamic`
+/// takes the dynamic ones. A field that the client blends or predicts goes back
+/// to the last value it received, which is the one the server still has.
+pub(super) fn read_received_fields(
+    world: &World,
+    entity: Entity,
+    network_id: NetworkEntityId,
+    info: &ScriptMetadata,
+    dynamic: &mut DynamicScriptFields,
+) -> Result<Vec<u8>, EcsIrClientApplyError> {
+    let script_type_id = info.field_map.type_id;
+    #[cfg(feature = "native-script-replication")]
+    let native = info
+        .native_component
+        .map(|_| super::super::native::capture(world, entity, info))
+        .transpose()?;
+    #[cfg(not(feature = "native-script-replication"))]
+    let native = None::<acacia_script_fields::ScriptFieldSnapshot>;
+    let mut fixed = match native {
+        Some(snapshot) => {
+            for (name, value) in snapshot.dynamic.iter_script(script_type_id) {
+                dynamic.set(script_type_id, name.to_owned(), value.clone());
+            }
+            snapshot.fixed
+        }
+        None => read_fixed_blob(world, Some(entity), network_id, script_type_id, info)?,
+    };
+    let unusable = |_| EcsIrClientApplyError::CommitInvariant("script storage does not fit its last received fields");
+    if let Some(interpolation) = world.get_resource::<ScriptInterpolation>() {
+        interpolation
+            .write_received(entity, &info.field_map, &mut fixed)
+            .map_err(unusable)?;
+    }
+    if let Some(prediction) = world.get_resource::<ScriptPrediction>() {
+        prediction
+            .write_received(entity, &info.field_map, &mut fixed, dynamic)
+            .map_err(unusable)?;
+    }
+    Ok(fixed)
 }
 
 pub(super) fn seed_dynamic_defaults(
