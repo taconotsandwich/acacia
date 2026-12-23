@@ -13,7 +13,9 @@ use super::session::PlaySession;
 pub trait PlaySessionExtension: Sync {
     /// Install the package into the play app before its world loads.
     /// `scripts` says the session runs scripts that read the package's state
-    /// whether or not the project's packages put it there.
+    /// whether or not the project's packages put it there. A session of a
+    /// client without a view leaves it unset: it reads no device, and holds of
+    /// a package only what its player's assembly put there.
     fn install(&self, _app: &mut App, _scripts: bool) {}
 
     /// Ready the session for its next frame, before the frame ticks.

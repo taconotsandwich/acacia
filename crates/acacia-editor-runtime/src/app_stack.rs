@@ -30,11 +30,14 @@ pub(super) fn build_scripting_app() -> App {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(NodePlugin);
-    install_scripting(&mut app);
+    install_scripting(&mut app, true);
     app
 }
 
-pub(super) fn install_scripting(app: &mut App) {
+/// Install the managed scripting runtime. `packages_for_scripts` installs the
+/// linked packages whose state scripts read also when the project's packages
+/// leave them out.
+pub(super) fn install_scripting(app: &mut App, packages_for_scripts: bool) {
     acacia_runtime::retain_managed_pinvoke_exports();
     // The player's assembly already carries the scripting runtime.
     if app
@@ -48,7 +51,7 @@ pub(super) fn install_scripting(app: &mut App) {
     app.add_plugin(ConsolePlugin);
     // The scripting FFI reads the linked packages' state, such as the raw
     // device state of `Input`, so each installs for scripts.
-    super::session_extension::install(app, true);
+    super::session_extension::install(app, packages_for_scripts);
     acacia_runtime::install_pending_script_attach_pass(app);
 }
 

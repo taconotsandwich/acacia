@@ -56,7 +56,7 @@ pub use inspect_remote::RemoteInspectionPlugin;
 ))]
 mod launch;
 #[cfg(not(target_arch = "wasm32"))]
-pub use launch::launch_values;
+pub use launch::{launch_values, player_output};
 mod logging;
 #[cfg(any(
     not(target_arch = "wasm32"),

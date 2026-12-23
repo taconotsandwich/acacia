@@ -167,7 +167,7 @@ fn an_argument_after_a_bare_inspect_is_still_read() {
 /// `net.listen=packed`, is under them.
 fn over_packed(mut values: LaunchValues) -> Option<String> {
     let packed = [(LaunchKey::new("net.listen").unwrap(), "packed".to_owned())];
-    add_packed_launch_values(&mut values, &packed);
+    LaunchValuesState::of_mut(&mut values).set_all_if_unset(packed);
     values.get("net.listen").map(str::to_owned)
 }
 
@@ -183,7 +183,7 @@ fn a_packed_value_counts_when_the_process_says_nothing_about_its_key() {
     let packed =
         [("net.listen", "a"), ("test.mode", "b")].map(|(key, value)| (LaunchKey::new(key).unwrap(), value.to_owned()));
     let mut both = values;
-    add_packed_launch_values(&mut both, &packed);
+    LaunchValuesState::of_mut(&mut both).set_all_if_unset(packed);
     for (key, value) in [
         ("net.listen", "a"),
         ("test.mode", "b"),
@@ -399,54 +399,30 @@ fn a_setting_is_trimmed_and_blank_means_unset() {
 }
 
 #[test]
-fn published_values_are_taken_once_in_publish_order() {
-    let mut world = World::new();
-    assert!(take_published(&mut world).is_empty());
-
-    world.insert_resource(LaunchValues::default());
-    assert!(take_published(&mut world).is_empty());
-
-    let values = world.resource_mut::<LaunchValues>();
-    values.publish("net.bound.ws", "127.0.0.1:2").unwrap();
-    values.publish("net.bound.quic", "127.0.0.1:1").unwrap();
-    let lines: Vec<String> = take_published(&mut world).iter().map(ToString::to_string).collect();
-    assert_eq!(
-        lines,
-        [
-            "acacia:published net.bound.ws=127.0.0.1:2",
-            "acacia:published net.bound.quic=127.0.0.1:1",
-        ]
-    );
-    assert!(take_published(&mut world).is_empty());
-    assert_eq!(
-        world.resource::<LaunchValues>().get("net.bound.ws"),
-        Some("127.0.0.1:2")
-    );
-}
-
-#[cfg(not(feature = "server"))]
-#[test]
 fn a_client_shows_its_game_where_the_launch_says() {
-    use crate::PlayerOutput;
+    use crate::{PlayerOutput, StartupError};
 
     let set = |view: &str| from_args(&["--set", &format!("instance.view={view}")]);
     for runs_headless in [true, false] {
         for values in [from_args(&[]), set(""), set(" "), set("window"), set(" window ")] {
-            assert_eq!(player_output(&values, runs_headless), Ok(PlayerOutput::Window));
+            assert_eq!(output_of_view(&values, runs_headless), Ok(PlayerOutput::Window));
         }
         for view in [SECRET, "Headless", "windowed"] {
             assert_eq!(
-                player_output(&set(view), runs_headless),
-                Err("instance.view: must be `window` or `headless`".to_owned())
+                output_of_view(&set(view), runs_headless),
+                Err(StartupError::new("instance.view: must be `window` or `headless`"))
             );
         }
     }
     for view in ["headless", " headless "] {
-        assert_eq!(player_output(&set(view), true), Ok(PlayerOutput::Headless));
+        assert_eq!(output_of_view(&set(view), true), Ok(PlayerOutput::Headless));
         assert_eq!(
-            player_output(&set(view), false),
-            Err("instance.view: must be `window`, because this platform has no `headless` client".to_owned())
+            output_of_view(&set(view), false),
+            Err(StartupError::new(
+                "instance.view: must be `window`, because this platform has no `headless` client"
+            ))
         );
+        assert_eq!(player_output(&set(view)), Ok(PlayerOutput::Headless));
     }
 }
 

@@ -68,8 +68,11 @@ pub(crate) struct RuntimeConfig {
     /// for hot-reload) by `load_native_plugins`.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) native_plugins: std::collections::HashMap<String, String>,
-    /// The launch values of `acacia.toml`'s `[launch]`. `add_packed_launch_values`
-    /// puts them under the ones the process was started with.
+    /// The launch values of `acacia.toml`'s `[launch]`. Every player puts them
+    /// under the ones its process was started with as soon as it has its
+    /// config, before anything but `data.dir` is read, so a key that is set
+    /// keeps its value, also a blank one, which is how a start turns a packed
+    /// value off.
     pub(crate) launch: Vec<(LaunchKey, String)>,
     /// The project's camera renderers, compiled at build time to binary
     /// `acacia_render::AcaciaRendererConfig` payloads, with a default per camera

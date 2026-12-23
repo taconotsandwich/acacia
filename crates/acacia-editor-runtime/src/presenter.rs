@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use acacia_app::App;
+use acacia_asset::RuntimeRole;
 use acacia_ecs::{FrameExecution, World};
 use acacia_editor_play::{PlayError, PresentTarget, RenderedFrame, SharedFrameSlots};
 use acacia_loader::RendererManifest;
@@ -90,6 +91,11 @@ pub trait PlayPresenter: Sync {
     }
 }
 
+/// What a session without a view answers to whoever asks it for a frame.
+pub(super) fn no_picture() -> PlayError {
+    PlayError::backend("this game has no picture: its launch value `instance.view` is `headless`")
+}
+
 /// The presenter that draws Play, if one is linked.
 pub(super) fn linked() -> Option<&'static dyn PlayPresenter> {
     acacia_editor_protocol::editor_registry()
@@ -135,14 +141,44 @@ pub(super) fn build_player_app(
         PlayerGraphics::Open
     };
     let composition = PlayerComposition::new(packages, renderers, PlayerOutput::Offscreen(screen));
+    assemble_player(app, &composition, graphics)?;
+    if managed {
+        app_stack::install_scripting(app, true);
+    }
+    Ok(composition)
+}
+
+/// Build `app` on the player's plugin assembly as a headless player of the
+/// project at `project_root` does, with no device and no screen of its host's.
+/// A host linking `linked_packages` that lacks one of the project's packages
+/// refuses to play it. The composition still owes the app the project's window
+/// settings and camera renderers, which follow the authored settings.
+pub(super) fn build_headless_app(
+    app: &mut App,
+    project_root: &Path,
+    managed: bool,
+    linked_packages: &[&str],
+) -> Result<PlayerComposition, PlayError> {
+    let packages = project_config::linked_engine_packages(project_root, RuntimeRole::Client, linked_packages)?;
+    // The renderers a build bakes for the player, which a presenter names
+    // without a device. A game that draws nothing plays without one linked.
+    let renderers = match linked() {
+        Some(presenter) => presenter.renderers(project_root, &packages)?,
+        None => RendererManifest::default(),
+    };
+    let composition = PlayerComposition::new(packages, renderers, PlayerOutput::Headless);
+    assemble_player(app, &composition, PlayerGraphics::Open)?;
+    if managed {
+        app_stack::install_scripting(app, false);
+    }
+    Ok(composition)
+}
+
+fn assemble_player(app: &mut App, composition: &PlayerComposition, graphics: PlayerGraphics) -> Result<(), PlayError> {
     app.add_plugins(acacia_app::DefaultPlugins);
     composition
         .add_plugins(app, graphics)
-        .map_err(|error| PlayError::backend(format!("failed to assemble the player's plugins: {error}")))?;
-    if managed {
-        app_stack::install_scripting(app);
-    }
-    Ok(composition)
+        .map_err(|error| PlayError::backend(format!("failed to assemble the player's plugins: {error}")))
 }
 
 impl RuntimePlayBackend {
@@ -152,6 +188,7 @@ impl RuntimePlayBackend {
     /// one does until its next frame, including before the first update.
     pub(super) fn present_into(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let presenting = match (self.session.as_mut(), linked()) {
+            (Some(session), _) if session.headless => return Err(no_picture()),
             (Some(_), _) if self.present.is_none() => {
                 return Err(PlayError::backend(
                     "this play session was entered without a Game View to present into; \

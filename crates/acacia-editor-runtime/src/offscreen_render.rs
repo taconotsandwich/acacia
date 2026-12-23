@@ -15,7 +15,7 @@ use acacia_script_fields::field_map::load_named_field_map;
 
 use acacia_node::{NodeComponentRegistry, load_node_file_into_world};
 
-use super::presenter::{self, PlayAdapter};
+use super::presenter::{self, PlayAdapter, PlayPresenter};
 use super::{OwnedApp, failed_loads, imported_assets, play_ui, project_config, world_node};
 
 fn with_offscreen_app<T>(app: App, operation: impl FnOnce(&mut App) -> Result<T, PlayError>) -> Result<T, PlayError> {
@@ -54,7 +54,7 @@ pub(super) fn render_frame(
     let composition =
         presenter::build_player_app(&mut app, presenter, project_root, false, screen, PlayAdapter::Editor)?;
     with_offscreen_app(app, |app| {
-        load_world(app, &composition, node_file, project_root)?;
+        load_world(app, presenter, &composition, node_file, project_root)?;
         let mut frame = presenter.capture(app, width, height, output)?;
         frame.failed_loads = failed_loads::take(&mut app.world);
         Ok(frame)
@@ -66,6 +66,7 @@ pub(super) fn render_frame(
 /// shows the world as authored, not its behaviour.
 fn load_world(
     app: &mut App,
+    presenter: &dyn PlayPresenter,
     composition: &PlayerComposition,
     node_file: &NodeFile,
     project_root: &Path,
@@ -73,7 +74,7 @@ fn load_world(
     if app.world.get_resource::<acacia_loader::AssetServer>().is_none() {
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
     }
-    project_config::mount_project_imports(app, project_root)?;
+    project_config::mount_project_imports(app, project_root, Some(presenter))?;
     failed_loads::collect_each_frame(app);
     acacia_app::load_all_authored_settings(&mut app.world, project_root);
     composition

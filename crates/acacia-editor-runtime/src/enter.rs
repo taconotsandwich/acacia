@@ -1,8 +1,9 @@
+use acacia_app::LaunchValues;
 use acacia_editor_play::{PlayError, PlayLog, PlaySessionStart, PlayStepResult};
 use acacia_inspection::PlaySessionId;
 use acacia_node::{NodeComponentRegistry, load_registered_node_file};
 use acacia_paths::AcaciaPaths;
-use acacia_runtime::PlayerComposition;
+use acacia_runtime::{PlayerComposition, PlayerOutput};
 use acacia_script_fields::field_map::{FieldMapResource, load_named_field_map};
 use acacia_scripting_ffi::ffi::application::install_editor_play_native_payload_paths;
 
@@ -16,22 +17,46 @@ use super::{
 
 impl RuntimePlayBackend {
     /// Build `app` for the session `start` asks for, with its launch values in
-    /// the world before the first plugin is added, as in the player.
+    /// the world before the first plugin is added, as in the player, and say
+    /// whether the session plays headless.
     fn build_session_app(
         &self,
         app: &mut acacia_app::App,
         managed: bool,
         start: &PlaySessionStart<'_>,
-    ) -> Result<Option<PlayerComposition>, PlayError> {
-        app.add_resource(launch_values::of_session(start, std::env::vars_os())?);
+    ) -> Result<(Option<PlayerComposition>, bool), PlayError> {
+        let values = launch_values::of_session(start, std::env::vars_os())?;
+        let headless = self.plays_headless(&values)?;
+        app.add_resource(values);
+        if headless {
+            let player = presenter::build_headless_app(app, start.project_root, managed, self.linked_packages)?;
+            return Ok((Some(player), true));
+        }
         if let Some(presenter) = presenter::linked()
             && let Some(adapter) = self.player_adapter()
         {
             let screen = self.game_screen();
-            return presenter::build_player_app(app, presenter, start.project_root, managed, screen, adapter).map(Some);
+            let player = presenter::build_player_app(app, presenter, start.project_root, managed, screen, adapter)?;
+            return Ok((Some(player), false));
         }
         app.add_plugins(acacia_app::MinimalPlugins);
-        Ok(None)
+        Ok((None, false))
+    }
+
+    /// Whether a session started with `values` plays a client without a view,
+    /// by the player's own rule. A server has no view to choose, whatever its
+    /// values say, and a project test has the one its host names.
+    fn plays_headless(&self, values: &LaunchValues) -> Result<bool, PlayError> {
+        if self.role.is_server() {
+            return Ok(false);
+        }
+        #[cfg(feature = "project-tests")]
+        if self.test_host.is_some() {
+            return Ok(false);
+        }
+        acacia_runtime::player_output(values)
+            .map(|output| output == PlayerOutput::Headless)
+            .map_err(|error| PlayError::backend(error.to_string()))
     }
 
     /// The adapter of a session that draws the game through the player's
@@ -136,8 +161,8 @@ impl RuntimePlayBackend {
         }
 
         let mut app = OwnedApp::new(acacia_app::App::new());
-        let player = match self.build_session_app(&mut app, want_scripts, &start) {
-            Ok(player) => player,
+        let (player, headless) = match self.build_session_app(&mut app, want_scripts, &start) {
+            Ok(built) => built,
             Err(error) => return Err(self.finish_failed_enter(app, false, error)),
         };
         let mut scripts_loaded = false;
@@ -163,7 +188,7 @@ impl RuntimePlayBackend {
                 install_editor_play_native_payload_paths(project_root, Some(user_paths)).map_err(|error| {
                     PlayError::backend(format!("failed to resolve editor-play native payload paths: {error}"))
                 })?;
-            // A presenting session already runs the player's own packages.
+            // The player's own assembly already runs the project's packages.
             if player.is_none() {
                 project_config::apply_engine_packages(
                     &mut app,
@@ -174,13 +199,16 @@ impl RuntimePlayBackend {
                     self.linked_packages,
                 )?;
                 if want_scripts {
-                    super::app_stack::install_scripting(&mut app);
+                    super::app_stack::install_scripting(&mut app, true);
                 }
             }
             // Scripted sessions installed their packages with the scripting
-            // runtime; native scripts alone ask for them here.
-            session_extension::install(&mut app, want_native_scripts && !want_scripts);
-            project_config::mount_project_imports(&mut app, project_root)?;
+            // runtime; native scripts alone ask for them here, unless the game
+            // runs without the devices they would open.
+            session_extension::install(&mut app, want_native_scripts && !want_scripts && !headless);
+            // A game without a picture has no use for the project's shaders.
+            let presenter = presenter::linked().filter(|_| !headless);
+            project_config::mount_project_imports(&mut app, project_root, presenter)?;
 
             // Apply the project's authored settings before the world loads, exactly as
             // a real `acacia run` does in `boot_project`: the authored-settings loader runs each
@@ -216,7 +244,10 @@ impl RuntimePlayBackend {
             // The packages start here, as they do in the built player: the
             // game's audio output opens once the authored settings are in,
             // because the output configuration is fixed when the device opens.
-            project_config::start_packages(&mut app, project_root, self.role)?;
+            // A headless player opens no output.
+            if !headless {
+                project_config::start_packages(&mut app, project_root, self.role)?;
+            }
             play_setup::run(
                 &mut app,
                 &PlaySetup {
@@ -247,10 +278,14 @@ impl RuntimePlayBackend {
             // server has none. The player's own assembly already reports the
             // screen it was built for.
             if !self.role.is_server() {
-                if player.is_none() {
-                    app.add_plugin(acacia_runtime::OffscreenScreenPlugin(self.game_screen()));
+                let title = project_config::project_name(project_root)?;
+                match player.as_ref() {
+                    Some(player) => player.apply_window_settings(&mut app, &title),
+                    None => {
+                        app.add_plugin(acacia_runtime::OffscreenScreenPlugin(self.game_screen()));
+                        acacia_runtime::apply_window_settings(&mut app.world, &title);
+                    }
                 }
-                acacia_runtime::apply_window_settings(&mut app.world, &project_config::project_name(project_root)?);
             }
             // The scripts load before the world, as in the player's boot: a
             // scene is checked against the script names and data asset types
@@ -316,7 +351,7 @@ impl RuntimePlayBackend {
             let session_inspection = super::host_inspection::session_registry(&self.host_inspection, &app.world);
             session_inspection.prepare(&mut app);
 
-            if let (Some(present), Some(presenter)) = (self.present.as_ref(), presenter::linked()) {
+            if let (Some(present), Some(presenter)) = (self.present.as_ref(), presenter) {
                 presenter.open(&mut app.world, present, &mut self.frame_slots)?;
             }
 
@@ -361,6 +396,7 @@ impl RuntimePlayBackend {
         self.session = Some(PlaySession {
             id: PlaySessionId::fresh(),
             app,
+            headless,
             project_root: project_root.to_path_buf(),
             node_id: load.node_id,
             node_name: load.node_name,

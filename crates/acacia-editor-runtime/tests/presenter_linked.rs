@@ -6,7 +6,8 @@ use acacia_app::App;
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_ecs::World;
 use acacia_editor_play::{
-    PlayError, PlayModeBackend, PlaySessionStart, PresentTarget, RenderedFrame, SharedFrameSlots,
+    FrameDescriptor, PlayError, PlayLaunchValue, PlayModeBackend, PlaySessionStart, PresentTarget, RenderedFrame,
+    SharedFrameSlots,
 };
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::presenter::{PlayAdapter, PlayPresenter};
@@ -56,7 +57,7 @@ impl PlayPresenter for StubPresenter {
     }
 
     fn device(&self, _project_root: &Path, _adapter: PlayAdapter) -> Result<PlayerGraphics, PlayError> {
-        unreachable!("test projects without acacia-rendering do not open a device")
+        Err(PlayError::backend("stub presenter device invoked"))
     }
 
     fn install_device(
@@ -65,7 +66,7 @@ impl PlayPresenter for StubPresenter {
         _project_root: &Path,
         _adapter: PlayAdapter,
     ) -> Result<PlayerGraphics, PlayError> {
-        unreachable!("test projects without acacia-rendering do not install a device")
+        Err(PlayError::backend("stub presenter install_device invoked"))
     }
 
     fn open(
@@ -74,11 +75,11 @@ impl PlayPresenter for StubPresenter {
         _present: &PresentTarget,
         _shared: &mut Option<SharedFrameSlots>,
     ) -> Result<bool, PlayError> {
-        Ok(false)
+        Err(PlayError::backend("stub presenter open invoked"))
     }
 
     fn present(&self, _world: &mut World) -> Result<(), PlayError> {
-        Ok(())
+        Err(PlayError::backend("stub presenter present invoked"))
     }
 
     fn flush(&self, _world: &World) {}
@@ -120,10 +121,17 @@ impl PlayPresenter for StubPresenter {
 const STUB_PRESENTER: &'static dyn PlayPresenter = &StubPresenter;
 
 fn minimal_project() -> tempfile::TempDir {
+    project_enabling("")
+}
+
+/// A project whose enabled engine packages are the TOML strings `packages`.
+fn project_enabling(packages: &str) -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("acacia.toml"),
-        "[project]\nname = \"stub-presenter\"\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        format!(
+            "[project]\nname = \"stub-presenter\"\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n"
+        ),
     )
     .unwrap();
     let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
@@ -227,4 +235,61 @@ fn mount_project_imports_syncs_project_shaders_on_enter_refresh_and_render_frame
         4,
         "render_frame must call PlayPresenter::sync_project_shaders"
     );
+}
+
+/// The presenter still names the renderers the project's cameras are checked
+/// against. It opens no device, draws no frame, not even into a Game View set
+/// before the game started, and takes no shader of the project.
+#[test]
+fn a_headless_session_asks_its_presenter_for_the_renderers_alone() {
+    acacia_editor_protocol::ensure_editor_registry_with(|registry| {
+        registry.add(STUB_PRESENTER);
+    });
+    let project = project_enabling("\"acacia-rendering\"");
+    let world = minimal_world();
+    let headless = [PlayLaunchValue::new("instance.view", "headless")];
+    let start = PlaySessionStart {
+        launch_values: &headless,
+        ..PlaySessionStart::new(&world, project.path())
+    };
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering"]);
+
+    let error = backend.enter(start).unwrap_err().to_string();
+    assert!(error.contains("stub presenter renderers invoked"), "{error}");
+    std::fs::write(project.path().join(ALLOW_RENDERERS_MARKER), b"").unwrap();
+
+    let error = backend
+        .enter(PlaySessionStart::new(&world, project.path()))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("stub presenter install_device invoked"),
+        "a session without a Game View keeps its device: {error}"
+    );
+
+    let game_view = || PresentTarget {
+        ring_path: project.path().join("frame-ring"),
+        descriptor: FrameDescriptor::new(1, 320, 240).unwrap(),
+        scale: 1.0,
+    };
+    backend.set_present(game_view()).unwrap();
+    let error = backend
+        .enter(PlaySessionStart::new(&world, project.path()))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("stub presenter device invoked"), "{error}");
+
+    backend.enter(start).unwrap();
+    assert_eq!(backend.step(1).unwrap().frame, 1);
+    backend.refresh_imports().unwrap();
+    assert_eq!(sync_call_count(project.path()), 0);
+    let error = backend.set_present(game_view()).unwrap_err().to_string();
+    assert!(error.contains("this game has no picture"), "{error}");
+    backend.exit().unwrap();
+
+    let drawn = minimal_project();
+    backend.enter(PlaySessionStart::new(&world, drawn.path())).unwrap();
+    let error = backend.step(1).unwrap_err().to_string();
+    assert!(error.contains("stub presenter present invoked"), "{error}");
+    backend.exit().unwrap();
 }

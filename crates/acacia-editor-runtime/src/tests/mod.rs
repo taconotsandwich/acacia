@@ -23,6 +23,7 @@ mod configuration;
 mod enter_hooks;
 mod enter_hydration;
 mod failed_loads;
+mod headless;
 mod import_refresh;
 mod inspection;
 mod loaded_world;
@@ -38,6 +39,7 @@ pub(super) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     play_setup::register(registry);
     inspection::register(registry);
     server_role::register(registry);
+    headless::register(registry);
 }
 
 /// Build a valid one-node world whose 3D node stands at height `y`, by

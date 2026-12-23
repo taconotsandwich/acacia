@@ -3,7 +3,7 @@ use core::{borrow::Borrow, fmt};
 #[cfg(feature = "std")]
 use std::ffi::OsString;
 
-use acacia_ecs::Resource;
+use acacia_ecs::{Resource, World};
 
 const ENV_PREFIX: &str = "ACACIA_";
 const PUBLISHED_PREFIX: &str = "acacia:published ";
@@ -89,9 +89,9 @@ impl fmt::Display for LaunchKey {
 /// A later [`set`](Self::set) of a key replaces the earlier one, so a host
 /// applies the environment, `--set`, then the supervising process. `[launch]`
 /// in acacia.toml is weaker than all three, and comes in after them through
-/// [`set_if_unset`](Self::set_if_unset): a build packs it into the data
-/// directory, which one of them can name. The code default is the reader's
-/// own `unwrap_or` on [`LaunchValues::get`].
+/// [`set_all_if_unset`](Self::set_all_if_unset): a build packs it into the
+/// data directory, which one of them can name. The code default is the
+/// reader's own `unwrap_or` on [`LaunchValues::get`].
 #[derive(Clone, Default)]
 pub struct LaunchValuesState {
     values: BTreeMap<LaunchKey, String>,
@@ -115,6 +115,14 @@ impl LaunchValuesState {
     /// that sets a key to nothing turns off what a weaker source says.
     pub fn set_if_unset(&mut self, key: LaunchKey, value: impl Into<String>) {
         self.values.entry(key).or_insert_with(|| value.into());
+    }
+
+    /// Put `values` under the ones already here, each as
+    /// [`set_if_unset`](Self::set_if_unset) does.
+    pub fn set_all_if_unset(&mut self, values: impl IntoIterator<Item = (LaunchKey, String)>) {
+        for (key, value) in values {
+            self.set_if_unset(key, value);
+        }
     }
 
     /// Set every variable whose name maps to a key, trimmed. A blank variable
@@ -147,6 +155,21 @@ impl LaunchValuesState {
     /// Take the values published since the last call, in publish order.
     pub fn drain_published(&mut self) -> impl Iterator<Item = PublishedValue> {
         self.published.drain(..)
+    }
+
+    /// Take the values the game of `world` published since the last call, in
+    /// publish order. A world that published nothing, or holds no
+    /// [`LaunchValues`], is only read.
+    pub fn take_published(world: &mut World) -> Vec<PublishedValue> {
+        if !world
+            .get_resource::<LaunchValues>()
+            .is_some_and(|values| Self::of(&values).has_published())
+        {
+            return Vec::new();
+        }
+        Self::of_mut(world.resource_mut::<LaunchValues>())
+            .drain_published()
+            .collect()
     }
 }
 
