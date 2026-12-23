@@ -23,7 +23,7 @@ use acacia_render3d::{
     StaticInstanceBatches, StaticInstanceOwner, VisibilityBitset3D,
 };
 use acacia_rhi::{BufferDescriptor, BufferUsages, TextureUsages};
-use acacia_shader::{Shader, ShaderVariantCache, ShaderVariantSet, VariantKey};
+use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_groups::ShaderRegistry;
 use acacia_shader_test_support::{loaded, shader_backend};
 use bytemuck::{Zeroable, cast_slice};
@@ -131,7 +131,7 @@ fn authored_material_asset() -> AuthoredMaterialAsset {
     AuthoredMaterialAsset::new(
         instance,
         shader,
-        Arc::new(Shader::new(VariantKey::new(
+        Arc::new(acacia_shader::engine::new_shader(VariantKey::new(
             "test_opaque_authored_surface",
             BTreeSet::new(),
         ))),

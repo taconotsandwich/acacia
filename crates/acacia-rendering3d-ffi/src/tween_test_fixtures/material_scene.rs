@@ -5,7 +5,7 @@ use acacia_material::{
 };
 use acacia_render::material::{MaterialInstance, MaterialProperty, MaterialPropertyKind, MaterialShader};
 use acacia_render3d::MaterialId;
-use acacia_shader::{Shader, VariantKey};
+use acacia_shader::VariantKey;
 use acacia_value::Value;
 use std::{collections::BTreeSet, sync::Arc};
 
@@ -35,7 +35,7 @@ pub fn authored() -> AuthoredMaterialAsset {
             samplers: Vec::new(),
             passes: Vec::new(),
         }),
-        Arc::new(Shader::new(VariantKey::new(
+        Arc::new(acacia_shader::engine::new_shader(VariantKey::new(
             "project://tween-material",
             BTreeSet::new(),
         ))),

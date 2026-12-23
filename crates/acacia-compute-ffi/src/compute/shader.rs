@@ -10,6 +10,7 @@ use acacia_rhi::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
+use acacia_shader::engine::shader_compute_package;
 use acacia_shader::{Shader, ShaderVariantCache};
 
 use acacia_scripting_core::assets::loaded_asset;
@@ -49,7 +50,7 @@ pub extern "C" fn acacia_compute_shader_instantiate(asset_handle: u64, out_handl
                     set_last_error("baked shader library missing");
                     return StatusCode::InternalError;
                 };
-                match asset.compute_package(cache.library()) {
+                match shader_compute_package(&asset, cache.library()) {
                     Ok(package) => package,
                     Err(error) => {
                         set_last_error(&error.to_string());

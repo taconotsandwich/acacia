@@ -3,6 +3,7 @@
 
 mod asset;
 mod byte_codec;
+pub mod engine;
 pub mod error;
 #[cfg(feature = "graph-authoring")]
 pub mod graph;
@@ -18,6 +19,7 @@ mod graph_compiler;
 pub mod preprocessor;
 #[cfg(feature = "authoring")]
 pub mod registry;
+pub mod script;
 #[cfg(feature = "authoring")]
 pub mod source_map;
 #[cfg(feature = "authoring")]

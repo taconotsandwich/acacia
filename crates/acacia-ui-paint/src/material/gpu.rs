@@ -495,7 +495,7 @@ impl UIMaterialGpuState {
             .ok_or_else(|| "material WGSL shader asset is not loaded yet".to_string())?;
         let key = ShaderCacheKey {
             descriptor_digest: shader.descriptor_digest,
-            wgsl_key: shader_asset.key().clone(),
+            wgsl_key: acacia_shader::engine::shader_key(&shader_asset).clone(),
         };
         if self.shaders.contains_key(&key) {
             return Ok(key);

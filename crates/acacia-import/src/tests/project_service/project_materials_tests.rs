@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{CompiledOutputState, ImportRole, ImportTarget, ProjectImportStore, RuntimeRole};
 use acacia_core::{AssetId, ShaderBackend};
-use acacia_shader::{Shader, ShaderLibrary, VariantKey};
+use acacia_shader::{ShaderLibrary, VariantKey};
 
 use super::ProjectImportService;
 use crate::test_support::fixture_worker_path;
@@ -166,8 +166,11 @@ fn stage2_publishes_compiled_shaders_materials_shader_library_and_skips_unrelate
         .read_output(&target, surface_id)
         .unwrap()
         .expect("compiled shader asset");
-    let decoded_shader = Shader::decode(&shader_bytes).expect("decode compiled Shader");
-    assert_eq!(decoded_shader.key().shader, format!("project://{surface_id}"));
+    let decoded_shader = acacia_shader::engine::decode_shader(&shader_bytes).expect("decode compiled Shader");
+    assert_eq!(
+        acacia_shader::engine::shader_key(&decoded_shader).shader,
+        format!("project://{surface_id}")
+    );
     let raw_wgsl = store
         .read_raw_output(&target, surface_id)
         .unwrap()

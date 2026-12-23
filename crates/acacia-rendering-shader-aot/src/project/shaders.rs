@@ -11,7 +11,7 @@ use std::time::Instant;
 use acacia_core::{AssetId, ShaderBackend};
 use acacia_gpu::ShaderArtifactPackage;
 use acacia_rhi::ShaderDescriptor;
-use acacia_shader::{Shader, ShaderLibrary, VariantKey};
+use acacia_shader::{ShaderLibrary, VariantKey};
 use acacia_shader_aot::{
     PUBLIC_SHADER_IMPORT_PREFIX, ProjectShaderSource, ShaderLibraryBuildError, compile_prepared_variant,
     compiler_fingerprint, compose_project_shader, prepare_variant, preprocess_project_shader,
@@ -552,14 +552,13 @@ fn compile_dirty_shader_task(
         return Ok(DirtyTaskOutcome::BuildOnly);
     };
 
-    if asset.compute().is_some() && !allow_compute {
+    if acacia_shader::engine::shader_compute(&asset).is_some() && !allow_compute {
         return Ok(DirtyTaskOutcome::Failed {
             message: compute_disallowed_message(&task.variant_key.shader, &task.virtual_path),
         });
     }
 
-    let shader_bytes = asset
-        .encode()
+    let shader_bytes = acacia_shader::engine::encode_shader(&asset)
         .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
 
     let mut all_packages = task.cached_packages.clone();
@@ -618,8 +617,9 @@ fn check_compute_allowed(
     if allow_compute {
         return Ok(None);
     }
-    let decoded = Shader::decode(shader_bytes).map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
-    if decoded.compute().is_some() {
+    let decoded = acacia_shader::engine::decode_shader(shader_bytes)
+        .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
+    if acacia_shader::engine::shader_compute(&decoded).is_some() {
         Ok(Some(compute_disallowed_message(library_key, virtual_path)))
     } else {
         Ok(None)
@@ -699,14 +699,14 @@ fn restore_compatible_shader_last_good(
     let Some(prev_package) = prev.package.as_ref() else {
         return Ok(false);
     };
-    let Ok(decoded_shader) = Shader::decode(&prev.shader_bytes) else {
+    let Ok(decoded_shader) = acacia_shader::engine::decode_shader(&prev.shader_bytes) else {
         return Ok(false);
     };
     let variant_key = shader_variant_key(asset_id);
-    if decoded_shader.key() != &variant_key {
+    if acacia_shader::engine::shader_key(&decoded_shader) != &variant_key {
         return Ok(false);
     }
-    if !allow_compute && decoded_shader.compute().is_some() {
+    if !allow_compute && acacia_shader::engine::shader_compute(&decoded_shader).is_some() {
         return Ok(false);
     }
     let Some(selected_package) = select_package_backends(&variant_key, prev_package, sorted_backends) else {

@@ -246,16 +246,16 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
         .windows(b"@compute".len())
         .any(|window| window == b"@compute"));
 
-    let asset = acacia_shader::Shader::decode(&payload).unwrap();
-    assert_eq!(asset.key().shader, format!("project://{id}"));
-    let compute = asset.compute().expect("compute metadata must be baked");
+    let asset = acacia_shader::engine::decode_shader(&payload).unwrap();
+    assert_eq!(acacia_shader::engine::shader_key(&asset).shader, format!("project://{id}"));
+    let compute = acacia_shader::engine::shader_compute(&asset).expect("compute metadata must be baked");
     assert_eq!(compute.kernels()[0].name, "main");
     assert_eq!(compute.kernels()[0].workgroup_size, [8, 4, 1]);
 
     let library_path = output.library_path.expect("client build must emit library");
     let library =
         acacia_shader::ShaderLibrary::decode(&std::fs::read(library_path).unwrap()).unwrap();
-    assert!(library.package(asset.key()).is_ok());
+    assert!(library.package(acacia_shader::engine::shader_key(&asset)).is_ok());
 }
 
 #[test]
@@ -315,12 +315,12 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
 
     let output = build_and_pack_content_groups(&ctx).unwrap();
     let (_, payload) = read_group_asset(&ctx.paths.product_dir().join("data/groups/default.group"), id);
-    let asset = acacia_shader::Shader::decode(&payload).unwrap();
+    let asset = acacia_shader::engine::decode_shader(&payload).unwrap();
     let library = acacia_shader::ShaderLibrary::decode(
         &std::fs::read(output.library_path.expect("client shader library")).unwrap(),
     )
     .unwrap();
-    let package = library.package(asset.key()).unwrap();
+    let package = library.package(acacia_shader::engine::shader_key(&asset)).unwrap();
     let entry_names = package
         .entries()
         .iter()

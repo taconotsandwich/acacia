@@ -265,8 +265,8 @@ pub fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<Prepar
 pub(super) fn shader_asset(variant: &PreparedVariant) -> Result<Shader, VariantPrepareError> {
     let compute = reflect_compute_metadata(variant)?;
     Ok(match compute {
-        Some(metadata) => Shader::with_compute(variant.key.clone(), metadata),
-        None => Shader::new(variant.key.clone()),
+        Some(metadata) => acacia_shader::engine::new_shader_with_compute(variant.key.clone(), metadata),
+        None => acacia_shader::engine::new_shader(variant.key.clone()),
     })
 }
 

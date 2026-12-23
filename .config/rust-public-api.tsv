@@ -8296,6 +8296,7 @@ acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Complete	unit	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Continue	unit	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Instantiate	data	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Wait	data	script
+acacia-shader	Acacia.Engine	struct	Shader			script
 acacia-terrain	Acacia.Engine	data_enum	TerrainError			script
 acacia-terrain	Acacia.Engine	enum	ShapeCornerKind			script
 acacia-terrain	Acacia.Engine	enum	ShapePointError			script

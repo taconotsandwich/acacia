@@ -26,6 +26,7 @@ Package: `acacia-rendering`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | `ShaderPlugin` and the public surface |
 | `asset` | `Shader`, `ShaderLoader`, `ShaderCodecError`; the `ACSA` asset codec in `src/asset/codec.rs` and its `SHADER_ASSET_VERSION` |
+| `engine`, `src/script.rs` | Building and reading a `Shader` (`new_shader`, `shader_key`, `shader_compute`, `shader_compute_package`, `encode_shader`, `decode_shader`); the script re-export of `Shader` |
 | `variant_cache` | `VariantKey`, `ShaderLibrary`, `ShaderLibraryError`, `ShaderVariantCache` |
 | `library_codec` | The `ACSL` library codec and `EMPTY_SHADER_LIBRARY` |
 | `byte_codec`, `error` | Binary cursor over `acacia_binary::binary_io`; `ShaderError` |
@@ -41,8 +42,9 @@ Package: `acacia-rendering`. Zone: runtime.
   artifact per backend). `merge_from` merges another library atomically;
   a duplicate key is `ShaderLibraryError::DuplicateVariant`.
 - `VariantKey`: a shader name and its sorted define set.
-- `Shader`: the runtime asset. It holds a `VariantKey` and, with
-  `compute`, its `ComputeShaderMetadata`; it carries no source.
+- `Shader`: the runtime asset and the twin of C# `ShaderAsset`. It holds
+  a `VariantKey` and, with `compute`, its `ComputeShaderMetadata`; it
+  carries no source. Engine crates build and read it through `engine`.
 - `ShaderVariantCache`: the resource mapping `VariantKey` to
   `GpuShaderModuleId`. `get_or_create` builds the module through
   `ShaderModuleStore` and rebuilds one whose handle went stale; `clear`
@@ -81,10 +83,9 @@ Package: `acacia-rendering`. Zone: runtime.
 3. Library encoding is deterministic: variants in key order, artifacts
    sorted by backend, payloads and backend ABIs interned once in a blob
    table. The body is LZ4-compressed only when that is smaller.
-4. `crates/acacia-runtime/build.rs` hand-copies `EMPTY_SHADER_LIBRARY`
-   for the fallback library when `ACACIA_SHADER_LIBRARY_PATH` is unset,
-   so it stays readable without the encoder; a codec test pins the
-   bytes.
+4. `crates/acacia-runtime/build.rs` hand-copies `EMPTY_SHADER_LIBRARY` for the
+   fallback library when `ACACIA_SHADER_LIBRARY_PATH` is unset, so it stays
+   readable without the encoder; a codec test pins the bytes.
 5. Authoring code stays out of games. `edge-feature-purity` forbids
    crates reachable from `acacia` or `acacia-runtime` from enabling
    `authoring`, `graph-authoring` or a renderer's `shader-authoring` on
@@ -121,8 +122,8 @@ Package: `acacia-rendering`. Zone: runtime.
 - `authoring`: naga, the preprocessor, variant composition and the
   encoders. On in `acacia-shader-aot`, every `-shader-aot` crate,
   `acacia-shader-groups` and `acacia-shader-test-support`; renderer crates
-  forward it as their own
-  `shader-authoring`, which their `-shader-aot` crate turns on.
+  forward it as their own `shader-authoring`, which their `-shader-aot`
+  crate turns on.
 - `compute`: compute metadata on `Shader` (`acacia-gpu/compute`). On in
   `acacia-shader-aot`, `acacia-compute-ffi` and the `acacia-compute`
   feature of `acacia` and `acacia-runtime`.
@@ -146,3 +147,4 @@ Package: `acacia-rendering`. Zone: runtime.
 - `ShaderPlugin::new`, installed by `acacia-runtime` and the editor.
 - `ShaderGraphCompiler` and `shader_graph_domain`, registered by
   `acacia-graph-import` and used by `acacia-graph-editor`.
+- `script`: `Shader`, the twin of C# `ShaderAsset`.

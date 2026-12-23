@@ -1,13 +1,13 @@
-mod codec;
+pub(crate) mod codec;
 
 use acacia_core::{Asset, Resource};
 #[cfg(feature = "compute")]
-use acacia_gpu::{ComputeShaderMetadata, ComputeShaderPackage, ComputeShaderPackageError};
+use acacia_gpu::{ComputeShaderMetadata, ComputeShaderPackageError};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
-use crate::VariantKey;
 #[cfg(feature = "compute")]
-use crate::{ShaderError, ShaderLibrary};
+use crate::ShaderError;
+use crate::VariantKey;
 
 /// Error returned when resolving a compute shader package from a [`Shader`] asset.
 #[cfg(feature = "compute")]
@@ -21,60 +21,14 @@ pub enum ComputePackageError {
     Package(#[from] ComputeShaderPackageError),
 }
 
+/// A baked shader asset: the variant key of its compiled package in the
+/// shader library and, for a compute shader, its reflected metadata. The
+/// [`crate::engine`] functions build and read it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shader {
-    key: VariantKey,
+    pub(crate) key: VariantKey,
     #[cfg(feature = "compute")]
-    compute: Option<ComputeShaderMetadata>,
-}
-
-impl Shader {
-    pub fn new(key: VariantKey) -> Self {
-        Self {
-            key,
-            #[cfg(feature = "compute")]
-            compute: None,
-        }
-    }
-
-    #[cfg(feature = "compute")]
-    pub fn with_compute(key: VariantKey, compute: ComputeShaderMetadata) -> Self {
-        Self {
-            key,
-            compute: Some(compute),
-        }
-    }
-
-    pub fn key(&self) -> &VariantKey {
-        &self.key
-    }
-
-    #[cfg(feature = "compute")]
-    pub fn compute(&self) -> Option<&ComputeShaderMetadata> {
-        self.compute.as_ref()
-    }
-
-    #[cfg(feature = "compute")]
-    pub fn compute_package(&self, library: &ShaderLibrary) -> Result<ComputeShaderPackage, ComputePackageError> {
-        let metadata = self
-            .compute
-            .as_ref()
-            .ok_or_else(|| ComputePackageError::MissingComputeMetadata {
-                shader: self.key.shader.clone(),
-            })?
-            .clone();
-        let shader = library.package(&self.key)?.clone();
-        Ok(ComputeShaderPackage::new(shader, metadata)?)
-    }
-
-    #[cfg(any(feature = "authoring", test))]
-    pub fn encode(&self) -> Result<Vec<u8>, ShaderCodecError> {
-        codec::encode(self)
-    }
-
-    pub fn decode(bytes: &[u8]) -> Result<Self, ShaderCodecError> {
-        codec::decode(bytes)
-    }
+    pub(crate) compute: Option<ComputeShaderMetadata>,
 }
 
 impl Resource for Shader {}
@@ -88,7 +42,7 @@ impl AssetLoader for ShaderLoader {
     type Asset = Shader;
 
     fn load(&self, bytes: &[u8], _context: &mut LoadContext) -> Result<Shader, AssetError> {
-        Shader::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
+        crate::engine::decode_shader(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {

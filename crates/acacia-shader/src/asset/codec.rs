@@ -22,7 +22,7 @@ use acacia_rhi::TextureSampleClass;
 const MAGIC: &[u8; 4] = b"ACSA";
 
 #[cfg(any(feature = "authoring", test))]
-pub(super) fn encode(asset: &Shader) -> Result<Vec<u8>, ShaderCodecError> {
+pub(crate) fn encode(asset: &Shader) -> Result<Vec<u8>, ShaderCodecError> {
     let mut writer = Writer::<ShaderCodecError>::default();
     writer.bytes(MAGIC);
     writer.u32(SHADER_ASSET_VERSION);
@@ -47,7 +47,7 @@ pub(super) fn encode(asset: &Shader) -> Result<Vec<u8>, ShaderCodecError> {
     Ok(writer.into_vec())
 }
 
-pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
     let mut reader = Reader::new(bytes);
     if reader.array::<4>("magic")? != *MAGIC {
         return Err(ShaderCodecError::new("magic is not ACSA"));
@@ -97,13 +97,13 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
     #[cfg(feature = "compute")]
     {
         Ok(match compute {
-            Some(metadata) => Shader::with_compute(key, metadata),
-            None => Shader::new(key),
+            Some(metadata) => crate::engine::new_shader_with_compute(key, metadata),
+            None => crate::engine::new_shader(key),
         })
     }
     #[cfg(not(feature = "compute"))]
     {
-        Ok(Shader::new(key))
+        Ok(crate::engine::new_shader(key))
     }
 }
 

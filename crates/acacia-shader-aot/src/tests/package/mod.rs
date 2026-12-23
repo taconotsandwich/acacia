@@ -173,8 +173,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     assert!(include.asset.is_none());
 
     let asset = root.asset.as_ref().expect("entry-point root must be baked");
-    assert!(library.package(asset.key()).is_ok());
-    let metadata = asset.compute().expect("compute metadata must be reflected");
+    assert!(library.package(acacia_shader::engine::shader_key(asset)).is_ok());
+    let metadata = acacia_shader::engine::shader_compute(asset).expect("compute metadata must be reflected");
     assert_eq!(metadata.kernels()[0].name, "main");
     assert_eq!(metadata.kernels()[0].workgroup_size, [8, 2, 1]);
     assert_eq!(metadata.kernels()[0].bindings, vec![0, 1]);
@@ -183,10 +183,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     assert_eq!(metadata.uniforms()[0].name, "multiplier");
     assert_eq!(metadata.uniform_size(), 16);
 
-    let encoded = asset.encode().unwrap();
+    let encoded = acacia_shader::engine::encode_shader(asset).unwrap();
     assert_eq!(&encoded[..4], b"ACSA");
     assert!(!encoded.windows(b"@compute".len()).any(|window| window == b"@compute"));
-    assert_eq!(Shader::decode(&encoded).unwrap(), *asset);
+    assert_eq!(acacia_shader::engine::decode_shader(&encoded).unwrap(), *asset);
 }
 
 #[test]
@@ -219,7 +219,11 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
         .asset
         .as_ref()
         .expect("entry-point shader must have a runtime asset");
-    let descriptor = library.package(asset.key()).unwrap().artifact(BackendId::WGPU).unwrap();
+    let descriptor = library
+        .package(acacia_shader::engine::shader_key(asset))
+        .unwrap()
+        .artifact(BackendId::WGPU)
+        .unwrap();
     let wgsl = std::str::from_utf8(&descriptor.artifact.payload).unwrap();
 
     assert!(!wgsl.contains("#import"));
@@ -304,7 +308,7 @@ fn project_root_joins_the_shared_engine_metal_library() {
     let (library, built) =
         build_player_shader_library(&[], &project, &[], &[ShaderBackend::Metal], None, &|| false).unwrap();
     let asset = built[0].asset.as_ref().unwrap();
-    let project_package = library.package(asset.key()).unwrap();
+    let project_package = library.package(acacia_shader::engine::shader_key(&asset)).unwrap();
     assert!(project_package.artifact(BackendId::WGPU).is_none());
 
     let first_payload = &library
@@ -427,8 +431,8 @@ fn shader_asset_for_variant_distinguishes_runnable_and_include_only() {
     let asset = shader_asset_for_variant(&compute_prepared)
         .unwrap()
         .expect("runnable shader must produce a Shader asset");
-    assert_eq!(asset.key().shader, "project://runnable");
-    assert!(asset.compute().is_some());
+    assert_eq!(acacia_shader::engine::shader_key(&asset).shader, "project://runnable");
+    assert!(acacia_shader::engine::shader_compute(&asset).is_some());
 }
 
 #[test]

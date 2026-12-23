@@ -3,7 +3,7 @@ use acacia_graph::{
     EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphSourceDocument, GraphValue,
     NodeId, PortId, descriptor,
 };
-use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, Shader, ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
+use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
 
 use crate::support;
 
@@ -101,8 +101,11 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
             .expect("recorded runtime artifact path"),
     )
     .expect("runtime artifact");
-    let shader = Shader::decode(&compiled_bytes).expect("decode Stage 2 compiled Shader");
-    assert_eq!(shader.key().shader, format!("project://{asset_id}"));
+    let shader = acacia_shader::engine::decode_shader(&compiled_bytes).expect("decode Stage 2 compiled Shader");
+    assert_eq!(
+        acacia_shader::engine::shader_key(&shader).shader,
+        format!("project://{asset_id}")
+    );
 
     assert_eq!(entry.type_name(), "acacia.shader.shader");
     assert!(

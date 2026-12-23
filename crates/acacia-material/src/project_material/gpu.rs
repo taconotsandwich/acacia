@@ -265,7 +265,11 @@ impl AuthoredMaterialGpuStore {
         }
 
         let module = shader_cache
-            .get_or_create(asset.shader_asset.key(), gpu, shader_modules)
+            .get_or_create(
+                acacia_shader::engine::shader_key(&asset.shader_asset),
+                gpu,
+                shader_modules,
+            )
             .map_err(|error| error.to_string())?;
         let layout = create_material_layout(gpu, bind_groups, &asset.shader);
         let mut opaque = Vec::new();
