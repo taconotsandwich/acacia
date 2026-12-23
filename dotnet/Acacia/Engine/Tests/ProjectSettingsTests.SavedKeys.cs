@@ -186,7 +186,7 @@ public partial class ProjectSettingsTests
                 }
             },
             { typeof(AcaciaTonemapFeatureAsset), new[] { "contrast", "enabled", "event", "order" } },
-            { typeof(AcaciaRenderer2DAsset), new[] { "feature_assets", "isometric_angle" } },
+            { typeof(AcaciaRenderer2DAsset), new[] { "drawn_pass_tags", "feature_assets", "isometric_angle" } },
             {
                 typeof(AcaciaContactShadowFeatureAsset),
                 new[] { "enabled", "event", "half_resolution", "length", "max_distance", "order", "steps", "thickness" }
@@ -209,7 +209,7 @@ public partial class ProjectSettingsTests
                 typeof(AcaciaMotionBlurFeatureAsset),
                 new[] { "amount", "enabled", "event", "max_blur_radius", "order", "sample_count" }
             },
-            { typeof(AcaciaRenderer3DAsset), new[] { "feature_assets", "rendering_path" } },
+            { typeof(AcaciaRenderer3DAsset), new[] { "drawn_pass_tags", "feature_assets", "rendering_path" } },
             {
                 typeof(AcaciaShadowFeatureAsset),
                 new[]
