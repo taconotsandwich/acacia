@@ -1,5 +1,9 @@
 namespace Acacia.Engine.Rendering;
 
+/// <summary>
+/// The render layers a camera sees, or the layers a renderer, decal or gizmo
+/// is on. The project's render layer settings name the layers.
+/// </summary>
 public readonly record struct RenderLayerMask(uint Value)
 {
     public static RenderLayerMask None => new(0);
@@ -10,9 +14,9 @@ public readonly record struct RenderLayerMask(uint Value)
 
     public static string? LayerToName(int layer) => LayerNameLookup.LayerToName(0, layer);
 
-    public static uint GetMask(int layer) => LayerNameLookup.GetMask(layer);
+    public static RenderLayerMask GetMask(int layer) => new(LayerNameLookup.GetMask(layer));
 
-    public static uint GetMask(params string[] names) => LayerNameLookup.GetMask(0, names);
+    public static RenderLayerMask NamesToMask(params string[] names) => new(LayerNameLookup.GetMask(0, names));
 
     public static implicit operator uint(RenderLayerMask mask) => mask.Value;
 
