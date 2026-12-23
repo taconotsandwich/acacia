@@ -127,5 +127,6 @@ fn css_structure_row(
         // Not a world node; the row-icon glyph is world-hierarchy-only (falls
         // back to the generic document glyph).
         icon_token: String::new(),
+        outside_role: None,
     }
 }

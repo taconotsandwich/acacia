@@ -226,6 +226,7 @@ impl EditorSession {
         self.log_view.clear_selection();
         self.animation_view.clear();
         self.timeline_view.clear();
+        self.role_view.clear();
         self.presentation.reparent_marked_node.clear();
         self.presentation.lighting_profile = None;
         self.presentation.lighting_status.clear();

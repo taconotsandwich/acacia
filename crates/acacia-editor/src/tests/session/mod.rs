@@ -66,6 +66,8 @@ mod project_context;
 mod project_import_service;
 #[path = "project_settings.rs"]
 mod project_settings;
+#[path = "role_view.rs"]
+mod role_view;
 #[path = "workflows_nodes.rs"]
 mod workflows_nodes;
 

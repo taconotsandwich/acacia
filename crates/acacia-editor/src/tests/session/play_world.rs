@@ -23,6 +23,9 @@ mod hierarchy_actions;
 #[path = "play_host_values.rs"]
 mod host_values;
 
+#[path = "play_role_view.rs"]
+mod role_view;
+
 /// The running game's world, which a test changes the way the game would.
 #[derive(Debug, Default)]
 struct Game {

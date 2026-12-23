@@ -12,7 +12,7 @@ impl EditorState {
     /// metadata, and the query is answered without an editor session.
     pub(in crate::state) fn component_reference_values(&self) -> Vec<ComponentReferenceValues> {
         let mut entries = Vec::new();
-        for node in &self.expanded_nodes {
+        for node in self.expanded_nodes.iter() {
             for component in node.components.keys() {
                 if !self.component_declares_a_reference_field(component) {
                     continue;

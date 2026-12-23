@@ -12,7 +12,8 @@ use crate::{
 /// or the player settings. A package's facts come from assets, so the
 /// import watcher reports their edits; the recents and the
 /// player settings are checked by [`EditorSession::reread_recent_projects`]
-/// and [`EditorSession::reread_player_settings`].
+/// and [`EditorSession::reread_player_settings`]. The engine packages of a
+/// viewed role stay with the session's role view, which reads them here.
 pub(super) struct FileFacts {
     recent_projects: Vec<RecentProjectEntry>,
     player_window_size: (u32, u32),
@@ -23,6 +24,7 @@ pub(super) struct FileFacts {
 impl FileFacts {
     /// Read the files as they are now.
     pub(super) fn read(session: &EditorSession) -> Self {
+        session.reread_role_packages();
         Self {
             recent_projects: session.recent_projects.clone(),
             player_window_size: session.workspace.player_window_size(),

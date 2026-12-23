@@ -11,10 +11,12 @@ pub mod inspector;
 pub mod options;
 pub mod preview;
 pub mod rename;
+pub(crate) mod role_view;
 pub mod selection;
 pub mod timeline;
 pub mod tree_drag;
 
+use acacia_api_desc::RoleScope;
 use std::collections::HashSet;
 
 /// Editor view state is independent of widgets and is not part of undo history.
@@ -46,6 +48,9 @@ pub struct EditorPresentation {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TreeView {
     pub filter: String,
+    /// The game the Hierarchy is viewed as: what a game of this role would
+    /// not load is dimmed. `Any` views it as both and dims nothing.
+    pub role: RoleScope,
     pub collapsed: HashSet<String>,
     pub anchor: String,
     pub(crate) drag: Option<tree_drag::TreeDrag>,

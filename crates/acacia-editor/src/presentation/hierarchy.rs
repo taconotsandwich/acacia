@@ -1,6 +1,10 @@
 use crate::state::{EditorDiagnostic, EditorPanelSnapshot, Node, NodeDimension};
-use acacia_api_desc::{ComponentDescriptor, EditorIcons};
+use acacia_api_desc::{ComponentDescriptor, EditorIcons, RoleScope};
 use std::collections::{HashMap, HashSet};
+
+/// The roles the Hierarchy can be viewed as, in the order its switch lists
+/// them.
+pub const VIEWED_ROLES: [RoleScope; 3] = [RoleScope::Any, RoleScope::Server, RoleScope::Client];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HierarchyRow {
@@ -16,33 +20,38 @@ pub struct HierarchyRow {
     pub issue_count: i32,
     pub issue_tooltip: String,
     pub icon_token: String,
+    /// Why the role the Hierarchy is viewed as does not load the node.
+    pub outside_role: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct HierarchyIssueSummary {
-    count: i32,
-    tooltip: String,
+    messages: Vec<String>,
+}
+
+impl HierarchyIssueSummary {
+    fn count(&self) -> i32 {
+        self.messages.len() as i32
+    }
+
+    fn tooltip(&self) -> String {
+        match self.messages.as_slice() {
+            [] => String::new(),
+            [one] => one.clone(),
+            [first, others @ ..] => format!("{first} (+{} more)", others.len()),
+        }
+    }
 }
 
 pub fn hierarchy_issue_summaries(diagnostics: &[EditorDiagnostic]) -> HashMap<String, HierarchyIssueSummary> {
-    let mut grouped: HashMap<String, Vec<&EditorDiagnostic>> = HashMap::new();
+    let mut grouped: HashMap<String, HierarchyIssueSummary> = HashMap::new();
     for diagnostic in diagnostics {
         if let Some(node_id) = diagnostic.node_id() {
-            grouped.entry(node_id.to_string()).or_default().push(diagnostic);
+            let summary = grouped.entry(node_id.to_string()).or_default();
+            summary.messages.push(diagnostic_tooltip(diagnostic));
         }
     }
     grouped
-        .into_iter()
-        .map(|(node_id, diagnostics)| {
-            let count = diagnostics.len() as i32;
-            let tooltip = match diagnostics.as_slice() {
-                [] => String::new(),
-                [one] => diagnostic_tooltip(one),
-                [first, ..] => format!("{} (+{} more)", diagnostic_tooltip(first), count - 1),
-            };
-            (node_id, HierarchyIssueSummary { count, tooltip })
-        })
-        .collect()
 }
 
 fn diagnostic_tooltip(diagnostic: &EditorDiagnostic) -> String {
@@ -116,9 +125,10 @@ pub fn flatten_hierarchy(
                     expanded: true,
                     active: active_in_tree.get(&index).copied().unwrap_or(node.active),
                     script_count: node.scripts.len() as i32,
-                    issue_count: issues.count,
-                    issue_tooltip: String::from(issues.tooltip.as_str()),
+                    issue_count: issues.count(),
+                    issue_tooltip: issues.tooltip(),
                     icon_token: String::from(node_kind_icon_token(node)),
+                    outside_role: None,
                 });
             }
         }
@@ -149,9 +159,10 @@ pub fn flatten_hierarchy(
             expanded,
             active: active_in_tree.get(&index).copied().unwrap_or(node.active),
             script_count: node.scripts.len() as i32,
-            issue_count: issues.count,
-            issue_tooltip: String::from(issues.tooltip.as_str()),
+            issue_count: issues.count(),
+            issue_tooltip: issues.tooltip(),
             icon_token: String::from(node_kind_icon_token(node)),
+            outside_role: None,
         });
 
         // Push children in reverse sorted order so they pop in ascending order;
@@ -271,19 +282,31 @@ fn node_icon<'a>(node: &Node, snapshot: &'a EditorPanelSnapshot) -> &'a str {
 }
 
 /// The World Hierarchy's rows: the running world while Play runs, and the
-/// authored one otherwise.
+/// authored one otherwise. While that one is viewed as one role, its rows say
+/// what the role does not load, and what is wrong with a node's own role comes
+/// first among the node's issues.
 pub fn world_hierarchy_rows(snapshot: &EditorPanelSnapshot) -> Vec<HierarchyRow> {
     let view = &snapshot.presentation.hierarchy;
     let nodes = snapshot.play_nodes.as_deref().unwrap_or(&snapshot.nodes);
+    let outside = snapshot.outside_role.as_deref();
+    let mut issues = hierarchy_issue_summaries(&snapshot.diagnostics);
+    for (node, message) in outside.into_iter().flat_map(|outside| outside.issues()) {
+        issues
+            .entry(node.clone())
+            .or_default()
+            .messages
+            .insert(0, message.clone());
+    }
     let mut rows = flatten_hierarchy(
         nodes,
         &snapshot.selected_node_id,
         &view.collapsed,
         &snapshot.selected_node_ids.iter().cloned().collect(),
         &view.filter,
-        &hierarchy_issue_summaries(&snapshot.diagnostics),
+        &issues,
     );
     for row in &mut rows {
+        row.outside_role = outside.and_then(|outside| outside.node(&row.id)).map(str::to_owned);
         if let Some(node) = nodes.iter().find(|node| node.id == row.id) {
             row.icon_token = node_icon(node, snapshot).into();
         }

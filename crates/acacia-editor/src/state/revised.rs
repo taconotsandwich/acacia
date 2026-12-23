@@ -30,6 +30,10 @@ impl<T> Revised<T> {
             revision: fresh_revision(),
         }
     }
+
+    pub(super) fn revision(&self) -> u64 {
+        self.revision
+    }
 }
 
 impl<T> From<T> for Revised<T> {

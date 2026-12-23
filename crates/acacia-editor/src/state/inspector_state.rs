@@ -79,7 +79,7 @@ impl EditorState {
             log_panel: crate::presentation::activity::LogPanel::default(),
             project_name: self.project_name.clone(),
             project_path: self.project_path.clone(),
-            nodes: self.expanded_nodes.clone(),
+            nodes: self.expanded_nodes.to_vec(),
             inspector_fields: inspector_sections
                 .iter()
                 .flat_map(|section| section.fields.iter().cloned())
@@ -194,6 +194,8 @@ impl EditorState {
             redo_label: self.history.redo_label().unwrap_or_default().to_string(),
             world_document_path: self.world_document_path().map(str::to_string),
             world_document_name: self.world_document_name().map(str::to_string),
+            // Only the session knows the role the Hierarchy is viewed as.
+            outside_role: None,
             // The state owns no play session, script reload lock, console
             // policy or package refresh recovery;
             // the session overrides all of these in `EditorSession::snapshot`.

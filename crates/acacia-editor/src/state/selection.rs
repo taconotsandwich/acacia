@@ -213,7 +213,7 @@ impl EditorState {
         let active = valid.first().cloned().unwrap_or_default();
         let name = running
             .iter()
-            .chain(&self.expanded_nodes)
+            .chain(self.expanded_nodes.iter())
             .find(|node| node.id == active)
             .map(|node| node.name.clone())
             .unwrap_or_default();

@@ -214,7 +214,7 @@ pub struct EditorState {
     /// with overrides). Rebuilt from `nodes` on every mutation. The
     /// inspector and hierarchy read this; identical to `nodes` when no
     /// instances are present.
-    expanded_nodes: Vec<Node>,
+    expanded_nodes: Revised<Vec<Node>>,
     /// Per-expanded-node override provenance, keyed by expanded node id.
     expansion: HashMap<String, ExpansionMeta>,
     /// Cache of resolved node_asset `NodeFile`s, keyed by their `instance` path.
@@ -297,7 +297,7 @@ impl Default for EditorState {
             project_path: String::new(),
             world_document: None,
             nodes: Revised::default(),
-            expanded_nodes: Vec::new(),
+            expanded_nodes: Revised::default(),
             expansion: HashMap::new(),
             node_asset_sources: HashMap::new(),
             saved_nodes: Revised::default(),
