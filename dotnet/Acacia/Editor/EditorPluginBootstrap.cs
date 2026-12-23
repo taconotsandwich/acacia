@@ -334,8 +334,9 @@ internal static partial class EditorPluginBootstrap
 
     /// <summary>
     /// Run the loaded session's due work, once per session tick on the thread
-    /// that owns the session: what its editor code awaited and has resumed.
-    /// Returns how many items ran, none when no session is loaded.
+    /// that owns the session: the calls its editor code delayed, its update
+    /// handlers and what it awaited and has resumed. Returns how many items
+    /// ran, none when no session is loaded.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(TickStartupSession))]
     public static int TickStartupSession()

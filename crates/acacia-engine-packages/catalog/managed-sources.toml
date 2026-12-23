@@ -4117,6 +4117,7 @@ files = [
   "EditorApiSurfaceTests.SnapSettings.cs",
   "EditorApiSurfaceTests.WindowLifecycle.cs",
   "EditorApiSurfaceTests.cs",
+  "EditorApplicationUpdateTests.cs",
   "EditorAssetsTests.cs",
   "EditorCodeUnloadWatchTests.cs",
   "LeakingSubscriber.cs",

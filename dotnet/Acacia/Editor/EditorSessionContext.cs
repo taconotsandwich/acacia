@@ -6,8 +6,9 @@ namespace Acacia.Editor;
 /// The synchronization context of one editor session. Every editor callback
 /// runs with it current, so what the callback awaits resumes on it: the
 /// session thread runs the posted work at its next tick, with the bridge and
-/// plugin context the work captured. The session's code unloads only once
-/// none of that work is pending.
+/// plugin context the work captured. Each tick also runs the calls the code
+/// delayed to it and the update handlers the code added. The session's code
+/// unloads only once none of the posted work is pending.
 /// </summary>
 internal sealed class EditorSessionContext : SynchronizationContext
 {
@@ -17,6 +18,8 @@ internal sealed class EditorSessionContext : SynchronizationContext
     private readonly int _thread = Environment.CurrentManagedThreadId;
     private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _ready = new();
     private readonly List<Task> _tracked = new();
+    private readonly List<Action> _updates = new();
+    private List<Action> _delayed = new();
     private CancellationTokenSource _stopping = new();
     private int _operations;
 
@@ -44,6 +47,20 @@ internal sealed class EditorSessionContext : SynchronizationContext
         _tracked.Add(task);
     }
 
+    /// <summary>Run <paramref name="handler"/> at every tick from the next one on.</summary>
+    public void AddUpdate(Action handler) => _updates.Add(handler);
+
+    /// <summary>Stop running the latest added <paramref name="handler"/> equal to this one.</summary>
+    public void RemoveUpdate(Action handler)
+    {
+        var index = _updates.LastIndexOf(handler);
+        if (index >= 0)
+            _updates.RemoveAt(index);
+    }
+
+    /// <summary>Run <paramref name="callback"/> once, at the next tick.</summary>
+    public void Delay(Action callback) => _delayed.Add(callback);
+
     /// <summary>Run <paramref name="action"/> with this context current.</summary>
     public void Run(Action action)
     {
@@ -57,6 +74,25 @@ internal sealed class EditorSessionContext : SynchronizationContext
         {
             SetSynchronizationContext(previous);
         }
+    }
+
+    /// <summary>
+    /// One editor tick: the calls delayed before it, then the update
+    /// handlers in the order they were added, then the posted work (see
+    /// <see cref="Pump"/>). Returns how many items ran.
+    /// </summary>
+    public int Tick()
+    {
+        if (_delayed.Count > 0 || _updates.Count > 0)
+            RequireOwnerThread();
+        var delayed = _delayed;
+        _delayed = new();
+        foreach (var callback in delayed)
+            Run(() => Report(callback));
+        var updates = _updates.ToArray();
+        foreach (var handler in updates)
+            Run(() => Report(handler));
+        return delayed.Count + updates.Length + Pump();
     }
 
     /// <summary>
@@ -95,11 +131,16 @@ internal sealed class EditorSessionContext : SynchronizationContext
         return false;
     }
 
-    /// <summary>Drop the work left, so none runs once the code is going and none keeps it loaded.</summary>
+    /// <summary>
+    /// Drop the work left, the delayed calls and the update handlers, so none
+    /// runs once the code is going and none keeps it loaded.
+    /// </summary>
     public void Close()
     {
         _ready.Clear();
         _tracked.Clear();
+        _updates.Clear();
+        _delayed.Clear();
     }
 
     private void RequireOwnerThread()

@@ -529,13 +529,14 @@ internal static partial class EditorPluginBootstrap
         public void RaiseEvent(string eventJson) => Invoke(() => _host.Events.Raise(eventJson));
 
         /// <summary>
-        /// Run what this session's editor code awaited and has resumed, on the
-        /// thread that owns the session. Returns how many items ran.
+        /// Run one editor tick of this session on the thread that owns it: the
+        /// calls its code delayed, its update handlers and what it awaited and
+        /// has resumed. Returns how many items ran.
         /// </summary>
         internal int Tick()
         {
             var ran = 0;
-            Invoke(() => ran = _host.Context.Pump());
+            Invoke(() => ran = _host.Context.Tick());
             return ran;
         }
 

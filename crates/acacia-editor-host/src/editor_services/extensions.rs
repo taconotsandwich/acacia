@@ -368,9 +368,10 @@ impl EditorServices {
     }
 
     /// Run the C# editor code's work that is due this tick, in the host
-    /// scope: the awaits that resumed since the last one, on the session
-    /// thread that owns the code. Returns whether the session changed: a
-    /// route the code called, or the tick failing.
+    /// scope: its delayed calls, its update handlers and the awaits that
+    /// resumed since the last one, on the session thread that owns the code.
+    /// Returns whether the session changed: a route the code called, or the
+    /// tick failing.
     pub(crate) fn tick_editor_code(self: &Rc<Self>) -> bool {
         if !self.uses_managed_extensions() {
             return false;

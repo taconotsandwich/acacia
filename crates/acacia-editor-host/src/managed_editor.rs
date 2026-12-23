@@ -420,8 +420,9 @@ fn retired(code: i32, read_error: impl FnOnce() -> String) -> Result<(), Managed
     }
 }
 
-/// Run the C# editor code's work that is due on the session thread: the
-/// awaits that resumed since the last tick. Returns whether any ran.
+/// Run the C# editor code's work that is due on the session thread: its
+/// delayed calls, its update handlers and the awaits that resumed since the
+/// last tick. Returns whether any ran.
 pub(crate) fn tick_session() -> Result<bool, ManagedEditorInvokeError> {
     let binding = EditorBinding::bind()?;
     // SAFETY: `EditorPluginBootstrap.TickStartupSession` takes no arguments
