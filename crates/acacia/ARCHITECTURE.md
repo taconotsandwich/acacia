@@ -20,8 +20,8 @@ Package: none. Zone: runtime.
 - Uses the engine package ids as feature names, the same ids a C# game lists in `acacia.toml`.
 - Builds as `no_std` with `alloc` when `std` is off.
 - Carries the hidden `__private` module the engine's macros expand through in a game: `script` (`script`), `editor`
-  (`editor`), `net` (`acacia-networking`), `plugin` (`editor-assets`, the native importer ABI) and `zone`
-  (`std`).
+  (`editor`), `net` (`acacia-networking`), `plugin` (`editor-assets`, the native importer ABI), `testing`
+  (`test-harness`) and `zone` (`std`).
 - Holds no code of its own: no engine logic and no `unsafe` code (`forbid(unsafe_code)`).
 - Must not turn on a tooling feature on any dependency edge it reaches (`edge-feature-purity`).
 
@@ -29,13 +29,14 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The core tier modules, `script`, `test_harness`, `__private`, `editor` and one module per namespace: `pub use <crate>::script as <module>` for a crate that holds the namespace alone, a per-dimension submodule of a crate's `script`, or a `pub mod` that lists items of several script modules by name |
+| `src/lib.rs` | The core tier modules, `script`, `testing`, `__private`, `editor` and one module per namespace: `pub use <crate>::script as <module>` for a crate that holds the namespace alone, a per-dimension submodule of a crate's `script`, or a `pub mod` that lists items of several script modules by name |
 | `tests/integration/` | The integration binary: `tween_targets` and the `rust_facade` probes |
 
 ## Key types
 
 - `script`: the script API (`#[script]`, `ScriptCtx`, the callbacks, `AssetHandle`, ...) with `script`;
-  `test_harness`: `ScriptHarness`, the world a game's tests drive its scripts in, with `test-harness`.
+  `testing` (`acacia-test`'s `script`): `#[acacia_test]` and the SDK its cases use, and `ScriptHarness`, the world a
+  game's `cargo test` drives its scripts in, with `test-harness`.
 - Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`, `tree` and `plugin` (`acacia-dylib`'s `export_plugin!`,
   `PluginHost` and, with `editor-assets`, `#[asset_importer]` over the native importer ABI). The
   curve types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in `curves` alone, as C# keeps them in
@@ -111,8 +112,8 @@ Package: none. Zone: runtime.
   `native-scripts` of `acacia-animation2d`, `acacia-animation3d`, `acacia-behavior`, `acacia-particles2d`,
   `acacia-particles3d` and `acacia-terrain` when their package is on. A plugin that turns it on links the script API:
   Play and player builds link it statically, and a player build needs the Rust Scripting package.
-- `test-harness`: `std`, `script` and `acacia-script-rs`'s `test-harness` for `test_harness`; a game turns it on in
-  its `[dev-dependencies]` alone, so no player build carries it.
+- `test-harness`: `std`, `script` and `acacia-test` with `native` for `testing`; a game turns it on in its
+  `[dev-dependencies]` and its `acacia-tests` feature alone, so no player build carries it.
 - `editor-assets`: `std`, `acacia-asset`'s `authoring` for the importer API in `editor::assets`, and `acacia-dylib`'s
   `native-importer` for `#[asset_importer]` in `plugin` and the native importer ABI it expands to.
 - `editor`: `std` and the editor API in `editor` and its submodules.
@@ -135,8 +136,8 @@ Package: none. Zone: runtime.
   feature. The plugin API probe turns on `editor-assets` and `editor` without `script`, names an item of every
   `editor` submodule and the plugin ABI, imports only `acacia`, and checks `script` stays off. The editor macro probe
   turns on `editor` and `script` and expands every editor attribute that registers a window, panel, inspector, tool,
-  preview or processor through the facade alone. The test harness probe
-  turns on `test-harness` alone and runs a script on `ScriptHarness`.
+  preview or processor through the facade alone. The testing probe turns on `test-harness` alone, runs a script on
+  `ScriptHarness`, registers an `#[acacia_test]` case and derives a `ZoneOverride`.
 - Steps: `breadth.acacia` runs with `acacia-audio`, `acacia-physics2d`, `acacia-physics3d` and `acacia-tweening`;
   `fast.rust-facade` runs `rust_facade::` with `--no-default-features` and `--ignored`;
   `isolation.engine-no-std-aarch64-check` checks it with `--no-default-features` for `aarch64-unknown-none`.

@@ -4,7 +4,7 @@ mod events;
 mod expect;
 mod faults;
 mod input;
-mod metadata;
+pub(crate) mod metadata;
 mod ui;
 use crate::{FailureKind, SourceLocation, TestDescriptor, TestFailure, TestLanguage, TestOptions};
 use acacia_script_host::ctx::ScriptCtx;
@@ -109,13 +109,6 @@ pub fn registration_descriptor(
             vec![Value::Object(parameters)]
         },
     }
-}
-
-#[doc(hidden)]
-pub mod __private {
-    pub use super::metadata::parameter;
-    pub use linkme;
-    pub use serde_json;
 }
 
 #[cfg(test)]

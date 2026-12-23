@@ -64,6 +64,7 @@ dependencies = [
  "acacia-shader",
  "acacia-storage",
  "acacia-terrain",
+ "acacia-test",
  "acacia-text",
  "acacia-tilemap",
  "acacia-tree",
@@ -5393,7 +5394,6 @@ dependencies = [
  "acacia-script-fields",
  "acacia-script-host",
  "acacia-script-manifest",
- "acacia-script-rs",
  "acacia-script-rs-derive",
  "acacia-scripting-core",
  "acacia-tree",
@@ -5807,6 +5807,7 @@ dependencies = [
 name = "acacia-test-derive"
 version = "0.1.0"
 dependencies = [
+ "acacia-macro-paths",
  "proc-macro2",
  "quote",
  "syn 3.0.9",

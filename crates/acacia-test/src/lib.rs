@@ -46,6 +46,18 @@ pub use native::{ScriptTest, TestContext, TestStep};
 #[cfg(feature = "native")]
 pub use acacia_test_derive::{acacia_test, after_each, before_each};
 
+// What `#[acacia_test]` expands to, which a game reaches as
+// `acacia::__private::testing`. Not an API: its paths change with the macro.
+#[cfg(feature = "native")]
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::TestOptions;
+    pub use crate::native::metadata::parameter;
+    pub use crate::native::{TEST_REGISTRATIONS, TestRegistration, registration_descriptor};
+    pub use linkme;
+    pub use serde_json;
+}
+
 mod snapshot;
 pub use snapshot::{SnapshotDifference, SnapshotTolerance, SnapshotToleranceError, compare_snapshot};
 

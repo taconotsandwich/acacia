@@ -8593,6 +8593,9 @@ acacia-test	Acacia.Testing	method	Expect	not_equal	assoc|fallible	script
 acacia-test	Acacia.Testing	method	Expect	sequence_equal	assoc|fallible	script
 acacia-test	Acacia.Testing	method	InputRecording	from_json	assoc|fallible	script
 acacia-test	Acacia.Testing	method	InputRecording	to_json	self|fallible	script
+acacia-test	Acacia.Testing	method	ScriptTest	after_each	trait|fallible	script
+acacia-test	Acacia.Testing	method	ScriptTest	before_each	trait|fallible	script
+acacia-test	Acacia.Testing	method	ScriptTest	resume	trait|fallible	script
 acacia-test	Acacia.Testing	method	TestContext	attach_file	self	script
 acacia-test	Acacia.Testing	method	TestContext	attach_text	self	script
 acacia-test	Acacia.Testing	method	TestContext	capture_frame	self|fallible	script
@@ -8656,7 +8659,7 @@ acacia-test	Acacia.Testing	struct	TestInput			script
 acacia-test	Acacia.Testing	struct	TestOptions		pub_fields=fixture,host,presentation,gpu_adapter,requires,frame_delta,fixed_delta,max_frames,timeout_ms,tags	script
 acacia-test	Acacia.Testing	struct	TestUIElement			script
 acacia-test	Acacia.Testing	struct	TestUIWindow			script
-acacia-test	Acacia.Testing	trait	Event			script
+acacia-test	Acacia.Testing	trait	ScriptTest			script
 acacia-test	Acacia.Testing	trait	TestValue			script
 acacia-test	Acacia.Testing	variant	FailureKind	Assertion	unit	script
 acacia-test	Acacia.Testing	variant	FailureKind	Canceled	unit	script

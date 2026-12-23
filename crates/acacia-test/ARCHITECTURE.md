@@ -2,9 +2,10 @@
 
 The project test model behind `acacia test`: the descriptor, command,
 result and worker protocol types that runner, host and workers share, and,
-with `native`, the SDK Rust project tests are written against.
+with `native`, the SDK Rust project tests are written against, which a game
+names as `acacia::testing`.
 
-Package: none. Zone: tooling.
+Package: none. Zone: runtime.
 
 ## Responsibilities
 
@@ -34,7 +35,8 @@ Package: none. Zone: tooling.
 | `result`, `observation`, `recording` | `TestResult`, `TestStatus`, `FailureKind`, `TestFailure`, `TestLog`, `TestEvent`; `Observation`; `InputRecording`, `InputRecordingError` |
 | `snapshot`, `image`, `aliases` | Snapshot comparison (`SnapshotToleranceError`), image tolerance (`ImageToleranceError`), fixture aliases |
 | `native` | The `native` SDK: `ScriptTest`, `TestStep`, `TestFixture`, `TestValue`, `TEST_REGISTRATIONS` and `discover`; `context`, `driver`, `events`, `expect`, `faults`, `input`, `metadata` and `ui` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/script.rs` | The game-facing API, `acacia::testing`: options, hosts, context, expectations, probes, the attributes and `ScriptHarness` |
+| `__private` (`src/lib.rs`) | What `#[acacia_test]` expands through (`TestRegistration`, `TEST_REGISTRATIONS`, `registration_descriptor`, `TestOptions`, `parameter`, `linkme`, `serde_json`); `native` only |
 
 ## Key types
 
@@ -87,17 +89,17 @@ active case is thread-local: one native test per engine thread.
 ## Dependencies
 
 - `serde`, `serde_json`, `thiserror`, `uuid`. `native` adds `acacia-test-derive`,
-  `acacia-script-rs`, `acacia-script-host`, `acacia-ecs` and `linkme`.
-- Dependents: `acacia-test-runner`, `acacia-test-host`,
+  `acacia-script-rs`, `acacia-script-host` (with `test-harness`), `acacia-ecs` and `linkme`.
+- Dependents: `acacia` (`test-harness`), `acacia-test-runner`, `acacia-test-host`,
   `acacia-target-device-runner`, `acacia-cli`, `acacia-editor-runtime`,
   `acacia-input-editor`, `acacia-rendering3d-editor`, and generated
   test players through `acacia-build`'s embedded host.
 
 ## Features
 
-- `native`: the Rust test SDK and the `#[acacia_test]`, `#[before_each]`
-  and `#[after_each]` macros. Off for the runner side, which only needs
-  the protocol.
+- `native`: the Rust test SDK, the `#[acacia_test]`, `#[before_each]`
+  and `#[after_each]` macros and `ScriptHarness`. Off for the runner side,
+  which only needs the protocol.
 
 ## Testing
 
@@ -112,4 +114,5 @@ active case is thread-local: one native test per engine thread.
 
 - `native::discover`, `begin`, `snapshot`, `drain_commands`, `cancel`,
   `clear`, `install_editor_host`: the hooks a test host calls.
-- `script`: opt-in script surface re-exporting test options, hosts, context, expectations, probes and test attributes.
+- `script`, which the facade exports as `acacia::testing`: test options, hosts, context, expectations, probes, test
+  attributes and `ScriptHarness`.

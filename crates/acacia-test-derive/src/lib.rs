@@ -4,6 +4,13 @@ use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{ItemFn, ItemStruct, parse_macro_input};
 
+/// `acacia_test::__private` as the crate being expanded names it:
+/// `acacia::__private::testing` in a game, which names the `acacia` facade,
+/// `::acacia_test::__private` in any other crate.
+fn test_api() -> proc_macro2::TokenStream {
+    acacia_macro_paths::private_root("testing", "acacia_test")
+}
+
 mod parse;
 
 #[proc_macro_attribute]
@@ -34,6 +41,7 @@ fn expand(options: parse::Options, mut item: ItemStruct) -> syn::Result<proc_mac
     }
     item.attrs = retained;
     let ident = &item.ident;
+    let api = test_api();
     let configs = options.emit();
     let cases = if cases.is_empty() {
         vec![None]
@@ -78,26 +86,26 @@ fn expand(options: parse::Options, mut item: ItemStruct) -> syn::Result<proc_mac
             })
             .collect();
         builders.push(quote! {
-            fn #build() -> ::acacia_test::native::TestRegistration {
-                let mut options = ::acacia_test::TestOptions::default();
+            fn #build() -> #api::TestRegistration {
+                let mut options = #api::TestOptions::default();
                 #configs
-                let mut parameters = ::acacia_test::native::__private::serde_json::Map::new();
+                let mut parameters = #api::serde_json::Map::new();
                 #(
                     parameters.insert(
                         #parameter_keys.to_string(),
                         {
                             let value: #parameter_types = const { #values };
-                            ::acacia_test::native::__private::parameter(value)
+                            #api::parameter(value)
                         },
                     );
                 )*
-                let descriptor = ::acacia_test::native::registration_descriptor(
+                let descriptor = #api::registration_descriptor(
                     concat!(module_path!(), "::", stringify!(#ident), #suffix),
                     concat!(stringify!(#ident), #suffix),
                     file!(), line!(), options,
                     &[#(#covers),*], parameters,
                 );
-                ::acacia_test::native::TestRegistration {
+                #api::TestRegistration {
                     descriptor,
                     create: || {
                         #[allow(unused_mut)]
@@ -107,11 +115,9 @@ fn expand(options: parse::Options, mut item: ItemStruct) -> syn::Result<proc_mac
                     },
                 }
             }
-            #[::acacia_test::native::__private::linkme::distributed_slice(
-                ::acacia_test::native::TEST_REGISTRATIONS
-            )]
-            #[linkme(crate = ::acacia_test::native::__private::linkme)]
-            static #registration: fn() -> ::acacia_test::native::TestRegistration = #build;
+            #[#api::linkme::distributed_slice(#api::TEST_REGISTRATIONS)]
+            #[linkme(crate = #api::linkme)]
+            static #registration: fn() -> #api::TestRegistration = #build;
         });
     }
     Ok(quote! { #item const _: () = { #(#builders)* }; })

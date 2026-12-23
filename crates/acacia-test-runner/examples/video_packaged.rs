@@ -338,7 +338,7 @@ startup_world = "assets/worlds/video.acacia"
     )
     .unwrap();
     let mut manifest = String::from(
-        "[package]\nname = \"video-player-acceptance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\", \"dep:acacia-video\", \"dep:acacia-audio\"]\n[dependencies]\n",
+        "[package]\nname = \"video-player-acceptance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"acacia/test-harness\", \"dep:acacia-test\", \"dep:acacia-video\", \"dep:acacia-audio\"]\n[dependencies]\n",
     );
     for name in ["acacia", "acacia-video", "acacia-audio", "acacia-test"] {
         let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();

@@ -304,6 +304,15 @@ pub enum AccessResolveError {
 ///
 /// [`is_exclusive`]: crate::registry::ScriptTypeEntry::is_exclusive
 pub fn resolve_script_access(world: &World, registry: &mut NativeScriptRegistry) -> Result<(), AccessResolveError> {
+    resolve_script_access_of(world, registry, |_| true)
+}
+
+/// [`resolve_script_access`] for the script types `include` picks alone.
+pub(crate) fn resolve_script_access_of(
+    world: &World,
+    registry: &mut NativeScriptRegistry,
+    include: impl Fn(&crate::registry::ScriptTypeEntry) -> bool,
+) -> Result<(), AccessResolveError> {
     // The allowlists the host installed on this registry are the same tables a
     // live `ScriptCtx` resolves through, so a declaration and the runtime reach
     // cannot disagree. Cloned (`Arc`s) up front to release the shared borrow.
@@ -313,7 +322,7 @@ pub fn resolve_script_access(world: &World, registry: &mut NativeScriptRegistry)
     // failure returns before any entry is touched (all-or-nothing).
     let mut resolved: Vec<(acacia_scripting_core::ScriptTypeId, Access)> = Vec::new();
     for entry in registry.iter() {
-        if entry.is_exclusive() || entry.resolved_access().is_some() {
+        if entry.is_exclusive() || entry.resolved_access().is_some() || !include(entry) {
             continue;
         }
         let access = resolve_entry(entry, world, &resources, &events)?;

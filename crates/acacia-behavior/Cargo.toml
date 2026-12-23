@@ -52,7 +52,8 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 # The brain tests attach `#[script]` owners to a `ScriptHarness` whose asset
 # seam reads the world's own asset server.
-acacia-script-rs = { path = "../acacia-script-rs", features = ["test-harness", "assets"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+acacia-script-rs = { path = "../acacia-script-rs", features = ["assets"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["managed"] }
 tempfile.workspace = true
 

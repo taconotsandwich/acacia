@@ -5,8 +5,8 @@ use acacia_core::{AssetId, AssetRef};
 use acacia_graph::{GraphAssetValue, GraphValue};
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
 use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
+use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{FixedUpdate, OnDestroy, OnDisable, OnEnable, ScriptCtx, Update, script};
-use acacia_script_rs::test_harness::ScriptHarness;
 
 use super::error::{BehaviorBindingProblem, BehaviorBindingProblemKind as Kind};
 use crate::authoring::BehaviorGraphDescriptorKeys as Keys;

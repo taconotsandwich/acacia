@@ -2,26 +2,31 @@
 
 The attribute macros behind Rust project tests: `#[acacia_test]` registers
 a test case struct for discovery, and `#[before_each]` and `#[after_each]`
-mark its hooks. `acacia-test` re-exports them with its `native` feature.
+mark its hooks. `acacia-test` re-exports them with its `native` feature,
+and a game names them as `acacia::testing`.
 
-Package: none. Zone: tooling.
+Package: none. Zone: runtime.
 
 ## Responsibilities
 
 - Turns a test case struct and its `#[test_case(...)]` and `#[covers(...)]`
   attributes into one `TestRegistration` per case in
-  `acacia_test::native::TEST_REGISTRATIONS`, a `linkme` distributed slice.
+  `TEST_REGISTRATIONS`, a `linkme` distributed slice of `acacia-test`.
 - Checks the metadata at compile time: known option names
   (`fixture`, `host`, `presentation`, `requires`, `frame_delta`,
   `fixed_delta`, `max_frames`, `timeout_ms`, `tags`), no duplicates,
   non-empty case names, case parameters that name a field.
-- Holds no runtime code; everything it emits names `::acacia_test`.
+- Holds no runtime code; everything it emits names `acacia_test::__private`
+  as the expanded crate reaches it, which `acacia-macro-paths` chooses:
+  `acacia::__private::testing` in a crate that names the facade (a game,
+  which turns on the facade's `test-harness`), `::acacia_test::__private`
+  in any other.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | The three attributes and `expand`, which emits the registrations |
+| crate root (`src/lib.rs`) | The three attributes, `test_api` (the root expansions name) and `expand`, which emits the registrations |
 | `parse` | `Options` (the `#[acacia_test(...)]` arguments), `Case` (one `#[test_case]`) and the constant-expression check |
 
 ## Key types
@@ -37,7 +42,7 @@ Package: none. Zone: tooling.
 and emits, per case, a builder function and a `static` in
 `TEST_REGISTRATIONS`. The builder fills `TestOptions` from the arguments,
 records the case parameters as JSON through
-`acacia_test::native::__private::parameter`, builds the descriptor with
+`__private::parameter`, builds the descriptor with
 `registration_descriptor` (id `module_path::Struct[case]`) and a `create`
 function that starts from `Default` and sets the case fields. The hook
 attributes only rename the function to `before_each` or `after_each`, so it
@@ -55,7 +60,7 @@ overrides that `ScriptTest` method.
 
 ## Dependencies
 
-- External: `syn`, `quote`, `proc-macro2`.
+- `acacia-macro-paths`; external: `syn`, `quote`, `proc-macro2`.
 - Dependent: `acacia-test` (optional, its `native` feature).
 
 ## Testing
@@ -69,4 +74,4 @@ overrides that `ScriptTest` method.
 ## Entry points
 
 - `#[acacia_test]`, `#[before_each]`, `#[after_each]`, used through
-  `acacia_test::{acacia_test, before_each, after_each}`.
+  `acacia::testing` or `acacia_test::{acacia_test, before_each, after_each}`.

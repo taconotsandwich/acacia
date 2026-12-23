@@ -20,6 +20,7 @@ use crate::test_support::{record, registry_of};
 use acacia_app::Time;
 use acacia_app::engine::TimeState;
 
+mod declared;
 mod faults;
 
 /// Implement `Component` the way `#[script]` does, under `harness_game::<Type>`.

@@ -16,7 +16,7 @@ use acacia_core::__private::collections::HashSet;
 use acacia_core::__private::sync::Mutex;
 
 use acacia_app::Time;
-use acacia_ecs::{Access, ComponentTypeId, ExecutionPlacement, Schedule};
+use acacia_ecs::{Access, ComponentTypeId, ExecutionPlacement, Phase, Schedule, ScheduleNodeKey, System};
 use acacia_script_time::schedule_sets::{
     NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
 };
@@ -108,6 +108,14 @@ fn make_node(
     }
 }
 
+/// One declared node and the place a schedule gives it.
+pub(crate) struct DeclaredNodeSlot {
+    pub(crate) phase: Phase,
+    pub(crate) key: ScheduleNodeKey,
+    pub(crate) set: &'static str,
+    pub(crate) node: Box<dyn System>,
+}
+
 /// Install a per-stage, [`Access`]-carrying schedule node for every *declared*
 /// script type, so declared scripts run concurrently over their declared views.
 /// Returns the number of nodes installed.
@@ -118,24 +126,45 @@ fn make_node(
 ///
 /// Called at boot wiring, after [`resolve_script_access`](crate::access) has
 /// resolved every declared type's access. Idempotent per (type, stage): each node
-/// has a stable [`ScheduleNodeKey`](acacia_ecs::ScheduleNodeKey) (namespace per
-/// stage, keyed by the script's globally-unique type id), so a re-install upserts
-/// rather than duplicates.
-///
-/// Nodes are installed in ascending `(execution_order, script type id)` order -
-/// the same key the exclusive runners sort by - which fixes their registration
-/// order and hence the deterministic order the flush barrier applies their
-/// buffered commands (see the [module docs](super)).
+/// has a stable [`ScheduleNodeKey`] (namespace per stage, keyed by the script's
+/// globally-unique type id), so a re-install upserts rather than duplicates.
 pub fn install_declared_script_nodes(schedule: &mut Schedule, registry: &NativeScriptRegistry) -> usize {
+    let slots = declared_script_nodes(registry, |_| true);
+    let installed = slots.len();
+    for slot in slots {
+        schedule.upsert_boxed_system(slot.phase, slot.key, slot.set, ExecutionPlacement::AnyWorker, slot.node);
+    }
+    schedule.configure_set_order(
+        NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+        NATIVE_SCRIPTS_DECLARED_FIXED_SET,
+        "AnimEvaluate",
+    );
+    schedule.configure_set_order(
+        NATIVE_SCRIPT_LATE_UPDATE_PHASE,
+        NATIVE_SCRIPTS_DECLARED_LATE_SET,
+        "AnimEvaluate",
+    );
+    installed
+}
+
+/// The declared nodes of every *declared* script type, one per stage it runs
+/// in, in ascending `(execution_order, script type id)` order - the same key the
+/// exclusive runners sort by - which fixes their registration order and hence
+/// the deterministic order the flush barrier applies their buffered commands
+/// (see the [module docs](super)). `include` picks the script types.
+pub(crate) fn declared_script_nodes(
+    registry: &NativeScriptRegistry,
+    include: impl Fn(&ScriptTypeEntry) -> bool,
+) -> Vec<DeclaredNodeSlot> {
     let allowlists = Allowlists::from_registry(registry);
 
     let mut declared: Vec<&ScriptTypeEntry> = registry
         .iter()
-        .filter(|e| e.resolved_access().is_some() && e.component_type_id().is_some())
+        .filter(|e| e.resolved_access().is_some() && e.component_type_id().is_some() && include(e))
         .collect();
     declared.sort_by_key(|e| (e.execution_order(), e.type_id().value()));
 
-    let mut installed = 0;
+    let mut slots = Vec::new();
     for entry in declared {
         let cid = entry
             .component_type_id()
@@ -171,14 +200,12 @@ pub fn install_declared_script_nodes(schedule: &mut Schedule, registry: &NativeS
                 started.clone(),
                 allowlists.clone(),
             );
-            schedule.upsert_boxed_system(
-                NATIVE_SCRIPT_UPDATE_PHASE,
-                declared_script_update_key(entry.type_id().value()),
-                NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
-                ExecutionPlacement::AnyWorker,
-                Box::new(node),
-            );
-            installed += 1;
+            slots.push(DeclaredNodeSlot {
+                phase: NATIVE_SCRIPT_UPDATE_PHASE,
+                key: declared_script_update_key(entry.type_id().value()),
+                set: NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
+                node: Box::new(node),
+            });
         }
 
         if has_fixed {
@@ -190,14 +217,12 @@ pub fn install_declared_script_nodes(schedule: &mut Schedule, registry: &NativeS
                 started.clone(),
                 allowlists.clone(),
             );
-            schedule.upsert_boxed_system(
-                NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
-                declared_script_fixed_update_key(entry.type_id().value()),
-                NATIVE_SCRIPTS_DECLARED_FIXED_SET,
-                ExecutionPlacement::AnyWorker,
-                Box::new(node),
-            );
-            installed += 1;
+            slots.push(DeclaredNodeSlot {
+                phase: NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+                key: declared_script_fixed_update_key(entry.type_id().value()),
+                set: NATIVE_SCRIPTS_DECLARED_FIXED_SET,
+                node: Box::new(node),
+            });
         }
 
         if has_late {
@@ -209,25 +234,13 @@ pub fn install_declared_script_nodes(schedule: &mut Schedule, registry: &NativeS
                 started,
                 allowlists.clone(),
             );
-            schedule.upsert_boxed_system(
-                NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-                declared_script_late_update_key(entry.type_id().value()),
-                NATIVE_SCRIPTS_DECLARED_LATE_SET,
-                ExecutionPlacement::AnyWorker,
-                Box::new(node),
-            );
-            installed += 1;
+            slots.push(DeclaredNodeSlot {
+                phase: NATIVE_SCRIPT_LATE_UPDATE_PHASE,
+                key: declared_script_late_update_key(entry.type_id().value()),
+                set: NATIVE_SCRIPTS_DECLARED_LATE_SET,
+                node: Box::new(node),
+            });
         }
     }
-    schedule.configure_set_order(
-        NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
-        NATIVE_SCRIPTS_DECLARED_FIXED_SET,
-        "AnimEvaluate",
-    );
-    schedule.configure_set_order(
-        NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-        NATIVE_SCRIPTS_DECLARED_LATE_SET,
-        "AnimEvaluate",
-    );
-    installed
+    slots
 }

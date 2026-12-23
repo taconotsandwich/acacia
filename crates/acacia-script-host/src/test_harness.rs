@@ -8,10 +8,13 @@
 //! world through the [`ScriptCtx`] a callback gets, so it reads and writes
 //! components and resources by the names a script uses.
 //!
-//! A script runs here as an exclusive script, declared or not: the access
-//! declarations are not resolved, so the exclusive runners take every type.
-//! Declared and exclusive runs end in the same world state, but an
-//! undeclared reach raises no `Violation` here.
+//! A script runs as the engine runs it. Before each frame pass the harness
+//! resolves the `#[script(access(..))]` declaration of every declared script
+//! attached since the last one, as boot resolves it before the first frame,
+//! against the components and resources the test has added by then. A frame
+//! pass then runs the engine's phase: the declared scripts as their schedule
+//! nodes, over their declared views, so an undeclared reach raises the same
+//! `Violation` it raises in a game, then the exclusive runner for the rest.
 //!
 //! Only the `test-harness` feature compiles this module. A game turns it on
 //! in its `[dev-dependencies]`, which no player build reads.
@@ -26,11 +29,17 @@ use acacia_app::engine::TimeState;
 use acacia_binary::Table;
 use acacia_binary::binary_value::encode_table;
 use acacia_core::__private::sync::Mutex;
-use acacia_ecs::{Children, Component, DEFAULT_FIXED_DELTA_SECS, Entity, Parent, Resource, World, WorldAccess};
+use acacia_ecs::{
+    Children, Component, DEFAULT_FIXED_DELTA_SECS, Entity, ExecutionPlacement, Parent, Phase, PhaseExecutor, Resource,
+    World, WorldAccess,
+};
 use acacia_script_fields::PendingScriptFields;
+use acacia_script_time::schedule_sets::{
+    NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+};
 use acacia_scripting_core::{ScriptTypeId, script_commands};
 
-use crate::access::ResourceAccessRegistry;
+use crate::access::{ResourceAccessRegistry, resolve_script_access_of};
 use crate::application::run_native_application_signal;
 use crate::attach::attach_pending_native_scripts;
 use crate::ctx::ScriptCtx;
@@ -38,9 +47,13 @@ use crate::diagnostics::{FaultObserverGuard, ScriptFault, install_fault_observer
 use crate::field_access::CaptureScriptFields;
 use crate::invoke::{FrameTiming, invoke_instance};
 use crate::mask::Callback;
-use crate::registry::NativeScriptRegistry;
+use crate::parallel::{DeclaredNodeSlot, declared_script_nodes};
 use crate::registry::records::CallbackStatus;
-use crate::runners::{NativeStageReport, run_native_fixed_update, run_native_late_update, run_native_update};
+use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
+use crate::runners::{
+    NativeStageReport, column_instances, run_native_fixed_update, run_native_late_update, run_native_update,
+};
+use crate::schedule::{native_script_fixed_update_key, native_script_late_update_key, native_script_update_key};
 use crate::storage::register_script_components;
 use crate::teardown::run_native_despawn_teardown;
 use crate::transitions::settle_subtree;
@@ -62,6 +75,7 @@ impl Resource for HarnessScripts {}
 /// naming the script, the callback and the node.
 pub struct ScriptHarness {
     world: World,
+    phases: Phases,
     faults: Arc<Mutex<Vec<String>>>,
     _fault_observer: FaultObserverGuard,
 }
@@ -120,6 +134,7 @@ impl ScriptHarness {
         );
         Self {
             world,
+            phases: Phases::new(),
             faults,
             _fault_observer: fault_observer,
         }
@@ -130,7 +145,9 @@ impl ScriptHarness {
         self.world.spawn()
     }
 
-    /// Add `component` to `node`, registering its type under its name.
+    /// Add `component` to `node`, registering its type under its name. A
+    /// declared script names it in `read` or `write` only when it is first
+    /// added before the first frame pass after that script's attach.
     ///
     /// # Panics
     ///
@@ -146,7 +163,9 @@ impl ScriptHarness {
     }
 
     /// Insert `resource` and expose it to scripts under its name, as the
-    /// host's allowlist exposes an engine resource.
+    /// host's allowlist exposes an engine resource. A declared script names
+    /// it in `resource_read` or `resource_write` only when it is inserted
+    /// before the first frame pass after that script's attach.
     pub fn insert_resource<R: Resource>(&mut self, resource: R) {
         let registry = Arc::get_mut(&mut self.world.resource_mut::<HarnessScripts>().0)
             .expect("no pass holds the script registry between harness calls");
@@ -218,7 +237,7 @@ impl ScriptHarness {
         state.set_frame_count(frame_count);
         state.set_total_secs(elapsed);
         state.set_unscaled_total_secs(unscaled_elapsed);
-        self.run(run_native_update);
+        self.run_phase(Phase::Update);
     }
 
     /// Advance the fixed clock by `fixed_delta_time`, then run `FixedUpdate`
@@ -227,12 +246,12 @@ impl ScriptHarness {
         let time = self.world.resource_mut::<Time>();
         let fixed_delta = time.fixed_delta_time();
         TimeState::of_mut(time).advance_fixed_tick(fixed_delta, None);
-        self.run(run_native_fixed_update);
+        self.run_phase(Phase::FixedUpdate);
     }
 
     /// Run `LateUpdate` on started instances.
     pub fn late_update(&mut self) {
-        self.run(run_native_late_update);
+        self.run_phase(Phase::LateUpdate);
     }
 
     /// Run `OnApplicationQuit` on started instances.
@@ -346,6 +365,53 @@ impl ScriptHarness {
         result.unwrap_or_else(|| panic!("{node:?} has no `{name}`"))
     }
 
+    /// Run one frame phase as the engine's executor runs it, then raise its
+    /// faults.
+    fn run_phase(&mut self, phase: Phase) {
+        self.declare_attached();
+        let executor = self.phases.executor(phase);
+        executor.initialize(&mut self.world);
+        executor.run(&mut self.world);
+        self.raise_faults();
+    }
+
+    /// Resolve the declared access of every declared script type attached
+    /// since the last frame pass, as boot resolves it before the first frame,
+    /// and install the schedule nodes it runs as, as boot installs them.
+    fn declare_attached(&mut self) {
+        let attached: Vec<ScriptTypeId> = scripts(&self.world)
+            .iter()
+            .filter(|entry| !entry.is_exclusive() && entry.resolved_access().is_none())
+            .filter(|entry| {
+                entry
+                    .component_type_id()
+                    .is_some_and(|cid| !column_instances(&self.world, cid).is_empty())
+            })
+            .map(|entry| entry.type_id())
+            .collect();
+        if attached.is_empty() {
+            return;
+        }
+        let HarnessScripts(mut registry) = self
+            .world
+            .remove_resource::<HarnessScripts>()
+            .expect("the harness world holds its script registry");
+        let picked = |entry: &ScriptTypeEntry| attached.contains(&entry.type_id());
+        let scripts = Arc::get_mut(&mut registry).expect("no pass holds the script registry between harness calls");
+        resolve_script_access_of(&self.world, scripts, picked).unwrap_or_else(|error| {
+            panic!(
+                "the declared access does not resolve: {error}; add the components and insert the resources a \
+                 declared script names before the first frame pass after its attach"
+            )
+        });
+        for DeclaredNodeSlot { phase, key, set, node } in declared_script_nodes(&registry, picked) {
+            self.phases
+                .executor(phase)
+                .upsert_system(key, set, ExecutionPlacement::AnyWorker, node);
+        }
+        self.world.insert_resource(HarnessScripts(registry));
+    }
+
     /// Run one host pass with the current registry, then raise its faults.
     fn run(&mut self, pass: impl FnOnce(&mut World, &NativeScriptRegistry) -> NativeStageReport) {
         let registry = scripts(&self.world);
@@ -370,6 +436,55 @@ impl Default for ScriptHarness {
 /// The harness registry, shared for one pass.
 fn scripts(world: &World) -> Arc<NativeScriptRegistry> {
     Arc::clone(&world.resource::<HarnessScripts>().0)
+}
+
+/// Run an exclusive stage runner with the current registry.
+fn run_stage(world: &mut World, runner: fn(&mut World, &NativeScriptRegistry) -> NativeStageReport) {
+    let registry = scripts(world);
+    runner(world, &registry);
+}
+
+/// The three frame phases scripts run in, each holding what boot installs
+/// in it: the exclusive stage runner and the declared script nodes.
+struct Phases {
+    update: PhaseExecutor,
+    fixed_update: PhaseExecutor,
+    late_update: PhaseExecutor,
+}
+
+impl Phases {
+    fn new() -> Self {
+        let mut phases = Self {
+            update: PhaseExecutor::new(),
+            fixed_update: PhaseExecutor::new(),
+            late_update: PhaseExecutor::new(),
+        };
+        phases
+            .update
+            .upsert_exclusive_system(native_script_update_key(), NATIVE_SCRIPTS_UPDATE_SET, |world| {
+                run_stage(world, run_native_update);
+            });
+        phases.fixed_update.upsert_exclusive_system(
+            native_script_fixed_update_key(),
+            NATIVE_SCRIPTS_FIXED_UPDATE_SET,
+            |world| run_stage(world, run_native_fixed_update),
+        );
+        phases.late_update.upsert_exclusive_system(
+            native_script_late_update_key(),
+            NATIVE_SCRIPTS_LATE_UPDATE_SET,
+            |world| run_stage(world, run_native_late_update),
+        );
+        phases
+    }
+
+    fn executor(&mut self, phase: Phase) -> &mut PhaseExecutor {
+        match phase {
+            Phase::Update => &mut self.update,
+            Phase::FixedUpdate => &mut self.fixed_update,
+            Phase::LateUpdate => &mut self.late_update,
+            other => unreachable!("no script runs in the {other:?} phase"),
+        }
+    }
 }
 
 #[cfg(test)]
