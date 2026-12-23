@@ -83,7 +83,7 @@ internal sealed class ManagedEditorSettingsPageHost
         entry.Session.PresentAndDispatch(
             canvas,
             events,
-            $"Acacia editor settings page '{entry.Path}' presentation failed",
+            EditorSurfaceSession.Owner($"Acacia editor settings page '{entry.Path}'", entry.Page.GetType()),
             () => ReferenceEquals(_shown, entry)
         );
     }

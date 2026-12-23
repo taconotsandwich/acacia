@@ -99,8 +99,11 @@ public class EditorGui
     /// <summary>Asks the editor to present this surface again.</summary>
     public void RequestRepaint() => _repaint();
 
-    /// <summary>Runs the handlers of the event's element in registration order; false when it has none.</summary>
-    internal bool Dispatch(UIEvent uiEvent)
+    /// <summary>
+    /// Runs the handlers of the event's element in registration order; false when it has none. A handler that throws
+    /// is reported as a failure of <paramref name="owner"/>, and the handlers after it still run.
+    /// </summary>
+    internal bool Dispatch(UIEvent uiEvent, string owner)
     {
         if (!_handlers.TryGetValue(uiEvent.AuthoredId, out var list))
         {
@@ -109,7 +112,16 @@ public class EditorGui
 
         foreach (var handler in list.ToArray())
         {
-            handler(uiEvent);
+            try
+            {
+                handler(uiEvent);
+            }
+            catch (Exception error)
+            {
+                EditorReports.Error(
+                    $"{owner} failed to handle the '{uiEvent.EventType}' event of '{uiEvent.AuthoredId}': {error}"
+                );
+            }
         }
 
         return true;

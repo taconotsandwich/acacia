@@ -173,7 +173,10 @@ internal sealed class ManagedEditorOverlayHost
                 entry.Session.PresentAndDispatch(
                     canvas,
                     canvasEvents,
-                    $"Acacia editor overlay '{id}' presentation failed in viewport '{viewport}'",
+                    EditorSurfaceSession.Owner(
+                        $"Acacia editor overlay '{id}' in viewport '{viewport}'",
+                        entry.Overlay.GetType()
+                    ),
                     () => ReferenceEquals(Find(viewport, id), entry)
                 );
             }

@@ -113,9 +113,12 @@ internal sealed partial class ManagedEditorWindowHost
             return false;
         }
 
-        open.Gui.Dispatch(uiEvent);
+        open.Gui.Dispatch(uiEvent, Owner(id, open));
         return true;
     }
+
+    private static string Owner(string id, OpenWindowState open) =>
+        EditorSurfaceSession.Owner($"Acacia editor window '{id}'", open.Window.GetType());
 
     internal void Present(
         IReadOnlyDictionary<string, ulong> canvases,
@@ -128,11 +131,8 @@ internal sealed partial class ManagedEditorWindowHost
                 continue;
             WireUIEvent[]? canvasEvents = null;
             events?.TryGetValue(canvas.ToString(CultureInfo.InvariantCulture), out canvasEvents);
-            open.Session.PresentAndDispatch(
-                canvas,
-                canvasEvents,
-                $"Acacia editor window '{id}' presentation failed",
-                () => _openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open)
+            open.Session.PresentAndDispatch(canvas, canvasEvents, Owner(id, open), () =>
+                _openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open)
             );
         }
     }
