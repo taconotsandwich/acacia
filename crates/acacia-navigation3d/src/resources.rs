@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, JobHandle, WorkerPool};
 use acacia_ecs::Resource;
 use glam::Vec3;
 use hashbrown::HashMap;
@@ -23,6 +23,9 @@ use acacia_navigation::area::{MAX_AREAS, NavAreaId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 use acacia_navigation::settings::NavigationSettings;
+
+/// The most threads one world finds paths on.
+const MAX_PATH_WORKERS: usize = 4;
 
 /// Holds all loaded navmeshes, keyed by agent type ID. Acts as the central
 /// entry point for runtime navigation queries.
@@ -57,6 +60,8 @@ pub struct NavigationWorld3D {
     /// scripting FFI handle registry) observes tile load/unload events
     /// without re-registration.
     pub(crate) tiled_nav_meshes: HashMap<NavAgentTypeId, Arc<TiledNavMesh>>,
+    /// Where [`Self::find_path_async`] finds paths.
+    path_workers: WorkerPool,
 }
 
 impl NavigationWorld3D {
@@ -73,6 +78,7 @@ impl NavigationWorld3D {
             nav_mesh_generations: HashMap::new(),
             area_costs: NavAreaCosts::default(),
             tiled_nav_meshes: HashMap::new(),
+            path_workers: WorkerPool::new("acacia-navigation3d-path", MAX_PATH_WORKERS),
         }
     }
 
@@ -306,23 +312,27 @@ impl NavigationWorld3D {
         }
     }
 
-    /// Asynchronous pathfinding. Clones the navmesh `Arc` and area-cost table
-    /// onto a background thread and returns a [`PathHandle3D`] backed by a
-    /// `flume::bounded(1)` channel. Returns an immediately-resolved empty
-    /// handle when no navmesh is loaded for the requested agent type.
+    /// [`Self::find_path`] on one of the world's worker threads, over the
+    /// same navmesh: the tiled one when one is registered for the agent type,
+    /// otherwise a copy of the single mesh `Arc` and its area costs. The
+    /// handle resolves at once to an empty path when neither is loaded, and
+    /// to the path found here when no worker thread can start.
     pub fn find_path_async(&self, start: Vec3, goal: Vec3, agent_type_id: NavAgentTypeId) -> PathHandle3D {
-        let query = match self.query(agent_type_id) {
-            Some(q) => q,
-            None => return PathHandle3D::ready(NavPath3D::empty()),
+        let job = if let Some(tiled) = self.tiled_nav_meshes.get(&agent_type_id) {
+            let query = TiledNavMeshQuery::new(tiled.clone());
+            self.path_workers.spawn(move || query.find_path(start, goal))
+        } else if let Some(query) = self.query(agent_type_id) {
+            let nav_mesh = query.nav_mesh().clone();
+            let area_costs = query.area_costs_snapshot();
+            self.path_workers
+                .spawn(move || compute_path(&nav_mesh, &area_costs, start, goal))
+        } else {
+            return PathHandle3D::ready(NavPath3D::empty());
         };
-        let nav_mesh = query.nav_mesh().clone();
-        let area_costs = query.area_costs_snapshot();
-        let (tx, rx) = flume::bounded::<NavPath3D>(1);
-        std::thread::spawn(move || {
-            let path = compute_path(&nav_mesh, &area_costs, start, goal);
-            let _ = tx.send(path);
-        });
-        PathHandle3D::from_receiver(rx)
+        match job {
+            Some(job) => PathHandle3D::pending(job),
+            None => PathHandle3D::ready(self.find_path(start, goal, agent_type_id)),
+        }
     }
 
     /// Find the nearest point on the navmesh to `pos` for the given agent type.
@@ -438,15 +448,14 @@ fn compute_path(nav_mesh: &Arc<NavMesh3D>, area_costs: &[f32; MAX_AREAS], start:
 }
 
 /// Handle returned by [`NavigationWorld3D::find_path_async`]. Polled for
-/// completion and consumed via [`Self::try_take`]. Internally backed by a
-/// `flume::bounded(1)` receiver populated by the worker thread.
+/// completion and consumed via [`Self::try_take`].
 pub struct PathHandle3D {
     state: PathHandleState,
 }
 
 enum PathHandleState {
     Ready(Option<NavPath3D>),
-    Pending(flume::Receiver<NavPath3D>),
+    Pending(JobHandle<NavPath3D>),
 }
 
 impl PathHandle3D {
@@ -457,41 +466,32 @@ impl PathHandle3D {
         }
     }
 
-    /// Construct a handle backed by a worker channel.
-    pub(crate) fn from_receiver(rx: flume::Receiver<NavPath3D>) -> Self {
+    /// Construct a handle for a path a worker is finding.
+    fn pending(job: JobHandle<NavPath3D>) -> Self {
         Self {
-            state: PathHandleState::Pending(rx),
+            state: PathHandleState::Pending(job),
         }
     }
 
-    /// Whether the result is ready to be taken. Polls the underlying channel
-    /// non-blockingly and promotes a received value into the cached slot.
+    /// Whether the result is ready to be taken, without blocking.
     pub fn is_complete(&self) -> bool {
         match &self.state {
             PathHandleState::Ready(Some(_)) => true,
             PathHandleState::Ready(None) => false,
-            PathHandleState::Pending(rx) => !rx.is_empty() || rx.is_disconnected(),
+            PathHandleState::Pending(job) => job.is_finished(),
         }
     }
 
     /// Take the result if it is ready. Returns `None` when the handle is
-    /// still pending or has already been consumed.
+    /// still pending or has already been consumed. A search that panicked
+    /// yields an empty path, so callers do not stall forever.
     pub fn try_take(&mut self) -> Option<NavPath3D> {
-        match &mut self.state {
-            PathHandleState::Ready(slot) => slot.take(),
-            PathHandleState::Pending(rx) => match rx.try_recv() {
-                Ok(path) => {
-                    self.state = PathHandleState::Ready(None);
-                    Some(path)
-                }
-                Err(flume::TryRecvError::Empty) => None,
-                Err(flume::TryRecvError::Disconnected) => {
-                    // Worker died without producing a result: surface an empty
-                    // path so callers do not stall forever.
-                    self.state = PathHandleState::Ready(None);
-                    Some(NavPath3D::empty())
-                }
-            },
+        if !self.is_complete() {
+            return None;
+        }
+        match std::mem::replace(&mut self.state, PathHandleState::Ready(None)) {
+            PathHandleState::Ready(path) => path,
+            PathHandleState::Pending(job) => Some(job.wait().unwrap_or_else(|_| NavPath3D::empty())),
         }
     }
 }

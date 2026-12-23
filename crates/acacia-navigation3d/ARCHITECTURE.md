@@ -14,7 +14,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
   reachability), one per agent type, held by `NavigationWorld3D`.
 - Owns the bake: `NavMeshBuilder3D` turns triangle surfaces, obstacles,
   area modifiers and `OffMeshLink`s into a navmesh, whole, per agent type,
-  on a thread, or split into tiles; `rebake_region` rebakes one box.
+  on a shared worker, or split into tiles; `rebake_region` rebakes one box.
 - Owns the binary formats: ANAV for a whole navmesh, ATIL for one tile.
 - Owns `TiledNavMesh` and the tile streaming policies.
 - Owns the components `NavMeshSurface3D`, `NavMeshAgent3D`,
@@ -94,10 +94,9 @@ Package: `acacia-navigation3d`. Zone: runtime.
    carving on, disappears, or moves past its `carve_move_threshold`.
    Carving subtracts each footprint, grown by the agent radius, from the
    base polygons it overlaps in XZ and height, and rebuilds adjacency.
-5. `find_path` on the world uses the tiled navmesh when one is registered
-   for the agent type. `find_path_async` searches the single mesh and a
-   copy of its costs on a thread and answers through `PathHandle3D`;
-   `raycast` traces the single mesh and reports where the segment leaves it.
+5. `find_path`, and `find_path_async` on the world's `WorkerPool`, use the
+   tiled navmesh when one is registered for the agent type. `raycast`
+   traces the single mesh and reports where the segment leaves it.
 6. A failed bake in `bake_all_from_config` leaves the loaded navmesh in
    place. An empty agent type list in the config bakes every type the
    world knows.
@@ -114,7 +113,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 
 - `acacia-navigation` (shared algorithms and runtime), `acacia-core`,
   `acacia-ecs`, `acacia-app` and `acacia-node` with `dimension-3d`,
-  `acacia-api-desc`, `acacia-binary`; `flume` and `tokio` for threads.
+  `acacia-api-desc`, `acacia-binary`; `tokio` for tile streaming.
 - Dependents: `acacia-navigation3d-ffi`, `acacia-navigation3d-editor`,
   `acacia-navigation-core-editor`, `acacia-rendering-editor`, `acacia-tilemap`,
   `acacia-runtime`, `acacia`, `acacia-build`, `acacia-editor-manifest`.

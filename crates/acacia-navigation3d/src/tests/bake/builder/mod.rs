@@ -1,5 +1,74 @@
 use super::*;
 
+/// A flat 10 m square at y = 0, facing up.
+fn flat_quad() -> BakeSurface {
+    BakeSurface {
+        vertices: vec![
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(10.0, 0.0, 0.0),
+            Vec3::new(10.0, 0.0, 10.0),
+            Vec3::new(0.0, 0.0, 10.0),
+        ],
+        indices: vec![0, 2, 1, 0, 3, 2],
+        area_override: None,
+    }
+}
+
+/// Coarse cells, so baking [`flat_quad`] is quick.
+fn quad_settings() -> NavMeshBakeSettings3D {
+    NavMeshBakeSettings3D {
+        cell_size: 1.0,
+        cell_height: 0.2,
+        min_region_area: 4,
+        merge_region_area: 8,
+        max_edge_length: 12.0,
+        max_simplification_error: 1.3,
+        max_verts_per_poly: 6,
+        detail_sample_distance: 6.0,
+        detail_sample_max_error: 1.0,
+        bounds: None,
+        two_sided_surfaces: false,
+    }
+}
+
+#[test]
+fn async_bakes_share_a_few_worker_threads_and_match_the_sync_bake() {
+    let mut builder = NavMeshBuilder3D::new();
+    builder.add_surface(flat_quad());
+    let (agent, settings) = (AgentType::default(), quad_settings());
+    let expected = builder.bake(&agent, &settings).expect("the square bakes");
+    assert!(!expected.polygons().is_empty());
+
+    let handles: Vec<BakeHandle> = (0..8).map(|_| builder.bake_async(&agent, &settings)).collect();
+    let workers = BAKE_WORKERS.worker_count();
+    assert!(
+        (1..=MAX_BAKE_WORKERS).contains(&workers),
+        "{workers} threads for 8 bakes"
+    );
+    for handle in handles {
+        let mesh = handle.wait().expect("an async bake of the square succeeds");
+        assert_eq!(mesh.polygons().len(), expected.polygons().len());
+    }
+}
+
+#[test]
+fn an_async_bake_that_panics_answers_an_internal_error() {
+    let mut builder =
+        NavMeshBuilder3D::new().with_progress_callback(Box::new(|_| panic!("the progress observer failed")));
+    builder.add_surface(flat_quad());
+    let mut handle = builder.bake_async(&AgentType::default(), &quad_settings());
+    let result = loop {
+        if let Some(result) = handle.try_take() {
+            break result;
+        }
+        std::thread::yield_now();
+    };
+
+    assert!(matches!(result, Err(BakeError3D::InternalError(_))), "{result:?}");
+    assert!(!handle.is_complete(), "a result is taken once");
+    assert!(handle.try_take().is_none());
+}
+
 #[test]
 fn obstacle_helpers_stage_shapes_and_clear_every_input() {
     let mut builder = NavMeshBuilder3D::new().with_progress_callback(Box::new(|_| {}));

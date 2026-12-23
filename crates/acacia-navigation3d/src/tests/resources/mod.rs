@@ -75,3 +75,27 @@ fn find_path_async_resolves_to_the_path_find_path_finds() {
     assert!(unloaded.is_complete(), "an agent type with no navmesh resolves at once");
     assert!(unloaded.try_take().expect("an empty path").is_empty());
 }
+
+#[test]
+fn async_paths_share_a_few_worker_threads() {
+    let agent = NavAgentTypeId(3);
+    let (start, goal) = (Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5));
+    let world = square_world(agent);
+    let expected = world.find_path(start, goal, agent);
+
+    let handles: Vec<PathHandle3D> = (0..16).map(|_| world.find_path_async(start, goal, agent)).collect();
+    let workers = world.path_workers.worker_count();
+    assert!(
+        (1..=MAX_PATH_WORKERS).contains(&workers),
+        "{workers} threads for 16 queries"
+    );
+    for mut handle in handles {
+        let path = loop {
+            if let Some(path) = handle.try_take() {
+                break path;
+            }
+            std::thread::yield_now();
+        };
+        assert_eq!(path, expected);
+    }
+}

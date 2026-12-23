@@ -24,7 +24,6 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
 acacia-navigation = { path = "../acacia-navigation" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
-flume.workspace = true
 glam.workspace = true
 hashbrown.workspace = true
 thiserror.workspace = true
