@@ -338,9 +338,9 @@ fn block_formats_keep_the_source_image() {
     const EXACT: f64 = f64::INFINITY;
     // The least colour and alpha PSNR each format keeps of the three images.
     for (format, floors) in [
-        (Bc, [[45.0, EXACT], [52.0, 54.0], [57.0, 52.0]]),
+        (Bc, [[45.0, EXACT], [52.0, 54.0], [EXACT, 52.0]]),
         (Astc, [[44.0, EXACT], [49.0, 51.0], [EXACT, EXACT]]),
-        (Etc2, [[46.0, EXACT], [51.0, 51.0], [21.0, 46.0]]),
+        (Etc2, [[48.0, EXACT], [51.0, EXACT], [50.0, EXACT]]),
     ] {
         for space in [TextureColorSpace::Srgb, TextureColorSpace::Linear] {
             for (name, image, floor) in [
@@ -401,56 +401,6 @@ fn partial_edge_blocks_repeat_the_last_texels() {
                 error <= Some(8),
                 "{format:?} texel {i}: {decoded:?}, expected {expected:?}"
             );
-        }
-    }
-}
-
-#[test]
-fn pad_to_block_alignment_no_op_when_already_aligned() {
-    let data = vec![1, 2, 3, 4, 5, 6, 7, 8]; // 2x1 RGBA pixels
-    let padded = pad_to_block_alignment(&data, 2, 1, 2, 1);
-    assert_eq!(padded, data);
-}
-
-#[test]
-fn pad_to_block_alignment_replicates_right_edge() {
-    // 5x4 RGBA: last column pixel = (90, 91, 92, 93). Padded to 8x4
-    // should repeat that pixel across the three padding columns.
-    let mut data = vec![0u8; 5 * 4 * 4];
-    for y in 0..4 {
-        let last = (y * 5 + 4) * 4;
-        data[last] = 90;
-        data[last + 1] = 91;
-        data[last + 2] = 92;
-        data[last + 3] = 93;
-    }
-    let padded = pad_to_block_alignment(&data, 5, 4, 8, 4);
-    assert_eq!(padded.len(), 8 * 4 * 4);
-    for y in 0..4 {
-        for x in 5..8 {
-            let off = (y * 8 + x) * 4;
-            assert_eq!(&padded[off..off + 4], &[90, 91, 92, 93], "y={y} x={x}");
-        }
-    }
-}
-
-#[test]
-fn pad_to_block_alignment_replicates_bottom_edge() {
-    // 4x5 RGBA: last row replicated across 3 padding rows up to 4x8.
-    let mut data = vec![0u8; 4 * 5 * 4];
-    for x in 0..4 {
-        let off = (4 * 4 + x) * 4; // y = 4 (last row)
-        data[off] = 10;
-        data[off + 1] = 20;
-        data[off + 2] = 30;
-        data[off + 3] = 40;
-    }
-    let padded = pad_to_block_alignment(&data, 4, 5, 4, 8);
-    assert_eq!(padded.len(), 4 * 8 * 4);
-    for y in 5..8 {
-        for x in 0..4 {
-            let off = (y * 4 + x) * 4;
-            assert_eq!(&padded[off..off + 4], &[10, 20, 30, 40], "y={y} x={x}");
         }
     }
 }

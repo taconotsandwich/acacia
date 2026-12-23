@@ -1,11 +1,7 @@
 use crate::sprite_settings::TextureCompression;
 use acacia_asset::{ImportTarget, TextureFormatOverride};
 use acacia_core::TextureColorSpace;
-use ctt::encoders::Encoder;
-use ctt::{
-    AlphaMode, ColorSpace, Container, ConvertSettings, Format, FormatDesc, FormatExt, Image, PipelineOutput, Surface,
-    TargetFormat, TextureKind,
-};
+use imgio::{AstcBlock, AstcKind, EncodeOptions, Format, Quality, Surface};
 use std::sync::{Mutex, OnceLock};
 use std::thread;
 
@@ -25,12 +21,34 @@ pub struct CompressedMip {
     pub format: u32,
 }
 
-fn target_format(format: TextureFormatOverride) -> Option<(u32, Format)> {
+/// The ATEX format id of the texels `format` stores.
+fn format_id(format: TextureFormatOverride) -> u32 {
+    match format {
+        TextureFormatOverride::Original => FORMAT_RGBA8,
+        TextureFormatOverride::Bc => FORMAT_BC7,
+        TextureFormatOverride::Astc => FORMAT_ASTC_4X4,
+        TextureFormatOverride::Etc2 => FORMAT_ETC2,
+    }
+}
+
+/// The block format and effort `format` is encoded with, `None` for RGBA8.
+///
+/// ASTC expands sRGB endpoints differently from linear ones, so its encoder
+/// is told the colour space. BC7 and ETC2 blocks decode alike in both, and
+/// their sRGB label only trades accuracy in red and blue for green, so they
+/// are always encoded as linear.
+fn block_encoding(format: TextureFormatOverride, input_space: TextureColorSpace) -> Option<(Format, Quality)> {
     match format {
         TextureFormatOverride::Original => None,
-        TextureFormatOverride::Bc => Some((FORMAT_BC7, Format::BC7_UNORM_BLOCK)),
-        TextureFormatOverride::Astc => Some((FORMAT_ASTC_4X4, Format::ASTC_4x4_UNORM_BLOCK)),
-        TextureFormatOverride::Etc2 => Some((FORMAT_ETC2, Format::ETC2_R8G8B8A8_UNORM_BLOCK)),
+        TextureFormatOverride::Bc => Some((Format::Bc7Unorm, Quality::Best)),
+        TextureFormatOverride::Astc => {
+            let kind = match input_space {
+                TextureColorSpace::Srgb => AstcKind::Srgb,
+                TextureColorSpace::Linear => AstcKind::Unorm,
+            };
+            Some((Format::Astc(AstcBlock::B4x4, kind), Quality::Default))
+        }
+        TextureFormatOverride::Etc2 => Some((Format::Etc2Rgba, Quality::High)),
     }
 }
 
@@ -178,25 +196,20 @@ pub enum TextureBakeError {
     #[error("texture compression worker panicked")]
     WorkerPanicked,
     #[error(transparent)]
-    Compress(#[from] ctt::Error),
-    #[error("texture compression returned encoded container output")]
-    UnexpectedContainerOutput,
-    #[error("texture compression returned no layers")]
-    MissingLayers,
-    #[error("texture compression returned no mip levels")]
-    MissingMipLevels,
+    Compress(#[from] imgio::Error),
 }
 
 /// Compress a single mip level of RGBA8 data according to the import target.
 ///
 /// Returns the compressed data and the format identifier for the ATEX header.
 /// Compression uses block encoders at import time, so runtime texture upload
-/// receives GPU-ready blocks instead of source pixels.
+/// receives GPU-ready blocks instead of source pixels. A width or height that
+/// is not whole blocks repeats the last column or row to fill its edge blocks;
+/// sampling is clamped to the logical extent, so the repeats are never read.
 ///
-/// `input_space` controls the colour-space tag the encoder applies. For
-/// sRGB textures (the default for diffuse content) the encoder is told the
-/// inputs are sRGB so the GPU sampler can linearise at draw time. Normal maps
-/// and other linear data must pass `acacia_core::TextureColorSpace::Linear`.
+/// `input_space` is the colour space the GPU samples the blocks in. Normal
+/// maps and other linear data must pass
+/// `acacia_core::TextureColorSpace::Linear`.
 pub fn compress_mip(
     rgba_data: &[u8],
     width: u32,
@@ -215,143 +228,35 @@ pub fn compress_mip(
         });
     }
 
-    let Some((format_id, gpu_format)) = target_format(format) else {
+    let rgba_data = rgba_data.to_vec();
+    let format_id = format_id(format);
+    let Some((block_format, quality)) = block_encoding(format, input_space) else {
         return Ok(CompressedMip {
-            data: rgba_data.to_vec(),
-            format: FORMAT_RGBA8,
+            data: rgba_data,
+            format: format_id,
         });
     };
 
-    let rgba_data = rgba_data.to_vec();
-    let color_space = match input_space {
-        acacia_core::TextureColorSpace::Srgb => ColorSpace::Srgb,
-        acacia_core::TextureColorSpace::Linear => ColorSpace::Linear,
-    };
     let _guard = compression_lock()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     thread::Builder::new()
         .name("acacia-texture-compression".to_string())
-        .spawn(move || compress_mip_on_worker(rgba_data, width, height, gpu_format, format_id, color_space))
+        .spawn(move || {
+            let surface = Surface::new(Format::Rgba8Unorm, width, height, &rgba_data)?;
+            let options = EncodeOptions {
+                quality,
+                ..Default::default()
+            };
+            let blocks = imgio::encode_to_buffer(&surface, block_format, &options)?;
+            Ok(CompressedMip {
+                data: blocks.to_vec(),
+                format: format_id,
+            })
+        })
         .map_err(TextureBakeError::SpawnWorker)?
         .join()
         .map_err(|_| TextureBakeError::WorkerPanicked)?
-}
-
-/// Pad an RGBA8 buffer so its width and height are multiples of 4 (the block
-/// size for BC7/BC1/ASTC/ETC2). The added columns/rows replicate the
-/// rightmost/bottom-most logical pixel; runtime sampling is clamped to the
-/// original `(width, height)` extent so the padding never appears on screen.
-fn pad_to_block_alignment(data: &[u8], width: u32, height: u32, padded_width: u32, padded_height: u32) -> Vec<u8> {
-    debug_assert!(padded_width >= width && padded_height >= height);
-    debug_assert_eq!(data.len(), (width * height * 4) as usize);
-    let mut out = vec![0u8; (padded_width * padded_height * 4) as usize];
-    let src_row_bytes = (width * 4) as usize;
-    let dst_row_bytes = (padded_width * 4) as usize;
-    for y in 0..height {
-        let src = (y * width * 4) as usize;
-        let dst = (y * padded_width * 4) as usize;
-        out[dst..dst + src_row_bytes].copy_from_slice(&data[src..src + src_row_bytes]);
-        if padded_width > width {
-            let last_px = [
-                data[src + src_row_bytes - 4],
-                data[src + src_row_bytes - 3],
-                data[src + src_row_bytes - 2],
-                data[src + src_row_bytes - 1],
-            ];
-            for x in width..padded_width {
-                let dst_px = dst + (x * 4) as usize;
-                out[dst_px..dst_px + 4].copy_from_slice(&last_px);
-            }
-        }
-    }
-    if padded_height > height {
-        let last_row_start = ((height - 1) * padded_width * 4) as usize;
-        let last_row_end = last_row_start + dst_row_bytes;
-        let last_row = out[last_row_start..last_row_end].to_vec();
-        for y in height..padded_height {
-            let dst = (y * padded_width * 4) as usize;
-            out[dst..dst + dst_row_bytes].copy_from_slice(&last_row);
-        }
-    }
-    out
-}
-
-fn compress_mip_on_worker(
-    rgba_data: Vec<u8>,
-    width: u32,
-    height: u32,
-    gpu_format: Format,
-    format_id: u32,
-    input_space: ColorSpace,
-) -> Result<CompressedMip, TextureBakeError> {
-    // BC7/BC1/ASTC/ETC2 encode in 4x4 blocks. When width or height isn't a
-    // multiple of 4, the underlying block encoder still emits ceil(w/4) *
-    // ceil(h/4) blocks, but reads a full 4x4 pixel tile for each — including
-    // the partial blocks on the right/bottom edges. Without padding it
-    // dereferences memory past the input buffer, which has historically
-    // crashed block encoders with EXC_BAD_ACCESS.
-    //
-    // Pad the input to (ceil(w/4)*4, ceil(h/4)*4) with replicated edge
-    // pixels so every block tile is fully populated. The compressed output
-    // has the same block count and per-mip byte size as the unpadded path —
-    // sampling is clamped to the logical extent so the replicated pixels
-    // are never read at runtime.
-    let padded_width = width.div_ceil(4) * 4;
-    let padded_height = height.div_ceil(4) * 4;
-    let (surface_data, surface_w, surface_h) = if padded_width != width || padded_height != height {
-        (
-            pad_to_block_alignment(&rgba_data, width, height, padded_width, padded_height),
-            padded_width,
-            padded_height,
-        )
-    } else {
-        (rgba_data, width, height)
-    };
-
-    let surface = Surface {
-        data: surface_data,
-        width: surface_w,
-        height: surface_h,
-        depth: 1,
-        stride: surface_w * 4,
-        slice_stride: 0,
-    };
-    let image = Image {
-        surfaces: vec![vec![surface]],
-        kind: TextureKind::Texture2D,
-        desc: FormatDesc {
-            format: Format::R8G8B8A8_UNORM.with_color_space(input_space),
-            color_space: input_space,
-            alpha: AlphaMode::Straight,
-        },
-    };
-
-    let output = ctt::convert(
-        image.to_ref(),
-        ConvertSettings {
-            format: Some(TargetFormat::Compressed {
-                format: gpu_format.with_color_space(input_space),
-                encoder: Encoder::Auto,
-            }),
-            container: Container::Raw,
-            // Tag the output the same as the input. sRGB stays sRGB so the
-            // GPU sampler performs the linear conversion at sample time.
-            output_color_space: Some(input_space),
-            ..Default::default()
-        },
-    )?;
-
-    let PipelineOutput::Raw(mut image) = output else {
-        return Err(TextureBakeError::UnexpectedContainerOutput);
-    };
-    let mut layer = image.surfaces.pop().ok_or(TextureBakeError::MissingLayers)?;
-    let surface = layer.pop().ok_or(TextureBakeError::MissingMipLevels)?;
-
-    Ok(CompressedMip {
-        data: surface.data,
-        format: format_id,
-    })
 }
 
 pub fn compression_block_size(format: u32) -> Option<(u32, u32, u32)> {
@@ -367,12 +272,9 @@ pub fn compression_block_size(format: u32) -> Option<(u32, u32, u32)> {
 /// blocks, so `format` applies to such an extent and any other extent keeps
 /// its RGBA8 pixels.
 pub fn storable_texture_format(format: TextureFormatOverride, width: u32, height: u32) -> TextureFormatOverride {
-    let whole_blocks = target_format(format)
-        .and_then(|(format_id, _)| compression_block_size(format_id))
-        .is_none_or(|(block_width, block_height, _)| {
-            width.is_multiple_of(block_width) && height.is_multiple_of(block_height)
-        });
-    if whole_blocks {
+    let (block_width, block_height, _) =
+        compression_block_size(format_id(format)).expect("every stored format has a block layout");
+    if width.is_multiple_of(block_width) && height.is_multiple_of(block_height) {
         format
     } else {
         TextureFormatOverride::Original
@@ -493,18 +395,7 @@ pub fn bake_atex_texture(
     // valid, and resizing would change authored image/sprite coordinates.
     // Choose one legal format for the entire chain after size limiting;
     // sub-block tail mips of an aligned base remain valid compressed mips.
-    let format = match target_format(format) {
-        Some((id, _)) => {
-            let (block_w, block_h, _) =
-                compression_block_size(id).expect("every compression target has a block layout");
-            if width.is_multiple_of(block_w) && height.is_multiple_of(block_h) {
-                format
-            } else {
-                TextureFormatOverride::Original
-            }
-        }
-        None => format,
-    };
+    let format = storable_texture_format(format, width, height);
 
     let mut linear = to_linear(&rgba);
     if premultiply {

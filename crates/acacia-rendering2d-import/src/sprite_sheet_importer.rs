@@ -43,7 +43,7 @@ use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
 use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const SPRITE_SHEET_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata";
+pub const SPRITE_SHEET_IMPORTER_ALGORITHM: &str = "atex-imgio-binary-value-acaciadata";
 
 #[derive(Debug, Deserialize)]
 pub struct SpriteSheetDescriptor {
