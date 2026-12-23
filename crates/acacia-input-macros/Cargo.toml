@@ -9,6 +9,7 @@ publish = false
 proc-macro = true
 
 [dependencies]
+acacia-macro-paths = { path = "../acacia-macro-paths" }
 syn = { version = "=3.0.9", features = ["derive", "parsing", "full"] }
 quote = "=1.0.47"
 proc-macro2 = "=1.0.107"

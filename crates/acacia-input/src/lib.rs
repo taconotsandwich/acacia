@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
-// `#[controls]` expands to `::acacia_input::` paths, which this crate's own
-// tests use too.
+// Outside the facade `#[controls]` expands to `::acacia_input::__private`
+// paths, which this crate's own tests use too.
 extern crate self as acacia_input;
 
 pub mod gesture;
@@ -56,8 +56,6 @@ pub use acacia_input_core::{control_path, cursor, hash, layout, pointer, provide
 
 pub use acacia_input_core::Key;
 #[cfg(feature = "action-maps")]
-pub use acacia_input_macros::controls;
-#[cfg(feature = "action-maps")]
 pub use context::{ContextStack, InputBlocking, InputContext, InputContextDescriptor, InputContextError};
 pub use control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceId, InputUser, MapId};
 #[cfg(feature = "action-maps")]
@@ -92,6 +90,14 @@ pub mod script;
 
 #[doc(hidden)]
 pub mod __private {
+    //! What `#[controls]` expands to. Not part of the public API.
+
+    #[cfg(feature = "action-maps")]
+    pub use crate::controls::{InputAction, InputActionMap, InputMapFrame};
+    #[cfg(feature = "action-maps")]
+    pub use crate::fixed::{FixedFrameSample, InputButtonState};
+    pub use crate::{ActionId, InputValue, MapId};
+
     #[cfg(feature = "action-maps")]
     pub const fn input_action_from_generated<T>(id: u64, path: &'static str) -> crate::InputAction<T> {
         crate::InputAction::from_generated(id, path)

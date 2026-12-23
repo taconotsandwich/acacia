@@ -100,7 +100,7 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
    pass-through actions read the control at once.
 10. The crate forbids unsafe code, and `extern crate self as acacia_input`
    lets `#[controls]` expand inside its own tests.
-10. A control a rebind captured drives no action until it is pressed again,
+11. A control a rebind captured drives no action until it is pressed again,
    and `InputState::ui_captured_controls` names it to the UI, which reads
    the window feed, until it is let go.
 
@@ -145,6 +145,6 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 ## Entry points
 
 - `InputPlugin`, which `acacia-runtime` installs, `INPUT_POLL_SET`, and `input_poll`.
-- `InputQueue::install` for injection; the `controls` attribute macro; `INPUT_ACTION_MAP_ASSET_TYPE`, the type name of an input map asset, which the catalog lists.
-- `script`: opt-in script surface re-exporting `Input`, input action, map, context, rebind, override, gesture (`GesturePhase`, `PanGesture`, `PinchGesture`), error and settings types, `ActionId`, `MapId`, `ControlId`, `InputDeviceId`, `InputUser` and `Key`.
-- `engine`: cross-crate engine plumbing (`InputState`, context/scheme/rebind/override accessors); `__private`: macro expansion helpers for `#[controls]`.
+- `InputQueue::install` for injection; `INPUT_ACTION_MAP_ASSET_TYPE`, the type name of an input map asset, which the catalog lists.
+- `script`: opt-in script surface re-exporting the `controls` attribute macro, `Input`, input action, map, context, rebind, override, gesture (`GesturePhase`, `PanGesture`, `PinchGesture`), error and settings types, `ActionId`, `MapId`, `ControlId`, `InputDeviceId`, `InputUser` and `Key`.
+- `engine`: cross-crate engine plumbing (`InputState`, context/scheme/rebind/override accessors); `__private`: every item `#[controls]` expands to, which the facade re-exports as `acacia::__private::input`.

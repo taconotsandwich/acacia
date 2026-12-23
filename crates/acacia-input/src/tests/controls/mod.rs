@@ -2,7 +2,7 @@ use crate::config::InputConfig;
 use crate::fixed::{FixedActionSample, FixedFrameSample};
 use crate::{ControlPathInterner, InputButtonState, InputMapFrame, InputValue};
 
-#[crate::controls("PlayerControls.acaciadata", layouts = ["TestPad.acaciadata"])]
+#[crate::script::controls("PlayerControls.acaciadata", layouts = ["TestPad.acaciadata"])]
 struct PlayerControls;
 
 #[test]

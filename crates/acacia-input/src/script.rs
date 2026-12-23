@@ -40,3 +40,5 @@ pub use crate::mapping::ControlScheme;
 #[cfg(feature = "action-maps")]
 pub use crate::rebind::{InputBindingOverrides, InputRebindStatus};
 pub use acacia_input_core::script::{ActionId, ControlId, InputDeviceId, InputUser, Key, MapId};
+#[cfg(feature = "action-maps")]
+pub use acacia_input_macros::controls;

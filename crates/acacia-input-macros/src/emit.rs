@@ -88,21 +88,22 @@ fn map_items(module: &syn::Ident, map: &Map) -> syn::Result<(TokenStream, TokenS
     let paths = map.actions.iter().map(|action| format!("{}/{}", map.name, action.name));
     let map_id = map.id;
     let map_name = &map.name;
+    let input_api = input_api();
     let constant = quote! {
         pub const #constant: #module::#map_type = #module::#map_type {
-            #(#fields: ::acacia_input::__private::input_action_from_generated(#ids, #paths),)*
+            #(#fields: #input_api::input_action_from_generated(#ids, #paths),)*
         };
     };
     let frame = frame_items(map, &map_type, &fields)?;
     let types = quote! {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub struct #map_type {
-            #(pub #fields: ::acacia_input::InputAction<#handles>,)*
+            #(pub #fields: #input_api::InputAction<#handles>,)*
         }
 
         impl #map_type {
-            pub const MAP: ::acacia_input::InputActionMap =
-                ::acacia_input::__private::input_action_map_from_generated(#map_id, #map_name);
+            pub const MAP: #input_api::InputActionMap =
+                #input_api::input_action_map_from_generated(#map_id, #map_name);
         }
 
         #frame
@@ -125,6 +126,7 @@ fn frame_items(map: &Map, map_type: &syn::Ident, fields: &[syn::Ident]) -> syn::
     let kinds = map.actions.iter().map(|action| frame_type(action.value));
     let reads = map.actions.iter().map(frame_read);
     let map_id = map.id;
+    let input_api = input_api();
     Ok(quote! {
         #[derive(Debug, Clone, PartialEq)]
         pub struct #frame {
@@ -132,10 +134,10 @@ fn frame_items(map: &Map, map_type: &syn::Ident, fields: &[syn::Ident]) -> syn::
             #(pub #fields: #kinds,)*
         }
 
-        impl ::acacia_input::InputMapFrame for #frame {
-            const MAP: ::acacia_input::MapId = ::acacia_input::MapId(#map_id);
+        impl #input_api::InputMapFrame for #frame {
+            const MAP: #input_api::MapId = #input_api::MapId(#map_id);
 
-            fn from_sample(sample: &::acacia_input::fixed::FixedFrameSample) -> Self {
+            fn from_sample(sample: &#input_api::FixedFrameSample) -> Self {
                 Self {
                     tick: sample.tick,
                     #(#fields: #reads,)*
@@ -150,26 +152,40 @@ fn handle_type(value: ValueKind) -> TokenStream {
         ValueKind::Button => quote!(bool),
         ValueKind::Axis => quote!(f32),
         ValueKind::Vector2 => quote!([f32; 2]),
-        ValueKind::Other | ValueKind::Untyped => quote!(::acacia_input::InputValue),
+        ValueKind::Other | ValueKind::Untyped => {
+            let input_api = input_api();
+            quote!(#input_api::InputValue)
+        }
     }
 }
 
 fn frame_type(value: ValueKind) -> TokenStream {
     match value {
-        ValueKind::Button => quote!(::acacia_input::InputButtonState),
+        ValueKind::Button => {
+            let input_api = input_api();
+            quote!(#input_api::InputButtonState)
+        }
         other => handle_type(other),
     }
 }
 
 fn frame_read(action: &Action) -> TokenStream {
     let id = action.id;
+    let input_api = input_api();
     match action.value {
-        ValueKind::Button => quote!(sample.action_button(::acacia_input::ActionId(#id))),
+        ValueKind::Button => quote!(sample.action_button(#input_api::ActionId(#id))),
         other => {
             let kind = handle_type(other);
-            quote!(sample.action_value::<#kind>(::acacia_input::ActionId(#id)))
+            quote!(sample.action_value::<#kind>(#input_api::ActionId(#id)))
         }
     }
+}
+
+/// `acacia_input::__private` as the crate being expanded names it, by the
+/// engine's facade rule: `::<facade>::__private::input` in a crate that names
+/// the `acacia` facade, `::acacia_input::__private` in any other.
+fn input_api() -> TokenStream {
+    acacia_macro_paths::private_root("input", "acacia_input")
 }
 
 /// `PlayerControls` gives `player_controls`; `HUDMenu` gives `hud_menu`.

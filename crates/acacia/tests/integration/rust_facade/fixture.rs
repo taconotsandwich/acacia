@@ -145,6 +145,16 @@ pub(super) fn execute_probe(
     fs::write(project_dir.join("Cargo.toml"), manifest).expect("write probe Cargo.toml");
     fs::write(project_dir.join("Cargo.lock"), &workspace_lock_text).expect("write probe Cargo.lock");
     fs::write(project_dir.join("src/main.rs"), source.as_bytes()).expect("write probe main.rs");
+    // A probe's assets sit in the folder named after it and land beside its
+    // `main.rs`, where the macros that read them look.
+    let assets = fixtures.join("probes").join(Path::new(probe_name).with_extension(""));
+    if assets.is_dir() {
+        for entry in fs::read_dir(&assets).expect("read probe assets") {
+            let path = entry.expect("read probe asset entry").path();
+            let name = path.file_name().expect("probe asset name");
+            fs::copy(&path, project_dir.join("src").join(name)).expect("copy probe asset");
+        }
+    }
 
     run_cargo(
         &project_dir,

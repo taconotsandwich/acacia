@@ -1,4 +1,4 @@
-#[crate::controls("FixedControls.acaciadata")]
+#[crate::script::controls("FixedControls.acaciadata")]
 struct FixedControls;
 
 type U11Frame = fixed_controls::GameplayFrame;

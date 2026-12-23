@@ -11,6 +11,7 @@ use metadata::REVIEWED_FACADE_FEATURES;
 
 const CORE_SENTINEL: &str = "acacia-rust-facade-core-ok";
 const TESTING_SENTINEL: &str = "acacia-rust-facade-testing-ok 2 1";
+const INPUT_CONTROLS_SENTINEL: &str = "Gameplay/Jump Gameplay/Steer Gameplay true\n";
 
 #[test]
 #[ignore = "compiles a standalone core-only facade probe crate offline; run by fast.rust-facade"]
@@ -106,6 +107,24 @@ fn game_tests_drive_their_scripts_and_declare_cases_through_the_facade() {
         execution.stdout,
         format!("{TESTING_SENTINEL}\n").as_bytes(),
         "unexpected testing probe stdout: {:?}",
+        String::from_utf8_lossy(&execution.stdout)
+    );
+    assert_imports_only_acacia(&execution.source);
+    execution
+        .metadata
+        .assert_only_direct_first_party_dependency(&crates_root());
+}
+
+/// A game's `#[controls]` expands to the facade's paths, so a crate that
+/// names `acacia` alone builds the typed controls of its input asset.
+#[test]
+#[ignore = "compiles and runs an input controls probe crate offline; run by fast.rust-facade"]
+fn game_controls_expand_through_the_facade() {
+    let execution = execute_probe(false, &["acacia-input"], "input_controls.rs", CargoAction::Run);
+    assert_eq!(
+        execution.stdout,
+        INPUT_CONTROLS_SENTINEL.as_bytes(),
+        "unexpected input controls probe stdout: {:?}",
         String::from_utf8_lossy(&execution.stdout)
     );
     assert_imports_only_acacia(&execution.source);
