@@ -88,12 +88,12 @@ pub use node_component::{DescriptorField, DescriptorFieldGroup, NodeComponent};
 pub use node_instance::expand_project_node_instances;
 pub use node_instance::{
     ExpandedNodeMeta, ExpandedSubtree, InstanceRootMeta, NodeInstanceResolver, OverrideDelta, expand_all_instances,
-    expand_instance, is_native_script_name, remap_descendant_id,
+    expand_instance, is_native_script_name, remap_descendant_id, remap_expanded_component_references,
 };
 #[cfg(feature = "scripting")]
 pub use node_instance::{
     ScriptLayerNormalizer, ScriptSchemas, expand_all_instances_with_schemas, normalize_node_script_layers,
-    remap_expanded_script_references,
+    remap_expanded_script_references, validate_script_owners,
 };
 #[cfg(feature = "managed-scripting")]
 pub use node_instance::{normalize_node_data_script_fields, normalize_node_file_script_fields};

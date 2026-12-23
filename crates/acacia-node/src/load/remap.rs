@@ -1,8 +1,6 @@
 #[cfg(feature = "scripting")]
 use alloc::borrow::ToOwned;
-#[cfg(any(feature = "scripting", feature = "authoring", all(test, feature = "std")))]
 use alloc::string::String;
-#[cfg(feature = "scripting")]
 use alloc::string::ToString;
 use alloc::vec::Vec;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
@@ -10,6 +8,7 @@ use std::fs;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use std::path::Path;
 
+use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldType};
 use acacia_core::__private::collections::{HashMap, HashSet};
 #[cfg(feature = "scripting")]
 use acacia_ecs::World;
@@ -65,10 +64,31 @@ pub(super) fn remap_node_ref_fields(
 /// Rewrite a single stored authoring-UUID string to the freshly-spawned NodeId
 /// when it names a node from this asset, or `None` when the string is not a UUID
 /// or the UUID targets a node outside the instantiated set.
-#[cfg(feature = "scripting")]
-fn remap_authoring_uuid(stored: &str, authoring_to_new: &HashMap<Uuid, Uuid>) -> Option<String> {
+pub(super) fn remap_authoring_uuid(stored: &str, authoring_to_new: &HashMap<Uuid, Uuid>) -> Option<String> {
     let authoring_id = Uuid::parse_str(stored).ok()?;
     authoring_to_new.get(&authoring_id).map(|new_id| new_id.to_string())
+}
+
+/// Rewrite the node references in one component's `fields`, each stored under
+/// the key `field_key` gives it. A reference that `remap` has no id for names a
+/// node outside the remapped set and stays as authored.
+pub(crate) fn remap_component_node_refs(
+    descriptor: &ComponentDescriptor,
+    fields: &mut acacia_binary::Table,
+    field_key: impl Fn(&FieldDescriptor) -> String,
+    remap: impl Fn(&str) -> Option<String>,
+) {
+    for field in descriptor
+        .fields
+        .iter()
+        .filter(|field| field.ty == FieldType::EntityRef)
+    {
+        if let Some(acacia_binary::Value::String(stored)) = fields.get_mut(&field_key(field))
+            && let Some(new_id) = remap(stored.trim())
+        {
+            *stored = new_id;
+        }
+    }
 }
 
 /// Read a node file from disk.

@@ -15,7 +15,7 @@ use acacia_loader::ArtifactReader;
 use acacia_material::MaterialStore;
 use acacia_node::{
     NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver, NodePlugin, canonicalize_node_components,
-    expand_all_instances, load_node_file_into_world_with_sources,
+    expand_all_instances, load_node_file_into_world_with_sources, remap_expanded_component_references,
 };
 use acacia_render3d::components::{MeshFilter, MeshRenderer};
 use uuid::Uuid;
@@ -53,7 +53,7 @@ pub(crate) fn load_scene(project: &Path, scene: &Path) -> Result<LoadedScene, Sc
     })?;
     let file = acacia_node::parse_node_file(&source).map_err(load_error("scene"))?;
     let mut resolver = ProjectResolver::open(project)?;
-    let (expanded, instances) =
+    let (mut expanded, instances) =
         expand_all_instances(file, &mut resolver).map_err(|error| match resolver.undecodable.take() {
             Some(failed) => SceneBakeError::Undecodable(failed),
             None => load_error("node instance")(error),
@@ -61,6 +61,8 @@ pub(crate) fn load_scene(project: &Path, scene: &Path) -> Result<LoadedScene, Sc
     let mut app = bake_app();
     let (canonical, issues) = {
         let registry = app.world.resource::<NodeComponentRegistry>();
+        remap_expanded_component_references(&mut expanded, &instances, &registry)
+            .map_err(load_error("node instance"))?;
         canonicalize_node_components(&expanded, &registry)
     };
     let mut warnings: Vec<String> = issues.into_iter().map(|issue| format!("Skipped {issue}.")).collect();

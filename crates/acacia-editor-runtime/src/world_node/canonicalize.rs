@@ -5,7 +5,7 @@ use acacia_editor_manifest::ProjectRegistryResolver;
 use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
 use acacia_node::{
     InstanceRootMeta, NodeComponentRegistry, NodeFile, ScriptSchemas, canonicalize_node_components,
-    expand_all_instances_with_schemas,
+    expand_all_instances_with_schemas, remap_expanded_component_references, remap_expanded_script_references,
 };
 use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_fields::field_map::FieldMapResource;
@@ -66,7 +66,10 @@ pub(crate) fn canonicalize_file(
     project_root: &Path,
 ) -> Result<(NodeFile, Vec<PlayLog>), PlayError> {
     let mut logs = Vec::new();
-    let (out, instance_metas) = expand_project_instances(node_file, field_map, script_fields, project_root)?;
+    let (mut out, instance_metas) = expand_project_instances(node_file, field_map, script_fields, project_root)?;
+    remap_expanded_component_references(&mut out, &instance_metas, registry)
+        .and_then(|()| remap_expanded_script_references(&mut out, &instance_metas, script_fields))
+        .map_err(|error| PlayError::backend(format!("node instance references: {error}")))?;
     for meta in instance_metas {
         for warning in meta.warnings {
             logs.push(PlayLog::new(PlayLogLevel::Warn, warning, "play"));

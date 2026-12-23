@@ -18,7 +18,7 @@ use crate::status::StatusCode;
 #[path = "script_commands/command_status.rs"]
 mod command_status;
 pub use command_status::CommandStatusScope;
-use command_status::record_command_failure;
+use command_status::{record_command_failure, report_queued_failure};
 #[cfg(feature = "managed")]
 mod overlays;
 #[cfg(all(feature = "managed", feature = "dimension-2d"))]

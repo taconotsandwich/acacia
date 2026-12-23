@@ -317,12 +317,18 @@ fn pack_node_file(
             path: source_path.to_path_buf(),
             source,
         })?;
-    acacia_node::remap_expanded_script_references(&mut tree_file, &instances, script_references).map_err(|source| {
-        AssetBuildError::ResolveScriptFields {
+    acacia_node::validate_script_owners(&tree_file, script_references)
+        .and_then(|()| acacia_node::remap_expanded_script_references(&mut tree_file, &instances, script_references))
+        .map_err(|source| AssetBuildError::ResolveScriptFields {
             path: source_path.to_path_buf(),
             source,
-        }
-    })?;
+        })?;
+    acacia_node::remap_expanded_component_references(&mut tree_file, &instances, authoring.registry()).map_err(
+        |source| AssetBuildError::ExpandNodeFile {
+            path: source_path.to_path_buf(),
+            source,
+        },
+    )?;
     // Read before canonicalization, while the emitters' values are plain
     // tables.
     capabilities.observe_particle_emitters(super::particle_validation::particle_emitters(

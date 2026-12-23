@@ -2,10 +2,9 @@ use alloc::string::{String, ToString};
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use acacia_api_desc::DescriptorKey;
-use acacia_core::__private::collections::HashSet;
+use acacia_core::__private::collections::{HashMap, HashSet};
 use acacia_core::Entity;
 use acacia_ecs::World;
-#[cfg(feature = "dimension-3d")]
 use uuid::Uuid;
 
 use crate::error::NodeError;
@@ -14,6 +13,7 @@ use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use super::format::parse_node_file;
+use super::remap::{remap_authoring_uuid, remap_component_node_refs};
 use super::tree::load_parsed;
 use super::validation::NodeLoadResult;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
@@ -60,16 +60,19 @@ fn resolve_component_for_payload<'a>(
     Err(NodeError::UnknownComponent(component_identity(component_name, payload)))
 }
 
+/// Decode every component of `node` onto `entity`. `authoring_to_new` maps the
+/// file's node ids to the ids its nodes were spawned with, when those differ.
 pub(super) fn deserialize_node_components(
     world: &mut World,
     registry: &NodeComponentRegistry,
     entity: Entity,
     node: &NodeData,
+    authoring_to_new: Option<&HashMap<Uuid, Uuid>>,
 ) -> Result<(), NodeError> {
     for (component_name, value) in &node.components {
         #[cfg(any(feature = "authoring", all(test, feature = "std")))]
         if let Some(descriptor) = registry.get_by_name(component_name) {
-            deserialize_authored_component(world, entity, descriptor, value)?;
+            deserialize_authored_component(world, entity, descriptor, value, authoring_to_new)?;
             continue;
         }
 
@@ -79,7 +82,7 @@ pub(super) fn deserialize_node_components(
                 && let Ok(descriptor_key) = DescriptorKey::new(component_name.clone())
             {
                 if let Some(descriptor) = registry.get_by_descriptor_key(&descriptor_key) {
-                    deserialize_authored_component(world, entity, descriptor, value)?;
+                    deserialize_authored_component(world, entity, descriptor, value, authoring_to_new)?;
                     continue;
                 }
                 if let Some(error) = registry.group_error(&descriptor_key) {
@@ -112,7 +115,7 @@ pub(super) fn deserialize_node_components(
                 message: error.to_string(),
             }
         })?;
-        (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))?;
+        deserialize_fields(world, entity, descriptor, fields, authoring_to_new)?;
         if world.component_is_enableable(descriptor.type_id) {
             world.set_instance_enabled_by_id(entity, descriptor.type_id, 0, payload.enabled);
         }
@@ -121,12 +124,31 @@ pub(super) fn deserialize_node_components(
     Ok(())
 }
 
+fn deserialize_fields(
+    world: &mut World,
+    entity: Entity,
+    descriptor: &NodeComponentDescriptor,
+    mut fields: acacia_binary::Table,
+    authoring_to_new: Option<&HashMap<Uuid, Uuid>>,
+) -> Result<(), NodeError> {
+    if let Some(authoring_to_new) = authoring_to_new {
+        remap_component_node_refs(
+            &descriptor.component_descriptor,
+            &mut fields,
+            |field| field.name.clone(),
+            |stored| remap_authoring_uuid(stored, authoring_to_new),
+        );
+    }
+    (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))
+}
+
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn deserialize_authored_component(
     world: &mut World,
     entity: Entity,
     descriptor: &NodeComponentDescriptor,
     value: &acacia_binary::Value,
+    authoring_to_new: Option<&HashMap<Uuid, Uuid>>,
 ) -> Result<(), NodeError> {
     let error = |message: &str| NodeError::ComponentDeserialize {
         component: descriptor.name.to_string(),
@@ -138,7 +160,7 @@ fn deserialize_authored_component(
     crate::file::metadata::validate_component_table_metadata(table).map_err(error)?;
     validate_component_enablement(world, descriptor, value)?;
     let fields = crate::file::metadata::component_fields_without_metadata(table);
-    (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))?;
+    deserialize_fields(world, entity, descriptor, fields, authoring_to_new)?;
     if world.component_is_enableable(descriptor.type_id) {
         world.set_instance_enabled_by_id(
             entity,
@@ -180,7 +202,7 @@ pub fn load_node_with_resolver(
     let explicit_3d = explicit_transform_3d_ids(toml_str);
     let node_file = parse_node_file(toml_str)?;
     #[cfg(feature = "scripting")]
-    let (expanded, metas) = {
+    let (mut expanded, metas) = {
         let references = world
             .get_resource::<acacia_script_fields::ScriptReferenceFieldRegistry>()
             .map(|registry| registry.clone())
@@ -194,11 +216,12 @@ pub fn load_node_with_resolver(
         };
         let (mut expanded, metas) =
             crate::node_instance::expand_all_instances_with_schemas(node_file, resolver, schemas)?;
+        crate::node_instance::validate_script_owners(&expanded, &references)?;
         crate::node_instance::remap_expanded_script_references(&mut expanded, &metas, &references)?;
         (expanded, metas)
     };
     #[cfg(not(feature = "scripting"))]
-    let (expanded, metas) = crate::node_instance::expand_all_instances(node_file, resolver)?;
+    let (mut expanded, metas) = crate::node_instance::expand_all_instances(node_file, resolver)?;
     #[cfg(not(feature = "scripting"))]
     if let Some((node, script)) = expanded
         .nodes
@@ -207,6 +230,7 @@ pub fn load_node_with_resolver(
     {
         return Err(NodeError::UnclaimedScriptFields { node, script });
     }
+    crate::node_instance::remap_expanded_component_references(&mut expanded, &metas, registry)?;
     load_parsed(world, registry, expanded, &explicit_3d, Some(metas))
 }
 

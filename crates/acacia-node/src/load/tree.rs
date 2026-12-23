@@ -69,7 +69,7 @@ pub(super) fn load_parsed(
     }
 
     // Third pass: deserialize components.
-    deserialize_sorted_node_components(world, registry, &sorted_nodes, &uuid_to_entity, &all_entities)?;
+    deserialize_sorted_node_components(world, registry, &sorted_nodes, &uuid_to_entity, &all_entities, None)?;
 
     // Fourth pass: attach PendingScriptFields for nodes with script data.
     attach_sorted_script_fields(
@@ -78,7 +78,7 @@ pub(super) fn load_parsed(
         &uuid_to_entity,
         &all_entities,
         &mut reference_tables,
-        false,
+        None,
     )?;
 
     // Fifth pass: restore node instance metadata.

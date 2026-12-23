@@ -3,7 +3,7 @@ use std::path::Path;
 use super::WorldViewError;
 use acacia_asset::{FailedLoad, ImportTarget};
 use acacia_editor_manifest::ProjectRegistryResolver;
-use acacia_node::{NodeComponentRegistry, NodeFile, expand_all_instances};
+use acacia_node::{NodeComponentRegistry, NodeFile, expand_all_instances, remap_expanded_component_references};
 
 pub fn canonicalize_node_file(
     node_file: &NodeFile,
@@ -43,7 +43,8 @@ fn canonicalize_with_resolver(
     keep_scripts: bool,
     resolver: &mut ProjectRegistryResolver,
 ) -> Result<(NodeFile, Vec<String>), WorldViewError> {
-    let (expanded, metas) = expand_all_instances(node_file.clone(), resolver)?;
+    let (mut expanded, metas) = expand_all_instances(node_file.clone(), resolver)?;
+    remap_expanded_component_references(&mut expanded, &metas, registry)?;
     let (out, mut warnings) = canonicalize_node_file(&expanded, registry, keep_scripts);
     for meta in metas {
         warnings.extend(meta.warnings);

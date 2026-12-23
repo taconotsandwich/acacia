@@ -2,8 +2,7 @@
 
 mod expand;
 mod normalize;
-#[cfg(feature = "scripting")]
-mod script_references;
+mod references;
 mod types;
 
 pub use expand::{InstanceRootMeta, expand_all_instances, expand_instance};
@@ -18,8 +17,9 @@ pub use normalize::{
 };
 #[cfg(feature = "managed-scripting")]
 pub use normalize::{normalize_node_data_script_fields, normalize_node_file_script_fields};
+pub use references::remap_expanded_component_references;
 #[cfg(feature = "scripting")]
-pub use script_references::remap_expanded_script_references;
+pub use references::{remap_expanded_script_references, validate_script_owners};
 pub use types::{ExpandedNodeMeta, ExpandedSubtree, OVERRIDE_SCHEMA, OverrideDelta, remap_descendant_id};
 
 #[cfg(all(test, feature = "std", feature = "dimension-2d", feature = "dimension-3d"))]
