@@ -60,7 +60,9 @@ mod window {
             ..PointerCapabilities::default()
         });
         let mut registry = RuntimeTextureRegistry::new();
-        let handle = registry.create(width, height, format).expect("a texture with an area");
+        let handle = registry
+            .create(width, height, format, &acacia_rhi::GraphicsLimits::default())
+            .expect("a texture with an area");
         let texture = registry.get_mut(handle).expect("just created");
         for (index, byte) in acacia_gpu::engine::RuntimeTextureState::of_mut(texture)
             .cpu_buffer

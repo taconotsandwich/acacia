@@ -1,5 +1,10 @@
 extern crate alloc;
 
+#[cfg(test)]
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
+
 pub mod domain_commands;
 pub mod ffi;
 mod lifecycle_graph;

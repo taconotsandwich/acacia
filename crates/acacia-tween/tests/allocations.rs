@@ -444,3 +444,42 @@ fn retired_callback_box_is_reused_without_allocating() {
     assert_eq!(allocations, 0);
     assert_eq!(TweenPlugin::drain_callbacks(&mut world).released, 1);
 }
+
+#[test]
+fn capacities_the_allocator_refuses_fail_initialization_and_leave_no_runtime() {
+    use acacia_benchmark_support::refusing_allocations_over;
+    use acacia_tween::{TweenCapacity, TweenError};
+    let small = TweenCapacity {
+        tweens: 1,
+        sequences: 1,
+        timeline_nodes: 1,
+        callbacks: 1,
+        pending_notifications: 1,
+    };
+    for refused in [
+        TweenCapacity {
+            tweens: u32::MAX,
+            sequences: 0,
+            ..small
+        },
+        TweenCapacity {
+            callbacks: u32::MAX,
+            ..small
+        },
+        TweenCapacity {
+            pending_notifications: u32::MAX,
+            ..small
+        },
+        TweenCapacity::from(u32::MAX / 2),
+    ] {
+        let mut world = World::new();
+        let result = refusing_allocations_over(1 << 30, || TweenPlugin::initialize(&mut world, refused));
+        assert_eq!(result, Err(TweenError::Allocation), "{refused:?}");
+        assert!(world.get_resource::<acacia_tween::Tween>().is_none(), "{refused:?}");
+        TweenPlugin::initialize(&mut world, small).unwrap();
+        assert_eq!(
+            acacia_tween::engine::tween_capacity(&world.resource::<acacia_tween::Tween>()),
+            2
+        );
+    }
+}

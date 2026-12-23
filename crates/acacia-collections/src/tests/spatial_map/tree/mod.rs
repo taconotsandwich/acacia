@@ -69,3 +69,22 @@ fn quadrants_split_a_rect_at_its_center() {
     let straddles_y = Rect::from_min_max(Vec2::new(0.5, 3.0), Vec2::new(1.5, 5.0));
     assert_eq!(enclosing_child_index::<Space2D>(&parent, &straddles_y), None);
 }
+
+#[test]
+fn a_box_is_divisible_while_its_center_lies_strictly_inside_on_some_axis() {
+    let unit = Aabb3D::from_min_max(Vec3::ZERO, Vec3::ONE);
+    assert!(divisible::<Space3D>(&unit));
+    let flat = Aabb3D::from_min_max(Vec3::ZERO, Vec3::new(0.0, 1.0, 0.0));
+    assert!(divisible::<Space3D>(&flat));
+
+    let point = Aabb3D::from_min_max(Vec3::splat(3.0), Vec3::splat(3.0));
+    assert!(!divisible::<Space3D>(&point));
+    let next = f32::from_bits(3.0_f32.to_bits() + 1);
+    let one_ulp = Aabb3D::from_min_max(Vec3::splat(3.0), Vec3::splat(next));
+    assert!(!divisible::<Space3D>(&one_ulp));
+
+    let overflowing = Aabb3D::from_min_max(Vec3::splat(2.0e38), Vec3::splat(3.0e38));
+    assert!(!divisible::<Space3D>(&overflowing));
+    let wide = Rect::from_min_max(Vec2::new(-3.0e38, 0.0), Vec2::new(3.0e38, 0.0));
+    assert!(!divisible::<Space2D>(&wide));
+}

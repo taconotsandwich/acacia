@@ -113,3 +113,27 @@ fn managed_handler_reservation_reuses_full_slot_and_stops_after_dispatch() {
     })
     .unwrap();
 }
+
+#[test]
+fn capacities_the_allocator_refuses_report_allocation_and_install_nothing() {
+    use acacia_benchmark_support::refusing_allocations_over;
+    use acacia_tween_ffi::{acacia_tween_init, acacia_tween_last_error, ffi_types::FfiTweenError};
+    let mut world = World::new();
+    enter_world(&mut world, |scope| {
+        let refused = TweenCapacityFfi {
+            tweens: u32::MAX,
+            sequences: 0,
+            ..capacity()
+        };
+        let status = refusing_allocations_over(1 << 30, || acacia_tween_init_capacity(Some(&refused)));
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(acacia_tween_last_error(), FfiTweenError::ALLOCATION.0);
+        let status = refusing_allocations_over(1 << 30, || acacia_tween_init(u32::MAX / 2));
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(acacia_tween_last_error(), FfiTweenError::ALLOCATION.0);
+        assert!(scope.with_mut(|world| world.get_resource::<Tween>().is_none()));
+        assert_eq!(acacia_tween_init_capacity(Some(&capacity())), StatusCode::Ok);
+        assert_eq!(acacia_tween_last_error(), 255);
+    })
+    .unwrap();
+}

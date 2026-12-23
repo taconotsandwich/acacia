@@ -30,7 +30,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace`; presentation inside a submission |
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; on macOS `GpuDevice::import_nv12_surface` pairs a decoder surface's own R8/RG8 plane textures in one immutable slot, sampled in place; exported texture memory |
 | `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`, `request_gpu_texture`), script `AsyncGpuReadback`/`GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
-| `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry`, and `RenderTextureRegistry`; internal `GraphicsRuntimeInfo` |
+| `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry` (`RuntimeTextureError`), and `RenderTextureRegistry`; internal `GraphicsRuntimeInfo` |
 | `compute_shader`, `compute_buffer`, `dropped_handles` | With `compute`: `ComputeShaderRegistry` (parameter writes, `check_kernel`, `load_package` and its halves `create_compute_shader_module` and `register_loaded_package`), `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`), and the `DroppedHandles` list of each; `compute_shader::dispatch` holds `ComputeDispatchQueue` of `PendingDispatch`es sized by `ComputeDispatchSize` (`groups` checks fixed counts; or indirect), `check_indirect_arguments`, `execute_compute_dispatches`, and `record_compute_dispatch_into_pass` for `RenderGraph` compute passes |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
 | `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only state (`RenderTextureState`, `RuntimeTextureState`) and RHI/u8/depth/storage format conversions |
@@ -103,6 +103,10 @@ Package: `acacia-rendering`. Zone: runtime.
 13. An owner that cannot reach the world when it drops, a Rust script's compute shader or buffer, pushes
     its handle on the registry's `DroppedHandles`; `GpuComputePlugin` destroys those entries in
     `ComputeRelease`, ordered after `ComputeDispatch`, so dispatches queued before the drop still run.
+14. Scripts choose texture sizes and `TextureStore::create` panics on a size the RHI refuses, so
+    `RuntimeTextureRegistry::create` returns a `RuntimeTextureError` for a zero side, a non-runtime format,
+    a byte size past `usize`, a side past the given `GraphicsLimits` or pixels the allocator refuses.
+    Render textures check sides too, and neither registry makes a GPU texture past the device's limit.
 
 ## Dependencies
 
@@ -128,17 +132,15 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/`, a module per source module; `src/tests/support/backend.rs`
-  opens a `GpuDevice` on a mock backend (`Fixture`, `Fixture::with_resources`,
-  `Fixture::with_limits`, `Fixture::with_formats` for an adapter reporting
-  given texture formats). `acacia-render` includes the same file for its
-  device-free tests.
+- `src/tests/`, a module per source module; `src/tests/support/backend.rs` opens a `GpuDevice` on a mock
+  backend (`Fixture`, `Fixture::with_resources`, `Fixture::with_limits`, `Fixture::with_formats` for an
+  adapter reporting given texture formats). `acacia-render` includes the same file for its device-free
+  tests.
 - `tests/integration/main.rs` is the one integration binary, counting
   allocations with `ThreadCountingAllocator`; `benches/gpu_hot_paths.rs`.
-- Steps: `breadth.acacia-gpu` (needs a GPU adapter) skips the tests of each
-  file that calls `try_init_gpu`; `gpu.acacia-gpu-library` runs all library
-  tests with `compute`; `gpu.texture-readback`, `gpu.transfer-statistics`,
-  `gpu.upload-copies`, `gpu.phase-gate` and `gpu.stress` run one integration
+- Steps: `breadth.acacia-gpu` (needs a GPU adapter) skips the tests of each file that calls
+  `try_init_gpu`; `gpu.acacia-gpu-library` runs all library tests with `compute`; `gpu.texture-readback`,
+  `gpu.transfer-statistics`, `gpu.upload-copies`, `gpu.phase-gate` and `gpu.stress` run one integration
   module each; `gpu.ordered-backend-recording` runs
   `linked_backend_preserves_concurrently_recorded_packet_order` by exact name.
 

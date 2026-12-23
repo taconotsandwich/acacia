@@ -152,6 +152,24 @@ fn ffi_tile_data_edits_follow_the_tilemap_rules() {
 }
 
 #[test]
+fn ffi_tile_data_fill_whose_chunks_cannot_be_allocated_is_an_internal_error() {
+    let data = acacia_tilemap3d_tile_data_new();
+    assert_eq!(set_data_tile(data, IVec3::new(1, 2, 3), 5, 0), StatusCode::Ok);
+    let start = -(1 << 30);
+    let status = acacia_tilemap3d_tile_data_box_fill(data, start, start, start, i32::MAX, i32::MAX, i32::MAX, 4, 0);
+    assert_eq!(status, StatusCode::InternalError);
+    assert!(
+        peek_last_error().contains("cannot allocate the chunks"),
+        "{}",
+        peek_last_error()
+    );
+    assert_eq!(data_bounds(data), bounds([1, 2, 3], [1, 1, 1]));
+    assert_eq!(data_tile(data, IVec3::new(1, 2, 3)), (5, 0));
+
+    acacia_tilemap3d_tile_data_dispose(data);
+}
+
+#[test]
 fn ffi_tile_data_raycast_walks_local_cells() {
     let data = acacia_tilemap3d_tile_data_new();
     assert_eq!(set_data_tile(data, IVec3::new(5, 0, 0), 3, 9), StatusCode::Ok);

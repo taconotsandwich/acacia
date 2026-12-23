@@ -1,5 +1,5 @@
 use super::*;
-use crate::{TweenId, TweenOutcome, value_ops};
+use crate::{TweenError, TweenId, TweenOutcome, capacity::reserved, value_ops};
 use acacia_value::{Value, ValueShape};
 use hashbrown::HashMap;
 
@@ -56,18 +56,20 @@ pub(crate) struct OutputQueue {
     pub preview_writers: usize,
 }
 impl OutputQueue {
-    pub fn new(capacity: usize) -> Self {
-        Self {
-            pending: Vec::with_capacity(capacity),
-            delivering: Vec::with_capacity(capacity),
+    pub fn new(capacity: usize) -> Result<Self, TweenError> {
+        let mut indices = HashMap::new();
+        indices.try_reserve(capacity).map_err(|_| TweenError::Allocation)?;
+        Ok(Self {
+            pending: reserved(capacity)?,
+            delivering: reserved(capacity)?,
             delivered: 0,
             in_order: true,
-            slots: Vec::with_capacity(capacity),
-            vacant: Vec::with_capacity(capacity),
-            indices: HashMap::with_capacity(capacity),
+            slots: reserved(capacity)?,
+            vacant: reserved(capacity)?,
+            indices,
             order: 0,
             preview_writers: 0,
-        }
+        })
     }
     /// `hint` is where this writer last found its output. Slots get reused, so it
     /// only counts if the slot still holds that output.

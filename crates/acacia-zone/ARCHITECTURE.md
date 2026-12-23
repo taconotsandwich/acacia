@@ -104,8 +104,9 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
 7. Preparation bakes scale and refuses a zero axis a shape needs;
    circles and spheres scale by the largest axis. Polygons need three
    distinct, non-collinear vertices, hulls four points with volume.
-8. `ZoneSnapshot2D::query_into` fails with `InsufficientCapacity`
-   instead of growing its `ZoneQueryBuffer`. No `unsafe`; needs `std`.
+8. `ZoneSnapshot2D::query_into` fails with `InsufficientCapacity` instead of growing its
+   `ZoneQueryBuffer`, whose script-chosen capacity `new` and `reserve` reserve fallibly: a
+   refused size fails with `InvalidValue`, the buffer unchanged. No `unsafe`; needs `std`.
 
 ## Dependencies
 
@@ -135,10 +136,9 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
 
 ## Testing
 
-- `src/tests/`: one file per area, compiled with both dimensions, and
-  the geometry tests per dimension. A counting allocator from
-  `acacia-benchmark-support` checks that a reused query buffer allocates
-  nothing and that resolution allocations stay bounded.
+- `src/tests/`: one file per area, compiled with both dimensions, and the geometry tests per
+  dimension. A counting allocator from `acacia-benchmark-support` checks that a reused query buffer
+  allocates nothing and that resolution allocations stay bounded, and refuses a large buffer.
 - `breadth.acacia-zone` runs the tests with the default features; the
   feature-coverage rows check each feature on Linux, macOS and Windows.
 - `formal.reachability.benchmark-workloads` compiles `benches/zone_budget.rs` and `benches/zone_budget_wall.rs`.

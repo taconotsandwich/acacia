@@ -21,23 +21,21 @@ pub extern "C" fn acacia_runtime_texture_create(
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
-        let fmt = match acacia_gpu::engine::texture_format_from_u8(format).filter(|f| f.supports_runtime_texture()) {
-            Some(f) => f,
-            None => {
-                set_last_error("invalid texture format");
-                return StatusCode::InvalidArgument;
-            }
+        let Some(fmt) = acacia_gpu::engine::texture_format_from_u8(format) else {
+            set_last_error("invalid texture format");
+            return StatusCode::InvalidArgument;
         };
 
         match with_world_mut(|world| {
+            let limits = super::texture_limits(world);
             let reg = world.resource_mut::<RuntimeTextureRegistry>();
-            match reg.create(width, height, fmt) {
-                Some(handle) => {
+            match reg.create(width, height, fmt, &limits) {
+                Ok(handle) => {
                     out_handle.write(handle.value());
                     StatusCode::Ok
                 }
-                None => {
-                    set_last_error("width and height must be non-zero");
+                Err(error) => {
+                    set_last_error(&error.to_string());
                     StatusCode::InvalidArgument
                 }
             }
@@ -129,3 +127,7 @@ pub(super) fn apply(world: &mut World, handle: Handle<RuntimeTexture>) -> Status
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/texture/lifecycle.rs"]
+mod tests;

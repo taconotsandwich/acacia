@@ -301,7 +301,12 @@ fn an_element_shows_the_image_decoded_into_a_texture() {
     let mut registry = RuntimeTextureRegistry::new();
     let mut textures = TextureStore::new();
     let texture = registry
-        .create(image.width(), image.height(), GpuTextureFormat::Rgba8UnormSrgb)
+        .create(
+            image.width(),
+            image.height(),
+            GpuTextureFormat::Rgba8UnormSrgb,
+            gpu.limits(),
+        )
         .expect("a texture with area is created");
     assert!(registry.set_pixels(texture, acacia_image::engine::texture_data(&image)));
     registry

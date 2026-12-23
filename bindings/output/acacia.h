@@ -464,6 +464,7 @@ typedef uint8_t acacia_tween_error;
 #define ACACIA_TWEEN_ERROR_CONFLICTING_TARGET 7
 #define ACACIA_TWEEN_ERROR_SESSION_RESET_IN_PROGRESS 8
 #define ACACIA_TWEEN_ERROR_INITIALIZATION_MISMATCH 9
+#define ACACIA_TWEEN_ERROR_ALLOCATION 10
 
 struct acacia_audio_sidechain {
     float threshold_db;

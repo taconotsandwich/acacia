@@ -49,6 +49,9 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 4. Coordinates and raycasts read the committed component and its
    `WorldTransform3D`, through the same math as the renderer and the
    chunk colliders.
+5. A refused cell edit sets the reason as the last error: bounds grown
+   past `i32` are `InvalidArgument`, a fill whose chunks cannot be
+   allocated is `InternalError`, as in `acacia-tilemap2d-ffi`.
 
 ## Dependencies
 

@@ -24,3 +24,11 @@ pub use render_texture::{
 
 mod graphics;
 pub use graphics::acacia_graphics_blit;
+
+/// The limits a script's texture size is checked against: the world's GPU
+/// device's, or the RHI defaults every device holds without one.
+fn texture_limits(world: &acacia_ecs::World) -> acacia_rhi::GraphicsLimits {
+    world
+        .get_resource::<acacia_gpu::GpuDevice>()
+        .map_or_else(acacia_rhi::GraphicsLimits::default, |gpu| gpu.limits().clone())
+}

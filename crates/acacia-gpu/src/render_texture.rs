@@ -1,7 +1,8 @@
 use acacia_ecs::Resource;
 
 use acacia_rhi::{
-    Extent3d, Handle, TextureDescriptor, TextureDimension, TextureFormat as RhiTextureFormat, TextureUsages,
+    Extent3d, GraphicsLimits, Handle, TextureDescriptor, TextureDimension, TextureFormat as RhiTextureFormat,
+    TextureUsages,
 };
 
 use crate::device::GpuDevice;
@@ -43,10 +44,21 @@ impl RenderTextureRegistry {
         }
     }
 
-    /// Create a new render texture. Returns `None` if width or height is zero
+    /// Create a new render texture. Returns `None` if width or height is zero,
+    /// a side is past [`GraphicsLimits::default`], which every device holds,
     /// or the format is not supported for render textures.
     pub fn create(&mut self, width: u32, height: u32, format: TextureFormat) -> Option<Handle<RenderTexture>> {
-        if width == 0 || height == 0 || !format.supports_render_texture() {
+        self.insert(
+            width,
+            height,
+            format,
+            GraphicsLimits::default().max_texture_dimension_2d,
+        )
+    }
+
+    /// Create a render texture whose sides are at most `limit` texels.
+    fn insert(&mut self, width: u32, height: u32, format: TextureFormat, limit: u32) -> Option<Handle<RenderTexture>> {
+        if width == 0 || height == 0 || width > limit || height > limit || !format.supports_render_texture() {
             return None;
         }
         let rt = RenderTexture {
@@ -64,6 +76,8 @@ impl RenderTextureRegistry {
     }
 
     /// Create a render texture and allocate its GPU color target immediately.
+    /// Returns `None` where [`Self::create`] does, with each side checked
+    /// against `gpu`'s limit instead.
     pub fn create_with_gpu(
         &mut self,
         width: u32,
@@ -72,7 +86,7 @@ impl RenderTextureRegistry {
         gpu: &GpuDevice,
         textures: &mut TextureStore,
     ) -> Option<Handle<RenderTexture>> {
-        let handle = self.create(width, height, format)?;
+        let handle = self.insert(width, height, format, gpu.limits().max_texture_dimension_2d)?;
         if self.ensure_gpu_target(handle, gpu, textures).is_none() {
             let _ = self.targets.remove(handle);
             return None;
@@ -108,7 +122,9 @@ impl RenderTextureRegistry {
         true
     }
 
-    /// Ensure this render texture has a GPU color attachment.
+    /// Ensure this render texture has a GPU color attachment. `None` when
+    /// `gpu` cannot hold a texture that large, as the store panics on a size
+    /// it refuses.
     pub fn ensure_gpu_target(
         &mut self,
         handle: Handle<RenderTexture>,
@@ -119,6 +135,10 @@ impl RenderTextureRegistry {
         let color_texture = match rt.state.color_texture {
             Some(color_texture) => color_texture,
             None => {
+                let limit = gpu.limits().max_texture_dimension_2d;
+                if rt.width > limit || rt.height > limit {
+                    return None;
+                }
                 // A multisampled texture cannot take part in a buffer-texture
                 // copy, so it must not ask for the copy usages.
                 let mut usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;

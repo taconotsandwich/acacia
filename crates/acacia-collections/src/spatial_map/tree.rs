@@ -62,6 +62,18 @@ pub(super) fn child_bounds<S: Space>(parent: &S::Bounds, index: usize) -> S::Bou
     S::bounds(low, high)
 }
 
+/// Whether splitting `bounds` at its center divides it on some axis. On an
+/// axis where the f32 center lands on the min or the max, or past them when
+/// the center overflows, both children keep the parent's extent, so a box
+/// with no axis left to divide would split into copies of itself.
+pub(super) fn divisible<S: Space>(bounds: &S::Bounds) -> bool {
+    let (min, center, max) = (S::min(bounds), S::center(bounds), S::max(bounds));
+    (0..S::AXES).any(|axis| {
+        let c = S::coordinate(center, axis);
+        S::coordinate(min, axis) < c && c < S::coordinate(max, axis)
+    })
+}
+
 /// Return the index of the unique child of `parent` that fully contains
 /// `element`, or `None` if `element` reaches past `parent` or straddles the
 /// center plane on any axis.
@@ -192,24 +204,39 @@ impl<S: Space, T: Clone> RegionTree<S, T> {
         }
     }
 
-    /// Subdivide `node_idx` if it is a leaf above the element threshold and
-    /// has not yet hit `max_depth`.
+    /// Subdivide `node_idx` if it is a leaf above the element threshold, has
+    /// not yet hit `max_depth` and is [`divisible`], then subdivide each new
+    /// child the same way.
+    ///
+    /// A child can still legitimately exceed `cap` when the elements it
+    /// received all straddle its own center, or all sit at one point, so the
+    /// split goes on until `max_depth`, the straddlers or f32 precision stop
+    /// it. Scripts set `max_depth`, up to `u32::MAX`, so the children wait on
+    /// a worklist instead of the call stack, in the order recursion would
+    /// visit them.
     fn maybe_subdivide(&mut self, node_idx: u32) {
-        let cap = self.max_leaf_elements as usize;
-        let (depth, count, is_leaf) = {
-            let n = &self.nodes[node_idx as usize];
-            (n.depth, n.element_slots.len(), n.first_child.is_none())
-        };
-        if !is_leaf || count <= cap || depth >= self.max_depth {
+        // Inserts and moves that split nothing, the common case, allocate
+        // no worklist.
+        if !self.splits(node_idx) {
             return;
         }
-        self.split(node_idx);
-        // After splitting, a child can still legitimately exceed `cap` when
-        // the elements it received all straddle its own center; recursing
-        // splits it further until `max_depth` or the straddlers stop it.
-        for child in self.nodes[node_idx as usize].children() {
-            self.maybe_subdivide(child);
+        let mut pending = vec![node_idx];
+        while let Some(node_idx) = pending.pop() {
+            if !self.splits(node_idx) {
+                continue;
+            }
+            self.split(node_idx);
+            pending.extend(self.nodes[node_idx as usize].children().rev());
         }
+    }
+
+    /// Whether [`Self::maybe_subdivide`] splits `node_idx`.
+    fn splits(&self, node_idx: u32) -> bool {
+        let node = &self.nodes[node_idx as usize];
+        node.first_child.is_none()
+            && node.element_slots.len() > self.max_leaf_elements as usize
+            && node.depth < self.max_depth
+            && divisible::<S>(&node.bounds)
     }
 
     /// Split `node_idx` into `S::CHILDREN` children and redistribute its

@@ -2,6 +2,7 @@ use super::{
     capture::CaptureEvent,
     playback::{Node, NodeTime, Playback},
 };
+use crate::{TweenError, capacity::reserved};
 use acacia_value::Value;
 
 #[derive(Default)]
@@ -40,9 +41,9 @@ fn reclaim<A: smallvec::Array>(list: &mut smallvec::SmallVec<A>) -> Vec<A::Item>
 }
 
 impl StoragePool {
-    pub fn new(roots: usize, nodes: usize) -> Self {
-        Self {
-            spare: Vec::with_capacity(roots),
+    pub fn new(roots: usize, nodes: usize) -> Result<Self, TweenError> {
+        Ok(Self {
+            spare: reserved(roots)?,
             retained_nodes: 0,
             node_limit: nodes,
             retained_bytes: 0,
@@ -56,7 +57,7 @@ impl StoragePool {
                     + 2 * size_of::<CaptureEvent>()
                     + size_of::<(usize, Value, u32, usize)>()),
             ),
-        }
+        })
     }
     pub fn take(&mut self, count: usize) -> Storage {
         if count <= 1 {

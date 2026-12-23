@@ -2573,6 +2573,7 @@ internal enum FfiTweenError : byte
     ConflictingTarget = 7,
     SessionResetInProgress = 8,
     InitializationMismatch = 9,
+    Allocation = 10,
 }
 
 [StructLayout(LayoutKind.Sequential)]

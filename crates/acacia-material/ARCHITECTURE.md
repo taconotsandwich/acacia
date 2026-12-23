@@ -105,6 +105,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
     via `lod_dither_discard`; only the current level casts shadows. Unlit,
     authored, deformed, skinned, billboard and static draws draw one level.
     Billboards orient per view in vertex shaders from `InstanceTable` flags.
+11. A script's `draw_mesh` instances bind as one `InstanceData` storage buffer, so the executor skips a
+    count past `max_storage_buffer_binding_size` with a `RenderGraphError::InvalidInstanceCount` warning
+    before allocating and reserves the records fallibly; `acacia-render` does not know the record size.
 
 ## Dependencies
 
@@ -132,14 +135,13 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - `src/tests/` mirrors the modules; GPU tests take a device from
   `acacia-gpu-test-support`.
-- `tests/integration/`: advanced graph compilation, failure modes,
-  pass-order and LOD-dither snapshots, complementary crossfade dither,
-  `SortKey` and `lighting_ibl_variant` (`shader-authoring`).
+- `tests/integration/`: advanced graph compilation, failure modes, pass-order and LOD-dither
+  snapshots, complementary crossfade dither, `SortKey` and `lighting_ibl_variant`
+  (`shader-authoring`).
 - Steps: `breadth.acacia-material` (GPU), `breadth.acacia-material.advanced-graph`,
-  `breadth.acacia-material.shader`, `gpu.material-texture-lifetime`,
-  `gpu.material-camera-renderer`, `gpu.material-lod-mesh`,
-  `gpu.material-sky-cubemap`, `gpu.material-light-upload`. Pixel tests
-  run in `acacia-rendering3d-shader-aot`.
+  `breadth.acacia-material.shader`, `gpu.material-texture-lifetime`, `gpu.material-camera-renderer`,
+  `gpu.material-lod-mesh`, `gpu.material-sky-cubemap`, `gpu.material-light-upload`. Pixel tests run
+  in `acacia-rendering3d-shader-aot`.
 
 ## Entry points
 

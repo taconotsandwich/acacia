@@ -70,7 +70,11 @@ Package: `acacia-collections`. Zone: runtime.
    at the root, so every node below the root encloses what it holds and a
    query may skip a node its bounds rule out.
    Subdivision stops at `max_depth` (default 8) and splits past
-   `max_leaf_elements` (default 16).
+   `max_leaf_elements` (default 16). Scripts set `max_depth` up to
+   `u32::MAX`, so subdivision runs a worklist rather than recursing and
+   leaves a node whole once no axis has its centre strictly between min
+   and max: past `f32` precision, or where the centre overflows, a split
+   would copy the node and coincident elements would split forever.
 3. A k-d tree splits on the median along each axis in turn, so the tree is
    deterministic for a given input order; it is immutable, so moving
    points means a rebuild.

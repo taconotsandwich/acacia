@@ -85,7 +85,7 @@ fn sparse_4096_3d_matches_equivalence_layer_masks_and_low_overlap() {
     });
 
     let snap = crate::engine::snapshot_3d(&world);
-    let mut buf = ZoneQueryBuffer::new(32);
+    let mut buf = ZoneQueryBuffer::new(32).unwrap();
     for (idx, &point) in POINTS_3D.iter().enumerate() {
         let direct = evaluate_zones_3d(&world, point, ZoneLayerMask::ALL, &b.fog, base()).unwrap();
         let q = snap.query(point, ZoneLayerMask::ALL).unwrap();
@@ -142,7 +142,7 @@ fn sparse_4096_2d_matches_equivalence_layer_masks_and_low_overlap() {
     });
 
     let snap = crate::engine::snapshot_2d(&world);
-    let mut buf = ZoneQueryBuffer::new(32);
+    let mut buf = ZoneQueryBuffer::new(32).unwrap();
     for (idx, &point) in POINTS_2D.iter().enumerate() {
         let direct = evaluate_zones_2d(&world, point, ZoneLayerMask::ALL, &b.fog, base()).unwrap();
         let q = snap.query(point, ZoneLayerMask::ALL).unwrap();
@@ -175,7 +175,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     let snap_c3 = crate::engine::snapshot_3d(&complex_3d);
     let (complex_2d, cb2) = complex_shapes_world_2d();
     let snap_c2 = crate::engine::snapshot_2d(&complex_2d);
-    let mut buf = ZoneQueryBuffer::new(ZONES);
+    let mut buf = ZoneQueryBuffer::new(ZONES).unwrap();
 
     for point in POINTS_3D {
         let q = snap_c3.query_into(point, ZoneLayerMask::ALL, &mut buf).unwrap();
@@ -377,7 +377,7 @@ fn reused_query_buffer_performs_zero_heap_allocations() {
     let (complex_2d, _cb2) = complex_shapes_world_2d();
     let snap_c2 = crate::engine::snapshot_2d(&complex_2d);
 
-    let mut buf_256 = ZoneQueryBuffer::new(ZONES);
+    let mut buf_256 = ZoneQueryBuffer::new(ZONES).unwrap();
     let _ = snap_m3
         .query_into(POINTS_3D[0], ZoneLayerMask::ALL, &mut buf_256)
         .unwrap();
@@ -390,7 +390,7 @@ fn reused_query_buffer_performs_zero_heap_allocations() {
     let _ = snap_c2
         .query_into(POINTS_2D[0], ZoneLayerMask::ALL, &mut buf_256)
         .unwrap();
-    let mut buf_sparse = ZoneQueryBuffer::new(32);
+    let mut buf_sparse = ZoneQueryBuffer::new(32).unwrap();
     let _ = snap_s3
         .query_into(POINTS_3D[0], ZoneLayerMask::ALL, &mut buf_sparse)
         .unwrap();
@@ -472,7 +472,7 @@ fn ordered_and_normalized_resolve_allocations_are_bounded() {
     let (multi_2d, b2) = crowded_multi_type_world_2d();
     let snap_m2 = crate::engine::snapshot_2d(&multi_2d);
 
-    let mut buf_256 = ZoneQueryBuffer::new(ZONES);
+    let mut buf_256 = ZoneQueryBuffer::new(ZONES).unwrap();
     let _ = snap_m3
         .query_into(POINTS_3D[0], ZoneLayerMask::ALL, &mut buf_256)
         .unwrap();

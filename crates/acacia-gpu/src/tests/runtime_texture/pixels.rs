@@ -3,7 +3,9 @@ use super::*;
 #[test]
 fn set_get_pixel_rgba8() {
     let mut reg = RuntimeTextureRegistry::new();
-    let h = reg.create(4, 4, TextureFormat::Rgba8Unorm).unwrap();
+    let h = reg
+        .create(4, 4, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
     assert!(reg.set_pixel(h, 1, 2, 1.0, 0.5, 0.0, 1.0));
     let px = reg.get_pixel(h, 1, 2).unwrap();
     assert!((px[0] - 1.0).abs() < 0.01);
@@ -15,7 +17,9 @@ fn set_get_pixel_rgba8() {
 #[test]
 fn rgba8_reads_each_stored_byte_back_as_its_own_channel() {
     let mut reg = RuntimeTextureRegistry::new();
-    let h = reg.create(1, 1, TextureFormat::Rgba8Unorm).unwrap();
+    let h = reg
+        .create(1, 1, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
     assert!(reg.set_pixels(h, &[51, 102, 255, 204]));
     assert_eq!(reg.get_pixel(h, 0, 0), Some([0.2, 0.4, 1.0, 0.8]));
 }
@@ -23,7 +27,9 @@ fn rgba8_reads_each_stored_byte_back_as_its_own_channel() {
 #[test]
 fn set_get_pixel_r8() {
     let mut reg = RuntimeTextureRegistry::new();
-    let h = reg.create(2, 2, TextureFormat::R8Unorm).unwrap();
+    let h = reg
+        .create(2, 2, TextureFormat::R8Unorm, &GraphicsLimits::default())
+        .unwrap();
     assert!(reg.set_pixel(h, 0, 0, 0.75, 0.0, 0.0, 0.0));
     let px = reg.get_pixel(h, 0, 0).unwrap();
     assert!((px[0] - 0.75).abs() < 0.01);
@@ -33,7 +39,9 @@ fn set_get_pixel_r8() {
 #[test]
 fn set_get_pixel_r32f() {
     let mut reg = RuntimeTextureRegistry::new();
-    let h = reg.create(2, 2, TextureFormat::R32Float).unwrap();
+    let h = reg
+        .create(2, 2, TextureFormat::R32Float, &GraphicsLimits::default())
+        .unwrap();
     assert!(reg.set_pixel(h, 1, 1, 3.5, 0.0, 0.0, 0.0));
     let px = reg.get_pixel(h, 1, 1).unwrap();
     assert!((px[0] - 3.5).abs() < 1e-5);
@@ -42,7 +50,9 @@ fn set_get_pixel_r32f() {
 #[test]
 fn pixel_out_of_bounds() {
     let mut reg = RuntimeTextureRegistry::new();
-    let h = reg.create(2, 2, TextureFormat::Rgba8Unorm).unwrap();
+    let h = reg
+        .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
     assert!(!reg.set_pixel(h, 2, 0, 1.0, 1.0, 1.0, 1.0));
     assert!(reg.get_pixel(h, 0, 2).is_none());
 }
@@ -50,7 +60,9 @@ fn pixel_out_of_bounds() {
 #[test]
 fn set_pixels_roundtrip() {
     let mut reg = RuntimeTextureRegistry::new();
-    let h = reg.create(2, 2, TextureFormat::Rgba8Unorm).unwrap();
+    let h = reg
+        .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
     let data: Vec<u8> = (0..16).collect();
     assert!(reg.set_pixels(h, &data));
     let got = reg.get_pixels(h).unwrap();
@@ -60,7 +72,9 @@ fn set_pixels_roundtrip() {
 #[test]
 fn set_pixels_wrong_length() {
     let mut reg = RuntimeTextureRegistry::new();
-    let h = reg.create(2, 2, TextureFormat::Rgba8Unorm).unwrap();
+    let h = reg
+        .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
     let data = vec![0u8; 8]; // too short
     assert!(!reg.set_pixels(h, &data));
 }
@@ -68,7 +82,9 @@ fn set_pixels_wrong_length() {
 #[test]
 fn set_pixel_marks_dirty() {
     let mut reg = RuntimeTextureRegistry::new();
-    let h = reg.create(2, 2, TextureFormat::Rgba8Unorm).unwrap();
+    let h = reg
+        .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
     assert!(!reg.get(h).unwrap().state.gpu_dirty);
     reg.set_pixel(h, 0, 0, 1.0, 0.0, 0.0, 1.0);
     assert!(reg.get(h).unwrap().state.gpu_dirty);
@@ -90,7 +106,9 @@ fn f16_roundtrip() {
 #[test]
 fn half_float_subnormals_read_back_as_their_exact_value() {
     let mut reg = RuntimeTextureRegistry::new();
-    let h = reg.create(1, 1, TextureFormat::Rg16Float).unwrap();
+    let h = reg
+        .create(1, 1, TextureFormat::Rg16Float, &GraphicsLimits::default())
+        .unwrap();
     // The smallest subnormal half, then the one whose top mantissa bit alone is set.
     assert!(reg.set_pixels(h, &[0x01, 0x00, 0x00, 0x02]));
     assert_eq!(
@@ -125,7 +143,9 @@ fn from_u8_maps_each_texture_format_code() {
 #[test]
 fn rg8_write_pixel_rounds_each_channel_to_nearest_byte() {
     let mut reg = RuntimeTextureRegistry::new();
-    let h = reg.create(1, 1, TextureFormat::Rg8Unorm).unwrap();
+    let h = reg
+        .create(1, 1, TextureFormat::Rg8Unorm, &GraphicsLimits::default())
+        .unwrap();
     assert!(reg.set_pixel(h, 0, 0, 0.5, 0.5, 0.0, 0.0));
     assert_eq!(reg.get_pixels(h).unwrap(), &[128, 128]);
 }

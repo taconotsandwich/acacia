@@ -21,6 +21,8 @@ pub enum TweenError {
     SessionResetInProgress,
     #[error("tween runtime is already initialized with different capacities")]
     InitializationMismatch,
+    #[error("tween capacities need more memory than could be allocated")]
+    Allocation,
 }
 
 pub fn validate_time(value: f64) -> Result<(), TweenError> {

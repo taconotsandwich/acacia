@@ -47,6 +47,22 @@ impl TweenCapacity {
     }
 }
 
+/// An empty vector with room for exactly `capacity` items. Capacities come
+/// from scripts, so the room is reserved fallibly: an allocator that refuses
+/// fails the install with [`TweenError::Allocation`] instead of aborting.
+pub(crate) fn reserved<T>(capacity: usize) -> Result<Vec<T>, TweenError> {
+    let mut items = Vec::new();
+    items.try_reserve_exact(capacity).map_err(|_| TweenError::Allocation)?;
+    Ok(items)
+}
+
+/// `capacity` copies of `value`, reserved as [`reserved`] reserves.
+pub(crate) fn filled<T: Clone>(capacity: usize, value: T) -> Result<Vec<T>, TweenError> {
+    let mut items = reserved(capacity)?;
+    items.resize(capacity, value);
+    Ok(items)
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TweenStatistics {
     pub live_tweens: u32,

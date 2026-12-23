@@ -180,7 +180,7 @@ fn runtime_srgb_texture_allocates_srgb_and_roundtrips() {
     let mut registry = RuntimeTextureRegistry::new();
     let mut textures = TextureStore::new();
     let handle = registry
-        .create(WIDTH, HEIGHT, GpuTextureFormat::Rgba8UnormSrgb)
+        .create(WIDTH, HEIGHT, GpuTextureFormat::Rgba8UnormSrgb, gpu.limits())
         .expect("non-zero runtime texture");
 
     let mut pixels = Vec::with_capacity(PIXELS * 4);

@@ -693,3 +693,49 @@ fn point_ray_and_nearest_queries_match_brute_force_in_2d() {
     assert!(empty.nearest(Vec2::ZERO).is_none());
     assert!(empty.raycast(Vec2::ZERO, Vec2::X, 10.0).is_none());
 }
+
+#[test]
+fn coincident_points_without_a_depth_limit_stop_splitting_at_f32_precision() {
+    let config = SpatialMapConfig3D {
+        bounds: Aabb3D::from_min_max(Vec3::splat(-1024.0), Vec3::splat(1024.0)),
+        max_leaf_elements: 1,
+        max_depth: u32::MAX,
+    };
+    let mut map: SpatialMap3D<u32> = SpatialMap3D::new(config);
+    let point = Aabb3D::from_min_max(Vec3::splat(3.0), Vec3::splat(3.0));
+    let handles: Vec<_> = (0..64).map(|value| map.insert(point, value)).collect();
+    assert_eq!(map.len(), 64);
+
+    let mut hits: Vec<u32> = map.query_aabb(point).copied().collect();
+    hits.sort();
+    assert_eq!(hits, (0..64).collect::<Vec<_>>());
+    assert_eq!(map.query_sphere(Vec3::splat(3.0), 0.5).count(), 64);
+    let elsewhere = Aabb3D::from_min_max(Vec3::splat(-2.0), Vec3::splat(-1.0));
+    assert_eq!(map.query_aabb(elsewhere).count(), 0);
+
+    for (value, handle) in handles.into_iter().enumerate() {
+        assert_eq!(map.remove(handle), Some(value as u32));
+    }
+    assert!(map.is_empty());
+    assert_eq!(map.query_aabb(point).count(), 0);
+}
+
+#[test]
+fn coincident_points_stop_splitting_where_the_center_overflows() {
+    let config = SpatialMapConfig2D {
+        bounds: Rect::from_min_max(Vec2::new(-3.0e38, 1.0e38), Vec2::new(3.0e38, 3.0e38)),
+        max_leaf_elements: 1,
+        max_depth: u32::MAX,
+    };
+    let mut map: SpatialMap2D<u32> = SpatialMap2D::new(config);
+    let point = Rect::from_min_max(Vec2::new(5.0, 2.0e38), Vec2::new(5.0, 2.0e38));
+    let handles: Vec<_> = (0..16).map(|value| map.insert(point, value)).collect();
+
+    let mut hits: Vec<u32> = map.query_rect(point).copied().collect();
+    hits.sort();
+    assert_eq!(hits, (0..16).collect::<Vec<_>>());
+    for (value, handle) in handles.into_iter().enumerate() {
+        assert_eq!(map.remove(handle), Some(value as u32));
+    }
+    assert!(map.is_empty());
+}

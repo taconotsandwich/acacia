@@ -120,8 +120,8 @@ fn benchmark_suite(criterion: &mut Criterion) {
     let (complex_2d, cb2) = complex_shapes_world_2d();
     let snap_complex_2d = acacia_zone::engine::snapshot_2d(&complex_2d);
 
-    let mut buf_256 = ZoneQueryBuffer::new(workload::ZONES);
-    let mut buf_sparse = ZoneQueryBuffer::new(32);
+    let mut buf_256 = ZoneQueryBuffer::new(workload::ZONES).unwrap();
+    let mut buf_sparse = ZoneQueryBuffer::new(32).unwrap();
 
     // 8-point loop cases (throughput reports per-point; record_measurement writes per-point ns).
     let mut group = configure_group(criterion, "zone_wall_8pt", 8);

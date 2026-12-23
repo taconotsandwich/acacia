@@ -1,6 +1,6 @@
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_gpu::render_texture::{RenderTexture, RenderTextureRegistry};
-use acacia_rhi::Handle;
+use acacia_rhi::{GraphicsLimits, Handle};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -34,12 +34,14 @@ pub extern "C" fn acacia_render_texture_create(
                 RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true).with_gpu(true));
             let world = &mut *gpu_resources.world;
             let reg = world.resource_mut::<RenderTextureRegistry>();
-            let created = if let (Some(gpu), Some(texture_store)) =
+            let (created, limit) = if let (Some(gpu), Some(texture_store)) =
                 (gpu_resources.gpu.as_ref(), gpu_resources.textures.as_mut())
             {
-                reg.create_with_gpu(width, height, fmt, gpu, texture_store)
+                let limit = gpu.limits().max_texture_dimension_2d;
+                (reg.create_with_gpu(width, height, fmt, gpu, texture_store), limit)
             } else {
-                reg.create(width, height, fmt)
+                let limit = GraphicsLimits::default().max_texture_dimension_2d;
+                (reg.create(width, height, fmt), limit)
             };
             match created {
                 Some(handle) => {
@@ -47,7 +49,9 @@ pub extern "C" fn acacia_render_texture_create(
                     StatusCode::Ok
                 }
                 None => {
-                    set_last_error("width and height must be non-zero");
+                    set_last_error(&format!(
+                        "width and height must be non-zero and at most {limit} texels, not {width}x{height}"
+                    ));
                     StatusCode::InvalidArgument
                 }
             }

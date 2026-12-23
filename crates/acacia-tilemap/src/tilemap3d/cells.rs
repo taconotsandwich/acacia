@@ -70,6 +70,14 @@ pub fn chunk_cell(key: IVec3, local: u16) -> IVec3 {
     key * CHUNK_SIZE + offset
 }
 
+/// The cells of chunk `key`, cut at `i32::MAX` for the last chunk on an
+/// axis, which no box reaches past.
+fn chunk_box(key: IVec3) -> BoundsInt {
+    let origin = key * CHUNK_SIZE;
+    BoundsInt::from_min_max(origin, origin.saturating_add(IVec3::splat(CHUNK_SIZE)))
+        .expect("a chunk's cells up to i32::MAX form a box")
+}
+
 /// The occupied cells of one 16x16x16 block, sorted by local index.
 #[derive(Debug, Clone, Default)]
 pub struct Chunk3D {
@@ -116,12 +124,16 @@ impl Chunk3D {
     }
 }
 
-/// Growing the cell bounds to hold `cell` overflows `i32`.
+/// Cells a [`TileData3D`], or the [`Tilemap3D`](crate::Tilemap3D) that
+/// edits one, cannot take.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("cell ({}, {}, {}) is too far from tilemap bounds {bounds} to grow them", .cell.x, .cell.y, .cell.z)]
-pub struct TilemapBoundsError3D {
-    pub bounds: BoundsInt,
-    pub cell: IVec3,
+pub enum TilemapBoundsError3D {
+    /// Growing `bounds` to hold `cell` overflows `i32`.
+    #[error("cell ({}, {}, {}) is too far from tilemap bounds {bounds} to grow them", .cell.x, .cell.y, .cell.z)]
+    Overflow { bounds: BoundsInt, cell: IVec3 },
+    /// The chunks that filling `area` needs cannot be allocated.
+    #[error("cannot allocate the chunks of tilemap area {area}")]
+    Allocation { area: BoundsInt },
 }
 
 /// A sparse grid of [`TileCell3D`] in 16x16x16 chunks, with cell bounds that
@@ -237,7 +249,8 @@ impl TileData3D {
     /// Set every cell of `area` to `tile` and report whether any cell
     /// changed. Filling grows the bounds to hold `area`; clearing only
     /// touches the cells inside the bounds. Fails, leaving the data
-    /// unchanged, when the grown bounds overflow `i32`.
+    /// unchanged, when the grown bounds overflow `i32` or the chunks the
+    /// fill needs cannot be allocated.
     pub fn box_fill(&mut self, area: BoundsInt, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
         if area.is_empty() {
             return Ok(false);
@@ -247,10 +260,14 @@ impl TileData3D {
         } else {
             let grown = self.grown_bounds(area.min())?;
             let last = area.max() - IVec3::ONE;
-            let grown = grown.encapsulate(last).ok_or(TilemapBoundsError3D {
+            let grown = grown.encapsulate(last).ok_or(TilemapBoundsError3D::Overflow {
                 bounds: self.bounds,
                 cell: last,
             })?;
+            let fresh = self
+                .reserve_fill(area)
+                .ok_or(TilemapBoundsError3D::Allocation { area })?;
+            self.chunks.extend(fresh);
             // A cell the bounds gain is empty, so filling it changes it.
             self.bounds = grown;
             area
@@ -343,10 +360,52 @@ impl TileData3D {
     }
 
     fn grown_bounds(&self, cell: IVec3) -> Result<BoundsInt, TilemapBoundsError3D> {
-        self.bounds.encapsulate(cell).ok_or(TilemapBoundsError3D {
+        self.bounds.encapsulate(cell).ok_or(TilemapBoundsError3D::Overflow {
             bounds: self.bounds,
             cell,
         })
+    }
+
+    /// Reserve every chunk entry and chunk cell that filling `area` with a
+    /// tile needs, so the fill cannot allocate, and return the empty chunks
+    /// it adds. `None`, with no cell or chunk changed, when the allocator
+    /// refuses them: a script picks the area.
+    fn reserve_fill(&mut self, area: BoundsInt) -> Option<Vec<(IVec3, Chunk3D)>> {
+        let first = chunk_key(area.min());
+        let keys = BoundsInt::from_min_max(first, chunk_key(area.max() - IVec3::ONE) + IVec3::ONE)
+            .expect("the chunk keys of a box form a box");
+        // Counted from the smaller side, so a small fill on a large map
+        // stays as cheap as its cells.
+        let present = if keys.cell_count() <= self.chunks.len() {
+            keys.cells().filter(|key| self.chunks.contains_key(key)).count()
+        } else {
+            self.chunks.keys().filter(|&&key| keys.contains(key)).count()
+        };
+        // `cell_count` saturates, so a key count past `usize` asks for more
+        // than any reservation can give.
+        let missing = keys.cell_count() - present;
+        self.chunks.try_reserve(missing).ok()?;
+        let mut fresh = Vec::new();
+        fresh.try_reserve_exact(missing).ok()?;
+        for key in keys.cells() {
+            let covered = area.intersect(chunk_box(key)).cell_count();
+            match self.chunks.get_mut(&key) {
+                Some(chunk) => {
+                    let inside = chunk
+                        .cells
+                        .iter()
+                        .filter(|&&(local, _)| area.contains(chunk_cell(key, local)))
+                        .count();
+                    chunk.cells.try_reserve_exact(covered - inside).ok()?;
+                }
+                None => {
+                    let mut chunk = Chunk3D::default();
+                    chunk.cells.try_reserve_exact(covered).ok()?;
+                    fresh.push((key, chunk));
+                }
+            }
+        }
+        Some(fresh)
     }
 
     /// Write one cell inside the bounds, stamping its chunk when it changes.
