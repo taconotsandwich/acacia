@@ -210,8 +210,8 @@ impl RhiRenderGraph {
             },
         );
 
-        // Bracket each timed packet on this thread in stable graph order. Worker
-        // callbacks stay parallel; Tracy observes serial begin/end zone pairs.
+        // Bracket each timed packet on this thread in stable graph order; worker
+        // callbacks stay parallel.
         let packets = recording_executor
             .take_results()
             .enumerate()

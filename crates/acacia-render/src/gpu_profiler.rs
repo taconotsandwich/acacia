@@ -7,8 +7,6 @@ use acacia_rhi::SubmissionId;
 
 use crate::TimestampFrame;
 
-#[cfg(feature = "profiler-tracy-gpu")]
-mod calibration;
 mod setup;
 
 pub(crate) use setup::prepare_gpu_profiler;
@@ -31,8 +29,6 @@ pub struct GpuProfiler {
     disabled: bool,
     next_frame: u64,
     dropped_frames: u64,
-    #[cfg(feature = "profiler-tracy-gpu")]
-    tracy: Option<acacia_profiler::tracy_gpu::TracyGpuContext>,
 }
 
 impl Resource for GpuProfiler {}
@@ -64,8 +60,6 @@ impl GpuProfiler {
             disabled: false,
             next_frame: 0,
             dropped_frames: 0,
-            #[cfg(feature = "profiler-tracy-gpu")]
-            tracy: calibration::calibrate(gpu, period_ns),
         })
     }
 
@@ -85,14 +79,6 @@ impl GpuProfiler {
             self.dropped_frames = self.dropped_frames.saturating_add(1);
             return None;
         };
-        #[cfg(feature = "profiler-tracy-gpu")]
-        {
-            self.frames[slot].tracy = self
-                .tracy
-                .as_ref()
-                .filter(|context| acacia_profiler::tracy::is_enabled() && context.is_active())
-                .map(|context| context.frame(self.frames[slot].pool.capacity()));
-        }
         self.recording = Some((slot, frame_number));
         Some(&self.frames[slot])
     }
@@ -120,17 +106,6 @@ impl GpuProfiler {
     }
 
     fn release(&mut self, slot: usize) {
-        #[cfg(feature = "profiler-tracy-gpu")]
-        {
-            if self.frames[slot]
-                .tracy
-                .as_ref()
-                .is_some_and(|frame| frame.has_unreported_spans())
-            {
-                self.tracy = None;
-            }
-            self.frames[slot].tracy = None;
-        }
         self.free.push(slot);
     }
 
@@ -165,13 +140,6 @@ impl GpuProfiler {
                 completed.push(timings);
             } else {
                 self.dropped_frames = self.dropped_frames.saturating_add(1);
-            }
-            #[cfg(feature = "profiler-tracy-gpu")]
-            if let (Some(context), Some(frame)) = (self.tracy.as_mut(), self.frames[pending.slot].tracy.as_mut())
-                && !context.report(frame, &raw.values, raw.valid_bits)
-            {
-                tracing::warn!("GPU clock changed or timestamp order was ambiguous; Tracy GPU reporting disabled");
-                self.tracy = None;
             }
             self.release(pending.slot);
         }

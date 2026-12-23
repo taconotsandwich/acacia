@@ -10,7 +10,6 @@ default = ["profiler"]
 profiler = []
 profiler-gpu = ["profiler"]
 profiler-tracy = ["profiler", "dep:tracy-client"]
-profiler-tracy-gpu = ["profiler-tracy", "profiler-gpu"]
 tracing-layer = ["dep:tracing", "dep:tracing-subscriber"]
 export = ["dep:serde_json"]
 

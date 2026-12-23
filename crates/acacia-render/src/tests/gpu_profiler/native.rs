@@ -22,18 +22,9 @@ fn native_collector_preserves_frame_ids_and_recycles_timestamp_slots() {
         );
         return;
     }
-    #[cfg(feature = "profiler-tracy-gpu")]
-    let _tracy = LiveTracy::enable();
 
     let mut profiler = GpuProfiler::with_limits(&gpu, 2, 3)
         .expect("advertised timestamp support must initialize the native collector");
-    #[cfg(feature = "profiler-tracy-gpu")]
-    if gpu.backend().id == acacia_rhi::BackendId::VULKAN {
-        assert!(
-            profiler.tracy.as_ref().is_some_and(|context| context.is_active()),
-            "native Vulkan startup timestamp calibration must succeed"
-        );
-    }
 
     let buffer = gpu
         .create_buffer(&BufferDescriptor::labeled(
@@ -88,29 +79,6 @@ fn native_collector_preserves_frame_ids_and_recycles_timestamp_slots() {
     assert_eq!(profiler.free.len(), 3);
     assert_eq!(profiler.dropped_frames(), 1, "completed samples must be valid");
     assert!(!profiler.disabled);
-    #[cfg(feature = "profiler-tracy-gpu")]
-    if gpu.backend().id == acacia_rhi::BackendId::VULKAN {
-        assert!(profiler.tracy.as_ref().is_some_and(|context| context.is_active()));
-    }
-}
-
-#[cfg(feature = "profiler-tracy-gpu")]
-struct LiveTracy(bool);
-
-#[cfg(feature = "profiler-tracy-gpu")]
-impl LiveTracy {
-    fn enable() -> Self {
-        let previous = acacia_profiler::tracy::is_enabled();
-        acacia_profiler::tracy::set_enabled(true);
-        Self(previous)
-    }
-}
-
-#[cfg(feature = "profiler-tracy-gpu")]
-impl Drop for LiveTracy {
-    fn drop(&mut self) {
-        acacia_profiler::tracy::set_enabled(self.0);
-    }
 }
 
 fn submit_clears(

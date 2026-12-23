@@ -171,7 +171,7 @@ isolation-profiler-tracy-tests:
 [private, group("feature-isolation")]
 [metadata("id=isolation.render-timestamp-tests", "timeout=900", "host=any", "kind=libtest")]
 isolation-render-timestamp-tests:
-    cargo test --locked -p acacia-render --lib --features profiler-tracy-gpu,parallel -j2 gpu_profiler::tests::
+    cargo test --locked -p acacia-render --lib --features profiler-gpu,parallel -j2 gpu_profiler::tests::
 
 # runtime wasm32 featureless check
 [private, group("feature-isolation")]

@@ -33,7 +33,6 @@ Package: `acacia-core`. Zone: runtime.
 | `trace_export` (`export`) | `export_chrome_trace` |
 | `gpu` (`profiler-gpu`) | `GpuFrameTimings`, `timestamp_delta` |
 | `tracy` (`profiler-tracy`) | Tracy switch, `frame_mark`, `scope`, `TracyScope` |
-| `tracy_gpu` (`profiler-tracy-gpu`) | `TracyGpuContext`, `TracyGpuFrame`, `TracyGpuSpan` |
 | `tracing_layer` (`tracing-layer`) | `ProfilerTracingLayer` |
 | `src/script.rs` | Empty opt-in script surface (scripts use `Profiler` through `acacia-script-rs`) |
 
@@ -103,16 +102,15 @@ attached by frame number. The editor reads `snapshot` or
 
 - `profiler` (default): gates no code here; the GPU and Tracy features
   imply it, and dependents key their own `profiler` features on it.
-- `profiler-gpu`, `profiler-tracy`, `profiler-tracy-gpu`: the `gpu`,
-  `tracy` and `tracy_gpu` modules; with `profiler-tracy` every recorded
-  scope also opens a Tracy span.
+- `profiler-gpu` and `profiler-tracy`: the `gpu` and `tracy` modules; with
+  `profiler-tracy` every recorded scope also opens a Tracy span.
 - `export`: `trace_export`. `tracing-layer`: `tracing_layer`.
 
 ## Testing
 
 - `src/tests/`: one directory per module (`config`, `data`, `gpu`,
-  `scope`, `snapshot`, `state`, `trace_export`, `tracy_gpu`); `snapshot`
-  and `trace_export` pin their output with `insta` snapshots.
+  `scope`, `snapshot`, `state`, `trace_export`); `snapshot` and
+  `trace_export` pin their output with `insta` snapshots.
 - `breadth.acacia-profiler` runs the default features.
 - `isolation.profiler-tracy-tests` runs the library tests with every
   feature.

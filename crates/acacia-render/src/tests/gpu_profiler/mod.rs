@@ -5,14 +5,8 @@ use crate::timestamp_test_support::Fixture;
 
 fn setup(capacity: u32, frames_in_flight: usize) -> (Fixture, GpuProfiler) {
     let fixture = Fixture::new();
-    // Only this fixture's startup query is unavailable. No global Tracy setting
-    // changes, hardware probe, or timeout is needed in an all-features test run.
-    fixture.raw.startup_responses(vec![Err(RhiError::Unsupported {
-        operation: "mock startup calibration",
-    })]);
     let profiler = GpuProfiler::with_limits(&fixture.gpu, capacity, frames_in_flight).unwrap();
     fixture.assert_no_blocking_calls();
-    fixture.raw.state().reads.clear();
     (fixture, profiler)
 }
 

@@ -45,8 +45,6 @@ pub struct State {
     pub video_decode: Option<Fact<bool>>,
     objects: u32,
     responses: BTreeMap<SubmissionId, VecDeque<RhiResult<Option<TimestampResults>>>>,
-    startup_submissions: HashSet<SubmissionId>,
-    startup_responses: VecDeque<RhiResult<Option<TimestampResults>>>,
 }
 
 impl State {
@@ -145,8 +143,6 @@ impl Fixture {
                 video_decode: None,
                 objects: 0,
                 responses: BTreeMap::new(),
-                startup_submissions: HashSet::new(),
-                startup_responses: VecDeque::new(),
             }),
         });
         let mut config = gpu::GraphicsConfig::default();
@@ -209,10 +205,6 @@ impl TestDevice {
             .entry(submission)
             .or_default()
             .push_back(response);
-    }
-
-    pub fn startup_responses(&self, responses: Vec<RhiResult<Option<TimestampResults>>>) {
-        self.state().startup_responses = responses.into();
     }
 
     pub fn writes(&self, submission: SubmissionId) -> Vec<(QuerySetHandle, u32)> {
@@ -290,9 +282,6 @@ impl RhiDevice for TestDevice {
     fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
         let mut state = self.state();
         let id = SubmissionId::new(state.submissions.len() as u64 + 1).unwrap();
-        if submission.label.as_deref() == Some("Tracy startup clock calibration") {
-            state.startup_submissions.insert(id);
-        }
         let mut writes = Vec::new();
         for packet in submission.packets {
             for operation in packet.operations {
@@ -352,12 +341,6 @@ impl RhiDevice for TestDevice {
             .unwrap()
             .1;
         request.validate(descriptor, state.submissions.last().map(|s| s.id))?;
-        if state.startup_submissions.contains(&request.after) {
-            return state
-                .startup_responses
-                .pop_front()
-                .expect("configure the mock startup readback explicitly");
-        }
         state
             .responses
             .get_mut(&request.after)
