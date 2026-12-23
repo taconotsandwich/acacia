@@ -7,6 +7,8 @@ use acacia_editor::{
 
 #[path = "hierarchy_rows/rename.rs"]
 mod rename;
+#[path = "hierarchy_rows/view_as.rs"]
+mod view_as;
 
 /// A fresh world with `count` root nodes and nothing selected.
 fn nodes(thread: &SessionThread, count: usize) -> Vec<String> {

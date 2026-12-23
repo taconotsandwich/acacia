@@ -16,6 +16,10 @@ use acacia_node::EditorIcons;
 /// The deepest row indent the tree shows.
 const DEPTHS: i32 = 16;
 
+/// What the ids of the role switch's radios start with, before the name of the
+/// role each views the Hierarchy as.
+const ROLE_RADIO: &str = "hierarchy-role-";
+
 /// Publishes the world rows as Slint paints them. `press` is the row a
 /// pointer press holds and, once it drags, where it would drop.
 pub fn publish(
@@ -55,7 +59,14 @@ pub fn publish(
                 .text("name", &row.name)
                 .text("fill", fill)
                 .number("depth", f64::from(row.depth.clamp(0, DEPTHS)))
-                .text("tone", if row.active { "" } else { "inactive" })
+                .text(
+                    "tone",
+                    if row.active && row.outside_role.is_none() {
+                        ""
+                    } else {
+                        "inactive"
+                    },
+                )
                 .text("tooltip", row_tooltip(row))
                 .text("chevron-tooltip", if row.expanded { "Collapse" } else { "Expand" })
                 .text("chevron", if row.expanded { "expanded" } else { "collapsed" })
@@ -88,6 +99,11 @@ pub fn publish(
     presentation::flag(doc, "hierarchy-has-mark", !mark.is_empty());
     presentation::text(doc, "hierarchy-mark", &mark);
     presentation::text(doc, "hierarchy-filter", filter);
+    for role in hierarchy::VIEWED_ROLES {
+        let chosen = snapshot.presentation.hierarchy.role == role;
+        presentation::flag(doc, &format!("{ROLE_RADIO}{}", role.as_str()), chosen);
+    }
+    presentation::flag(doc, "hierarchy-role-enabled", !snapshot.play_session_state.is_active());
     let drag = if !filter.is_empty() {
         "filtered"
     } else if target.is_some() {
@@ -98,15 +114,17 @@ pub fn publish(
     presentation::text(doc, "hierarchy-drag", drag);
 }
 
-/// What hovering a row says, as Slint's hierarchy row does: its issues, then
-/// how many scripts it runs, or nothing at all.
+/// What hovering a row says, as Slint's hierarchy row does: its issues, why
+/// the viewed role does not load it, then how many scripts it runs, or nothing
+/// at all.
 pub(crate) fn row_tooltip(row: &hierarchy::HierarchyRow) -> String {
     let scripts = match row.script_count {
         ..=0 => String::new(),
         1 => "1 script".to_owned(),
         count => format!("{count} scripts"),
     };
-    [row.issue_tooltip.as_str(), scripts.as_str()]
+    let outside = row.outside_role.as_deref().unwrap_or_default();
+    [row.issue_tooltip.as_str(), outside, scripts.as_str()]
         .into_iter()
         .filter(|line| !line.is_empty())
         .collect::<Vec<_>>()
@@ -142,6 +160,14 @@ pub(crate) fn handle_tree_panel_action(
 }
 
 pub fn handle(event: &UIEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
+    if event.event_type() == "change"
+        && event.changed() == Some(UIPropertyId::VALUE)
+        && let Some(name) = event.authored_id().strip_prefix(ROLE_RADIO)
+        && let Some(role) = hierarchy::VIEWED_ROLES.into_iter().find(|role| role.as_str() == name)
+    {
+        session.with_session(move |session| session.presentation_mut().hierarchy.role = role)?;
+        return Some(Ok(()));
+    }
     handle_tree_panel_action(
         event,
         session,

@@ -53,6 +53,7 @@ input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 1
 .hierarchy-disclosure-cell { width: 14px; height: 20px; flex-shrink: 0; }
 .hierarchy-disclosure-cell, .folder-name { margin-left: calc(var(--depth, 0) * 12px); }
 .tooltip.row-tip { padding-left: calc(10px + var(--depth, 0) * 12px); }
+.tooltip.row-tip .tooltip-bubble, .tooltip.reason-tip .tooltip-bubble { max-width: 480px; }
 .hierarchy-disclosure { width: 14px; height: 20px; border-radius: var(--r-xs); cursor: pointer; background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 3px; opacity: 0.72; }
 .hierarchy-disclosure:hover { background-color: var(--bg-hover); opacity: 1; }
 .hierarchy-disclosure.expanded { background-image: url(project://assets/ui/icons/chevron-down.png); }
@@ -158,7 +159,12 @@ input::selection { background-color: #2b4a73; }
 input[type="radio"].segmented-radio { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: var(--r-xs); background-color: transparent; cursor: pointer; }
 input[type="radio"].segmented-radio:hover { background-color: var(--bg-hover); }
 input[type="radio"].segmented-radio:checked { background-color: var(--bg-selected); }
+input[type="radio"].segmented-radio:disabled { cursor: default; }
+input[type="radio"].segmented-radio:disabled + span { color: var(--text-3); }
 .preview-modes .segmented-item img { position: relative; width: 14px; height: 14px; }
+.role-modes { flex-shrink: 0; }
+.role-modes .segmented-item { position: relative; height: 18px; padding: 0 5px; cursor: pointer; }
+.role-modes .segmented-item span { position: relative; font-size: var(--fs-caption); }
 .preview-skeleton-modes { display: flex; flex-direction: row; align-items: center; gap: 2px; flex-shrink: 0; }
 .preview-skeleton-modes .flat-button, .preview-controls .flat-button { height: 20px; padding: 0 6px; font-size: var(--fs-caption); background-color: transparent; }
 .preview-skeleton-modes .flat-button:hover, .preview-controls .flat-button:hover { background-color: var(--bg-hover); }

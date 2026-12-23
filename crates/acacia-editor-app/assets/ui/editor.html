@@ -92,9 +92,10 @@
       <div id="inspector-card-bg" class="inspector-card-bg" acacia-bind-class="$item.card-slice"></div>
       <div id="field-header" class="inspector-section" acacia-bind-hidden="!$item.section" acacia-bind-class="$item.header">
         <div class="field-accent" acacia-bind-hidden="!$item.accent"></div>
-        <div id="field-fold" class="field-fold" command="--inspector-section" acacia-bind-class="$item.fold-class">
+        <div id="field-fold" class="field-fold" command="--inspector-section" acacia-bind-class="$item.fold-class" interestfor="field-fold-tip">
           <div id="field-icon" class="field-icon" acacia-bind-hidden="!$item.icon-visible"><div id="field-icon-default" class="asset-icon field-icon-default" acacia-bind-class="$item.default-icon"></div><img id="field-icon-image" class="field-icon-image"></div>
           <label id="field-title" class="field-title" acacia-bind-class="$item.title-tone" acacia-bind-text="$item.section-title"></label>
+          <editor-bound-tooltip text="$item.outside-role" variant="reason-tip" style="position-area: bottom span-right;" id="field-fold-tip"></editor-bound-tooltip>
         </div>
         <button id="field-section" class="field-chevron" command="--inspector-section" acacia-focusable="false" acacia-contextmenu="none" interestfor="field-section-tip">
           <img src="project://assets/ui/icons/chevron-right.png" acacia-bind-hidden="!$item.collapsed">
@@ -291,6 +292,12 @@
             <div class="field-search">
               <div class="hierarchy-search"></div>
               <input id="hierarchy-filter" tabindex="1" placeholder="Filter nodes (name, s:script)" acacia-bind-value="hierarchy-filter">
+            </div>
+            <div id="hierarchy-roles" class="segmented role-modes" interestfor="hierarchy-roles-tip">
+              <label class="segmented-item"><input id="hierarchy-role-any" type="radio" name="hierarchy-role" value="any" class="segmented-radio" acacia-bind-checked="hierarchy-role-any" acacia-bind-disabled="!hierarchy-role-enabled" acacia-focusable="false"><span>Both</span></label>
+              <label class="segmented-item"><input id="hierarchy-role-server" type="radio" name="hierarchy-role" value="server" class="segmented-radio" acacia-bind-checked="hierarchy-role-server" acacia-bind-disabled="!hierarchy-role-enabled" acacia-focusable="false"><span>Server</span></label>
+              <label class="segmented-item"><input id="hierarchy-role-client" type="radio" name="hierarchy-role" value="client" class="segmented-radio" acacia-bind-checked="hierarchy-role-client" acacia-bind-disabled="!hierarchy-role-enabled" acacia-focusable="false"><span>Client</span></label>
+              <editor-tooltip text="Dims what a server or a client would not load." variant="reason-tip" id="hierarchy-roles-tip"></editor-tooltip>
             </div>
           </div>
           <label id="hierarchy-cue" class="hierarchy-cue" acacia-bind-hidden="!hierarchy-has-mark" acacia-bind-text="hierarchy-mark"></label>
