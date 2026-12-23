@@ -3,16 +3,17 @@
 //!
 //! An import cache key does not change when the shape of compiled data does,
 //! so a current import can hold bytes an older engine wrote. Before anything
-//! is packed, the build decodes each compiled UI document and particle effect
-//! and asks the import service to clear the cache entry behind one that does
-//! not decode and import its source again
+//! is packed, the build decodes each compiled UI document, particle effect
+//! and model skin and asks the import service to clear the cache entry behind
+//! one that does not decode and import its source again
 //! (`ProjectImportService::retry_failed_load`), once per object. Packing then
 //! reads the fresh outputs. One that still does not decode fails the build
 //! with both errors.
 
 use std::path::Path;
 
-use acacia_asset::{FailedLoad, ImportTarget, ProjectImportStore};
+use acacia_asset::{AssetRegistry, FailedLoad, ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore};
+use acacia_core::AssetId;
 use acacia_import::{FailedLoadRetry, ProjectImportService};
 
 use crate::error::{AssetBuildError, StaleOutputDecodeError};
@@ -23,6 +24,10 @@ use super::shader_validation::is_particle_effect_type_name;
 use super::{BuildContext, BuildError};
 
 const NODE_ASSET_TYPE_NAME: &str = "acacia.node.nodeasset";
+/// Type name of the skin a model import writes beside its mesh. acacia-build
+/// links acacia-animation3d only with that package, so this is a literal,
+/// pinned to `Skin` by a test.
+pub(super) const SKIN_TYPE_NAME: &str = "acacia.animation3d.skin";
 
 /// Whether `path` and `type_name` identify an imported UI document output.
 fn is_ui_document_output(path: &str, type_name: &str) -> bool {
@@ -73,6 +78,14 @@ pub(super) fn step_reimport_undecodable_outputs(
     Ok(())
 }
 
+/// An imported output a player build decodes.
+struct Decoded<'a> {
+    path: String,
+    type_name: &'a str,
+    asset_id: AssetId,
+    output: &'a ManifestOutput,
+}
+
 /// Every output in the project's import for `target` that a player build
 /// decodes and that does not decode.
 fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec<Undecodable>, BuildError> {
@@ -80,24 +93,48 @@ fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec
     let Some(manifest) = store.manifest(target) else {
         return Ok(Vec::new());
     };
-    let mut undecodable = Vec::new();
-    for entry in store.registry().all_entries() {
+    let registry = store.registry();
+    let sources = registry.all_entries().iter().filter_map(|entry| {
         let type_name = entry.type_name();
         if !is_ui_document_output(entry.path(), type_name) && !is_particle_effect_type_name(type_name) {
-            continue;
+            return None;
         }
-        let Some(output) = manifest.output(entry.id()) else {
+        manifest.output(entry.id()).map(|output| Decoded {
+            path: entry.path().to_owned(),
+            type_name,
+            asset_id: entry.id(),
+            output,
+        })
+    });
+    let skins = manifest.all_records().flat_map(|record| {
+        record
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == SKIN_TYPE_NAME)
+            .map(move |output| Decoded {
+                path: subasset_path(registry, record, output),
+                type_name: SKIN_TYPE_NAME,
+                asset_id: output.asset_id,
+                output,
+            })
+    });
+    let mut undecodable = Vec::new();
+    for Decoded {
+        path,
+        type_name,
+        asset_id,
+        output,
+    } in sources.chain(skins)
+    {
+        let Some(bytes) = store.read_output(target, asset_id).map_err(import_store_error)? else {
             continue;
         };
-        let Some(bytes) = store.read_output(target, entry.id()).map_err(import_store_error)? else {
-            continue;
-        };
-        if let Some(Err(error)) = decode(entry.path(), type_name, &bytes) {
+        if let Some(Err(error)) = decode(&path, type_name, &bytes) {
             undecodable.push(Undecodable {
-                path: entry.path().to_owned(),
+                path,
                 type_name: type_name.to_owned(),
                 failed: FailedLoad {
-                    asset_id: entry.id(),
+                    asset_id,
                     object_sha256: output.object_sha256.clone(),
                     message: error.to_string(),
                 },
@@ -107,6 +144,19 @@ fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec
     Ok(undecodable)
 }
 
+/// The path of `output` of `record`: its source's path, and the subasset as
+/// the fragment, as asset keys name a subasset.
+fn subasset_path(registry: &AssetRegistry, record: &ImportRecord, output: &ManifestOutput) -> String {
+    let primary = record.action.primary();
+    let source = registry
+        .lookup(primary.asset_id())
+        .map_or_else(|| primary.source_key().as_str(), |entry| entry.path());
+    match &output.subasset {
+        Some(subasset) => format!("{source}#{subasset}"),
+        None => source.to_owned(),
+    }
+}
+
 /// Whether `bytes` of an output of `type_name` decode, or `None` when this
 /// build does not decode that type.
 fn decode(path: &str, type_name: &str, bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
@@ -114,6 +164,8 @@ fn decode(path: &str, type_name: &str, bytes: &[u8]) -> Option<Result<(), StaleO
         decode_ui_document(bytes)
     } else if is_particle_effect_type_name(type_name) {
         decode_particle_effect(bytes)
+    } else if type_name == SKIN_TYPE_NAME {
+        decode_skin(bytes)
     } else {
         None
     }
@@ -152,5 +204,20 @@ fn decode_particle_effect(bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeEr
 /// decodes one.
 #[cfg(not(any(feature = "acacia-particles2d", feature = "acacia-particles3d")))]
 fn decode_particle_effect(_bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
+    None
+}
+
+#[cfg(feature = "acacia-animation3d")]
+fn decode_skin(bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
+    Some(
+        acacia_animation3d::asset_codec::decode::<acacia_animation3d::Skin>(bytes)
+            .map(drop)
+            .map_err(StaleOutputDecodeError::from),
+    )
+}
+
+/// Without the acacia-animation3d package a model imports no skin.
+#[cfg(not(feature = "acacia-animation3d"))]
+fn decode_skin(_bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
     None
 }

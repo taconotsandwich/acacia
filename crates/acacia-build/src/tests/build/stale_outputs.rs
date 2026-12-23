@@ -1,5 +1,6 @@
 use super::*;
 use acacia_asset::{ImportTarget, ProjectImportStore, Sha256Digest};
+use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
 use acacia_project::manifest::ImportCacheRetry;
 
@@ -24,11 +25,27 @@ fn imported_project(
     import_cache_retry: Option<ImportCacheRetry>,
     sources: &[(&str, &str)],
 ) -> (tempfile::TempDir, BuildContext, ProjectImportService) {
+    imported_project_with_packages(import_cache_retry, &["acacia-ui"], sources)
+}
+
+/// [`imported_project`] with the engine `packages` the project enables.
+fn imported_project_with_packages(
+    import_cache_retry: Option<ImportCacheRetry>,
+    packages: &[&str],
+    sources: &[(&str, &str)],
+) -> (tempfile::TempDir, BuildContext, ProjectImportService) {
     let project = tempfile::tempdir().unwrap();
+    let enabled = packages
+        .iter()
+        .map(|package| format!("\"{package}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
     std::fs::write(
         project.path().join("acacia.toml"),
-        "[project]\nname = \"stale-outputs\"\n[engine]\nversion = \"0.1.0\"\n\
-         [engine.packages]\nenabled = [\"acacia-ui\"]\n",
+        format!(
+            "[project]\nname = \"stale-outputs\"\n[engine]\nversion = \"0.1.0\"\n\
+             [engine.packages]\nenabled = [{enabled}]\n"
+        ),
     )
     .unwrap();
     for (path, text) in sources {
@@ -50,12 +67,22 @@ fn imported_project(
     (project, ctx, service)
 }
 
+/// The id of the source at `path`.
+fn source_id(project_root: &Path, path: &str) -> AssetId {
+    let store = ProjectImportStore::open(project_root).unwrap();
+    store.registry().lookup_by_path(path).unwrap().id()
+}
+
 /// Replace the published output of `path` with `bytes` under the same import
 /// action, as an engine that wrote another shape would have left it, and
 /// return the digest of the bytes.
 fn make_output_stale(project_root: &Path, target: &ImportTarget, path: &str, bytes: &[u8]) -> Sha256Digest {
+    make_output_stale_by_id(project_root, target, source_id(project_root, path), bytes)
+}
+
+/// [`make_output_stale`] for the output `id`, a source's or a subasset's.
+fn make_output_stale_by_id(project_root: &Path, target: &ImportTarget, id: AssetId, bytes: &[u8]) -> Sha256Digest {
     let store = ProjectImportStore::open(project_root).unwrap();
-    let id = store.registry().lookup_by_path(path).unwrap().id();
     let mut record = store
         .manifest(target)
         .and_then(|manifest| manifest.record_for_output(id))
@@ -68,7 +95,8 @@ fn make_output_stale(project_root: &Path, target: &ImportTarget, path: &str, byt
     std::fs::write(&staged, bytes).unwrap();
     let prepared = savepoint.prepare(&[staged]).unwrap();
     let stale = prepared.outputs().next().unwrap().object_sha256().clone();
-    record.outputs[0].object_sha256 = stale.clone();
+    let output = record.outputs.iter_mut().find(|output| output.asset_id == id).unwrap();
+    output.object_sha256 = stale.clone();
     write.manifest_mut(target).upsert(record).unwrap();
     write.publish_savepoint(prepared).unwrap();
     write.commit().unwrap();
@@ -76,8 +104,11 @@ fn make_output_stale(project_root: &Path, target: &ImportTarget, path: &str, byt
 }
 
 fn published_output(project_root: &Path, target: &ImportTarget, path: &str) -> (Sha256Digest, Vec<u8>) {
+    published_output_by_id(project_root, target, source_id(project_root, path))
+}
+
+fn published_output_by_id(project_root: &Path, target: &ImportTarget, id: AssetId) -> (Sha256Digest, Vec<u8>) {
     let store = ProjectImportStore::open(project_root).unwrap();
-    let id = store.registry().lookup_by_path(path).unwrap().id();
     let digest = store
         .manifest(target)
         .and_then(|manifest| manifest.output(id))
@@ -185,5 +216,61 @@ fn an_output_that_fails_again_after_the_retry_fails_the_build_with_both_errors()
         "unexpected error: {error:?}"
     );
     assert_eq!(published_output(project.path(), &target, SPARKS).0, first);
+    service.shutdown().unwrap();
+}
+
+#[cfg(feature = "acacia-animation3d")]
+#[test]
+fn the_skin_type_name_is_the_skin_assets() {
+    use acacia_core::Asset;
+
+    assert_eq!(
+        crate::build::stale_outputs::SKIN_TYPE_NAME,
+        acacia_animation3d::Skin::TYPE_NAME
+    );
+}
+
+#[cfg(all(feature = "acacia-animation3d", feature = "acacia-import-gltf"))]
+#[test]
+fn a_skin_baked_with_four_joints_a_vertex_is_imported_again_from_source() {
+    const SKINNED: &str = "assets/models/skinned.gltf";
+    let gltf = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-gltf/tests/fixtures/SimpleSkinEmbedded.gltf"),
+    )
+    .unwrap();
+    let (project, ctx, service) =
+        imported_project_with_packages(None, &["acacia-animation3d", "acacia-import-gltf"], &[(SKINNED, &gltf)]);
+    let target = ctx.import_target().unwrap();
+    let skin = {
+        let store = ProjectImportStore::open(project.path()).unwrap();
+        store
+            .manifest(&target)
+            .unwrap()
+            .all_records()
+            .flat_map(|record| record.outputs.iter())
+            .find(|output| output.type_name == crate::build::stale_outputs::SKIN_TYPE_NAME)
+            .expect("the model imports a skin")
+            .asset_id
+    };
+    // The shape an engine with four joints a vertex wrote: the skeleton, each
+    // vertex's four joints then four weights, and the bind correction.
+    let four_joints = acacia_binary::typed_payload::encode(
+        crate::build::stale_outputs::SKIN_TYPE_NAME,
+        &(
+            AssetId::new(),
+            vec![([0_u16, 1, 0, 0], [0.5_f32, 0.5, 0.0, 0.0]); 4],
+            Vec::<[f32; 16]>::new(),
+        ),
+    )
+    .unwrap();
+    let stale = make_output_stale_by_id(project.path(), &target, skin, &four_joints);
+
+    step_reimport_undecodable_outputs(&ctx, &service).unwrap();
+
+    let (digest, bytes) = published_output_by_id(project.path(), &target, skin);
+    assert_ne!(digest, stale);
+    let fresh =
+        acacia_animation3d::asset_codec::decode::<acacia_animation3d::Skin>(&bytes).expect("the fresh skin decodes");
+    assert!(acacia_animation3d::engine::skin_influences(&fresh).vertex_count() > 0);
     service.shutdown().unwrap();
 }
