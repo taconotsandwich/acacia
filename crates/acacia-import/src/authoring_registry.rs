@@ -19,10 +19,16 @@
 //! [`AuthoringComponents::validate_enabled_packages`] then checks canonical
 //! keys against the project's enabled packages.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use acacia_api_desc::DescriptorId;
-use acacia_node::{NodeComponentRegistry, NodeFile};
+use acacia_api_desc::{ComponentDescriptor, DescriptorId, FieldId, FieldType, RoleScope};
+use acacia_asset::RuntimeRole;
+use acacia_binary::Value;
+use acacia_node::file::{
+    COMPONENT_FIELDS_FIELD, component_storage_key, decode_component_fields, try_decode_component_payload,
+};
+use acacia_node::{NodeComponent, NodeComponentRegistry, NodeData, NodeFile, NodeRole};
+use uuid::Uuid;
 
 /// The authoring component registry paired with each descriptor's owning
 /// engine package(s), so a build can reject components a game disables.
@@ -320,33 +326,159 @@ impl AuthoringComponents {
         issues
     }
 
-    /// Remove every component whose owning engine packages `keeps` all
-    /// refuses, from every node of `node_file`. Components with no owners
-    /// entry (script and native-plugin components) stay. Returns the removed
-    /// components' names, once each, in sorted order.
-    pub fn strip_components_outside(&self, node_file: &mut NodeFile, keeps: impl Fn(&str) -> bool) -> Vec<String> {
-        let mut stripped = std::collections::BTreeSet::new();
+    /// Leave out of `node_file`, whose component keys are descriptor ids,
+    /// what does not belong in a game of `role`. Returns the names of what was
+    /// removed: the nodes in file order, then the components, once each, in
+    /// sorted order. When it returns none, the file is as it was.
+    ///
+    /// A node goes, with its children, when the role it is in is the other
+    /// one: its own [`NodeRole`], or else its parent's. A component goes when
+    /// its descriptor's role is the other one, or when `keeps` refuses every
+    /// engine package that owns it; script and native-plugin components have
+    /// no owner here and stay. A component field of a remaining node that
+    /// names a removed node is emptied, which is what saving the component
+    /// writes when its target was deleted. A script field keeps its id: it is
+    /// looked up when a script uses it, and finds no node.
+    ///
+    /// Fails, for either role and with the file as it was, with an issue for
+    /// each node whose role is the other than the one of a node above it,
+    /// since no game would hold that node, and for each role that does not
+    /// decode.
+    pub fn filter_for_role(
+        &self,
+        node_file: &mut NodeFile,
+        role: RuntimeRole,
+        keeps: impl Fn(&str) -> bool,
+    ) -> Result<Vec<String>, Vec<String>> {
+        let role = match role {
+            RuntimeRole::Client => RoleScope::Client,
+            RuntimeRole::Server => RoleScope::Server,
+        };
+        let outside = nodes_outside(node_file, role)?;
+        let mut removed = Vec::new();
+        node_file.nodes.retain(|node| {
+            let stays = !outside.contains(&node.id);
+            if !stays {
+                removed.push(node.name.to_string());
+            }
+            stays
+        });
+
+        let mut stripped = BTreeSet::new();
         for node in &mut node_file.nodes {
-            node.components.retain(|key, _| {
+            node.components.retain(|key, payload| {
                 let Ok(descriptor_id) = key.parse::<DescriptorId>() else {
                     return true;
                 };
-                let Some(owners) = self.owners.get(&descriptor_id) else {
+                let Some(registration) = self.registry.get_by_descriptor_id(descriptor_id) else {
                     return true;
                 };
-                if owners.iter().any(|owner| keeps(owner)) {
+                let descriptor = &registration.component_descriptor;
+                let owners = self.owners.get(&descriptor_id);
+                if descriptor.role.includes(role) && owners.is_none_or(|owners| owners.iter().any(|owner| keeps(owner)))
+                {
+                    empty_references(descriptor, payload, &outside);
                     return true;
                 }
-                let component = self
-                    .registry
-                    .get_by_descriptor_id(descriptor_id)
-                    .map(|descriptor| descriptor.name.to_owned())
-                    .unwrap_or_else(|| key.clone());
-                stripped.insert(component);
+                stripped.insert(registration.name.to_owned());
                 false
             });
         }
-        stripped.into_iter().collect()
+        removed.extend(stripped);
+        Ok(removed)
+    }
+}
+
+/// The nodes of `node_file` that are not in `role`, or an issue for each node
+/// whose role conflicts with the one it inherits or does not decode.
+fn nodes_outside(node_file: &NodeFile, role: RoleScope) -> Result<HashSet<Uuid>, Vec<String>> {
+    let mut children: HashMap<Option<Uuid>, Vec<&NodeData>> = HashMap::new();
+    for node in &node_file.nodes {
+        children.entry(node.parent).or_default().push(node);
+    }
+
+    let mut outside = HashSet::new();
+    let mut issues = Vec::new();
+    // Parents before children, each with the node above it that names the one
+    // role it covers. Taking a node's children out of the map visits every
+    // node once, whatever its parent says.
+    let mut pending: Vec<(&NodeData, Option<(&NodeData, RoleScope)>)> = Vec::new();
+    pending.extend(children.remove(&None).into_iter().flatten().map(|root| (root, None)));
+    let mut next = 0;
+    while let Some(&(node, inherited)) = pending.get(next) {
+        next += 1;
+        let own = node_role(node).unwrap_or_else(|issue| {
+            issues.push(issue);
+            RoleScope::Any
+        });
+        let named = match inherited {
+            Some((above, scope)) => {
+                if !own.includes(scope) {
+                    issues.push(format!(
+                        "node '{}' is only in the {}, but node '{}' above it is only in the {} with all its \
+                         children, so no game would hold '{}'; give both one role, or move '{}' out",
+                        node.name,
+                        own.as_str(),
+                        above.name,
+                        scope.as_str(),
+                        node.name,
+                        node.name
+                    ));
+                }
+                inherited
+            }
+            None => (own != RoleScope::Any).then_some((node, own)),
+        };
+        if named.is_some_and(|(_, scope)| !scope.includes(role)) {
+            outside.insert(node.id);
+        }
+        pending.extend(
+            children
+                .remove(&Some(node.id))
+                .into_iter()
+                .flatten()
+                .map(|child| (child, named)),
+        );
+    }
+    if issues.is_empty() { Ok(outside) } else { Err(issues) }
+}
+
+/// The role `node` names itself: `Any` without a [`NodeRole`].
+fn node_role(node: &NodeData) -> Result<RoleScope, String> {
+    let descriptor = NodeRole::component_descriptor();
+    let key = component_storage_key(descriptor.id);
+    let Some(payload) = node.components.get(&key) else {
+        return Ok(RoleScope::Any);
+    };
+    let issue = |error: &dyn std::fmt::Display| format!("node '{}': {}: {error}", node.name, descriptor.name);
+    let payload = try_decode_component_payload(&key, payload).map_err(|error| issue(&error))?;
+    let fields = decode_component_fields(&descriptor, &payload.fields).map_err(|error| issue(&error))?;
+    NodeRole::decode_component(&Value::Table(fields))
+        .map(|component| component.role)
+        .map_err(|error| issue(&error))
+}
+
+/// Empties every node reference in `payload`, a component described by
+/// `descriptor`, that names a node in `removed`.
+fn empty_references(descriptor: &ComponentDescriptor, payload: &mut Value, removed: &HashSet<Uuid>) {
+    let Some(fields) = payload
+        .as_table_mut()
+        .and_then(|table| table.get_mut(COMPONENT_FIELDS_FIELD))
+        .and_then(Value::as_table_mut)
+    else {
+        return;
+    };
+    for field in descriptor
+        .fields
+        .iter()
+        .filter(|field| field.ty == FieldType::EntityRef)
+    {
+        let id = FieldId::from_component_field(&descriptor.key, &field.name);
+        if let Some(Value::String(target)) = fields.get_mut(&id.to_string())
+            && Uuid::parse_str(target.trim()).is_ok_and(|target| removed.contains(&target))
+        {
+            target.clear();
+        }
     }
 }
 

@@ -278,4 +278,63 @@ path = "Keyboard/Space"
             "Camera2D belongs to rendering2d, which the server does not run"
         );
     }
+
+    /// The bytes the node importer writes for a `Lamp`, its server-only child
+    /// `Timer` and `Timer`'s child, which names `child_role`.
+    fn node_with_roles(child_role: &str) -> Vec<u8> {
+        let node = |name: &str, number: u8, parent: Option<u8>, role: &str| {
+            let id = |number: u8| format!("f3000000-0000-0000-0000-00000000000{number}");
+            let parent = parent.map(|parent| format!("parent = \"{}\"\n", id(parent)));
+            format!(
+                "[[node]]\nid = \"{}\"\nname = \"{name}\"\norder = 0\ndimension = \"general\"\n{}\
+                 [node.components.NodeRole]\nrole = \"{role}\"\n",
+                id(number),
+                parent.unwrap_or_default()
+            )
+        };
+        let text = format!(
+            "[node_file]\nid = \"f3000000-0000-0000-0000-000000000000\"\nname = \"lamp\"\n\
+             format_version = {NODE_FORMAT}\n{}{}{}",
+            node("Lamp", 1, None, "any"),
+            node("Timer", 2, Some(1), "server"),
+            node("Bell", 3, Some(2), child_role),
+        );
+        importer_output(&acacia_node::parse_node_file(&text).unwrap())
+    }
+
+    #[test]
+    fn a_node_asset_ships_without_the_nodes_of_the_other_role() {
+        let imported = node_with_roles("server");
+        let node = FixtureAsset::new("lamp.acacia", NODE_ASSET_TYPE, "node").with_payload(imported.clone());
+        let node_id = node.id;
+        let assets = [node];
+        let shipped = |role| {
+            let dir = tempfile::tempdir().unwrap();
+            let (ctx, result) = build_project(dir.path(), role, "[]", &assets);
+            result.unwrap();
+            read_group_asset(&ctx.paths.product_dir().join("data/groups/core.group"), node_id).1
+        };
+        assert_eq!(shipped(RuntimeRole::Server), imported);
+        let client = acacia_node::binary::read::read_binary(&shipped(RuntimeRole::Client)).unwrap();
+        let names = client.nodes.iter().map(|node| &*node.name).collect::<Vec<_>>();
+        assert_eq!(names, ["Lamp"]);
+    }
+
+    #[test]
+    fn a_node_asset_with_a_node_no_role_holds_fails_both_builds() {
+        let node = FixtureAsset::new("lamp.acacia", NODE_ASSET_TYPE, "node").with_payload(node_with_roles("client"));
+        let assets = [node];
+        for role in [RuntimeRole::Client, RuntimeRole::Server] {
+            let dir = tempfile::tempdir().unwrap();
+            let (_, result) = build_project(dir.path(), role, "[]", &assets);
+            match content_group_error(result) {
+                crate::error::ContentGroupBuildError::UnpackableImportedNode { asset_path, issues } => {
+                    assert_eq!(asset_path, "assets/lamp.acacia");
+                    assert_eq!(issues.len(), 1, "{issues:?}");
+                    assert!(issues[0].contains("'Bell'") && issues[0].contains("'Timer'"), "{issues:?}");
+                }
+                other => panic!("expected UnpackableImportedNode, got: {other:?}"),
+            }
+        }
+    }
 }

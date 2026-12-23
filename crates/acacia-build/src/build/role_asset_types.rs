@@ -68,16 +68,14 @@ impl RoleAssetTypes {
     }
 }
 
-/// Removes from `node_file` every component whose owning packages all stay
-/// out of a dedicated server's runtime set, and returns their names. A client
-/// build keeps every component: the project's package set is its runtime set.
-pub(super) fn strip_components_outside_role(
+/// Leaves out of `node_file` the nodes and components that do not belong in
+/// this build's role, with the components of packages outside its runtime
+/// set, and returns their names, or an issue for each node whose role is
+/// wrong ([`AuthoringComponents::filter_for_role`]).
+pub(super) fn filter_nodes_for_role(
     ctx: &BuildContext,
     components: &AuthoringComponents,
     node_file: &mut NodeFile,
-) -> Vec<String> {
-    if !ctx.role.is_server() {
-        return Vec::new();
-    }
-    components.strip_components_outside(node_file, |package| ctx.runtime_includes(package))
+) -> Result<Vec<String>, Vec<String>> {
+    components.filter_for_role(node_file, ctx.role, |package| ctx.runtime_includes(package))
 }

@@ -352,7 +352,12 @@ fn pack_node_file(
         }
         .into());
     }
-    super::role_asset_types::strip_components_outside_role(ctx, authoring, &mut tree_file);
+    super::role_asset_types::filter_nodes_for_role(ctx, authoring, &mut tree_file).map_err(|issues| {
+        AssetBuildError::UnpackableComponents {
+            path: source_path.to_path_buf(),
+            issues,
+        }
+    })?;
     let decode_issues =
         super::node_validation::validate_canonical_components(authoring, &tree_file, Some(&ctx.project_dir));
     if !decode_issues.is_empty() {
