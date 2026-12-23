@@ -1,4 +1,31 @@
+use std::collections::BTreeMap;
+
 use super::*;
+
+/// The launch values in the query of `address`, read by the rules by which
+/// `acacia-runtime` reads those of a page.
+pub(super) fn page_launch_values(address: &str) -> BTreeMap<String, String> {
+    let (_, query) = address.split_once('?').expect("the address has a query");
+    query
+        .split('&')
+        .map(|parameter| {
+            let (key, value) = parameter.split_once('=').expect("a parameter has a value");
+            let mut bytes = Vec::new();
+            let mut encoded = value.bytes();
+            while let Some(byte) = encoded.next() {
+                bytes.push(match byte {
+                    b'%' => {
+                        let digits: Vec<u8> = encoded.by_ref().take(2).collect();
+                        u8::from_str_radix(std::str::from_utf8(&digits).unwrap(), 16).unwrap()
+                    }
+                    b'+' => b' ',
+                    byte => byte,
+                });
+            }
+            (key.to_owned(), String::from_utf8(bytes).unwrap())
+        })
+        .collect()
+}
 
 #[test]
 fn smoke_duration_rejects_zero_seconds() {

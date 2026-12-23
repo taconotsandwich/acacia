@@ -1,5 +1,5 @@
-//! What a run of a Play plan needs before it starts a process: the plan, the
-//! executable of each instance, and the environment that starts it.
+//! What a run of a Play plan needs before it starts anything: the plan, what
+//! each instance runs, and the launch values that start it.
 
 use std::{collections::BTreeMap, path::PathBuf};
 
@@ -10,6 +10,7 @@ use acacia_project::{
     play_plan::{InstanceTarget, InstanceView, LaunchReference, ReferenceSource, ResolvedInstance, ResolvedPlan},
 };
 
+use super::browser::launch_query;
 use crate::error::RunError;
 
 pub(super) mod supervisor;
@@ -17,13 +18,22 @@ pub(super) mod supervisor;
 /// The launch value that names the world a game starts in.
 const WORLD_STARTUP: &str = "world.startup";
 
+/// The session value that holds the origin of the server of the pages, such as
+/// `http://127.0.0.1:41233`. It exists only in a plan with a web instance.
+const WEB_ORIGIN: &str = "web.origin";
+
 /// What each instance has published, by instance name and launch key.
 type Published = BTreeMap<String, BTreeMap<String, String>>;
 
-/// One instance of a plan with the executable of its role.
+/// What the run itself knows before it starts an instance, by launch key.
+type Session = BTreeMap<String, String>;
+
+/// One instance of a plan with what the build made for it.
 pub(super) struct InstanceLaunch<'a> {
     instance: &'a ResolvedInstance,
-    executable: PathBuf,
+    /// The executable of a native instance, or the bundle directory of a web
+    /// one.
+    product: PathBuf,
 }
 
 /// The plan `name` of the project, once every instance of it can be started.
@@ -36,40 +46,77 @@ pub(super) fn resolve_plan(manifest: &ProjectManifest, name: &str) -> Result<Res
         plan: name.to_owned(),
         source: Box::new(source),
     })?;
-    plan.instances().iter().try_for_each(check_instance)?;
+    plan.instances()
+        .iter()
+        .try_for_each(|instance| check_instance(&plan, instance))?;
     Ok(plan)
 }
 
 /// Refuse an instance that this run could not start once the plan is built.
-fn check_instance(instance: &ResolvedInstance) -> Result<(), RunError> {
+fn check_instance(plan: &ResolvedPlan, instance: &ResolvedInstance) -> Result<(), RunError> {
     let name = || instance.name().to_owned();
-    if instance.target() == InstanceTarget::Web {
-        return Err(RunError::PlanWebInstance { instance: name() });
-    }
     if !instance.role().is_server() && instance.view() == InstanceView::Headless {
         return Err(RunError::PlanHeadlessClient { instance: name() });
     }
-    let (missing, values) = missing_references(instance, &Published::new());
-    if let Some(reference) = missing
-        .into_iter()
-        .find(|reference| reference.source == ReferenceSource::Session)
-    {
-        return Err(RunError::PlanSessionReference {
+    let is_page = |name: &str| plan.instances().iter().any(|page| is_web(page) && page.name() == name);
+    let session = if plan.instances().iter().any(is_web) {
+        page_session(String::new())
+    } else {
+        Session::new()
+    };
+    let (missing, values) = missing_references(instance, &Published::new(), &session);
+    for LaunchReference { source, key } in missing {
+        match source {
+            ReferenceSource::Session => return Err(RunError::PlanSessionReference { instance: name(), key }),
+            ReferenceSource::Instance(source) if is_page(&source) => {
+                return Err(RunError::PlanWebReference {
+                    instance: name(),
+                    web_instance: source,
+                    key,
+                });
+            }
+            ReferenceSource::Instance(_) => {}
+        }
+    }
+    if !is_web(instance) {
+        return environment(instance, values).map(drop);
+    }
+    if instance.essential() {
+        return Err(RunError::PlanWebEssential { instance: name() });
+    }
+    let world = instance.world().map(|_| "`world`");
+    let world_value = || {
+        values
+            .contains_key(WORLD_STARTUP)
+            .then_some("the launch value 'world.startup'")
+    };
+    if let Some(setting) = world.or_else(world_value) {
+        return Err(RunError::PlanWebWorld {
             instance: name(),
-            key: reference.key,
+            setting,
         });
     }
-    environment(instance, values).map(drop)
+    page_query(instance, values).map(drop)
 }
 
-/// Every reference of `instance` that has no value in `published`, and the
-/// launch values with an empty text in place of each.
+fn is_web(instance: &ResolvedInstance) -> bool {
+    instance.target() == InstanceTarget::Web
+}
+
+/// The session values of a plan whose pages come from `origin`.
+fn page_session(origin: String) -> Session {
+    Session::from([(WEB_ORIGIN.to_owned(), origin)])
+}
+
+/// Every reference of `instance` that has no value in `published` or `session`,
+/// and the launch values with an empty text in place of each.
 fn missing_references(
     instance: &ResolvedInstance,
     published: &Published,
+    session: &Session,
 ) -> (Vec<LaunchReference>, BTreeMap<String, String>) {
     let mut published = published.clone();
-    let mut session = BTreeMap::new();
+    let mut session = session.clone();
     let mut missing = Vec::new();
     loop {
         let reference = match instance.launch_values(&published, &session) {
@@ -85,8 +132,8 @@ fn missing_references(
     }
 }
 
-/// The environment variables that give `instance` its launch values and its
-/// world.
+/// The environment variables that give a native `instance` its launch values
+/// and its world.
 fn environment(
     instance: &ResolvedInstance,
     mut values: BTreeMap<String, String>,
@@ -98,10 +145,26 @@ fn environment(
             instance: instance.name().to_owned(),
         });
     }
+    let values = by_launch_key(instance, values)?;
+    Ok(values.into_iter().map(|(key, value)| (key.env_name(), value)).collect())
+}
+
+/// The query that gives the page of a web `instance` its launch values.
+fn page_query(instance: &ResolvedInstance, values: BTreeMap<String, String>) -> Result<String, RunError> {
+    let values = by_launch_key(instance, values)?;
+    Ok(launch_query(
+        values.iter().map(|(key, value)| (key.as_str(), value.as_str())),
+    ))
+}
+
+fn by_launch_key(
+    instance: &ResolvedInstance,
+    values: BTreeMap<String, String>,
+) -> Result<BTreeMap<LaunchKey, String>, RunError> {
     values
         .into_iter()
         .map(|(key, value)| match LaunchKey::new(&key) {
-            Ok(key) => Ok((key.env_name(), value)),
+            Ok(key) => Ok((key, value)),
             Err(source) => Err(RunError::PlanLaunchKey {
                 instance: instance.name().to_owned(),
                 source,
@@ -110,25 +173,25 @@ fn environment(
         .collect()
 }
 
-/// Every instance of `plan` with its executable, which `build` makes once for
-/// each role the plan uses.
+/// Every instance of `plan` with what it runs, which `build` makes once for
+/// each pair of role and target the plan uses.
 pub(super) fn build_roles(
     plan: &ResolvedPlan,
-    mut build: impl FnMut(RuntimeRole) -> Result<PathBuf, RunError>,
+    mut build: impl FnMut(RuntimeRole, InstanceTarget) -> Result<PathBuf, RunError>,
 ) -> Result<Vec<InstanceLaunch<'_>>, RunError> {
-    let mut built: Vec<(RuntimeRole, PathBuf)> = Vec::new();
+    let mut built: Vec<((RuntimeRole, InstanceTarget), PathBuf)> = Vec::new();
     let mut launches = Vec::new();
     for instance in plan.instances() {
-        let role = instance.role();
-        let executable = match built.iter().find(|(of, _)| *of == role) {
-            Some((_, executable)) => executable.clone(),
+        let game = (instance.role(), instance.target());
+        let product = match built.iter().find(|(of, _)| *of == game) {
+            Some((_, product)) => product.clone(),
             None => {
-                let executable = build(role)?;
-                built.push((role, executable.clone()));
-                executable
+                let product = build(game.0, game.1)?;
+                built.push((game, product.clone()));
+                product
             }
         };
-        launches.push(InstanceLaunch { instance, executable });
+        launches.push(InstanceLaunch { instance, product });
     }
     Ok(launches)
 }

@@ -7,7 +7,7 @@
 //! the `.app` with `simctl`, and launches it. Web serves the generated browser
 //! bundle on localhost. Desktop targets launch the packaged application.
 //!
-//! `acacia run --plan` launches every game process of a Play plan together.
+//! `acacia run --plan` launches every instance of a Play plan together.
 
 use std::io;
 use std::net::SocketAddr;
@@ -24,12 +24,13 @@ use acacia_build::{BuildError, BuildOptions, BuildPaths, EnvOverrides, cmd_build
 use acacia_build::{BuildProfile, TargetPlatform};
 use acacia_inspection::{ENV_INSPECT_TOKEN, InspectToken, parse_inspect_arg};
 use acacia_process_supervisor::{ProcessContainment, ProcessSpawnError, child_has_exited};
-use acacia_project::manifest::ProjectManifest;
+use acacia_project::{manifest::ProjectManifest, play_plan::InstanceTarget};
 use wait_timeout::ChildExt;
 
 use crate::error::RunError;
 
 mod android;
+mod browser;
 mod desktop;
 mod ios;
 mod plan;
@@ -134,8 +135,9 @@ pub fn cmd_run_server(
     run_server_executable(&executable, inspect, &cancellation)
 }
 
-/// Run every instance of the project's Play plan `plan` until the plan ends,
-/// each as a process of its own on this host, which `target` names.
+/// Run every instance of the project's Play plan `plan` until the plan ends: a
+/// native one as a process of its own on this host, which `target` names, and a
+/// web one as a page in the default browser.
 pub fn cmd_run_plan(
     project_dir: &Path,
     profile: BuildProfile,
@@ -147,15 +149,19 @@ pub fn cmd_run_plan(
 ) -> Result<(), RunError> {
     let smoke = smoke_duration(smoke_seconds)?;
     let plan = plan::resolve_plan(&ProjectManifest::load(project_dir)?, plan)?;
-    let launches = plan::build_roles(&plan, |role| match role {
-        RuntimeRole::Client => desktop::build_player(project_dir, profile, target, &cancellation),
-        RuntimeRole::Server => build_server(project_dir, profile, target, overrides.clone(), &cancellation),
+    let launches = plan::build_roles(&plan, |role, runs_on| match (role, runs_on) {
+        (RuntimeRole::Client, InstanceTarget::Web) => web::build_bundle(project_dir, profile, &cancellation),
+        (RuntimeRole::Client, InstanceTarget::Native) => {
+            desktop::build_player(project_dir, profile, target, &cancellation)
+        }
+        (RuntimeRole::Server, _) => build_server(project_dir, profile, target, overrides.clone(), &cancellation),
     })?;
     let output = plan::supervisor::Output {
         stdout: &mut io::stdout(),
         stderr: &mut io::stderr(),
     };
-    plan::supervisor::supervise(&launches, smoke, &cancellation, SERVER_SHUTDOWN, output)
+    let open_page = &browser::open_page;
+    plan::supervisor::supervise(&launches, open_page, smoke, &cancellation, SERVER_SHUTDOWN, output)
 }
 
 /// Build the server of `target`, until the run is cancelled, and find its

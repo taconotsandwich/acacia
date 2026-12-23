@@ -138,17 +138,42 @@ pub enum RunError {
         existing: Vec<String>,
     },
 
-    #[error("instance '{instance}' runs on the web, and `acacia run --plan` starts only native instances")]
-    PlanWebInstance { instance: String },
-
-    #[error("instance '{instance}' is a headless client, and `acacia run --plan` starts a client only with a window")]
+    #[error(
+        "instance '{instance}' is a headless client, and `acacia run --plan` starts a client only with a window; \
+         remove view 'headless'"
+    )]
     PlanHeadlessClient { instance: String },
 
     #[error(
-        "instance '{instance}' refers to '{{session:{key}}}', and `acacia run --plan` has no session values; \
-         write the value itself"
+        "instance '{instance}' refers to '{{session:{key}}}', which this plan has no value for; the only session \
+         value is '{{session:web.origin}}', in a plan with a web instance"
     )]
     PlanSessionReference { instance: String, key: String },
+
+    #[error(
+        "instance '{instance}' refers to '{{{web_instance}:{key}}}', and `acacia` cannot read what a web instance \
+         publishes; refer to a native instance, or write the value itself"
+    )]
+    PlanWebReference {
+        instance: String,
+        web_instance: String,
+        key: String,
+    },
+
+    #[error(
+        "instance '{instance}' is essential and runs on the web, where `acacia` cannot see that its page was closed; \
+         remove `essential`"
+    )]
+    PlanWebEssential { instance: String },
+
+    #[error(
+        "instance '{instance}' sets {setting}, and a web build always starts in the world it was built with; remove it"
+    )]
+    PlanWebWorld {
+        instance: String,
+        /// The setting as the plan writes it.
+        setting: &'static str,
+    },
 
     #[error("instance '{instance}' sets both `world` and the launch value 'world.startup'; remove one of them")]
     PlanWorldSetTwice { instance: String },
@@ -166,6 +191,13 @@ pub enum RunError {
         path: PathBuf,
         #[source]
         source: acacia_process_supervisor::ProcessSpawnError,
+    },
+
+    #[error("failed to open the page of instance '{instance}': {source}")]
+    PlanPageNotOpened {
+        instance: String,
+        #[source]
+        source: Box<RunError>,
     },
 
     #[error("{exit} before it published '{key}', which instance '{waiting}' waits for")]
@@ -308,7 +340,10 @@ pub enum RunError {
     #[error("default browser launcher exited with {status}")]
     BrowserNonZeroExit { status: ExitStatus },
 
-    #[error("opening the default browser is not supported on host OS `{os}`; rerun with --no-open")]
+    #[error(
+        "opening the default browser is not supported on host OS `{os}`; \
+         `acacia run --target web --no-open` serves the page without opening it"
+    )]
     UnsupportedBrowserHostOs { os: String },
 
     #[error("failed to bind Web inspect relay on {addr}: {source}")]

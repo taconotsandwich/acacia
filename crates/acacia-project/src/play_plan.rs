@@ -20,6 +20,11 @@
 //! anything as `{session:<key>}`; `{{` and `}}` are literal braces. These
 //! references alone decide the start order.
 //!
+//! In a plan with a web instance, `{session:web.origin}` is the origin of the
+//! server of its pages, such as `http://127.0.0.1:41233`. A server takes the
+//! WebSocket connections of those pages with
+//! `"net.ws.origins" = "{session:web.origin}"`.
+//!
 //! A plan is data: [`PlayPlan::resolve`] checks it and expands it without
 //! starting a process or reading the environment.
 

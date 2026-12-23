@@ -1,8 +1,8 @@
-//! Runs the processes of a plan together: starts each one once what it refers
-//! to is published, shows what they print, and ends them all with the run.
+//! Runs the instances of a plan together: starts each one once what it refers
+//! to is published, a native one as a process and a web one as a page in the
+//! browser, shows what the processes print, and ends them all with the run.
 
 use std::{
-    collections::BTreeMap,
     io::{self, BufRead, BufReader, Read, Write},
     process::{Command, ExitStatus, Stdio},
     sync::{
@@ -15,11 +15,12 @@ use std::{
 
 use acacia_app::engine::PublishedValue;
 use acacia_project::play_plan::ReferenceSource;
+use acacia_web_bundle_server::WebBundleServer;
 
-use super::{InstanceLaunch, Published, environment, missing_references};
+use super::{InstanceLaunch, Published, Session, environment, is_web, missing_references, page_query, page_session};
 use crate::{
     error::{InstanceExit, RunError},
-    run::{CANCELLATION_POLL, RunningProcess, check_cancellation},
+    run::{CANCELLATION_POLL, RunningProcess, browser::PageOpener, check_cancellation, web::start_server},
 };
 
 /// How long the last output of an instance is waited for once its process is
@@ -30,6 +31,9 @@ const OUTPUT_GRACE: Duration = Duration::from_secs(1);
 /// How many lines wait to be shown before the instances that print them wait
 /// as well.
 const LINE_QUEUE: usize = 1024;
+
+/// Starts the program that opens the page at an address.
+type OpenPage<'a> = &'a dyn Fn(&str) -> Result<PageOpener, RunError>;
 
 /// Where the run shows what its instances print.
 pub(in crate::run) struct Output<'a> {
@@ -66,6 +70,9 @@ struct StreamEvent {
 enum State {
     Waiting,
     Running(RunningProcess),
+    /// The page of a web instance was opened. Nothing tells when it is closed,
+    /// so it counts as running until the run ends.
+    Opened(PageOpener),
     /// The process is gone; `until` ends the wait for its last output.
     Draining {
         status: ExitStatus,
@@ -88,6 +95,14 @@ impl Instance<'_> {
         self.launch.instance.name()
     }
 
+    /// The page of this instance could not be opened because of `source`.
+    fn page_error(&self, source: RunError) -> RunError {
+        RunError::PlanPageNotOpened {
+            instance: self.name().to_owned(),
+            source: Box::new(source),
+        }
+    }
+
     /// The status of an instance that ended by itself.
     fn exit(&self) -> Option<InstanceExit> {
         match self.state {
@@ -95,13 +110,17 @@ impl Instance<'_> {
                 instance: self.name().to_owned(),
                 status,
             }),
-            State::Waiting | State::Running(_) | State::Stopped => None,
+            State::Waiting | State::Running(_) | State::Opened(_) | State::Stopped => None,
         }
     }
 }
 
 struct Supervisor<'plan, 'output> {
     instances: Vec<Instance<'plan>>,
+    /// Serves the pages of the web instances, if the plan has any.
+    pages: Option<WebBundleServer>,
+    open_page: OpenPage<'plan>,
+    session: Session,
     published: Published,
     output: Output<'output>,
     /// Cloned for each reading thread; the one here keeps `events` open while
@@ -111,15 +130,22 @@ struct Supervisor<'plan, 'output> {
 }
 
 /// Run the instances until the plan ends, `smoke` is over or the run is
-/// cancelled. None of them runs any more afterwards: a player is terminated,
-/// and so is a server that does not end within `server_shutdown` once asked.
-pub(in crate::run) fn supervise(
-    launches: &[InstanceLaunch<'_>],
+/// cancelled. None of the processes runs any more afterwards: a player is
+/// terminated, and so is a server that does not end within `server_shutdown`
+/// once asked. A page stays open in the browser, but its server is gone.
+pub(in crate::run) fn supervise<'a>(
+    launches: &'a [InstanceLaunch<'a>],
+    open_page: OpenPage<'a>,
     smoke: Option<Duration>,
     cancellation: &AtomicBool,
     server_shutdown: Duration,
     output: Output<'_>,
 ) -> Result<(), RunError> {
+    let pages = launches
+        .iter()
+        .find(|launch| is_web(launch.instance))
+        .map(|launch| start_server(&launch.product, None, None))
+        .transpose()?;
     let (sender, events) = sync_channel(LINE_QUEUE);
     let mut supervisor = Supervisor {
         instances: launches
@@ -130,6 +156,11 @@ pub(in crate::run) fn supervise(
                 open_streams: 0,
             })
             .collect(),
+        session: pages.as_ref().map_or_else(Session::new, |pages| {
+            page_session(format!("http://{}", pages.address()))
+        }),
+        pages,
+        open_page,
         published: Published::new(),
         output,
         sender,
@@ -153,6 +184,7 @@ impl Supervisor<'_, '_> {
             });
             self.take_output(wait)?;
             self.start_ready()?;
+            self.check_openers()?;
             let plan_ended = self.settle_exits()?;
             match smoke_end {
                 Some(end) if plan_ended || Instant::now() >= end => return self.smoke_outcome(),
@@ -164,7 +196,7 @@ impl Supervisor<'_, '_> {
 
     fn announce_waiting(&mut self) -> io::Result<()> {
         for instance in &self.instances {
-            let (missing, _) = missing_references(instance.launch.instance, &self.published);
+            let (missing, _) = missing_references(instance.launch.instance, &self.published, &self.session);
             let awaited: Vec<String> = missing
                 .into_iter()
                 .filter_map(|reference| match reference.source {
@@ -186,13 +218,19 @@ impl Supervisor<'_, '_> {
             if !matches!(instance.state, State::Waiting) {
                 continue;
             }
-            let InstanceLaunch {
-                instance: resolved,
-                executable,
-            } = instance.launch;
-            let Ok(values) = resolved.launch_values(&self.published, &BTreeMap::new()) else {
+            let resolved = instance.launch.instance;
+            let Ok(values) = resolved.launch_values(&self.published, &self.session) else {
                 continue;
             };
+            if let Some(pages) = self.pages.as_ref().filter(|_| is_web(resolved)) {
+                let address = format!("{}{}", pages.url(), page_query(resolved, values)?);
+                let opener = (self.open_page)(&address).map_err(|source| instance.page_error(source))?;
+                instance.state = State::Opened(opener);
+                self.output
+                    .show(Stream::Stderr, resolved.name(), "opened in the browser")?;
+                continue;
+            }
+            let executable = &instance.launch.product;
             let directory = executable.parent().ok_or(RunError::PlayerMissingWorkingDir)?;
             let mut command = Command::new(executable);
             command
@@ -213,6 +251,16 @@ impl Supervisor<'_, '_> {
             instance.open_streams += 1;
             read_lines(stderr, index, Stream::Stderr, self.sender.clone())?;
             instance.open_streams += 1;
+        }
+        Ok(())
+    }
+
+    /// Fail if a page could not be opened.
+    fn check_openers(&mut self) -> Result<(), RunError> {
+        for instance in &mut self.instances {
+            if let State::Opened(opener) = &mut instance.state {
+                opener.check().map_err(|source| instance.page_error(source))?;
+            }
         }
         Ok(())
     }
@@ -250,7 +298,8 @@ impl Supervisor<'_, '_> {
         self.output.show(event.stream, name, &line)
     }
 
-    /// Take note of the instances that ended. Whether the plan ended with them.
+    /// Take note of the instances that ended. Whether the plan ended with them:
+    /// a page never ends, so only the native instances count.
     fn settle_exits(&mut self) -> Result<bool, RunError> {
         for index in 0..self.instances.len() {
             let instance = &mut self.instances[index];
@@ -269,12 +318,19 @@ impl Supervisor<'_, '_> {
                 self.check_awaited(index, status)?;
             }
         }
-        let ended = |instance: &Instance| matches!(instance.state, State::Ended(_));
-        Ok(self.instances.iter().all(ended)
+        let ended = |instance: &&Instance| matches!(instance.state, State::Ended(_));
+        let mut native = self
+            .instances
+            .iter()
+            .filter(|instance| !is_web(instance.launch.instance))
+            .peekable();
+        let all_ended = native.peek().is_some() && native.all(|instance| ended(&instance));
+        Ok(all_ended
             || self
                 .instances
                 .iter()
-                .any(|instance| instance.launch.instance.essential() && ended(instance)))
+                .filter(ended)
+                .any(|instance| instance.launch.instance.essential()))
     }
 
     /// Fail if an instance waits for a value that the one at `ended` did not
@@ -285,7 +341,7 @@ impl Supervisor<'_, '_> {
             if !matches!(waiting.state, State::Waiting) {
                 continue;
             }
-            let (missing, _) = missing_references(waiting.launch.instance, &self.published);
+            let (missing, _) = missing_references(waiting.launch.instance, &self.published, &self.session);
             for reference in missing {
                 if matches!(&reference.source, ReferenceSource::Instance(name) if name == ended) {
                     return Err(RunError::PlanValueNeverPublished {

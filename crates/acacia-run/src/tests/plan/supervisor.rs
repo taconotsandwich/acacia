@@ -1,9 +1,12 @@
 //! Scripts stand in for the games: each instance of a plan runs one of its own,
-//! in a folder that all of them share.
+//! in a folder that all of them share. The script of a web instance is the
+//! program that opens its page.
 
 use std::{
+    io::{Read, Write},
+    net::TcpStream,
     path::PathBuf,
-    sync::{MutexGuard, atomic::Ordering},
+    sync::{Mutex, MutexGuard, atomic::Ordering},
 };
 
 use acacia_process_supervisor::process_is_running;
@@ -11,13 +14,18 @@ use acacia_process_supervisor::process_is_running;
 use super::*;
 use crate::run::{
     plan::tests::plan,
-    tests::{lock_script_spawn_test, wait_until, write_unix_script},
+    tests::{lock_script_spawn_test, page_launch_values, wait_until, write_unix_script},
 };
 
 const SERVER: &str = "name = 'server'\nrole = 'server'";
 const CLIENT: &str = "name = 'client'\nlaunch = { 'net.connect' = '{server:net.bound.quic}' }";
 const PUBLISH: &str = "echo 'acacia:published net.bound.quic=quic://127.0.0.1:7777'";
 const SLEEP: &str = "exec sleep 60";
+const BROWSER: &str = "name = 'browser'\ntarget = 'web'";
+/// A browser that opens a page and returns.
+const OPENS: &str = "exit 0";
+/// What the server of the pages answers.
+const PAGE: &str = "the page of the game";
 
 /// How long a run may take before it is cancelled, so that no test hangs.
 const RUN_LIMIT: Duration = Duration::from_secs(45);
@@ -25,6 +33,8 @@ const RUN_LIMIT: Duration = Duration::from_secs(45);
 struct Games {
     directory: tempfile::TempDir,
     server_shutdown: Duration,
+    /// The address of every page that was opened, and what it answered then.
+    opened: Mutex<Vec<(String, String)>>,
     _guard: MutexGuard<'static, ()>,
 }
 
@@ -36,10 +46,15 @@ struct Finished {
 
 impl Games {
     fn new() -> Self {
+        let _guard = lock_script_spawn_test();
+        let directory = tempfile::tempdir().unwrap();
+        std::fs::create_dir(directory.path().join("bundle")).unwrap();
+        std::fs::write(directory.path().join("bundle/index.html"), PAGE).unwrap();
         Self {
-            _guard: lock_script_spawn_test(),
-            directory: tempfile::tempdir().unwrap(),
+            directory,
             server_shutdown: RUN_LIMIT,
+            opened: Mutex::default(),
+            _guard,
         }
     }
 
@@ -49,6 +64,39 @@ impl Games {
 
     fn read(&self, name: &str) -> String {
         std::fs::read_to_string(self.path(name)).unwrap()
+    }
+
+    /// Open the page at `address` with the script of its instance, which gets
+    /// the address as a browser does.
+    fn open(&self, address: &str) -> Result<PageOpener, RunError> {
+        self.opened
+            .lock()
+            .unwrap()
+            .push((address.to_owned(), get(address).unwrap_or_default()));
+        let script = format!("{}.sh", page_launch_values(address)["instance.name"]);
+        let mut command = Command::new(self.path(&script));
+        PageOpener::start(command.arg(address).current_dir(self.directory.path()))
+    }
+
+    /// The addresses of the pages that were opened, in order.
+    fn opened(&self) -> Vec<String> {
+        let opened = self.opened.lock().unwrap();
+        opened.iter().map(|(address, _)| address.clone()).collect()
+    }
+
+    /// Assert that these instances had their page opened, in this order, that
+    /// it was served then, and that its server is gone.
+    fn assert_pages_were_served(&self, names: &[&str]) {
+        let opened = self.opened.lock().unwrap();
+        let opened_names: Vec<String> = opened
+            .iter()
+            .map(|(address, _)| page_launch_values(address)["instance.name"].clone())
+            .collect();
+        assert_eq!(opened_names, names);
+        for (address, answer) in opened.iter() {
+            assert!(answer.ends_with(PAGE), "{answer}");
+            assert!(get(address).is_err());
+        }
     }
 
     fn run(&self, instances: &[(&str, &str)], smoke: Option<Duration>) -> Finished {
@@ -89,9 +137,10 @@ impl Games {
             .instances()
             .iter()
             .zip(instances)
-            .map(|(instance, (_, script))| InstanceLaunch {
-                instance,
-                executable: write_unix_script(self.directory.path(), &format!("{}.sh", instance.name()), script),
+            .map(|(instance, (_, script))| {
+                let script = write_unix_script(self.directory.path(), &format!("{}.sh", instance.name()), script);
+                let product = if is_web(instance) { self.path("bundle") } else { script };
+                InstanceLaunch { instance, product }
             })
             .collect();
         let cancellation = AtomicBool::new(false);
@@ -99,14 +148,17 @@ impl Games {
         thread::scope(|scope| {
             scope.spawn(|| {
                 let limit = Instant::now() + RUN_LIMIT;
-                while !ended.load(Ordering::Acquire) {
-                    if cancel() || Instant::now() >= limit {
+                while !ended.load(Ordering::Acquire) && Instant::now() < limit {
+                    if cancel() {
                         cancellation.store(true, Ordering::Release);
                     }
                     thread::sleep(Duration::from_millis(10));
                 }
+                cancellation.store(true, Ordering::Release);
             });
-            let outcome = supervise(&launches, smoke, &cancellation, self.server_shutdown, output);
+            let open_page = |address: &str| self.open(address);
+            let shutdown = self.server_shutdown;
+            let outcome = supervise(&launches, &open_page, smoke, &cancellation, shutdown, output);
             ended.store(true, Ordering::Release);
             outcome
         })
@@ -119,6 +171,22 @@ impl Games {
             wait_until(|| !process_is_running(pid).unwrap());
         }
     }
+}
+
+/// The answer of the page at `address`.
+fn get(address: &str) -> io::Result<String> {
+    let (host, path) = address
+        .strip_prefix("http://")
+        .and_then(|address| address.split_once('/'))
+        .expect("the address of a page");
+    let mut server = TcpStream::connect(host)?;
+    write!(
+        server,
+        "GET /{path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
+    )?;
+    let mut answer = String::new();
+    server.read_to_string(&mut answer)?;
+    Ok(answer)
 }
 
 /// The part of a script that leaves its process id in `<name>.pid`.
@@ -395,14 +463,15 @@ fn a_plan_cancelled_before_it_starts_runs_nothing() {
     let plan = plan(&["name = 'solo'"]);
     let launches = [InstanceLaunch {
         instance: &plan.instances()[0],
-        executable: write_unix_script(games.directory.path(), "solo.sh", "touch started"),
+        product: write_unix_script(games.directory.path(), "solo.sh", "touch started"),
     }];
     let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
     let output = Output {
         stdout: &mut stdout,
         stderr: &mut stderr,
     };
-    let outcome = supervise(&launches, None, &AtomicBool::new(true), RUN_LIMIT, output);
+    let open_page = |address: &str| games.open(address);
+    let outcome = supervise(&launches, &open_page, None, &AtomicBool::new(true), RUN_LIMIT, output);
     assert!(matches!(outcome, Err(RunError::Interrupted)));
     assert!(!games.path("started").exists());
 }
@@ -469,32 +538,36 @@ fn a_smoke_run_fails_at_once_when_its_plan_ends() {
 }
 
 #[test]
-fn an_instance_that_cannot_be_started_stops_the_ones_that_run() {
+fn an_instance_that_cannot_be_started_stops_the_ones_that_run_and_the_server_of_the_pages() {
     let games = Games::new();
-    let plan = plan(&[SERVER, CLIENT]);
+    let plan = plan(&[SERVER, BROWSER, CLIENT]);
     let server = format!("{}{PUBLISH}\n{SLEEP}", running_as("server"));
+    write_unix_script(games.directory.path(), "browser.sh", OPENS);
     let missing = games.path("missing");
-    let launches = [
-        InstanceLaunch {
-            instance: &plan.instances()[0],
-            executable: write_unix_script(games.directory.path(), "server.sh", &server),
-        },
-        InstanceLaunch {
-            instance: &plan.instances()[1],
-            executable: missing.clone(),
-        },
+    let products = [
+        write_unix_script(games.directory.path(), "server.sh", &server),
+        games.path("bundle"),
+        missing.clone(),
     ];
+    let launches: Vec<InstanceLaunch> = plan
+        .instances()
+        .iter()
+        .zip(products)
+        .map(|(instance, product)| InstanceLaunch { instance, product })
+        .collect();
     let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
     let output = Output {
         stdout: &mut stdout,
         stderr: &mut stderr,
     };
-    let error = supervise(&launches, None, &AtomicBool::new(false), RUN_LIMIT, output).unwrap_err();
+    let open_page = |address: &str| games.open(address);
+    let error = supervise(&launches, &open_page, None, &AtomicBool::new(false), RUN_LIMIT, output).unwrap_err();
     let RunError::PlanInstanceSpawn { instance, path, .. } = &error else {
         panic!("{error}");
     };
     assert_eq!((instance.as_str(), path), ("client", &missing));
     games.assert_gone(&["server"]);
+    games.assert_pages_were_served(&["browser"]);
 }
 
 #[test]
@@ -557,4 +630,227 @@ fn output_that_cannot_be_written_ends_the_run_in_order() {
     );
     assert!(games.path("saved").exists());
     games.assert_gone(&["server"]);
+}
+
+#[test]
+fn a_server_knows_the_origin_of_the_pages_and_a_page_opens_with_the_values_it_waited_for() {
+    let games = Games::new();
+    let bound = "ws://127.0.0.1:7777/a?b=c&d=e+f%20g h\u{e9}";
+    let server = format!("{SERVER}\nlaunch = {{ 'net.ws.origins' = '{{session:web.origin}}' }}");
+    let script = format!(
+        "printf %s \"$ACACIA_NET_WS_ORIGINS\" > origins\n{}echo 'acacia:published net.bound.ws={bound}'\n{SLEEP}",
+        running_as("server")
+    );
+    let browser = format!("{BROWSER}\nlaunch = {{ 'net.connect' = '{{server:net.bound.ws}}', 'game.key' = 'k=1&2' }}");
+    let prints = "echo \"$1\"\necho \"$1\" >&2\ntest -e server.pid && touch opened";
+    let finished = games.run_until(&[(&browser, prints), (&server, &script)], None, || {
+        games.path("opened").exists()
+    });
+    assert!(
+        matches!(finished.outcome, Err(RunError::Interrupted)),
+        "{:?}",
+        finished.outcome
+    );
+    games.assert_pages_were_served(&["browser"]);
+    let address = &games.opened()[0];
+    let origin = games.read("origins");
+    let port = origin.strip_prefix("http://127.0.0.1:").unwrap();
+    assert!(port.parse::<u16>().is_ok(), "{origin}");
+    assert!(address.starts_with(&format!("{origin}/?")), "{address}");
+    let expected = [
+        ("game.key", "k=1&2"),
+        ("instance.name", "browser"),
+        ("instance.view", "window"),
+        ("net.connect", bound),
+    ];
+    assert_eq!(
+        page_launch_values(address),
+        expected.map(|(key, value)| (key.to_owned(), value.to_owned())).into()
+    );
+    assert_eq!(finished.stdout, "[server] published net.bound.ws\n");
+    assert_eq!(
+        finished.stderr,
+        "[browser] waits for 'net.bound.ws' of 'server'\n[browser] opened in the browser\n"
+    );
+    games.assert_gone(&["server"]);
+}
+
+#[test]
+fn a_plan_of_pages_alone_runs_until_it_is_cancelled() {
+    let games = Games::new();
+    let opened_at = Mutex::new(None);
+    let single = |name: &str| format!("name = '{name}'\ntarget = 'web'");
+    let finished = games.run_until(&[(&single("one"), OPENS), (&single("two"), OPENS)], None, || {
+        games.opened().len() == 2
+            && opened_at.lock().unwrap().get_or_insert_with(Instant::now).elapsed() >= 5 * CANCELLATION_POLL
+    });
+    assert!(
+        matches!(finished.outcome, Err(RunError::Interrupted)),
+        "{:?}",
+        finished.outcome
+    );
+    games.assert_pages_were_served(&["one", "two"]);
+    assert_eq!(
+        finished.stderr,
+        "[one] opened in the browser\n[two] opened in the browser\n"
+    );
+}
+
+#[test]
+fn a_plan_ends_with_its_native_instances_while_a_page_is_open() {
+    for (status, failed) in [(0, vec![]), (6, vec![("one", Some(6))])] {
+        let games = Games::new();
+        let started = Instant::now();
+        let finished = games.run(
+            &[
+                (BROWSER, "touch opened"),
+                ("name = 'one'", &format!("{}exit {status}", after("opened"))),
+                ("name = 'two'", &format!("{}exit 0", after("opened"))),
+            ],
+            None,
+        );
+        match finished.outcome {
+            Ok(()) => assert!(failed.is_empty()),
+            Err(RunError::PlanNonZeroExits { exits }) => assert_eq!(exit_codes(&exits), failed),
+            Err(error) => panic!("{error}"),
+        }
+        assert!(started.elapsed() < RUN_LIMIT);
+        games.assert_pages_were_served(&["browser"]);
+    }
+}
+
+#[test]
+fn the_exit_of_an_essential_instance_ends_a_plan_with_an_open_page() {
+    let games = Games::new();
+    let started = Instant::now();
+    let finished = games.run(
+        &[
+            (BROWSER, "touch opened"),
+            (&format!("{SERVER}\nessential = true"), &after("opened")),
+            ("name = 'player'", &format!("{}{SLEEP}", running_as("player"))),
+        ],
+        None,
+    );
+    finished.outcome.unwrap();
+    assert!(started.elapsed() < RUN_LIMIT);
+    games.assert_pages_were_served(&["browser"]);
+}
+
+#[test]
+fn an_exit_before_the_value_a_page_waits_for_ends_the_plan() {
+    let games = Games::new();
+    let browser = format!("{BROWSER}\nlaunch = {{ 'net.connect' = '{{server:net.bound.ws}}' }}");
+    let finished = games.run(&[(&browser, OPENS), (SERVER, "exit 5")], None);
+    assert_eq!(
+        finished.outcome.unwrap_err().to_string(),
+        "'server' ended with exit status: 5 before it published 'net.bound.ws', which instance 'browser' waits for"
+    );
+    games.assert_pages_were_served(&[]);
+}
+
+#[test]
+fn a_smoke_run_counts_a_page_as_running_once_it_was_opened() {
+    let smoke = Duration::from_secs(1);
+    let waits = format!("{BROWSER}\nlaunch = {{ 'net.connect' = '{{server:net.bound.quic}}' }}");
+    for (instances, opened, passes) in [
+        (vec![(BROWSER, OPENS)], &["browser"][..], true),
+        (vec![(waits.as_str(), OPENS), (SERVER, SLEEP)], &[], false),
+    ] {
+        let games = Games::new();
+        let started = Instant::now();
+        let finished = games.run(&instances, Some(smoke));
+        assert!(started.elapsed() >= smoke);
+        assert!(started.elapsed() < RUN_LIMIT);
+        match finished.outcome {
+            Ok(()) => assert!(passes),
+            Err(RunError::PlanSmokeNotRunning { waiting, exits }) => {
+                assert!(!passes && exits.is_empty());
+                assert_eq!(waiting, ["browser"]);
+            }
+            Err(error) => panic!("{error}"),
+        }
+        games.assert_pages_were_served(opened);
+    }
+}
+
+#[test]
+fn a_browser_that_stays_in_the_foreground_neither_holds_up_the_run_nor_ends_with_it() {
+    let browser = format!("{}{}touch outlived", running_as("browser"), after("closed"));
+    for cancelled in [false, true] {
+        let games = Games::new();
+        let solo = if cancelled {
+            SLEEP.to_owned()
+        } else {
+            format!("{}echo done", after("browser.pid"))
+        };
+        let started = Instant::now();
+        let finished = games.run_until(&[(BROWSER, &browser), ("name = 'solo'", &solo)], None, || {
+            cancelled && games.path("browser.pid").exists()
+        });
+        assert!(started.elapsed() < RUN_LIMIT);
+        if cancelled {
+            assert!(matches!(finished.outcome, Err(RunError::Interrupted)));
+        } else {
+            finished.outcome.unwrap();
+            assert_eq!(finished.stdout, "[solo] done\n");
+        }
+        games.assert_pages_were_served(&["browser"]);
+        assert!(!games.path("outlived").exists());
+        std::fs::write(games.path("closed"), "").unwrap();
+        wait_until(|| games.path("outlived").exists());
+    }
+}
+
+#[test]
+fn a_page_that_could_not_be_opened_ends_the_run_with_the_name_of_its_instance() {
+    let games = Games::new();
+    let browser = format!("{BROWSER}\nlaunch = {{ 'net.connect' = '{{server:net.bound.quic}}' }}");
+    let server = format!("{}{PUBLISH}\n{SLEEP}", running_as("server"));
+    let started = Instant::now();
+    let finished = games.run(
+        &[(&browser, "echo \"$1\" >&2\nexit 3"), (SERVER, &server)],
+        Some(RUN_LIMIT),
+    );
+    assert!(started.elapsed() < RUN_LIMIT);
+    let error = finished.outcome.unwrap_err();
+    let RunError::PlanPageNotOpened { instance, source } = &error else {
+        panic!("{error}");
+    };
+    assert_eq!(instance, "browser");
+    assert!(
+        matches!(&**source, RunError::BrowserNonZeroExit { status } if status.code() == Some(3)),
+        "{source}"
+    );
+    assert_eq!(
+        error.to_string(),
+        format!("failed to open the page of instance 'browser': {source}")
+    );
+    for shown in [&error.to_string(), &finished.stdout, &finished.stderr] {
+        assert!(!shown.contains("7777"), "{shown}");
+    }
+    games.assert_gone(&["server"]);
+    games.assert_pages_were_served(&["browser"]);
+}
+
+#[test]
+fn a_host_that_cannot_open_a_page_ends_the_run_with_the_name_of_its_instance() {
+    let games = Games::new();
+    let plan = plan(&[BROWSER]);
+    let launches = [InstanceLaunch {
+        instance: &plan.instances()[0],
+        product: games.path("bundle"),
+    }];
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    let output = Output {
+        stdout: &mut stdout,
+        stderr: &mut stderr,
+    };
+    let open_page = |_: &str| Err(RunError::UnsupportedBrowserHostOs { os: "none".into() });
+    let error = supervise(&launches, &open_page, None, &AtomicBool::new(false), RUN_LIMIT, output).unwrap_err();
+    assert!(
+        matches!(&error, RunError::PlanPageNotOpened { instance, source }
+            if instance == "browser" && matches!(**source, RunError::UnsupportedBrowserHostOs { .. })),
+        "{error}"
+    );
+    assert!(stderr.is_empty());
 }
