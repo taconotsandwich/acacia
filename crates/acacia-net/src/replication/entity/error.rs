@@ -4,7 +4,6 @@ use thiserror::Error;
 use crate::core::net::ConnectionId;
 
 use super::id::NetworkEntityId;
-use super::state::InboundEntityDomain;
 use super::{
     MAX_ACTIVE_NETWORK_ENTITIES, MAX_NETWORK_ENTITY_MAPPINGS, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER,
     MAX_NETWORK_ENTITY_PEERS,
@@ -31,16 +30,9 @@ pub enum NetworkEntityError {
     },
     #[error("peer {peer:?} already maps local entity {entity:?}")]
     DuplicateLocalEntity { peer: ConnectionId, entity: Entity },
-    #[error("peer {peer:?} already owns inbound domain {domain:?} for network entity {network_id:?}")]
-    DuplicateInboundDomain {
+    #[error("peer {peer:?} does not map network entity {network_id:?}")]
+    MissingNetworkIdentity {
         peer: ConnectionId,
         network_id: NetworkEntityId,
-        domain: InboundEntityDomain,
-    },
-    #[error("peer {peer:?} does not own inbound domain {domain:?} for network entity {network_id:?}")]
-    MissingInboundDomain {
-        peer: ConnectionId,
-        network_id: NetworkEntityId,
-        domain: InboundEntityDomain,
     },
 }

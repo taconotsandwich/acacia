@@ -1,6 +1,6 @@
 use super::*;
 use acacia_net::authority::NetworkOwner;
-use acacia_net::replication::{EcsIrEntityOwner, InboundEntityDomain};
+use acacia_net::replication::EcsIrEntityOwner;
 use std::num::NonZeroU64;
 
 fn owner(world: &World, entity: Entity) -> Option<ConnectionId> {
@@ -18,7 +18,7 @@ fn rust_script_context_queries_the_live_mapping_and_owner() {
     target
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .insert(PEER, id, entity, InboundEntityDomain::EcsIr)
+        .insert(PEER, id, entity)
         .unwrap();
     target.world.add_component(entity, NetworkOwner(ConnectionId(1 << 63)));
     let mut resources = ResourceAccessRegistry::new();
@@ -191,7 +191,7 @@ fn unknown_ownership_target_rejects_the_whole_script_batch() {
 }
 
 #[test]
-fn shared_entity_restores_local_owner_when_replication_releases_it() {
+fn a_reserved_entity_takes_the_owner_of_the_snapshot_that_spawns_it() {
     let mut target = Fixture::new(false);
     let entity = target.world.spawn();
     let id = NetworkEntityId::new(u64::MAX).unwrap();
@@ -199,7 +199,7 @@ fn shared_entity_restores_local_owner_when_replication_releases_it() {
     target
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .insert(PEER, id, entity, InboundEntityDomain::Components)
+        .reserve(PEER, id, entity)
         .unwrap();
     let batch = EcsIrSnapshotBatch::new(NonZeroU64::MIN, Default::default(), vec![id], vec![], vec![], vec![])
         .unwrap()
@@ -209,8 +209,8 @@ fn shared_entity_restores_local_owner_when_replication_releases_it() {
     client
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &batch)
         .unwrap();
+    assert_eq!(target.replica(id), entity);
     assert_eq!(owner(&target.world, entity), Some(PEER));
     client.clear_peer(&mut target.world, PEER).unwrap();
-    assert!(target.world.is_alive(entity));
-    assert_eq!(owner(&target.world, entity), Some(ConnectionId(99)));
+    assert!(!target.world.is_alive(entity));
 }

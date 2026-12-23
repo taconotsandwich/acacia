@@ -1,6 +1,4 @@
-use super::super::super::entity::{
-    InboundEntityDomain, InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings,
-};
+use super::super::super::entity::{InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings};
 use super::super::EcsIrClientApplyError;
 use super::super::entity::preflight_entity_teardown;
 use super::super::plan::{BatchPlan, EntityPlan, EntityTarget, ScriptStorageValue, SpawnLeasePlan};
@@ -27,13 +25,11 @@ pub(in super::super) fn preflight_commit_batch(
     let mappings = world
         .get_resource::<NetworkEntityMappings>()
         .ok_or(EcsIrClientApplyError::MissingMappings)?;
-    let mut removed_physical_count = 0usize;
     for owner in &plan.owners {
         super::super::owner::preflight_owner(world, owner)?;
         if let EntityTarget::Existing(entity) = owner.target
             && (mappings.resolve(peer, owner.network_id) != Some(entity)
-                || mappings.inbound_state(peer, owner.network_id, InboundEntityDomain::EcsIr)
-                    != Some(InboundEntityLeaseState::Active))
+                || mappings.inbound_state(peer, owner.network_id) != Some(InboundEntityLeaseState::Active))
         {
             return Err(EcsIrClientApplyError::CommitInvariant(
                 "ownership mapping changed after preparation",
@@ -42,37 +38,22 @@ pub(in super::super) fn preflight_commit_batch(
     }
     for despawn in &plan.despawns {
         if mappings.resolve(peer, despawn.network_id) != Some(despawn.entity)
-            || mappings.inbound_state(peer, despawn.network_id, InboundEntityDomain::EcsIr) != Some(despawn.lease_state)
+            || mappings.inbound_state(peer, despawn.network_id) != Some(despawn.lease_state)
             || !world.is_alive(despawn.entity)
-            || mappings.inbound_release_removes_physical(peer, despawn.network_id, InboundEntityDomain::EcsIr)?
-                != despawn.physical_removed
         {
             return Err(EcsIrClientApplyError::CommitInvariant(
                 "despawn target changed after preparation",
             ));
         }
-        removed_physical_count += usize::from(despawn.physical_removed);
     }
-    preflight_entity_teardown(
-        world,
-        plan.despawns
-            .iter()
-            .filter(|despawn| despawn.physical_removed)
-            .map(|despawn| despawn.entity),
-    )?;
+    preflight_entity_teardown(world, plan.despawns.iter().map(|despawn| despawn.entity))?;
 
     super::super::nodes::preflight(world, peer, &plan.spawns)?;
     let mut spawn_targets = BTreeMap::new();
     let mut new_spawn_count = 0usize;
     for spawn in &plan.spawns {
         if let Some(dimension) = spawn.node.map(|node| node.dimension) {
-            let entity = match spawn.lease {
-                SpawnLeasePlan::Asset(entity)
-                | SpawnLeasePlan::Reserved(entity)
-                | SpawnLeasePlan::ExistingPhysical(entity) => Some(entity),
-                SpawnLeasePlan::NewPhysical => None,
-            };
-            acacia_node::validate_node_initialization(world, entity, dimension)?;
+            acacia_node::validate_node_initialization(world, spawn.lease.entity(), dimension)?;
         }
         if spawn_targets.insert(spawn.network_id, spawn.lease).is_some() {
             return Err(EcsIrClientApplyError::CommitInvariant(
@@ -88,29 +69,17 @@ pub(in super::super) fn preflight_commit_batch(
             }
             SpawnLeasePlan::Reserved(entity)
                 if mappings.resolve(peer, spawn.network_id) == Some(entity)
-                    && mappings.inbound_state(peer, spawn.network_id, InboundEntityDomain::EcsIr)
-                        == Some(InboundEntityLeaseState::Reserved)
+                    && mappings.inbound_state(peer, spawn.network_id) == Some(InboundEntityLeaseState::Reserved)
                     && world.is_alive(entity) => {}
             SpawnLeasePlan::Reserved(_) => {
                 return Err(EcsIrClientApplyError::CommitInvariant(
                     "reserved spawn changed after preparation",
                 ));
             }
-            SpawnLeasePlan::ExistingPhysical(entity)
-                if mappings.resolve(peer, spawn.network_id) == Some(entity)
-                    && mappings
-                        .inbound_state(peer, spawn.network_id, InboundEntityDomain::EcsIr)
-                        .is_none()
-                    && world.is_alive(entity) => {}
-            SpawnLeasePlan::ExistingPhysical(_) => {
-                return Err(EcsIrClientApplyError::CommitInvariant(
-                    "shared physical spawn changed after preparation",
-                ));
-            }
-            SpawnLeasePlan::NewPhysical if mappings.resolve(peer, spawn.network_id).is_none() => {
+            SpawnLeasePlan::New if mappings.resolve(peer, spawn.network_id).is_none() => {
                 new_spawn_count += 1;
             }
-            SpawnLeasePlan::NewPhysical => {
+            SpawnLeasePlan::New => {
                 return Err(EcsIrClientApplyError::CommitInvariant(
                     "new spawn became mapped after preparation",
                 ));
@@ -118,7 +87,7 @@ pub(in super::super) fn preflight_commit_batch(
         }
     }
     mappings
-        .check_capacity(peer, new_spawn_count.saturating_sub(removed_physical_count))
+        .check_capacity(peer, new_spawn_count.saturating_sub(plan.despawns.len()))
         .map_err(|_| EcsIrClientApplyError::CommitInvariant("network entity capacity changed after preparation"))?;
 
     for entity_plan in plan
@@ -138,11 +107,10 @@ fn preflight_entity_plan(
     spawn_targets: &BTreeMap<NetworkEntityId, SpawnLeasePlan>,
     entity_plan: &EntityPlan,
 ) -> Result<(), EcsIrClientApplyError> {
-    let (target_entity, target_is_new_physical) = match entity_plan.target {
+    let (target_entity, target_is_new) = match entity_plan.target {
         EntityTarget::Existing(entity) => {
             if mappings.resolve(peer, entity_plan.network_id) != Some(entity)
-                || mappings.inbound_state(peer, entity_plan.network_id, InboundEntityDomain::EcsIr)
-                    != Some(InboundEntityLeaseState::Active)
+                || mappings.inbound_state(peer, entity_plan.network_id) != Some(InboundEntityLeaseState::Active)
                 || !world.is_alive(entity)
             {
                 return Err(EcsIrClientApplyError::CommitInvariant(
@@ -164,12 +132,7 @@ fn preflight_entity_plan(
                 .ok_or(EcsIrClientApplyError::CommitInvariant(
                     "entity plan references an absent spawn",
                 ))?;
-            let entity = match lease {
-                SpawnLeasePlan::Asset(entity)
-                | SpawnLeasePlan::Reserved(entity)
-                | SpawnLeasePlan::ExistingPhysical(entity) => Some(*entity),
-                SpawnLeasePlan::NewPhysical => None,
-            };
+            let entity = lease.entity();
             if entity != existing {
                 return Err(EcsIrClientApplyError::CommitInvariant(
                     "entity plan reused spawn target changed after preparation",
@@ -232,7 +195,7 @@ fn preflight_entity_plan(
     references.staged.validate_graph()?;
     match references.base {
         Some((owner, revision, graph_revision)) => {
-            if target_is_new_physical {
+            if target_is_new {
                 return Err(EcsIrClientApplyError::CommitInvariant(
                     "new spawn unexpectedly has a reference-table base",
                 ));
@@ -262,7 +225,7 @@ fn preflight_entity_plan(
                     "new reference table cannot be removed",
                 ));
             }
-            if target_is_new_physical {
+            if target_is_new {
                 if references.staged.entity().is_some()
                     || target_entity.is_some_and(|entity| world.get_component::<ScriptReferenceTable>(entity).is_some())
                 {

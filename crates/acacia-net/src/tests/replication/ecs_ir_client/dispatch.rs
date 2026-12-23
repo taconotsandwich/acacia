@@ -268,14 +268,14 @@ fn commit_preflight_rejects_scope_mutation_before_applying_entity_state() {
     fn change_mapping_during_scope(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
         let peer = ConnectionId(7);
         let network_id = NetworkEntityId::new(9).unwrap();
-        let release = world
+        let entity = world
             .resource_mut::<NetworkEntityMappings>()
-            .release_inbound(peer, network_id, InboundEntityDomain::EcsIr)
+            .release_inbound(peer, network_id)
             .unwrap();
         callback(world);
         world
             .resource_mut::<NetworkEntityMappings>()
-            .insert(peer, network_id, release.entity, InboundEntityDomain::EcsIr)
+            .insert(peer, network_id, entity)
             .unwrap();
         true
     }

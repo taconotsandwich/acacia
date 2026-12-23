@@ -7,7 +7,7 @@ fn reset_despawns_reserved_entity_before_first_snapshot() {
     fixture
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .reserve(fixture.peer, fixture.network_id, entity, InboundEntityDomain::EcsIr)
+        .reserve(fixture.peer, fixture.network_id, entity)
         .unwrap();
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
     assert_eq!(fixture.client.reset(&mut fixture.world).unwrap(), 1);
@@ -35,12 +35,12 @@ fn reset_joins_despawns_then_publishes_a_postcommit_epoch() {
     fixture
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .reserve(fixture.peer, fixture.network_id, first, InboundEntityDomain::EcsIr)
+        .reserve(fixture.peer, fixture.network_id, first)
         .unwrap();
     fixture
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .reserve(fixture.peer, second_network_id, second, InboundEntityDomain::EcsIr)
+        .reserve(fixture.peer, second_network_id, second)
         .unwrap();
     fixture.world.insert_resource(ObservedStorageEpochs::default());
     fixture.world.register_despawn_observer(observe_entity_removal);
@@ -76,78 +76,4 @@ fn reset_uses_installed_observer_without_double_firing_and_reaches_zero_budget()
     assert_eq!(fixture.client.reference_mapping_count, 0);
     assert!(fixture.client.reference_mappings.is_empty());
     TEARDOWN_DISPATCHES.with(|count| assert_eq!(count.get(), 2));
-}
-
-#[test]
-fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
-    let mut fixture = ReferenceFixture::new();
-    let entity = fixture.world.spawn();
-    fixture.world.add_component(entity, ComponentDomainMarker(41));
-    fixture
-        .world
-        .resource_mut::<NetworkEntityMappings>()
-        .insert(
-            fixture.peer,
-            fixture.network_id,
-            entity,
-            InboundEntityDomain::Components,
-        )
-        .unwrap();
-
-    let initial = fixture.batch(1, &[REFERENCE_SCRIPT_A], true);
-    fixture
-        .client
-        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &initial)
-        .unwrap();
-    assert_eq!(
-        fixture
-            .world
-            .resource::<NetworkEntityMappings>()
-            .resolve(fixture.peer, fixture.network_id),
-        Some(entity)
-    );
-    assert_eq!(fixture.world.resource::<NetworkEntityMappings>().len(), 1);
-    assert!(has_managed_script(&fixture.world, entity, REFERENCE_SCRIPT_A));
-    assert_eq!(
-        fixture
-            .world
-            .get_component::<ScriptReferenceTable>(entity)
-            .map(|table| table.len()),
-        Some(1)
-    );
-
-    assert_eq!(fixture.client.clear_peer(&mut fixture.world, fixture.peer).unwrap(), 1);
-    assert!(fixture.world.is_alive(entity));
-    assert_eq!(
-        *fixture.world.get_component::<ComponentDomainMarker>(entity).unwrap(),
-        ComponentDomainMarker(41)
-    );
-    assert!(!has_managed_script(&fixture.world, entity, REFERENCE_SCRIPT_A));
-    assert!(fixture.world.get_component::<ScriptReferenceTable>(entity).is_none());
-    assert!(
-        fixture
-            .world
-            .resource::<ManagedScriptStore>()
-            .dynamic_fields(entity)
-            .is_none()
-    );
-    assert!(fixture.world.get_component::<PendingScriptFields>(entity).is_none());
-    let mappings = fixture.world.resource::<NetworkEntityMappings>();
-    assert_eq!(
-        mappings.inbound_state(fixture.peer, fixture.network_id, InboundEntityDomain::Components,),
-        Some(InboundEntityLeaseState::Active)
-    );
-    assert_eq!(
-        mappings.inbound_state(fixture.peer, fixture.network_id, InboundEntityDomain::EcsIr,),
-        None
-    );
-    drop(mappings);
-    let release = fixture
-        .world
-        .resource_mut::<NetworkEntityMappings>()
-        .release_inbound(fixture.peer, fixture.network_id, InboundEntityDomain::Components)
-        .unwrap();
-    assert!(release.physical_removed);
-    assert!(fixture.world.despawn(entity));
-    assert!(!fixture.world.is_alive(entity));
 }

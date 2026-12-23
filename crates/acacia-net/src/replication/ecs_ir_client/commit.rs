@@ -16,7 +16,7 @@ use {
 
 use crate::core::net::ConnectionId;
 
-use super::super::entity::{InboundEntityDomain, NetworkEntityId, NetworkEntityMappings};
+use super::super::entity::{NetworkEntityId, NetworkEntityMappings};
 use super::entity_bits;
 use super::plan::{BatchPlan, EntityPlan, EntityTarget, ScriptStorageValue, SpawnLeasePlan};
 
@@ -25,7 +25,7 @@ pub(super) use preflight::preflight_commit_batch;
 
 pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPlan) {
     if !plan.owners.is_empty() {
-        super::owner::register_components(world);
+        super::owner::register_component(world);
     }
     let BatchPlan {
         spawns,
@@ -44,38 +44,28 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
             "managed reference retirement dispatcher disappeared after commit preflight"
         );
     }
-    let no_spawned_entities = BTreeMap::new();
-    for mut despawn in despawns {
-        let observer_installed = world.get_resource::<ScriptTeardownObserverInstalled>().is_some();
-        if despawn.physical_removed {
-            if !observer_installed {
-                with_script_entity_retiring(world, despawn.entity, |world| {
-                    fire_entity_script_teardown(world, despawn.entity);
-                    world.resource_mut::<ManagedScriptStore>().remove_entity(despawn.entity);
-                    fire_entity_reference_teardown(world, despawn.entity)
-                        .expect("reference teardown failed after cleanup preflight");
-                    dispatch_controls(
-                        world,
-                        &[DispatchControlBatch::EntityDestroyed {
-                            entity_bits: entity_bits(despawn.entity),
-                        }],
-                    );
-                });
-            }
-            if !world.despawn(despawn.entity) {
-                panic!("despawn target died during teardown");
-            }
-        } else if let Some(cleanup) = despawn.cleanup.take() {
-            commit_entity_plan(world, cleanup, &no_spawned_entities);
+    for despawn in despawns {
+        if world.get_resource::<ScriptTeardownObserverInstalled>().is_none() {
+            with_script_entity_retiring(world, despawn.entity, |world| {
+                fire_entity_script_teardown(world, despawn.entity);
+                world.resource_mut::<ManagedScriptStore>().remove_entity(despawn.entity);
+                fire_entity_reference_teardown(world, despawn.entity)
+                    .expect("reference teardown failed after cleanup preflight");
+                dispatch_controls(
+                    world,
+                    &[DispatchControlBatch::EntityDestroyed {
+                        entity_bits: entity_bits(despawn.entity),
+                    }],
+                );
+            });
         }
-        if !despawn.physical_removed {
-            super::owner::restore_owner(world, peer, despawn.entity);
+        if !world.despawn(despawn.entity) {
+            panic!("despawn target died during teardown");
         }
-        let release = world
+        let released = world
             .resource_mut::<NetworkEntityMappings>()
-            .release_inbound(peer, despawn.network_id, InboundEntityDomain::EcsIr)
-            .expect("despawn mapping changed after commit preflight");
-        if release.entity != despawn.entity || release.physical_removed != despawn.physical_removed {
+            .release_inbound(peer, despawn.network_id);
+        if released != Ok(despawn.entity) {
             panic!("despawn mapping changed after commit preflight");
         }
     }
@@ -86,36 +76,24 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
             SpawnLeasePlan::Asset(entity) => {
                 world
                     .resource_mut::<NetworkEntityMappings>()
-                    .insert(peer, spawn.network_id, entity, InboundEntityDomain::EcsIr)
+                    .insert(peer, spawn.network_id, entity)
                     .expect("staged asset mapping was preflighted");
                 entity
             }
             SpawnLeasePlan::Reserved(reserved) => {
-                let hydrated = world.resource_mut::<NetworkEntityMappings>().hydrate_reserved(
-                    peer,
-                    spawn.network_id,
-                    InboundEntityDomain::EcsIr,
-                );
+                let hydrated = world
+                    .resource_mut::<NetworkEntityMappings>()
+                    .hydrate_reserved(peer, spawn.network_id);
                 if hydrated != Some(reserved) {
                     panic!("reserved spawn changed after commit preflight");
                 }
                 reserved
             }
-            SpawnLeasePlan::ExistingPhysical(entity) => {
-                if world
-                    .resource_mut::<NetworkEntityMappings>()
-                    .insert(peer, spawn.network_id, entity, InboundEntityDomain::EcsIr)
-                    .is_err()
-                {
-                    panic!("shared physical spawn lease failed after commit preflight");
-                }
-                entity
-            }
-            SpawnLeasePlan::NewPhysical => {
+            SpawnLeasePlan::New => {
                 let entity = world.spawn();
                 if world
                     .resource_mut::<NetworkEntityMappings>()
-                    .insert(peer, spawn.network_id, entity, InboundEntityDomain::EcsIr)
+                    .insert(peer, spawn.network_id, entity)
                     .is_err()
                 {
                     world.despawn(entity);
@@ -138,7 +116,7 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
             EntityTarget::Existing(entity) => entity,
             EntityTarget::Spawn { network_id, .. } => spawned_entities[&network_id],
         };
-        super::owner::commit_owner(world, peer, entity, owner);
+        super::owner::commit_owner(world, entity, owner.owner);
     }
     for entity_plan in entities {
         commit_entity_plan(world, entity_plan, &spawned_entities);

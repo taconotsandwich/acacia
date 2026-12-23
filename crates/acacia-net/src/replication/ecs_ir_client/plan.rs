@@ -121,7 +121,8 @@ pub(super) struct DespawnPlan {
     pub(super) network_id: NetworkEntityId,
     pub(super) entity: Entity,
     pub(super) lease_state: InboundEntityLeaseState,
-    pub(super) physical_removed: bool,
+    /// The release of the peer's scripts, checked but never applied: they go
+    /// with the entity. A reserved entity has none.
     pub(super) cleanup: Option<EntityPlan>,
 }
 
@@ -129,8 +130,17 @@ pub(super) struct DespawnPlan {
 pub(super) enum SpawnLeasePlan {
     Asset(Entity),
     Reserved(Entity),
-    ExistingPhysical(Entity),
-    NewPhysical,
+    New,
+}
+
+impl SpawnLeasePlan {
+    /// The entity the spawn takes over, or `None` when the commit creates it.
+    pub(super) fn entity(self) -> Option<Entity> {
+        match self {
+            Self::Asset(entity) | Self::Reserved(entity) => Some(entity),
+            Self::New => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -162,7 +172,6 @@ pub(super) struct EntityMutationInput {
     pub(super) current_network_references: NetworkReferenceMap,
     pub(super) current_ownership: ScriptOwnership,
     pub(super) release_all: bool,
-    pub(super) physical_despawn: bool,
 }
 
 #[derive(Clone, Copy)]

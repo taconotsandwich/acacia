@@ -10,7 +10,7 @@ fn interest_leave_and_reentry_despawn_then_full_spawn_with_stable_identity() {
     fixture
         .world
         .resource_mut::<NetworkEntityRegistry>()
-        .reconcile_domain(NetworkEntityRegistryDomain::Components, [fixture.entity])
+        .reconcile([fixture.entity])
         .unwrap();
     let stable_id = fixture
         .world
@@ -61,8 +61,6 @@ fn interest_leave_and_reentry_despawn_then_full_spawn_with_stable_identity() {
     assert!(left.scripts().is_empty());
     let registry = fixture.world.resource::<NetworkEntityRegistry>();
     assert_eq!(registry.id_for(fixture.entity), Some(stable_id));
-    assert!(registry.domain_contains(NetworkEntityRegistryDomain::Components, fixture.entity));
-    assert!(registry.domain_contains(NetworkEntityRegistryDomain::EcsIr, fixture.entity));
     drop(registry);
 
     let mut tracker = fixture.world.remove_resource::<InterestTracker>().unwrap();
@@ -399,20 +397,10 @@ fn global_backpressure_preserves_earlier_terminal_failure_and_journal() {
 }
 
 #[test]
-fn zero_ready_reconciliation_releases_only_the_ecs_ir_registry_domain() {
+fn zero_ready_emit_registers_a_scripted_entity_until_its_script_goes() {
     let mut fixture = fixture();
     let bridge = bridge_with(&[]);
     let mut server = EcsIrServerReplication::new();
-    fixture
-        .world
-        .resource_mut::<NetworkEntityRegistry>()
-        .reconcile_domain(NetworkEntityRegistryDomain::Components, [fixture.entity])
-        .unwrap();
-    let stable_id = fixture
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .id_for(fixture.entity)
-        .unwrap();
 
     let initial = server
         .emit(
@@ -428,7 +416,8 @@ fn zero_ready_reconciliation_releases_only_the_ecs_ir_registry_domain() {
         fixture
             .world
             .resource::<NetworkEntityRegistry>()
-            .domain_contains(NetworkEntityRegistryDomain::EcsIr, fixture.entity)
+            .id_for(fixture.entity)
+            .is_some()
     );
 
     fixture
@@ -446,10 +435,7 @@ fn zero_ready_reconciliation_releases_only_the_ecs_ir_registry_domain() {
         )
         .unwrap();
     assert!(released.journal_covered());
-    let registry = fixture.world.resource::<NetworkEntityRegistry>();
-    assert_eq!(registry.id_for(fixture.entity), Some(stable_id));
-    assert!(registry.domain_contains(NetworkEntityRegistryDomain::Components, fixture.entity));
-    assert!(!registry.domain_contains(NetworkEntityRegistryDomain::EcsIr, fixture.entity));
+    assert!(fixture.world.resource::<NetworkEntityRegistry>().is_empty());
 }
 
 #[test]

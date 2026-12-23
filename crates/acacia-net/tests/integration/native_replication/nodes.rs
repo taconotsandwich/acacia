@@ -1,16 +1,12 @@
 use super::*;
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
-use acacia_net::replication::entity::{InboundEntityDomain, InboundEntityLeaseState};
+use acacia_net::replication::entity::InboundEntityLeaseState;
 use acacia_node::{NodeDimension, NodeMarker, initialize_node};
 
 #[test]
-fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
+fn replicated_nodes_hydrate_new_and_reserved_entities_before_scripts() {
     for mixed in [false, true] {
-        for lease in [
-            None,
-            Some(InboundEntityDomain::EcsIr),
-            Some(InboundEntityDomain::Components),
-        ] {
+        for reserve in [false, true] {
             let mut source = Fixture::new(mixed);
             let mut target = Fixture::new(mixed);
             let entity = source.spawn(120, mixed);
@@ -26,19 +22,18 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
             let batch = take_batch(&bridge);
             let id = batch.spawns()[0];
             assert_eq!(batch.nodes()[0].dimension, NodeDimension::D2);
-            let reserved = lease.map(|domain| {
+            let reserved = reserve.then(|| {
                 let entity = target.world.spawn();
                 acacia_node::register_node_runtime_components(&mut target.world);
                 target.world.add_component(
                     entity,
                     Transform2D::identity().with_local_position(glam::Vec2::new(3.0, 7.0)),
                 );
-                let mappings = target.world.resource_mut::<NetworkEntityMappings>();
-                if domain == InboundEntityDomain::EcsIr {
-                    mappings.reserve(PEER, id, entity, domain).unwrap();
-                } else {
-                    mappings.insert(PEER, id, entity, domain).unwrap();
-                }
+                target
+                    .world
+                    .resource_mut::<NetworkEntityMappings>()
+                    .reserve(PEER, id, entity)
+                    .unwrap();
                 entity
             });
             let mut client = EcsIrClientReplication::default();
@@ -67,10 +62,7 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
             target.activate();
             assert_eq!(target.read(replica).awake_health, 120);
             assert_eq!(
-                target
-                    .world
-                    .resource::<NetworkEntityMappings>()
-                    .inbound_state(PEER, id, InboundEntityDomain::EcsIr),
+                target.world.resource::<NetworkEntityMappings>().inbound_state(PEER, id),
                 Some(InboundEntityLeaseState::Active)
             );
         }
@@ -91,7 +83,7 @@ fn conflicting_node_dimension_rejects_the_whole_snapshot_without_mutation() {
     target
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .reserve(PEER, id, existing, InboundEntityDomain::EcsIr)
+        .reserve(PEER, id, existing)
         .unwrap();
     let mut client = EcsIrClientReplication::default();
     assert!(matches!(
@@ -106,10 +98,7 @@ fn conflicting_node_dimension_rejects_the_whole_snapshot_without_mutation() {
     assert!(target.world.get_component::<Transform2D>(existing).is_none());
     assert!(target.world.get_component::<PendingScriptFields>(existing).is_none());
     assert_eq!(
-        target
-            .world
-            .resource::<NetworkEntityMappings>()
-            .inbound_state(PEER, id, InboundEntityDomain::EcsIr),
+        target.world.resource::<NetworkEntityMappings>().inbound_state(PEER, id),
         Some(InboundEntityLeaseState::Reserved)
     );
 }

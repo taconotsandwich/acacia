@@ -5,23 +5,13 @@ use acacia_ecs::World;
 
 use crate::authority::NetworkOwner;
 use crate::core::net::ConnectionId;
-use crate::replication::{InboundEntityDomain, InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings};
+use crate::replication::{InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings};
 
 use super::EcsIrClientApplyError;
 use super::plan::{EntityTarget, SpawnLeasePlan};
 
-/// The ownership lease of an inbound replicated entity. A clone leaves it off:
-/// the copy is not the replicated entity.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, acacia_ecs::Component)]
-#[component(clone = skip)]
-struct OwnerLease {
-    peer: ConnectionId,
-    previous: Option<ConnectionId>,
-}
-
-pub(super) fn register_components(world: &mut World) {
+pub(super) fn register_component(world: &mut World) {
     world.register_component::<NetworkOwner>("NetworkOwner");
-    world.register_component::<OwnerLease>("NetworkOwnerLease");
 }
 
 pub(super) struct OwnerPlan {
@@ -29,7 +19,6 @@ pub(super) struct OwnerPlan {
     pub(super) target: EntityTarget,
     pub(super) owner: Option<ConnectionId>,
     previous: Option<ConnectionId>,
-    lease: Option<OwnerLease>,
 }
 
 pub(super) fn prepare_owners(
@@ -47,12 +36,7 @@ pub(super) fn prepare_owners(
             let network_id = owner.entity();
             let (target, existing) = match spawns.get(&network_id) {
                 Some(lease) => {
-                    let existing = match lease {
-                        SpawnLeasePlan::NewPhysical => None,
-                        SpawnLeasePlan::Asset(entity)
-                        | SpawnLeasePlan::Reserved(entity)
-                        | SpawnLeasePlan::ExistingPhysical(entity) => Some(*entity),
-                    };
+                    let existing = lease.entity();
                     (
                         EntityTarget::Spawn {
                             network_id,
@@ -63,9 +47,7 @@ pub(super) fn prepare_owners(
                     )
                 }
                 None => {
-                    if mappings.inbound_state(peer, network_id, InboundEntityDomain::EcsIr)
-                        != Some(InboundEntityLeaseState::Active)
-                    {
+                    if mappings.inbound_state(peer, network_id) != Some(InboundEntityLeaseState::Active) {
                         return Err(EcsIrClientApplyError::UnknownNetworkEntity(network_id));
                     }
                     let entity = mappings
@@ -75,18 +57,11 @@ pub(super) fn prepare_owners(
                 }
             };
             let previous = existing.and_then(|entity| world.get_component::<NetworkOwner>(entity).map(|owner| owner.0));
-            let lease = existing.and_then(|entity| world.get_component::<OwnerLease>(entity).map(|lease| *lease));
-            if lease.is_some_and(|lease| lease.peer != peer) {
-                return Err(EcsIrClientApplyError::CommitInvariant(
-                    "ownership belongs to another authority",
-                ));
-            }
             Ok(OwnerPlan {
                 network_id,
                 target,
                 owner: owner.owner(),
                 previous,
-                lease,
             })
         })
         .collect()
@@ -99,8 +74,7 @@ pub(super) fn preflight_owner(world: &World, plan: &OwnerPlan) -> Result<(), Ecs
     };
     if let Some(entity) = existing
         && (!world.is_alive(entity)
-            || world.get_component::<NetworkOwner>(entity).map(|owner| owner.0) != plan.previous
-            || world.get_component::<OwnerLease>(entity).map(|lease| *lease) != plan.lease)
+            || world.get_component::<NetworkOwner>(entity).map(|owner| owner.0) != plan.previous)
     {
         return Err(EcsIrClientApplyError::CommitInvariant(
             "ownership changed after preparation",
@@ -109,32 +83,7 @@ pub(super) fn preflight_owner(world: &World, plan: &OwnerPlan) -> Result<(), Ecs
     Ok(())
 }
 
-pub(super) fn commit_owner(world: &mut World, peer: ConnectionId, entity: Entity, plan: OwnerPlan) {
-    if plan.lease.is_none() {
-        world.add_component(
-            entity,
-            OwnerLease {
-                peer,
-                previous: plan.previous,
-            },
-        );
-    }
-    set_owner(world, entity, plan.owner);
-}
-
-pub(super) fn restore_owner(world: &mut World, peer: ConnectionId, entity: Entity) {
-    let Some(lease) = world
-        .get_component::<OwnerLease>(entity)
-        .map(|lease| *lease)
-        .filter(|lease| lease.peer == peer)
-    else {
-        return;
-    };
-    world.remove_component::<OwnerLease>(entity);
-    set_owner(world, entity, lease.previous);
-}
-
-fn set_owner(world: &mut World, entity: Entity, owner: Option<ConnectionId>) {
+pub(super) fn commit_owner(world: &mut World, entity: Entity, owner: Option<ConnectionId>) {
     if let Some(owner) = owner {
         world.add_component(entity, NetworkOwner(owner));
     } else {

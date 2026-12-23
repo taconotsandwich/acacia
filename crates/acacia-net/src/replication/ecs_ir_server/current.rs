@@ -8,7 +8,7 @@ use acacia_scripting_core::script_packet::wire::{OwnerKey, OwnerKind};
 use acacia_scripting_core::{ManagedScriptStore, ScriptMutationBatch, ScriptTypeId, ScriptTypeMap};
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;
-use super::super::entity::{NetworkEntityId, NetworkEntityRegistry, NetworkEntityRegistryDomain};
+use super::super::entity::{NetworkEntityId, NetworkEntityRegistry};
 #[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;
 use super::super::script::{ScriptReplicationCatalog, script_registration_revision};
@@ -168,7 +168,7 @@ pub(super) fn collect_current_scripts(
     world
         .get_resource_mut::<NetworkEntityRegistry>()
         .ok_or(EcsIrServerError::MissingResource("NetworkEntityRegistry"))?
-        .reconcile_domain(NetworkEntityRegistryDomain::EcsIr, replicated_entities.iter().copied())?;
+        .reconcile(replicated_entities.iter().copied())?;
 
     let registry = world
         .get_resource::<NetworkEntityRegistry>()

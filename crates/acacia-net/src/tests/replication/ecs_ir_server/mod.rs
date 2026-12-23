@@ -37,7 +37,7 @@ use crate::replication::bridge::{
 use crate::replication::ecs_ir_wire::{
     EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch, MAX_SCRIPT_SNAPSHOTS_PER_BATCH, decode_ecs_ir_message,
 };
-use crate::replication::entity::{NetworkEntityId, NetworkEntityRegistry, NetworkEntityRegistryDomain};
+use crate::replication::entity::{NetworkEntityId, NetworkEntityRegistry};
 use crate::replication::script::{
     ScriptReplicationCatalog, decode_script_snapshot, discover_script_replication_catalog,
 };

@@ -229,9 +229,7 @@ pub(super) fn target(app: &mut App, owner: u64) -> (acacia_core::Entity, Network
     let entity = app.world.spawn();
     app.world.add_component(entity, NetworkOwner(ConnectionId(owner)));
     let registry = app.world.resource_mut::<NetworkEntityRegistry>();
-    registry
-        .reconcile_domain(NetworkEntityRegistryDomain::Components, [entity])
-        .unwrap();
+    registry.reconcile([entity]).unwrap();
     (entity, registry.id_for(entity).unwrap())
 }
 

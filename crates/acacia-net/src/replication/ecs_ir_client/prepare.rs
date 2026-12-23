@@ -7,8 +7,7 @@ use crate::core::net::ConnectionId;
 
 use super::super::ecs_ir_wire::{EcsIrScriptKey, EcsIrSnapshotBatch};
 use super::super::entity::{
-    InboundEntityDomain, InboundEntityLeaseState, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, NetworkEntityId,
-    NetworkEntityMappings,
+    InboundEntityLeaseState, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, NetworkEntityId, NetworkEntityMappings,
 };
 use super::super::script::{ScriptReplicationCatalog, decode_script_snapshot, prepare_script_snapshot};
 use super::super::script_reference::NetworkReferenceMap;
@@ -80,7 +79,7 @@ pub(super) fn prepare_peer_cleanup(
     let mappings = world
         .get_resource::<NetworkEntityMappings>()
         .ok_or(EcsIrClientApplyError::MissingMappings)?;
-    let pairs = mappings.inbound_pairs(peer, InboundEntityDomain::EcsIr);
+    let pairs = mappings.pairs(peer);
     let mapped_ids = pairs.iter().map(|(network_id, _)| *network_id).collect::<BTreeSet<_>>();
     if reference_state
         .peer
@@ -105,12 +104,10 @@ pub(super) fn prepare_peer_cleanup(
     for (network_id, entity) in pairs {
         ensure_alive(world, network_id, entity)?;
         let lease_state = mappings
-            .inbound_state(peer, network_id, InboundEntityDomain::EcsIr)
+            .inbound_state(peer, network_id)
             .ok_or(EcsIrClientApplyError::CommitInvariant(
-                "peer cleanup mapping has no ECS IR lease",
+                "peer cleanup mapping has no state",
             ))?;
-        let physical_removed =
-            mappings.inbound_release_removes_physical(peer, network_id, InboundEntityDomain::EcsIr)?;
         let cleanup = match lease_state {
             InboundEntityLeaseState::Active => {
                 active_ids.insert(network_id);
@@ -139,7 +136,6 @@ pub(super) fn prepare_peer_cleanup(
                             .unwrap_or_default(),
                         current_ownership: ownership,
                         release_all: true,
-                        physical_despawn: physical_removed,
                     },
                 )?;
                 if !next_ownership.is_empty() {
@@ -162,7 +158,7 @@ pub(super) fn prepare_peer_cleanup(
                         .is_some_and(|references| references.contains_key(&network_id))
                 {
                     return Err(EcsIrClientApplyError::CommitInvariant(
-                        "reserved ECS IR lease carries committed client state",
+                        "reserved entity carries committed client state",
                     ));
                 }
                 None
@@ -172,7 +168,6 @@ pub(super) fn prepare_peer_cleanup(
             network_id,
             entity,
             lease_state,
-            physical_removed,
             cleanup,
         });
     }
@@ -181,7 +176,7 @@ pub(super) fn prepare_peer_cleanup(
         .is_some_and(|ownership| ownership.keys().any(|id| !active_ids.contains(id)))
     {
         return Err(EcsIrClientApplyError::CommitInvariant(
-            "peer cleanup ownership does not match active ECS IR leases",
+            "peer cleanup ownership does not match the active mappings",
         ));
     }
 
@@ -298,23 +293,15 @@ pub(super) fn prepare_batch(
     let mut despawns = Vec::with_capacity(batch.despawns().len());
     let mut reference_mapping_updates = BTreeMap::new();
     let mut ownership_updates = BTreeMap::new();
-    let mut removed_physical_count = 0usize;
     let mut has_retirements = false;
     for network_id in batch.despawns() {
         let entity = mappings
             .resolve(peer, *network_id)
             .ok_or(EcsIrClientApplyError::UnknownNetworkEntity(*network_id))?;
-        match mappings.inbound_state(peer, *network_id, InboundEntityDomain::EcsIr) {
-            Some(InboundEntityLeaseState::Active) => {}
-            Some(InboundEntityLeaseState::Reserved) => {
-                return Err(EcsIrClientApplyError::UnhydratedReservedEntity(*network_id));
-            }
-            None => return Err(EcsIrClientApplyError::UnknownNetworkEntity(*network_id)),
+        if mappings.inbound_state(peer, *network_id) == Some(InboundEntityLeaseState::Reserved) {
+            return Err(EcsIrClientApplyError::UnhydratedReservedEntity(*network_id));
         }
         ensure_alive(world, *network_id, entity)?;
-        let physical_removed =
-            mappings.inbound_release_removes_physical(peer, *network_id, InboundEntityDomain::EcsIr)?;
-        removed_physical_count += usize::from(physical_removed);
         let ownership = current_ownership
             .and_then(|ownership| ownership.get(network_id))
             .cloned()
@@ -336,7 +323,6 @@ pub(super) fn prepare_batch(
                     .unwrap_or_default(),
                 current_ownership: ownership,
                 release_all: true,
-                physical_despawn: physical_removed,
             },
         )?;
         if !next_ownership.direct.is_empty() || !next_ownership.automatic.is_empty() {
@@ -352,48 +338,29 @@ pub(super) fn prepare_batch(
             network_id: *network_id,
             entity,
             lease_state: InboundEntityLeaseState::Active,
-            physical_removed,
             cleanup: Some(cleanup),
         });
         reference_mapping_updates.insert(*network_id, None);
         ownership_updates.insert(*network_id, None);
     }
-    preflight_entity_teardown(
-        world,
-        despawns
-            .iter()
-            .filter(|despawn| despawn.physical_removed)
-            .map(|despawn| despawn.entity),
-    )?;
+    preflight_entity_teardown(world, despawns.iter().map(|despawn| despawn.entity))?;
 
     let mut spawns = Vec::with_capacity(batch.spawns().len());
     let mut new_spawn_count = 0usize;
     for network_id in batch.spawns() {
         let entity = mappings.resolve(peer, *network_id);
-        let lease = match mappings.inbound_state(peer, *network_id, InboundEntityDomain::EcsIr) {
-            Some(InboundEntityLeaseState::Active) => {
-                return Err(EcsIrClientApplyError::DuplicateSpawn(*network_id));
-            }
-            Some(InboundEntityLeaseState::Reserved) => {
-                let entity = entity.ok_or(EcsIrClientApplyError::CommitInvariant(
-                    "reserved ECS IR lease has no physical mapping",
-                ))?;
-                ensure_alive(world, *network_id, entity)?;
-                SpawnLeasePlan::Reserved(entity)
-            }
-            None => match entity {
-                Some(entity) => {
-                    ensure_alive(world, *network_id, entity)?;
-                    SpawnLeasePlan::ExistingPhysical(entity)
-                }
-                None => {
-                    new_spawn_count += 1;
-                    hydrated
-                        .get(network_id)
-                        .copied()
-                        .map_or(SpawnLeasePlan::NewPhysical, SpawnLeasePlan::Asset)
-                }
-            },
+        if mappings.inbound_state(peer, *network_id) == Some(InboundEntityLeaseState::Active) {
+            return Err(EcsIrClientApplyError::DuplicateSpawn(*network_id));
+        }
+        let lease = if let Some(entity) = entity {
+            ensure_alive(world, *network_id, entity)?;
+            SpawnLeasePlan::Reserved(entity)
+        } else {
+            new_spawn_count += 1;
+            hydrated
+                .get(network_id)
+                .copied()
+                .map_or(SpawnLeasePlan::New, SpawnLeasePlan::Asset)
         };
         let node = batch
             .nodes()
@@ -414,12 +381,12 @@ pub(super) fn prepare_batch(
         });
         if current_ownership.is_some_and(|ownership| ownership.contains_key(network_id)) {
             return Err(EcsIrClientApplyError::CommitInvariant(
-                "new ECS IR lease already has script ownership",
+                "spawned entity already has script ownership",
             ));
         }
         ownership_updates.insert(*network_id, Some(ScriptOwnership::default()));
     }
-    mappings.check_capacity(peer, new_spawn_count.saturating_sub(removed_physical_count))?;
+    mappings.check_capacity(peer, new_spawn_count.saturating_sub(despawns.len()))?;
     let spawn_leases = spawns
         .iter()
         .map(|spawn| (spawn.network_id, spawn.lease))
@@ -440,16 +407,10 @@ pub(super) fn prepare_batch(
                 .ok_or(EcsIrClientApplyError::CommitInvariant(
                     "touched spawn has no spawn plan",
                 ))?;
-            let existing = match lease {
-                SpawnLeasePlan::Asset(entity)
-                | SpawnLeasePlan::Reserved(entity)
-                | SpawnLeasePlan::ExistingPhysical(entity) => Some(*entity),
-                SpawnLeasePlan::NewPhysical => None,
-            };
             (
                 EntityTarget::Spawn {
                     network_id,
-                    existing,
+                    existing: lease.entity(),
                     authored: matches!(lease, SpawnLeasePlan::Asset(_)),
                 },
                 ScriptOwnership::default(),
@@ -458,12 +419,8 @@ pub(super) fn prepare_batch(
             let entity = mappings
                 .resolve(peer, network_id)
                 .ok_or(EcsIrClientApplyError::UnknownNetworkEntity(network_id))?;
-            match mappings.inbound_state(peer, network_id, InboundEntityDomain::EcsIr) {
-                Some(InboundEntityLeaseState::Active) => {}
-                Some(InboundEntityLeaseState::Reserved) => {
-                    return Err(EcsIrClientApplyError::UnhydratedReservedEntity(network_id));
-                }
-                None => return Err(EcsIrClientApplyError::UnknownNetworkEntity(network_id)),
+            if mappings.inbound_state(peer, network_id) == Some(InboundEntityLeaseState::Reserved) {
+                return Err(EcsIrClientApplyError::UnhydratedReservedEntity(network_id));
             }
             ensure_alive(world, network_id, entity)?;
             let ownership = current_ownership
@@ -489,7 +446,6 @@ pub(super) fn prepare_batch(
                     .unwrap_or_default(),
                 current_ownership: ownership,
                 release_all: false,
-                physical_despawn: false,
             },
         )?;
         has_retirements |= plan

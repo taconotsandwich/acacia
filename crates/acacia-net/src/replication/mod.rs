@@ -54,10 +54,9 @@ pub use ecs_ir_wire::{
     MAX_SCRIPT_SNAPSHOTS_PER_BATCH, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, decode_ecs_ir_message, encode_ecs_ir_message,
 };
 pub use entity::{
-    InboundEntityDomain, InboundEntityLeaseState, InboundEntityRelease, MAX_ACTIVE_NETWORK_ENTITIES,
-    MAX_NETWORK_ENTITY_MAPPINGS, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, MAX_NETWORK_ENTITY_PEERS,
-    NetworkEntityAllocator, NetworkEntityError, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry,
-    NetworkEntityRegistryDomain,
+    InboundEntityLeaseState, MAX_ACTIVE_NETWORK_ENTITIES, MAX_NETWORK_ENTITY_MAPPINGS,
+    MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, MAX_NETWORK_ENTITY_PEERS, NetworkEntityAllocator, NetworkEntityError,
+    NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry,
 };
 pub use identity::{
     NetworkIdentity, NetworkIdentityError, NetworkScriptExt, disconnect_network_peer, network_identity,

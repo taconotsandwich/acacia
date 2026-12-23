@@ -20,22 +20,6 @@ pub struct NetworkEntityRegistry {
     pub(super) allocator: NetworkEntityAllocator,
     by_local: HashMap<Entity, NetworkEntityId>,
     by_network: HashMap<NetworkEntityId, Entity>,
-    domains_by_local: HashMap<Entity, u8>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum NetworkEntityRegistryDomain {
-    Components,
-    EcsIr,
-}
-
-impl NetworkEntityRegistryDomain {
-    const fn bit(self) -> u8 {
-        match self {
-            Self::Components => 1,
-            Self::EcsIr => 2,
-        }
-    }
 }
 
 impl NetworkEntityRegistry {
@@ -45,15 +29,13 @@ impl NetworkEntityRegistry {
             allocator: NetworkEntityAllocator::new(),
             by_local: HashMap::new(),
             by_network: HashMap::new(),
-            domains_by_local: HashMap::new(),
         }
     }
 
-    pub fn reconcile_domain(
-        &mut self,
-        domain: NetworkEntityRegistryDomain,
-        entities: impl IntoIterator<Item = Entity>,
-    ) -> Result<(), NetworkEntityError> {
+    /// Makes `entities` the replicated ones. An entity that stays keeps its
+    /// id, one that leaves gives it up, and a new one gets the next id. On an
+    /// error the registry is unchanged.
+    pub fn reconcile(&mut self, entities: impl IntoIterator<Item = Entity>) -> Result<(), NetworkEntityError> {
         let mut desired = HashSet::new();
         for entity in entities {
             desired.insert(entity);
@@ -62,77 +44,24 @@ impl NetworkEntityRegistry {
             }
         }
 
-        let domain_bit = domain.bit();
-        let removed = self
-            .domains_by_local
-            .iter()
-            .filter_map(|(entity, domains)| (domains & domain_bit != 0 && !desired.contains(entity)).then_some(*entity))
-            .collect::<Vec<_>>();
         let mut added = desired
-            .into_iter()
-            .filter(|entity| {
-                self.domains_by_local
-                    .get(entity)
-                    .is_none_or(|domains| domains & domain_bit == 0)
-            })
+            .iter()
+            .copied()
+            .filter(|entity| !self.by_local.contains_key(entity))
             .collect::<Vec<_>>();
         added.sort_unstable_by_key(|entity| (entity.index(), entity.generation()));
-
-        let physical_removals = removed
-            .iter()
-            .filter(|entity| self.domains_by_local.get(entity) == Some(&domain_bit))
-            .count();
-        let physical_additions = added
-            .iter()
-            .filter(|entity| !self.by_local.contains_key(entity))
-            .count();
-        let projected = self
-            .by_local
-            .len()
-            .checked_sub(physical_removals)
-            .and_then(|len| len.checked_add(physical_additions))
-            .ok_or(NetworkEntityError::ActiveEntityLimit)?;
-        if projected > MAX_ACTIVE_NETWORK_ENTITIES {
-            return Err(NetworkEntityError::ActiveEntityLimit);
-        }
-        if !self.allocator.can_allocate(physical_additions) {
+        if !self.allocator.can_allocate(added.len()) {
             return Err(NetworkEntityError::IdentitySpaceExhausted);
         }
 
-        for entity in removed {
-            let domains = self
-                .domains_by_local
-                .get_mut(&entity)
-                .expect("domain member has registry state");
-            *domains &= !domain_bit;
-            if *domains != 0 {
-                continue;
-            }
-            self.domains_by_local.remove(&entity);
-            let id = self
-                .by_local
-                .remove(&entity)
-                .expect("domain member has a network identity");
-            self.by_network.remove(&id);
-        }
-
+        self.by_local.retain(|entity, _| desired.contains(entity));
+        self.by_network.retain(|_, entity| desired.contains(entity));
         for entity in added {
-            if let Some(domains) = self.domains_by_local.get_mut(&entity) {
-                *domains |= domain_bit;
-                continue;
-            }
             let id = self.allocator.allocate().expect("identity capacity was preflighted");
             self.by_local.insert(entity, id);
             self.by_network.insert(id, entity);
-            self.domains_by_local.insert(entity, domain_bit);
         }
         Ok(())
-    }
-
-    pub fn domain_contains(&self, domain: NetworkEntityRegistryDomain, entity: Entity) -> bool {
-        self.domains_by_local
-            .get(&entity)
-            .is_some_and(|domains| domains & domain.bit() != 0)
     }
 
     pub fn id_for(&self, entity: Entity) -> Option<NetworkEntityId> {

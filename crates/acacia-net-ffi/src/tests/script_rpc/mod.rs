@@ -5,22 +5,16 @@ use acacia_app::App;
 use acacia_core::Entity;
 use acacia_net::replication::EcsIrReplicationStatus;
 use acacia_net::rpc::take_script_rpc;
-use acacia_script_fields::GCHandle;
+use acacia_scripting_core::ManagedScriptStore;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::ffi_entity;
 use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
-use acacia_scripting_core::{CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot};
 
-/// Attaches a managed script to `entity` and returns the request of a call it
-/// makes to the server.
-fn attached_call(app: &mut App, entity: Entity) -> FfiScriptRpcRequest {
+/// The request of a call the script on `entity` makes to the server.
+fn call_from(app: &App, entity: Entity) -> FfiScriptRpcRequest {
     let script_type = ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE);
-    let slot = ScriptSlot::new(GCHandle(77), ffi_entity(entity).0, CallbackMask::NONE);
-    let store = app.world.resource_mut::<ManagedScriptStore>();
-    store
-        .insert(entity, script_type, ManagedScriptEntry::new(slot, Vec::new()), 0)
-        .unwrap();
+    let store = app.world.resource::<ManagedScriptStore>();
     FfiScriptRpcRequest {
         entity: ffi_entity(entity).0,
         script_type: SCRIPT_TYPE,
@@ -55,7 +49,7 @@ fn a_managed_call_reaches_the_server_at_once_or_on_commit() {
     let mut pair = ReadyPair::new();
     let target = owned_entity(&mut pair.server);
     let caller = owned_entity(&mut pair.client);
-    let request = attached_call(&mut pair.client, caller);
+    let request = call_from(&pair.client, caller);
     enter_world(&mut pair.client.world, |scope| {
         assert_eq!(send(&request, &[1]), StatusCode::Ok as u32);
         scope.with_mut(|world| {
@@ -85,7 +79,7 @@ fn a_managed_call_reaches_the_server_at_once_or_on_commit() {
 fn a_managed_call_reports_queue_pressure_and_an_unready_peer() {
     let mut pair = ReadyPair::new();
     let caller = owned_entity(&mut pair.client);
-    let request = attached_call(&mut pair.client, caller);
+    let request = call_from(&pair.client, caller);
     enter_world(&mut pair.client.world, |scope| {
         scope.with_mut(|world| {
             let mut deferred = DeferredWorldScope::enter(world);
@@ -107,7 +101,7 @@ fn a_managed_call_reports_queue_pressure_and_an_unready_peer() {
 fn a_call_without_a_live_sender_is_refused() {
     let mut pair = ReadyPair::new();
     let caller = owned_entity(&mut pair.client);
-    let request = attached_call(&mut pair.client, caller);
+    let request = call_from(&pair.client, caller);
     assert_eq!(send(&request, &[]), net_status::WorldUnavailable);
     assert_eq!(peek_last_error(), "world is unavailable");
     enter_world(&mut pair.client.world, |_| {

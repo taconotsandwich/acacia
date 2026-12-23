@@ -79,7 +79,6 @@ pub(super) fn prepare_entity(
         current_network_references,
         current_ownership,
         release_all,
-        physical_despawn,
     } = input;
     current_ownership.validate(network_id)?;
     if release_all && (!incoming.is_empty() || !removals.is_empty()) {
@@ -366,9 +365,6 @@ pub(super) fn prepare_entity(
         .collect::<BTreeMap<_, _>>();
     touched_script_ids.extend(new_scripts.iter().map(|script_type_id| (*script_type_id, false)));
     touched_script_ids.extend(removal_plans.iter().map(|removal| (removal.script_type_id, true)));
-    if physical_despawn {
-        touched_script_ids.extend(present_scripts.into_iter().map(|script_type_id| (script_type_id, true)));
-    }
     let existing_entity = match &target {
         EntityTarget::Existing(entity) => Some(*entity),
         EntityTarget::Spawn { existing, .. } => *existing,

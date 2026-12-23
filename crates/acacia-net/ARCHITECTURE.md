@@ -31,7 +31,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator` (covers components and Rust scripts, not C# script state), `AuthorityPlugin` (`net_validate`) |
 | `interest` | `InterestPlugin`, `InterestTracker`: the entities relevant to each client, from a spatial grid and visibility rules (`net_interest`) |
 | `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | Script replication in `src/replication`: server emission, client apply, wire types, the plugin |
-| `src/replication/entity.rs`, `src/replication/entity/` | `NetworkEntityId`, `NetworkEntityRegistry` (ids of the server's entities), `NetworkEntityMappings` (the local entity behind each peer's ids, held by one lease per inbound domain) |
+| `src/replication/entity.rs`, `src/replication/entity/` | `NetworkEntityId`, `NetworkEntityRegistry` (ids of the server's entities), `NetworkEntityMappings` (the local entity behind each peer's ids, reserved ahead of its snapshot or active) |
 | `src/replication/bridge.rs`, `native_transport` | `ReplicationBridgeSession` (bounded batch leases) and the native carrier of its batches |
 | `interpolation`, `src/replication/script_interpolation.rs` | `InterpolationConfig` and the blend of one value (`Interpolate`); the samples and the pass that writes blended script fields |
 | `prediction`, `src/rpc/prediction.rs` | `InputSeq` and `InputBuffer`; predicted RPCs, which run at once and replay on top of a confirmed snapshot |

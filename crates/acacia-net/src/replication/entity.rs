@@ -8,8 +8,8 @@ mod state;
 pub use error::NetworkEntityError;
 pub use id::{NetworkEntityAllocator, NetworkEntityId};
 pub use mappings::NetworkEntityMappings;
-pub use registry::{NetworkEntityRegistry, NetworkEntityRegistryDomain};
-pub use state::{InboundEntityDomain, InboundEntityLeaseState, InboundEntityRelease};
+pub use registry::NetworkEntityRegistry;
+pub use state::InboundEntityLeaseState;
 
 pub const MAX_ACTIVE_NETWORK_ENTITIES: usize = 65_536;
 pub const MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER: usize = 65_536;

@@ -6,7 +6,7 @@ use crate::core::net::ConnectionId;
 
 use super::error::NetworkEntityError;
 use super::id::NetworkEntityId;
-use super::state::{EntityMapping, InboundEntityDomain, InboundEntityLeaseState, PeerMappings};
+use super::state::{EntityMapping, InboundEntityLeaseState, PeerMappings};
 use super::{MAX_NETWORK_ENTITY_MAPPINGS, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, MAX_NETWORK_ENTITY_PEERS};
 
 /// The local entities that stand for the network entities of each peer. A
@@ -24,65 +24,46 @@ impl NetworkEntityMappings {
         }
     }
 
+    /// Maps `network_id` to `entity`, a live replica.
     pub fn insert(
         &mut self,
         peer: ConnectionId,
         network_id: NetworkEntityId,
         entity: Entity,
-        domain: InboundEntityDomain,
     ) -> Result<(), NetworkEntityError> {
-        self.lease(peer, network_id, entity, domain)?.active |= domain.bit();
-        Ok(())
+        self.map(peer, network_id, entity, InboundEntityLeaseState::Active)
     }
 
+    /// Maps `network_id` to `entity` ahead of the snapshot that spawns it.
     pub fn reserve(
         &mut self,
         peer: ConnectionId,
         network_id: NetworkEntityId,
         entity: Entity,
-        domain: InboundEntityDomain,
     ) -> Result<(), NetworkEntityError> {
-        self.lease(peer, network_id, entity, domain)?.reserved |= domain.bit();
-        Ok(())
+        self.map(peer, network_id, entity, InboundEntityLeaseState::Reserved)
     }
 
-    /// The mapping of `network_id` to `entity`, created when the peer has
-    /// none, once `domain` may take a lease on it. The caller sets the bit.
-    fn lease(
+    fn map(
         &mut self,
         peer: ConnectionId,
         network_id: NetworkEntityId,
         entity: Entity,
-        domain: InboundEntityDomain,
-    ) -> Result<&mut EntityMapping, NetworkEntityError> {
-        if let Some(mapping) = self.mapping(peer, network_id) {
-            if mapping.entity != entity {
-                return Err(NetworkEntityError::DuplicateNetworkIdentity { peer, network_id });
-            }
-            if mapping.inbound_state(domain).is_some() {
-                return Err(NetworkEntityError::DuplicateInboundDomain {
-                    peer,
-                    network_id,
-                    domain,
-                });
-            }
-        } else {
-            if let Some((owner, _)) = self.owners_by_local.get(&entity) {
-                return Err(NetworkEntityError::DuplicateLocalEntity { peer: *owner, entity });
-            }
-            self.check_capacity(peer, 1)?;
-            self.owners_by_local.insert(entity, (peer, network_id));
+        state: InboundEntityLeaseState,
+    ) -> Result<(), NetworkEntityError> {
+        if self.mapping(peer, network_id).is_some() {
+            return Err(NetworkEntityError::DuplicateNetworkIdentity { peer, network_id });
         }
-        Ok(self
-            .by_peer
+        if let Some((owner, _)) = self.owners_by_local.get(&entity) {
+            return Err(NetworkEntityError::DuplicateLocalEntity { peer: *owner, entity });
+        }
+        self.check_capacity(peer, 1)?;
+        self.owners_by_local.insert(entity, (peer, network_id));
+        self.by_peer
             .entry(peer)
             .or_default()
-            .entry(network_id)
-            .or_insert(EntityMapping {
-                entity,
-                active: 0,
-                reserved: 0,
-            }))
+            .insert(network_id, EntityMapping { entity, state });
+        Ok(())
     }
 
     pub(super) fn mapping(&self, peer: ConnectionId, network_id: NetworkEntityId) -> Option<EntityMapping> {
@@ -92,30 +73,18 @@ impl NetworkEntityMappings {
             .copied()
     }
 
-    pub fn inbound_state(
-        &self,
-        peer: ConnectionId,
-        network_id: NetworkEntityId,
-        domain: InboundEntityDomain,
-    ) -> Option<InboundEntityLeaseState> {
-        self.mapping(peer, network_id)?.inbound_state(domain)
+    pub fn inbound_state(&self, peer: ConnectionId, network_id: NetworkEntityId) -> Option<InboundEntityLeaseState> {
+        self.mapping(peer, network_id).map(|mapping| mapping.state)
     }
 
-    /// Turns the reservation that `domain` holds into an active lease and
-    /// returns the entity, or `None` when it holds no reservation.
-    pub fn hydrate_reserved(
-        &mut self,
-        peer: ConnectionId,
-        network_id: NetworkEntityId,
-        domain: InboundEntityDomain,
-    ) -> Option<Entity> {
+    /// Makes a reserved mapping active and returns the entity, or `None` when
+    /// `network_id` has no reservation.
+    pub fn hydrate_reserved(&mut self, peer: ConnectionId, network_id: NetworkEntityId) -> Option<Entity> {
         let mapping = self.by_peer.get_mut(&peer)?.get_mut(&network_id)?;
-        let bit = domain.bit();
-        if mapping.reserved & bit == 0 {
+        if mapping.state != InboundEntityLeaseState::Reserved {
             return None;
         }
-        mapping.reserved &= !bit;
-        mapping.active |= bit;
+        mapping.state = InboundEntityLeaseState::Active;
         Some(mapping.entity)
     }
 
@@ -139,33 +108,19 @@ impl NetworkEntityMappings {
         self.mapping(peer, network_id).map(|mapping| mapping.entity)
     }
 
-    /// The peer and network entity that `entity` stands for, once a domain
-    /// holds more than a reservation on it.
+    /// The peer and network entity that `entity` stands for, once its mapping
+    /// is more than a reservation.
     pub fn inbound_identity(&self, entity: Entity) -> Option<(ConnectionId, NetworkEntityId)> {
         let (peer, network_id) = *self.owners_by_local.get(&entity)?;
-        let mapping = self.mapping(peer, network_id)?;
-        (mapping.active != 0).then_some((peer, network_id))
+        (self.inbound_state(peer, network_id)? == InboundEntityLeaseState::Active).then_some((peer, network_id))
     }
 
     pub fn pairs(&self, peer: ConnectionId) -> Vec<(NetworkEntityId, Entity)> {
-        self.sorted_pairs(peer, |_| true)
-    }
-
-    pub fn inbound_pairs(&self, peer: ConnectionId, domain: InboundEntityDomain) -> Vec<(NetworkEntityId, Entity)> {
-        self.sorted_pairs(peer, |mapping| mapping.inbound_state(domain).is_some())
-    }
-
-    fn sorted_pairs(
-        &self,
-        peer: ConnectionId,
-        keep: impl Fn(&EntityMapping) -> bool,
-    ) -> Vec<(NetworkEntityId, Entity)> {
         let mut pairs = self
             .by_peer
             .get(&peer)
             .into_iter()
             .flatten()
-            .filter(|(_, mapping)| keep(mapping))
             .map(|(network_id, mapping)| (*network_id, mapping.entity))
             .collect::<Vec<_>>();
         pairs.sort_unstable_by_key(|(network_id, _)| network_id.value());

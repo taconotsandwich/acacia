@@ -53,7 +53,7 @@ fn empty_world_completes_readiness_and_disconnect_resets_it() {
 
 #[test]
 fn readiness_retries_after_backpressure_and_waits_for_reserved_references() {
-    use crate::replication::{InboundEntityDomain, NetworkEntityId};
+    use crate::replication::NetworkEntityId;
     let mut server = empty_metadata_app(SessionRole::Server);
     let mut client = empty_metadata_app(SessionRole::Client);
     ecs_ir_apply(&mut server.world);
@@ -69,15 +69,14 @@ fn readiness_retries_after_backpressure_and_waits_for_reserved_references() {
     client
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .reserve(ConnectionId(7), id, reserved, InboundEntityDomain::EcsIr)
+        .reserve(ConnectionId(7), id, reserved)
         .unwrap();
     ecs_ir_emit(&mut client.world);
     assert!(!ready(&client));
-    client.world.resource_mut::<NetworkEntityMappings>().hydrate_reserved(
-        ConnectionId(7),
-        id,
-        InboundEntityDomain::EcsIr,
-    );
+    client
+        .world
+        .resource_mut::<NetworkEntityMappings>()
+        .hydrate_reserved(ConnectionId(7), id);
     saturate_global_outbound(&client.world.resource::<ReplicationBridgeSession>());
     ecs_ir_emit(&mut client.world);
     assert!(!ready(&client));
