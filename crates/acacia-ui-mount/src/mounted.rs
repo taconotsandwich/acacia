@@ -33,7 +33,7 @@ pub mod tree;
 mod values;
 pub mod virtual_list;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -154,6 +154,11 @@ pub struct MountedUIInstance {
     /// Measure-time shaping cache keyed by entity, width bucket, and shaping
     /// inputs.
     pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
+    /// The `measure_cache` keys the running layout pass looked up or stored.
+    /// When the pass ends, an entity that used any key keeps only the keys it
+    /// used, so a label whose text, style or width keeps changing holds the
+    /// shapes of its last pass and not one per value it ever had.
+    pub(crate) measure_uses: HashSet<TextMeasureKey>,
     /// Anonymous inline-formatting contexts and their per-entity fragments.
     pub inline_layout: InlineLayoutState,
     /// The anonymous tables around table parts no table box holds.
@@ -348,6 +353,7 @@ impl MountedUIInstance {
             device_ratio: 1.0,
             atlas_placement_revision: 0,
             measure_cache: HashMap::new(),
+            measure_uses: HashSet::new(),
             inline_layout: InlineLayoutState::default(),
             anonymous_tables: Default::default(),
             image_coverage: Default::default(),

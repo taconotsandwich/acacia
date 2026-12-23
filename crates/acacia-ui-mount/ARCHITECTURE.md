@@ -38,7 +38,8 @@ Package: `acacia-ui`. Zone: runtime.
   popups, bindings, collections, hover chain, commit baselines, last click, selection anchors,
   cancelable events' `HeldDefault`s and latest published focus arrival. Per-element and per-text state lives
   on ECS entities (`UIElement`, `UIText`, `UIComputedStyle`, `UIPartStyles`, `UILayoutState`, `UIControlState`,
-  `UITextState`) linked by `Parent`/`Children`.
+  `UITextState`) linked by `Parent`/`Children`. `measure_cache` keeps, for each entity a layout pass
+  measured or shaped, only the shapes that pass used: text whose value keeps changing holds no shape per value.
 
 ## Flow
 
@@ -50,9 +51,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. A UI `NodeAsset` (`UINodeDocument`) is shared and immutable; only
-   `MountedUIInstance` mutates, so canvases mounting one document stay
-   independent.
+1. A UI `NodeAsset` (`UINodeDocument`) is shared and immutable; only `MountedUIInstance`
+   mutates, so canvases mounting one document stay independent.
 2. No DOM call creates, moves, clones or removes an element: a script changes
    what a document shows through bindings and collections. DOM refusals come
    from the closed `UICommandError` set.
