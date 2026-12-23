@@ -1,4 +1,4 @@
-use acacia_script_rs::script::{script, ScriptCtx, Update};
+use acacia_script_rs::script::{script, Events, ScriptCtx, Update};
 
 struct WrongType;
 
@@ -8,7 +8,7 @@ struct Invalid;
 
 impl Update for Invalid {
     fn update(&mut self, ctx: &mut ScriptCtx<'_>) {
-        let _ = ctx.events::<WrongType>();
+        let _ = Events::read::<WrongType>(ctx);
     }
 }
 

@@ -16,11 +16,11 @@
 //!   resolved through the host's resource-name seam (see [`ResourceIds`]). Input,
 //!   audio, time, ... are plain resources reached through these two generics;
 //!   there are no domain service methods.
-//! - **Events** ([`events`]): generic [`events`](ScriptCtx::events), a typed
-//!   *read* of one engine event stream - collisions, triggers, and whatever else
-//!   the host exposes. Polled from inside an ordinary callback rather than
-//!   delivered through a callback of its own, so the lifecycle stays the eight
-//!   the C# model has.
+//! - **Events** ([`events`]): [`Events::read`], a typed read of one engine
+//!   event stream - collisions, triggers, and whatever else the host exposes -
+//!   and [`Events::send`], a publish into the same ECS queue. Polled from
+//!   inside an ordinary callback rather than delivered through a callback of
+//!   its own, so the lifecycle stays the eight the C# model has.
 //! - **Hierarchy** ([`hierarchy`]): [`parent`](ScriptCtx::parent),
 //!   [`children`](ScriptCtx::children), [`find_by_name`](ScriptCtx::find_by_name),
 //!   [`is_alive`](ScriptCtx::is_alive).
@@ -73,7 +73,7 @@ use violation::INSTANTIATE_GUIDANCE;
 
 pub use assets::{AssetError, AssetHandle, AssetSeam, DataError, NodeAsset, SpawnOptions, SpawnPlacement};
 pub use commands::CommandSeam;
-pub use events::EventStream;
+pub use events::{EventStream, Events};
 pub use persistence::{
     AutoSaveConfig, Options, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema,
     PersistenceRegistry, PersistenceSeam, PersistenceStore, PersistenceTypeSchema, RawAutoSaveConfig,

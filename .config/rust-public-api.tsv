@@ -8248,6 +8248,8 @@ acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_fixed_update	assoc	scrip
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_frame	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	seconds	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	until	assoc	script
+acacia-script-rs	Acacia.Engine	method	Events	read	ctx	script
+acacia-script-rs	Acacia.Engine	method	Events	send	ctx	script
 acacia-script-rs	Acacia.Engine	method	FixedUpdate	fixed_update	trait	script
 acacia-script-rs	Acacia.Engine	method	LateUpdate	late_update	trait	script
 acacia-script-rs	Acacia.Engine	method	NodePath	is_self	self	script
@@ -8300,7 +8302,6 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy_delayed	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	elapsed	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	entity	self	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	events	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	find_by_name	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	fixed_delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get	self|fallible	script
@@ -8362,6 +8363,7 @@ acacia-script-rs	Acacia.Engine	method	Update	update	trait	script
 acacia-script-rs	Acacia.Engine	struct	AssetHandle			script
 acacia-script-rs	Acacia.Engine	struct	BehaviorInput		pub_fields=instantiated	script
 acacia-script-rs	Acacia.Engine	struct	EventStream			script
+acacia-script-rs	Acacia.Engine	struct	Events			script
 acacia-script-rs	Acacia.Engine	struct	NodeAsset			script
 acacia-script-rs	Acacia.Engine	struct	NodePath			script
 acacia-script-rs	Acacia.Engine	struct	NodeRef			script

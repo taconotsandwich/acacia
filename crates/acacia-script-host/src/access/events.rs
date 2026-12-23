@@ -13,7 +13,7 @@
 //! [`ResourceAccessRegistry`](super::ResourceAccessRegistry) on the event axis
 //! and of [`ComponentIds`](crate::ctx::ComponentIds) on the component one: the host
 //! registers the curated set of streams it exposes, and both a declaration and a
-//! live `cx.events::<E>()` resolve through the one table, so they cannot
+//! live `Events::read::<E>(cx)` resolve through the one table, so they cannot
 //! disagree about what a name means.
 //!
 //! # Reading, not draining
@@ -42,7 +42,7 @@ use super::base_type_name;
 /// # Layout handshake
 ///
 /// The entry is what a declared `event_read` name and a script's
-/// `cx.events::<E>()` both resolve to; the batch itself comes back through
+/// `Events::read::<E>(cx)` both resolve to; the batch itself comes back through
 /// [`read_event_stream`], which borrows `E`'s queue under its own identity and
 /// hands the caller a guard rather than an address. The registry carries the
 /// host's [`size`](Self::size)/[`align`](Self::align) so a name that resolves to
@@ -94,6 +94,22 @@ pub fn read_event_stream<'w, E: Event>(world: WorldAccess<'w>) -> Option<Borrow<
     world.events().read_queue::<E>()
 }
 
+/// Push `event` into `E`'s back buffer through the world view the caller
+/// already holds, the write an `EventWriter` makes. Answers whether the world
+/// has a queue for `E`; with none the event is dropped.
+///
+/// The queue's cell is write-borrowed only for the push, so a caller still
+/// holding a [`read_event_stream`] guard on the same stream raises the cell's
+/// designed `already borrowed` panic rather than aliasing the batch.
+pub(crate) fn send_event<E: Event>(world: WorldAccess<'_>, event: E) -> bool {
+    let events = world.events();
+    if events.read_queue::<E>().is_none() {
+        return false;
+    }
+    events.send_queue::<E>().send(event);
+    true
+}
+
 /// The canonical script-facing name of event type `E`: the last `::` segment of
 /// its [`type_name`](core::any::type_name)
 /// (`acacia_physics3d::events::CollisionEvent3D` -> `"CollisionEvent3D"`).
@@ -107,7 +123,7 @@ pub fn event_name<E: ?Sized>() -> &'static str {
 
 /// A host-supplied allowlist mapping an event's canonical *name* to its host
 /// identity ([`EventAccessor`]), so both declared `event_read` names *and* a
-/// script's `cx.events::<E>()` resolve through one table.
+/// script's `Events::read::<E>(cx)` resolve through one table.
 ///
 /// The engine keys event queues by [`TypeId`] alone and has no name registry, so
 /// the host builds this from the concrete event types it chooses to expose to

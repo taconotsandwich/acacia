@@ -510,7 +510,7 @@ mod wiring {
     }
 
     /// Build the event-name allowlist declared script access resolves against,
-    /// and that `cx.events::<E>()` reads through.
+    /// and that `Events::read::<E>(cx)` reads through.
     ///
     /// The event twin of [`build_resource_access_registry`], for the same reason:
     /// the engine keys event streams by [`TypeId`](std::any::TypeId) alone, so

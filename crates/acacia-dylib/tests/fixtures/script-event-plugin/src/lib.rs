@@ -13,7 +13,7 @@
 //!   polls the real contact stream and, when a contact names its own node,
 //!   writes the response back into an engine component on that node.
 //!
-//! All four read through `cx.events::<E>()`. This crate is compiled as its own
+//! All four read through `Events::read::<E>(cx)`. This crate is compiled as its own
 //! cargo graph, so every `TypeId` it mints differs from the host's: a stream
 //! looked up by the plugin's own id is always empty, no matter how many events
 //! the host published. The reads below only reach real events because the host
@@ -46,7 +46,7 @@ use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use acacia_dylib::export_plugin;
 use acacia_physics3d::Rigidbody3D;
 use acacia_physics3d::events::{CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D};
-use acacia_script_rs::script::{ScriptCtx, Update, script};
+use acacia_script_rs::script::{Events, ScriptCtx, Update, script};
 
 /// "Nothing observed": no valid entity index, kind code or `f32` bit pattern
 /// this fixture ever stores collides with it.
@@ -83,7 +83,7 @@ struct Watcher {
 impl Update for Watcher {
     fn update(&mut self, cx: &mut ScriptCtx) {
         UPDATE_COUNT.fetch_add(1, Ordering::SeqCst);
-        let events = cx.events::<TriggerEvent3D>();
+        let events = Events::read::<TriggerEvent3D>(cx);
         self.seen += events.len() as u32;
         TRIGGER_COUNT.store(events.len(), Ordering::SeqCst);
         match events.first() {
@@ -110,7 +110,7 @@ struct Listener {
 impl Update for Listener {
     fn update(&mut self, cx: &mut ScriptCtx) {
         DECLARED_UPDATE_COUNT.fetch_add(1, Ordering::SeqCst);
-        let events = cx.events::<JointBrokenEvent3D>();
+        let events = Events::read::<JointBrokenEvent3D>(cx);
         self.seen += events.len() as u32;
         JOINT_COUNT.store(events.len(), Ordering::SeqCst);
         JOINT_FORCE_BITS.store(
@@ -133,7 +133,7 @@ fn respond_to_contacts(cx: &mut ScriptCtx) -> (usize, usize) {
     let me = cx.entity();
     let mut hits = 0usize;
     let mut contacts = 0usize;
-    for event in cx.events::<CollisionEvent3D>().iter() {
+    for event in Events::read::<CollisionEvent3D>(cx).iter() {
         if event.entity_a != me && event.entity_b != me {
             continue;
         }

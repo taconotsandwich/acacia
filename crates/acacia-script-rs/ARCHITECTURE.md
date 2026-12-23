@@ -37,7 +37,7 @@ Package: `acacia-core`. Zone: runtime.
 ## Key types
 
 - `script`: `Update` and the other lifecycle traits, `ScriptCtx`, `Behavior`,
-  `NodeRef`, `Options`, `OptionsType`, `SaveSystem`, `Profiler`,
+  `Events`, `NodeRef`, `Options`, `OptionsType`, `SaveSystem`, `Profiler`,
   `Time`, and the macros. `OptionsType` is the bound of every
   options call: `#[options]` implements it, so `get` refuses a
   `#[serializable]` type that is not an options type at compile time.

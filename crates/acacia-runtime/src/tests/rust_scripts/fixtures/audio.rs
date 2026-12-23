@@ -5,7 +5,7 @@ use acacia_audio::{
     Audio, AudioBusId, AudioClip, AudioClock, AudioDevices, AudioEvents, AudioInput, AudioMixer, AudioMixerSettings,
     AudioNotice, AudioPlayOptions, BeatClock,
 };
-use acacia_script_rs::script::{ScriptCtx, Update, script};
+use acacia_script_rs::script::{Events, ScriptCtx, Update, script};
 
 static BEATS: AtomicUsize = AtomicUsize::new(0);
 static STARTS: AtomicUsize = AtomicUsize::new(0);
@@ -22,7 +22,7 @@ struct AudioProbe {
 
 impl Update for AudioProbe {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        for notice in cx.events::<AudioNotice>().iter() {
+        for notice in Events::read::<AudioNotice>(cx).iter() {
             if let AudioNotice::Beat {
                 bar: 7, beat_in_bar: 2, ..
             } = notice

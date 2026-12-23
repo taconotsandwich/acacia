@@ -16,7 +16,7 @@ use core::any::TypeId;
 use acacia_ecs::{Access, Event, Resource, World, WorldAccess};
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
-use crate::ctx::{ScriptCtx, ScriptSeams};
+use crate::ctx::{Events, ScriptCtx, ScriptSeams};
 use crate::mask::Callback;
 
 #[derive(PartialEq, Debug)]
@@ -73,10 +73,10 @@ fn events_read_back_through_generics() {
     let seams = seams_exposing_bumped();
     let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
-    let seen: Vec<u32> = ctx.events::<Bumped>().iter().map(|e| e.0).collect();
+    let seen: Vec<u32> = Events::read::<Bumped>(&ctx).iter().map(|e| e.0).collect();
     assert_eq!(seen, vec![1, 2, 3], "the whole batch, in publication order");
     // Exposed but with no queue in the world: an empty stream, not a panic.
-    assert!(ctx.events::<AbsentEvent>().is_empty());
+    assert!(Events::read::<AbsentEvent>(&ctx).is_empty());
 }
 
 /// The canonical name is the type's last `::` segment, on both sides of the
@@ -97,9 +97,9 @@ fn unexposed_event_is_unreachable_even_when_published() {
     let seams = seams_exposing_bumped();
     let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
-    assert!(ctx.events::<UnexposedEvent>().is_empty());
+    assert!(Events::read::<UnexposedEvent>(&ctx).is_empty());
     // The exposed one beside it still resolves, so this is not a dead seam.
-    assert_eq!(ctx.events::<Bumped>().len(), 1);
+    assert_eq!(Events::read::<Bumped>(&ctx).len(), 1);
 }
 
 /// Reading never drains: two reads in one frame - and, by the same token, two
@@ -112,8 +112,8 @@ fn reading_a_stream_does_not_consume_it() {
     let seams = seams_exposing_bumped();
     let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
-    let first: Vec<u32> = ctx.events::<Bumped>().iter().map(|e| e.0).collect();
-    let second: Vec<u32> = ctx.events::<Bumped>().iter().map(|e| e.0).collect();
+    let first: Vec<u32> = Events::read::<Bumped>(&ctx).iter().map(|e| e.0).collect();
+    let second: Vec<u32> = Events::read::<Bumped>(&ctx).iter().map(|e| e.0).collect();
     assert_eq!(first, vec![7, 8]);
     assert_eq!(second, first, "a second reader sees the same batch");
 }
@@ -128,13 +128,13 @@ fn a_batch_is_visible_for_one_frame_then_gone() {
 
     {
         let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        assert_eq!(ctx.events::<Bumped>().len(), 1);
+        assert_eq!(Events::read::<Bumped>(&ctx).len(), 1);
     }
 
     world.swap_events();
     let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
     assert!(
-        ctx.events::<Bumped>().is_empty(),
+        Events::read::<Bumped>(&ctx).is_empty(),
         "the next frame's swap retires the batch"
     );
 }
@@ -150,9 +150,9 @@ fn event_seam_is_looked_up_at_most_once_per_type() {
     let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
     assert_eq!(seams.events().lookups(), 0);
-    let _ = ctx.events::<Bumped>();
+    let _ = Events::read::<Bumped>(&ctx);
     assert_eq!(seams.events().lookups(), 1);
-    let _ = ctx.events::<Bumped>();
+    let _ = Events::read::<Bumped>(&ctx);
     assert_eq!(
         seams.events().lookups(),
         1,
@@ -160,13 +160,13 @@ fn event_seam_is_looked_up_at_most_once_per_type() {
     );
 
     // A distinct exposed type costs exactly one more lookup, then caches.
-    let _ = ctx.events::<AbsentEvent>();
-    let _ = ctx.events::<AbsentEvent>();
+    let _ = Events::read::<AbsentEvent>(&ctx);
+    let _ = Events::read::<AbsentEvent>(&ctx);
     assert_eq!(seams.events().lookups(), 2);
 
     // A miss is never cached.
-    let _ = ctx.events::<UnexposedEvent>();
-    let _ = ctx.events::<UnexposedEvent>();
+    let _ = Events::read::<UnexposedEvent>(&ctx);
+    let _ = Events::read::<UnexposedEvent>(&ctx);
     assert_eq!(seams.events().lookups(), 4);
 
     // The resource seam is a separate counter: the axes do not share a cache.
@@ -213,7 +213,7 @@ fn a_declared_event_read_is_allowed_and_reaches_the_batch() {
 
     // SAFETY: `world`, `access` and `seams` all outlive `ctx`.
     let ctx = { declared_ctx(&mut world, &access, &seams) };
-    let seen: Vec<u32> = ctx.events::<Bumped>().iter().map(|e| e.0).collect();
+    let seen: Vec<u32> = Events::read::<Bumped>(&ctx).iter().map(|e| e.0).collect();
     assert_eq!(seen, vec![11, 12]);
 }
 
@@ -229,7 +229,7 @@ fn an_undeclared_event_read_raises_the_designed_violation() {
     let access = Access::new();
     // SAFETY: `world`, `access` and `seams` all outlive `ctx`.
     let ctx = { declared_ctx(&mut world, &access, &seams) };
-    let _ = ctx.events::<Bumped>();
+    let _ = Events::read::<Bumped>(&ctx);
 }
 
 /// The violation names the exact clause an author has to add.
@@ -242,7 +242,7 @@ fn the_event_violation_names_the_clause_that_would_permit_it() {
     let access = Access::new();
     // SAFETY: `world`, `access` and `seams` all outlive `ctx`.
     let ctx = { declared_ctx(&mut world, &access, &seams) };
-    let _ = ctx.events::<Bumped>();
+    let _ = Events::read::<Bumped>(&ctx);
 }
 
 /// Declaring one stream does not license another.
@@ -256,5 +256,81 @@ fn declaring_one_event_does_not_license_another() {
     access.add_event_read(TypeId::of::<AbsentEvent>());
     // SAFETY: `world`, `access` and `seams` all outlive `ctx`.
     let ctx = { declared_ctx(&mut world, &access, &seams) };
-    let _ = ctx.events::<Bumped>();
+    let _ = Events::read::<Bumped>(&ctx);
+}
+
+// ---- Sending --------------------------------------------------------------
+
+/// A send lands in the world's own ECS queue: invisible to this frame's
+/// readers, then the whole batch after the next swap, exactly as an
+/// `EventWriter` publish would be.
+#[test]
+fn a_send_lands_in_the_ecs_queue_after_the_next_swap() {
+    let mut world = world_with_bumps([1]);
+    let entity = world.spawn();
+    let seams = seams_exposing_bumped();
+
+    {
+        let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        assert!(Events::send(&mut ctx, Bumped(20)));
+        assert!(Events::send(&mut ctx, Bumped(21)));
+        let seen: Vec<u32> = Events::read::<Bumped>(&ctx).iter().map(|e| e.0).collect();
+        assert_eq!(seen, vec![1], "a send is not readable in the frame it was made");
+    }
+
+    world.swap_events();
+    let sent: Vec<u32> = world
+        .read_events::<Bumped>()
+        .expect("Bumped has a queue")
+        .iter()
+        .map(|e| e.0)
+        .collect();
+    assert_eq!(sent, vec![20, 21], "the next frame reads both sends, in order");
+}
+
+/// An event the host never exposed has no cross-boundary identity, so a send
+/// is refused and its queue stays untouched even though one exists.
+#[test]
+fn a_send_of_an_unexposed_event_is_refused() {
+    let mut world = world_with_bumps([]);
+    world.swap_events();
+    let entity = world.spawn();
+    let seams = seams_exposing_bumped();
+
+    {
+        let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        assert!(!Events::send(&mut ctx, UnexposedEvent(3)));
+    }
+
+    world.swap_events();
+    assert!(
+        world.read_events::<UnexposedEvent>().expect("queue exists").is_empty(),
+        "a refused send must not reach the queue"
+    );
+}
+
+/// Exposed but with no queue in the world: the send is refused rather than
+/// panicking the way an unregistered `Events::send` would.
+#[test]
+fn a_send_with_no_queue_in_the_world_is_refused() {
+    let mut world = world_with_bumps([]);
+    let entity = world.spawn();
+    let seams = seams_exposing_bumped();
+
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+    assert!(!Events::send(&mut ctx, AbsentEvent));
+}
+
+/// A declared script's parallel callback has no event-write clause to
+/// serialize the push, so a send there raises the designed violation.
+#[test]
+#[should_panic(expected = "called `Events::send` in Update")]
+fn a_declared_send_raises_the_structural_violation() {
+    let mut world = world_with_bumps([]);
+
+    let seams = seams_exposing_bumped();
+    let mut access = Access::new();
+    access.add_event_read(TypeId::of::<Bumped>());
+    let mut ctx = declared_ctx(&mut world, &access, &seams);
+    let _ = Events::send(&mut ctx, Bumped(1));
 }

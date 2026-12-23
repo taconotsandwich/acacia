@@ -30,6 +30,7 @@ mod behaviors;
 #[cfg(all(feature = "project-tests", not(feature = "native-plugin-embedded")))]
 mod boot_hook;
 mod data;
+mod event_send;
 #[cfg(feature = "acacia-physics3d")]
 mod events;
 mod exit;

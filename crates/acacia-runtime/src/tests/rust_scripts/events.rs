@@ -12,7 +12,7 @@
 //! The plugin-dylib version of this test also fingerprinted `CollisionEvent3D`'s
 //! layout on both sides of the boundary: the fixture was its own cargo graph and
 //! resolved `smallvec` and `glam` independently, so a feature-unification
-//! divergence would have reinterpreted memory inside `cx.events`. Script and
+//! divergence would have reinterpreted memory inside `Events::read`. Script and
 //! host are one graph now, so there is one layout by construction and the
 //! fingerprint has nothing left to compare.
 //!

@@ -2,6 +2,7 @@ use std::cell::RefCell;
 
 use acacia_ecs::Event;
 use acacia_script_host::access::EventAccessRegistry;
+use acacia_script_host::ctx::Events;
 
 use super::*;
 use crate::{TestCommand, TestStatus, acacia_test};
@@ -40,7 +41,7 @@ impl ScriptTest for EventCase {
             return Ok(TestStep::WaitFrames(3));
         }
         probe.expect_values(&[Delivered(1), Delivered(2), Delivered(3), Delivered(4)])?;
-        Expect::equal(&[Delivered(4)][..], &cx.events::<Delivered>()[..])?;
+        Expect::equal(&[Delivered(4)][..], &Events::read::<Delivered>(cx)[..])?;
         for (index, entry) in probe.entries().iter().enumerate() {
             Expect::equal(index as u64 + 1, entry.frame)?;
         }

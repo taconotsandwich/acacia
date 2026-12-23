@@ -14,7 +14,7 @@ use alloc::sync::Arc;
 use acacia_ecs::{World, WorldAccess};
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
-use crate::ctx::{ScriptCtx, ScriptSeams};
+use crate::ctx::{Events, ScriptCtx, ScriptSeams};
 
 mod host_side {
     #[derive(Default)]
@@ -102,7 +102,7 @@ fn an_event_layout_drift_panics_at_first_resolution() {
     events.register::<host_side::ClashEvent>();
     let seams = ScriptSeams::new(Arc::new(ResourceAccessRegistry::new()), Arc::new(events));
     let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-    let _ = ctx.events::<plugin_side::ClashEvent>();
+    let _ = Events::read::<plugin_side::ClashEvent>(&ctx);
 }
 
 /// The matched-layout side of the handshake: the same name resolving with the
@@ -124,5 +124,5 @@ fn matching_layouts_resolve_without_tripping_the_handshake() {
 
     assert_eq!(ctx.get::<host_side::ClashComponent>().unwrap().0, [1, 2]);
     assert_eq!(ctx.resource::<host_side::Clash>().unwrap().value, 3);
-    assert!(ctx.events::<host_side::ClashEvent>().is_empty());
+    assert!(Events::read::<host_side::ClashEvent>(&ctx).is_empty());
 }

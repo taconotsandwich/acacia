@@ -90,6 +90,7 @@ mod events;
 mod resources;
 
 pub use components::read_component;
+pub(crate) use events::send_event;
 pub use events::{EventAccessRegistry, EventAccessor, event_name, read_event_stream};
 pub use resources::{ResourceAccessRegistry, ResourceAccessor, read_resource, resource_name, write_resource};
 
