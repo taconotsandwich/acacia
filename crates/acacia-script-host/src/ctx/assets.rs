@@ -20,7 +20,7 @@
 //! every context, and a script's asset operation is an ordinary in-process
 //! indirect call into the image that owns the table.
 //!
-//! The seam names the twenty-six *operations* rather than forwarding an
+//! The seam names the twenty-seven *operations* rather than forwarding an
 //! `AssetOpError` or a `AssetState`, for the reason
 //! [`CommandSeam`](super::CommandSeam) names the five verbs rather than
 //! forwarding a `CoreCommand`: both of those types come from `acacia-loader`,
@@ -69,8 +69,8 @@ use acacia_scripting_core::assets::{
     AssetOpError, add_asset_ref, asset_path, binary_asset, dependency_at, dependency_count, dependent_at,
     dependent_count, dispose_group, group_error_at, group_error_count, group_failed_count, group_has_failed,
     group_loaded_count, group_total_count, handle_asset_id, handle_error_message, handle_progress, handle_state,
-    load_by_id, load_by_key, load_group, load_label, preload_label, raw_bytes, release_asset_handle, text_asset,
-    type_name_for_id, unload_label, with_loaded_asset,
+    load_by_id, load_by_key, load_group, load_label, preload_label, raw_bytes, release_asset_handle,
+    store_loader_handle, text_asset, type_name_for_id, unload_label, with_loaded_asset,
 };
 
 mod ctx_api;
@@ -160,6 +160,9 @@ fn flatten(error: AssetOpError) -> AssetError {
 
 type VisitLoadedAsset = fn(u64, &mut dyn FnMut(&dyn Any)) -> Result<(), AssetError>;
 
+/// Write a handle's loader handle into a caller's `Handle<T>` slot.
+type StoreLoaderHandle = fn(u64, &mut dyn Any) -> Result<(), AssetError>;
+
 /// A group handle's total, loaded and failed asset counts.
 type CountGroup = fn(u64) -> Result<(usize, usize, usize), AssetError>;
 
@@ -211,6 +214,11 @@ pub struct AssetSeam {
     raw_bytes: fn(&World, AssetId, &mut Vec<u8>) -> Result<(), AssetError>,
     /// Visit the resident payload while its owning image keeps it alive.
     with_loaded: VisitLoadedAsset,
+    /// Overwrite a caller's `acacia_loader::Handle<T>` slot with the loader
+    /// handle a handle stands for. The image that owns the table makes the new
+    /// handle and drops the old one, so the calling image never clones or
+    /// drops a `Handle<T>` laid out by its own copy of `acacia-loader`.
+    store_loader_handle: StoreLoaderHandle,
     /// Replace the buffer with the catalog dependencies an asset id declares.
     dependencies: fn(&World, AssetId, &mut Vec<AssetId>) -> Result<(), AssetError>,
     /// Replace the buffer with the catalog assets that declare a dependency on
@@ -264,6 +272,7 @@ impl AssetSeam {
             path: |_, _, _| Err(AssetError::Unavailable),
             raw_bytes: |_, _, _| Err(AssetError::Unavailable),
             with_loaded: |_, _| Err(AssetError::Unavailable),
+            store_loader_handle: |_, _| Err(AssetError::Unavailable),
             dependencies: |_, _, _| Err(AssetError::Unavailable),
             dependents: |_, _, _| Err(AssetError::Unavailable),
             load_label: |_, _| Err(AssetError::Unavailable),
@@ -289,6 +298,10 @@ impl AssetSeam {
         Self {
             spawn_node: acacia_scripting_ffi::script_spawn::enqueue_node_asset,
             with_loaded: |handle, visit| with_loaded_asset(handle, visit).map_err(flatten),
+            store_loader_handle: |handle, slot| match store_loader_handle(handle, slot).map_err(flatten)? {
+                true => Ok(()),
+                false => Err(AssetError::WrongType),
+            },
             load_key: |world, key| load_by_key(world, key).map_err(flatten),
             load_id: |world, id| load_by_id(world, id).map_err(flatten),
             asset_id: |handle| handle_asset_id(handle).map_err(flatten),

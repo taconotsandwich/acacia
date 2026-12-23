@@ -25,6 +25,11 @@ pub trait UntypedHandleInner: Send + Sync {
     /// Type-erased set_missing. Transitions any state to Missing.
     fn erased_set_missing(&self);
     fn allocation_state(&self) -> Option<(usize, bool)>;
+
+    /// Overwrite `slot` with a typed handle to this asset, taking one logical
+    /// reference. `slot` must be a `Handle<T>` for this handle's asset type;
+    /// any other slot is left as it was and the answer is `false`.
+    fn store_into(self: Arc<Self>, slot: &mut dyn Any) -> bool;
 }
 
 impl<T: Asset> UntypedHandleInner for HandleInner<T> {
@@ -77,6 +82,17 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
 
     fn remove_ref(&self) {
         decrement_ref_count(&self.ref_count);
+    }
+
+    fn store_into(self: Arc<Self>, slot: &mut dyn Any) -> bool {
+        let Some(slot) = slot.downcast_mut::<Handle<T>>() else {
+            return false;
+        };
+        let _ = self
+            .ref_count
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| count.checked_add(1));
+        *slot = Handle { inner: self };
+        true
     }
 
     fn erased_reload_with(&self, data: Box<dyn Any + Send + Sync>, footprint: crate::ResidentFootprint) -> bool {
@@ -205,6 +221,17 @@ impl UntypedHandle {
     /// Type-erased set_missing. Transitions any state to `Missing` and clears data.
     pub fn erased_set_missing(&self) {
         self.inner.erased_set_missing();
+    }
+
+    /// Overwrite `slot`, a `Handle<T>` for this handle's asset type, with a
+    /// handle to this asset, answering whether `slot` was of that type.
+    ///
+    /// The new handle is made, and the one it replaces dropped, by this code,
+    /// so a caller that cannot name `T` here still never clones or drops a
+    /// `Handle<T>` itself. A script plugin image relies on that: its copy of
+    /// this crate may lay out `Handle<T>`'s shared state differently.
+    pub fn store_into(&self, slot: &mut dyn Any) -> bool {
+        Arc::clone(&self.inner).store_into(slot)
     }
 
     /// Attempt to downcast back to a typed `Handle<T>`.

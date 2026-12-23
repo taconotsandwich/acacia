@@ -37,6 +37,7 @@ enum Asked {
     Path(AssetId),
     RawBytes(AssetId),
     WithLoaded(u64),
+    StoreLoaderHandle(u64),
     Dependencies(AssetId),
     Dependents(AssetId),
     LoadLabel(String),
@@ -71,6 +72,12 @@ fn sink_seam() -> AssetSeam {
         with_loaded: |handle, visit| {
             record(Asked::WithLoaded(handle));
             visit(&acacia_loader::Text::new("borrowed payload"));
+            Ok(())
+        },
+        store_loader_handle: |handle, slot| {
+            record(Asked::StoreLoaderHandle(handle));
+            let slot = slot.downcast_mut::<u64>().ok_or(AssetError::WrongType)?;
+            *slot = handle;
             Ok(())
         },
         load_key: |_, key| {
@@ -222,6 +229,9 @@ fn an_unavailable_seam_fails_every_entry() {
         (seam.with_loaded)(1, &mut |_| panic!("unavailable payload")),
         Err(AssetError::Unavailable)
     );
+    let mut slot = 5_u64;
+    assert_eq!((seam.store_loader_handle)(1, &mut slot), Err(AssetError::Unavailable));
+    assert_eq!(slot, 5);
     assert_eq!(seam.type_name(&world, id, &mut text), Err(AssetError::Unavailable));
     assert_eq!(seam.path(&world, id, &mut text), Err(AssetError::Unavailable));
     assert_eq!(seam.raw_bytes(&world, id, &mut bytes), Err(AssetError::Unavailable));
@@ -354,6 +364,9 @@ fn every_entry_reaches_the_installed_seam() {
     let handle = AssetHandle::<acacia_loader::Text>::adopt(18, SINK_ASSET_ID, seam);
     assert_eq!(handle.asset_ref(), acacia_core::AssetRef::new(SINK_ASSET_ID));
     assert_eq!(handle.asset(|value| value.text().len()), Ok(16));
+    let mut slot = 0_u64;
+    assert_eq!(crate::engine::store_loader_handle(&handle, &mut slot), Ok(()));
+    assert_eq!(slot, 18);
 
     assert_eq!(
         drain_asked(),
@@ -372,6 +385,7 @@ fn every_entry_reaches_the_installed_seam() {
             Asked::Path(id),
             Asked::RawBytes(id),
             Asked::WithLoaded(18),
+            Asked::StoreLoaderHandle(18),
         ]
     );
 }
@@ -542,6 +556,36 @@ mod local_seam {
         assert_eq!(seam.state(handle), Ok(AssetState::Failed));
         assert_eq!(seam.error_message(handle, &mut text), Ok(true));
         assert_eq!(text, "asset not found: note.txt");
+    }
+
+    /// The host's own loader handle lands in a slot of the asset's type, and a
+    /// slot of another type answers `WrongType` and keeps what it held.
+    #[test]
+    fn a_handle_stores_the_host_loader_handle_into_a_typed_slot() {
+        let id = AssetId::new();
+        let loader = Handle::<Text>::new(id);
+        let raw = alloc_asset_handle(UntypedHandle::from_typed(&loader));
+        let script = AssetHandle::<Text>::adopt(raw, id, AssetSeam::local());
+        let mut slot = Handle::<Text>::new(AssetId::new());
+        let mut other = Handle::<acacia_loader::Bytes>::new(AssetId::new());
+        let other_id = other.id();
+
+        assert_eq!(crate::engine::store_loader_handle(&script, &mut slot), Ok(()));
+        assert_eq!(slot.id(), id);
+        assert_eq!(
+            crate::engine::store_loader_handle(&script, &mut other),
+            Err(AssetError::WrongType)
+        );
+        assert_eq!(other.id(), other_id);
+        drop(script);
+        assert_eq!(
+            crate::engine::store_loader_handle(
+                &AssetHandle::<Text>::adopt(u64::MAX, id, AssetSeam::local()),
+                &mut slot
+            ),
+            Err(AssetError::InvalidHandle)
+        );
+        assert_eq!(acacia_loader::engine::handle_ref_count(&loader), 2);
     }
 
     #[test]

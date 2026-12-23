@@ -120,6 +120,17 @@ pub fn with_loaded_asset(handle: u64, visit: &mut dyn FnMut(&dyn std::any::Any))
     }
 }
 
+/// Overwrite `slot`, a caller's `Handle<T>`, with the loader handle the script
+/// handle `handle` stands for, answering whether `slot` was of its asset type.
+///
+/// The typed handle is made, and the one in `slot` dropped, in this image, the
+/// one that owns the table. That is what lets a Rust script plugin bind a host
+/// loader handle into a component without touching `Handle<T>` itself.
+pub fn store_loader_handle(handle: u64, slot: &mut dyn std::any::Any) -> Result<bool, AssetOpError> {
+    let asset = asset_handles().get(&handle).ok_or(AssetOpError::InvalidHandle)?.clone();
+    Ok(asset.handle().store_into(slot))
+}
+
 pub fn typed_asset_handle<T: acacia_core::Asset>(handle: u64) -> Option<acacia_loader::Handle<T>> {
     let asset = asset_handles().get(&handle)?;
     asset.handle().typed::<T>()

@@ -21,7 +21,7 @@ use crate::behavior::BehaviorStep;
 ///
 /// # Why the handle carries the seam by value
 ///
-/// [`AssetSeam`] is [`Copy`] and twenty-six `fn` pointers wide, and the handle
+/// [`AssetSeam`] is [`Copy`] and twenty-seven `fn` pointers wide, and the handle
 /// stores a copy rather than borrowing one from a
 /// [`ScriptCtx`](crate::ctx::ScriptCtx). That is deliberate: `Drop` runs wherever the
 /// handle happens to die - after the callback returned, inside a script struct's
@@ -70,6 +70,15 @@ impl<T: Asset> AssetHandle<T> {
         })?;
         result
     }
+    /// Overwrite `slot`, an `acacia_loader::Handle<T>`, with the host's loader
+    /// handle for this asset, in the image that owns the table.
+    ///
+    /// A slot of another type fails with [`AssetError::WrongType`] and is left
+    /// as it was.
+    pub(crate) fn store_loader_handle(&self, slot: &mut dyn core::any::Any) -> Result<(), AssetError> {
+        (self.seam.store_loader_handle)(self.raw, slot)
+    }
+
     /// Adopt the reference `raw` already stands for.
     ///
     /// The caller must have just taken it - every load entry answers with a

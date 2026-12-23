@@ -1,9 +1,12 @@
 //! Cross-crate engine plumbing for constructing [`ScriptCtx`](crate::ctx::ScriptCtx)
 //! outside `acacia-script-host`.
 
+use core::any::Any;
+
+use acacia_core::Asset;
 use acacia_ecs::{Access, Entity, WorldAccess};
 
-use crate::ctx::{ScriptCtx, ScriptSeams};
+use crate::ctx::{AssetError, AssetHandle, ScriptCtx, ScriptSeams};
 use crate::mask::Callback;
 
 /// Build an exclusive [`ScriptCtx`] for `entity` over `cell` and `seams`.
@@ -51,4 +54,17 @@ pub fn script_ctx_with_unscaled_timing<'w>(
     unscaled_elapsed: f64,
 ) -> ScriptCtx<'w> {
     ctx.with_unscaled_timing(unscaled_delta_time, unscaled_elapsed)
+}
+
+/// Bind the host's loader handle for `asset` into `slot`, an
+/// `acacia_loader::Handle<T>` inside a component a script call is writing.
+///
+/// A domain crate resolves the asset id with
+/// [`ScriptCtx::load_asset_by_id`], which checks `T` against the catalog,
+/// and stores the result here. The loader handle is made, and the one `slot`
+/// held dropped, by the image that owns the asset table, so a Rust script
+/// plugin binds host handles without touching a `Handle<T>` itself. A slot of
+/// another type fails with [`AssetError::WrongType`] and is left as it was.
+pub fn store_loader_handle<T: Asset>(asset: &AssetHandle<T>, slot: &mut dyn Any) -> Result<(), AssetError> {
+    asset.store_loader_handle(slot)
 }
