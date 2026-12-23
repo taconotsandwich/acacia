@@ -1,6 +1,4 @@
-using Acacia.Engine;
 using Acacia.Engine.Behavior;
-using static Acacia.Engine.Behavior.Bt;
 
 namespace ScriptTestAssembly;
 
@@ -43,15 +41,4 @@ public sealed partial class BehaviorLifecycleBrain : AgentBrain
 
     [Action]
     public void LeaveBusy() => Events.Add("leave:Busy");
-
-    internal static AssetRef<BehaviorGraphAsset> CacheGraph(string initial)
-    {
-        var builder = new GraphBuilder();
-        builder.Fsm("M", initial, root: true)
-            .State(initial, onExit: new[] { nameof(LeaveBusy) }, body: "Body");
-        builder.Bt("Body").Root(Sequence(Task(nameof(Quick)), Task(nameof(Hold))));
-        var id = AssetId.New();
-        DataBridge.CacheManaged(id, new BehaviorGraphAsset(builder.Build()));
-        return AssetRef<BehaviorGraphAsset>.From(id);
-    }
 }

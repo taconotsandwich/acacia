@@ -1,6 +1,5 @@
 using Acacia.Engine;
 using Acacia.Engine.Behavior;
-using static Acacia.Engine.Behavior.Bt;
 
 namespace ScriptTestAssembly;
 
@@ -42,17 +41,4 @@ public sealed class BehaviorLifecycleHoldTask : BehaviorTask<BehaviorLifecycleHo
 
     internal static bool OwnerWas(Blackboard blackboard, Entity entity) =>
         blackboard.TryGet(OwnerKey, out Entity owner) && owner.Equals(entity);
-
-    internal static AssetRef<BehaviorGraphAsset> CacheGraph(AssetId dependency = default)
-    {
-        var builder = new GraphBuilder();
-        builder.Bt("Root", root: true).Root(Task(
-            "script-test.hold",
-            BehaviorTaskConfig.Empty
-                .With(nameof(Config.Label), BehaviorTaskValue.String("typed"))
-                .With(nameof(Config.Graph), BehaviorTaskValue.AssetRef(dependency))));
-        var id = AssetId.New();
-        DataBridge.CacheManaged(id, new BehaviorGraphAsset(builder.Build()));
-        return AssetRef<BehaviorGraphAsset>.From(id);
-    }
 }

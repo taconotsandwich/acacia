@@ -92,7 +92,7 @@ fn agent_brain_follows_the_execution_contract_through_the_script_lifecycle() {
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
     let runtime = shared_host().runtime();
-    let mut brain = Brain::new(runtime, &assembly_dll);
+    let mut brain = Brain::new(runtime, &assembly_dll, LIFECYCLE_GRAPH);
 
     // The first tick only enters the root state; the next starts its body.
     assert!(brain.update().is_empty());
@@ -165,7 +165,7 @@ fn agent_brain_follows_the_execution_contract_through_the_script_lifecycle() {
     assert!(fifth_hold > fourth_hold);
 
     // Replacement tears the old graph down before the new one activates.
-    assert_eq!(brain.within_world(|brain| (brain.swap)(brain.gc_handle)), 0);
+    assert_eq!(brain.replace_graph(REPLACEMENT_GRAPH), 0);
     assert_eq!(shapes(&brain.update()), ["task:Hold:Replaced:Running", "leave:Busy"]);
     let replaced = brain.update();
     assert_eq!(shapes(&replaced), ["quick", "task:Quick:Completed:Success", "hold"]);
@@ -200,7 +200,7 @@ fn agent_brain_owns_its_clock_and_feedback_through_the_script_lifecycle() {
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
     let runtime = shared_host().runtime();
-    let mut brain = Brain::new(runtime, &assembly_dll);
+    let mut brain = Brain::new(runtime, &assembly_dll, LIFECYCLE_GRAPH);
 
     assert!(brain.update().is_empty());
     let hold = execution_of(&brain.update(), "hold");
@@ -263,7 +263,7 @@ fn agent_brain_runs_a_typed_task_through_the_script_lifecycle() {
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
     let runtime = shared_host().runtime();
-    let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateBehaviorTypedTaskBrain");
+    let mut brain = Brain::new(runtime, &assembly_dll, TYPED_HOLD_GRAPH);
     // SAFETY: the probe is an `[UnmanagedCallersOnly]` method with exactly this signature, and
     // the shared runtime stays loaded.
     let saw_owner: extern "C" fn(u64) -> i32 =
@@ -306,7 +306,7 @@ fn agent_brain_runs_a_typed_task_through_the_script_lifecycle() {
     assert_ne!(reentered, held);
 
     // Replacing the graph exits the task, then the method leaves of the new graph take over.
-    assert_eq!(brain.within_world(|brain| (brain.swap)(brain.gc_handle)), 0);
+    assert_eq!(brain.replace_graph(REPLACEMENT_GRAPH), 0);
     let replaced = brain.update();
     assert_eq!(
         shapes(&replaced)[..2],
@@ -317,16 +317,21 @@ fn agent_brain_runs_a_typed_task_through_the_script_lifecycle() {
 
 #[test]
 fn agent_brain_refuses_a_task_with_an_unresolved_asset_before_it_runs() {
+    const UNRESOLVED_GRAPH_FIELD: i32 = 2;
+
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
     let runtime = shared_host().runtime();
     // SAFETY: the probe is an `[UnmanagedCallersOnly]` method with exactly this signature, and
     // the shared runtime stays loaded.
-    let assign: extern "C" fn(u64) -> i32 =
-        unsafe { resolve(runtime, &assembly_dll, "AssignBehaviorUnboundTaskGraph") };
+    let assign: extern "C" fn(u64) -> i32 = unsafe { resolve(runtime, &assembly_dll, "AssignAuthoredBehaviorGraph") };
 
-    let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateBehaviorUnboundTaskBrain");
-    assert_eq!(brain.within_world(|brain| assign(brain.gc_handle)), 1);
+    // The import knew the asset the task names; the runtime has no such asset.
+    let mut brain = Brain::new(runtime, &assembly_dll, UNRESOLVED_HOLD_GRAPH);
+    assert_eq!(
+        brain.within_world(|brain| assign(brain.gc_handle)),
+        UNRESOLVED_GRAPH_FIELD
+    );
     assert!(brain.update().is_empty(), "a graph that does not bind must not run");
     assert_eq!(brain.native_instances(), 0);
 }

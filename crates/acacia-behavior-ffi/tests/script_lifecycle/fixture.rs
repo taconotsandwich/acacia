@@ -8,6 +8,26 @@ const BRAIN: &str = "ScriptTestAssembly.BehaviorLifecycleBrain";
 const HELPER: &str = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 pub const DELTA: f32 = 0.016;
 
+// The graph assets the lifecycle tests run: the bytes an import writes for graphs authored from
+// the editor schema and compiled with `BehaviorGraphCompiler`. `behavior_authored` in
+// `acacia-editor-integration` authors and compiles each again and fails when a file here differs;
+// `ACACIA_UPDATE_SERIALIZATION_FIXTURES=1` rewrites them.
+
+/// One state machine whose initial state `Busy` runs `Quick`, then `Hold`, and calls `LeaveBusy` on
+/// exit.
+pub const LIFECYCLE_GRAPH: &[u8] = include_bytes!("graphs/lifecycle.aval");
+/// [`LIFECYCLE_GRAPH`] with its initial state named `Replacement`.
+pub const REPLACEMENT_GRAPH: &[u8] = include_bytes!("graphs/replacement.aval");
+/// A root tree that runs the typed hold task labelled `typed`, its speed left to its declared
+/// default and its `Graph` field naming no asset.
+pub const TYPED_HOLD_GRAPH: &[u8] = include_bytes!("graphs/typed_hold.aval");
+/// [`TYPED_HOLD_GRAPH`] with its `Graph` field naming an asset the runtime does not have.
+pub const UNRESOLVED_HOLD_GRAPH: &[u8] = include_bytes!("graphs/unresolved_hold.aval");
+/// A gameplay machine and a body machine under one root `Parallel`. The gameplay machine's
+/// `Attacking` runs the typed hold task labelled `regions`, and leaves when `AttackFinished` holds or
+/// that task succeeds; the body pivots when `BodyPivot` holds.
+pub const REGIONS_GRAPH: &[u8] = include_bytes!("graphs/regions.aval");
+
 /// Resolves one `TestHelper` export.
 ///
 /// # Safety
@@ -31,7 +51,8 @@ pub struct Brain {
     pub set_enabled: extern "C" fn(u64, i32) -> i32,
     pub stop_throwing: extern "C" fn(u64) -> i32,
     pub restart: extern "C" fn(u64) -> i32,
-    pub swap: extern "C" fn(u64) -> i32,
+    load_graph: unsafe extern "C" fn(*const u8, i32) -> i32,
+    swap: extern "C" fn(u64) -> i32,
     pub throw_on_exit: extern "C" fn(i32),
     pub tick: extern "C" fn(u64) -> i32,
     pub configure_clock: extern "C" fn(u64, i32, u32) -> i32,
@@ -41,14 +62,15 @@ pub struct Brain {
 }
 
 impl Brain {
-    pub fn new(runtime: &CoreClrRuntime, assembly_dll: &Path) -> Self {
-        Self::created_by(runtime, assembly_dll, "CreateBehaviorLifecycleBrain")
-    }
-
-    pub fn created_by(runtime: &CoreClrRuntime, assembly_dll: &Path, factory: &str) -> Self {
-        // SAFETY: `factory` names an `[UnmanagedCallersOnly]` method with exactly this
-        // signature, it takes no arguments, and the shared runtime stays loaded.
-        let create: extern "C" fn() -> u64 = unsafe { resolve(runtime, assembly_dll, factory) };
+    /// A brain that runs `graph`, the asset bytes an import of an authored graph writes.
+    pub fn new(runtime: &CoreClrRuntime, assembly_dll: &Path, graph: &[u8]) -> Self {
+        // SAFETY: `CacheAuthoredBehaviorGraph` is an `[UnmanagedCallersOnly]` method with exactly
+        // this signature, and the shared runtime stays loaded.
+        let load_graph = unsafe { resolve(runtime, assembly_dll, "CacheAuthoredBehaviorGraph") };
+        load(load_graph, graph);
+        // SAFETY: `CreateAuthoredBehaviorBrain` is an `[UnmanagedCallersOnly]` method with exactly
+        // this signature, it takes no arguments, and the shared runtime stays loaded.
+        let create: extern "C" fn() -> u64 = unsafe { resolve(runtime, assembly_dll, "CreateAuthoredBehaviorBrain") };
         let gc_handle = create();
         assert_ne!(gc_handle, 0);
 
@@ -106,6 +128,7 @@ impl Brain {
                 set_enabled: resolve(runtime, assembly_dll, "SetBehaviorLifecycleBrainEnabled"),
                 stop_throwing: resolve(runtime, assembly_dll, "StopBehaviorLifecycleBrainWithThrowingCallback"),
                 restart: resolve(runtime, assembly_dll, "RestartBehaviorLifecycleBrain"),
+                load_graph,
                 swap: resolve(runtime, assembly_dll, "SwapBehaviorLifecycleBrain"),
                 throw_on_exit: resolve(runtime, assembly_dll, "ThrowOnBehaviorLifecycleExit"),
                 tick: resolve(runtime, assembly_dll, "TickBehaviorLifecycleBrain"),
@@ -115,6 +138,12 @@ impl Brain {
                 last_leaf_delta: resolve(runtime, assembly_dll, "BehaviorLifecycleLastLeafDelta"),
             }
         }
+    }
+
+    /// Replaces the running graph with `graph`; 0 means the brain took it.
+    pub fn replace_graph(&mut self, graph: &[u8]) -> i32 {
+        load(self.load_graph, graph);
+        self.within_world(|brain| (brain.swap)(brain.gc_handle))
     }
 
     pub fn update(&mut self) -> Vec<String> {
@@ -181,6 +210,13 @@ impl Brain {
             .get_component::<BehaviorRuntimeSet>(self.entity)
             .map_or(0, |set| set.len())
     }
+}
+
+/// Loads `graph` the way an imported asset loads, and keeps it for the next brain or replacement.
+fn load(load_graph: unsafe extern "C" fn(*const u8, i32) -> i32, graph: &[u8]) {
+    // SAFETY: `graph` is readable for the length passed.
+    let status = unsafe { load_graph(graph.as_ptr(), graph.len() as i32) };
+    assert_eq!(status, 0, "the compiled graph asset must load");
 }
 
 /// Splits `quick:7` or `task:Hold:Cancelled:Running:7` into its shape and execution.
