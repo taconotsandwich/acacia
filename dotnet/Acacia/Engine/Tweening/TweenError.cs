@@ -12,4 +12,5 @@ public enum TweenError : byte
     ConflictingTarget = (byte)FfiTweenError.ConflictingTarget,
     SessionResetInProgress = (byte)FfiTweenError.SessionResetInProgress,
     InitializationMismatch = (byte)FfiTweenError.InitializationMismatch,
+    Allocation = (byte)FfiTweenError.Allocation,
 }

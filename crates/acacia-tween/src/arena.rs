@@ -1,4 +1,4 @@
-use crate::id::SlotId;
+use crate::{TweenError, capacity::reserved, id::SlotId};
 
 struct Slot {
     generation: u32,
@@ -25,19 +25,22 @@ pub(crate) struct Arena<T> {
 }
 
 impl<T: Vacant> Arena<T> {
-    pub fn new(capacity: u32) -> Self {
-        Self {
-            slots: (0..capacity)
-                .map(|_| Slot {
-                    generation: 0,
-                    dense: None,
-                    reserved: false,
-                })
-                .collect(),
-            data: (0..capacity).map(|_| T::empty()).collect(),
-            ids: Vec::with_capacity(capacity as usize),
-            free: (0..capacity).rev().collect(),
-        }
+    /// Reserves every buffer before filling any, so a refused reservation
+    /// fails with [`TweenError::Allocation`] before a page is touched.
+    pub fn new(capacity: u32) -> Result<Self, TweenError> {
+        let count = capacity as usize;
+        let mut slots = reserved(count)?;
+        let mut data = reserved(count)?;
+        let ids = reserved(count)?;
+        let mut free = reserved(count)?;
+        slots.extend((0..capacity).map(|_| Slot {
+            generation: 0,
+            dense: None,
+            reserved: false,
+        }));
+        data.extend((0..capacity).map(|_| T::empty()));
+        free.extend((0..capacity).rev());
+        Ok(Self { slots, data, ids, free })
     }
 
     /// Takes a slot and returns its vacant value for the caller to overwrite.

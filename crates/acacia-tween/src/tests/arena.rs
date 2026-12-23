@@ -14,7 +14,7 @@ fn insert(arena: &mut Arena<i32>, value: i32) -> SlotId {
 
 #[test]
 fn moved_entries_keep_their_handles_and_recycled_handles_stay_stale() {
-    let mut arena = Arena::new(4);
+    let mut arena = Arena::new(4).unwrap();
     let a = insert(&mut arena, 10);
     let b = insert(&mut arena, 20);
     let c = insert(&mut arena, 30);
@@ -32,7 +32,7 @@ fn moved_entries_keep_their_handles_and_recycled_handles_stay_stale() {
 
 #[test]
 fn sparse_occupancy_iterates_only_dense_live_data() {
-    let mut arena = Arena::new(65_536);
+    let mut arena = Arena::new(65_536).unwrap();
     insert(&mut arena, 1);
     assert_eq!(arena.iter_mut().len(), 1);
     assert_eq!(arena.len(), 1);
@@ -40,7 +40,7 @@ fn sparse_occupancy_iterates_only_dense_live_data() {
 
 #[test]
 fn a_reserved_slot_is_neither_live_nor_free_until_filled() {
-    let mut arena = Arena::new(2);
+    let mut arena = Arena::new(2).unwrap();
     let reserved = arena.reserve().unwrap();
     assert!(arena.is_reserved(reserved));
     assert!(arena.get(reserved).is_none());
@@ -58,7 +58,7 @@ fn a_reserved_slot_is_neither_live_nor_free_until_filled() {
 
 #[test]
 fn a_released_reservation_goes_stale_and_frees_its_slot() {
-    let mut arena = Arena::new(1);
+    let mut arena = Arena::new(1).unwrap();
     let reserved = arena.reserve().unwrap();
     assert!(arena.reserve().is_none());
     assert!(arena.release(reserved));

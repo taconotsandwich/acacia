@@ -29,7 +29,7 @@ Package: `acacia-tweening`. Zone: runtime.
 | `adapters` | Audio voice volume and pitch, camera field of view and orthographic size, and renderer material parameters, each behind its feature |
 | `output` | Hidden: `OutputState` values a tween writes for a callback or a script to read; `output::registry` with `script-bridge` |
 | `wire`, `serialization` | Hidden `wire` decoder shared with the C ABI (`wire::bindings` decodes the binding transport); the tween asset codec over versioned JSON, reached through `engine::clip_serialize` and `engine::clip_deserialize` |
-| `arena`, `capacity`, `time`, `value_ops`, `measurement` | Preallocated generational `Arena` with slot reservation; `TweenCapacity` and `TweenStatistics`; cycle sampling; `acacia_value::Value` shape helpers; opt-in counters |
+| `arena`, `capacity`, `time`, `value_ops`, `measurement` | Preallocated generational `Arena` with slot reservation; `TweenCapacity`, `TweenStatistics` and the fallible pool reservations; cycle sampling; `acacia_value::Value` shape helpers; opt-in counters |
 | `src/script.rs`, `src/engine.rs` | Opt-in script API re-exports; engine-internal `WorldTween`, `OneShotSequence`, `TweenTypeSeal` (each tweenable type's shape and `Value` conversion), world controls, the asset codec, and wire/binding helpers |
 
 ## Key types
@@ -71,9 +71,10 @@ Package: `acacia-tweening`. Zone: runtime.
 
 1. Defining touches no world: building a clip or target reads no value
    and allocates no playback. Values are captured when a node activates.
-2. Capacity is fixed at install. `Arena` provisions every slot up front,
-   admission past a limit fails with `TweenError::CapacityExceeded`, and
-   initializing again with other limits fails with `TweenError::InitializationMismatch`.
+2. Capacity is fixed at install. `Arena` provisions every slot up front, admission past a limit
+   fails with `TweenError::CapacityExceeded`, and initializing again with other limits fails with
+   `TweenError::InitializationMismatch`. Scripts pass the capacities, so each pool is reserved
+   fallibly before it is filled: a refused size fails the install with `TweenError::Allocation`.
 3. `preflight` refuses a whole domain step before any playhead moves when
    the notification or output budget would overflow; the next scheduled
    step retries from the same state.
@@ -130,12 +131,11 @@ Package: `acacia-tweening`. Zone: runtime.
 
 - `src/tests/` holds unit tests for the arena, placements, handles,
   outputs, runtime internals and the binding decoder.
-- `tests/integration/` is the one shared integration binary (snapshots,
-  `proptest`, audio and `camera_targets`). Each other file in `tests/` is
-  its own binary: all but `ui_image_targets` install a counting global
-  allocator (`camera_allocations` covers `camera-2d` and `camera-3d`),
-  and `ui_image_targets` holds the CSS image-position checks `tween.native-ui`
-  runs by name. `benches/` holds `runtime_costs` and `admission_costs`.
+- `tests/integration/` is the one shared integration binary (snapshots, `proptest`, audio and
+  `camera_targets`). Each other file in `tests/` is its own binary: all but `ui_image_targets` install a
+  counting global allocator (`camera_allocations` covers `camera-2d` and `camera-3d`; `allocations` also
+  refuses large allocations to fail an install), and `ui_image_targets` holds the CSS image-position
+  checks `tween.native-ui` runs by name. `benches/` holds `runtime_costs` and `admission_costs`.
 - Steps: `breadth.acacia-tween`, `breadth.acacia-tween.dimension-3d`,
   `breadth.acacia-tween.profiler`, `tween.native`, `tween.native-material`,
   `tween.native-material-color` (by exact name), `tween.native-ui`,

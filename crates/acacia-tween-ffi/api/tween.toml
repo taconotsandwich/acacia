@@ -383,7 +383,7 @@ generate_ffi = true
 rust_module = "tween"
 csharp_name = "FfiTweenError"
 public = false
-variants = ["InvalidTime", "InvalidValue", "TypeMismatch", "InvalidComposition", "MissingBinding", "CapacityExceeded", "InvalidHandle", "ConflictingTarget", "SessionResetInProgress", "InitializationMismatch"]
+variants = ["InvalidTime", "InvalidValue", "TypeMismatch", "InvalidComposition", "MissingBinding", "CapacityExceeded", "InvalidHandle", "ConflictingTarget", "SessionResetInProgress", "InitializationMismatch", "Allocation"]
 
 [[functions]]
 name = "acacia_tween_last_error"

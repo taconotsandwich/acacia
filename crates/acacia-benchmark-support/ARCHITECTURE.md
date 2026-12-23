@@ -29,7 +29,7 @@ Package: none. Zone: runtime.
 | crate root (`src/lib.rs`) | `BenchmarkSamples`, `BenchmarkSampleError` and the `criterion_case!`, `criterion_parameterized_cases!` and `criterion_parameterized_cases_with_setup!` macros |
 | `record` | `set_case`, `record_measurement`, `record_context` |
 | `instructions` | `Instructions`, a Criterion `Measurement` that starts and stops Callgrind around each iteration, and `instruction_group!` |
-| `counting_alloc` | `ThreadCountingAllocator` and `allocations_during`, `bytes_allocated_during`, `measure_memory_operations` |
+| `counting_alloc` | `ThreadCountingAllocator` and `allocations_during`, `bytes_allocated_during`, `measure_memory_operations`, `refusing_allocations_over` |
 | `audio_plugin` | `AudioPluginFixture`: builds `src/audio_plugin_fixture.c` into a shared library with the host C compiler, from copies of it and the engine C header embedded at compile time |
 | `audio_processor_fixture`, `wav_fixture`, `midi_dls_fixture`, `midi_file_fixture`, `reflection_fixture`, `soundfield_fixture` | Audio test inputs and reference helpers |
 | `wait` | `wait_until` and `run_checked` |
@@ -44,7 +44,9 @@ Package: none. Zone: runtime.
 - `Instructions`: counts come from Callgrind dumps, so its duration
   accumulator is always zero.
 - `ThreadCountingAllocator`: a `GlobalAlloc` over `System` that counts
-  only on threads inside a measuring closure.
+  only on threads inside a measuring closure, and refuses allocations over
+  a size only on threads inside `refusing_allocations_over`, so a test can
+  show a fallible reservation fails cleanly without exhausting memory.
 
 ## Invariants and decisions
 
@@ -82,7 +84,7 @@ Package: none. Zone: runtime.
 
 - Unit tests in `src/tests/`: the case macros and sample validation
   against a staged sample project in a temporary directory
-  (`src/tests/lib/mod.rs`), allocation counting, the `Instructions`
+  (`src/tests/lib/mod.rs`), allocation counting and refusal, the `Instructions`
   measurement, and one file per fixture module.
 - The RIFF builders are checked by reading their bytes back with
   `src/tests/lib/riff.rs`; the audio processor descriptors are driven
@@ -95,4 +97,5 @@ Package: none. Zone: runtime.
 
 - Workloads: `set_case`, `record_measurement`, `record_context`,
   `BenchmarkSamples::require`, `criterion_case!`, `Instructions`.
-- Tests: `AudioPluginFixture`, `allocations_during`, `wait_until`.
+- Tests: `AudioPluginFixture`, `allocations_during`,
+  `refusing_allocations_over`, `wait_until`.

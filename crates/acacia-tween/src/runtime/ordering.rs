@@ -1,6 +1,6 @@
 use acacia_core::ClockId;
 
-use crate::{TweenClock, TweenUpdatePhase, id::SlotId};
+use crate::{TweenClock, TweenError, TweenUpdatePhase, capacity::filled, id::SlotId};
 
 #[derive(Clone, Copy)]
 struct Link {
@@ -25,13 +25,13 @@ pub(super) struct DomainOrder {
     custom: Vec<ClockId>,
 }
 impl DomainOrder {
-    pub fn new(capacity: usize) -> Self {
-        Self {
-            links: vec![Link::default(); capacity],
+    pub fn new(capacity: usize) -> Result<Self, TweenError> {
+        Ok(Self {
+            links: filled(capacity, Link::default())?,
             heads: vec![SlotId::INVALID; Self::COUNT],
             tails: vec![SlotId::INVALID; Self::COUNT],
             custom: Vec::new(),
-        }
+        })
     }
     pub const COUNT: usize = 12;
 

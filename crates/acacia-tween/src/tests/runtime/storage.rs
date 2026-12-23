@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn byte_budget_counts_all_vectors_and_rejects_oversized_histories() {
-    let mut pool = StoragePool::new(4, 16);
+    let mut pool = StoragePool::new(4, 16).unwrap();
     let storage = Storage {
         nodes: Vec::with_capacity(2),
         completion_backup: Vec::with_capacity(4),
@@ -79,7 +79,7 @@ fn recycled_storage_releases_captures_while_old_waits_stay_settled() {
 
 #[test]
 fn take_nodes_reduces_retained_bytes_by_node_capacity_bytes() {
-    let mut pool = StoragePool::new(4, 16);
+    let mut pool = StoragePool::new(4, 16).unwrap();
     let storage = Storage {
         nodes: Vec::with_capacity(4),
         times: Vec::with_capacity(2),

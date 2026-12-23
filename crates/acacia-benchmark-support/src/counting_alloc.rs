@@ -1,5 +1,6 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
+use std::ptr;
 
 pub struct ThreadCountingAllocator;
 
@@ -10,6 +11,13 @@ thread_local! {
     static ALLOCATION_BYTES: Cell<u64> = const { Cell::new(0) };
     static DEALLOCATION_BYTES: Cell<u64> = const { Cell::new(0) };
     static PEAK_LIVE_BYTES: Cell<u64> = const { Cell::new(0) };
+    static REFUSE_OVER_BYTES: Cell<usize> = const { Cell::new(usize::MAX) };
+}
+
+/// Whether this thread refuses an allocation of `bytes`, as an allocator out
+/// of memory refuses it.
+fn refused(bytes: usize) -> bool {
+    REFUSE_OVER_BYTES.try_with(Cell::get).is_ok_and(|limit| bytes > limit)
 }
 
 fn record_allocation(bytes: usize) {
@@ -31,20 +39,28 @@ fn record_deallocation(bytes: usize) {
     }
 }
 
-// SAFETY: every method hands its arguments to `System` unchanged and returns
-// what `System` returns, so `System`'s allocations meet the `GlobalAlloc`
-// contract and every pointer freed or resized came from `System`. Counting only
-// touches const-initialized thread-local `Cell`s through `try_with`, which
-// neither allocates nor re-enters the allocator, and saturates instead of
-// overflowing, so no method can panic.
+// SAFETY: every method either returns null, which `GlobalAlloc` allows for a
+// request the allocator cannot satisfy and which leaves a block `realloc` was
+// given untouched, or hands its arguments to `System` unchanged and returns
+// what `System` returns. So `System`'s allocations meet the `GlobalAlloc`
+// contract and every pointer freed or resized came from `System`. Counting and
+// refusing only touch const-initialized thread-local `Cell`s through
+// `try_with`, which neither allocates nor re-enters the allocator, and counts
+// saturate instead of overflowing, so no method can panic.
 unsafe impl GlobalAlloc for ThreadCountingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        if refused(layout.size()) {
+            return ptr::null_mut();
+        }
         record_allocation(layout.size());
         // SAFETY: This forwards the exact layout from the `GlobalAlloc` caller.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        if refused(layout.size()) {
+            return ptr::null_mut();
+        }
         record_allocation(layout.size());
         // SAFETY: This forwards the exact layout from the `GlobalAlloc` caller.
         unsafe { System.alloc_zeroed(layout) }
@@ -57,11 +73,35 @@ unsafe impl GlobalAlloc for ThreadCountingAllocator {
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        if refused(new_size) {
+            return ptr::null_mut();
+        }
         record_allocation(new_size);
         record_deallocation(layout.size());
         // SAFETY: This forwards the caller's allocation tuple unchanged.
         unsafe { System.realloc(ptr, layout, new_size) }
     }
+}
+
+struct RefusalGuard {
+    previous: usize,
+}
+
+impl Drop for RefusalGuard {
+    fn drop(&mut self) {
+        REFUSE_OVER_BYTES.with(|limit| limit.set(self.previous));
+    }
+}
+
+/// Runs `run` with every allocation on this thread larger than `limit` bytes
+/// refused, so a test shows on any machine that a fallible reservation
+/// reports the failure. An infallible allocation over the limit aborts the
+/// test process, as it would abort a game.
+pub fn refusing_allocations_over<T>(limit: usize, run: impl FnOnce() -> T) -> T {
+    let _guard = RefusalGuard {
+        previous: REFUSE_OVER_BYTES.with(|current| current.replace(limit)),
+    };
+    run()
 }
 
 struct MeasurementGuard;

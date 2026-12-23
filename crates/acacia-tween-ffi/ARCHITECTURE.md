@@ -32,7 +32,11 @@ Package: `acacia-tweening`. Zone: runtime.
 2. Each export that can fail runs inside `error::boundary`: a panic
    becomes `StatusCode::InternalError`, and the tween error of the last
    call on the thread stays readable through `acacia_tween_last_error`;
-   a nested call keeps the outer call's error.
+   a nested call keeps the outer call's error. `error::status` maps
+   `TweenError::Allocation`, capacities passed to `acacia_tween_init` or
+   `acacia_tween_init_capacity` that cannot be allocated, to
+   `StatusCode::InvalidArgument`, with `FfiTweenError::ALLOCATION` as the
+   last error.
 3. Ownership crosses only on success: definitions, callback failure reports,
    output leases, preview leases and playback leases are stored in
    `SyncHandleTable` instances and cross as generational `u64` ids, so a
@@ -54,7 +58,8 @@ Package: `acacia-tweening`. Zone: runtime.
 ## Testing
 
 - `tests/integration/`, one binary with a counting global allocator,
-  holds invariant 1 (`domain_table_registers_every_no_mangle_export`);
+  holds invariant 1 (`domain_table_registers_every_no_mangle_export`)
+  and, refusing large allocations, the install failure of invariant 2;
   `src/tests/` covers the error boundary and outputs.
 - Steps: `breadth.acacia-tween-ffi`, `isolation.tween-ffi-test-compile`,
   `tween.native-audio`, `tween.allocations`, `tween.managed`,

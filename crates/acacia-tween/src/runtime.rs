@@ -5,6 +5,7 @@ use acacia_ecs::{Resource, world::World};
 
 use crate::{
     arena::Arena,
+    capacity::{filled, reserved},
     error::TweenError,
     handle::PlaybackLease,
     id::{SlotId, TweenId},
@@ -153,8 +154,17 @@ impl Drop for Tween {
 }
 
 impl Tween {
+    /// Every pool is sized from `limits`, which a script may pass, and is
+    /// reserved fallibly: a size the allocator refuses fails with
+    /// [`TweenError::Allocation`] instead of aborting the process.
     pub(crate) fn with_capacity(limits: crate::TweenCapacity) -> Result<Self, TweenError> {
         let capacity = limits.validate()?;
+        let roots = capacity as usize;
+        let pending = limits.pending_notifications as usize;
+        let mut callbacks = VecDeque::new();
+        callbacks
+            .try_reserve_exact(pending)
+            .map_err(|_| TweenError::Allocation)?;
         #[cfg(feature = "profiler")]
         acacia_profiler::scope::reserve(8, 1024);
         let instance = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
@@ -165,12 +175,12 @@ impl Tween {
             dispatching: false,
             reset_dispatching: false,
             scheduled_diagnostics: diagnostics::empty(),
-            playbacks: Arena::new(capacity),
-            ordered: Vec::with_capacity(capacity as usize),
-            domain_order: ordering::DomainOrder::new(capacity as usize),
-            storage: storage::StoragePool::new(capacity as usize, limits.timeline_nodes as usize),
-            claims: Vec::with_capacity(capacity as usize),
-            claim_seen: vec![0; capacity as usize],
+            playbacks: Arena::new(capacity)?,
+            ordered: reserved(roots)?,
+            domain_order: ordering::DomainOrder::new(roots)?,
+            storage: storage::StoragePool::new(roots, limits.timeline_nodes as usize)?,
+            claims: reserved(roots)?,
+            claim_seen: filled(roots, 0)?,
             claim_epoch: 0,
             ownership: ownership_index::OwnershipIndex::default(),
             schedules: vec![Default::default(); ordering::DomainOrder::COUNT],
@@ -180,13 +190,13 @@ impl Tween {
             callback_budget: crate::capacity::CallbackBudget::new(limits.callbacks),
             live_sequences: 0,
             in_flight_notifications: 0,
-            callbacks: VecDeque::with_capacity(limits.pending_notifications as usize),
-            spare_retirements: Vec::with_capacity(capacity as usize),
-            outputs: crate::output::queue::OutputQueue::new(limits.callbacks as usize),
-            scheduled: Vec::with_capacity(limits.pending_notifications as usize),
-            endings: Vec::with_capacity(limits.pending_notifications as usize),
-            writes: Vec::with_capacity(capacity as usize),
-            retiring: Vec::with_capacity(capacity as usize),
+            callbacks,
+            spare_retirements: reserved(roots)?,
+            outputs: crate::output::queue::OutputQueue::new(limits.callbacks as usize)?,
+            scheduled: reserved(pending)?,
+            endings: reserved(pending)?,
+            writes: reserved(roots)?,
+            retiring: reserved(roots)?,
             live_nodes: 0,
             live_writes: 0,
             live_callback_nodes: 0,
@@ -551,7 +561,10 @@ fn with_outputs<R>(
         .resource_scope::<Tween, _>(|world, runtime| (write.take().expect("runs once"))(world, &mut runtime.outputs));
     match (scoped, write) {
         (Some(result), _) => result,
-        (None, Some(write)) => write(world, &mut crate::output::queue::OutputQueue::new(0)),
+        (None, Some(write)) => {
+            let mut empty = crate::output::queue::OutputQueue::new(0).expect("an empty queue reserves nothing");
+            write(world, &mut empty)
+        }
         (None, None) => unreachable!("a scope that ran returned a result"),
     }
 }

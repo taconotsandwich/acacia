@@ -108,6 +108,7 @@ impl FfiTweenError {
     pub const CONFLICTING_TARGET: Self = Self(7);
     pub const SESSION_RESET_IN_PROGRESS: Self = Self(8);
     pub const INITIALIZATION_MISMATCH: Self = Self(9);
+    pub const ALLOCATION: Self = Self(10);
 }
 
 #[repr(C)]

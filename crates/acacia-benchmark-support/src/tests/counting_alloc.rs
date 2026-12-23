@@ -39,3 +39,26 @@ fn panic_ends_measurement_on_the_thread() {
     let operations = measure_memory_operations(|| drop(black_box(Box::new(47_u32))));
     assert_eq!((operations.allocations, operations.deallocations), (1, 1));
 }
+
+#[test]
+fn refusal_fails_reservations_over_the_limit_only_while_it_runs() {
+    let (over, under, grown) = refusing_allocations_over(64, || {
+        let mut over = Vec::<u8>::new();
+        let mut under = Vec::<u8>::new();
+        let mut grown = black_box(vec![0_u8; 64]);
+        (
+            over.try_reserve_exact(65).is_err(),
+            under.try_reserve_exact(64).is_ok(),
+            grown.try_reserve_exact(1).is_err() && grown.len() == 64,
+        )
+    });
+    assert!(over && under && grown);
+    assert!(Vec::<u8>::new().try_reserve_exact(65).is_ok());
+}
+
+#[test]
+fn refusal_ends_when_its_closure_panics() {
+    let result = std::panic::catch_unwind(|| refusing_allocations_over(4096, || panic!("refusal interrupted")));
+    assert!(result.is_err());
+    assert!(Vec::<u8>::new().try_reserve_exact(4097).is_ok());
+}

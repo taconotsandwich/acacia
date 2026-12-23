@@ -83,7 +83,7 @@ internal sealed class TweenLease : NativeTweenHandle
             return null;
         byte error = NativeMethods.acacia_tween_last_error();
         string message = NativeErrors.Describe("Tween playback operation failed", status);
-        return error <= (byte)TweenError.InitializationMismatch
+        return error <= (byte)TweenError.Allocation
             ? new TweenException((TweenError)error, $"{(TweenError)error}: {message}")
             : new InvalidOperationException(message);
     }

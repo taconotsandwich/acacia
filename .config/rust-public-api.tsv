@@ -9019,6 +9019,7 @@ acacia-tween	Acacia.Engine	variant	TweenCycleMode	Incremental	unit	script
 acacia-tween	Acacia.Engine	variant	TweenCycleMode	Restart	unit	script
 acacia-tween	Acacia.Engine	variant	TweenCycleMode	Rewind	unit	script
 acacia-tween	Acacia.Engine	variant	TweenCycleMode	Yoyo	unit	script
+acacia-tween	Acacia.Engine	variant	TweenError	Allocation	unit	script
 acacia-tween	Acacia.Engine	variant	TweenError	CapacityExceeded	unit	script
 acacia-tween	Acacia.Engine	variant	TweenError	ConflictingTarget	unit	script
 acacia-tween	Acacia.Engine	variant	TweenError	InitializationMismatch	unit	script
