@@ -41,7 +41,7 @@ pub mod inspection;
 
 pub mod script;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "replication"))]
 #[path = "tests/test_dispatch/mod.rs"]
 mod test_dispatch;
 
@@ -79,7 +79,7 @@ pub use crate::core::join_ticket::{
     MAX_JOIN_TICKET_REPLAY_CAPACITY,
 };
 pub use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
-pub use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
+pub use crate::core::message::{MessageTypeId, NetInbox, NetMessage};
 pub use crate::core::net::{
     ConnectionId, NetEvent, NetSession, NetStats, SessionGeneration, SessionRole, SessionState, SessionStatus,
 };

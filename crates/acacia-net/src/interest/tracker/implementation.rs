@@ -270,11 +270,6 @@ impl InterestTracker {
             .map(|revision| (self.source_instance, revision))
     }
 
-    /// Read-only access to the rules table.
-    pub fn rules(&self) -> &InterestRules {
-        &self.rules
-    }
-
     /// Mutable access to the rules table.
     pub fn rules_mut(&mut self) -> &mut InterestRules {
         &mut self.rules

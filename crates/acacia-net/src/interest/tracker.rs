@@ -138,22 +138,6 @@ impl InterestRules {
             InterestVisibility::Custom(f) => StaticRuleOutcome::Pending(f.clone()),
         }
     }
-
-    /// Evaluate whether `entity` should be in `conn`'s relevancy set.
-    ///
-    /// This is a convenience wrapper around [`Self::evaluate_static`] that
-    /// resolves `Custom` predicates inline against `world`. Prefer the
-    /// two-phase API ([`InterestTracker::plan_update`] +
-    /// [`InterestUpdatePlan::resolve_custom`]) when the caller holds a
-    /// mutable borrow on a [`World`]-owned [`InterestTracker`] — the
-    /// two-phase API avoids the aliased `&mut tracker` + `&World` borrow
-    /// pattern that violates Stacked Borrows.
-    pub fn is_relevant(&self, entity: Entity, conn: ConnectionId, in_radius: bool, world: &World) -> bool {
-        match self.evaluate_static(entity, conn, in_radius) {
-            StaticRuleOutcome::Decided(b) => b,
-            StaticRuleOutcome::Pending(f) => f(world, entity, conn),
-        }
-    }
 }
 
 /// Outcome of evaluating a rule without consulting the ECS world.
@@ -288,25 +272,12 @@ impl InterestUpdatePlan {
     pub fn pending_custom_len(&self) -> usize {
         self.pending_custom.len()
     }
-
-    /// Number of connections this plan covers.
-    pub fn conn_count(&self) -> usize {
-        self.new_sets.len()
-    }
 }
 
 /// Phase 2 output: per-connection finalised relevancy sets, ready for
 /// [`InterestTracker::apply_update`].
 pub struct ResolvedInterestUpdate {
     new_sets: HashMap<ConnectionId, HashSet<Entity>>,
-}
-
-impl ResolvedInterestUpdate {
-    /// Returns the finalised set for `conn`, if any. Exposed for tests
-    /// and diagnostics.
-    pub fn set_for(&self, conn: ConnectionId) -> Option<&HashSet<Entity>> {
-        self.new_sets.get(&conn)
-    }
 }
 
 // ---------------------------------------------------------------------------
