@@ -4,7 +4,10 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Window;
 
-/// <summary>Controls cursor appearance, visibility, and lock state.</summary>
+/// <summary>
+/// Sets the cursor's look over the main window. Whether the cursor shows, and how it is held, belong to
+/// <see cref="Window.CursorVisible"/> and <see cref="Window.CursorLockMode"/>.
+/// </summary>
 public static class Cursor
 {
     /// <summary>
@@ -23,19 +26,5 @@ public static class Cursor
             NativeMethods.acacia_cursor_set_custom(texture?.Handle ?? 0, hotspot.X, hotspot.Y, (byte)mode),
             "Failed to set cursor image"
         );
-    }
-
-    /// <summary>Whether the cursor is visible.</summary>
-    public static bool Visible
-    {
-        get => Window.Main.CursorVisible;
-        set => Window.Main.CursorVisible = value;
-    }
-
-    /// <summary>The cursor lock mode.</summary>
-    public static CursorLockMode LockMode
-    {
-        get => Window.Main.CursorLockMode;
-        set => Window.Main.CursorLockMode = value;
     }
 }

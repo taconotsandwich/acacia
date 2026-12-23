@@ -24,8 +24,8 @@ public class PlayerSettingsAsset : AcaciaDataAsset
     /// <summary>Whether the window is resizable.</summary>
     public bool Resizable = true;
 
-    /// <summary>Whether vertical sync is enabled.</summary>
-    public bool Vsync = true;
+    /// <summary>How the window's frames reach the display.</summary>
+    public PresentMode PresentMode = PresentMode.On;
 
     /// <summary>Target frame rate. -1 means unlimited.</summary>
     public int TargetFrameRate = -1;

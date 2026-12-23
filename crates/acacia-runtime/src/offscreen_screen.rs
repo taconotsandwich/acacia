@@ -258,7 +258,7 @@ fn take_window_commands(world: &mut World) {
             WindowCommand::SetDocumentEdited { .. } => "SetDocumentEdited",
             WindowCommand::SetFullscreen { .. } => "SetFullscreen",
             WindowCommand::SetResizable { .. } => "SetResizable",
-            WindowCommand::SetVsync { .. } => "SetVsync",
+            WindowCommand::SetPresentMode { .. } => "SetPresentMode",
             WindowCommand::SetTextInputEnabled { .. } => "SetTextInputEnabled",
             WindowCommand::SetTextInputPurpose { .. } => "SetTextInputPurpose",
             WindowCommand::SetImeCandidateArea { .. } => "SetImeCandidateArea",

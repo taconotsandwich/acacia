@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::{
     App, AppExit, ApplicationFocus, ApplicationLifecycle, ApplicationSignal, ApplicationSignalCursor, FrameDemand,
-    FrameExecution, FrameWork, PlayerSettings, WebRenderScaleMode,
+    FrameExecution, FrameWork, PlayerSettings, PresentMode, WebRenderScaleMode,
 };
 use acacia_ecs::World;
 use acacia_input_core::control_path::{ControlPathInterner, InputDeviceId};
@@ -20,7 +20,7 @@ use winit::window::Theme;
 use super::app_state::{report_application_lifecycle, sync_application_focus};
 use super::frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size, web_render_scale_from_values};
 #[cfg(not(target_arch = "wasm32"))]
-use super::frame_timing::{idle_control_flow, native_frame_due, native_frame_interval};
+use super::frame_timing::{idle_control_flow, native_frame_due, native_frame_interval, vsynced};
 use super::input::{
     TouchKind, WinitInputQueue, allocate_touch_slot, emit_touch_control_events, touch_pointer_id, touch_window_events,
 };
@@ -545,7 +545,7 @@ fn window_command_drain_reuses_scratch_capacity() {
     assert!(scratch.capacity() >= initial_capacity);
 
     scratch.drain(..).for_each(drop);
-    commands.set_vsync(false);
+    commands.set_present_mode(PresentMode::Off);
     drain_window_commands_into_scratch(&mut commands, &mut scratch);
 
     assert_eq!(commands.queue.len(), 0);

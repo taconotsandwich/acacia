@@ -77,7 +77,8 @@ impl GpuDevice {
         let target = SharedSurfaceTarget::new(target);
         let gpu = Self::new_async_with_config(Some(target.clone()), config).await?;
         // This surface exists before any project settings load, so it keeps
-        // the linear default.
+        // the linear default and presents in the default `On` mode until its
+        // window sets another.
         let surface = Surface::from_target(
             &gpu,
             target,
@@ -86,6 +87,7 @@ impl GpuDevice {
             acacia_rhi::TextureUsages::empty(),
             SurfaceAlpha::Opaque,
             acacia_app::ColorSpace::Linear,
+            acacia_app::PresentMode::On,
         )?;
         Ok((gpu, surface))
     }

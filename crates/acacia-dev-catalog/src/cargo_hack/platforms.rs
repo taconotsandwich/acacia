@@ -310,6 +310,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-water-ffi"
         | "acacia-window"
         | "acacia-window-ffi"
+        | "acacia-window-script"
         | "acacia-winit"
         | "acacia-world-hydrate"
         | "acacia-zone" => Ok(true),

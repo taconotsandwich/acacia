@@ -12,7 +12,7 @@ fn default_values() {
     assert!(!config.click_through);
     assert!(!config.fit_primary_monitor);
     assert!(!config.always_on_top);
-    assert!(config.vsync);
+    assert_eq!(config.present_mode, PresentMode::On);
     assert_eq!(config.target_frame_rate, -1);
     assert_eq!(config.frame_update_mode, FrameUpdateMode::Continuous);
     assert_eq!(config.frame_render_mode, FrameRenderMode::Continuous);
@@ -46,7 +46,7 @@ fn settings_provider_to_value_table() {
     let table = config.to_value_table().unwrap();
     assert_eq!(table.get("default_width").unwrap().as_integer(), Some(1920));
     assert_eq!(table.get("default_height").unwrap().as_integer(), Some(1080));
-    assert_eq!(table.get("vsync").unwrap().as_bool(), Some(true));
+    assert_eq!(table.get("present_mode").unwrap().as_str(), Some("on"));
     assert_eq!(table.get("fullscreen_mode").unwrap().as_str(), Some("windowed"));
     assert_eq!(table.get("web_canvas_resize_policy").unwrap().as_str(), Some("browser"));
     assert_eq!(
@@ -67,7 +67,7 @@ fn settings_provider_from_value_table_full() {
         click_through: true,
         fit_primary_monitor: true,
         always_on_top: true,
-        vsync: false,
+        present_mode: PresentMode::Mailbox,
         target_frame_rate: 60,
         frame_update_mode: FrameUpdateMode::OnDemand,
         frame_render_mode: FrameRenderMode::OnDemand,
@@ -89,12 +89,12 @@ fn settings_provider_from_value_table_full() {
 fn settings_provider_from_value_table_partial() {
     let mut table = Table::new();
     table.insert("default_width".to_string(), Value::Integer(800));
-    table.insert("vsync".to_string(), Value::Boolean(false));
+    table.insert("present_mode".to_string(), Value::String("adaptive".to_string()));
 
     let config = PlayerSettings::from_value_table(&table).unwrap();
     // Overridden values
     assert_eq!(config.default_width, 800);
-    assert!(!config.vsync);
+    assert_eq!(config.present_mode, PresentMode::Adaptive);
     // Default values preserved
     assert_eq!(config.default_height, 1080);
     assert_eq!(config.fullscreen_mode, WindowMode::Windowed);
@@ -112,6 +112,28 @@ fn settings_provider_from_value_table_empty() {
     assert_eq!(config, PlayerSettings::default());
 }
 
+/// A saved player file with no `present_mode` loads with the default mode,
+/// and a `vsync` key in it, which no field reads, changes nothing.
+#[test]
+#[cfg(feature = "std")]
+fn a_saved_player_file_without_a_present_mode_loads_the_default_mode() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = crate::SettingsScope::Player.file(dir.path(), None, "player").unwrap();
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "vsync = false\ndefault_width = 1280\n").unwrap();
+    let mut world = acacia_ecs::World::new();
+    let mut registry = crate::SettingsRegistry::new();
+    registry.register::<PlayerSettings>();
+    world.insert_resource(registry);
+
+    let report = crate::load_all_authored_settings(&mut world, dir.path());
+
+    assert!(report.is_success(), "{}", report.summary());
+    let player = world.resource::<PlayerSettings>();
+    assert_eq!(player.present_mode, PresentMode::On);
+    assert_eq!(player.default_width, 1280);
+}
+
 #[test]
 fn settings_provider_round_trip() {
     let config = PlayerSettings {
@@ -124,7 +146,7 @@ fn settings_provider_round_trip() {
         click_through: true,
         fit_primary_monitor: true,
         always_on_top: true,
-        vsync: true,
+        present_mode: PresentMode::Off,
         target_frame_rate: 144,
         frame_update_mode: FrameUpdateMode::OnDemand,
         frame_render_mode: FrameRenderMode::Continuous,
@@ -176,6 +198,25 @@ fn frame_modes_reject_unknown_ffi_values() {
     assert_eq!(FrameRenderMode::from_u8(0), Some(FrameRenderMode::Continuous));
     assert_eq!(FrameRenderMode::from_u8(1), Some(FrameRenderMode::OnDemand));
     assert_eq!(FrameRenderMode::from_u8(2), None);
+    for mode in [
+        PresentMode::Off,
+        PresentMode::On,
+        PresentMode::Adaptive,
+        PresentMode::Mailbox,
+    ] {
+        assert_eq!(PresentMode::from_u8(mode.as_u8()), Some(mode));
+    }
+    assert_eq!(
+        [
+            PresentMode::Off,
+            PresentMode::On,
+            PresentMode::Adaptive,
+            PresentMode::Mailbox
+        ]
+        .map(PresentMode::as_u8),
+        [0, 1, 2, 3]
+    );
+    assert_eq!(PresentMode::from_u8(4), None);
 }
 
 #[test]

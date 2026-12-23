@@ -223,14 +223,14 @@ impl AcaciaApp {
                     }
                     self.update_window_state(id, |state| state.resizable = resizable);
                 }
-                WindowCommand::SetVsync { id, vsync } => {
+                WindowCommand::SetPresentMode { id, mode } => {
                     if let Some(gpu) = self.app.world.get_resource::<GpuDevice>()
                         && let Some(surface) = self.surfaces.get_mut(&id)
-                        && let Err(err) = surface.set_present_mode(&gpu, vsync)
+                        && let Err(err) = surface.set_present_mode(&gpu, mode)
                     {
                         eprintln!("failed to update present mode for window {}: {err}", id.0);
                     }
-                    self.update_window_state(id, |state| state.vsync = vsync);
+                    self.update_window_state(id, |state| state.present_mode = mode);
                     self.surface_work.entry(id).or_default().reconfigured();
                     self.request_frame();
                 }

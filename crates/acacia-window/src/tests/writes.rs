@@ -1,0 +1,397 @@
+use acacia_app::{PresentMode, WindowMode};
+use acacia_core::CursorLockMode;
+use acacia_ecs::World;
+
+use super::*;
+use crate::{
+    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowId, WindowState,
+    WindowTheme, Windows,
+};
+
+fn every_pointer_capability() -> PointerCapabilities {
+    PointerCapabilities {
+        visibility: true,
+        icons: true,
+        locked: true,
+        confined: true,
+        click_through: true,
+        custom_images: true,
+    }
+}
+
+fn world() -> World {
+    let mut world = World::new();
+    let state = WindowState {
+        title: "Harbour".to_string(),
+        ..WindowState::default()
+    };
+    world.insert_resource(Windows::from_primary(state.clone()));
+    world.insert_resource(state);
+    world.insert_resource(WindowCommands::default());
+    world.insert_resource(every_pointer_capability());
+    world
+}
+
+fn checked(command: WindowCommand) -> CheckedWindowCommand {
+    check_window_command(&Windows::default(), every_pointer_capability(), command).unwrap()
+}
+
+#[test]
+fn a_write_is_checked_before_the_window_is_looked_up() {
+    let windows = Windows::default();
+    let capabilities = every_pointer_capability();
+    let gone = WindowId(9);
+
+    let check = |command| check_window_command(&windows, capabilities, command).map(|checked| checked.id());
+
+    assert_eq!(
+        check(WindowCommand::SetTitle {
+            id: gone,
+            title: " \t".to_string()
+        }),
+        Err(WindowError::EmptyTitle)
+    );
+    assert_eq!(
+        check(WindowCommand::SetSize {
+            id: gone,
+            width: 640,
+            height: 0
+        }),
+        Err(WindowError::EmptySize)
+    );
+    assert_eq!(
+        check(WindowCommand::SetSize {
+            id: gone,
+            width: 0,
+            height: 480
+        }),
+        Err(WindowError::EmptySize)
+    );
+    assert_eq!(
+        check(WindowCommand::RequestClose { id: gone }),
+        Err(WindowError::UnknownWindow(gone))
+    );
+    assert_eq!(
+        check(WindowCommand::SetTitle {
+            id: PRIMARY_WINDOW_ID,
+            title: "Lighthouse".to_string()
+        }),
+        Ok(PRIMARY_WINDOW_ID)
+    );
+}
+
+#[test]
+fn a_cursor_write_is_checked_against_the_pointer_but_a_grab_is_left_to_the_platform() {
+    let windows = Windows::default();
+    let none = PointerCapabilities::default();
+    let id = PRIMARY_WINDOW_ID;
+
+    let refused = check_window_command(&windows, none, WindowCommand::SetCursorVisible { id, visible: false });
+    assert_eq!(
+        refused.map(|checked| checked.id()),
+        Err(WindowError::UnsupportedPointer(
+            "pointer operation Visibility(false) is not supported by this window backend".to_string()
+        ))
+    );
+    assert!(check_window_command(&windows, none, WindowCommand::SetCursorVisible { id, visible: true }).is_ok());
+    assert!(
+        check_window_command(
+            &windows,
+            none,
+            WindowCommand::SetCursorGrab {
+                id,
+                mode: CursorLockMode::Locked
+            }
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn applying_a_write_records_what_it_changes_in_the_windows_state() {
+    let id = PRIMARY_WINDOW_ID;
+    let mut state = WindowState::default();
+
+    for command in [
+        WindowCommand::SetTitle {
+            id,
+            title: "Lighthouse".to_string(),
+        },
+        WindowCommand::SetSize {
+            id,
+            width: 800,
+            height: 600,
+        },
+        WindowCommand::SetFullscreen {
+            id,
+            mode: WindowMode::Exclusive,
+        },
+        WindowCommand::SetResizable { id, resizable: false },
+        WindowCommand::SetPresentMode {
+            id,
+            mode: PresentMode::Mailbox,
+        },
+        WindowCommand::SetTheme {
+            id,
+            theme: WindowTheme::Dark,
+        },
+        WindowCommand::RequestClose { id },
+    ] {
+        apply_window_command_state(&mut state, &checked(command));
+    }
+
+    assert_eq!(state.title, "Lighthouse");
+    assert_eq!((state.width, state.height), (800, 600));
+    assert!(state.resized);
+    assert_eq!(state.fullscreen, WindowMode::Exclusive);
+    assert!(!state.resizable);
+    assert_eq!(state.present_mode, PresentMode::Mailbox);
+    assert_eq!(state.theme, WindowTheme::Dark);
+    assert!(state.close_requested);
+}
+
+#[test]
+fn a_cursor_write_leaves_the_state_to_the_platform() {
+    let id = PRIMARY_WINDOW_ID;
+    let mut state = WindowState::default();
+
+    apply_window_command_state(
+        &mut state,
+        &checked(WindowCommand::SetCursorVisible { id, visible: false }),
+    );
+    apply_window_command_state(
+        &mut state,
+        &checked(WindowCommand::SetCursorGrab {
+            id,
+            mode: CursorLockMode::Locked,
+        }),
+    );
+
+    assert_eq!(state, WindowState::default());
+}
+
+#[test]
+fn a_write_to_the_main_window_reaches_its_state_its_list_entry_and_the_queue() {
+    let mut world = world();
+
+    write_window(
+        &mut world,
+        WindowCommand::SetTitle {
+            id: PRIMARY_WINDOW_ID,
+            title: "Lighthouse".to_string(),
+        },
+    )
+    .unwrap();
+
+    let state = world.resource::<WindowState>().clone();
+    assert_eq!(state.title, "Lighthouse");
+    assert_eq!(world.resource::<Windows>().primary(), Some(&state));
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        [WindowCommand::SetTitle {
+            id: PRIMARY_WINDOW_ID,
+            title: "Lighthouse".to_string()
+        }]
+    );
+}
+
+#[test]
+fn a_write_to_another_window_reaches_only_its_list_entry() {
+    let mut world = world();
+    let map = create_window(&mut world, WindowDescriptor::default()).unwrap();
+    world.resource_mut::<WindowCommands>().queue.clear();
+
+    write_window(
+        &mut world,
+        WindowCommand::SetTitle {
+            id: map,
+            title: "Map".to_string(),
+        },
+    )
+    .unwrap();
+
+    assert_eq!(world.resource::<Windows>().get(map).unwrap().title, "Map");
+    assert_eq!(world.resource::<WindowState>().title, "Harbour");
+    assert_eq!(world.resource::<Windows>().primary().unwrap().title, "Harbour");
+    assert_eq!(world.resource::<WindowCommands>().queue.len(), 1);
+}
+
+#[test]
+fn a_refused_write_reaches_nothing() {
+    let mut world = world();
+
+    let refused = write_window(
+        &mut world,
+        WindowCommand::SetTitle {
+            id: PRIMARY_WINDOW_ID,
+            title: String::new(),
+        },
+    );
+
+    assert_eq!(refused, Err(WindowError::EmptyTitle));
+    assert_eq!(world.resource::<WindowState>().title, "Harbour");
+    assert!(world.resource::<WindowCommands>().queue.is_empty());
+}
+
+#[test]
+fn a_world_without_window_resources_refuses_writes() {
+    let mut world = World::new();
+    let close = WindowCommand::RequestClose { id: PRIMARY_WINDOW_ID };
+
+    assert_eq!(
+        write_window(&mut world, close.clone()),
+        Err(WindowError::MissingResource("Windows"))
+    );
+    world.insert_resource(Windows::default());
+    assert_eq!(
+        write_window(&mut world, close),
+        Err(WindowError::MissingResource("WindowCommands"))
+    );
+    assert_eq!(
+        create_window(&mut world, WindowDescriptor::default()),
+        Err(WindowError::MissingResource("WindowCommands"))
+    );
+    world.remove_resource::<Windows>();
+    world.insert_resource(WindowCommands::default());
+    assert_eq!(
+        create_window(&mut world, WindowDescriptor::default()),
+        Err(WindowError::MissingResource("Windows"))
+    );
+}
+
+#[test]
+fn a_created_window_is_listed_and_queued() {
+    let mut world = world();
+    let descriptor = WindowDescriptor {
+        title: "Map".to_string(),
+        present_mode: PresentMode::Off,
+        ..WindowDescriptor::default()
+    };
+
+    let map = create_window(&mut world, descriptor.clone()).unwrap();
+
+    assert_ne!(map, PRIMARY_WINDOW_ID);
+    assert_eq!(world.resource::<Windows>().get(map).unwrap().title, "Map");
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        [WindowCommand::Create { id: map, descriptor }]
+    );
+}
+
+#[test]
+fn the_values_of_a_write_or_a_window_to_open_are_judged_without_a_window() {
+    let gone = WindowId(9);
+    let title = |title: &str| WindowCommand::SetTitle {
+        id: gone,
+        title: title.to_string(),
+    };
+    let size = |width, height| WindowCommand::SetSize {
+        id: gone,
+        width,
+        height,
+    };
+
+    assert_eq!(check_window_command_values(&title(" \t")), Err(WindowError::EmptyTitle));
+    assert_eq!(check_window_command_values(&title("Lighthouse")), Ok(()));
+    assert_eq!(check_window_command_values(&size(640, 0)), Err(WindowError::EmptySize));
+    assert_eq!(check_window_command_values(&size(0, 480)), Err(WindowError::EmptySize));
+    assert_eq!(check_window_command_values(&size(640, 480)), Ok(()));
+    assert_eq!(
+        check_window_command_values(&WindowCommand::RequestClose { id: gone }),
+        Ok(())
+    );
+
+    let open = WindowDescriptor::default();
+    assert_eq!(check_window_descriptor_values(&open), Ok(()));
+    assert_eq!(
+        check_window_descriptor_values(&WindowDescriptor {
+            title: "  ".to_string(),
+            ..open.clone()
+        }),
+        Err(WindowError::EmptyTitle)
+    );
+    assert_eq!(
+        check_window_descriptor_values(&WindowDescriptor {
+            width: 0,
+            ..open.clone()
+        }),
+        Err(WindowError::EmptySize)
+    );
+    assert_eq!(
+        check_window_descriptor_values(&WindowDescriptor { height: 0, ..open }),
+        Err(WindowError::EmptySize)
+    );
+}
+
+#[test]
+fn a_window_to_open_is_checked() {
+    let none = PointerCapabilities::default();
+    let check = |descriptor| check_create_window(none, descriptor).map(|_| ());
+
+    assert_eq!(
+        check(WindowDescriptor {
+            title: "  ".to_string(),
+            ..WindowDescriptor::default()
+        }),
+        Err(WindowError::EmptyTitle)
+    );
+    assert_eq!(
+        check(WindowDescriptor {
+            height: 0,
+            ..WindowDescriptor::default()
+        }),
+        Err(WindowError::EmptySize)
+    );
+    assert_eq!(
+        check(WindowDescriptor {
+            width: 0,
+            ..WindowDescriptor::default()
+        }),
+        Err(WindowError::EmptySize)
+    );
+    assert!(matches!(
+        check(WindowDescriptor {
+            cursor_visible: false,
+            ..WindowDescriptor::default()
+        }),
+        Err(WindowError::UnsupportedPointer(_))
+    ));
+    assert_eq!(check(WindowDescriptor::default()), Ok(()));
+}
+
+#[test]
+fn a_window_reads_its_list_entry_or_for_the_main_window_its_state() {
+    let main = WindowState {
+        title: "Harbour".to_string(),
+        ..WindowState::default()
+    };
+    let listed = Windows::from_primary(WindowState {
+        title: "Listed".to_string(),
+        ..WindowState::default()
+    });
+    let mut unlisted = Windows::default();
+    unlisted.states.clear();
+    let title = |windows, primary, id| read_window_state(windows, primary, id, |state| state.title.clone());
+
+    assert_eq!(
+        title(Some(&listed), Some(&main), PRIMARY_WINDOW_ID).as_deref(),
+        Some("Listed")
+    );
+    assert_eq!(
+        title(Some(&unlisted), Some(&main), PRIMARY_WINDOW_ID).as_deref(),
+        Some("Harbour")
+    );
+    assert_eq!(title(None, Some(&main), PRIMARY_WINDOW_ID).as_deref(), Some("Harbour"));
+    assert_eq!(title(None, None, PRIMARY_WINDOW_ID), Some(WindowState::default().title));
+    assert_eq!(title(Some(&listed), Some(&main), WindowId(4)), None);
+    assert_eq!(title(None, Some(&main), WindowId(4)), None);
+}
+
+#[test]
+fn the_window_ids_are_the_listed_ones_or_the_main_window() {
+    let mut windows = Windows::default();
+    let map = windows.create(&WindowDescriptor::default());
+
+    assert_eq!(window_ids(Some(&windows)), [PRIMARY_WINDOW_ID, map]);
+    assert_eq!(window_ids(None), [PRIMARY_WINDOW_ID]);
+}

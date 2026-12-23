@@ -74,7 +74,7 @@ fn minimal_plugins_load_player_settings_from_disk() {
     std::fs::write(
         settings_dir.join("player.acaciadata"),
         crate::settings::bake_settings_fixture(
-            "default_width = 2560\ndefault_height = 1440\nvsync = false\nframe_update_mode = \"on_demand\"\nframe_render_mode = \"on_demand\"\n",
+            "default_width = 2560\ndefault_height = 1440\npresent_mode = \"mailbox\"\nframe_update_mode = \"on_demand\"\nframe_render_mode = \"on_demand\"\n",
         ),
     )
     .unwrap();
@@ -87,7 +87,7 @@ fn minimal_plugins_load_player_settings_from_disk() {
     let config = app.world.resource::<PlayerSettings>();
     assert_eq!(config.default_width, 2560);
     assert_eq!(config.default_height, 1440);
-    assert!(!config.vsync);
+    assert_eq!(config.present_mode, crate::PresentMode::Mailbox);
     let demand = app.world.resource::<FrameDemand>();
     assert_eq!(demand.update_mode(), FrameUpdateMode::OnDemand);
     assert_eq!(demand.render_mode(), FrameRenderMode::OnDemand);

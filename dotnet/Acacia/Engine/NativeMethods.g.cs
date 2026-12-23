@@ -25336,50 +25336,6 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Check whether the mouse cursor is locked.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_locked")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_input_mouse_locked_native();
-
-    internal static byte acacia_input_mouse_locked()
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_input_mouse_locked_native();
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_input_mouse_locked_native();
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_locked", __ffiStart);
-        }
-    }
-
-    /// <summary>Check whether the mouse cursor is visible.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_visible")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_input_mouse_visible_native();
-
-    internal static byte acacia_input_mouse_visible()
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_input_mouse_visible_native();
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_input_mouse_visible_native();
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_visible", __ffiStart);
-        }
-    }
-
     /// <summary>Copy pan gestures recognized on window_id (0 = primary window) this frame. Returns the available count, or -1 on invalid arguments.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_pan_gestures")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -50356,49 +50312,97 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-    /// <summary>Return 1 when vsync is enabled for a runtime window surface.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_vsync_enabled_by_id")]
+    /// <summary>Get a runtime window's theme: the one it was given, or under System the one the platform shows, once it says. 0 = System, 1 = Light, 2 = Dark; 255 when the window is unknown.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_theme_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_window_is_vsync_enabled_by_id_native(ulong window_id);
+    private static partial byte acacia_window_get_theme_by_id_native(ulong window_id);
 
-    internal static byte acacia_window_is_vsync_enabled_by_id(ulong window_id)
+    internal static byte acacia_window_get_theme_by_id(ulong window_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_window_is_vsync_enabled_by_id_native(window_id);
+            return acacia_window_get_theme_by_id_native(window_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_window_is_vsync_enabled_by_id_native(window_id);
+            return acacia_window_get_theme_by_id_native(window_id);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_is_vsync_enabled_by_id", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_theme_by_id", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-    /// <summary>Set vsync for a runtime window surface.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_vsync_by_id")]
+    /// <summary>Set the theme of a runtime window's frame and system controls. 0 = System, 1 = Light, 2 = Dark.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_theme_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_window_set_vsync_by_id_native(ulong window_id, byte vsync);
+    private static partial StatusCode acacia_window_set_theme_by_id_native(ulong window_id, byte theme);
 
-    internal static StatusCode acacia_window_set_vsync_by_id(ulong window_id, byte vsync)
+    internal static StatusCode acacia_window_set_theme_by_id(ulong window_id, byte theme)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_window_set_vsync_by_id_native(window_id, vsync);
+            return acacia_window_set_theme_by_id_native(window_id, theme);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_window_set_vsync_by_id_native(window_id, vsync);
+            return acacia_window_set_theme_by_id_native(window_id, theme);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_vsync_by_id", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_theme_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Get the present mode asked of a runtime window. 0 = Off, 1 = On, 2 = Adaptive, 3 = Mailbox; 255 when the window is unknown.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_present_mode_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_window_get_present_mode_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_get_present_mode_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_present_mode_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_present_mode_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_present_mode_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Set a runtime window's present mode. 0 = Off, 1 = On, 2 = Adaptive, 3 = Mailbox. A surface that lacks the mode presents in the next one its fallback list names.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_present_mode_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_set_present_mode_by_id_native(ulong window_id, byte mode);
+
+    internal static StatusCode acacia_window_set_present_mode_by_id(ulong window_id, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_present_mode_by_id_native(window_id, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_present_mode_by_id_native(window_id, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_present_mode_by_id", __ffiStart);
         }
     }
 
@@ -50495,30 +50499,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_cursor_lock_mode_by_id", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-    /// <summary>Return 1 when committed text input is enabled for a runtime window. It is on while a focused UI field or a script text session claims it.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_text_input_enabled_by_id")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_window_is_text_input_enabled_by_id_native(ulong window_id);
-
-    internal static byte acacia_window_is_text_input_enabled_by_id(ulong window_id)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_window_is_text_input_enabled_by_id_native(window_id);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_window_is_text_input_enabled_by_id_native(window_id);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_window_is_text_input_enabled_by_id", __ffiStart);
         }
     }
 

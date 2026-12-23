@@ -6,7 +6,9 @@ public sealed class WindowDescriptor
     private string _title = "Acacia";
     private WindowSize _size = new(1920, 1080);
     private WindowMode _mode = WindowMode.Windowed;
+    private PresentMode _presentMode = PresentMode.On;
     private CursorLockMode _cursorLockMode = CursorLockMode.None;
+    private WindowTheme _theme = WindowTheme.System;
 
     /// <summary>The window title shown by the operating system.</summary>
     public string Title
@@ -55,8 +57,19 @@ public sealed class WindowDescriptor
         }
     }
 
-    /// <summary>Whether presentation should synchronize to display refresh.</summary>
-    public bool VSync { get; set; } = true;
+    /// <summary>
+    /// How the window's frames reach the display. A surface that lacks the mode presents in the next one the mode's
+    /// fallback list names.
+    /// </summary>
+    public PresentMode PresentMode
+    {
+        get => _presentMode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            _presentMode = value;
+        }
+    }
 
     /// <summary>Whether the operating-system cursor starts visible over the window.</summary>
     public bool CursorVisible { get; set; } = true;
@@ -69,6 +82,17 @@ public sealed class WindowDescriptor
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             _cursorLockMode = value;
+        }
+    }
+
+    /// <summary>The look of the window's frame and system controls.</summary>
+    public WindowTheme Theme
+    {
+        get => _theme;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            _theme = value;
         }
     }
 }

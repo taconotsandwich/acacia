@@ -74,6 +74,7 @@ dependencies = [
  "acacia-video",
  "acacia-water",
  "acacia-window",
+ "acacia-window-script",
  "acacia-zone",
  "glam 0.34.2",
  "serde",
@@ -7032,6 +7033,18 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-scripting-core",
  "acacia-window",
+]
+
+[[package]]
+name = "acacia-window-script"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-script-host",
+ "acacia-window",
+ "glam 0.34.2",
 ]
 
 [[package]]

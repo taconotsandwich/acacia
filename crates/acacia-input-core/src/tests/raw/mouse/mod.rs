@@ -52,10 +52,3 @@ fn position_survives_begin_frame() {
     m.begin_frame();
     assert_eq!(m.position, [100.0, 200.0]);
 }
-
-#[test]
-fn defaults_visible_not_locked() {
-    let m = MouseState::new();
-    assert!(m.visible);
-    assert!(!m.locked);
-}

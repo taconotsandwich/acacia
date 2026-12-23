@@ -27,7 +27,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `buffer_pool`, `texture_pool` | Reuse of released buffers and textures; `evict_stale` drops idle ones; `alias_scope` (`TextureAliasScope`, `BufferAliasScope`) handles intra-frame reuse of retired handles with matching descriptors, which stay checked out until released |
 | `pipeline_cache` | `PipelineCache`: shared bind group layouts, pipelines keyed by descriptor, the background compiler |
 | `frame_upload_batch`, `upload_snapshot`, `frame_slots`, `streamed_buffer` | CPU writes: one transfer packet per frame, uploads skipped when bytes match, per-frame copies of rewritten buffers |
-| `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace`; presentation inside a submission |
+| `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace` and the presentation mode for a window's `PresentMode`; presentation inside a submission |
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; on macOS `GpuDevice::import_nv12_surface` pairs a decoder surface's own R8/RG8 plane textures in one immutable slot, sampled in place; exported texture memory |
 | `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`, `request_gpu_texture`), script `AsyncGpuReadback`/`GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
 | `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry` (`RuntimeTextureError`), and `RenderTextureRegistry`; internal `GraphicsRuntimeInfo` |
@@ -92,7 +92,7 @@ Package: `acacia-rendering`. Zone: runtime.
    so the texture can be presented right after; only the wait runs on an
    `acacia-gpu-readback` thread. Without threads the request fails.
 9. `GraphicsRuntimeInfo` holds no device or command handle: callers reading it cannot submit work.
-10. A surface in linear color space keeps an sRGB swapchain format; gamma takes the same layout without sRGB.
+10. A surface in linear color space keeps an sRGB swapchain format; gamma takes the same layout without sRGB. A surface is configured in its window's `PresentMode` when it is made, and a mode it lacks falls back in the order `PresentMode` documents, which always holds `Fifo`.
 11. An indirect dispatch reads its three `u32` workgroup counts from an `IndirectArguments` compute buffer
     at a 4-byte aligned offset. `check_indirect_arguments` runs when a caller queues it and again when
     `execute_compute_dispatches` runs it, since the buffer may be destroyed in between; a failed dispatch
@@ -134,8 +134,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `src/tests/`, a module per source module; `src/tests/support/backend.rs` opens a `GpuDevice` on a mock
   backend (`Fixture`, `Fixture::with_resources`, `Fixture::with_limits`, `Fixture::with_formats` for an
-  adapter reporting given texture formats). `acacia-render` includes the same file for its device-free
-  tests.
+  adapter reporting given texture formats, `Fixture::with_surface` for surfaces that record their
+  configurations). `acacia-render` includes the same file for its device-free tests.
 - `tests/integration/main.rs` is the one integration binary, counting
   allocations with `ThreadCountingAllocator`; `benches/gpu_hot_paths.rs`.
 - Steps: `breadth.acacia-gpu` (needs a GPU adapter) skips the tests of each file that calls

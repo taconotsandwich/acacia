@@ -2,20 +2,16 @@ use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required, u
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
-use acacia_window::{PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommands, WindowDescriptor, WindowId, Windows};
+use acacia_window::engine::{check_window_descriptor_values, create_window};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowDescriptor, WindowId, Windows};
 
-use super::{FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, window_mode_from_u8};
+use super::{
+    FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, present_mode_from_u8,
+    window_error_status, window_mode_from_u8, window_theme_from_u8,
+};
 use crate::ffi_types::FfiWindowDescriptor;
 
 fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowDescriptor, StatusCode> {
-    if title.trim().is_empty() {
-        set_last_error("window title must not be empty");
-        return Err(StatusCode::InvalidArgument);
-    }
-    if ffi.width <= 0 || ffi.height <= 0 {
-        set_last_error("window size must be greater than zero");
-        return Err(StatusCode::InvalidArgument);
-    }
     let Some(fullscreen) = window_mode_from_u8(ffi.mode) else {
         set_last_error("invalid window mode");
         return Err(StatusCode::InvalidArgument);
@@ -26,8 +22,15 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
     let click_through = bool_from_u8(ffi.click_through, "click through")?;
     let fit_primary_monitor = bool_from_u8(ffi.fit_primary_monitor, "fit primary monitor")?;
     let always_on_top = bool_from_u8(ffi.always_on_top, "always on top")?;
-    let vsync = bool_from_u8(ffi.vsync, "vsync")?;
+    let Some(present_mode) = present_mode_from_u8(ffi.present_mode) else {
+        set_last_error("invalid present mode");
+        return Err(StatusCode::InvalidArgument);
+    };
     let cursor_visible = bool_from_u8(ffi.cursor_visible, "cursor visible")?;
+    let Some(theme) = window_theme_from_u8(ffi.theme) else {
+        set_last_error("invalid window theme");
+        return Err(StatusCode::InvalidArgument);
+    };
     let Some(cursor_grab) = cursor_lock_from_u8(ffi.cursor_lock_mode) else {
         set_last_error("invalid cursor lock mode");
         return Err(StatusCode::InvalidArgument);
@@ -35,8 +38,9 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
 
     Ok(WindowDescriptor {
         title: title.to_owned(),
-        width: ffi.width as u32,
-        height: ffi.height as u32,
+        // A negative side is as empty as a zero one, and the engine refuses both.
+        width: u32::try_from(ffi.width).unwrap_or(0),
+        height: u32::try_from(ffi.height).unwrap_or(0),
         resizable,
         transparent,
         decorations,
@@ -44,10 +48,10 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
         fit_primary_monitor,
         always_on_top,
         fullscreen,
-        vsync,
+        present_mode,
         cursor_visible,
         cursor_grab,
-        theme: acacia_window::WindowTheme::System,
+        theme,
     })
 }
 
@@ -152,24 +156,21 @@ pub unsafe extern "C" fn acacia_window_create(
             Ok(descriptor) => descriptor,
             Err(status) => return status,
         };
+        // A value is judged before the world is, so a bad one is refused even
+        // with no world bound.
+        if let Err(error) = check_window_descriptor_values(&descriptor) {
+            return window_error_status(&error);
+        }
 
         with_world_mut(|world| {
-            let capabilities = world
-                .get_resource::<PointerCapabilities>()
-                .map(|value| *value)
-                .unwrap_or_default();
-            if let Err(error) = acacia_window::engine::validate_window_descriptor_pointer(&descriptor, capabilities) {
-                set_last_error(&error.to_string());
-                return StatusCode::Unsupported;
-            }
             ensure_window_resources(world);
-            let id = world.resource_mut::<Windows>().create(&descriptor);
-            if world.get_resource::<WindowCommands>().is_none() {
-                world.insert_resource(WindowCommands::default());
+            match create_window(world, descriptor) {
+                Ok(id) => {
+                    out_window_id.write(id.0);
+                    StatusCode::Ok
+                }
+                Err(error) => window_error_status(&error),
             }
-            world.resource_mut::<WindowCommands>().create_for(id, descriptor);
-            out_window_id.write(id.0);
-            StatusCode::Ok
         })
         .unwrap_or_else(|| {
             set_last_error("no world pointer set");

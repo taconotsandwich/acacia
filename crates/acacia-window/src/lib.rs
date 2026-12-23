@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_app::WindowMode;
+use acacia_app::{PresentMode, WindowMode};
 use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::Resource;
 
@@ -20,6 +20,7 @@ mod player;
 mod preparation;
 mod text;
 mod text_claims;
+mod writes;
 
 #[cfg(feature = "input-injection")]
 pub mod injection;
@@ -56,6 +57,7 @@ pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
 pub use text::{WindowComposition, WindowTextEvent};
 pub use text_claims::{TextInputClaim, TextInputClaims, TextInputOwner, TextInputPurpose, claim_text_input};
+pub use writes::WindowError;
 
 // Demonstrator for the workspace-wide `server` Cargo feature. A server
 // build leaves acacia-window out and elides the windowing surface
@@ -249,12 +251,16 @@ impl WindowEvents {
     }
 }
 
-/// Native window chrome appearance preference requested of the platform.
+/// The look of a window's frame and system controls, asked of the platform.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum WindowTheme {
+    /// The look the operating system gives its own windows, followed as it
+    /// changes.
     #[default]
     System,
+    /// A light frame and controls.
     Light,
+    /// A dark frame and controls.
     Dark,
 }
 
@@ -271,7 +277,9 @@ pub struct WindowDescriptor {
     pub fit_primary_monitor: bool,
     pub always_on_top: bool,
     pub fullscreen: WindowMode,
-    pub vsync: bool,
+    /// How the window's frames reach the display. A surface that lacks this
+    /// mode presents in the next one [`PresentMode`] lists for it.
+    pub present_mode: PresentMode,
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
     pub theme: WindowTheme,
@@ -290,7 +298,7 @@ impl Default for WindowDescriptor {
             fit_primary_monitor: false,
             always_on_top: false,
             fullscreen: WindowMode::Windowed,
-            vsync: true,
+            present_mode: PresentMode::On,
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
             theme: WindowTheme::System,
@@ -358,7 +366,9 @@ pub struct WindowState {
     pub click_through: bool,
     pub fit_primary_monitor: bool,
     pub always_on_top: bool,
-    pub vsync: bool,
+    /// The present mode asked of the window, which its surface may stand in
+    /// for with the next one [`PresentMode`] lists.
+    pub present_mode: PresentMode,
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
     /// The shape the pointer takes over this window, last asked for by
@@ -385,6 +395,8 @@ pub struct WindowState {
     pub keyboard_inset_bottom: f32,
     /// Whether the platform's native touch on-screen keyboard is active.
     pub native_touch_osk_active: bool,
+    /// The window's theme: the one it was given, or under
+    /// [`WindowTheme::System`] the one the platform shows, once it says.
     pub theme: WindowTheme,
 }
 
@@ -412,7 +424,7 @@ impl Default for WindowState {
             click_through: false,
             fit_primary_monitor: false,
             always_on_top: false,
-            vsync: true,
+            present_mode: PresentMode::On,
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
             cursor_icon: CursorIcon::Default,
@@ -452,7 +464,7 @@ impl WindowState {
         self.click_through = descriptor.click_through;
         self.fit_primary_monitor = descriptor.fit_primary_monitor;
         self.always_on_top = descriptor.always_on_top;
-        self.vsync = descriptor.vsync;
+        self.present_mode = descriptor.present_mode;
         self.cursor_visible = descriptor.cursor_visible;
         self.theme = descriptor.theme;
     }
@@ -572,7 +584,3 @@ pub mod script;
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
-
-#[cfg(all(test, feature = "input-injection"))]
-#[path = "tests/cursor_input.rs"]
-mod cursor_input_tests;

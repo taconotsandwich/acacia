@@ -33,9 +33,10 @@ public sealed class Window
                 FitPrimaryMonitor = descriptor.FitPrimaryMonitor ? (byte)1 : (byte)0,
                 AlwaysOnTop = descriptor.AlwaysOnTop ? (byte)1 : (byte)0,
                 Mode = (byte)descriptor.Mode,
-                Vsync = descriptor.VSync ? (byte)1 : (byte)0,
+                PresentMode = (byte)descriptor.PresentMode,
                 CursorVisible = descriptor.CursorVisible ? (byte)1 : (byte)0,
                 CursorLockMode = (byte)descriptor.CursorLockMode,
+                Theme = (byte)descriptor.Theme,
             };
             ulong id = 0;
             ThrowIfFailed(
@@ -196,15 +197,48 @@ public sealed class Window
             );
     }
 
-    /// <summary>Whether presentation is synchronized to the display refresh.</summary>
-    public bool VSync
+    /// <summary>
+    /// How the window's frames reach the display. A surface that lacks the mode presents in the next one the mode's
+    /// fallback list names, and this keeps reporting the mode asked for.
+    /// </summary>
+    public PresentMode PresentMode
     {
-        get => ReadBoolByte(NativeMethods.acacia_window_is_vsync_enabled_by_id(Id.Value), nameof(VSync));
-        set =>
+        get
+        {
+            var mode = (PresentMode)NativeMethods.acacia_window_get_present_mode_by_id(Id.Value);
+            EnumGuards.ThrowIfUndefined(mode, nameof(PresentMode));
+            return mode;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
             ThrowIfFailed(
-                NativeMethods.acacia_window_set_vsync_by_id(Id.Value, value ? (byte)1 : (byte)0),
-                "failed to set window vsync"
+                NativeMethods.acacia_window_set_present_mode_by_id(Id.Value, (byte)value),
+                "failed to set window present mode"
             );
+        }
+    }
+
+    /// <summary>
+    /// The look of the window's frame and system controls: the theme it was given, or under
+    /// <see cref="WindowTheme.System"/> the one the platform shows, once the platform says.
+    /// </summary>
+    public WindowTheme Theme
+    {
+        get
+        {
+            var theme = (WindowTheme)NativeMethods.acacia_window_get_theme_by_id(Id.Value);
+            EnumGuards.ThrowIfUndefined(theme, nameof(Theme));
+            return theme;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_theme_by_id(Id.Value, (byte)value),
+                "failed to set window theme"
+            );
+        }
     }
 
     /// <summary>Whether the operating-system cursor is visible over the window.</summary>
@@ -236,13 +270,6 @@ public sealed class Window
             );
         }
     }
-
-    /// <summary>
-    /// Whether the window takes text: on while a UI field in it has focus or,
-    /// for the main window, while a script's <c>TextInputSession</c> is open.
-    /// </summary>
-    public bool TextInputEnabled =>
-        ReadBoolByte(NativeMethods.acacia_window_is_text_input_enabled_by_id(Id.Value), nameof(TextInputEnabled));
 
     /// <summary>Requests that the backend closes the window.</summary>
     public void RequestClose()

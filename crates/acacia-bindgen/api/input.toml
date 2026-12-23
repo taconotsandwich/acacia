@@ -494,18 +494,6 @@ params = [
 ]
 doc = "Get the mouse scroll delta for this frame."
 
-[[functions]]
-name = "acacia_input_mouse_locked"
-returns = "bool"
-params = []
-doc = "Check whether the mouse cursor is locked."
-
-[[functions]]
-name = "acacia_input_mouse_visible"
-returns = "bool"
-params = []
-doc = "Check whether the mouse cursor is visible."
-
 # --- Gestures ---
 
 [[functions]]

@@ -43,6 +43,11 @@ pub struct State {
     pub hold_completion: bool,
     /// What the device answers a video decode query with; none panics.
     pub video_decode: Option<Fact<bool>>,
+    /// What the device answers a surface query with; none panics on any
+    /// surface call.
+    pub surface: Option<SurfaceCapabilities>,
+    /// Every configuration a surface was given, in order.
+    pub surface_configurations: Vec<SurfaceConfiguration>,
     objects: u32,
     responses: BTreeMap<SubmissionId, VecDeque<RhiResult<Option<TimestampResults>>>>,
 }
@@ -82,6 +87,14 @@ impl Fixture {
     /// every buffer idle, and records each object it destroys as retired.
     pub fn with_resources() -> Self {
         Self::with_formats(Vec::new())
+    }
+
+    /// [`Self::with_resources`], with surfaces that report `capabilities`
+    /// and record each configuration they are given.
+    pub fn with_surface(capabilities: SurfaceCapabilities) -> Self {
+        let fixture = Self::with_resources();
+        fixture.raw.state().surface = Some(capabilities);
+        fixture
     }
 
     /// [`Self::with_resources`], with an adapter that reports `formats` and
@@ -141,6 +154,8 @@ impl Fixture {
                 map_bytes: Vec::new(),
                 hold_completion: false,
                 video_decode: None,
+                surface: None,
+                surface_configurations: Vec::new(),
                 objects: 0,
                 responses: BTreeMap::new(),
             }),
@@ -441,10 +456,13 @@ impl RhiDevice for TestDevice {
         panic!("unexpected surface")
     }
     fn surface_capabilities(&self, _: SurfaceHandle) -> RhiResult<SurfaceCapabilities> {
-        panic!("unexpected surface query")
+        Ok(self.state().surface.clone().expect("unexpected surface query"))
     }
-    fn configure_surface(&self, _: SurfaceHandle, _: &SurfaceConfiguration) -> RhiResult<()> {
-        panic!("unexpected surface config")
+    fn configure_surface(&self, _: SurfaceHandle, configuration: &SurfaceConfiguration) -> RhiResult<()> {
+        let mut state = self.state();
+        assert!(state.surface.is_some(), "unexpected surface config");
+        state.surface_configurations.push(configuration.clone());
+        Ok(())
     }
     fn acquire_surface_frame(
         &self,

@@ -304,7 +304,7 @@ fn state_with_settings() -> (tempfile::TempDir, EditorState) {
                             max: 7680.0,
                         }),
                     ),
-                    field("vsync", SettingsFieldType::Bool, None),
+                    field("resizable", SettingsFieldType::Bool, None),
                 ],
             }],
         },
@@ -403,14 +403,14 @@ fn set_project_setting_preserves_unrelated_keys() {
     let (temp, mut state) = state_with_settings();
     let path = settings_path(temp.path(), "player");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(&path, "default_width = 1280\nvsync = true\n").unwrap();
+    std::fs::write(&path, "default_width = 1280\nresizable = true\n").unwrap();
 
     set_project_setting_journaled(&mut state, "player/default_width", "1920").unwrap();
 
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("default_width = 1920"));
     // The untouched key survives.
-    assert!(text.contains("vsync = true"));
+    assert!(text.contains("resizable = true"));
 }
 
 #[test]

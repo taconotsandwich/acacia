@@ -177,6 +177,51 @@ fn the_input_api_learns_the_cursor_each_window_holds() {
     assert_eq!(icon(tool.0), Some(CursorIcon::Pointer));
 }
 
+/// A cursor lock counts once the window applies it, in each mode: queued
+/// and not yet applied, it reaches neither the window's state nor the input
+/// API; applied, it reaches both.
+#[test]
+fn a_cursor_lock_counts_once_the_window_applies_it() {
+    use acacia_core::CursorLockMode;
+
+    let mut world = World::new();
+    world.insert_resource(WindowState::default());
+    world.insert_resource(WindowCommands::default());
+    world.insert_resource(CursorState::new());
+    for (mode, visible) in [
+        (CursorLockMode::Locked, false),
+        (CursorLockMode::Confined, true),
+        (CursorLockMode::None, true),
+    ] {
+        let grab = WindowCommand::SetCursorGrab {
+            id: PRIMARY_WINDOW_ID,
+            mode,
+        };
+        let show = WindowCommand::SetCursorVisible {
+            id: PRIMARY_WINDOW_ID,
+            visible,
+        };
+        let applied = world.resource::<WindowState>().cursor_grab;
+        world
+            .resource_mut::<WindowCommands>()
+            .queue
+            .extend([grab.clone(), show.clone()]);
+        report_input_cursor(&mut world);
+        assert_eq!(world.resource::<WindowState>().cursor_grab, applied);
+        assert_eq!(world.resource::<CursorState>().lock_mode, applied);
+
+        let state = world.resource_mut::<WindowState>();
+        state.record_pointer_command(&grab);
+        state.record_pointer_command(&show);
+        report_input_cursor(&mut world);
+
+        assert_eq!(world.resource::<WindowState>().cursor_grab, mode);
+        let cursor = world.resource::<CursorState>();
+        assert_eq!(cursor.lock_mode, mode);
+        assert_eq!(cursor.visible, visible);
+    }
+}
+
 #[test]
 fn window_without_state_emits_command_immediately_when_dirty_and_skips_when_clean() {
     let mut world = World::new();

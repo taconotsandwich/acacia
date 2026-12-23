@@ -23,6 +23,7 @@ public partial class ProjectSettingsTests
                 + "frame_render_mode = \"on_demand\"\n"
                 + "color_space = \"gamma\"\n"
                 + "default_cursor_lock_mode = \"confined\"\n"
+                + "present_mode = \"mailbox\"\n"
         );
 
         var player = ProjectSettings.Get<PlayerSettingsAsset>();
@@ -32,6 +33,7 @@ public partial class ProjectSettingsTests
         Assert.Equal(FrameRenderMode.OnDemand, player.FrameRenderMode);
         Assert.Equal(ColorSpace.Gamma, player.ColorSpace);
         Assert.Equal(CursorLockMode.Confined, player.DefaultCursorLockMode);
+        Assert.Equal(PresentMode.Mailbox, player.PresentMode);
     }
 
     [Theory]

@@ -39,7 +39,8 @@ Package: `acacia-window`. Zone: runtime.
 | `native` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles` |
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs`, which shows `WindowFileDialogs` requests (feature `editor-native-dialogs`) |
-| `engine`, `script` | `engine`: what other engine crates need, `validate_window_descriptor_pointer` and the `player` functions; `script`: opt-in script API re-exports |
+| `writes` | `WindowError`; `read_window_state` and `window_ids`; `check_window_command` and `check_create_window`, pure, with their infallible `apply_*` halves and the `*_values` checks they start with, which need no window; `write_window` and `create_window`, which run them on a `World` |
+| `engine`, `script` | `engine`: what other engine crates need: the `writes` functions, `validate_window_descriptor_pointer` and the `player` functions; `script`: opt-in script API re-exports |
 
 ## Key types
 
@@ -47,8 +48,8 @@ Package: `acacia-window`. Zone: runtime.
   `WindowId::PRIMARY` is 0. `WindowState` is also kept as its own
   resource for the primary window; `sync_primary_state` copies it in.
 - `WindowCommands`: what the game asks of a window (create, title, size,
-  theme, fullscreen, vsync, cursor, text input, clipboard, focus, close);
-  the backend drains and applies it.
+  theme, fullscreen, present mode, cursor, text input, clipboard, focus,
+  close); the backend drains and applies it.
 - `WindowEvents`: what the backend reports; drained at the frame
   boundary into `WindowInputFrames`.
 - `WindowInputFrames`: one retained `WindowInputFrame` per window that
@@ -107,6 +108,8 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 11. A window shows one file dialog at a time: `open` refuses another
     until the host finishes the first, and refuses every request while
     no host shows file dialogs (`native` off). An answer is taken by id.
+12. The C ABI and `acacia-window-script`'s `Window` write a window
+    through the same `check_*` and `apply_*` functions in `writes`.
 
 ## Dependencies
 
@@ -117,9 +120,8 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 - Must not depend on `acacia-winit`, `acacia-runtime` or any of its
   dependents: they depend on it, so that would be a cycle.
 - Dependents include `acacia-winit`, `acacia-window-ffi`,
-  `acacia-window-editor`, `acacia-runtime`, `acacia`, `acacia-ui`,
-  `acacia-ui-input`, `acacia-input-ffi`, `acacia-input-editor`,
-  `acacia-script-cs`, `acacia-editor-app` and `acacia-launcher-app`.
+  `acacia-window-script`, `acacia-window-editor`, `acacia-runtime`,
+  `acacia`, `acacia-ui`, `acacia-input-ffi` and `acacia-editor-app`.
 
 ## Features
 
@@ -135,9 +137,8 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 
 ## Testing
 
-- Unit tests in `src/tests/`, a module per area;
-  `src/tests/cursor_input.rs` and `src/tests/injection/` build only with
-  `input-injection`.
+- Unit tests in `src/tests/`, a module per area; `src/tests/injection/`
+  builds only with `input-injection`.
 - Step: `breadth.acacia-window`; `isolation.runtime-wasm-window-check`
   and `isolation.runtime-android-lint` build it for wasm32 and Android
   through `acacia-runtime`.
@@ -146,4 +147,4 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 
 - No plugin: `acacia-winit`'s `WinitPlugin` inserts resources; `acacia-ui` adds `sync_window_input_feed` and `sync_input_cursor_commands`.
 - `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`) and `native_dialogs::serve_file_dialogs` (`acacia-editor-app`, `acacia-launcher-app`).
-- `script`: opt-in script surface re-exporting `WindowDescriptor`, `WindowId`, and `WindowTheme`.
+- `script`: opt-in script surface re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, and `WindowTheme`.

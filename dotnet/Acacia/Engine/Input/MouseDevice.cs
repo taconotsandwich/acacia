@@ -43,10 +43,6 @@ public readonly struct MouseDevice
     /// <summary>The scroll wheel delta since the last frame.</summary>
     public Vector2 ScrollDelta => ReadVector(NativeMethods.acacia_input_mouse_scroll_delta, nameof(ScrollDelta));
 
-    public bool IsLocked => ReadNativeBool(NativeMethods.acacia_input_mouse_locked(), nameof(IsLocked));
-
-    public bool IsVisible => ReadNativeBool(NativeMethods.acacia_input_mouse_visible(), nameof(IsVisible));
-
     private static unsafe Vector2 ReadVector(Func<IntPtr, StatusCode> query, string name)
     {
         Vec2 raw;

@@ -2214,9 +2214,11 @@
     <Compile Include="Window/Cursor.cs" />
     <Compile Include="Window/CursorLockMode.cs" />
     <Compile Include="Window/CursorMode.cs" />
+    <Compile Include="Window/PresentMode.cs" />
     <Compile Include="Window/Window.cs" />
     <Compile Include="Window/WindowDescriptor.cs" />
     <Compile Include="Window/WindowId.cs" />
     <Compile Include="Window/WindowSize.cs" />
+    <Compile Include="Window/WindowTheme.cs" />
   </ItemGroup>
 </Project>

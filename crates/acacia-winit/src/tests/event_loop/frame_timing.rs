@@ -31,6 +31,14 @@ fn native_frame_interval_uses_safe_vsync_fallback_without_monitor_rate() {
 }
 
 #[test]
+fn only_the_present_modes_that_wait_for_refresh_pace_the_loop() {
+    assert!(vsynced(PresentMode::On));
+    assert!(vsynced(PresentMode::Adaptive));
+    assert!(!vsynced(PresentMode::Off));
+    assert!(!vsynced(PresentMode::Mailbox));
+}
+
+#[test]
 fn native_frame_interval_uncaps_only_when_vsync_is_disabled() {
     assert_eq!(native_frame_interval(-1, false, Some(60_000)), None);
     assert_eq!(native_frame_interval(0, false, None), None);
