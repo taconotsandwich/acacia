@@ -196,7 +196,6 @@ fn install_physics_coupling(app: &mut App) {
         ("AnimationPhysicsDrive", "PhysicsStep3D"),
         ("PhysicsWriteback3D", "AnimationPhysicsBlend"),
         ("AnimationPhysicsDrive", "AnimationPhysicsBlend"),
-        ("AnimationPhysicsBlend", "ScriptCollisionEvents3D"),
         ("AnimationPhysicsBlend", "PhysicsPublishEvents3D"),
     ] {
         app.schedule.configure_set_order(Phase::FixedUpdate, before, after);
