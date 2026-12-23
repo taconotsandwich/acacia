@@ -85,7 +85,10 @@ force routing, step, writeback and publish once at the given dt.
    worlds is skipped with a warning. A broken joint's constraint is
    removed and `broken` is set on its component before the event is sent.
 5. `CollisionEvent2D` orders `entity_a` and `entity_b` by id, sends Stay
-   for each continuing pair, and carries a scalar tangent impulse.
+   for each continuing pair, and carries a scalar tangent impulse and
+   `relative_velocity`, `entity_b`'s body velocity minus `entity_a`'s as
+   the step began. The engine event carries the velocity in `f32_2..3`;
+   C# gives each receiver the other node's velocity relative to its own.
 6. `inspection_snapshot` sorts worlds by id, so inspection output does
    not depend on map order.
 7. Writeback leaves an unmoved body's transforms untouched, so change
@@ -121,7 +124,8 @@ force routing, step, writeback and publish once at the given dt.
 ## Testing
 
 - Unit tests under `src/tests/` (components, events, node descriptors,
-  queries, settings, world, sync, character) run without a real backend.
+  queries, settings, world, sync, character, publish) run without a real
+  backend.
   Backend-driven tests live in `acacia-physics2d-rapier`.
 - Steps: `physics.2d-api`, `isolation.editor-runtime-2d-check`,
   `tilemap.collision-invalidation`, `tilemap.collision-integration`,

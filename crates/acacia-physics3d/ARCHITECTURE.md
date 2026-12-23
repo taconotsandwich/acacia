@@ -89,6 +89,10 @@ Package: `acacia-physics3d`. Zone: runtime.
    while the entity's rigidbody is disabled.
 7. `authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`).
+8. `CollisionEvent3D::relative_velocity` is `entity_b`'s body velocity
+   minus `entity_a`'s as the step began. The engine event carries it in
+   `f32_4..6` after the normal and tangent impulses; C# gives each
+   receiver the other node's velocity relative to its own.
 
 ## Dependencies
 
@@ -113,8 +117,8 @@ Package: `acacia-physics3d`. Zone: runtime.
 ## Testing
 
 - Unit tests under `src/tests/` (components, events, node descriptors,
-  queries, settings, debug, world, character, step, writeback) run without
-  a real backend. Backend-driven tests live in `acacia-physics3d-rapier`.
+  queries, settings, debug, world, character, step, writeback, publish)
+  run without a real backend. Backend-driven tests live in `acacia-physics3d-rapier`.
 - Steps: `physics.3d-api`, `isolation.editor-runtime-3d-check`,
   `tilemap.tilemap3d-physics`, `tilemap.tilemap3d-collision`,
   `fast.runtime-plugin-dylib-scripts`.

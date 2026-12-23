@@ -74,6 +74,61 @@ fn collision_enter_event_fires_on_first_contact() {
 }
 
 #[test]
+fn collision_enter_reports_how_fast_the_bodies_met() {
+    let (mut app, ball, floor) = make_ball_on_floor(1.5);
+    app.add_resource(FixedTimestep {
+        fixed_delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        max_iterations: 1,
+        ..FixedTimestep::new()
+    });
+
+    let mut velocities = Vec::new();
+    let mut enter = None;
+    for _ in 0..120 {
+        velocities.push({
+            let worlds = app
+                .world
+                .get_resource::<PhysicsWorlds2D>()
+                .expect("the plugin adds the physics worlds");
+            worlds
+                .get(WorldId2D(0))
+                .and_then(|physics| physics.linear_velocity(ball))
+                .unwrap_or(Vec2::ZERO)
+        });
+        app.update();
+        enter = collision_events(&app).into_iter().find(|ev| {
+            matches!(ev.phase, PhysicsEventPhase::Enter)
+                && [ev.entity_a, ev.entity_b].contains(&ball)
+                && [ev.entity_a, ev.entity_b].contains(&floor)
+        });
+        if enter.is_some() {
+            break;
+        }
+    }
+
+    let enter = enter.expect("the ball must land on the floor");
+    let landing = velocities
+        .windows(2)
+        .position(|pair| pair[1].y > pair[0].y)
+        .expect("the floor must stop the ball");
+    assert!(
+        velocities[landing].y < -1.0,
+        "the ball must be falling as it lands, at {}",
+        velocities[landing]
+    );
+    let ball_seen_from_floor = if enter.entity_a == floor {
+        enter.relative_velocity
+    } else {
+        -enter.relative_velocity
+    };
+    assert_eq!(
+        ball_seen_from_floor, velocities[landing],
+        "the floor is still, so the ball moves relative to it at the velocity it had as the landing step began"
+    );
+}
+
+#[test]
 fn collision_stay_event_fires_each_tick_while_in_contact() {
     let (mut app, _ball, _floor) = make_ball_on_floor(1.5);
     for _ in 0..120 {

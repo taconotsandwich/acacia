@@ -1,3 +1,4 @@
+using System.Numerics;
 using Acacia.Engine.Physics;
 
 namespace Acacia.Engine.Physics2D;
@@ -19,6 +20,13 @@ public readonly struct CollisionEvent2D
     /// <summary>The contact points of the collision.</summary>
     public ReadOnlyMemory<ContactPoint2D> Contacts { get; }
 
+    /// <summary>
+    /// The linear velocity of the other node's body minus the receiver's, as the physics step that reported the
+    /// collision began: how fast the other node moves as seen from the receiver. A node without a body counts as
+    /// still, and the exit of a pair whose body was removed carries zero.
+    /// </summary>
+    public Vector2 RelativeVelocity { get; }
+
     /// <summary>The total normal impulse applied to resolve the collision.</summary>
     public float TotalNormalImpulse { get; }
 
@@ -34,6 +42,7 @@ public readonly struct CollisionEvent2D
         ReadOnlyMemory<ContactPoint2D> contacts,
         float totalNormalImpulse,
         float totalTangentImpulse,
+        Vector2 relativeVelocity,
         PhysicsEventPhase phase
     )
     {
@@ -43,6 +52,7 @@ public readonly struct CollisionEvent2D
         OtherCollider = other?.Get<Collider2D>();
         OtherRigidbody = other?.Get<Rigidbody2D>();
         Contacts = contacts;
+        RelativeVelocity = relativeVelocity;
         TotalNormalImpulse = totalNormalImpulse;
         TotalTangentImpulse = totalTangentImpulse;
         Phase = phase;

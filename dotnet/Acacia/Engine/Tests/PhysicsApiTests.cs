@@ -706,6 +706,113 @@ public class PhysicsApiTests
         Assert.Equal(typeof(EventStream<TestEvent>), closed.ReturnType);
     }
 
+    [Fact]
+    public void Collision3D_Gives_Each_Node_The_Other_Bodys_Velocity_Relative_To_Its_Own()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "physics3d.collision-dispatch",
+                "acacia_test_world_install",
+                "acacia_test_world_uninstall",
+                "acacia_node_create_with_dimension",
+                "acacia_node_is_node"
+            )
+        )
+            return; // Fresh checkout without a built runtime: nothing to probe.
+
+        ulong worldHandle = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, worldHandle);
+        try
+        {
+            Node source = World.CreateNode(NodeDimension.D3);
+            Node target = World.CreateNode(NodeDimension.D3);
+            var evt = new FfiEngineEvent
+            {
+                EventId = EngineEventId.Physics3DCollision,
+                Phase = (byte)EngineEventPhase.Start,
+                SourceEntity = source.Inner.Bits,
+                TargetEntity = target.Inner.Bits,
+                F320 = 4f,
+                F321 = 0.5f,
+                F322 = 0.25f,
+                F323 = 0.125f,
+                F324 = 1f,
+                F325 = -6f,
+                F326 = 2f,
+            };
+
+            var (forSource, forTarget) = EngineEventDispatcher.Collisions3D(in evt, ReadOnlySpan<byte>.Empty);
+
+            Assert.NotNull(forSource);
+            Assert.NotNull(forTarget);
+            Assert.Equal(source, forSource.Value.Receiver);
+            Assert.Equal(target, forSource.Value.Other);
+            Assert.Equal(new Vector3(1f, -6f, 2f), forSource.Value.RelativeVelocity);
+            Assert.Equal(target, forTarget.Value.Receiver);
+            Assert.Equal(source, forTarget.Value.Other);
+            Assert.Equal(new Vector3(-1f, 6f, -2f), forTarget.Value.RelativeVelocity);
+            Assert.Equal(4f, forSource.Value.TotalNormalImpulse);
+            Assert.Equal(4f, forTarget.Value.TotalNormalImpulse);
+            Assert.Equal(new Vector3(0.5f, 0.25f, 0.125f), forSource.Value.TotalTangentImpulse);
+            Assert.Equal(new Vector3(0.5f, 0.25f, 0.125f), forTarget.Value.TotalTangentImpulse);
+        }
+        finally
+        {
+            Assert.NotEqual((byte)0, NativeTestFixtures.acacia_test_world_uninstall(worldHandle));
+        }
+    }
+
+    [Fact]
+    public void Collision2D_Gives_Each_Node_The_Other_Bodys_Velocity_Relative_To_Its_Own()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "physics2d.collision-dispatch",
+                "acacia_test_world_install",
+                "acacia_test_world_uninstall",
+                "acacia_node_create_with_dimension",
+                "acacia_node_is_node"
+            )
+        )
+            return; // Fresh checkout without a built runtime: nothing to probe.
+
+        ulong worldHandle = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, worldHandle);
+        try
+        {
+            Node source = World.CreateNode(NodeDimension.D2);
+            Node target = World.CreateNode(NodeDimension.D2);
+            var evt = new FfiEngineEvent
+            {
+                EventId = EngineEventId.Physics2DCollision,
+                Phase = (byte)EngineEventPhase.Start,
+                SourceEntity = source.Inner.Bits,
+                TargetEntity = target.Inner.Bits,
+                F320 = 4f,
+                F321 = 0.5f,
+                F322 = 1f,
+                F323 = -6f,
+            };
+
+            var (forSource, forTarget) = EngineEventDispatcher.Collisions2D(in evt, ReadOnlySpan<byte>.Empty);
+
+            Assert.NotNull(forSource);
+            Assert.NotNull(forTarget);
+            Assert.Equal(source, forSource.Value.Receiver);
+            Assert.Equal(target, forSource.Value.Other);
+            Assert.Equal(new Vector2(1f, -6f), forSource.Value.RelativeVelocity);
+            Assert.Equal(target, forTarget.Value.Receiver);
+            Assert.Equal(source, forTarget.Value.Other);
+            Assert.Equal(new Vector2(-1f, 6f), forTarget.Value.RelativeVelocity);
+            Assert.Equal(4f, forSource.Value.TotalNormalImpulse);
+            Assert.Equal(0.5f, forTarget.Value.TotalTangentImpulse);
+        }
+        finally
+        {
+            Assert.NotEqual((byte)0, NativeTestFixtures.acacia_test_world_uninstall(worldHandle));
+        }
+    }
+
     private static void AssertPublicStaticMethod(
         Type hostType,
         string name,

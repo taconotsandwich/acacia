@@ -13,6 +13,12 @@ pub struct CollisionEvent3D {
     contacts: SmallVec<[ContactPoint3D; 4]>,
     pub total_normal_impulse: f32,
     pub total_tangent_impulse: Vec3,
+    /// The linear velocity of `entity_b`'s body minus that of `entity_a`'s
+    /// body, at the start of the step that reported the contact: how fast
+    /// `entity_b` moves as seen from `entity_a`. A collider without a body
+    /// counts as still, and the `Exit` of a pair whose body was removed
+    /// carries zero.
+    pub relative_velocity: Vec3,
 }
 
 impl CollisionEvent3D {
@@ -27,6 +33,7 @@ impl CollisionEvent3D {
         contacts: SmallVec<[ContactPoint3D; 4]>,
         total_normal_impulse: f32,
         total_tangent_impulse: Vec3,
+        relative_velocity: Vec3,
     ) -> Self {
         Self {
             entity_a,
@@ -35,6 +42,7 @@ impl CollisionEvent3D {
             contacts,
             total_normal_impulse,
             total_tangent_impulse,
+            relative_velocity,
         }
     }
 

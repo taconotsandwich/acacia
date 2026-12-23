@@ -101,6 +101,7 @@ pub fn collision_event_3d(
     contacts: SmallVec<[ContactPoint3D; 4]>,
     total_normal_impulse: f32,
     total_tangent_impulse: Vec3,
+    relative_velocity: Vec3,
 ) -> CollisionEvent3D {
     CollisionEvent3D::from_parts(
         entity_a,
@@ -109,6 +110,7 @@ pub fn collision_event_3d(
         contacts,
         total_normal_impulse,
         total_tangent_impulse,
+        relative_velocity,
     )
 }
 

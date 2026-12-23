@@ -4,10 +4,8 @@ use acacia_physics3d::TriggerEvent3D;
 
 use super::*;
 
-/// Drop a dynamic sphere onto a static floor. Returns (app, ball, floor).
-fn make_ball_on_floor(initial_y: f32) -> (App, acacia_core::Entity, acacia_core::Entity) {
-    let mut app = make_app();
-
+/// Drop a dynamic sphere onto a static floor in `app`. Returns (app, ball, floor).
+fn make_ball_on_floor(mut app: App, initial_y: f32) -> (App, acacia_core::Entity, acacia_core::Entity) {
     let floor = app.world.spawn();
     app.world
         .insert(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
@@ -36,7 +34,7 @@ fn plugin_registers_event_streams() {
 
 #[test]
 fn collision_enter_reaches_the_ecs_event_stream() {
-    let (mut app, ball, floor) = make_ball_on_floor(3.0);
+    let (mut app, ball, floor) = make_ball_on_floor(make_app(), 3.0);
 
     let mut enter = None;
     for _ in 0..300 {
@@ -60,6 +58,56 @@ fn collision_enter_reaches_the_ecs_event_stream() {
     assert!(
         !enter.contacts().is_empty(),
         "published Enter must carry its contact points"
+    );
+}
+
+#[test]
+fn collision_enter_reports_how_fast_the_bodies_met() {
+    let (mut app, ball, floor) = make_ball_on_floor(ticking_app(), 3.0);
+
+    let mut velocities = Vec::new();
+    let mut enter = None;
+    for _ in 0..300 {
+        velocities.push(
+            app.world
+                .get_resource::<PhysicsWorld3D>()
+                .and_then(|physics| physics.linear_velocity(ball))
+                .unwrap_or(Vec3::ZERO),
+        );
+        app.update();
+        enter = app.world.read_events::<CollisionEvent3D>().and_then(|events| {
+            events
+                .iter()
+                .find(|ev| {
+                    ev.phase == PhysicsEventPhase::Enter
+                        && [ev.entity_a, ev.entity_b].contains(&ball)
+                        && [ev.entity_a, ev.entity_b].contains(&floor)
+                })
+                .cloned()
+        });
+        if enter.is_some() {
+            break;
+        }
+    }
+
+    let enter = enter.expect("the ball must land on the floor");
+    let landing = velocities
+        .windows(2)
+        .position(|pair| pair[1].y > pair[0].y)
+        .expect("the floor must stop the ball");
+    assert!(
+        velocities[landing].y < -1.0,
+        "the ball must be falling as it lands, at {}",
+        velocities[landing]
+    );
+    let ball_seen_from_floor = if enter.entity_a == floor {
+        enter.relative_velocity
+    } else {
+        -enter.relative_velocity
+    };
+    assert_eq!(
+        ball_seen_from_floor, velocities[landing],
+        "the floor is still, so the ball moves relative to it at the velocity it had as the landing step began"
     );
 }
 
@@ -107,7 +155,7 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
 
 #[test]
 fn publishing_leaves_the_physics_world_buffers_empty() {
-    let (mut app, _ball, _floor) = make_ball_on_floor(3.0);
+    let (mut app, _ball, _floor) = make_ball_on_floor(make_app(), 3.0);
     for _ in 0..120 {
         app.update();
     }

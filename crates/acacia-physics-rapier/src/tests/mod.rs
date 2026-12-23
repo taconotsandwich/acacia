@@ -48,7 +48,7 @@ mod dim2_tests {
             true,
             &mut cols,
             &mut trigs,
-            |a, b, phase, _, _, _| DummyCol(a, b, phase),
+            |a, b, phase, _, _, _, _| DummyCol(a, b, phase),
             |a, b, phase| (a, b, phase),
         );
         assert!(cols.iter().any(|ev| ev.2 == PhysicsEventPhase::Enter));
@@ -59,7 +59,7 @@ mod dim2_tests {
             true,
             &mut cols,
             &mut trigs,
-            |a, b, phase, _, _, _| DummyCol(a, b, phase),
+            |a, b, phase, _, _, _, _| DummyCol(a, b, phase),
             |a, b, phase| (a, b, phase),
         );
         assert!(cols.iter().any(|ev| ev.2 == PhysicsEventPhase::Stay));
@@ -147,7 +147,7 @@ mod dim2_tests {
             true,
             &mut cols,
             &mut trigs,
-            |a, b, p, _, _, _| DummyCol(a, b, p),
+            |a, b, p, _, _, _, _| DummyCol(a, b, p),
             |a, b, p| (a, b, p),
         );
         let (_, _, col_cap, trig_cap) = core.scratch_capacities();
@@ -162,12 +162,54 @@ mod dim2_tests {
             true,
             &mut cols,
             &mut trigs,
-            |a, b, p, _, _, _| DummyCol(a, b, p),
+            |a, b, p, _, _, _, _| DummyCol(a, b, p),
             |a, b, p| (a, b, p),
         );
         assert_eq!(core.scratch_capacities().2, col_cap);
         assert_eq!(core.scratch_capacities().3, trig_cap);
         assert!(core.scratch_buffers_empty());
+    }
+
+    #[test]
+    fn a_canonical_pair_reports_the_relative_velocity_in_its_own_order() {
+        let first = Entity::new(1, 1);
+        let second = Entity::new(2, 1);
+        // Insert the colliders in both orders, so the narrow phase pairs them
+        // both ways round while the canonical pair always names `first` first.
+        for second_inserted_first in [false, true] {
+            let mut core = RapierCore::new();
+            let order = if second_inserted_first {
+                [second, first]
+            } else {
+                [first, second]
+            };
+            for entity in order {
+                let (x, velocity) = if entity == first { (0.0, -1.0) } else { (0.5, 3.0) };
+                let body = RigidBodyBuilder::dynamic()
+                    .gravity_scale(0.0)
+                    .translation(Vector::new(x, 0.0))
+                    .linvel(Vector::new(velocity, 0.0))
+                    .build();
+                let handle = core.insert_body(entity, body);
+                core.insert_collider(entity, ColliderBuilder::ball(1.0).build(), handle);
+            }
+
+            core.step_pipeline(Vector::ZERO);
+            let (mut cols, mut trigs) = (Vec::new(), Vec::new());
+            core.collect_events(
+                true,
+                &mut cols,
+                &mut trigs,
+                |a, b, _, _, _, _, relative_velocity| (a, b, relative_velocity),
+                |a, b, p| (a, b, p),
+            );
+
+            assert_eq!(
+                cols,
+                vec![(first, second, Vec2::new(4.0, 0.0))],
+                "`second` moves at 3 and `first` at -1, inserted second first: {second_inserted_first}"
+            );
+        }
     }
 }
 
@@ -177,7 +219,64 @@ mod dim3_tests {
     use glam::Vec3;
     use rapier3d::prelude::{ColliderBuilder, Pose, QueryFilter, RigidBodyBuilder, SharedShape, Vector};
 
-    use crate::dim3::RapierCore;
+    use crate::dim3::{RapierCore, vec3_from_rapier};
+
+    #[test]
+    fn collision_relative_velocity_is_taken_as_the_step_begins() {
+        let mut core = RapierCore::new();
+        let ea = Entity::new(1, 1);
+        let eb = Entity::new(2, 1);
+        let ha = core.insert_body(
+            ea,
+            RigidBodyBuilder::dynamic()
+                .gravity_scale(0.0)
+                .linvel(Vector::new(1.0, 0.0, 0.0))
+                .build(),
+        );
+        let hb = core.insert_body(
+            eb,
+            RigidBodyBuilder::dynamic()
+                .gravity_scale(0.0)
+                .translation(Vector::new(0.5, 0.0, 0.0))
+                .linvel(Vector::new(-2.0, 0.5, 0.0))
+                .build(),
+        );
+        core.insert_collider(ea, ColliderBuilder::ball(1.0).build(), ha);
+        core.insert_collider(eb, ColliderBuilder::ball(1.0).build(), hb);
+
+        let mut trigs = Vec::new();
+        for (phase, move_apart) in [(PhysicsEventPhase::Enter, false), (PhysicsEventPhase::Exit, true)] {
+            if move_apart {
+                core.body_mut(eb)
+                    .expect("eb has a body")
+                    .set_translation(Vector::new(10.0, 0.0, 0.0), true);
+            }
+            let velocity_a = vec3_from_rapier(core.body(ea).expect("ea has a body").linvel());
+            let velocity_b = vec3_from_rapier(core.body(eb).expect("eb has a body").linvel());
+            let velocity_of = |entity: Entity| if entity == ea { velocity_a } else { velocity_b };
+
+            core.step_pipeline(Vector::ZERO);
+            let mut cols = Vec::new();
+            core.collect_events(
+                false,
+                &mut cols,
+                &mut trigs,
+                |a, b, phase, _, _, _, relative_velocity| (a, b, phase, relative_velocity),
+                |a, b, p| (a, b, p),
+            );
+
+            let [(a, b, reported, relative_velocity)] = cols[..] else {
+                panic!("one collision for the pair, got {cols:?}");
+            };
+            assert_eq!(reported, phase);
+            assert_ne!(a, b);
+            assert_eq!(
+                relative_velocity,
+                velocity_of(b) - velocity_of(a),
+                "the second entity's velocity minus the first's, as the {phase:?} step began"
+            );
+        }
+    }
 
     #[test]
     fn core_3d_cleanup_iter_and_depenetration() {
@@ -205,7 +304,7 @@ mod dim3_tests {
             false,
             &mut cols,
             &mut trigs,
-            |a, b, phase, _, _, _| (a, b, phase),
+            |a, b, phase, _, _, _, _| (a, b, phase),
             |a, b, phase| (a, b, phase),
         );
         assert!(!cols.is_empty());
@@ -280,7 +379,7 @@ mod dim3_tests {
             false,
             &mut cols,
             &mut trigs,
-            |a, b, p, _, _, _| (a, b, p),
+            |a, b, p, _, _, _, _| (a, b, p),
             |a, b, p| (a, b, p),
         );
         let (_, _, col_cap, trig_cap) = core.scratch_capacities();
@@ -295,7 +394,7 @@ mod dim3_tests {
             false,
             &mut cols,
             &mut trigs,
-            |a, b, p, _, _, _| (a, b, p),
+            |a, b, p, _, _, _, _| (a, b, p),
             |a, b, p| (a, b, p),
         );
         assert_eq!(core.scratch_capacities().2, col_cap);

@@ -24,6 +24,12 @@ pub struct CollisionEvent2D {
     pub total_normal_impulse: f32,
     /// Scalar in 2D (rapier `TangentImpulse = Vector1<f32>`).
     pub total_tangent_impulse: f32,
+    /// The linear velocity of `entity_b`'s body minus that of `entity_a`'s
+    /// body, at the start of the step that reported the contact: how fast
+    /// `entity_b` moves as seen from `entity_a`. A collider without a body
+    /// counts as still, and the `Exit` of a pair whose body was removed
+    /// carries zero.
+    pub relative_velocity: Vec2,
 }
 
 impl CollisionEvent2D {
@@ -38,6 +44,7 @@ impl CollisionEvent2D {
         contacts: SmallVec<[ContactPoint2D; 4]>,
         total_normal_impulse: f32,
         total_tangent_impulse: f32,
+        relative_velocity: Vec2,
     ) -> Self {
         Self {
             entity_a,
@@ -46,6 +53,7 @@ impl CollisionEvent2D {
             contacts,
             total_normal_impulse,
             total_tangent_impulse,
+            relative_velocity,
         }
     }
 }

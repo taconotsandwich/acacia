@@ -7135,6 +7135,7 @@ acacia-physics2d	Acacia.Engine	field	CharacterController2D	velocity		script
 acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	entity_a		script
 acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	entity_b		script
 acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	phase		script
+acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	relative_velocity		script
 acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	total_normal_impulse		script
 acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	total_tangent_impulse		script
 acacia-physics2d	Acacia.Engine	field	ContactPoint2D	normal		script
@@ -7273,6 +7274,7 @@ acacia-physics3d	Acacia.Engine	enum	QueryTriggerMode3D			script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	entity_a		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	entity_b		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	phase		script
+acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	relative_velocity		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	total_normal_impulse		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	total_tangent_impulse		script
 acacia-physics3d	Acacia.Engine	field	ContactPoint3D	normal		script

@@ -73,6 +73,10 @@ macro_rules! define_rapier_core_impl {
 
             pub active_collisions: HashSet<[u64; 2]>,
             pub active_triggers: HashSet<[u64; 2]>,
+            /// Linear velocity of every moving body as the last step began, so a
+            /// collision reports how fast its bodies met rather than the velocity
+            /// the solver left them with.
+            step_start_velocities: HashMap<RigidBodyHandle, $vec_ty>,
             event_collision_pairs_scratch: HashSet<[u64; 2]>,
             event_trigger_pairs_scratch: HashSet<[u64; 2]>,
             cleanup_live_entities: HashSet<Entity>,
@@ -106,6 +110,7 @@ macro_rules! define_rapier_core_impl {
                     entity_to_joint: HashMap::new(),
                     active_collisions: HashSet::new(),
                     active_triggers: HashSet::new(),
+                    step_start_velocities: HashMap::new(),
                     event_collision_pairs_scratch: HashSet::new(),
                     event_trigger_pairs_scratch: HashSet::new(),
                     cleanup_live_entities: HashSet::new(),
@@ -424,6 +429,13 @@ macro_rules! define_rapier_core_impl {
             }
 
             pub fn step_pipeline(&mut self, gravity: Vector) {
+                self.step_start_velocities.clear();
+                for (handle, body) in self.rigid_body_set.iter() {
+                    if !body.is_fixed() && !body.is_sleeping() {
+                        self.step_start_velocities
+                            .insert(handle, $from_vec(body.linvel()));
+                    }
+                }
                 self.pipeline.step(
                     gravity,
                     &self.integration_parameters,
@@ -441,8 +453,30 @@ macro_rules! define_rapier_core_impl {
                 );
             }
 
+            /// Linear velocity the body of `collider` had as the last step
+            /// began. Zero for a collider without a body, or one whose body was
+            /// fixed or asleep.
+            fn step_start_velocity(&self, collider: &Collider) -> $vec_ty {
+                collider
+                    .parent()
+                    .and_then(|body| self.step_start_velocities.get(&body))
+                    .copied()
+                    .unwrap_or_default()
+            }
+
+            /// [`Self::step_start_velocity`] of the collider `entity` owns.
+            fn entity_step_start_velocity(&self, entity: Entity) -> $vec_ty {
+                self.entity_to_collider
+                    .get(&entity)
+                    .and_then(|handle| self.collider_set.get(*handle))
+                    .map(|collider| self.step_start_velocity(collider))
+                    .unwrap_or_default()
+            }
+
             /// Walk NarrowPhase contact/intersection pairs and diff against
             /// `active_collisions`/`active_triggers` to synthesize Enter/Stay/Exit.
+            /// A collision's relative velocity is the second entity's body
+            /// velocity minus the first's, both as the step began.
             pub fn collect_events<C, T>(
                 &mut self,
                 canonicalize_pair: bool,
@@ -455,6 +489,7 @@ macro_rules! define_rapier_core_impl {
                     SmallVec<[ContactPoint<$vec_ty>; 4]>,
                     f32,
                     $tangent_ty,
+                    $vec_ty,
                 ) -> C,
                 mut make_trigger: impl FnMut(Entity, Entity, PhysicsEventPhase) -> T,
             ) {
@@ -516,6 +551,13 @@ macro_rules! define_rapier_core_impl {
                     } else {
                         (entity_a, entity_b)
                     };
+                    let velocity_a = self.step_start_velocity(collider_a);
+                    let velocity_b = self.step_start_velocity(collider_b);
+                    let relative_velocity = if ea == entity_a {
+                        velocity_b - velocity_a
+                    } else {
+                        velocity_a - velocity_b
+                    };
                     out_collisions.push(make_collision(
                         ea,
                         eb,
@@ -523,18 +565,22 @@ macro_rules! define_rapier_core_impl {
                         contact_points,
                         total_normal_impulse,
                         total_tangent_impulse,
+                        relative_velocity,
                     ));
                 }
 
                 for &key in &self.active_collisions {
                     if !self.event_collision_pairs_scratch.contains(&key) {
+                        let entity_a = entity_from_u64(key[0]);
+                        let entity_b = entity_from_u64(key[1]);
                         out_collisions.push(make_collision(
-                            entity_from_u64(key[0]),
-                            entity_from_u64(key[1]),
+                            entity_a,
+                            entity_b,
                             PhysicsEventPhase::Exit,
                             SmallVec::new(),
                             0.0,
                             $tangent_zero,
+                            self.entity_step_start_velocity(entity_b) - self.entity_step_start_velocity(entity_a),
                         ));
                     }
                 }
