@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::frame_target::{FrameTarget, FrameTargetError};
@@ -181,6 +183,10 @@ impl ViewportRenderer {
         }
         if self.gpu_state == ViewportGpuState::Lost || self.detect_device_loss() {
             return SurfaceUpdate::FrozenAfterDeviceLoss;
+        }
+
+        if let Err(error) = self.assemble_missing_renderers() {
+            return SurfaceUpdate::Failed(FrameTargetError::Render(Arc::new(error)));
         }
 
         let direct = self.select_project_composition(surface);

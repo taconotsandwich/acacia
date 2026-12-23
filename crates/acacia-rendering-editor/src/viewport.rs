@@ -172,6 +172,7 @@ use acacia_core::NodePose3D;
 use acacia_gizmos::{GizmoSnapSpec, TransformGizmoPart};
 #[cfg(any(test, feature = "test-support"))]
 use acacia_gpu_test_support::{GpuProbeFailure, GpuProbeFailureClass, gpu_action_or_skip};
+use acacia_render::CameraRenderers;
 use acacia_render::config::{RenderFeatureDiagnostic, assemble_renderers};
 use acacia_render::frame_target::FrameTarget;
 pub use camera::EditorCamera;
@@ -372,6 +373,24 @@ impl ViewportRenderer {
             .map_err(|source| ViewportError::ApplyAuthoredPipeline(Box::new(source)))?;
         self.invalidate_convergence();
         Ok(diagnostics)
+    }
+
+    /// Assemble the renderers the packages registered, before the first frame
+    /// of a view that no project's renderers were applied to: a preview, a
+    /// view without a project, or one whose project is not imported yet.
+    fn assemble_missing_renderers(&mut self) -> Result<(), ViewportError> {
+        let assembled = self
+            .app
+            .world
+            .get_resource::<CameraRenderers>()
+            .is_some_and(|renderers| renderers.is_assembled());
+        if assembled {
+            return Ok(());
+        }
+        for dropped in self.apply_authored_renderer(&acacia_loader::RendererManifest::default())? {
+            tracing::warn!(target: "viewport", "default renderer: {dropped}");
+        }
+        Ok(())
     }
 
     /// Install a custom render pipeline host callback (Rust or managed C#) so

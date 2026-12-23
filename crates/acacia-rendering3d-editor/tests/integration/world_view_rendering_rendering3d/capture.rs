@@ -143,14 +143,9 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
     renderer.app.world.add_component(camera, Camera3D::default());
     renderer.app.world.add_component(camera, WorldTransform3D::default());
     let id = AssetId::new();
-    if renderer
-        .app
-        .world
-        .get_resource::<acacia_render::CameraRenderers>()
-        .is_none()
-    {
-        renderer.app.add_resource(acacia_render::CameraRenderers::default());
-    }
+    renderer
+        .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+        .unwrap();
     for graph_failure in [false, true] {
         let mut pipeline = acacia_render::AcaciaRenderer::new();
         pipeline.add_feature(Box::new(FailedRenderFeature { graph_failure }));
