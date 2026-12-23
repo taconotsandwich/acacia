@@ -33,7 +33,7 @@ Package: none. Zone: tooling.
 | `script_test_assembly` | `ScriptTestAssemblyPaths`, `ScriptTestAssemblyError`, `script_test_assembly_paths`, `build_script_test_assembly`, `emit_script_test_metadata` |
 | `src/dotnet_sdk.rs`, `src/dotnet_sdk/` | `DotnetSdk`, `DotnetSdkError`, `ensure_pinned_dotnet_sdk`, `find_pinned_dotnet_sdk`, `pinned_dotnet_version`, `pinned_global_json`; the child environment; atomic metadata writes; `manifest.rs` parses and checks `dotnet-sdk.toml` against `global.json` and detects the host; `install.rs` holds cache identity, install lookup, install lock, completion marker, hostfxr lookup and version probe; `control.rs` has `DotnetSdkControl`; `workload.rs` installs the `wasm-tools` workload |
 | `dotnet_output` | `EngineBuildSettings`, `WHOLE_ENGINE`, `lock_engine_output_root`, `msbuild_property_arg` |
-| `nativeaot`, `manifest` | `NativeAotBuilder`, `NativeAotError`; `CSharpManifest`: source hashes for incremental builds |
+| `nativeaot` | `NativeAotBuilder`, `NativeAotError` |
 | `macos`, `src/runtime_config.rs` | `CORECLR_HARDENED_RUNTIME_ENTITLEMENTS`, `coreclr_hardened_runtime_entitlements_xml`; `retain_coreclr_runtime_config` |
 | `dotnet-sdk.toml` | The SDK version and one archive URL and SHA-512 per host |
 
@@ -54,8 +54,6 @@ Package: none. Zone: tooling.
 - `EngineBuildSettings`: the defines, editor, browser and NativeAOT flags
   that change what `Acacia.Engine` compiles; `output_root` and
   `msbuild_arguments` derive from it.
-- `CSharpManifest`: a hash of every .cs and .csproj file under a project,
-  kept in the project cache directory.
 
 ## Flow
 
@@ -99,8 +97,9 @@ brotli directories on `LIBRARY_PATH` for the ILC link.
 5. `DotnetSdk::ensure_wasm_tools` installs the `wasm-tools` workload
    without a manifest update, once per SDK, recorded by a marker written
    under the same lock.
-6. `build_incremental` skips the publish only when `CSharpManifest` finds
-   no change, and saves the hashes only after a successful build.
+6. `NativeAotBuilder::build` always runs the publish. Whether one can be
+   skipped depends on the target, the defines, the MSBuild properties and
+   the SDK, so that choice belongs to a caller that knows all of them.
 7. `.config/vendor/tools.cmake` reads `dotnet-sdk.toml` line by line for the
    same host archive, so the file keeps one key and quoted value per line.
 8. `output_root` places every root inside the engine output root
@@ -134,7 +133,7 @@ brotli directories on `LIBRARY_PATH` for the ILC link.
 - `src/tests/dotnet_sdk/` runs against local fixtures (manifest hosts,
   cache reuse, identities, hostfxr, version checks, workload,
   cancellation); `src/tests/acacia_sdk/` tests SDK feed lookup, packing and
-  private NuGet config; `src/tests/dotnet_output/`, `nativeaot/`, `manifest/`,
+  private NuGet config; `src/tests/dotnet_output/`, `nativeaot/`,
   `macos/`, `tests/integration/acacia_build_bin.rs`.
 - `tests/integration/nativeaot_engine.rs`: `engine_publishes_through_nativeaot`
   (ignored; run by `quality.nativeaot-link` by exact name).
