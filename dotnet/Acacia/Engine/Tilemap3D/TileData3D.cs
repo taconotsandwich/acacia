@@ -3,15 +3,17 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Tilemap3D;
 
-/// <summary>A sparse 3D tile grid decoded from and encoded to
-/// <see cref="TileData3DAsset"/> bytes.</summary>
+/// <summary>A sparse 3D tile grid, the cell data a
+/// <see cref="TileData3DAsset"/> holds.</summary>
 /// <remarks>
 /// The grid a <see cref="Tilemap3D"/> edits, with the same rules: tiles live
 /// inside <see cref="CellBounds"/>, every cell outside reads as empty, and
 /// writing a tile outside grows the bounds to hold it. Tile ids use
 /// <c>-1</c> for an empty cell and are not checked against a tileset: the
 /// data names none. Backed by a native handle; release it with
-/// <see cref="Dispose"/>.
+/// <see cref="Dispose"/>. The asset byte codec is internal to the engine
+/// and the editor, since building asset bytes is authoring; an editor
+/// script saves the grid with <c>EditorAssets.WriteTileData</c>.
 /// </remarks>
 public sealed class TileData3D : IDisposable
 {
@@ -45,7 +47,7 @@ public sealed class TileData3D : IDisposable
 
     /// <summary>Decodes <see cref="TileData3DAsset"/> bytes.</summary>
     /// <exception cref="InvalidDataException">The bytes are not a TileData3D payload.</exception>
-    public static unsafe TileData3D FromBytes(ReadOnlySpan<byte> bytes)
+    internal static unsafe TileData3D FromBytes(ReadOnlySpan<byte> bytes)
     {
         if (Query.Value is { } factory)
             return new TileData3D(factory(bytes.ToArray()));
@@ -58,7 +60,7 @@ public sealed class TileData3D : IDisposable
     }
 
     /// <summary>Encodes the grid as <see cref="TileData3DAsset"/> bytes.</summary>
-    public unsafe byte[] ToBytes()
+    internal unsafe byte[] ToBytes()
     {
         ThrowIfDisposed();
         if (_editorData is { } data)

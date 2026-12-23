@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Acacia.Editor.Tests;
 
-public sealed class EditorAssetsTests
+public sealed partial class EditorAssetsTests
 {
     [Fact]
     public void ReadBytesReturnsWhatWriteBytesWrote()
@@ -102,8 +102,11 @@ public sealed class EditorAssetsTests
             """;
     }
 
-    /// <summary>A host that keeps the bytes of one written asset.</summary>
-    private sealed class AssetBytesTransport(AssetId id) : IEditorHostTransport
+    /// <summary>
+    /// A host that keeps the bytes of one written asset, and passes every other route to
+    /// <paramref name="others"/> when one is given.
+    /// </summary>
+    private sealed class AssetBytesTransport(AssetId id, IEditorHostTransport? others = null) : IEditorHostTransport
     {
         private string? _storedBytes;
 
@@ -129,7 +132,8 @@ public sealed class EditorAssetsTests
                     Assert.Equal(Id.ToString(), arguments.GetProperty("id").GetString());
                     return Success(_storedBytes);
                 default:
-                    throw new InvalidOperationException($"Unexpected route {api}.");
+                    return others?.Dispatch(requestJson)
+                        ?? throw new InvalidOperationException($"Unexpected route {api}.");
             }
         }
 
