@@ -273,7 +273,7 @@ pub struct BuildFeaturesSection {
     pub audio_analysis: bool,
     /// Keep HRTF spatialization compiled in. Default `false`.
     pub audio_hrtf: bool,
-    /// Compile the Windows ASIO host. Requires an ASIO SDK and libclang.
+    /// Compile the Windows ASIO host. The application needs an installed ASIO driver.
     pub audio_asio: bool,
     /// Compile the JACK host. The application needs libjack and a running server.
     /// Linux builds also require JACK development metadata (`jack.pc`).

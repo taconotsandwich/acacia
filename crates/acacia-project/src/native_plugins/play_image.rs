@@ -85,8 +85,6 @@ pub enum PlayImageBuildError {
     #[error("{0}")]
     CargoWorkspace(#[from] crate::cargo_workspace::ProjectWorkspaceError),
     #[error("{0}")]
-    AsioToolchain(#[from] crate::toolchain::ToolchainError),
-    #[error("{0}")]
     Paths(#[from] acacia_paths::AcaciaPathError),
     #[error("{0}")]
     IO(#[from] io::Error),
@@ -541,12 +539,6 @@ impl ProjectImageBuild {
         }
         if self.release {
             command.arg("--release");
-        }
-        if self.inputs.features.runtime.contains(&"audio-asio")
-            && self.mode == ScriptImageMode::Play
-            && self.inputs.target.contains("-windows-")
-        {
-            crate::toolchain::configure_asio(&mut command, &self.inputs.target)?;
         }
         acacia_engine_identity::toolchain::configure(&mut command, &self.engine_root)?;
         Ok(command)
