@@ -96,7 +96,7 @@ fn register_zone_overrides(world: &mut World) {
     install_zones(world);
     let reverb_send = {
         let registry = world.resource::<acacia_zone::ZoneOverrideRegistry>();
-        let batch = registry.begin_registration("acacia-audio-spatial").unwrap();
+        let batch = acacia_zone::engine::begin_zone_registration(&registry, "acacia-audio-spatial").unwrap();
         let reverb_send = batch.register::<AudioReverbSend>().unwrap();
         batch.commit().unwrap();
         reverb_send

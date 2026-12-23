@@ -15,8 +15,7 @@ fn the_post_package_lets_zone_profiles_hold_the_looks_of_its_effects() {
         .world
         .get_resource::<acacia_zone::ZoneOverrideRegistry>()
         .expect("the post package registers its zone overrides");
-    let mut types = registry
-        .schemas()
+    let mut types = acacia_zone::engine::zone_schemas(&registry)
         .into_iter()
         .map(|(schema, _)| schema.type_name)
         .collect::<Vec<_>>();

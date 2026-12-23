@@ -91,9 +91,7 @@ fn profile(world: &World, amount: f32) -> Handle<ZoneProfile> {
 fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let mut world = World::new();
     acacia_zone::engine::install_zones(&mut world);
-    let batch = world
-        .resource::<ZoneOverrideRegistry>()
-        .begin_registration("render-tests")
+    let batch = acacia_zone::engine::begin_zone_registration(&world.resource::<ZoneOverrideRegistry>(), "render-tests")
         .unwrap();
     batch.register::<Look>().unwrap();
     batch.commit().unwrap();
@@ -181,9 +179,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
 }
 
 fn binding(world: &World) -> ZoneType<Look> {
-    world
-        .resource::<ZoneOverrideRegistry>()
-        .bind(&Look::schema().type_name)
+    acacia_zone::engine::bind_zone_type(&world.resource::<ZoneOverrideRegistry>(), &Look::schema().type_name)
         .unwrap()
         .try_into()
         .unwrap()
