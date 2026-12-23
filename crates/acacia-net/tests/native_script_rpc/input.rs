@@ -6,6 +6,28 @@ fn acknowledgment(fixture: &Fixture, entity: Entity) -> Option<NetworkInputAck> 
     network_input_ack(&fixture.app.world, entity, ScriptTypeId::from_name(SCRIPT).value())
 }
 
+fn detach(fixture: &mut Fixture, entity: Entity) {
+    acacia_script_host::teardown::detach_native_script(
+        &mut fixture.app.world,
+        &fixture.registry,
+        entity,
+        ScriptTypeId::from_name(SCRIPT),
+    )
+    .unwrap();
+}
+
+fn attach(fixture: &mut Fixture, entity: Entity) {
+    let mut pending = PendingScriptFields::default();
+    pending.scripts.insert(
+        SCRIPT.into(),
+        acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
+    );
+    fixture.app.world.add_component(entity, pending);
+    let report = attach_pending_native_scripts(&mut fixture.app.world, &fixture.registry);
+    assert!(report.failures.is_empty());
+    assert_eq!(report.attached, 1);
+}
+
 #[test]
 fn unchanged_state_still_confirms_inputs_and_sequence_wrap() {
     let (mut server, mut client, entity, replica) = ready_pair();
@@ -171,22 +193,27 @@ fn input_receipt_does_not_survive_local_script_replacement() {
     client.send(replica, true, |ctx| Player::send_input(ctx, 15).unwrap());
     pump(&mut server, &mut client);
     assert!(acknowledgment(&client, replica).is_some());
-    acacia_script_host::teardown::detach_native_script(
-        &mut client.app.world,
-        &client.registry,
-        replica,
-        ScriptTypeId::from_name(SCRIPT),
-    )
-    .unwrap();
+    detach(&mut client, replica);
     assert_eq!(acknowledgment(&client, replica), None);
-    let mut pending = PendingScriptFields::default();
-    pending.scripts.insert(
-        SCRIPT.into(),
-        acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
-    );
-    client.app.world.add_component(replica, pending);
-    let report = attach_pending_native_scripts(&mut client.app.world, &client.registry);
-    assert!(report.failures.is_empty());
-    assert_eq!(report.attached, 1);
+    attach(&mut client, replica);
     assert_eq!(acknowledgment(&client, replica), None);
+}
+
+#[test]
+fn input_receipt_does_not_survive_a_script_attached_again_on_the_server() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    client.at_fixed_step(4);
+    client.send(replica, true, |ctx| Player::send_input(ctx, 15).unwrap());
+    pump(&mut server, &mut client);
+    assert_eq!(acknowledgment(&client, replica).unwrap().sequence, 4);
+    detach(&mut server, entity);
+    attach(&mut server, entity);
+    pump(&mut server, &mut client);
+    assert_eq!(client.read(replica).number, 0);
+    assert_eq!(acknowledgment(&client, replica), None);
+    client.at_fixed_step(5);
+    client.send(replica, true, |ctx| Player::send_input(ctx, 16).unwrap());
+    pump(&mut server, &mut client);
+    assert_eq!(client.read(replica).number, 16);
+    assert_eq!(acknowledgment(&client, replica).unwrap().sequence, 5);
 }

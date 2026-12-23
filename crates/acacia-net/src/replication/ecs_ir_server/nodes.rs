@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{ChangeRead, World};
@@ -94,10 +94,12 @@ impl NodeInstances {
     }
 }
 
+/// The node of `id` as a client gets it, in the instance of `instance_root`.
 pub(super) fn snapshot(
     world: &World,
     current: &CurrentScripts,
     id: NetworkEntityId,
+    instance_root: NetworkEntityId,
     visible: &BTreeSet<NetworkEntityId>,
 ) -> Result<Option<EcsIrNode>, EcsIrServerError> {
     let entity = current.entities[&id].entity;
@@ -116,11 +118,7 @@ pub(super) fn snapshot(
         node.source = Some(EcsIrNodeSource {
             asset,
             source_node: source.source_node,
-            instance_root: registry
-                .id_for(source.instance_root)
-                .ok_or(EcsIrServerError::MissingNetworkIdentity {
-                    entity: source.instance_root,
-                })?,
+            instance_root,
         });
     }
     // A parent outside the replicated graph cannot be resolved by the peer.
@@ -174,34 +172,47 @@ pub(super) fn snapshot(
     Ok(Some(node))
 }
 
+/// The nodes that a client is given together, by the root of the instance they
+/// are sent in. A node comes after its parent, or with it.
+///
+/// A client makes an instance once, from its asset, where a node has one place.
+/// So a node that joins an instance the client has, and a copy of a node that
+/// the instance has already, are each sent as an instance of their own.
 pub(super) fn ordered_spawn_groups(
     world: &World,
     current: &CurrentScripts,
     spawns: &[NetworkEntityId],
-) -> Result<Vec<Vec<NetworkEntityId>>, EcsIrServerError> {
+) -> Result<Vec<(NetworkEntityId, Vec<NetworkEntityId>)>, EcsIrServerError> {
     let mut groups = BTreeMap::<NetworkEntityId, Vec<NetworkEntityId>>::new();
-    for id in spawns {
-        groups.entry(current.spawn_root(*id)).or_default().push(*id);
+    let mut sent_in = HashMap::new();
+    let mut places = HashSet::new();
+    let (roots, members): (Vec<_>, Vec<_>) = spawns.iter().copied().partition(|id| current.spawn_root(*id) == *id);
+    for id in roots.into_iter().chain(members) {
+        let root = current.spawn_root(id);
+        let place = world
+            .get_component::<NodeInstanceSource>(current.entities[&id].entity)
+            .map(|source| source.source_node);
+        let with_root = root == id || sent_in.contains_key(&root);
+        let root = if with_root && places.insert((root, place)) {
+            root
+        } else {
+            id
+        };
+        groups.entry(root).or_default().push(id);
+        sent_in.insert(id, root);
     }
     let registry = world.resource::<super::super::entity::NetworkEntityRegistry>();
     let mut dependencies = BTreeMap::<NetworkEntityId, BTreeSet<NetworkEntityId>>::new();
     let mut dependents = BTreeMap::<NetworkEntityId, BTreeSet<NetworkEntityId>>::new();
     for (root, members) in &groups {
-        if current
-            .node_groups
-            .get(root)
-            .is_some_and(|all| all.len() != members.len())
-        {
-            return Err(EcsIrServerError::InvalidNodeHierarchy);
-        }
         let mut parents = BTreeSet::new();
         for member in members {
             let entity = current.entities[member].entity;
             let parent = world
                 .get_component::<acacia_ecs::hierarchy::Parent>(entity)
                 .and_then(|parent| registry.id_for(parent.0))
-                .map(|parent| current.spawn_root(parent));
-            if let Some(parent) = parent.filter(|parent| parent != root && groups.contains_key(parent)) {
+                .and_then(|parent| sent_in.get(&parent).copied());
+            if let Some(parent) = parent.filter(|parent| parent != root) {
                 parents.insert(parent);
                 dependents.entry(parent).or_default().insert(*root);
             }
@@ -214,7 +225,7 @@ pub(super) fn ordered_spawn_groups(
         .collect();
     let mut ordered = Vec::with_capacity(groups.len());
     while let Some(root) = ready.pop_first() {
-        ordered.push(groups.remove(&root).expect("ready group exists"));
+        ordered.push((root, groups.remove(&root).expect("ready group exists")));
         for dependent in dependents.remove(&root).unwrap_or_default() {
             let parents = dependencies.get_mut(&dependent).expect("dependent exists");
             parents.remove(&root);

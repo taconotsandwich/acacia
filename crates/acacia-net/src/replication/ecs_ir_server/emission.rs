@@ -37,8 +37,8 @@ pub(super) fn emit_peer(
     work: &mut ServerEmitWork,
     report: &mut PeerEmission,
 ) -> Result<(), EcsIrServerError> {
-    let (spawns, despawns, removals) = if peer_current {
-        (Vec::new(), Vec::new(), Vec::new())
+    let (spawns, despawns, mut removals) = if peer_current {
+        (Vec::new(), Vec::new(), BTreeSet::new())
     } else {
         let desired = desired.expect("stale peer has desired membership");
         work.peer_membership_keys_walked +=
@@ -60,11 +60,6 @@ pub(super) fn emit_peer(
             .filter(|key| !desired.scripts.contains(key) && !structural.contains(&key.entity()))
             .copied()
             .collect::<BTreeSet<_>>();
-        let removals = order_script_keys(
-            removals,
-            &current.dependencies,
-            ScriptDependencyDirection::DependentsFirst,
-        )?;
         (spawns, despawns, removals)
     };
 
@@ -101,6 +96,24 @@ pub(super) fn emit_peer(
             })
             .copied(),
     );
+    let missing = baseline
+        .missing_scripts(current)
+        .filter(|key| desired.is_none_or(|desired| desired.scripts.contains(key)))
+        .collect::<Vec<_>>();
+    // A client writes the fields of a script it has in place. So it has to lose
+    // one that was attached again first, with all it keeps beside those fields.
+    let replaced = missing
+        .iter()
+        .filter(|key| baseline.scripts.contains_key(key))
+        .copied()
+        .collect::<Vec<_>>();
+    removals.extend(&replaced);
+    candidates.extend(missing);
+    let removals = order_script_keys(
+        removals,
+        &current.dependencies,
+        ScriptDependencyDirection::DependentsFirst,
+    )?;
 
     let time = world
         .get_resource::<acacia_app::Time>()
@@ -136,7 +149,7 @@ pub(super) fn emit_peer(
     // Only a peer with new membership spawns anything.
     let none = BTreeSet::new();
     let visible = desired.map_or(&none, |desired| &desired.entities);
-    for members in super::nodes::ordered_spawn_groups(world, current, &spawns)? {
+    for (root, members) in super::nodes::ordered_spawn_groups(world, current, &spawns)? {
         let mut group = InitialSpawn {
             nodes: Vec::new(),
             scripts: Vec::new(),
@@ -145,14 +158,15 @@ pub(super) fn emit_peer(
         for entity in members {
             group.nodes.push((
                 super::super::EcsIrEntityOwner::new(entity, current.entities[&entity].owner)?,
-                super::nodes::snapshot(world, current, entity, visible)?,
+                super::nodes::snapshot(world, current, entity, root, visible)?,
             ));
             for (key, runtime) in current.scripts_of(entity) {
                 let sending = snapshots.revision;
                 let state = snapshots.read(world, catalog, key, runtime, reference_identities)?;
                 let ack = super::super::input_progress::server_ack(world, key, peer);
                 group.input_acks.extend(ack);
-                group.scripts.push((key, SentScript::new(sending, ack), state.full()));
+                let sent = SentScript::new(runtime.insertion, sending, ack);
+                group.scripts.push((key, sent, state.full()));
                 candidates.remove(&key);
             }
         }
@@ -180,6 +194,10 @@ pub(super) fn emit_peer(
         )?;
     }
 
+    if !replaced.is_empty() {
+        // One batch cannot both remove a script and hold its snapshot.
+        flush_chunk(peer, baseline, &mut pending, bridge, report, catalog)?;
+    }
     work.peer_snapshot_candidates_walked += candidates.len();
     let ordered_candidates = order_peer_snapshot_candidates(current, &candidates, baseline);
     emit_script_range(
@@ -226,7 +244,7 @@ fn emit_script_range(
         let sending = snapshots.revision;
         let state = snapshots.read(world, catalog, key, runtime, reference_identities)?;
         let ack = super::super::input_progress::server_ack(world, key, peer);
-        let next = SentScript::new(sending, ack);
+        let next = SentScript::new(runtime.insertion, sending, ack);
         let bytes = match baseline.scripts.get(&key) {
             Some(sent) if sent.input_ack == next.input_ack && !state.changed_since(sent.revision) => {
                 advance_scan_cursor(baseline, pending, key);

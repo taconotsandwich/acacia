@@ -19,7 +19,11 @@ use super::ordering::rank_script_types;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct RuntimeScriptStorage {
     pub(super) entity: Entity,
+    /// Another one means another script object. It can have taken over the
+    /// values that were there.
     pub(super) attachment_identity: u64,
+    /// Another one means that the script was removed and attached again.
+    pub(super) insertion: u64,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -42,6 +46,9 @@ pub(super) struct CurrentScripts {
     type_ranks: BTreeMap<u64, usize>,
     /// The entities whose owner a ready client may not have yet.
     pub(super) unsent_owners: BTreeSet<NetworkEntityId>,
+    /// The scripts that a ready client may not have, or may have from before
+    /// they were removed and attached again.
+    pub(super) unsent_scripts: BTreeSet<EcsIrScriptKey>,
 }
 
 impl CurrentScripts {

@@ -180,11 +180,212 @@ fn initial_spawn_cannot_be_split_at_a_chunk_boundary() {
         nodes: vec![(owner, None)],
         scripts: vec![(
             EcsIrScriptKey::new(owner.entity(), SCRIPT_TYPE_ID).unwrap(),
-            SentScript::new(1, None),
+            SentScript::new(1, 1, None),
             vec![1],
         )],
     };
     let mut pending = PendingChunk::new(Default::default());
     pending.encoded_bytes = MAX_APPLICATION_PAYLOAD_BYTES - 24;
     assert!(!pending.can_push(&Change::Spawn(group)));
+}
+
+/// A server, and an instance of a scripted child under a root without scripts.
+struct Instance {
+    fixture: Fixture,
+    root: Entity,
+    child: Entity,
+    asset: AssetId,
+    server: EcsIrServerReplication,
+    bridge: ReplicationBridgeSession,
+}
+
+/// A node as a client gets it: itself, its instance, its place there, its parent.
+type SentNode = (Entity, Entity, uuid::Uuid, Option<Entity>);
+
+const EARLY: ConnectionId = ConnectionId(7);
+const LATE: ConnectionId = ConnectionId(8);
+
+impl Instance {
+    fn new() -> Self {
+        let (fixture, root, asset) = asset_fixture();
+        Self {
+            child: fixture.entity,
+            fixture,
+            root,
+            asset,
+            server: EcsIrServerReplication::new(),
+            bridge: bridge_with(&[EARLY, LATE]),
+        }
+    }
+
+    fn place(&self, node: Entity) -> uuid::Uuid {
+        let source = self.fixture.world.get_component::<NodeInstanceSource>(node);
+        source.unwrap().source_node
+    }
+
+    fn copy(&mut self, node: Entity) -> Entity {
+        let root = self.root;
+        self.fixture.world.clone_entity_recursive(node, Some(root)).unwrap()
+    }
+
+    /// A node at a place of the asset that no other node has.
+    fn join(&mut self, parent: Entity) -> Entity {
+        let world = &mut self.fixture.world;
+        let node = world.spawn();
+        acacia_node::initialize_node(world, node, NodeDimension::General).unwrap();
+        world.add_component(
+            node,
+            NodeInstanceSource {
+                asset_id: Some(self.asset),
+                source_path: String::new(),
+                source_node: uuid::Uuid::new_v4(),
+                instance_root: self.root,
+            },
+        );
+        world.set_parent(node, parent);
+        node
+    }
+
+    fn emit(&mut self, ready: &[ConnectionId]) -> EcsIrServerEmission {
+        let Fixture { world, catalog, .. } = &mut self.fixture;
+        self.server
+            .emit(world, catalog, ready, &self.bridge, &ScriptMutationBatch::default())
+            .unwrap()
+    }
+
+    /// The nodes that each client was sent since the last call.
+    fn sent(&self) -> HashMap<ConnectionId, Vec<SentNode>> {
+        let ids = self.fixture.world.resource::<NetworkEntityRegistry>();
+        let entity = |id| ids.local_entity(id).unwrap();
+        let mut sent = HashMap::<_, Vec<_>>::new();
+        for (peer, batch) in drain_snapshot_batches(&self.bridge) {
+            let nodes = batch.nodes().iter().map(|node| {
+                let source = node.source.unwrap();
+                assert_eq!(source.asset, self.asset);
+                let parent = node.parent.map(entity);
+                (
+                    entity(node.entity),
+                    entity(source.instance_root),
+                    source.source_node,
+                    parent,
+                )
+            });
+            sent.entry(peer).or_default().extend(nodes);
+        }
+        sent
+    }
+
+    /// `node` below the root, sent in the instance of `instance`.
+    fn below_root(&self, node: Entity, instance: Entity) -> SentNode {
+        (node, instance, self.place(node), Some(self.root))
+    }
+
+    fn sent_root(&self) -> SentNode {
+        (self.root, self.root, self.place(self.root), None)
+    }
+}
+
+fn sorted(mut nodes: Vec<SentNode>) -> Vec<SentNode> {
+    nodes.sort();
+    nodes
+}
+
+#[test]
+fn a_copy_of_a_node_is_sent_as_an_instance_of_its_own() {
+    let mut instance = Instance::new();
+    let Instance { root, child, .. } = instance;
+    instance.emit(&[EARLY]);
+    let whole = sorted(vec![instance.sent_root(), instance.below_root(child, root)]);
+    assert_eq!(sorted(instance.sent().remove(&EARLY).unwrap()), whole);
+
+    let copy = instance.copy(child);
+    assert_eq!(instance.place(copy), instance.place(child));
+    let emission = instance.emit(&[EARLY, LATE]);
+    assert!(emission.terminal_failures().is_empty());
+    let mut sent = instance.sent();
+    let alone = instance.below_root(copy, copy);
+    assert_eq!(sent.remove(&EARLY).unwrap(), [alone]);
+    let late = sent.remove(&LATE).unwrap();
+    assert_eq!(late.last(), Some(&alone));
+    assert_eq!(sorted(late), sorted([whole, vec![alone]].concat()));
+}
+
+#[test]
+fn a_copy_has_the_place_of_a_node_that_is_gone() {
+    let mut instance = Instance::new();
+    let Instance { root, child, .. } = instance;
+    let copy = instance.copy(child);
+    instance.emit(&[EARLY]);
+    instance.sent();
+
+    assert!(instance.fixture.world.despawn(child));
+    let store = instance.fixture.world.resource_mut::<ManagedScriptStore>();
+    store.remove_entity(child);
+    attach_health(&mut instance.fixture, copy);
+    instance.emit(&[EARLY, LATE]);
+    let mut sent = instance.sent();
+    assert!(sent.remove(&EARLY).unwrap().is_empty());
+    let whole = sorted(vec![instance.sent_root(), instance.below_root(copy, root)]);
+    assert_eq!(sorted(sent.remove(&LATE).unwrap()), whole);
+}
+
+#[test]
+fn a_node_that_joins_an_instance_is_sent_with_it_to_a_client_without_it() {
+    let mut instance = Instance::new();
+    let Instance { root, child, .. } = instance;
+    instance.emit(&[EARLY]);
+    instance.sent();
+
+    let joined = instance.join(root);
+    instance.emit(&[EARLY, LATE]);
+    let mut sent = instance.sent();
+    assert_eq!(sent.remove(&EARLY).unwrap(), [instance.below_root(joined, joined)]);
+    let whole = sorted(vec![
+        instance.sent_root(),
+        instance.below_root(child, root),
+        instance.below_root(joined, root),
+    ]);
+    assert_eq!(sorted(sent.remove(&LATE).unwrap()), whole);
+}
+
+/// A client makes the nodes of an instance together. So it cannot be given one
+/// that has a node of its own between two others.
+#[test]
+fn an_instance_around_another_node_fails_only_the_client_that_lacks_both() {
+    let mut instance = Instance::new();
+    let Instance { root, child, .. } = instance;
+    instance.emit(&[EARLY]);
+    instance.sent();
+
+    let between = instance.join(root);
+    let source = instance.fixture.world.get_component_mut::<NodeInstanceSource>(between);
+    source.unwrap().instance_root = between;
+    attach_health(&mut instance.fixture, between);
+    instance.fixture.world.set_parent(child, between);
+    for _ in 0..2 {
+        let emission = instance.emit(&[EARLY, LATE]);
+        let [failure] = emission.terminal_failures() else {
+            panic!("one client fails: {emission:?}");
+        };
+        assert_eq!(failure.peer(), LATE);
+        assert!(matches!(failure.error(), EcsIrServerError::InvalidNodeHierarchy));
+        assert!(emission.journal_covered());
+    }
+    let mut sent = instance.sent();
+    assert_eq!(sent.remove(&EARLY).unwrap(), [instance.below_root(between, between)]);
+    assert!(sent.is_empty());
+}
+
+fn attach_health(fixture: &mut Fixture, entity: Entity) {
+    let slot = ScriptSlot::new(GCHandle(99), entity_bits(entity), CallbackMask::NONE);
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            entity,
+            ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
+            ManagedScriptEntry::new(slot, vec![0; 4]),
+            4,
+        )
+        .unwrap();
 }

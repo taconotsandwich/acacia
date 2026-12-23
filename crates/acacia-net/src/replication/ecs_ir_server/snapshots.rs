@@ -16,14 +16,17 @@ use super::references::{ServerReferenceIdentities, materialize_script_snapshot};
 /// What one client was last sent of a script.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct SentScript {
+    /// The [`RuntimeScriptStorage::insertion`] of the script it was sent.
+    pub(super) insertion: u64,
     /// The emit whose values it was sent.
     pub(super) revision: u64,
     pub(super) input_ack: Option<(ConnectionId, InputSeq)>,
 }
 
 impl SentScript {
-    pub(super) fn new(revision: u64, input_ack: Option<EcsIrInputAck>) -> Self {
+    pub(super) fn new(insertion: u64, revision: u64, input_ack: Option<EcsIrInputAck>) -> Self {
         Self {
+            insertion,
             revision,
             input_ack: input_ack.map(|ack| (ack.owner(), ack.sequence())),
         }

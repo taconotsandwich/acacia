@@ -149,4 +149,21 @@ impl PeerBaseline {
             .map(|id| (*id, current.entities[id].owner))
             .filter(|(id, owner)| self.owners.get(id) != Some(owner))
     }
+
+    /// The scripts of the entities the client knows that it was not sent since
+    /// they were attached. It can have one from before that.
+    pub(super) fn missing_scripts<'a>(
+        &'a self,
+        current: &'a CurrentScripts,
+    ) -> impl Iterator<Item = EcsIrScriptKey> + 'a {
+        current
+            .unsent_scripts
+            .iter()
+            .filter(|key| self.known_entities.contains(&key.entity()))
+            .filter(|key| {
+                let insertion = current.scripts[key].insertion;
+                self.scripts.get(key).is_none_or(|sent| sent.insertion != insertion)
+            })
+            .copied()
+    }
 }

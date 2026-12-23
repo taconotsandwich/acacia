@@ -143,6 +143,7 @@ pub(super) fn peer_emission_error_disposition(error: &EcsIrServerError) -> PeerE
         | EcsIrServerError::PeerScriptBaselineLimit
         | EcsIrServerError::AggregatePeerEntityBaselineLimit { .. }
         | EcsIrServerError::AggregatePeerScriptBaselineLimit { .. }
+        | EcsIrServerError::InvalidNodeHierarchy
         | EcsIrServerError::SequenceExhausted => PeerEmissionErrorDisposition::Terminal,
         _ => PeerEmissionErrorDisposition::Global,
     }

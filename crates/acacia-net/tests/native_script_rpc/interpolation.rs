@@ -168,6 +168,33 @@ fn a_change_to_another_field_that_comes_with_ownership_restores_the_last_sample(
 }
 
 #[test]
+fn a_script_attached_again_does_not_blend_from_the_samples_before() {
+    let (mut server, mut client, entity, replica) = pair(false);
+    advance(&mut server, &mut client, entity);
+    assert_eq!(read(&client, replica).position, 0.0);
+    acacia_script_host::teardown::detach_native_script(
+        &mut server.app.world,
+        &server.registry,
+        entity,
+        ScriptTypeId::from_name(MOTION),
+    )
+    .unwrap();
+    write(
+        &mut server,
+        entity,
+        Motion {
+            position: 100.0,
+            predicted_position: 200.0,
+            ..Default::default()
+        },
+    );
+    pump(&mut server, &mut client);
+    let state = read(&client, replica);
+    assert_eq!((state.position, state.predicted_position), (100.0, 200.0));
+    assert_eq!((state.health, state.local_calls), (0, 0));
+}
+
+#[test]
 fn despawn_and_reconnect_do_not_reuse_old_interpolation_samples() {
     let (mut server, mut client, entity, replica) = pair(false);
     advance(&mut server, &mut client, entity);

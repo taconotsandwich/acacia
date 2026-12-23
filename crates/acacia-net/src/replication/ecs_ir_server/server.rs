@@ -166,6 +166,7 @@ impl EcsIrServerReplication {
         };
         if emission.as_ref().is_ok_and(EcsIrServerEmission::journal_covered) {
             kept.current.unsent_owners.clear();
+            kept.current.unsent_scripts.clear();
         }
         self.kept = Some(kept);
         emission
@@ -237,6 +238,7 @@ impl EcsIrServerReplication {
                 && dirty.is_empty()
                 && !mutations.full_resync_required
                 && baseline.missing_owners(current).next().is_none()
+                && baseline.missing_scripts(current).next().is_none()
             {
                 work.fast_path_peers += 1;
                 self.peers.insert(peer, baseline);

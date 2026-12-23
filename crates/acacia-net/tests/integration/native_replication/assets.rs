@@ -161,3 +161,77 @@ fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
             .any(|owner| owner.entity() == root_id && owner.owner() == Some(PEER))
     );
 }
+
+#[test]
+fn a_copy_of_a_node_reaches_a_client_that_has_the_instance_and_one_that_joins() {
+    let mut source = Fixture::new(false);
+    let mut target = Fixture::new(false);
+    target
+        .world
+        .insert_resource(target.registry.script_reference_fields().unwrap());
+    let mut file = node_assets::file();
+    file.nodes[1].scripts.insert(
+        source.registry.iter().next().unwrap().name().to_string(),
+        Value::Table(
+            [("local_label".into(), Value::String("asset-private".into()))]
+                .into_iter()
+                .collect(),
+        ),
+    );
+    let places = [0, 1].map(|index| file.nodes[index].id);
+    let root = acacia_node::create_node(&mut source.world, NodeDimension::General);
+    let child = source.spawn(120, false);
+    acacia_node::initialize_node(&mut source.world, child, NodeDimension::General).unwrap();
+    source.world.set_parent(child, root);
+    NodeInstanceSource::register(&mut source.world);
+    let (asset, _handle) = node_assets::install(&mut target.world, file, false);
+    for (entity, source_node) in [root, child].into_iter().zip(places) {
+        source.world.add_component(
+            entity,
+            NodeInstanceSource {
+                asset_id: Some(asset),
+                source_path: String::new(),
+                source_node,
+                instance_root: root,
+            },
+        );
+    }
+
+    let bridge = bridge();
+    let mut server = EcsIrServerReplication::new();
+    let mut client = EcsIrClientReplication::default();
+    let receive = |client: &mut EcsIrClientReplication, target: &mut Fixture| {
+        while bridge.next_outbound_len().unwrap().is_some() {
+            client
+                .apply_snapshot(&mut target.world, PEER, &target.catalog, &take_batch(&bridge))
+                .unwrap();
+        }
+    };
+    emit(&mut server, &mut source, &bridge);
+    receive(&mut client, &mut target);
+    assert_eq!(target.world.alive_count(), 2);
+
+    let copy = source.world.clone_entity_recursive(child, Some(root)).unwrap();
+    let state = source.read(copy);
+    source.write(copy, Player { health: 77, ..state });
+    let assert_same = |source: &Fixture, target: &Fixture| {
+        let [root, child, copy] = [root, child, copy].map(|entity| {
+            let registry = source.world.resource::<NetworkEntityRegistry>();
+            target.replica(registry.id_for(entity).unwrap())
+        });
+        assert_eq!(target.world.alive_count(), 3);
+        for (node, health) in [(child, 120), (copy, 77)] {
+            assert_eq!(target.world.get_component::<Parent>(node).unwrap().0, root);
+            assert_eq!(target.read(node).health, health);
+            assert_eq!(target.read(node).local_label, "asset-private");
+        }
+    };
+    emit(&mut server, &mut source, &bridge);
+    receive(&mut client, &mut target);
+    assert_same(&source, &target);
+
+    assert_eq!(client.clear_peer(&mut target.world, PEER).unwrap(), 3);
+    emit(&mut EcsIrServerReplication::new(), &mut source, &bridge);
+    receive(&mut EcsIrClientReplication::default(), &mut target);
+    assert_same(&source, &target);
+}

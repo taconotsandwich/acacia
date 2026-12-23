@@ -22,7 +22,7 @@ fn batch(despawns: &[u64], removed_scripts: Vec<EcsIrScriptKey>) -> EcsIrSnapsho
 fn a_despawn_takes_every_script_of_the_entity_and_no_other() {
     let sent = |ack| SentScript {
         input_ack: ack,
-        ..SentScript::new(1, None)
+        ..SentScript::new(1, 1, None)
     };
     let ack = Some((ConnectionId(7), crate::prediction::InputSeq(3)));
     let keys = [
@@ -49,7 +49,7 @@ fn a_despawn_takes_every_script_of_the_entity_and_no_other() {
 #[test]
 fn a_batch_may_fill_a_client_up_to_its_script_limit() {
     let full = (0..MAX_ECS_IR_SERVER_SCRIPTS as u64)
-        .map(|index| (key(1 + index / 8, 1 + index % 8), SentScript::new(1, None)));
+        .map(|index| (key(1 + index / 8, 1 + index % 8), SentScript::new(1, 1, None)));
     let baseline = PeerBaseline {
         scripts: full.collect(),
         ..PeerBaseline::default()

@@ -21,8 +21,8 @@ use super::membership::ServerEmitWork;
 use super::nodes::NodeInstances;
 use super::ordering::validate_script_dependencies;
 
-/// A script of the world: its entity, its type and the identity of its attachment.
-type Attachment = (Entity, u64, u64);
+/// A script of the world, by its type.
+type Attachment = (u64, RuntimeScriptStorage);
 
 /// [`CurrentScripts`], and how far each source of it was read.
 ///
@@ -162,7 +162,14 @@ impl KeptScripts {
         for (script_type_id, column) in &mut self.native {
             for entity in column.follow(world, read, false, work) {
                 match world.component_added_at(entity, column.component()) {
-                    Some(added) => changes.attached.push((entity, *script_type_id, added.value())),
+                    Some(added) => {
+                        let runtime = RuntimeScriptStorage {
+                            entity,
+                            attachment_identity: added.value(),
+                            insertion: added.value(),
+                        };
+                        changes.attached.push((*script_type_id, runtime));
+                    }
                     None => changes.removed.push((entity, *script_type_id)),
                 }
             }
@@ -194,7 +201,12 @@ impl KeptScripts {
                     actual: entry.fixed_fields().len(),
                 });
             }
-            found.push((entity, script_type_id, entry.attachment_identity()));
+            let runtime = RuntimeScriptStorage {
+                entity,
+                attachment_identity: entry.attachment_identity(),
+                insertion: entry.insertion_sequence(),
+            };
+            found.push((script_type_id, runtime));
         }
         if let (Some(runtime_types), Some(store)) = (world.get_resource::<ScriptTypeMap>(), store) {
             validate_live_required_script_storage(&runtime_types, store, &found)?;
@@ -212,10 +224,10 @@ impl KeptScripts {
         let ids = identities(world)?;
         changes
             .attached
-            .extend(found.into_iter().filter(|(entity, script_type_id, identity)| {
+            .extend(found.into_iter().filter(|(script_type_id, runtime)| {
                 self.current
-                    .script_on(&ids, *entity, *script_type_id)
-                    .is_none_or(|(_, runtime)| runtime.attachment_identity != *identity)
+                    .script_on(&ids, runtime.entity, *script_type_id)
+                    .is_none_or(|(_, kept)| kept != *runtime)
             }));
         Ok(())
     }
@@ -237,12 +249,13 @@ impl KeptScripts {
         for (entity, script_type_id) in changes.removed {
             let key = EcsIrScriptKey::new(id_of(&ids, entity)?, script_type_id)?;
             self.current.scripts.remove(&key);
+            self.current.unsent_scripts.remove(&key);
             touched.insert(entity);
         }
         let attached = changes
             .attached
             .iter()
-            .map(|(entity, ..)| *entity)
+            .map(|(_, runtime)| runtime.entity)
             .collect::<HashSet<_>>();
         touched.extend(&attached);
         let current = &self.current;
@@ -321,13 +334,10 @@ impl KeptScripts {
             self.current.entities.insert(id, joined);
             self.current.unsent_owners.insert(id);
         }
-        for (entity, script_type_id, attachment_identity) in changes.attached {
-            let key = EcsIrScriptKey::new(id_of(&ids, entity)?, script_type_id)?;
-            let runtime = RuntimeScriptStorage {
-                entity,
-                attachment_identity,
-            };
+        for (script_type_id, runtime) in changes.attached {
+            let key = EcsIrScriptKey::new(id_of(&ids, runtime.entity)?, script_type_id)?;
             membership |= self.current.scripts.insert(key, runtime).is_none();
+            self.current.unsent_scripts.insert(key);
         }
         if self.current.scripts.len() > MAX_ECS_IR_SERVER_SCRIPTS {
             return Err(EcsIrServerError::CurrentScriptLimit {
@@ -417,12 +427,12 @@ fn owner_of(world: &World, entity: Entity) -> Option<ConnectionId> {
 pub(super) fn validate_live_required_script_storage(
     runtime_types: &ScriptTypeMap,
     scripts: &ManagedScriptStore,
-    attached: &[(Entity, u64, u64)],
+    attached: &[Attachment],
 ) -> Result<(), EcsIrServerError> {
     let mut checked = HashSet::<(Entity, u64)>::new();
     let mut pending = Vec::new();
-    for (entity, script_type_id, _) in attached {
-        pending.push((*entity, *script_type_id, *script_type_id));
+    for (script_type_id, runtime) in attached {
+        pending.push((runtime.entity, *script_type_id, *script_type_id));
     }
 
     while let Some((entity, root_script_type_id, script_type_id)) = pending.pop() {

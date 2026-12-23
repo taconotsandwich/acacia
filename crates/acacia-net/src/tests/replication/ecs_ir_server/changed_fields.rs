@@ -511,7 +511,10 @@ fn a_script_attached_again_starts_from_every_field() {
         .unwrap();
     let fixed = removed.fixed_fields().to_vec();
     served.attach(fixed);
-    let sent = served.emit(&[FIRST]);
+    let mut sent = served.emit(&[FIRST]);
+    let (_, removal) = sent.remove(0);
+    assert!(removal.scripts().is_empty());
+    assert_eq!(removal.removed_scripts().len(), 1);
     assert!(sent[0].1.spawns().is_empty());
     assert_eq!(served.held(&sent), [(FIRST, EVERY_FIELD.to_vec())]);
     assert!(served.emit(&[FIRST]).is_empty());

@@ -551,7 +551,7 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
 fn one_chunk_never_crosses_the_application_byte_ceiling() {
     let key = EcsIrScriptKey::new(NetworkEntityId::new(1).unwrap(), 1).unwrap();
     let bytes = vec![0; MAX_APPLICATION_PAYLOAD_BYTES / 2];
-    let sent = SentScript::new(1, None);
+    let sent = SentScript::new(1, 1, None);
     let mut pending = PendingChunk::new(Default::default());
     let first = Change::Script(key, sent, bytes.clone(), None);
     assert!(pending.can_push(&first));
