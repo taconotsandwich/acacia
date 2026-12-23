@@ -7,6 +7,8 @@ use super::*;
 
 #[test]
 fn a_web_run_serves_until_it_is_cancelled() {
+    #[cfg(unix)]
+    let _guard = crate::run::tests::lock_script_spawn_test();
     let temp = tempfile::tempdir().unwrap();
     fs::write(temp.path().join("index.html"), "player").unwrap();
     let server = start_server(temp.path(), None, None).unwrap();

@@ -196,6 +196,8 @@ fn run_android_errors_on_missing_project() {
 
 #[test]
 fn resolve_java_home_never_returns_empty_path() {
+    #[cfg(unix)]
+    let _guard = lock_script_spawn_test();
     if std::env::var_os("ACACIA_TEST_JAVA_HOME_PROBE").is_some() {
         let resolved =
             android::resolve_java_home().expect("JAVA_HOME should resolve when set to an existing directory");
@@ -224,6 +226,10 @@ fn resolve_java_home_never_returns_empty_path() {
     );
 }
 
+/// Held by every test that starts a process, and by those that cannot run
+/// beside one. Until its `exec`, a child holds a copy of each descriptor this
+/// process has open: a script still open for writing cannot be run, and a
+/// closed listener still accepts connections.
 #[cfg(unix)]
 pub(crate) fn lock_script_spawn_test() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
