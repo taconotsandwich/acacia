@@ -17,7 +17,7 @@ Package: `acacia-terrain3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `queries` | Height, normal, splat and hole sampling and `acacia_terrain3d_raycast`, over tile lookups built from the root's `TerrainTile` children |
+| `queries` | Height, normal, splat and hole sampling and `acacia_terrain3d_raycast`, over the `TerrainSurface` gathered from the root and its `TerrainTile` children |
 | `metadata`, `settings` | Grid, resolution and physics accessors; `FfiTerrainSettings` read and write |
 | `tile_content` | `acacia_terrain3d_create_tile`, `acacia_terrain3d_update_tile`, height reads and writes, tile state and release |
 | `editor` | The `acacia_terrain3d_editor_*` brush strokes (`authoring`) |
@@ -42,10 +42,13 @@ Package: `acacia-terrain3d`. Zone: runtime.
    with `acacia_terrain::engine::terrain3d::{check_set_terrain_settings,
    apply_set_terrain_settings}`, preserving editor-only
    `StreamingConfig::auto_save` and checking against the deferred overlay.
-5. A script tile fills only an empty cell, becomes `Active` at once and
-   sets `TerrainTile::scripted`; `acacia_terrain3d_release_tile` releases
-   only such tiles. Height sampling never returns the collider's hole
-   sentinel.
+5. The queries and the tile writes run the code the Rust script twins run:
+   `TerrainSurface`, and `check_tile_content`, `fill_script_tile`,
+   `replace_tile_content` and `release_script_tile`, whose
+   `TerrainTileError` maps to a status and the last error. A script tile
+   fills only an empty cell, becomes `Active` at once and sets
+   `TerrainTile::scripted`; release takes only such tiles. Height sampling
+   never returns the collider's hole sentinel.
 6. `acacia_terrain3d_get_physics` reads `Terrain3D::friction`,
    `restitution`, `collision_group_membership` and
    `collision_group_filter`, the accessors Rust scripts call, so both

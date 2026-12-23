@@ -111,12 +111,16 @@ pub mod render;
 pub mod render_plugin;
 #[cfg(feature = "render-3d")]
 pub mod render_resources;
+#[cfg(all(feature = "native-scripts", feature = "terrain3d"))]
+mod script_world;
 #[cfg(feature = "source")]
 pub mod stored;
 #[cfg(feature = "terrain3d")]
 pub mod streaming;
 #[cfg(feature = "terrain2d")]
 pub mod terrain2d;
+#[cfg(feature = "terrain3d")]
+pub mod tile_content;
 #[cfg(feature = "terrain3d")]
 pub mod tile_loader;
 #[cfg(feature = "render-3d")]
@@ -169,9 +173,9 @@ pub use physics::{
 pub use plugin::TerrainPlugin3D;
 #[cfg(feature = "terrain3d")]
 pub use query::{
-    TerrainRaycastHit, TileSampleData, TileSplatSample, is_hole_at_world_xz, raycast_terrain, sample_height_bilinear,
-    sample_height_nearest, sample_normal_central_difference, try_sample_height_with_holes, try_sample_normal_world_xz,
-    try_sample_splat_world_xz, try_sample_terrain_height_world_xz,
+    TerrainRaycastHit, TerrainSurface, TileSampleData, TileSplatSample, is_hole_at_world_xz, raycast_terrain,
+    sample_height_bilinear, sample_height_nearest, sample_normal_central_difference, try_sample_height_with_holes,
+    try_sample_normal_world_xz, try_sample_splat_world_xz, try_sample_terrain_height_world_xz,
 };
 #[cfg(feature = "render-3d")]
 pub use render::{
@@ -192,6 +196,8 @@ pub use streaming::{
     estimated_tile_memory_bytes, evaluate_tile_transition, nearest_source_xz_distance, spawn_tiles_for_terrain,
     terrain_streaming_system, terrain_streaming_system_with_sources,
 };
+#[cfg(feature = "terrain3d")]
+pub use tile_content::{TerrainTileContent, TerrainTileError};
 #[cfg(feature = "terrain3d")]
 pub use tile_loader::{loader::TerrainTileDataLoader, payload::TileBlobError};
 #[cfg(feature = "render-3d")]

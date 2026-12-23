@@ -1960,7 +1960,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))))">
     <Compile Include="Terrain3D/StreamingConfig.cs" />
     <Compile Include="Terrain3D/Terrain3D.cs" />
-    <Compile Include="Terrain3D/TerrainTileData.cs" />
+    <Compile Include="Terrain3D/TerrainTileContent.cs" />
     <Compile Include="Terrain3D/TerrainTileState.cs" />
     <Compile Include="Terrain3D/TexelRect.cs" />
     <Compile Include="Enablement/Terrain3D.g.cs" />

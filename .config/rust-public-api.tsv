@@ -8394,16 +8394,18 @@ acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Wait	data	script
 acacia-shader	Acacia.Engine	struct	Shader			script
 acacia-terrain	Acacia.Engine	data_enum	TerrainError			script
 acacia-terrain	Acacia.Engine	enum	ShapeCornerKind			script
+acacia-terrain	Acacia.Engine	enum	TerrainTileError			script
 acacia-terrain	Acacia.Engine	field	ShapePointStyle	corner		script
 acacia-terrain	Acacia.Engine	field	ShapePointStyle	height		script
 acacia-terrain	Acacia.Engine	field	ShapePointStyle	sprite_variant		script
-acacia-terrain	Acacia.Engine	field	StreamingConfig	auto_save		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	hysteresis_margin		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	load_distance		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	max_concurrent_loads		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	memory_budget_mb		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	mip_streaming		script
-acacia-terrain	Acacia.Engine	method	StreamingConfig	target_mip_for_distance	self	script
+acacia-terrain	Acacia.Engine	field	TerrainTileContent	heights		script
+acacia-terrain	Acacia.Engine	field	TerrainTileContent	holes		script
+acacia-terrain	Acacia.Engine	field	TerrainTileContent	splats		script
 acacia-terrain	Acacia.Engine	method	StreamingConfig	unload_distance	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	collider_detail	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	collider_offset	self	script
@@ -8457,9 +8459,18 @@ acacia-terrain	Acacia.Engine	method	Terrain3D	clipmap_levels	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	collision_group_filter	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	collision_group_membership	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	collision_resolution	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	create_tile	ctx|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	friction	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	grid_size	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	is_hole	ctx|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	of	ctx|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	of_mut	ctx|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	raycast	ctx|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	release_tile	ctx|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	restitution	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	sample_height	ctx|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	sample_normal	ctx|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	sample_splat	ctx|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_clipmap_base_resolution	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_clipmap_levels	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_collision_resolution	self	script
@@ -8471,6 +8482,7 @@ acacia-terrain	Acacia.Engine	method	Terrain3D	set_world_origin_xz	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	streaming_config	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	terrain_data	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	tile_world_size	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	update_tile	ctx|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_clipmap_base_resolution	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_clipmap_levels	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_collision_resolution	self	script
@@ -8480,13 +8492,15 @@ acacia-terrain	Acacia.Engine	method	Terrain3D	with_terrain_data	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_tile_world_size	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_world_origin_xz	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	world_origin_xz	self	script
+acacia-terrain	Acacia.Engine	method	TerrainStreamingSource	of	ctx|fallible	script
 acacia-terrain	Acacia.Engine	struct	ShapePointStyle		pub_fields=height,sprite_variant,corner	script
 acacia-terrain	Acacia.Engine	struct	ShapeProfile			script
-acacia-terrain	Acacia.Engine	struct	StreamingConfig		pub_fields=load_distance,hysteresis_margin,memory_budget_mb,max_concurrent_loads,mip_streaming,auto_save	script
+acacia-terrain	Acacia.Engine	struct	StreamingConfig			script
 acacia-terrain	Acacia.Engine	struct	Terrain2D			script
 acacia-terrain	Acacia.Engine	struct	Terrain3D			script
 acacia-terrain	Acacia.Engine	struct	TerrainData			script
 acacia-terrain	Acacia.Engine	struct	TerrainStreamingSource			script
+acacia-terrain	Acacia.Engine	struct	TerrainTileContent		pub_fields=heights,splats,holes	script
 acacia-terrain	Acacia.Engine	struct	TerrainTileData			script
 acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	InnerBottomLeft	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	InnerBottomRight	unit	script
@@ -8504,6 +8518,20 @@ acacia-terrain	Acacia.Engine	variant	TerrainError	PointHeight	unit	script
 acacia-terrain	Acacia.Engine	variant	TerrainError	PointIndex	unit	script
 acacia-terrain	Acacia.Engine	variant	TerrainError	PointStyleCount	unit	script
 acacia-terrain	Acacia.Engine	variant	TerrainError	Spline	data	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	DataNotLoaded	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	HeightsLength	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	HolesLength	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	NoTile	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	NonFiniteHeight	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	NotResident	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	NotScripted	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	NotSpawned	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	NotTerrain	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	Occupied	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	OutsideGrid	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	ReloadRaced	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	ResolutionOverflow	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainTileError	SplatsLength	unit	script
 acacia-test	Acacia.Testing	attribute		acacia_test	proc_macro_attribute	script
 acacia-test	Acacia.Testing	attribute		after_each	proc_macro_attribute	script
 acacia-test	Acacia.Testing	attribute		before_each	proc_macro_attribute	script

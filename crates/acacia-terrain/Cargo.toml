@@ -87,6 +87,9 @@ render-2d = [
 # gate.
 physics-2d = ["terrain2d", "dep:acacia-physics2d"]
 physics-3d = ["terrain3d", "dep:acacia-physics-core", "dep:acacia-physics3d"]
+# The Rust script twins of the C# Terrain3D calls that reach the terrain's
+# tile children through a `ScriptCtx`; the facade `script` feature turns it on.
+native-scripts = ["dep:acacia-script-host"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -110,6 +113,7 @@ acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
 earcutr = { version = "=0.5.0", optional = true }
@@ -124,6 +128,10 @@ uuid.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+# The script twin tests run a script context in a `ScriptHarness`; the self
+# edge turns `native-scripts` on for test builds.
+acacia-terrain = { path = ".", features = ["native-scripts"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }

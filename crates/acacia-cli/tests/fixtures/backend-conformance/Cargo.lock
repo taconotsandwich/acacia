@@ -25,6 +25,7 @@ dependencies = [
  "acacia-particles3d",
  "acacia-render",
  "acacia-script-rs",
+ "acacia-terrain",
  "acacia-tree",
  "acacia-tween",
  "acacia-ui",
@@ -1301,6 +1302,20 @@ dependencies = [
  "acacia-rhi",
  "lz4_flex",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-terrain"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-script-host",
+ "acacia-wgsl-minify",
+ "glam 0.34.2",
+ "serde",
+ "thiserror 2.0.21",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

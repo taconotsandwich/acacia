@@ -2106,7 +2106,7 @@ requirements = [["acacia-terrain3d"]]
 files = [
   "Terrain3D/StreamingConfig.cs",
   "Terrain3D/Terrain3D.cs",
-  "Terrain3D/TerrainTileData.cs",
+  "Terrain3D/TerrainTileContent.cs",
   "Terrain3D/TerrainTileState.cs",
   "Terrain3D/TexelRect.cs",
   "Enablement/Terrain3D.g.cs",

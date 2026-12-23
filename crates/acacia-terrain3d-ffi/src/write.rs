@@ -1,9 +1,10 @@
-use super::common::{ResidentTileTerrain, find_resident_tile, find_tile_child, resolve_resident_tile_terrain};
+use super::common::{find_tile_child, tile_error_status};
 use acacia_ffi_abi::{ArgError, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_terrain::{HoleMask, TerrainTile, TerrainTileData, TexelRect, TileState, write_heights_region};
+use acacia_terrain::engine::terrain3d::{check_tile_content, fill_script_tile, replace_tile_content};
+use acacia_terrain::{Terrain3D, TerrainTile, TerrainTileContent, TerrainTileError};
 use glam::UVec2;
 
 /// Create a script-owned tile at grid cell `(x, y)`, filling it with the
@@ -101,8 +102,9 @@ pub unsafe extern "C" fn acacia_terrain3d_update_tile(
     })
 }
 
-/// The exports borrow the three buffers up front; a bad buffer is reported
-/// only after the terrain checks, in the order the exports always used.
+/// The exports borrow the three buffers up front and report a bad one before
+/// touching the world; the content checks and the tile write are the
+/// `engine::terrain3d` tile functions the Rust script calls run too.
 #[allow(clippy::too_many_arguments)]
 fn write_tile_content(
     entity: FfiEntity,
@@ -113,142 +115,63 @@ fn write_tile_content(
     holes: Result<&[u8], ArgError>,
     mode: WriteMode,
 ) -> StatusCode {
+    let heights = match heights {
+        Ok(heights) => heights,
+        Err(err) => return report("heights_ptr", err),
+    };
+    let splats = match splats {
+        Ok(splats) => splats,
+        Err(err) => return report("splats_ptr", err),
+    };
+    let holes: Vec<bool> = match holes {
+        Ok(holes) => holes.iter().map(|flag| *flag != 0).collect(),
+        Err(err) => return report("holes_ptr", err),
+    };
+    let content = TerrainTileContent {
+        heights,
+        splats,
+        holes: &holes,
+    };
     with_world_mut(|world| {
-        let ResidentTileTerrain {
-            terrain,
-            data,
-            resolution,
-            height_range,
-            format,
-        } = match resolve_resident_tile_terrain(world, entity, x, y) {
-            Ok(parts) => parts,
-            Err(status) => return status,
-        };
         let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("terrain entity is dead");
+            return StatusCode::EntityDead;
+        }
         let coord = UVec2::new(x, y);
-
-        let Some(texels) = (resolution as usize).checked_mul(resolution as usize) else {
-            set_last_error("terrain tile resolution overflows");
-            return StatusCode::InvalidArgument;
+        let checked = {
+            let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+                set_last_error("entity has no Terrain3D component");
+                return StatusCode::ComponentNotFound;
+            };
+            check_tile_content(&terrain, coord, &content)
         };
-        let heights = match heights {
-            Ok(heights) => heights,
-            Err(err) => return report("heights_ptr", err),
-        };
-        if heights.len() != texels {
-            set_last_error("terrain tile heights must be resolution * resolution values");
-            return StatusCode::InvalidArgument;
-        }
-        if heights.iter().any(|h| !h.is_finite()) {
-            set_last_error("terrain tile heights must be finite");
-            return StatusCode::InvalidArgument;
-        }
-
-        let splats = match splats {
-            Ok(splats) => splats,
-            Err(err) => return report("splats_ptr", err),
-        };
-        let splatmaps: Vec<Vec<u8>> = if splats.is_empty() {
-            Vec::new()
-        } else {
-            if splats.len() != acacia_terrain::engine::terrain3d::terrain_data_splatmap_blob_len(&data) {
-                set_last_error("terrain tile splats must be empty or one RGBA8 splatmap at the splat resolution");
-                return StatusCode::InvalidArgument;
-            }
-            vec![splats.to_vec()]
-        };
-
-        let holes = match holes {
-            Ok(holes) => holes,
-            Err(err) => return report("holes_ptr", err),
-        };
-        let mut hole_mask = HoleMask::new(resolution);
-        if !holes.is_empty() {
-            if holes.len() != texels {
-                set_last_error("terrain tile holes must be empty or resolution * resolution flags");
-                return StatusCode::InvalidArgument;
-            }
-            for (i, flag) in holes.iter().enumerate() {
-                if *flag != 0 {
-                    let hx = (i % resolution as usize) as u32;
-                    let hy = (i / resolution as usize) as u32;
-                    let _ = hole_mask.set_hole(hx, hy, true);
-                }
-            }
-        }
-
-        let mut heightmap = vec![0u8; acacia_terrain::engine::terrain3d::terrain_data_heightmap_blob_len(&data)];
-        write_heights_region(
-            &mut heightmap,
-            format,
-            resolution,
-            height_range,
-            TexelRect::full(resolution),
-            heights,
-        );
-
-        let tile_data = acacia_terrain::engine::terrain3d::new_terrain_tile_data(
-            acacia_terrain::engine::terrain3d::TerrainTileDataFields {
-                coord,
-                heightmap,
-                heightmap_mips: Vec::new(),
-                splatmaps,
-                hole_mask,
-                detail_density: Vec::new(),
-                normal_map: Vec::new(),
-            },
-        );
-
-        match mode {
-            WriteMode::Create => {
-                let existing = find_tile_child(world, e, coord);
-                if let Some(child) = existing
-                    && let Some(tile) = world.get_component::<TerrainTile>(child)
-                    && tile.state != TileState::Unloaded
-                {
-                    set_last_error("terrain cell is already occupied");
-                    return StatusCode::AlreadyExists;
-                }
-                let child = match existing {
-                    Some(child) => child,
-                    None => {
+        let written = checked.and_then(|checked| {
+            let child = find_tile_child(world, e, coord);
+            match mode {
+                WriteMode::Create => {
+                    let child = child.unwrap_or_else(|| {
                         let child = world.spawn();
                         world.add_component(child, TerrainTile::unloaded(coord));
                         world.set_parent(child, e);
                         child
-                    }
-                };
-                let handle = acacia_loader::Handle::<TerrainTileData>::new(acacia_core::AssetId::new());
-                acacia_loader::engine::handle_set_loading(&handle);
-                acacia_loader::engine::handle_set_loaded(&handle, tile_data);
-                let Some(mut tile) = world.get_component::<TerrainTile>(child).map(|tile| tile.clone()) else {
-                    set_last_error("terrain tile vanished during create");
-                    return StatusCode::InternalError;
-                };
-                tile.state = TileState::Active;
-                tile.tile_data = Some(handle);
-                tile.dirty_region = Some(TexelRect::full(resolution));
-                tile.pending_collider_rebuild = false;
-                tile.pending_save = false;
-                tile.scripted = true;
-                tile.target_mip = 0;
-                world.add_component(child, tile);
-                StatusCode::Ok
-            }
-            WriteMode::Update => {
-                let Some((child, handle)) = find_resident_tile(world, &terrain, entity, x, y) else {
-                    set_last_error("terrain update_tile target tile is not resident");
-                    return StatusCode::InvalidHandle;
-                };
-                if !acacia_loader::engine::handle_reload_with(&handle, tile_data) {
-                    set_last_error("terrain update_tile reload raced a concurrent loader");
-                    return StatusCode::InternalError;
+                    });
+                    let tile = world
+                        .get_component_mut::<TerrainTile>(child)
+                        .ok_or(TerrainTileError::NotSpawned)?;
+                    fill_script_tile(tile, checked)
                 }
-                if let Some(tile_mut) = world.get_component_mut::<TerrainTile>(child) {
-                    tile_mut.mark_dirty(TexelRect::full(resolution));
+                WriteMode::Update => {
+                    let tile = child
+                        .and_then(|child| world.get_component_mut::<TerrainTile>(child))
+                        .ok_or(TerrainTileError::NotResident)?;
+                    replace_tile_content(tile, checked)
                 }
-                StatusCode::Ok
             }
+        });
+        match written {
+            Ok(()) => StatusCode::Ok,
+            Err(error) => tile_error_status(error),
         }
     })
     .unwrap_or_else(|| {

@@ -81,7 +81,8 @@ pub mod terrain3d {
 
     use crate::{
         MAX_BASE_RESOLUTION, MAX_CLIPMAP_LEVELS, MAX_RESOLUTION, MIN_BASE_RESOLUTION, StreamingConfig, Terrain3D,
-        TerrainData, TerrainLayer, TerrainTileData, hole_mask::HoleMask,
+        TerrainData, TerrainLayer, TerrainTile, TerrainTileContent, TerrainTileData, TerrainTileError, TexelRect,
+        TileState, hole_mask::HoleMask, write_heights_region,
     };
 
     /// Smallest explicit collider resolution; `0` selects the automatic default.
@@ -184,6 +185,142 @@ pub mod terrain3d {
             mip_streaming: settings.mip_streaming,
             auto_save: terrain.streaming_config.auto_save,
         };
+    }
+
+    /// Whether `terrain` saves tile edits to disk, which only its node file sets.
+    pub fn terrain_auto_save(terrain: &Terrain3D) -> bool {
+        terrain.streaming_config.auto_save
+    }
+
+    /// Turn saving tile edits to disk on or off for `terrain`.
+    pub fn set_terrain_auto_save(terrain: &mut Terrain3D, auto_save: bool) {
+        terrain.streaming_config.auto_save = auto_save;
+    }
+
+    /// Tile content checked against its terrain, ready to fill or replace a
+    /// tile with. Built only by [`check_tile_content`].
+    #[derive(Debug, Clone)]
+    pub struct CheckedTileContent {
+        resolution: u32,
+        data: TerrainTileData,
+    }
+
+    /// Check that `coord` names a cell of `terrain`'s grid.
+    pub fn check_tile_coord(terrain: &Terrain3D, coord: UVec2) -> Result<(), TerrainTileError> {
+        if coord.x < terrain.grid_size.x && coord.y < terrain.grid_size.y {
+            Ok(())
+        } else {
+            Err(TerrainTileError::OutsideGrid)
+        }
+    }
+
+    /// Check `content` for the cell `coord` of `terrain` and encode it the way
+    /// the sculpt tools encode heights.
+    pub fn check_tile_content(
+        terrain: &Terrain3D,
+        coord: UVec2,
+        content: &TerrainTileContent<'_>,
+    ) -> Result<CheckedTileContent, TerrainTileError> {
+        check_tile_coord(terrain, coord)?;
+        let data = terrain.terrain_data.get().ok_or(TerrainTileError::DataNotLoaded)?;
+        let resolution = data.heightmap_resolution;
+        let texels = (resolution as usize)
+            .checked_mul(resolution as usize)
+            .ok_or(TerrainTileError::ResolutionOverflow)?;
+        if content.heights.len() != texels {
+            return Err(TerrainTileError::HeightsLength);
+        }
+        if content.heights.iter().any(|height| !height.is_finite()) {
+            return Err(TerrainTileError::NonFiniteHeight);
+        }
+        let splatmaps = if content.splats.is_empty() {
+            Vec::new()
+        } else if content.splats.len() == data.splatmap_blob_len() {
+            vec![content.splats.to_vec()]
+        } else {
+            return Err(TerrainTileError::SplatsLength);
+        };
+        let mut hole_mask = HoleMask::new(resolution);
+        if !content.holes.is_empty() {
+            if content.holes.len() != texels {
+                return Err(TerrainTileError::HolesLength);
+            }
+            for (index, _) in content.holes.iter().enumerate().filter(|(_, hole)| **hole) {
+                let x = (index % resolution as usize) as u32;
+                let y = (index / resolution as usize) as u32;
+                let _ = hole_mask.set_hole(x, y, true);
+            }
+        }
+        let mut heightmap = vec![0u8; data.heightmap_blob_len()];
+        write_heights_region(
+            &mut heightmap,
+            data.heightmap_format,
+            resolution,
+            data.height_range,
+            TexelRect::full(resolution),
+            content.heights,
+        );
+        Ok(CheckedTileContent {
+            resolution,
+            data: TerrainTileData {
+                coord,
+                heightmap,
+                heightmap_mips: Vec::new(),
+                splatmaps,
+                hole_mask,
+                detail_density: Vec::new(),
+                normal_map: Vec::new(),
+            },
+        })
+    }
+
+    /// Fill the empty cell `tile` with `content`, as a script-owned tile that
+    /// is resident at once and that streaming never evicts.
+    pub fn fill_script_tile(tile: &mut TerrainTile, content: CheckedTileContent) -> Result<(), TerrainTileError> {
+        if tile.state != TileState::Unloaded {
+            return Err(TerrainTileError::Occupied);
+        }
+        let handle = acacia_loader::Handle::<TerrainTileData>::new(acacia_core::AssetId::new());
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(&handle, content.data);
+        tile.state = TileState::Active;
+        tile.tile_data = Some(handle);
+        tile.dirty_region = Some(TexelRect::full(content.resolution));
+        tile.pending_collider_rebuild = false;
+        tile.pending_save = false;
+        tile.scripted = true;
+        tile.target_mip = 0;
+        Ok(())
+    }
+
+    /// Replace the whole content of the resident `tile` with `content`.
+    pub fn replace_tile_content(tile: &mut TerrainTile, content: CheckedTileContent) -> Result<(), TerrainTileError> {
+        if !matches!(tile.state, TileState::Loaded | TileState::Active) {
+            return Err(TerrainTileError::NotResident);
+        }
+        let handle = tile.tile_data.as_ref().ok_or(TerrainTileError::NotResident)?;
+        if !acacia_loader::engine::handle_reload_with(handle, content.data) {
+            return Err(TerrainTileError::ReloadRaced);
+        }
+        tile.mark_dirty(TexelRect::full(content.resolution));
+        Ok(())
+    }
+
+    /// Return the script-created `tile` to `Unloaded`, dropping its data. The
+    /// caller queues the tile's GPU slot on `TerrainGpuReleaseQueue` when the
+    /// world has one.
+    pub fn release_script_tile(tile: &mut TerrainTile) -> Result<(), TerrainTileError> {
+        if !tile.scripted {
+            return Err(TerrainTileError::NotScripted);
+        }
+        tile.state = TileState::Unloaded;
+        tile.tile_data = None;
+        tile.dirty_region = None;
+        tile.pending_collider_rebuild = false;
+        tile.pending_save = false;
+        tile.scripted = false;
+        tile.target_mip = 0;
+        Ok(())
     }
 
     /// Field bundle used by engine crates to construct [`TerrainData`].

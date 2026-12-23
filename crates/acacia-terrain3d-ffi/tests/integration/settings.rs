@@ -17,9 +17,7 @@ fn spawn_settings_terrain(world: &mut World) -> Entity {
     let terrain_comp = world
         .get_component_mut::<Terrain3D>(terrain)
         .expect("terrain component");
-    let mut cfg = terrain_comp.streaming_config();
-    cfg.auto_save = true;
-    terrain_comp.set_streaming_config(cfg);
+    set_terrain_auto_save(terrain_comp, true);
     terrain
 }
 
@@ -53,14 +51,27 @@ fn read_settings(entity: FfiEntity) -> Result<FfiTerrainSettings, StatusCode> {
     }
 }
 
-fn component_settings(world: &World, terrain: Entity) -> (u32, u32, u32, StreamingConfig) {
+fn component_settings(world: &World, terrain: Entity) -> (u32, u32, u32, StreamingConfig, bool) {
     let terrain = world.get_component::<Terrain3D>(terrain).expect("terrain");
     (
         terrain.clipmap_levels(),
         terrain.clipmap_base_resolution(),
         terrain.collision_resolution(),
         terrain.streaming_config(),
+        terrain_auto_save(&terrain),
     )
+}
+
+/// The streaming settings `settings_written` holds, over the terrain's
+/// `before` streaming settings.
+fn streaming_written(before: StreamingConfig) -> StreamingConfig {
+    let mut streaming = before;
+    streaming.load_distance = 250.0;
+    streaming.hysteresis_margin = 16.0;
+    streaming.memory_budget_mb = 256;
+    streaming.max_concurrent_loads = 2;
+    streaming.mip_streaming = false;
+    streaming
 }
 
 #[test]
@@ -68,6 +79,7 @@ fn settings_read_and_write_the_terrain_component() {
     let mut world = World::new();
     register_components(&mut world);
     let terrain = spawn_settings_terrain(&mut world);
+    let before = component_settings(&world, terrain);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain);
 
@@ -94,19 +106,7 @@ fn settings_read_and_write_the_terrain_component() {
     });
     assert_eq!(
         component_settings(&world, terrain),
-        (
-            3,
-            48,
-            32,
-            StreamingConfig {
-                load_distance: 250.0,
-                hysteresis_margin: 16.0,
-                memory_budget_mb: 256,
-                max_concurrent_loads: 2,
-                mip_streaming: false,
-                auto_save: true,
-            }
-        ),
+        (3, 48, 32, streaming_written(before.3), true),
         "the write must land on the component and keep auto_save",
     );
 }
@@ -237,8 +237,8 @@ fn deferred_settings_write_reads_through_and_lands_on_flush() {
 
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     clear_commands();
-    let (levels, base, collision, streaming) = component_settings(&world, terrain);
+    let (levels, base, collision, streaming, auto_save) = component_settings(&world, terrain);
     assert_eq!((levels, base, collision), (3, 48, 32));
     assert_eq!(streaming.load_distance, 250.0);
-    assert!(streaming.auto_save, "the flushed write must keep auto_save");
+    assert!(auto_save, "the flushed write must keep auto_save");
 }

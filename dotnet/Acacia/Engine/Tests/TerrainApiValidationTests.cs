@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using Acacia.Engine.Terrain3D;
 using Xunit;
 using TerrainComponent = Acacia.Engine.Terrain3D.Terrain3D;
-using TerrainTileContent = Acacia.Engine.Terrain3D.TerrainTileData;
 
 namespace Acacia.Engine.Tests;
 
@@ -86,7 +85,7 @@ public class TerrainApiValidationTests
 
     // --- Terrain3D tile content API validation --------------------------
     //
-    // The TerrainTileData / TexelRect contract is validated in managed
+    // The TerrainTileContent / TexelRect contract is validated in managed
     // code before any FFI crossing. The full create/update/write/read/
     // release round-trip through a live World is covered by the Rust FFI
     // tests in `crates/acacia-terrain/tests/integration/ffi.rs`; the

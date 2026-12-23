@@ -3,8 +3,28 @@ use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::engine::terrain3d as terrain_engine;
-use acacia_terrain::{Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState};
+use acacia_terrain::{Terrain3D, TerrainTile, TerrainTileData, TerrainTileError, TileState};
 use glam::UVec2;
+
+/// Record why a tile call was refused and return its status code.
+pub(super) fn tile_error_status(error: TerrainTileError) -> StatusCode {
+    set_last_error(&error.to_string());
+    match error {
+        TerrainTileError::NotTerrain => StatusCode::ComponentNotFound,
+        TerrainTileError::OutsideGrid
+        | TerrainTileError::DataNotLoaded
+        | TerrainTileError::ResolutionOverflow
+        | TerrainTileError::HeightsLength
+        | TerrainTileError::NonFiniteHeight
+        | TerrainTileError::SplatsLength
+        | TerrainTileError::HolesLength => StatusCode::InvalidArgument,
+        TerrainTileError::Occupied => StatusCode::AlreadyExists,
+        TerrainTileError::NotResident | TerrainTileError::NoTile | TerrainTileError::NotScripted => {
+            StatusCode::InvalidHandle
+        }
+        TerrainTileError::NotSpawned | TerrainTileError::ReloadRaced => StatusCode::InternalError,
+    }
+}
 
 pub(super) fn coord_in_grid(coord: UVec2, grid_size: UVec2) -> bool {
     coord.x < grid_size.x && coord.y < grid_size.y
@@ -34,7 +54,6 @@ pub(super) fn find_tile_child(
 
 pub(super) struct ResidentTileTerrain {
     pub(super) terrain: Terrain3D,
-    pub(super) data: std::sync::Arc<TerrainData>,
     pub(super) resolution: u32,
     pub(super) height_range: (f32, f32),
     pub(super) format: HeightmapFormat,
@@ -68,7 +87,6 @@ pub(super) fn resolve_resident_tile_terrain(
         resolution: terrain_engine::terrain_data_heightmap_resolution(&data),
         height_range: terrain_engine::terrain_data_height_range(&data),
         format: terrain_engine::terrain_data_heightmap_format(&data),
-        data,
         terrain,
     })
 }

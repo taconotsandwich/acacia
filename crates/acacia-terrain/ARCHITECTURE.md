@@ -23,14 +23,14 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 | `components`, `data`, `layer`, `hole_mask`, `heightmap` | `Terrain3D`, `TerrainTile`, `TerrainStreamingSource`, `StreamingConfig`, `TileState`, `TexelRect`; the `TerrainData` and `TerrainTileData` assets; `TerrainLayer`; `HoleMask`; `write_heights_region` |
 | `tile_loader` | `loader::TerrainTileDataLoader`, the typed-payload codec in `payload`, the heightmap mip chain in `mips` and the derived data and baked normal map in `derived` (`rebuild_derived_tile_data`) |
 | `streaming` | Tile spawning, `evaluate_tile_transition`, `terrain_streaming_system_with_sources`, the memory budget, `despawn_orphaned_terrain_tiles_system`, `TerrainGpuReleaseQueue` |
-| `query`, `blend`, `clipmap` | Height, normal, splat and hole sampling and `raycast_terrain`; `height_blend`; clipmap ring math (`compute_clipmap_state`) |
+| `query`, `blend`, `clipmap` | Height, normal, splat and hole sampling and `raycast_terrain`; `TerrainSurface`, one terrain's surface over its tile children; `height_blend`; clipmap ring math (`compute_clipmap_state`) |
 | `physics`, `node_descriptor`, `plugin` | `TerrainCollider` and `sync_terrain_colliders_system` (`physics-3d`); node-file descriptors of `Terrain3D` and `TerrainStreamingSource`; `TerrainPlugin3D` |
 | `loader`, `stored` | `TerrainDirectoryLoader` for `*.acaciadata/` directories holding `terrain.toml`, and its `Stored*` types (`source`) |
 | `authoring` | `TerrainBrush`, the `TerrainTool` sculpt tools, `PaintTool`, `HoleTool`, `NoiseTool`, `StampTool`, `UndoStack`, `BrushGizmo`, `persist_tile_edits_system` |
 | `gpu_storage`, `upload`, `upload_system`, `layer_upload`, `render`, `forward`, `pipeline`, `render_resources`, `grid_mesh`, `view_buffer`, `debug`, `render_plugin` | `TerrainGpuStorage` (texture arrays and slot map per terrain), tile and layer uploads; forward, G-buffer, shadow and debug LOD features and pipelines, `ClipmapGridMesh`, per-view uniforms, `TerrainRenderSettings`, `TerrainRenderPlugin3D` |
 | `terrain2d` | `Terrain2D`, `ShapePointStyle`, the private `outline` flattening, the `point_values` codec, `ShapeProfile` and `ShapeProfileLoader`, `ShapeMesh` (fill, edges, corners), `ShapeMeshCache`, the collider sync, `TerrainRenderPlugin2D`, `SHAPE_SHADER_VARIANTS` |
 | `src/shaders/` | `terrain/*.wgsl` (3D) and `terrain2d.wgsl`; `build.rs` minifies them and the shared `shaders/` modules they include into `OUT_DIR` |
-| `src/script.rs`, `src/engine.rs` | `script::terrain2d`/`terrain3d` re-exports; `engine::terrain2d`/`terrain3d` validated check/apply hooks and asset accessors |
+| `src/script.rs`, `src/engine.rs`, `tile_content`, `src/script_world.rs` | `script::terrain2d`/`terrain3d` re-exports; `engine::terrain2d`/`terrain3d` validated check/apply hooks, asset accessors and the script tile writes (`check_tile_content`, `fill_script_tile`, `replace_tile_content`, `release_script_tile`); `TerrainTileContent`, `TerrainTileError`; the `ScriptCtx` twins (`native-scripts`) |
 
 ## Key types
 
@@ -85,10 +85,9 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 5. `height_blend` is the CPU twin of `height_blend` in
    `src/shaders/terrain/terrain_fragment.wgsl`; change both. Holes discard
    in the shaders; the collider writes `HOLE_SENTINEL_HEIGHT` there.
-6. Tile edits reach disk, on a background thread, only when
-   `StreamingConfig::auto_save` is on and `TerrainData::tile_path_prefix`
-   is not empty. `auto_save` defaults to off and comes only from the node
-   file (`AutoSave`); the script settings write keeps it.
+6. Tile edits reach disk on a background thread, only with `auto_save` on and
+   `TerrainData::tile_path_prefix` set. `auto_save` is off by default and
+   crate-private: the node file (`AutoSave`) and `engine::terrain3d` set it.
 7. Pipelines come from the baked `ShaderLibrary`; WGSL sources compile in
    only with `shader-authoring`. Without an `AcaciaRenderer` the 3D render
    plugin warns and registers no feature.
@@ -110,7 +109,8 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
   `acacia-gpu`, `acacia-rhi`, `acacia-render`, `acacia-render3d`,
   `acacia-material`, `acacia-light3d`, `acacia-gizmos`, `acacia-shader` to
   draw; `acacia-physics2d`, `acacia-physics3d`, `acacia-physics-core` for
-  colliders; `acacia-paths` for persistence; `acacia-wgsl-minify` to build.
+  colliders; `acacia-paths` for persistence; `acacia-script-host` for the
+  script twins; `acacia-wgsl-minify` to build.
 - Dependents: `acacia-runtime` and `acacia` (as `acacia-terrain-runtime`,
   re-exported as `terrain3d` and `terrain2d`), `acacia-editor-manifest`,
   `acacia-build`, `acacia-import`, the terrain satellite crates and
@@ -128,15 +128,15 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
   `acacia-runtime`'s `editor-host` and `internal-terrain-authoring`.
 - `source`: `TerrainDirectoryLoader`, for the importers.
   `shader-authoring`: WGSL sources and variant sets, for `-shader-aot`.
+  `native-scripts`: the `ScriptCtx` twins, on through the facade's `script`.
 
 ## Testing
 
-- `src/tests/` mirrors the modules, with `src/tests/gpu/mod.rs`
-  exercising GPU storage, tile/layer uploads and the shadow view on a
-  live device. Tile codec snapshots cover the typed-payload envelope and
-  encoded terrain data. `tests/integration/main.rs` gates a module per
-  feature set; `benches/terrain_hot_paths.rs` is `terrain-hot-paths`
-  (`benchmarks.toml`).
+- `src/tests/` mirrors the modules, with `src/tests/gpu/mod.rs` exercising GPU
+  storage, tile/layer uploads and the shadow view on a live device. Tile
+  codec snapshots cover the typed-payload envelope and encoded terrain data.
+  `tests/integration/main.rs` gates a module per feature set;
+  `benches/terrain_hot_paths.rs` is `terrain-hot-paths` (`benchmarks.toml`).
 - Steps: the `breadth.acacia-terrain.runtime`, `.terrain2d` and `.render-2d`
   variants; `.authoring`, `.physics`, `.physics-render`, `.shader` and
   `.source` pick integration modules by name, so renaming one breaks its
@@ -147,4 +147,4 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
 - `TerrainPlugin3D`, `TerrainRenderPlugin3D`, `terrain2d::{TerrainPlugin2D,TerrainRenderPlugin2D}` (`acacia-runtime`, editor manifest).
 - `register_terrain_descriptor`, `terrain2d::register_terrain_2d_descriptor` (`acacia-build`); `TERRAIN_SHADER_VARIANTS`, `terrain2d::SHAPE_SHADER_VARIANTS`.
-- `script`: the script API, split as C# splits `Terrain2D` and `Terrain3D`: `script::terrain2d` (`terrain2d`) holds the shape terrain node, `ShapePointStyle` and `TerrainError`, `script::terrain3d` (`terrain3d`) the heightmap terrain node, data assets, `StreamingConfig` and streaming source. `Terrain3D`'s collider material and collision groups read the loaded `TerrainData`, the values the C ABI's `acacia_terrain3d_get_physics` returns.
+- `script`: the script API, split as C# splits `Terrain2D` and `Terrain3D`: `script::terrain2d` (`terrain2d`) holds the shape terrain node, `ShapePointStyle` and `TerrainError`, `script::terrain3d` (`terrain3d`) the heightmap terrain node, data assets, `StreamingConfig` and streaming source. `Terrain3D`'s collider material and collision groups read the loaded `TerrainData`, the values the C ABI's `acacia_terrain3d_get_physics` returns. With `native-scripts`, `Terrain3D::of`, the samples, `is_hole`, `raycast` and the tile writes take the context and the node first, read the world only by name through `ScriptCtx`, and run `TerrainSurface` and the `engine::terrain3d` tile functions the C ABI runs. A tile create fills the cell's `TerrainTile` child streaming spawned, and returns `NotSpawned` before there is one; the C ABI spawns it.
