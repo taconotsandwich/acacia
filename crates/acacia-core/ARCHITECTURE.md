@@ -19,7 +19,7 @@ Package: `acacia-core`. Zone: runtime.
   machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`), the seeded `Random` stream and value
   `Noise`, the `AssetId` derivations, `DependencyGraph` ordering and `SlotTable` generations.
 - Owns the playback contract every animator shares (`playback`).
-- Owns `RingBuffer`, a bounded first-in, first-out buffer, and `OverflowPolicy`.
+- Owns `RingBuffer`, a bounded first-in, first-out buffer, `OverflowPolicy` and `ObjectPool`, a value pool.
 - Re-exports the component registry types of `acacia-reflect` (`ComponentRegistry`, `ComponentTypeId`, `ComponentInfo`, ...).
 - Owns the setting model (`setting`): `SettingSchema` and `SettingField` (with `former_names`), `SettingValue`, `SettingBlock`, `SettingOverride` and `SettingError`, which zones and other override layers share.
 - Builds with and without `std` (default on). Holds no world, systems, plugins, I/O or logging.
@@ -42,6 +42,7 @@ Package: `acacia-core`. Zone: runtime.
 | `entity` | `Entity`, `EntityId`, `ArchetypeId`, `EntityMeta` |
 | `slot_map` | `SlotTable<T>`, generational slot storage |
 | `ring_buffer` | `RingBuffer<T>`, a first-in, first-out buffer of at most a fixed number of values, and `OverflowPolicy` |
+| `object_pool` | `ObjectPool<T>`, values made once and handed out again, with get, release and destroy hooks |
 | `dependency_graph` | `DependencyGraph` over dense indices, with a stable topological order |
 | `hash`, `random` | `const fn` FNV-1a (32 and 64 bit, streaming `Fnv1a64`) and SplitMix64 with 24-bit unit floats |
 | `noise` | `Noise`: seeded lattice value noise and fBm in 2D and 3D, in [-1, 1); C# `Acacia.Engine.Mathematics.Noise` gives the same bits. `acacia-vfx` curl noise and the terrain `NoiseTool` sample it |
@@ -61,19 +62,19 @@ Package: `acacia-core`. Zone: runtime.
   is valid only within one process.
 - `Entity` and `EntityId`: the runtime handle (index and generation in a `u64`) and the UUID that node
   files and saves store. `acacia-ecs` keeps the mapping and an `EntityMeta` per slot.
-- `ClockId`: a `Copy` clock name. `ClockId::GAME` and `ClockId::REAL` are
-  built in; `acacia_app::Time` keys its clocks by it.
+- `ClockId`: a `Copy` clock name; `ClockId::GAME` and `ClockId::REAL` are built in; `acacia_app::Time` keys its clocks by it.
 - `PlaybackTable`: one animator's playbacks, used by `acacia-animation2d` and `acacia-animation3d`.
   `PlaybackRow` and `PlaybackHistory` are the form every animator answers inspection in, so a reader
   needs no animator crate.
 - `DependencyGraph`: collapses duplicate edges and takes the lowest ready index first.
   `has_unique_topological_order` tells a scheduler whether a graph has parallel work. Used by
   `acacia-ecs`, `acacia-import`, `acacia-net` and `acacia-audio-source-graph`.
-- `SlotTable<T>`: generations start at 1; a slot whose generation reaches
-  `u32::MAX` is retired instead of wrapping.
+- `SlotTable<T>`: generations start at 1; a slot whose generation reaches `u32::MAX` retires, never wrapping.
 - `RingBuffer<T>`: index 0 is the oldest value; a push to a full buffer
   drops the oldest under `OverwriteOldest` and hands the value back under
-  `Error`. Scripts reach it as `acacia::collections::RingBuffer`.
+  `Error`. Scripts reach it and `ObjectPool` through `acacia::collections`.
+- `ObjectPool<T>`: `get` reuses the latest released value first; `release` keeps at most `max_size` values,
+  destroys the rest and refuses a value when none is out. Dropping the pool destroys what it holds.
 - `SaveTask<T>`: an async save operation's result, polled without blocking; dropping it detaches the
   operation. It is `Sync` for any `Send` output, so a script can hold one.
 - Save slots are named: `validate_slot_name` accepts 1 to `MAX_SLOT_NAME_LEN` lowercase ASCII letters,

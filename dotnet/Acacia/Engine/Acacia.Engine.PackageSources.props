@@ -1182,6 +1182,7 @@
     <Compile Include="Collections/KdTree3D.cs" />
     <Compile Include="Collections/NearestResult2D.cs" />
     <Compile Include="Collections/NearestResult3D.cs" />
+    <Compile Include="Collections/ObjectPool.cs" />
     <Compile Include="Collections/OverflowPolicy.cs" />
     <Compile Include="Collections/QueryInput.cs" />
     <Compile Include="Collections/RayHit.cs" />

@@ -1241,6 +1241,7 @@ files = [
   "Collections/KdTree3D.cs",
   "Collections/NearestResult2D.cs",
   "Collections/NearestResult3D.cs",
+  "Collections/ObjectPool.cs",
   "Collections/OverflowPolicy.cs",
   "Collections/QueryInput.cs",
   "Collections/RayHit.cs",
@@ -3425,6 +3426,7 @@ requirements = [["acacia-collections"]]
 files = [
   "CollectionsBvhTreeTests.cs",
   "CollectionsKdTreeTests.cs",
+  "CollectionsObjectPoolTests.cs",
   "CollectionsRingBufferTests.cs",
   "CollectionsSpatialMapTests.cs",
 ]

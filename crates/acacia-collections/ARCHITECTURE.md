@@ -35,7 +35,7 @@ Package: `acacia-collections`. Zone: runtime.
 | `spatial_map` | `SpatialMap2D`, `SpatialMap3D` and their configs; the region tree storage in `src/spatial_map/tree.rs` and the traversals in `src/spatial_map/query.rs`, the overlap walk and the best-first search, both generic over `Space` |
 | `kd_tree` | `KdTree2D`, `KdTree3D`, `NearestResult2D`, `NearestResult3D` over the generic `PointTree`; construction in `src/kd_tree/build.rs`, search in `src/kd_tree/query.rs` |
 | `bvh_tree` | `BvhTree3D`, `RayHit`; traversal in `src/bvh_tree/query.rs` |
-| `src/script.rs` | Explicit opt-in script API re-exports, `RingBuffer` and `OverflowPolicy` from `acacia-core` among them |
+| `src/script.rs` | Explicit opt-in script API re-exports, `RingBuffer`, `OverflowPolicy` and `ObjectPool` from `acacia-core` among them |
 
 ## Key types
 
@@ -93,7 +93,7 @@ Package: `acacia-collections`. Zone: runtime.
 
 ## Dependencies
 
-- Workspace: `acacia-core`, for `Aabb3D`, `Rect`, `Frustum` and the `RingBuffer`
+- Workspace: `acacia-core`, for `Aabb3D`, `Rect`, `Frustum`, the `ObjectPool` and the `RingBuffer`
   its script API re-exports, without default features. External: `glam`,
   `parry3d`, `smallvec`.
 - Dependents: `acacia-collections-ffi` and the `acacia` facade, behind
@@ -119,4 +119,4 @@ Package: `acacia-collections`. Zone: runtime.
 
 - `SpatialMap2D::new`, `SpatialMap3D::new` and their `build`,
   `KdTree2D::build`, `KdTree3D::build`, `BvhTree3D::build`.
-- `script`: opt-in script surface re-exporting the spatial containers, their configs, handles and query hits, and `RingBuffer` and `OverflowPolicy` from `acacia-core`, so they sit beside the C# `Collections` twins.
+- `script`: opt-in script surface re-exporting the spatial containers, their configs, handles and query hits, and `RingBuffer`, `OverflowPolicy` and `ObjectPool` from `acacia-core`, so they sit beside the C# `Collections` twins.

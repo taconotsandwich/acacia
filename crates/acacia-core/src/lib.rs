@@ -33,6 +33,7 @@ pub mod graphics;
 pub mod hash;
 mod node_pose;
 mod noise;
+mod object_pool;
 mod oriented_box;
 pub mod persistence;
 pub mod physics;
@@ -79,6 +80,7 @@ pub use graphics::{
 pub use hash::{Fnv1a64, fnv1a32, fnv1a64};
 pub use node_pose::{NodePose2D, NodePose3D};
 pub use noise::Noise;
+pub use object_pool::ObjectPool;
 pub use oriented_box::OrientedBox;
 pub use persistence::{
     AutoSaveConfig, MAX_SLOT_NAME_LEN, OptionsChangedHandle, PersistenceError, PersistenceFieldSchema,

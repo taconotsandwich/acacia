@@ -2040,6 +2040,17 @@ acacia-collections	Acacia.Engine	method	KdTree3D	len	self	script
 acacia-collections	Acacia.Engine	method	KdTree3D	nearest	self|fallible	script
 acacia-collections	Acacia.Engine	method	KdTree3D	within_radius	self	script
 acacia-collections	Acacia.Engine	method	KdTree3D	within_radius_into	self	script
+acacia-collections	Acacia.Engine	method	ObjectPool	clear	self	script
+acacia-collections	Acacia.Engine	method	ObjectPool	count_active	self	script
+acacia-collections	Acacia.Engine	method	ObjectPool	count_all	self	script
+acacia-collections	Acacia.Engine	method	ObjectPool	count_inactive	self	script
+acacia-collections	Acacia.Engine	method	ObjectPool	get	self	script
+acacia-collections	Acacia.Engine	method	ObjectPool	max_size	self	script
+acacia-collections	Acacia.Engine	method	ObjectPool	new	assoc	script
+acacia-collections	Acacia.Engine	method	ObjectPool	release	self|fallible	script
+acacia-collections	Acacia.Engine	method	ObjectPool	with_on_destroy	self	script
+acacia-collections	Acacia.Engine	method	ObjectPool	with_on_get	self	script
+acacia-collections	Acacia.Engine	method	ObjectPool	with_on_release	self	script
 acacia-collections	Acacia.Engine	method	RingBuffer	back	self|fallible	script
 acacia-collections	Acacia.Engine	method	RingBuffer	capacity	self	script
 acacia-collections	Acacia.Engine	method	RingBuffer	clear	self	script
@@ -2094,6 +2105,7 @@ acacia-collections	Acacia.Engine	struct	KdTree2D			script
 acacia-collections	Acacia.Engine	struct	KdTree3D			script
 acacia-collections	Acacia.Engine	struct	NearestResult2D		pub_fields=value,position,distance_sq	script
 acacia-collections	Acacia.Engine	struct	NearestResult3D		pub_fields=value,position,distance_sq	script
+acacia-collections	Acacia.Engine	struct	ObjectPool			script
 acacia-collections	Acacia.Engine	struct	RayHit		pub_fields=value,distance	script
 acacia-collections	Acacia.Engine	struct	RingBuffer			script
 acacia-collections	Acacia.Engine	struct	SpatialHandle			script
