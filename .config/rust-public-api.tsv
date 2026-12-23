@@ -7270,6 +7270,7 @@ acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	SLEEPING_STATE		script
 acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	VELOCITY_VECTORS		script
 acacia-physics3d	Acacia.Engine	data_enum	Collider3D			script
 acacia-physics3d	Acacia.Engine	data_enum	QueryShape3D			script
+acacia-physics3d	Acacia.Engine	data_enum	RigidbodyError			script
 acacia-physics3d	Acacia.Engine	enum	QueryTriggerMode3D			script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	entity_a		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	entity_b		script
@@ -7329,22 +7330,39 @@ acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	set	self	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	symmetric_difference	self	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	toggle	self	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	union	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	add_force	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	add_force_at_position	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	add_impulse	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	add_impulse_at_position	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	add_torque	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	add_torque_impulse	ctx|fallible	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	angular_damping	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	angular_velocity	ctx|fallible	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	body_type	self	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	ccd_enabled	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	center_of_mass	ctx|fallible	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	freeze_position	self	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	freeze_rotation	self	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	gravity_scale	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	is_sleeping	ctx|fallible	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	linear_damping	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	linear_velocity	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	mass	ctx|fallible	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	mass_override	self|fallible	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	move_position	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	move_rotation	ctx|fallible	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_angular_damping	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_angular_velocity	ctx|fallible	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_body_type	self	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_ccd_enabled	self	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_freeze_position	self	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_freeze_rotation	self	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_gravity_scale	self	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_linear_damping	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_linear_velocity	ctx|fallible	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_mass_override	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	sleep	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	wake_up	ctx|fallible	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_angular_damping	self	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_body_type	self	script
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_ccd_enabled	self	script
@@ -7377,6 +7395,14 @@ acacia-physics3d	Acacia.Engine	variant	QueryTriggerMode3D	Collide	unit	script
 acacia-physics3d	Acacia.Engine	variant	QueryTriggerMode3D	Ignore	unit	script
 acacia-physics3d	Acacia.Engine	variant	QueryTriggerMode3D	Only	unit	script
 acacia-physics3d	Acacia.Engine	variant	QueryTriggerMode3D	UseGlobal	unit	script
+acacia-physics3d	Acacia.Engine	variant	RigidbodyError	InvalidAngularDamping	data	script
+acacia-physics3d	Acacia.Engine	variant	RigidbodyError	InvalidGravityScale	data	script
+acacia-physics3d	Acacia.Engine	variant	RigidbodyError	InvalidLinearDamping	data	script
+acacia-physics3d	Acacia.Engine	variant	RigidbodyError	InvalidMassOverride	data	script
+acacia-physics3d	Acacia.Engine	variant	RigidbodyError	MissingPhysicsWorld	unit	script
+acacia-physics3d	Acacia.Engine	variant	RigidbodyError	MissingRigidbody	unit	script
+acacia-physics3d	Acacia.Engine	variant	RigidbodyError	NotFinite	data	script
+acacia-physics3d	Acacia.Engine	variant	RigidbodyError	ZeroRotation	data	script
 acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Box	half_extents		script
 acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Capsule	half_height		script
 acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Capsule	radius		script

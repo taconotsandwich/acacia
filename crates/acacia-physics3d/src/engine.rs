@@ -4,6 +4,7 @@
 //! C ABI exports enforcing the same validation rules without side effects.
 
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
+use acacia_ecs::transform3d::Transform3D;
 use acacia_physics_core::RigidbodyError;
 use glam::{BVec3, Vec3};
 use smallvec::SmallVec;
@@ -90,6 +91,18 @@ pub fn apply_set_rigidbody_3d(target: &mut Rigidbody3D, next: Rigidbody3D) {
 /// Byte offsets of `Rigidbody3D` fields used by native plugin layout checks.
 pub fn rigidbody_3d_field_offsets() -> (usize, usize) {
     Rigidbody3D::field_offsets()
+}
+
+/// The mass a rigidbody reads as before its body is built: its mass
+/// override, or 1.
+pub fn unbuilt_mass(rigidbody: &Rigidbody3D) -> f32 {
+    rigidbody.mass_override().unwrap_or(1.0)
+}
+
+/// The center of mass a rigidbody reads as before its body is built: the
+/// local position of its node, or the origin when the node has no transform.
+pub fn unbuilt_center_of_mass(transform: Option<&Transform3D>) -> Vec3 {
+    transform.map_or(Vec3::ZERO, |transform| transform.local_position())
 }
 
 /// Construct a [`CollisionEvent3D`] from backend contact storage without

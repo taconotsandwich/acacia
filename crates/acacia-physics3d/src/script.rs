@@ -13,3 +13,5 @@ pub use crate::QueryShape3D;
 pub use crate::QueryTriggerMode3D;
 pub use crate::Rigidbody3D;
 pub use crate::TriggerEvent3D;
+#[cfg(feature = "native-scripts")]
+pub use acacia_physics_core::config::RigidbodyError;

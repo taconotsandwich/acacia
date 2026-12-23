@@ -4301,6 +4301,8 @@ dependencies = [
  "acacia-events",
  "acacia-node",
  "acacia-physics-core",
+ "acacia-physics3d",
+ "acacia-script-host",
  "bitflags 2.13.2",
  "glam 0.34.2",
  "hashbrown 0.17.1",

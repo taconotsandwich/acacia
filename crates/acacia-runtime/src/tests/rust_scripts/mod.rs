@@ -130,6 +130,22 @@ fn terrain_scripts_reach_the_gpu_release_queue_by_its_bare_type_name() {
     );
 }
 
+/// A script's `Rigidbody3D` calls reach the physics world and the force buffer
+/// by their bare type names.
+#[cfg(feature = "acacia-physics3d")]
+#[test]
+fn rigidbody_scripts_reach_the_3d_physics_world_and_force_buffer_by_name() {
+    let resources = super::wiring::build_resource_access_registry();
+    assert_eq!(
+        resources.resolve("PhysicsWorld3D").map(|accessor| accessor.type_id()),
+        Some(std::any::TypeId::of::<acacia_physics3d::PhysicsWorld3D>())
+    );
+    assert_eq!(
+        resources.resolve("ForceBuffer3D").map(|accessor| accessor.type_id()),
+        Some(std::any::TypeId::of::<acacia_physics3d::ForceBuffer3D>())
+    );
+}
+
 /// The name a script writes in `resource_read(..)` is the bare type name, and it
 /// must resolve to the host's own `ScreenSize` id - the id the window and editor
 /// viewport layers insert the resource under.

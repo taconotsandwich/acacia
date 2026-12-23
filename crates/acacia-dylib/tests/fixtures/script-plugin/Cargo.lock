@@ -20,6 +20,7 @@ dependencies = [
  "acacia-node",
  "acacia-particles2d",
  "acacia-particles3d",
+ "acacia-physics3d",
  "acacia-script-rs",
  "acacia-terrain",
  "acacia-tree",
@@ -458,6 +459,45 @@ dependencies = [
  "thiserror",
  "uuid",
  "windows-sys",
+]
+
+[[package]]
+name = "acacia-physics-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-inspection",
+ "bitflags",
+ "glam 0.34.2",
+ "hashbrown 0.17.1",
+ "serde",
+ "thiserror",
+ "uuid",
+ "web-time",
+]
+
+[[package]]
+name = "acacia-physics3d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-events",
+ "acacia-node",
+ "acacia-physics-core",
+ "acacia-script-host",
+ "bitflags",
+ "glam 0.34.2",
+ "hashbrown 0.17.1",
+ "serde",
+ "smallvec",
 ]
 
 [[package]]
