@@ -15,6 +15,7 @@ use acacia_inspection::{
 };
 use acacia_web_bundle_server::{ReplayStream, WebBundleRoutes};
 use tungstenite::error::ProtocolError;
+use tungstenite::protocol::WebSocketConfig;
 use tungstenite::{Message, WebSocket};
 
 use super::browser::launch_query;
@@ -28,6 +29,20 @@ const POLL_TICK: Duration = Duration::from_millis(15);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 pub(super) const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_PENDING_FRAMES: usize = 256;
+/// The bytes of all the frames that wait for a player: as many as one frame
+/// may hold, so that any frame can wait.
+const MAX_PENDING_BYTES: usize = MAX_FRAME_BYTES;
+/// The reason a client is refused that sends no whole frame in its handshake.
+const HELLO_TIMED_OUT: &str = "no ClientHello before the handshake timed out";
+/// How many connections may be in their handshake at once, each on a thread
+/// of its own. One more is closed unread.
+const MAX_HANDSHAKES: usize = 8;
+/// How long the accept loop waits after a failed accept, such as one for
+/// which the process has no descriptor left, before it accepts again.
+const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
+/// The bytes of the `u32` length that starts each frame, which a WebSocket
+/// message carries ahead of the frame.
+const FRAME_LENGTH_BYTES: usize = size_of::<u32>();
 
 /// The two ends of the relay.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,10 +64,14 @@ struct RelayHub {
     /// The id of the last connection attached to either side.
     last_id: u64,
     pending_to_player: VecDeque<Vec<u8>>,
+    /// The bytes of `pending_to_player`.
+    pending_bytes: usize,
     /// The `ClientHello` of the attached client, if it was admitted. Each
     /// player that attaches gets it first, since a reloaded page has not seen
     /// it and would refuse the client's frames.
     client_hello: Option<Vec<u8>>,
+    /// How many connections are in their handshake.
+    handshakes: usize,
 }
 
 impl RelayHub {
@@ -75,6 +94,7 @@ impl RelayHub {
             {
                 let _ = frames.send(frame);
             }
+            self.pending_bytes = 0;
         } else {
             self.client_hello = None;
         }
@@ -103,7 +123,8 @@ impl RelayHub {
     }
 
     /// Send `frame` to `side`. One for a player that is not connected waits
-    /// for it, one for a client is dropped.
+    /// for it while `MAX_PENDING_FRAMES` and `MAX_PENDING_BYTES` leave room,
+    /// one for a client is dropped.
     fn forward(&mut self, side: Side, frame: Vec<u8>) {
         let undelivered = match self.peer(side) {
             Some(peer) => peer.frames.send(frame).err().map(|error| error.0),
@@ -112,9 +133,35 @@ impl RelayHub {
         if let Some(frame) = undelivered
             && side == Side::Player
             && self.pending_to_player.len() < MAX_PENDING_FRAMES
+            && self.pending_bytes + frame.len() <= MAX_PENDING_BYTES
         {
+            self.pending_bytes += frame.len();
             self.pending_to_player.push_back(frame);
         }
+    }
+}
+
+/// A place among the `MAX_HANDSHAKES` connections that may be in their
+/// handshake at once, which it gives back when dropped.
+struct HandshakeSlot {
+    hub: Arc<Mutex<RelayHub>>,
+}
+
+impl HandshakeSlot {
+    /// `None` while every place is taken.
+    fn take(hub: &Arc<Mutex<RelayHub>>) -> Option<Self> {
+        let mut locked = lock(hub);
+        if locked.handshakes >= MAX_HANDSHAKES {
+            return None;
+        }
+        locked.handshakes += 1;
+        Some(Self { hub: Arc::clone(hub) })
+    }
+}
+
+impl Drop for HandshakeSlot {
+    fn drop(&mut self) {
+        lock(&self.hub).handshakes -= 1;
     }
 }
 
@@ -203,9 +250,10 @@ impl WebInspectRelay {
             workers: Mutex::new(Vec::new()),
         });
         let accept_relay = Arc::clone(&relay);
+        let accept = move || listener.accept().map(|(stream, _)| stream);
         let handle = std::thread::Builder::new()
             .name("acacia-web-inspect-listen".to_owned())
-            .spawn(move || accept_client_loop(listener, accept_relay))
+            .spawn(move || accept_client_loop(accept_relay, accept))
             .map_err(|source| RunError::WebRelayThreadSpawn { source })?;
         relay.push_worker(handle);
         Ok(relay)
@@ -243,7 +291,7 @@ impl WebInspectRelay {
     }
 
     fn handle_player_ws(self: &Arc<Self>, stream: ReplayStream) {
-        let Ok(socket) = tungstenite::accept(stream) else {
+        let Ok(socket) = tungstenite::accept_with_config(stream, Some(websocket_config(MAX_FRAME_BYTES))) else {
             return;
         };
         let relay = Arc::clone(self);
@@ -257,22 +305,28 @@ impl WebInspectRelay {
 
     fn handle_client_ws(self: &Arc<Self>, stream: ReplayStream) {
         self.serve_client("acacia-web-inspect-client-ws", move |_| {
-            let socket = tungstenite::accept(stream).ok()?;
+            let config = websocket_config(MAX_HANDSHAKE_FRAME_BYTES);
+            let socket = tungstenite::accept_with_config(stream, Some(config)).ok()?;
             Some(ClientPeer::WebSocket(Box::new(socket)))
         });
     }
 
-    /// Serves a client on a thread of its own. `connect` gives its transport,
-    /// or `None` for a connection to drop.
+    /// Serves a client on a thread of its own, unless `MAX_HANDSHAKES`
+    /// connections are in their handshake: then `connect` is dropped, and the
+    /// connection with it. `connect` gives the client's transport, or `None`
+    /// for a connection to drop.
     fn serve_client(
         self: &Arc<Self>,
         thread_name: &str,
         connect: impl FnOnce(&AtomicBool) -> Option<ClientPeer> + Send + 'static,
     ) {
+        let Some(slot) = HandshakeSlot::take(&self.hub) else {
+            return;
+        };
         let relay = Arc::clone(self);
         let serve = move || {
             if let Some(peer) = connect(&relay.stop) {
-                relay_client(peer, &relay);
+                relay_client(peer, &relay, slot);
             }
         };
         if let Ok(handle) = std::thread::Builder::new().name(thread_name.to_owned()).spawn(serve) {
@@ -318,10 +372,13 @@ impl WebBundleRoutes for WebInspectRelay {
     }
 }
 
-fn accept_client_loop(listener: TcpListener, relay: Arc<WebInspectRelay>) {
+/// Serves each connection that `accept` gives until the relay stops. A failed
+/// accept is logged and tried again after `ACCEPT_RETRY_DELAY`, so that a
+/// moment without descriptors does not end the relay for good.
+fn accept_client_loop(relay: Arc<WebInspectRelay>, mut accept: impl FnMut() -> io::Result<TcpStream>) {
     while !relay.stop.load(Ordering::Relaxed) {
-        match listener.accept() {
-            Ok((stream, _)) => {
+        match accept() {
+            Ok(stream) => {
                 let _ = stream.set_nonblocking(false);
                 let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
                 relay.serve_client("acacia-web-inspect-client", move |stop| {
@@ -331,7 +388,10 @@ fn accept_client_loop(listener: TcpListener, relay: Arc<WebInspectRelay>) {
             Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
                 std::thread::sleep(POLL_TICK);
             }
-            Err(_) => break,
+            Err(error) => {
+                eprintln!("Web inspect relay could not accept a connection: {error}");
+                std::thread::sleep(ACCEPT_RETRY_DELAY);
+            }
         }
     }
 }
@@ -414,7 +474,8 @@ pub(super) fn detect_client_peer(stream: TcpStream, stop: &AtomicBool, deadline:
     let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
     match detect_client_prefix(stop, deadline, |buf| stream.peek(buf))? {
         DetectedPrefix::WebSocket => {
-            let socket = tungstenite::accept(ReplayStream::new(Vec::new(), stream)).ok()?;
+            let config = websocket_config(MAX_HANDSHAKE_FRAME_BYTES);
+            let socket = tungstenite::accept_with_config(ReplayStream::new(Vec::new(), stream), Some(config)).ok()?;
             Some(ClientPeer::WebSocket(Box::new(socket)))
         }
         DetectedPrefix::Tcp => Some(ClientPeer::Tcp {
@@ -429,13 +490,17 @@ pub(super) fn detect_client_peer(stream: TcpStream, stop: &AtomicBool, deadline:
 /// frames until it, a newer client or the relay ends. Any other client is told
 /// why with `AuthRejected` and closed: the player has one socket for every
 /// client, so no frame of a client that has not shown the token may reach it.
-fn relay_client(mut peer: ClientPeer, relay: &WebInspectRelay) {
+/// The client holds `slot` while the relay reads its first frame, and may send
+/// frames above `MAX_HANDSHAKE_FRAME_BYTES` only once admitted.
+fn relay_client(mut peer: ClientPeer, relay: &WebInspectRelay, slot: HandshakeSlot) {
     let stream = peer.tcp_stream();
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(POLL_TICK));
     let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
 
-    let hello = match read_hello(&mut peer, &relay.token, &relay.stop) {
+    let admission = read_hello(&mut peer, &relay.token, &relay.stop);
+    drop(slot);
+    let hello = match admission {
         Admission::Admitted(hello) => hello,
         Admission::Refused(reason) => {
             if let Ok(frame) = encode_frame(&WireMessage::AuthRejected { reason }) {
@@ -445,6 +510,9 @@ fn relay_client(mut peer: ClientPeer, relay: &WebInspectRelay) {
         }
         Admission::Ended => return,
     };
+    if let ClientPeer::WebSocket(socket) = &mut peer {
+        socket.set_config(|config| *config = websocket_config(MAX_FRAME_BYTES));
+    }
     let attachment = Attachment::admit(&relay.hub, hello);
     while !relay.stop.load(Ordering::Relaxed) {
         loop {
@@ -475,7 +543,7 @@ fn read_hello(peer: &mut ClientPeer, token: &InspectToken, stop: &AtomicBool) ->
         let message = match poll_client_message(peer, MAX_HANDSHAKE_FRAME_BYTES) {
             Ok(Some(message)) => message,
             Ok(None) if Instant::now() < deadline => continue,
-            Ok(None) => return Admission::Refused("no ClientHello before the handshake timed out".to_owned()),
+            Ok(None) => return Admission::Refused(HELLO_TIMED_OUT.to_owned()),
             Err(RemoteWireError::IO(_)) => return Admission::Ended,
             Err(error) => return Admission::Refused(error.to_string()),
         };
@@ -575,6 +643,16 @@ fn pump_player_ws(mut socket: WebSocket<ReplayStream>, relay: Arc<WebInspectRela
             Err(_) => return,
         }
     }
+}
+
+/// The limits of a WebSocket that carries frames of at most `max_len` bytes,
+/// so that tungstenite refuses a longer message from its header and never
+/// buffers it.
+fn websocket_config(max_len: usize) -> WebSocketConfig {
+    let max_message = FRAME_LENGTH_BYTES + max_len;
+    WebSocketConfig::default()
+        .max_message_size(Some(max_message))
+        .max_frame_size(Some(max_message))
 }
 
 /// Reads one message from `socket`: a frame of at most `max_len` bytes, or

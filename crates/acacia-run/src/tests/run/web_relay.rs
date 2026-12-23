@@ -192,6 +192,132 @@ fn a_client_that_stalls_in_its_hello_is_refused_when_the_handshake_times_out() {
 }
 
 #[test]
+fn a_websocket_client_sends_messages_past_the_hello_limit_only_once_admitted() {
+    let token = InspectToken::generate();
+    let relay = relay_with(&token);
+    let player = Attachment::new(&relay.hub, Side::Player);
+    let too_long = u64::try_from(FRAME_LENGTH_BYTES + MAX_HANDSHAKE_FRAME_BYTES + 1).unwrap();
+    let mut header = vec![0x82, 0x80 | 127];
+    header.extend_from_slice(&too_long.to_be_bytes());
+    header.extend_from_slice(&[0; 4]);
+    let long = WireMessage::AuthRejected {
+        reason: "x".repeat(2 * MAX_HANDSHAKE_FRAME_BYTES),
+    };
+
+    for route in [Route::PortWebSocket, Route::PageWebSocket] {
+        let mut refused = TestClient::connect(&relay, route);
+        let TestClient::WebSocket(socket) = &mut refused else {
+            panic!("{route:?} gives a WebSocket");
+        };
+        socket.get_mut().write_all(&header).unwrap();
+        let reply = refused.recv();
+        assert!(is_rejection(&reply), "{route:?}");
+        assert_ne!(
+            reply,
+            WireMessage::AuthRejected {
+                reason: HELLO_TIMED_OUT.to_owned()
+            },
+            "{route:?} refuses the message from its header"
+        );
+        assert!(refused.ends(), "{route:?}");
+
+        let mut admitted = TestClient::connect(&relay, route);
+        admitted.send(&hello(&token));
+        assert_eq!(
+            player.frames.recv_timeout(WAIT),
+            Ok(encode_frame(&hello(&token)).unwrap()),
+            "{route:?}"
+        );
+        admitted.send(&long);
+        assert_eq!(
+            player.frames.recv_timeout(WAIT),
+            Ok(encode_frame(&long).unwrap()),
+            "{route:?}"
+        );
+    }
+    relay.shutdown();
+}
+
+#[test]
+fn a_connection_past_the_handshakes_in_progress_is_closed_unread() {
+    let token = InspectToken::generate();
+    let relay = relay_with(&token);
+    let player = Attachment::new(&relay.hub, Side::Player);
+    let mut stalled: Vec<_> = (0..MAX_HANDSHAKES)
+        .map(|_| {
+            let mut client = TestClient::connect(&relay, Route::Tcp);
+            client.send_frame(16u32.to_be_bytes().to_vec());
+            client
+        })
+        .collect();
+
+    let mut tcp = TestClient::connect(&relay, Route::Tcp);
+    tcp.send(&hello(&token));
+    assert!(tcp.ends());
+    let (mut ours, theirs) = page_connection();
+    assert!(offer_from_page(&relay, "/__acacia/inspect/client", theirs));
+    assert_eq!(ours.read(&mut [0; 1]).unwrap(), 0);
+    assert!(lock(&relay.hub).client.is_none());
+    assert_eq!(player.frames.try_recv(), Err(TryRecvError::Empty));
+
+    for client in &mut stalled {
+        assert!(is_rejection(&client.recv()));
+    }
+    assert_eq!(lock(&relay.hub).handshakes, 0, "a refused client gives back its slot");
+    let mut admitted = TestClient::connect(&relay, Route::Tcp);
+    admitted.send(&hello(&token));
+    assert_eq!(
+        player.frames.recv_timeout(WAIT),
+        Ok(encode_frame(&hello(&token)).unwrap())
+    );
+    assert_eq!(lock(&relay.hub).handshakes, 0, "an admitted client gives back its slot");
+    relay.shutdown();
+}
+
+#[test]
+fn a_handshake_slot_is_given_back_when_dropped() {
+    let hub = Arc::default();
+    let mut slots: Vec<_> = (0..MAX_HANDSHAKES)
+        .map(|_| HandshakeSlot::take(&hub).unwrap())
+        .collect();
+    assert!(HandshakeSlot::take(&hub).is_none());
+    drop(slots.pop());
+    assert!(HandshakeSlot::take(&hub).is_some());
+    assert_eq!(lock(&hub).handshakes, MAX_HANDSHAKES - 1);
+}
+
+#[test]
+fn the_accept_loop_serves_connections_after_a_failed_accept() {
+    let token = InspectToken::generate();
+    let relay = relay_with(&token);
+    let player = Attachment::new(&relay.hub, Side::Player);
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let addr = listener.local_addr().unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let mut failed = false;
+    let accept = move || {
+        if !std::mem::replace(&mut failed, true) {
+            return Err(io::Error::other("no descriptor left"));
+        }
+        listener.accept().map(|(stream, _)| stream)
+    };
+    let accepting = {
+        let relay = Arc::clone(&relay);
+        std::thread::spawn(move || accept_client_loop(relay, accept))
+    };
+
+    let mut client = TcpStream::connect(addr).unwrap();
+    client.set_read_timeout(Some(WAIT)).unwrap();
+    client.write_all(&encode_frame(&hello(&token)).unwrap()).unwrap();
+    assert_eq!(
+        player.frames.recv_timeout(WAIT),
+        Ok(encode_frame(&hello(&token)).unwrap())
+    );
+    relay.shutdown();
+    accepting.join().unwrap();
+}
+
+#[test]
 fn an_admitted_client_takes_the_place_of_the_last_and_a_refused_one_takes_none() {
     let token = InspectToken::generate();
     let relay = relay_with(&token);
@@ -380,4 +506,20 @@ fn frames_wait_for_the_next_player_up_to_a_limit_and_never_for_a_client() {
     lock(&hub).forward(Side::Client, frame("lost"));
     let client = Attachment::new(&hub, Side::Client);
     assert_eq!(client.frames.try_recv(), Err(TryRecvError::Empty));
+}
+
+#[test]
+fn frames_wait_for_the_next_player_up_to_a_limit_of_bytes() {
+    let hub = Arc::default();
+    let lengths = |player: &Attachment| player.frames.try_iter().map(|frame| frame.len()).collect::<Vec<_>>();
+    lock(&hub).forward(Side::Player, vec![0; MAX_PENDING_BYTES - 1]);
+    lock(&hub).forward(Side::Player, frame("no"));
+    lock(&hub).forward(Side::Player, frame("y"));
+    let player = Attachment::new(&hub, Side::Player);
+    assert_eq!(lengths(&player), [MAX_PENDING_BYTES - 1, 1]);
+
+    drop(player);
+    lock(&hub).forward(Side::Player, vec![0; MAX_PENDING_BYTES]);
+    let player = Attachment::new(&hub, Side::Player);
+    assert_eq!(lengths(&player), [MAX_PENDING_BYTES]);
 }
