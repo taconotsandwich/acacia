@@ -377,8 +377,85 @@ fn reliable_protocol_inbox_retains_existing_records_until_overflow_disconnect() 
     let overflow = inbox.push(peer, ChannelKind::ReliableOrdered, b"overflow");
     assert!(!overflow.stored);
     assert_eq!(overflow.messages_dropped, 1);
+    assert_eq!(overflow.disconnect, [peer]);
     for value in 0..RAW_INBOX_QUEUE_CAPACITY_PER_PEER {
         assert_eq!(inbox.pop_front().unwrap().2, (value as u64).to_le_bytes());
     }
     assert_eq!(budget.total_bytes(), 0);
+}
+
+#[cfg(feature = "script-bridge")]
+fn inbox_filled_by_one_peer(lossless: bool) -> (Arc<RawInboxBudget>, RawInboxBuffer, ConnectionId) {
+    let budget = Arc::new(RawInboxBudget::default());
+    let mut inbox = RawInboxBuffer::new(budget.clone());
+    inbox.lossless = lossless;
+    let offender = ConnectionId(1);
+    let half = vec![0_u8; RAW_INBOX_BYTE_CAPACITY_PER_PEER / 2];
+    for _ in 0..2 {
+        assert!(inbox.push(offender, ChannelKind::ReliableOrdered, &half).stored);
+    }
+    (budget, inbox, offender)
+}
+
+#[cfg(feature = "script-bridge")]
+#[test]
+fn a_peer_that_fills_the_inbox_bytes_loses_its_oldest_record_to_a_quiet_peer() {
+    let (_budget, mut inbox, offender) = inbox_filled_by_one_peer(false);
+    let quiet = ConnectionId(2);
+
+    let pushed = inbox.push(quiet, ChannelKind::ReliableOrdered, b"quiet");
+
+    assert!(pushed.stored, "the quiet peer's record was refused");
+    assert_eq!(pushed.messages_dropped, 1);
+    assert_eq!(pushed.bytes_dropped, (RAW_INBOX_BYTE_CAPACITY_PER_PEER / 2) as u64);
+    assert!(pushed.disconnect.is_empty());
+    let senders: Vec<ConnectionId> = std::iter::from_fn(|| inbox.pop_front().map(|entry| entry.0)).collect();
+    assert_eq!(senders, [offender, quiet]);
+}
+
+#[cfg(feature = "script-bridge")]
+#[test]
+fn a_lossless_inbox_disconnects_the_peer_that_filled_it_and_keeps_the_quiet_one() {
+    let (budget, mut inbox, offender) = inbox_filled_by_one_peer(true);
+    let quiet = ConnectionId(2);
+
+    let pushed = inbox.push(quiet, ChannelKind::ReliableOrdered, b"quiet");
+
+    assert!(pushed.stored, "the quiet peer's record was refused");
+    assert_eq!(pushed.disconnect, [offender]);
+    assert_eq!(pushed.messages_dropped, 2);
+    let entry = inbox.pop_front().expect("the quiet peer's record is queued");
+    assert_eq!((entry.0, entry.2.as_slice()), (quiet, &b"quiet"[..]));
+    assert!(inbox.pop_front().is_none(), "a record of the disconnected peer stayed");
+    assert_eq!(budget.total_bytes(), 0);
+}
+
+#[cfg(feature = "script-bridge")]
+#[test]
+fn a_full_record_count_takes_the_oldest_record_of_the_lowest_of_the_largest_holders() {
+    let budget = Arc::new(RawInboxBudget::default());
+    let mut inbox = RawInboxBuffer::new(budget);
+    let holders = INBOX_QUEUE_CAPACITY / RAW_INBOX_QUEUE_CAPACITY_PER_PEER;
+    for peer in (1..=holders as u64).rev() {
+        for _ in 0..RAW_INBOX_QUEUE_CAPACITY_PER_PEER {
+            assert!(
+                inbox
+                    .push(ConnectionId(peer), ChannelKind::ReliableOrdered, &[0])
+                    .stored
+            );
+        }
+    }
+    let newcomer = ConnectionId(holders as u64 + 1);
+
+    let pushed = inbox.push(newcomer, ChannelKind::ReliableOrdered, b"new");
+
+    assert!(pushed.stored, "a peer with no records was refused");
+    assert_eq!(pushed.messages_dropped, 1);
+    let mut held = std::collections::HashMap::new();
+    while let Some((peer, _, _)) = inbox.pop_front() {
+        *held.entry(peer).or_insert(0) += 1;
+    }
+    assert_eq!(held[&ConnectionId(1)], RAW_INBOX_QUEUE_CAPACITY_PER_PEER - 1);
+    assert_eq!(held[&ConnectionId(holders as u64)], RAW_INBOX_QUEUE_CAPACITY_PER_PEER);
+    assert_eq!(held[&newcomer], 1);
 }

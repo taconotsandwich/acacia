@@ -101,7 +101,6 @@ impl NetDriver {
                     if let Some(queue) = raw_inbox {
                         let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
                         let outcome = q.push(from, channel, &frame.payload);
-                        let overflowed = q.lossless && outcome.messages_dropped != 0;
                         drop(q);
                         self.record_stats(|stats| {
                             if outcome.stored {
@@ -110,8 +109,10 @@ impl NetDriver {
                             stats.raw_inbox_messages_dropped += outcome.messages_dropped;
                             stats.raw_inbox_bytes_dropped += outcome.bytes_dropped;
                         });
-                        if overflowed {
-                            self.disconnect_protocol_violation(from, "reliable protocol inbox overflow".into());
+                        for &peer in &outcome.disconnect {
+                            self.disconnect_protocol_violation(peer, "reliable protocol inbox overflow".into());
+                        }
+                        if outcome.disconnect.contains(&from) {
                             return;
                         }
                     }

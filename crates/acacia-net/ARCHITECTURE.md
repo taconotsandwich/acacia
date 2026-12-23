@@ -67,9 +67,8 @@ Package: `acacia-networking`. Zone: runtime.
 2. `EarlyUpdate`: `net_replication_transport_receive` feeds the bridge, then
    `net_replication_apply` applies the batches, dispatches script RPCs,
    replays predicted ones and writes the interpolated fields.
-3. `LateUpdate`: `net_validate` (after the late updates of scripts) and
-   `net_interest` run before `net_replication_emit`, which
-   `net_replication_transport_send` follows.
+3. `LateUpdate`: `net_validate` (after the late updates of scripts) and `net_interest` run
+   before `net_replication_emit`, which `net_replication_transport_send` follows.
 4. `net_flush` ends `LateUpdate` and pumps the driver: this frame's sends go out.
 
 ## Invariants and decisions
@@ -81,10 +80,11 @@ Package: `acacia-networking`. Zone: runtime.
 3. The driver is inert until a start builds an endpoint; `NetPlugin` opens
    no socket, no launch key starts a session, and an unconfigured transport
    fails closed. `same_thread` pumps the driver inside `net_drain`.
-4. Every queue is bounded: 4096 commands within 64 MiB, 1024 records per typed
-   inbox, `ENGINE_EVENT_QUEUE_CAPACITY` events, 64 MiB of simulated-link messages
-   per direction and the `MAX_REPLICATION_BRIDGE_BATCHES` family. A payload is at
-   most `MAX_APPLICATION_PAYLOAD_BYTES`.
+4. Every queue is bounded: 4096 commands within 64 MiB, 1024 records per typed inbox,
+   `ENGINE_EVENT_QUEUE_CAPACITY` events, 64 MiB of simulated-link messages per direction
+   and the `MAX_REPLICATION_BRIDGE_BATCHES` family. A payload is at most
+   `MAX_APPLICATION_PAYLOAD_BYTES`. When a raw inbox's shared room runs out, the peer
+   holding most gives way: its oldest record goes, or in lossless mode it is disconnected.
 5. Message type ids hash names (xxh64), never `TypeId`: C# and peers built apart agree.
 6. Each `NetInbox<T>` has one consumer.
 7. Interest and authority drop per-connection state on `NetEvent::Disconnected`;
