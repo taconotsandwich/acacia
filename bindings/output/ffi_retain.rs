@@ -2174,13 +2174,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_is_up();
         #[cfg(feature = "acacia-input")]
-        fn acacia_input_mouse_locked();
-        #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_position();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_scroll_delta();
-        #[cfg(feature = "acacia-input")]
-        fn acacia_input_mouse_visible();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_open_binding_panel();
         #[cfg(feature = "acacia-input")]
@@ -4100,8 +4096,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_is_resizable_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_is_resized_this_frame_by_id();
-        #[cfg(feature = "acacia-window")]
-        fn acacia_window_is_text_input_enabled_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_is_vsync_enabled_by_id();
         #[cfg(feature = "acacia-window")]
@@ -6408,13 +6402,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_is_up as *const () as usize);
     #[cfg(feature = "acacia-input")]
-    black_box(acacia_input_mouse_locked as *const () as usize);
-    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_position as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_scroll_delta as *const () as usize);
-    #[cfg(feature = "acacia-input")]
-    black_box(acacia_input_mouse_visible as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_open_binding_panel as *const () as usize);
     #[cfg(feature = "acacia-input")]
@@ -8334,8 +8324,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_is_resizable_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_resized_this_frame_by_id as *const () as usize);
-    #[cfg(feature = "acacia-window")]
-    black_box(acacia_window_is_text_input_enabled_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_vsync_enabled_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]

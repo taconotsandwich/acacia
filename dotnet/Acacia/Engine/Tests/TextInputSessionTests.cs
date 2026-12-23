@@ -1,16 +1,15 @@
 using System.Text;
 using Acacia.Engine.Input;
 using Acacia.Engine.Mathematics;
-using Acacia.Engine.Window;
 using Acacia.SourceGenerator;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
 /// Text sessions driven through the test world's keyboard: the platform's
-/// composition and commits reach the session, the session holds the main
-/// window's text input, and a blocking session keeps the keyboard from
-/// driving actions.
+/// composition and commits reach the session, sessions end one by one or with
+/// the script session, and a blocking session keeps the keyboard from driving
+/// actions.
 public sealed class TextInputSessionTests
 {
     private const string Gameplay =
@@ -20,7 +19,7 @@ public sealed class TextInputSessionTests
 
     private static bool IsAvailable =>
         NativeInputWorld.IsAvailable
-        && NativeFfiFixture.IsAvailable("window-text-input", "acacia_window_is_text_input_enabled_by_id");
+        && NativeFfiFixture.IsAvailable("text-input-session", "acacia_input_text_session_begin");
 
     [Fact]
     public void PreeditIsVisibleToTheSession()
@@ -57,29 +56,26 @@ public sealed class TextInputSessionTests
     }
 
     [Fact]
-    public void SessionsHoldTheMainWindowsTextInputUntilTheLastEnds()
+    public void SessionsEndOneByOne()
     {
         if (!IsAvailable)
             return;
 
         Run(_ =>
         {
-            Assert.False(Window.Window.Main.TextInputEnabled);
             TextInputSession first = Input.Input.BeginTextInput(
                 new TextInputOptions(default, BlockGameplayKeys: false)
             );
             TextInputSession second = Input.Input.BeginTextInput(new TextInputOptions(new Rect(4f, 8f, 1f, 12f)));
-            Assert.True(Window.Window.Main.TextInputEnabled);
 
             first.Dispose();
             first.Dispose();
             Assert.False(first.IsActive);
             Assert.True(second.IsActive);
-            Assert.True(Window.Window.Main.TextInputEnabled);
 
             second.SetCandidateArea(default);
             second.Dispose();
-            Assert.False(Window.Window.Main.TextInputEnabled);
+            Assert.False(second.IsActive);
             Assert.Throws<InvalidOperationException>(() => second.SetCandidateArea(new Rect(0f, 0f, 1f, 1f)));
         });
     }
@@ -98,7 +94,6 @@ public sealed class TextInputSessionTests
             InputSession.End();
 
             Assert.False(session.IsActive);
-            Assert.False(Window.Window.Main.TextInputEnabled);
             Assert.Equal(string.Empty, session.CommittedThisFrame);
             session.Dispose();
         });

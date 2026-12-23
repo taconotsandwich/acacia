@@ -135,9 +135,8 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 
 ## Testing
 
-- Unit tests in `src/tests/`, a module per area;
-  `src/tests/cursor_input.rs` and `src/tests/injection/` build only with
-  `input-injection`.
+- Unit tests in `src/tests/`, a module per area; `src/tests/injection/`
+  builds only with `input-injection`.
 - Step: `breadth.acacia-window`; `isolation.runtime-wasm-window-check`
   and `isolation.runtime-android-lint` build it for wasm32 and Android
   through `acacia-runtime`.

@@ -10,8 +10,6 @@ pub struct MouseState {
     pub position: [f32; 2],
     pub delta: [f32; 2],
     pub scroll_delta: [f32; 2],
-    pub locked: bool,
-    pub visible: bool,
 }
 
 impl MouseState {
@@ -23,8 +21,6 @@ impl MouseState {
             position: [0.0, 0.0],
             delta: [0.0, 0.0],
             scroll_delta: [0.0, 0.0],
-            locked: false,
-            visible: true,
         }
     }
 

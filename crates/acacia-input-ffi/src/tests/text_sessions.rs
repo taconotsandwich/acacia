@@ -67,3 +67,38 @@ fn text_session_area_validation_and_composition_selection_bounds() {
     })
     .expect("no world is bound");
 }
+
+/// The primary window takes text while any of a script's text sessions is
+/// open, and stops when the last one ends or its script session ends them.
+#[cfg(feature = "window")]
+#[test]
+fn text_sessions_hold_the_primary_windows_text_input_until_the_last_ends() {
+    let mut world = setup_world_with_input();
+    let enabled = |world: &mut World| {
+        world
+            .get_resource::<acacia_window::WindowState>()
+            .is_some_and(|state| state.text_input_enabled)
+    };
+    enter_world(&mut world, |scope| {
+        assert!(!scope.with_mut(enabled));
+        let first = acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 0);
+        let second = acacia_input_text_session_begin(1, 4.0, 8.0, 1.0, 12.0, 1, 1);
+        assert_ne!(first, 0);
+        assert_ne!(second, 0);
+        assert!(scope.with_mut(enabled));
+
+        assert_eq!(acacia_input_text_session_end(first), StatusCode::Ok);
+        assert!(scope.with_mut(enabled), "the second session still holds it");
+        assert_eq!(acacia_input_text_session_end(second), StatusCode::Ok);
+        assert!(!scope.with_mut(enabled));
+
+        assert_ne!(acacia_input_text_session_begin(2, 0.0, 0.0, 0.0, 0.0, 0, 0), 0);
+        assert!(scope.with_mut(enabled));
+        assert_eq!(acacia_input_text_sessions_end(2), StatusCode::Ok);
+        assert!(
+            !scope.with_mut(enabled),
+            "ending the script session ends its text sessions"
+        );
+    })
+    .expect("no world is bound");
+}

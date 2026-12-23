@@ -237,13 +237,6 @@ public sealed class Window
         }
     }
 
-    /// <summary>
-    /// Whether the window takes text: on while a UI field in it has focus or,
-    /// for the main window, while a script's <c>TextInputSession</c> is open.
-    /// </summary>
-    public bool TextInputEnabled =>
-        ReadBoolByte(NativeMethods.acacia_window_is_text_input_enabled_by_id(Id.Value), nameof(TextInputEnabled));
-
     /// <summary>Requests that the backend closes the window.</summary>
     public void RequestClose()
     {

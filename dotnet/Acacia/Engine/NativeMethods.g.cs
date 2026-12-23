@@ -25336,50 +25336,6 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Check whether the mouse cursor is locked.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_locked")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_input_mouse_locked_native();
-
-    internal static byte acacia_input_mouse_locked()
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_input_mouse_locked_native();
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_input_mouse_locked_native();
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_locked", __ffiStart);
-        }
-    }
-
-    /// <summary>Check whether the mouse cursor is visible.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_visible")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_input_mouse_visible_native();
-
-    internal static byte acacia_input_mouse_visible()
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_input_mouse_visible_native();
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_input_mouse_visible_native();
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_visible", __ffiStart);
-        }
-    }
-
     /// <summary>Copy pan gestures recognized on window_id (0 = primary window) this frame. Returns the available count, or -1 on invalid arguments.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_pan_gestures")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -50495,30 +50451,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_cursor_lock_mode_by_id", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-    /// <summary>Return 1 when committed text input is enabled for a runtime window. It is on while a focused UI field or a script text session claims it.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_text_input_enabled_by_id")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_window_is_text_input_enabled_by_id_native(ulong window_id);
-
-    internal static byte acacia_window_is_text_input_enabled_by_id(ulong window_id)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_window_is_text_input_enabled_by_id_native(window_id);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_window_is_text_input_enabled_by_id_native(window_id);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_window_is_text_input_enabled_by_id", __ffiStart);
         }
     }
 

@@ -114,8 +114,7 @@ mod raw_mouse;
 
 pub use raw_mouse::{
     acacia_input_mouse_delta, acacia_input_mouse_is_down, acacia_input_mouse_is_held, acacia_input_mouse_is_up,
-    acacia_input_mouse_locked, acacia_input_mouse_position, acacia_input_mouse_scroll_delta,
-    acacia_input_mouse_visible,
+    acacia_input_mouse_position, acacia_input_mouse_scroll_delta,
 };
 
 mod cursor;
@@ -317,8 +316,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_mouse_position,
         acacia_input_mouse_delta,
         acacia_input_mouse_scroll_delta,
-        acacia_input_mouse_locked,
-        acacia_input_mouse_visible,
         acacia_input_rebind_start,
         acacia_input_rebind_get_state,
         acacia_input_rebind_cancel,

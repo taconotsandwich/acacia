@@ -288,57 +288,7 @@ fn raw_mouse_motion_accumulates_for_one_frame() {
 }
 
 #[test]
-fn mouse_state_is_locked_after_the_lock_applies() {
-    let mut app = App::new();
-    app.add_resource(acacia_app::Time::new());
-    app.add_resource(Input::new());
-    app.add_resource(PendingInputProviders::default());
-    app.add_event::<crate::InputDeviceChange>();
-    app.add_event::<ControlSchemeChanged>();
-    app.add_event::<InputUnpairedDeviceUse>();
-    app.add_event::<crate::InputRebindFinished>();
-    app.add_event::<crate::ActionEvent>();
-    let mut cursor = crate::cursor::CursorState::new();
-    cursor.lock_mode = acacia_core::CursorLockMode::Locked;
-    cursor.visible = false;
-    app.add_resource(cursor);
-    app.add_system(Phase::EarlyUpdate, input_poll);
-    app.update();
-    {
-        let input_res = app.world.resource::<Input>();
-        let mouse = &InputState::of(&input_res).raw_state.mouse;
-        assert!(mouse.locked);
-        assert!(!mouse.visible);
-    }
-    {
-        let cursor = app.world.resource_mut::<crate::cursor::CursorState>();
-        cursor.lock_mode = acacia_core::CursorLockMode::None;
-        cursor.visible = true;
-    }
-    app.update();
-    {
-        let input_res = app.world.resource::<Input>();
-        let mouse = &InputState::of(&input_res).raw_state.mouse;
-        assert!(!mouse.locked);
-        assert!(mouse.visible);
-    }
-    {
-        let cursor = app.world.resource_mut::<crate::cursor::CursorState>();
-        cursor.lock_mode = acacia_core::CursorLockMode::Locked;
-        cursor.visible = false;
-        cursor.dirty = true;
-    }
-    app.update();
-    {
-        let input_res = app.world.resource::<Input>();
-        let mouse = &InputState::of(&input_res).raw_state.mouse;
-        assert!(!mouse.locked);
-        assert!(mouse.visible);
-    }
-}
-
-#[test]
-fn rejected_poll_preserves_mouse_flags() {
+fn a_rejected_poll_reads_nothing_after_it() {
     let mut input = InputState::new();
     input
         .primary_mut()
@@ -362,15 +312,14 @@ fn rejected_poll_preserves_mouse_flags() {
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();
     app.add_event::<crate::ActionEvent>();
-    let mut cursor = crate::cursor::CursorState::new();
-    cursor.lock_mode = acacia_core::CursorLockMode::Locked;
-    cursor.visible = false;
-    app.add_resource(cursor);
+    app.add_resource(crate::pointer::PointerCapabilities {
+        custom_images: true,
+        ..Default::default()
+    });
     app.add_system(Phase::EarlyUpdate, input_poll);
     app.update();
     let input_res = app.world.resource::<Input>();
     let input = InputState::of(&input_res);
     assert_eq!(input.frame, 0);
-    assert!(!input.raw_state.mouse.locked);
-    assert!(input.raw_state.mouse.visible);
+    assert!(!input.custom_cursor_images);
 }

@@ -153,29 +153,3 @@ pub extern "C" fn acacia_input_mouse_scroll_delta(out: Out<'_, FfiVec2>) -> Stat
         StatusCode::Ok
     })
 }
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_mouse_locked() -> FfiBool {
-    acacia_ffi_abi::guard(|| {
-        with_world(|world| {
-            let input_res = world.resource::<acacia_input::Input>();
-            let input = acacia_input::engine::InputState::of(&input_res);
-            FfiBool::from(input.raw_state.mouse.locked)
-        })
-        .unwrap_or(FfiBool::FALSE)
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_mouse_visible() -> FfiBool {
-    acacia_ffi_abi::guard(|| {
-        with_world(|world| {
-            let input_res = world.resource::<acacia_input::Input>();
-            let input = acacia_input::engine::InputState::of(&input_res);
-            FfiBool::from(input.raw_state.mouse.visible)
-        })
-        .unwrap_or(FfiBool::TRUE)
-    })
-}

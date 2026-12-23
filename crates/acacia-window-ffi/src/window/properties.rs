@@ -297,14 +297,6 @@ pub extern "C" fn acacia_window_set_cursor_lock_mode_by_id(window_id: u64, mode:
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_window_is_text_input_enabled_by_id(window_id: u64) -> u8 {
-    acacia_ffi_abi::guard(|| {
-        with_window_state_by_id(window_id, |state| u8::from(state.text_input_enabled)).unwrap_or(FFI_ERROR_BOOL)
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_request_close_by_id(window_id: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         update_state_and_queue_by_id(

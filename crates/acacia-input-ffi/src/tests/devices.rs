@@ -111,16 +111,6 @@ fn get_touch_null_out_returns_zero_and_names_the_argument() {
     );
 }
 
-#[test]
-fn mouse_locked_no_world_returns_false() {
-    assert_eq!(acacia_input_mouse_locked(), FfiBool::FALSE);
-}
-
-#[test]
-fn mouse_visible_no_world_returns_true() {
-    assert_eq!(acacia_input_mouse_visible(), FfiBool::TRUE);
-}
-
 // --- system ---
 
 #[test]

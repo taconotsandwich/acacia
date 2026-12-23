@@ -265,16 +265,12 @@ impl PhysicalDevices {
         let previous_buttons = output.mouse.held.clone();
         let mouse_down = std::mem::take(&mut output.mouse.down_this_frame);
         let mouse_up = std::mem::take(&mut output.mouse.up_this_frame);
-        let locked = output.mouse.locked;
-        let visible = output.mouse.visible;
         let mut old_gamepads = std::mem::take(&mut output.gamepads).into_iter();
         *output = RawDeviceState::new();
         output.keyboard = old_keyboard;
         output.keyboard.held.clear();
         output.mouse.down_this_frame = mouse_down;
         output.mouse.up_this_frame = mouse_up;
-        output.mouse.locked = locked;
-        output.mouse.visible = visible;
         let mut generic_sequence = HashMap::<ControlId, u64>::default();
         let mut position_sequence = 0;
         let mut touch_sequence = 0;

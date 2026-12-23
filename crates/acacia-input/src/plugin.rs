@@ -716,10 +716,6 @@ pub fn input_poll(
     if let Some(cursor) = cursor.as_deref_mut() {
         let custom_images = input.custom_cursor_images;
         input.resolve_window_cursors(cursor, custom_images);
-        if !cursor.dirty {
-            input.raw_state.mouse.locked = cursor.lock_mode != acacia_core::CursorLockMode::None;
-            input.raw_state.mouse.visible = cursor.visible;
-        }
     }
     #[cfg(feature = "action-maps")]
     {
