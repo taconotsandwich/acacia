@@ -191,56 +191,17 @@ namespace Acacia.Analyzers
         }
 
         /// <summary>
-        /// A C# class that derives from the twin of a Rust data enum, and is named for one of its
-        /// variants with the enum's name after it (<c>BoxCollider2D</c> for <c>Collider2D::Box</c>),
-        /// is that variant's twin.
-        /// </summary>
-        private static bool MatchUnionSubclass(
-            INamedTypeSymbol csType,
-            RustApiCatalog catalog,
-            Dictionary<string, HashSet<string>> rustMatchedVariants
-        )
-        {
-            INamedTypeSymbol? baseType = csType.BaseType;
-            if (
-                baseType == null
-                || !catalog.TypesByName.TryGetValue(baseType.Name, out RustApiCatalog.RustTypeInfo? rustEnum)
-                || rustEnum.EffectiveKind != "data_enum"
-            )
-            {
-                return false;
-            }
-
-            RustApiCatalog.RustMember? variant = rustEnum.Variants.FirstOrDefault(v =>
-                NamesVariantOfUnion(csType.Name, baseType.Name, v.Name, prefixOnly: true)
-            );
-            if (variant == null)
-            {
-                return false;
-            }
-
-            if (!rustMatchedVariants.TryGetValue(rustEnum.Name, out HashSet<string>? matched))
-            {
-                matched = new HashSet<string>(StringComparer.Ordinal);
-                rustMatchedVariants[rustEnum.Name] = matched;
-            }
-
-            matched.Add(variant.Name);
-            return true;
-        }
-
-        /// <summary>
         /// Whether <paramref name="caseName"/> is the union's name with the variant's words put in
-        /// front of it (<paramref name="prefixOnly"/>) or at any word boundary of it.
+        /// at a word boundary of it.
         /// </summary>
-        private static bool NamesVariantOfUnion(string caseName, string unionName, string variantName, bool prefixOnly)
+        private static bool NamesVariantOfUnion(string caseName, string unionName, string variantName)
         {
             string caseNorm = NameConventions.NormalizeIdentifierWords(caseName);
             string variantNorm = NameConventions.NormalizeIdentifierWords(variantName);
             for (int i = 0; i < unionName.Length; i++)
             {
                 bool boundary = i == 0 || (char.IsUpper(unionName[i]) && !char.IsUpper(unionName[i - 1]));
-                if (!boundary || (prefixOnly && i > 0))
+                if (!boundary)
                 {
                     continue;
                 }

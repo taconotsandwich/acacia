@@ -326,11 +326,6 @@ namespace Acacia.Analyzers
                     catalog
                 );
 
-                if (rustType == null && MatchUnionSubclass(csType, catalog, rustMatchedVariants))
-                {
-                    continue;
-                }
-
                 List<RustApiCatalog.RustMember>? moduleFreeItems = null;
                 if (csType.IsStatic)
                 {
@@ -704,7 +699,7 @@ namespace Acacia.Analyzers
 
             RustApiCatalog.RustMember? rustVariant = rustEnum.Variants.FirstOrDefault(v =>
                 string.Equals(v.Name, variantRecord.Name, StringComparison.Ordinal)
-                || NamesVariantOfUnion(variantRecord.Name, unionBase.Name, v.Name, prefixOnly: false)
+                || NamesVariantOfUnion(variantRecord.Name, unionBase.Name, v.Name)
             );
             if (rustVariant != null)
             {
