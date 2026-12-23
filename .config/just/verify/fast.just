@@ -287,12 +287,25 @@ fast-editor-play-tests: editor-play-child-fixture
 fast-editor-runtime-tests: editor-play-child-fixture
     cargo test -p acacia-editor-runtime --features presentation,test-support --locked --no-fail-fast
 
+# editor runtime tests as the image of a dedicated server links it
+[private, group("fast")]
+[metadata("id=fast.editor-runtime-server-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
+fast-editor-runtime-server-tests:
+    cargo test -p acacia-editor-runtime --features test-support --locked --no-fail-fast
+
 # Play child protocol and manifest tests
 [private, group("fast")]
 [metadata("id=fast.play-child-tests", "timeout=1200", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
 [metadata("fixtures=play-child")]
 fast-play-child-tests: editor-play-child-fixture
     cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references,presentation --locked --no-fail-fast
+
+# Play child tests as the image of a dedicated server links it
+[private, group("fast")]
+[metadata("id=fast.play-child-server-tests", "timeout=1200", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
+[metadata("fixtures=play-child")]
+fast-play-child-server-tests: editor-play-child-fixture
+    cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references --locked --no-fail-fast
 
 # editor host contract and contribution tests
 [private, group("fast")]

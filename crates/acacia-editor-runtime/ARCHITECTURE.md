@@ -129,18 +129,18 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: the backend contract and backend equivalence, entry hydration and hooks, the role
-  a host plays, the loaded world's ownership, stepping, world diffs, live authoring, script
-  reloads, native plugins, offscreen render, camera status, inspection and logs.
+- `src/tests/`: the backend contract, backend equivalence (with `presentation`), entry hydration and
+  hooks, the role a host plays, the loaded world's ownership, stepping, world diffs, live authoring,
+  script reloads, native plugins, offscreen render, camera status, inspection and logs.
 - The test project that hosts the script scheduler carries a published editor-target import
   manifest, including when an authoring case edits a separate copy of its fixture project.
 - `tests/scripted_play.rs`, `tests/native_live_fields.rs`, `tests/editor_play_native_payload.rs`,
   `tests/presenter_linked.rs`, `tests/integration/`.
-- Steps: `fast.editor-runtime-tests`, `fast.editor-runtime-plugin-embedded-host`,
-  `fast.test-framework-sessions`, `fast.test-framework-clocks`, `coreclr.scripted-play-compile`,
-  `coreclr.scripted-play`, `editor.native-live-fields`, `editor.project-tests-enter-hooks`,
-  `editor.project-tests-logs`, `editor.project-tests-authoring`,
-  `isolation.editor-runtime-editor-only-lint`.
+- Steps: `fast.editor-runtime-tests`, `fast.editor-runtime-server-tests` (no `presentation`),
+  `fast.editor-runtime-plugin-embedded-host`, `fast.test-framework-sessions`,
+  `fast.test-framework-clocks`, `coreclr.scripted-play-compile`, `coreclr.scripted-play`,
+  `editor.native-live-fields`, `editor.project-tests-enter-hooks`, `editor.project-tests-logs`,
+  `editor.project-tests-authoring`, `isolation.editor-runtime-editor-only-lint`.
 
 ## Entry points
 

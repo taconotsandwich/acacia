@@ -115,8 +115,9 @@ The Play input extension forwards a text-bearing key as one IPC request.
   staged child. Each of those tests builds only with its package's `editor-package-<id>` feature, since
   its project enables that package and the staged child is built with the
   same package features: `breadth.acacia-play-child` runs them,
-  `fast.play-child-tests` does not.
+  the two `fast` steps do not.
 - Steps: `breadth.acacia-play-child`, `fast.play-child-tests`,
+  `fast.play-child-server-tests` (without `presentation`),
   `editor.play-child-fixture`, `editor.project-play`,
   `coreclr.mixed-scripted-play`,
   `isolation.editor-runtime-2d-check`,
