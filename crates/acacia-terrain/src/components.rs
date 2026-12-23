@@ -211,12 +211,17 @@ impl Terrain3D {
         self.streaming_config
     }
 
+    /// Set the streaming distances, budget and load cap. Whether tile edits
+    /// save to disk stays as the node file set it.
     pub fn set_streaming_config(&mut self, streaming_config: StreamingConfig) {
-        self.streaming_config = streaming_config;
+        self.streaming_config = StreamingConfig {
+            auto_save: self.streaming_config.auto_save,
+            ..streaming_config
+        };
     }
 
     pub fn with_streaming_config(mut self, streaming_config: StreamingConfig) -> Self {
-        self.streaming_config = streaming_config;
+        self.set_streaming_config(streaming_config);
         self
     }
 
@@ -279,7 +284,8 @@ pub struct StreamingConfig {
     /// only for deterministic frame timing without per-tick upload
     /// refinement.
     pub mip_streaming: bool,
-    /// Persist authoring edits to disk on stroke end.
+    /// Persist authoring edits to disk on stroke end. Only the node file
+    /// (`AutoSave`) sets it; scripts never see it.
     ///
     /// When `true`, the
     /// [`crate::authoring::persistence::persist_tile_edits_system`]
@@ -299,7 +305,7 @@ pub struct StreamingConfig {
     /// without a `tile_path_prefix` (synthetic / programmatic
     /// terrain not backed by disk) is always skipped, regardless
     /// of this flag.
-    pub auto_save: bool,
+    pub(crate) auto_save: bool,
 }
 
 /// Default for `StreamingConfig::max_concurrent_loads`: 4.
@@ -353,7 +359,7 @@ impl StreamingConfig {
     /// unconditionally so callers that want the legacy "always
     /// upload the full tile" behaviour can opt out without
     /// branching themselves.
-    pub fn target_mip_for_distance(&self, distance: f32) -> u32 {
+    pub(crate) fn target_mip_for_distance(&self, distance: f32) -> u32 {
         if !self.mip_streaming {
             return 0;
         }

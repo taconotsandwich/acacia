@@ -319,13 +319,14 @@ fn sample_height_respects_terrain_world_origin() {
             .with_grid_size(UVec2::new(1, 1))
             .with_tile_world_size(4.0)
             .with_world_origin_xz(glam::Vec2::new(100.0, 50.0))
-            .with_streaming_config(StreamingConfig {
-                load_distance: 1_000.0,
-                hysteresis_margin: 100.0,
-                memory_budget_mb: 0,
-                max_concurrent_loads: u32::MAX,
-                mip_streaming: true,
-                auto_save: false,
+            .with_streaming_config({
+                let mut streaming = StreamingConfig::default();
+                streaming.load_distance = 1_000.0;
+                streaming.hysteresis_margin = 100.0;
+                streaming.memory_budget_mb = 0;
+                streaming.max_concurrent_loads = u32::MAX;
+                streaming.mip_streaming = true;
+                streaming
             })
             .with_clipmap_levels(6)
             .with_clipmap_base_resolution(64)

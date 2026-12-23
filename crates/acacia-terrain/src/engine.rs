@@ -186,6 +186,16 @@ pub mod terrain3d {
         };
     }
 
+    /// Whether `terrain` saves tile edits to disk, which only its node file sets.
+    pub fn terrain_auto_save(terrain: &Terrain3D) -> bool {
+        terrain.streaming_config.auto_save
+    }
+
+    /// Turn saving tile edits to disk on or off for `terrain`.
+    pub fn set_terrain_auto_save(terrain: &mut Terrain3D, auto_save: bool) {
+        terrain.streaming_config.auto_save = auto_save;
+    }
+
     /// Field bundle used by engine crates to construct [`TerrainData`].
     #[derive(Debug, Clone)]
     pub struct TerrainDataFields {

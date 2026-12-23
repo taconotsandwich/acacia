@@ -85,10 +85,9 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 5. `height_blend` is the CPU twin of `height_blend` in
    `src/shaders/terrain/terrain_fragment.wgsl`; change both. Holes discard
    in the shaders; the collider writes `HOLE_SENTINEL_HEIGHT` there.
-6. Tile edits reach disk, on a background thread, only when
-   `StreamingConfig::auto_save` is on and `TerrainData::tile_path_prefix`
-   is not empty. `auto_save` defaults to off and comes only from the node
-   file (`AutoSave`); the script settings write keeps it.
+6. Tile edits reach disk on a background thread, only with `auto_save` on and
+   `TerrainData::tile_path_prefix` set. `auto_save` is off by default and
+   crate-private: the node file (`AutoSave`) and `engine::terrain3d` set it.
 7. Pipelines come from the baked `ShaderLibrary`; WGSL sources compile in
    only with `shader-authoring`. Without an `AcaciaRenderer` the 3D render
    plugin warns and registers no feature.

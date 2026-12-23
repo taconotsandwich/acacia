@@ -8340,13 +8340,11 @@ acacia-terrain	Acacia.Engine	enum	ShapeCornerKind			script
 acacia-terrain	Acacia.Engine	field	ShapePointStyle	corner		script
 acacia-terrain	Acacia.Engine	field	ShapePointStyle	height		script
 acacia-terrain	Acacia.Engine	field	ShapePointStyle	sprite_variant		script
-acacia-terrain	Acacia.Engine	field	StreamingConfig	auto_save		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	hysteresis_margin		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	load_distance		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	max_concurrent_loads		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	memory_budget_mb		script
 acacia-terrain	Acacia.Engine	field	StreamingConfig	mip_streaming		script
-acacia-terrain	Acacia.Engine	method	StreamingConfig	target_mip_for_distance	self	script
 acacia-terrain	Acacia.Engine	method	StreamingConfig	unload_distance	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	collider_detail	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	collider_offset	self	script
@@ -8425,7 +8423,7 @@ acacia-terrain	Acacia.Engine	method	Terrain3D	with_world_origin_xz	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	world_origin_xz	self	script
 acacia-terrain	Acacia.Engine	struct	ShapePointStyle		pub_fields=height,sprite_variant,corner	script
 acacia-terrain	Acacia.Engine	struct	ShapeProfile			script
-acacia-terrain	Acacia.Engine	struct	StreamingConfig		pub_fields=load_distance,hysteresis_margin,memory_budget_mb,max_concurrent_loads,mip_streaming,auto_save	script
+acacia-terrain	Acacia.Engine	struct	StreamingConfig			script
 acacia-terrain	Acacia.Engine	struct	Terrain2D			script
 acacia-terrain	Acacia.Engine	struct	Terrain3D			script
 acacia-terrain	Acacia.Engine	struct	TerrainData			script
