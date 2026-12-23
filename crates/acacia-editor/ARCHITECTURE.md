@@ -59,7 +59,7 @@ Package: `acacia-editor`. Zone: tooling.
   `EditorPanelSnapshot`.
 - `SessionLauncher`: the launcher's project list as a session calls it, given
   by the host (`EditorSession::with_launcher`). It names the file whose change
-  means new recents, lists the recent projects and takes projects off the list.
+  means new recents, and reads and forgets the recent projects without blocking.
   The editor serves no Launcher route: the command line runs them, and a
   session without a launcher shows no list.
 

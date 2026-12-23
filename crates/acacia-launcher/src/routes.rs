@@ -41,7 +41,7 @@ pub fn dispatch(
 ) -> EditorHostResponse {
     let fields = &request.arguments;
     let answer = match route {
-        LauncherRoute::LauncherLauncherRecentProjects => list(store),
+        LauncherRoute::LauncherLauncherRecentProjects => list(store, fields),
         LauncherRoute::LauncherLauncherCreateProject => create(store, fields),
         LauncherRoute::LauncherLauncherRegisterExistingProject => register(store, fields),
         LauncherRoute::LauncherLauncherRemoveRecentProject => remove(store, fields),
@@ -63,9 +63,18 @@ pub fn dispatch(
     }
 }
 
-/// Every listed project, the one opened last first.
-fn list(store: &LauncherStore) -> Result<Option<EditorHostValue>, EditorHostError> {
-    let mut projects = scan_projects(&store.load_config()?.config);
+/// Every listed project or, as asked, only the recent ones, the one opened last
+/// first. A project that is no longer recent keeps when it was last opened.
+fn list(
+    store: &LauncherStore,
+    fields: &BTreeMap<String, EditorHostValue>,
+) -> Result<Option<EditorHostValue>, EditorHostError> {
+    let recent_only = optional(fields, "recentOnly", "a bool", EditorHostValue::as_bool)?.unwrap_or(false);
+    let config = store.load_config()?.config;
+    let mut projects = scan_projects(&config);
+    if recent_only {
+        projects.retain(|project| config.recent_projects.iter().any(|record| record.path == project.path));
+    }
     projects.sort_by_key(|project| Reverse(project.last_opened_unix));
     Ok(Some(EditorHostValue::List(
         projects.iter().map(project_value).collect(),

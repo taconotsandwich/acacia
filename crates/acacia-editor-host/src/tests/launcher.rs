@@ -101,21 +101,20 @@ fn cli_launcher(folder: &Path, script: &str) -> CliLauncher {
 
 #[cfg(unix)]
 #[test]
-fn the_recent_projects_are_the_listed_ones_opened_before_with_the_last_first() {
+fn the_recent_projects_are_those_the_launcher_answers_in_its_order() {
     let temp = tempfile::tempdir().unwrap();
     let forest = temp.path().join("forest");
     std::fs::create_dir(&forest).unwrap();
     let link = temp.path().join("link");
     std::os::unix::fs::symlink(&forest, &link).unwrap();
     let listed = serde_json::json!([
-        {"path": link.display().to_string(), "name": "forest", "lastOpened": "2026-01-02T00:00:00Z"},
-        {"path": "/work/never-opened", "name": "never", "lastOpened": null},
-        {"path": "/work/desert", "name": "desert", "lastOpened": "2026-01-01T00:00:00Z"},
+        {"path": link.display().to_string(), "name": "forest"},
+        {"path": "/work/desert", "name": "desert"},
     ]);
     let launcher = cli_launcher(
         temp.path(),
         &format!(
-            "[ \"$1 $2 $3\" = 'run {} --args' ] && echo '{listed}'",
+            "[ \"$*\" = 'run {} --args {{\"recentOnly\":true}}' ] && echo '{listed}'",
             api::LAUNCHER_PROJECTS_LIST
         ),
     );
@@ -143,27 +142,19 @@ fn the_recent_projects_are_the_listed_ones_opened_before_with_the_last_first() {
 
 #[cfg(unix)]
 #[test]
-fn a_launcher_that_answers_nothing_shows_no_recent_projects() {
+fn a_read_that_fails_leaves_the_session_the_list_it_has() {
     let temp = tempfile::tempdir().unwrap();
 
-    assert!(read_recents(&cli_launcher(temp.path(), "echo 'error: no list' >&2; exit 1")).is_empty());
-    assert!(read_recents(&cli_launcher(temp.path(), "echo 'not json'")).is_empty());
-    assert!(read_recents(&cli_launcher(temp.path(), "echo '{\"not\":\"a list\"}'")).is_empty());
-}
-
-#[cfg(unix)]
-#[test]
-fn the_menu_shows_no_more_projects_than_the_launcher_keeps_as_recent() {
-    let temp = tempfile::tempdir().unwrap();
-    let listed: Vec<_> = (0..RECENT_PROJECTS_SHOWN + 5)
-        .map(|index| {
-            let path = format!("/work/{index}");
-            serde_json::json!({"path": path, "name": index.to_string(), "lastOpened": "2026-01-01T00:00:00Z"})
-        })
-        .collect();
-    let launcher = cli_launcher(temp.path(), &format!("echo '{}'", serde_json::Value::Array(listed)));
-
-    assert_eq!(read_recents(&launcher).len(), RECENT_PROJECTS_SHOWN);
+    for script in ["echo 'error: no list' >&2; exit 1", "echo 'not json'"] {
+        let launcher = cli_launcher(temp.path(), script);
+        launcher.request_recent_projects();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while launcher.work().reading {
+            assert!(Instant::now() < deadline, "the read never ended: {script}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(launcher.take_recent_projects(), None, "{script}");
+    }
 }
 
 #[cfg(unix)]

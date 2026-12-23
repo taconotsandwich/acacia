@@ -8,6 +8,12 @@ route_group! {
         agent: true,
         description: "List the projects the launcher shows, the one opened last first.",
         arguments: [
+            (
+                "recentOnly",
+                "bool",
+                false,
+                "List only the recent projects, which ClearRecent forgets; defaults to false."
+            ),
         ],
         result: "list<LauncherProjectInfo>",
         requirements: [],

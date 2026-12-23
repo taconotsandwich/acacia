@@ -21,7 +21,7 @@ pub mod workflow;
 ///
 /// The current editor remains a single-project session. Opening or creating a
 /// different project therefore has the launcher start another editor, through
-/// the launcher's route that starts an editor, run by the `acacia` command line, instead of
+/// its route for that, which the `acacia` command line runs, instead of
 /// replacing the current session's world, render state, or action closures.
 #[derive(Debug)]
 pub struct ProjectWindowCoordinator {
@@ -147,8 +147,9 @@ struct StartingEditor {
 }
 
 fn last_line_of(stderr: impl std::io::Read) -> Option<String> {
-    let lines = std::io::BufReader::new(stderr).lines().map_while(Result::ok);
-    lines.filter(|line| !line.trim().is_empty()).last()
+    let lines = std::io::BufReader::new(stderr).split(b'\n').map_while(Result::ok);
+    let printed = lines.map(|line| String::from_utf8_lossy(&line).trim_end().to_owned());
+    printed.filter(|line| !line.is_empty()).last()
 }
 
 impl Drop for ProjectWindowCoordinator {

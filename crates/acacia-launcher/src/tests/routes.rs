@@ -67,7 +67,12 @@ impl Fixture {
 
     /// The names of the listed projects, in order.
     fn listed(&self) -> Vec<String> {
-        let list = self.ask(api::LAUNCHER_PROJECTS_LIST, json!({}));
+        self.names(json!({}))
+    }
+
+    /// The names of the projects `Projects.List` answers `arguments` with.
+    fn names(&self, arguments: serde_json::Value) -> Vec<String> {
+        let list = self.ask(api::LAUNCHER_PROJECTS_LIST, arguments);
         let projects = list.as_array().unwrap().iter();
         projects
             .map(|project| project["name"].as_str().unwrap().to_owned())
@@ -506,23 +511,31 @@ fn forgetting_the_recent_projects_keeps_every_project_listed() {
     }
     fs::remove_dir_all(fixture.temp.path().join("projects/gone")).unwrap();
     let listed = fixture.listed();
+    let recent = json!({"recentOnly": true});
+    assert_eq!(fixture.names(recent.clone()), listed);
 
     let pruned = fixture.send(api::LAUNCHER_PROJECTS_CLEAR_RECENT, json!({"missingOnly": true}));
     assert_eq!(pruned, EditorHostResponse::success(None));
     assert_eq!(fixture.recent(), ["also-kept", "kept"]);
+    assert_eq!(fixture.names(recent.clone()), ["also-kept", "kept"]);
     assert_eq!(fixture.listed(), listed);
 
     let cleared = fixture.send(api::LAUNCHER_PROJECTS_CLEAR_RECENT, json!({}));
     assert_eq!(cleared, EditorHostResponse::success(None));
     assert!(fixture.recent().is_empty());
+    assert!(fixture.names(recent).is_empty());
     assert_eq!(fixture.listed(), listed);
 }
 
 #[test]
-fn which_recent_projects_to_forget_is_a_bool() {
+fn which_projects_to_list_or_forget_is_a_bool() {
     let fixture = Fixture::new();
 
-    let error = fixture.refused(api::LAUNCHER_PROJECTS_CLEAR_RECENT, json!({"missingOnly": "yes"}));
-
-    assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments);
+    for (route, arguments) in [
+        (api::LAUNCHER_PROJECTS_LIST, json!({"recentOnly": "yes"})),
+        (api::LAUNCHER_PROJECTS_CLEAR_RECENT, json!({"missingOnly": "yes"})),
+    ] {
+        let error = fixture.refused(route, arguments);
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{route}");
+    }
 }

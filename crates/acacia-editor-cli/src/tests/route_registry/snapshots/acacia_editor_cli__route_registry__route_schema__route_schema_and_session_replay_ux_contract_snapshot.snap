@@ -1040,7 +1040,13 @@ expression: value
     },
     {
       "api": "Acacia.Launcher.Projects.List",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "recentOnly",
+          "required": false,
+          "type": "bool"
+        }
+      ],
       "kind": "query",
       "refresh": [],
       "requirements": [],

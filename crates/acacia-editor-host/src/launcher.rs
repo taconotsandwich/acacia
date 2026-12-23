@@ -15,10 +15,6 @@ use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind};
 use acacia_paths::AcaciaPaths;
 use serde_json::{Value, json};
 
-/// How many of the projects the launcher lists, the one opened last first, the
-/// menu of recent projects shows. The launcher keeps this many as recent.
-const RECENT_PROJECTS_SHOWN: usize = 20;
-
 /// The command that runs `api` with `arguments` for the `acacia` at `acacia`.
 fn route_command(acacia: &Path, api: &str, arguments: &Value) -> Command {
     let mut command = Command::new(acacia);
@@ -107,7 +103,8 @@ struct Work {
     reading: bool,
     /// The list was asked for again while a thread read it.
     read_again: bool,
-    /// The list as the last read that ended found it.
+    /// The list as the last read that found one did. A read that fails leaves
+    /// the session the list it has.
     read: Option<Vec<RecentProjectEntry>>,
     failures: Vec<EditorHostError>,
 }
@@ -149,16 +146,13 @@ impl CliLauncher {
         self.work.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The projects the launcher lists that were opened, the one opened last
-    /// first.
-    fn read_recent_projects(&self) -> Vec<RecentProjectEntry> {
-        let listed = run_route(&self.acacia, api::LAUNCHER_PROJECTS_LIST, &json!({}));
-        let Ok(Value::Array(projects)) = listed else {
-            return Vec::new();
-        };
-        projects
-            .iter()
-            .filter(|project| !project["lastOpened"].is_null())
+    /// The recent projects of the launcher, the one opened last first.
+    fn read_recent_projects(&self) -> Result<Vec<RecentProjectEntry>, EditorHostError> {
+        let listed = run_route(&self.acacia, api::LAUNCHER_PROJECTS_LIST, &json!({"recentOnly": true}))?;
+        let recents = listed
+            .as_array()
+            .into_iter()
+            .flatten()
             .filter_map(|project| {
                 let path = PathBuf::from(project["path"].as_str()?);
                 Some(RecentProjectEntry {
@@ -166,8 +160,8 @@ impl CliLauncher {
                     path: path.canonicalize().unwrap_or(path).display().to_string(),
                 })
             })
-            .take(RECENT_PROJECTS_SHOWN)
-            .collect()
+            .collect();
+        Ok(recents)
     }
 }
 
@@ -190,7 +184,10 @@ impl SessionLauncher for CliLauncher {
             loop {
                 let recents = launcher.read_recent_projects();
                 let mut work = launcher.work();
-                work.read = Some(recents);
+                match recents {
+                    Ok(recents) => work.read = Some(recents),
+                    Err(error) => tracing::warn!(error = %error.message, "the recent projects could not be read"),
+                }
                 if !std::mem::take(&mut work.read_again) {
                     work.reading = false;
                     return;
