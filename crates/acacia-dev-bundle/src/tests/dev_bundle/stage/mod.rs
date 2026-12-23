@@ -338,6 +338,14 @@ fn staged_bundles_are_found_again_from_every_tool() {
             );
         }
     }
+
+    // Linux names a running program by its resolved path.
+    let tree = Bundle::prefix(root.join("tree").canonicalize().unwrap());
+    let running_cli = tree.tool(Tool::Cli).canonicalize().unwrap();
+    assert_eq!(
+        InstallLayout::of_executable(&running_cli).map(|layout| layout.tool(Tool::Editor)),
+        Some(tree.tool(Tool::Editor))
+    );
 }
 
 fn stage_cli(root: &Path, identity: &acacia_engine_identity::EngineBuildIdentity) -> Result<PathBuf, BundleError> {
