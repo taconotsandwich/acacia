@@ -85,6 +85,10 @@ format_version = {NODE_FORMAT}
 
     assert!(ctx.paths.product_dir().join("data/worlds/levels/start.bin").exists());
     let manifest = decode_runtime_manifest(&ctx);
+    assert_eq!(
+        manifest.startup_world.as_deref(),
+        Some("assets/worlds/levels/start.acacia")
+    );
     assert_eq!(manifest.startup_node_bin.as_deref(), Some("worlds/levels/start.bin"));
     assert_eq!(manifest.max_save_slots, 10);
     assert_eq!(manifest.persistence_encryption, "none");
@@ -175,9 +179,46 @@ format_version = {NODE_FORMAT}
 
     assert!(ctx.paths.product_dir().join("data/scenes/main.runtime.bin").exists());
     let manifest = decode_runtime_manifest(&ctx);
+    assert_eq!(
+        manifest.startup_world.as_deref(),
+        Some("assets/scenes/main.runtime.acacia")
+    );
     assert_eq!(manifest.startup_node_bin.as_deref(), Some("scenes/main.runtime.bin"));
     assert_eq!(manifest.graphics.device_preference, DevicePreference::Auto);
     assert_eq!(manifest.graphics.software_adapter, SoftwareAdapterPolicy::Forbid);
+}
+
+#[test]
+fn a_startup_world_outside_assets_is_neither_packed_nor_named_in_the_manifest() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("scenes")).unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        "[project]\nname = \"outside\"\n[engine.packages]\nenabled = []\n\
+         [build]\nstartup_world = \"scenes/main.acacia\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("scenes/main.acacia"),
+        format!(
+            "[node_file]\nid = \"00000000-0000-0000-0000-000000000012\"\n\
+             name = \"main\"\nformat_version = {NODE_FORMAT}\n"
+        ),
+    )
+    .unwrap();
+    let ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+
+    let refusal = "invalid startup_world: 'scenes/main.acacia' must be under assets/";
+    assert_eq!(step_pack_nodes(&ctx).unwrap_err().to_string(), refusal);
+    assert_eq!(step_write_runtime_manifest(&ctx).unwrap_err().to_string(), refusal);
+    assert!(!ctx.paths.product_dir().join("data/runtime.bin").exists());
 }
 
 #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-import-gltf"))]

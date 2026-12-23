@@ -31,6 +31,34 @@ fn profile_paths_and_aot_reach_the_build_without_rewriting_the_project() {
 }
 
 #[test]
+fn a_profile_with_a_bad_startup_world_keeps_the_projects_world() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(
+        root.path().join("acacia.toml"),
+        "[project]\nname = \"profile\"\n[engine.packages]\nenabled = []\n\
+         [build]\nstartup_world = \"assets/old.acacia\"\n",
+    )
+    .unwrap();
+    let mut ctx = BuildContext::new(
+        root.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    let options = BuildOptions {
+        startup_node_asset: Some("assets/start.toml".into()),
+        ..Default::default()
+    };
+    assert_eq!(
+        apply(&mut ctx, &options).unwrap_err().to_string(),
+        "invalid startup_world: 'assets/start.toml' must name a .acacia file"
+    );
+    assert_eq!(ctx.manifest.build.startup_world.as_deref(), Some("assets/old.acacia"));
+}
+
+#[test]
 fn fixed_runtimes_accept_matching_aot_choices_and_reject_conflicts() {
     for (target, profile, aot) in [
         (TargetPlatform::Linux, BuildProfile::Dev, false),

@@ -14,6 +14,12 @@ use acacia_ecs::World;
 /// executable, when that directory exists.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) const DATA_DIR: &str = "data.dir";
+/// The world to start in, as `[build].startup_world` names one: the source
+/// file, relative to the project. Unset means the world of the build. The
+/// browser build ignores it, because whoever writes a link to the page chooses
+/// its address.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const WORLD_STARTUP: &str = "world.startup";
 /// The address remote inspection listens on. Unset means it does not run.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) const INSPECT_LISTEN: &str = "inspect.listen";

@@ -561,10 +561,16 @@ fn server_build_rejects_a_startup_world_outside_the_project() {
             BuildError::Assets(ref inner)
                 if matches!(
                     inner.as_ref(),
-                    crate::error::AssetBuildError::StartupWorldOutsideProject { .. }
+                    crate::error::AssetBuildError::InvalidStartupWorld(
+                        acacia_loader::StartupWorldError::OutsideProject { .. }
+                    )
                 )
         ),
         "unexpected error: {error:?}"
+    );
+    assert_eq!(
+        error.to_string(),
+        "invalid startup_world: '../server.acacia' must stay inside the project"
     );
 }
 
