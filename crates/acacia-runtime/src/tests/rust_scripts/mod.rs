@@ -64,7 +64,7 @@ use super::{run_native_boot_attach, wire_native_rust_scripts};
 
 #[cfg(feature = "acacia-rendering")]
 #[test]
-fn declared_scripts_can_read_the_immutable_graphics_snapshot_only() {
+fn declared_scripts_can_read_the_immutable_graphics_snapshot() {
     let resources = super::wiring::build_resource_access_registry();
     assert_eq!(
         resources
@@ -72,7 +72,60 @@ fn declared_scripts_can_read_the_immutable_graphics_snapshot_only() {
             .map(|accessor| accessor.type_id()),
         Some(TypeId::of::<acacia_gpu::GraphicsRuntimeInfo>())
     );
+}
+
+/// Without the compute package a script reaches the graphics snapshot, never the
+/// device itself.
+#[cfg(all(feature = "acacia-rendering", not(feature = "acacia-compute")))]
+#[test]
+fn without_compute_scripts_cannot_reach_the_gpu_device() {
+    let resources = super::wiring::build_resource_access_registry();
     assert!(resources.resolve("GpuDevice").is_none());
+    assert!(resources.resolve("ShaderModuleStore").is_none());
+}
+
+/// A Rust script's `ComputeShader` and `ComputeBuffer` reach the compute
+/// registries, the dispatch queue, and for a new shader the device, its module
+/// store and the baked shader library, each by its bare type name.
+#[cfg(feature = "acacia-compute")]
+#[test]
+fn compute_scripts_reach_the_compute_resources_by_their_bare_type_names() {
+    let resources = super::wiring::build_resource_access_registry();
+    let expected = [
+        (
+            "ComputeShaderRegistry",
+            TypeId::of::<acacia_gpu::ComputeShaderRegistry>(),
+        ),
+        (
+            "ComputeBufferRegistry",
+            TypeId::of::<acacia_gpu::ComputeBufferRegistry>(),
+        ),
+        ("ComputeDispatchQueue", TypeId::of::<acacia_gpu::ComputeDispatchQueue>()),
+        ("GpuDevice", TypeId::of::<acacia_gpu::GpuDevice>()),
+        ("ShaderModuleStore", TypeId::of::<acacia_gpu::ShaderModuleStore>()),
+        ("ShaderVariantCache", TypeId::of::<acacia_shader::ShaderVariantCache>()),
+    ];
+    for (name, type_id) in expected {
+        assert_eq!(
+            resources.resolve(name).map(|accessor| accessor.type_id()),
+            Some(type_id),
+            "{name}"
+        );
+    }
+}
+
+/// `Terrain3D::release_tile` reaches the terrain render plugin's GPU release
+/// queue by its bare type name.
+#[cfg(feature = "acacia-terrain3d")]
+#[test]
+fn terrain_scripts_reach_the_gpu_release_queue_by_its_bare_type_name() {
+    let resources = super::wiring::build_resource_access_registry();
+    assert_eq!(
+        resources
+            .resolve("TerrainGpuReleaseQueue")
+            .map(|accessor| accessor.type_id()),
+        Some(TypeId::of::<acacia_terrain_runtime::TerrainGpuReleaseQueue>())
+    );
 }
 
 /// The name a script writes in `resource_read(..)` is the bare type name, and it
