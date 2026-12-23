@@ -50,7 +50,7 @@ Package: none. Zone: runtime.
   `CollisionSettings`; either physics package), `post` (its 3D overrides with `acacia-rendering3d`), `rendering`
   (camera, `CameraRenderOverrides`, `CullingParams`, `CullingResults`, `RenderPipelineEvents`/`RenderPipelineEvent`/`RenderPipelineEventKind`, sort, texture, `Font`, `TextRenderer`, `ColorSpace`, `RenderLayerSettings`, `TextureWrapMode`, `RenderPassEvent`, `MaterialPassTag`,
   `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, script feature passes), `rendering3d` (`acacia-render3d`, `acacia-material`, `acacia-mesh`, `acacia-line`, the 3D
-  settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`), `persistence` (save types,
+  settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`, `MaterialId`, `ProjectionType`), `persistence` (save types,
   `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window`, `WindowMode`,
   `CursorLockMode`). `app`, `core`, `ecs` and `script` stay whole and keep what they share with these.
 - `ui` is the `acacia-ui` crate whole, under the UI API freeze, until the UI
@@ -82,7 +82,9 @@ Package: none. Zone: runtime.
 6. A module re-exports `script` modules or their items and nothing else, `ui`, `glam` and `uuid` aside: what
    a game needs from a crate goes into that crate's `script` module, so the twin check sees it. Past the core tier a
    module is one `Acacia.Engine` namespace, missing twins aside; one fed by several crates or by part of one lists its
-   items by name, never by glob. `editor` re-exports only items of script modules, each by name.
+   items by name, never by glob, and lists every item of a script module it draws from that no module re-exports
+   whole (`rust.facade-script-items` in `acacia-dev-policy`). `editor` re-exports only items of script modules, each
+   by name.
 7. `acacia-script-rs` is optional and only `script` turns it on; every other feature names it weakly, and a package's
    feature forwards each script feature its runtime feature turns on (`acacia-script-rs?/ui`). The native plugin build
    links a plugin statically when the plugin itself turns `script` on; without it a plugin loads as one naming
