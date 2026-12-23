@@ -20,6 +20,8 @@ mod touchscreen;
 #[cfg(feature = "action-maps")]
 pub mod accessibility;
 #[cfg(feature = "action-maps")]
+mod action_reads;
+#[cfg(feature = "action-maps")]
 pub mod config;
 #[cfg(feature = "action-maps")]
 pub mod context;

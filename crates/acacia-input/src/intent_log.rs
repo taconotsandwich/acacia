@@ -15,7 +15,7 @@ pub struct InputIntent {
     pub timestamp: f64,
     pub frame: u64,
     /// Device that produced this entry; injected snapshots may have none.
-    pub device: Option<crate::InputDeviceId>,
+    pub device_id: Option<crate::InputDeviceId>,
     /// Monotonic within one user's log; assigned by `IntentLog::push`.
     pub sequence: u64,
 }
@@ -28,7 +28,7 @@ impl Default for InputIntent {
             value: InputValue::default(),
             timestamp: 0.0,
             frame: 0,
-            device: None,
+            device_id: None,
             sequence: 0,
         }
     }
@@ -159,6 +159,22 @@ impl IntentLog {
         };
         ring.iter()
             .any(|e| e.frame == frame && e.phase == ActionPhase::Performed)
+    }
+
+    /// The action's phase in `frame`: started or canceled when it changed
+    /// in that frame, performed while it holds a value, waiting otherwise.
+    pub fn phase(&self, action_id: ActionId, frame: u64) -> ActionPhase {
+        if self.current_value(action_id).as_bool() {
+            if self.was_pressed_this_frame(action_id, frame) {
+                ActionPhase::Started
+            } else {
+                ActionPhase::Performed
+            }
+        } else if self.was_released_this_frame(action_id, frame) {
+            ActionPhase::Canceled
+        } else {
+            ActionPhase::Waiting
+        }
     }
 
     pub fn is_pressed(&self, action_id: ActionId) -> bool {

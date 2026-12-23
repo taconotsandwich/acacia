@@ -31,7 +31,7 @@ Package: `acacia-input`. Zone: runtime.
 | `mapping`, `processor`, `interaction` | `ActionMapSet` of maps, actions, bindings and schemes and their resolution, with `HeldButtons`; value processors; Press, Hold, Tap, SlowTap, MultiTap and Threshold |
 | `config`, `project_input`, `settings` | `InputConfig` from input assets; the project `[input]` table; `InputSettings` |
 | `context`, `accessibility`, `users`, `intent_log`, `snapshot` | `ContextStack`; accessibility modes; per-user state; the `IntentLog`; `FrameInput` capture and inject |
-| `rebind`, `fixed`, `controls` | Interactive rebinding and overrides; fixed-step frame history; the handle types `#[controls]` emits |
+| `rebind`, `fixed`, `controls`, `action_reads` | Interactive rebinding and overrides; fixed-step frame history; the handle types `#[controls]` emits, each naming one user (the primary one when generated), and what a script reads from them: value, phase, history and bindings |
 | `injection` | `InputQueue`, the handle to a queued provider that play sessions and tests fill from `PendingInput`; injected-control validators |
 | `gesture`, `multi_tap`, `ui_bridge`, `ui_actions`, `text_edit_keys` | Tap, pan and pinch recognition (a cancelled contact ends without a tap) and per-window gameplay pan/pinch queues; click counts within the platform's double-click limits; UI context claims, cursor resolution, keyboard arbitration, intent polling and prompt lookup; the default "UI" map; keys a text claim keeps |
 | `provider_gilrs`, `provider_conformance` | `GilrsProvider`; descriptor checks any provider can run |

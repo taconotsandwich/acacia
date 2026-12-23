@@ -34,8 +34,11 @@ pub struct InputUser {
 impl InputUser {
     /// The handle of the user at `index`; it names a live user only while
     /// that user exists.
-    pub fn from_index(index: u32) -> Option<Self> {
-        index.checked_add(1).map(|index_plus_one| Self { index_plus_one })
+    pub const fn from_index(index: u32) -> Option<Self> {
+        match index.checked_add(1) {
+            Some(index_plus_one) => Some(Self { index_plus_one }),
+            None => None,
+        }
     }
 
     pub fn index(self) -> Option<u32> {

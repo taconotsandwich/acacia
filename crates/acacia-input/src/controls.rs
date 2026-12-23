@@ -4,7 +4,7 @@
 use std::marker::PhantomData;
 
 use crate::fixed::{FixedFrameSample, InputButtonState};
-use crate::{ActionId, InputValue, IntentLog, MapId};
+use crate::{ActionId, InputUser, InputValue, MapId};
 
 /// One map of an input asset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -29,8 +29,10 @@ impl InputActionMap {
     }
 }
 
-/// One action of an input asset, typed by the value it reads.
+/// One action of an input asset for one user, typed by the value it reads.
+/// A generated handle names the primary user.
 pub struct InputAction<T> {
+    user: InputUser,
     id: ActionId,
     path: &'static str,
     value: PhantomData<fn() -> T>,
@@ -38,11 +40,26 @@ pub struct InputAction<T> {
 
 impl<T> InputAction<T> {
     pub(crate) const fn from_generated(id: u64, path: &'static str) -> Self {
+        let user = match InputUser::from_index(0) {
+            Some(user) => user,
+            None => unreachable!(),
+        };
         Self {
+            user,
             id: ActionId(id),
             path,
             value: PhantomData,
         }
+    }
+
+    /// The user the handle reads.
+    pub const fn user(self) -> InputUser {
+        self.user
+    }
+
+    /// The same action for `user`.
+    pub const fn with_user(self, user: InputUser) -> Self {
+        Self { user, ..self }
     }
 
     /// The xxh64 of the action's key: its `id` when set, else
@@ -57,13 +74,6 @@ impl<T> InputAction<T> {
     }
 }
 
-impl<T: InputActionValue> InputAction<T> {
-    /// The action's value in one user's intent log.
-    pub(crate) fn value(self, log: &IntentLog) -> T {
-        T::from_value(&log.current_value(self.id))
-    }
-}
-
 impl<T> Clone for InputAction<T> {
     fn clone(&self) -> Self {
         *self
@@ -74,7 +84,7 @@ impl<T> Copy for InputAction<T> {}
 
 impl<T> PartialEq for InputAction<T> {
     fn eq(&self, other: &Self) -> bool {
-        self.id == other.id
+        self.user == other.user && self.id == other.id
     }
 }
 
@@ -82,6 +92,7 @@ impl<T> Eq for InputAction<T> {}
 
 impl<T> std::hash::Hash for InputAction<T> {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.user.hash(state);
         self.id.hash(state);
     }
 }
@@ -90,6 +101,7 @@ impl<T> std::fmt::Debug for InputAction<T> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("InputAction")
+            .field("user", &self.user)
             .field("id", &self.id)
             .field("path", &self.path)
             .finish()
@@ -99,12 +111,24 @@ impl<T> std::fmt::Debug for InputAction<T> {
 /// A value an action handle reads: `bool` for a button, `f32` for an axis,
 /// `[f32; 2]` for a 2D vector, and the untyped value for the rest.
 pub trait InputActionValue: Sized {
+    /// The value, converted from another kind where it has to be: a fixed
+    /// step frame reads every action as its handle's type.
     fn from_value(value: &InputValue) -> Self;
+
+    /// The value, when it is exactly of this kind.
+    fn try_from_value(value: &InputValue) -> Option<Self>;
 }
 
 impl InputActionValue for bool {
     fn from_value(value: &InputValue) -> Self {
         value.as_bool()
+    }
+
+    fn try_from_value(value: &InputValue) -> Option<Self> {
+        match value {
+            InputValue::Bool(value) => Some(*value),
+            _ => None,
+        }
     }
 }
 
@@ -112,17 +136,35 @@ impl InputActionValue for f32 {
     fn from_value(value: &InputValue) -> Self {
         value.as_f32()
     }
+
+    fn try_from_value(value: &InputValue) -> Option<Self> {
+        match value {
+            InputValue::Axis(value) => Some(*value),
+            _ => None,
+        }
+    }
 }
 
 impl InputActionValue for [f32; 2] {
     fn from_value(value: &InputValue) -> Self {
         value.as_vec2()
     }
+
+    fn try_from_value(value: &InputValue) -> Option<Self> {
+        match value {
+            InputValue::Vector2(value) => Some(*value),
+            _ => None,
+        }
+    }
 }
 
 impl InputActionValue for InputValue {
     fn from_value(value: &InputValue) -> Self {
         value.clone()
+    }
+
+    fn try_from_value(value: &InputValue) -> Option<Self> {
+        Some(value.clone())
     }
 }
 

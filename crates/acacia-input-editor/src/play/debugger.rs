@@ -74,7 +74,7 @@ pub(super) fn with_actions(
                 action,
                 phase: format!("{:?}", intent.phase),
                 value: format!("{:?}", intent.value),
-                device: intent.device.map(|device| device.0),
+                device: intent.device_id.map(|device| device.0),
                 timestamp: intent.timestamp,
                 frame: intent.frame,
             });

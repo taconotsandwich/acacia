@@ -27,7 +27,7 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 | `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `InputControlBindingKind` |
 | `cursor`, `pointer` | `CursorState`, `CursorIcon`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |
 | `window_feed` | `WindowFramesFeed`, its per-window `WindowFeedFrame` records, and `WINDOW_INPUT_FEED_SET` |
-| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `InputDeviceId`, `InputUser`, `Key`, `MapId`, `PlatformUserId`, `TouchPhase`, `GamepadStick`, `InputControlBindingKind`, `InputValue`, `InputValueKind`) |
+| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `InputDeviceId`, `InputUser`, `Key`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `InputControlBindingKind`, `InputValue`, `InputValueKind`) |
 
 ## Key types
 
