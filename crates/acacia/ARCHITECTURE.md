@@ -109,9 +109,9 @@ Package: none. Zone: runtime.
 - `std`: the core tier's standard-library features and `acacia-zone` for `zones`, and nothing else: a dimension on in
   a game's plugin and off in the host would give the two images different transform types.
 - `script`: `acacia-script-rs` and the `script` module, the script API a crate needs to declare scripts, and the
-  `native-scripts` of `acacia-behavior`, `acacia-particles2d` and `acacia-particles3d` when their package is on. A
-  plugin that turns it on links the script API: Play and player builds link it statically, and a player build needs
-  the Rust Scripting package.
+  `native-scripts` of `acacia-animation3d`, `acacia-behavior`, `acacia-particles2d` and `acacia-particles3d` when
+  their package is on. A plugin that turns it on links the script API: Play and player builds link it statically,
+  and a player build needs the Rust Scripting package.
 - `test-harness`: `std`, `script` and `acacia-script-rs`'s `test-harness` for `test_harness`; a game turns it on in
   its `[dev-dependencies]` alone, so no player build carries it.
 - `editor-assets`: `std`, `acacia-asset`'s `authoring` for the importer API in `editor::assets`, and `acacia-dylib`'s

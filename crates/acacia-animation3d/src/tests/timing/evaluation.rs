@@ -365,11 +365,15 @@ fn failed_montage_handle_ends_target_lost_while_loading_handle_waits_and_plays()
         handle
     };
 
-    let failed_play = app.world.get_component_mut::<Animator3D>(entity).unwrap().play_montage(
-        &montage,
-        failed_montage_id,
-        MontagePlayOptions::new(SlotReplacement::Reject),
-    );
+    let failed_play = app
+        .world
+        .get_component_mut::<Animator3D>(entity)
+        .unwrap()
+        .play_loaded_montage(
+            &montage,
+            failed_montage_id,
+            MontagePlayOptions::new(SlotReplacement::Reject),
+        );
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     {
         let animator = app.world.get::<Animator3D>(entity).unwrap();
@@ -377,11 +381,15 @@ fn failed_montage_handle_ends_target_lost_while_loading_handle_waits_and_plays()
         assert!(!crate::engine::animator_is_montage_active(&animator, "upper"));
     }
 
-    let loading_play = app.world.get_component_mut::<Animator3D>(entity).unwrap().play_montage(
-        &montage,
-        loading_montage_id,
-        MontagePlayOptions::new(SlotReplacement::Reject),
-    );
+    let loading_play = app
+        .world
+        .get_component_mut::<Animator3D>(entity)
+        .unwrap()
+        .play_loaded_montage(
+            &montage,
+            loading_montage_id,
+            MontagePlayOptions::new(SlotReplacement::Reject),
+        );
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     {
         let animator = app.world.get::<Animator3D>(entity).unwrap();

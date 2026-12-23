@@ -342,7 +342,7 @@ pub fn animator_play_montage(
     montage_id: AssetId,
     options: MontagePlayOptions,
 ) -> PlaybackHandle {
-    animator.play_montage(montage, montage_id, options)
+    animator.play_loaded_montage(montage, montage_id, options)
 }
 
 pub fn animator_play_montage_as(
@@ -365,7 +365,7 @@ pub fn animator_jump_to_montage_section(
     montage: &Montage,
     section: &str,
 ) -> Result<(), MontageSectionError> {
-    animator.jump_to_montage_section(handle, montage, section)
+    animator.jump_loaded_montage_to_section(handle, montage, section)
 }
 
 pub fn animator_montage_set_next_section(

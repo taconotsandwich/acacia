@@ -166,6 +166,7 @@ name = "acacia-animation3d"
 version = "0.1.0"
 dependencies = [
  "acacia-acl",
+ "acacia-animation3d",
  "acacia-api-desc",
  "acacia-app",
  "acacia-benchmark-support",
@@ -184,6 +185,7 @@ dependencies = [
  "acacia-physics3d",
  "acacia-reflect",
  "acacia-render3d",
+ "acacia-script-host",
  "acacia-value",
  "criterion",
  "glam 0.34.2",

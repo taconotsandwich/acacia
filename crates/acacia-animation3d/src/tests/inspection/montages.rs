@@ -45,7 +45,7 @@ fn options() -> MontagePlayOptions {
 fn a_montage_row_shows_its_blend_and_its_section_progress() {
     let mut scene = scene(true);
     let (id, montage) = load(&mut scene);
-    let handle = scene.animator().play_montage(&montage, id, options());
+    let handle = scene.animator().play_loaded_montage(&montage, id, options());
     scene.tick(1);
 
     let row = scene.row(handle);
@@ -83,7 +83,7 @@ fn a_montage_leaves_only_what_shows_through_of_the_pose_beneath_it() {
     scene.tick(2);
     near(weight(&scene, idle), 1.0);
 
-    scene.animator().play_montage(&montage, id, options());
+    scene.animator().play_loaded_montage(&montage, id, options());
     scene.tick(1);
     near(weight(&scene, idle), 0.5);
     near(weight(&scene, fall), 0.5);
@@ -93,7 +93,7 @@ fn a_montage_leaves_only_what_shows_through_of_the_pose_beneath_it() {
     near(weight(&scene, fall), 1.0);
 
     // Half of the one fading shows under half of the one replacing it.
-    scene.animator().play_montage(&montage, id, options());
+    scene.animator().play_loaded_montage(&montage, id, options());
     scene.tick(1);
     near(weight(&scene, idle), 0.25);
     near(weight(&scene, fall), 0.75);
@@ -103,9 +103,9 @@ fn a_montage_leaves_only_what_shows_through_of_the_pose_beneath_it() {
 fn a_replaced_montage_reads_as_outgoing_with_its_weight() {
     let mut scene = scene(true);
     let (id, montage) = load(&mut scene);
-    let first = scene.animator().play_montage(&montage, id, options());
+    let first = scene.animator().play_loaded_montage(&montage, id, options());
     scene.tick(3);
-    let second = scene.animator().play_montage(&montage, id, options());
+    let second = scene.animator().play_loaded_montage(&montage, id, options());
     scene.tick(1);
 
     let row = scene.row(first);

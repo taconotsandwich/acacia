@@ -47,7 +47,7 @@ fn animator() -> Animator3D {
 }
 
 fn play(animator: &mut Animator3D, montage: &Montage, replacement: SlotReplacement) -> PlaybackHandle {
-    animator.play_montage(montage, ID, MontagePlayOptions::new(replacement))
+    animator.play_loaded_montage(montage, ID, MontagePlayOptions::new(replacement))
 }
 
 fn advance(animator: &mut Animator3D, montage: &Montage, dt: f32) -> HashMap<String, Vec<ActiveMontageSample>> {
@@ -196,7 +196,7 @@ fn blend_out_replacement_keeps_the_old_pose_under_the_new_one_without_authority(
     assert!((samples["slot"][1].weight - 0.5).abs() < 1e-5);
 
     assert_eq!(
-        animator.jump_to_montage_section(old, &montage, "last"),
+        animator.jump_loaded_montage_to_section(old, &montage, "last"),
         Err(MontageSectionError::NotActive)
     );
     animator.stop_playback(old, PlaybackStop::BlendOut);
@@ -260,18 +260,20 @@ fn a_jump_keeps_the_playback_active_and_moves_its_completion() {
     let handle = play(&mut animator, &montage, SlotReplacement::Reject);
     advance(&mut animator, &montage, 0.5);
 
-    animator.jump_to_montage_section(handle, &montage, "last").unwrap();
+    animator
+        .jump_loaded_montage_to_section(handle, &montage, "last")
+        .unwrap();
     assert_eq!(animator.query_playback(handle).result, PlaybackResult::Active);
     assert_eq!(animator.montage_instances()["slot"].current_section, 1);
     assert_eq!(
-        animator.jump_to_montage_section(handle, &montage, "missing"),
+        animator.jump_loaded_montage_to_section(handle, &montage, "missing"),
         Err(MontageSectionError::UnknownSection)
     );
 
     advance(&mut animator, &montage, 1.0);
     assert_eq!(animator.query_playback(handle).result, PlaybackResult::Completed);
     assert_eq!(
-        animator.jump_to_montage_section(handle, &montage, "first"),
+        animator.jump_loaded_montage_to_section(handle, &montage, "first"),
         Err(MontageSectionError::NotActive)
     );
     assert_eq!(animator.query_playback(handle).result, PlaybackResult::Completed);
@@ -370,7 +372,7 @@ fn a_reloaded_asset_without_the_current_section_loses_the_target() {
     shrunk.sections.truncate(1);
     let mut animator = animator();
     let handle = play(&mut animator, &full, SlotReplacement::Reject);
-    animator.jump_to_montage_section(handle, &full, "last").unwrap();
+    animator.jump_loaded_montage_to_section(handle, &full, "last").unwrap();
     advance(&mut animator, &shrunk, 0.1);
     assert_eq!(
         animator.query_playback(handle),
@@ -420,8 +422,8 @@ fn releasing_an_owner_stops_its_playbacks_its_way_and_reclaims_its_results() {
         owner,
         ..MontagePlayOptions::new(SlotReplacement::Reject)
     };
-    let fading_handle = animator.play_montage(&fading, ID, options);
-    let cut_handle = animator.play_montage(
+    let fading_handle = animator.play_loaded_montage(&fading, ID, options);
+    let cut_handle = animator.play_loaded_montage(
         &cut,
         ID,
         MontagePlayOptions {
@@ -430,7 +432,7 @@ fn releasing_an_owner_stops_its_playbacks_its_way_and_reclaims_its_results() {
         },
     );
     let other_handle = play(&mut animator, &other, SlotReplacement::Reject);
-    let finished = animator.play_montage(&montage(0.0, 0.0), ID, options);
+    let finished = animator.play_loaded_montage(&montage(0.0, 0.0), ID, options);
     animator.stop_playback(finished, PlaybackStop::Immediate);
 
     animator.release_owner(owner);

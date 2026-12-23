@@ -233,7 +233,7 @@ fn test_animator_montage_play_stop() {
     assert!(!animator.is_montage_active(&slot(1, "UpperBody")));
     assert!(!crate::engine::animator_is_montage_active(&animator, "UpperBody"));
 
-    let handle = animator.play_montage(&montage, AssetId::NIL, MontagePlayOptions::new(SlotReplacement::Reject));
+    let handle = animator.play_loaded_montage(&montage, AssetId::NIL, MontagePlayOptions::new(SlotReplacement::Reject));
     assert!(animator.is_montage_active(&slot(1, "UpperBody")));
     assert!(!animator.is_montage_active(&slot(2, "LowerBody")));
     assert!(crate::engine::animator_is_montage_active(&animator, "UpperBody"));

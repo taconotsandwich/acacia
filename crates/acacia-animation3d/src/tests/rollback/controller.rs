@@ -165,7 +165,7 @@ fn fixture() -> Fixture {
         }],
     };
     crate::test_assets::load(&mut server, montage_id, &montage);
-    animator.play_montage(
+    animator.play_loaded_montage(
         &montage,
         montage_id,
         crate::montage::MontagePlayOptions {

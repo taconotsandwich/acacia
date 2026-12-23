@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_core::AssetState;
 use acacia_core::playback::{PlaybackOwner, PlaybackTable};
-use acacia_core::{AssetId, ClockId, Entity};
+use acacia_core::{AssetId, AssetRef, ClockId, Entity};
 use acacia_derive::Component;
 use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
@@ -29,6 +29,8 @@ use crate::update_mode::AnimationUpdateMode;
 
 mod parameter_overrides;
 mod playback;
+#[cfg(feature = "native-scripts")]
+mod script_world;
 mod state;
 mod state_playback;
 pub use parameter_overrides::{MAX_PARAMETER_OVERRIDES, OverriddenParameter};
@@ -371,6 +373,12 @@ impl Animator3D {
     pub fn set_lod_level(&mut self, level: u8) {
         self.lod_mode = AnimationLodMode::Manual;
         self.lod_level = level;
+    }
+
+    /// The animation graph this animator runs, or a nil reference when it
+    /// has none bound.
+    pub fn graph_instance(&self) -> AssetRef<AnimationGraph> {
+        AssetRef::new(self.graph_instance.graph_id())
     }
 
     // --- Parameters ----------------------------------------------------------

@@ -113,7 +113,7 @@ impl MontageScene {
     }
 
     fn play_attack(&self, animator: &mut Animator3D) -> acacia_core::playback::PlaybackHandle {
-        animator.play_montage(
+        animator.play_loaded_montage(
             &self.attack,
             self.attack_id,
             crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
@@ -171,7 +171,7 @@ fn an_outgoing_montage_stays_in_the_pose_under_its_replacement() {
     let attack = scene.play_attack(&mut animator);
     assert!((scene.evaluate(&mut animator, &mut scratch, 0.25) - 1.0).abs() < 1e-4);
 
-    let block = animator.play_montage(
+    let block = animator.play_loaded_montage(
         &scene.block,
         scene.block_id,
         crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
@@ -245,7 +245,7 @@ fn a_failed_montage_asset_ends_its_playback_as_target_lost() {
     let scene = montage_scene(0.0, 0.0);
     let mut animator = scene.animator();
     let mut scratch = AnimationEntityEvaluationScratch::default();
-    let handle = animator.play_montage(
+    let handle = animator.play_loaded_montage(
         &scene.attack,
         AssetId::new(),
         crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::Reject),

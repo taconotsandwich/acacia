@@ -95,7 +95,7 @@ pub extern "C" fn acacia_animator3d_graph(entity: FfiEntity, out_asset_id_ptr: I
         }
 
         with_animator!(entity, |animator| {
-            out_asset_id_ptr.write(*engine::animator_graph_instance(animator).graph_id().value().as_bytes());
+            out_asset_id_ptr.write(*animator.graph_instance().id().value().as_bytes());
             StatusCode::Ok
         })
     })

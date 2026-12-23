@@ -147,7 +147,7 @@ fn a_skipped_input_waits_for_the_next_evaluation_and_covers_its_window() {
             }
             Input::Speed => animator.speed = 2.0,
             Input::Montage => {
-                animator.play_montage(
+                animator.play_loaded_montage(
                     &montage,
                     montage_id,
                     crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
