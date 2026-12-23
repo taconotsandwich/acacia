@@ -20,7 +20,7 @@ Package: `acacia-tilemap`. Zone: runtime.
 |---|---|
 | `cells`, `properties`, `coordinates` | Tiles, bounds, projection, collision and navigation checks; `bool`, `i64`, `f64` and string tile properties; `acacia_tilemap2d_tile_to_world` and `acacia_tilemap2d_world_to_tile` |
 | `codec` | The `acacia_tilemap2d_tile_data_*` handle exports |
-| `common`, `overlays`, `component_probe` | Tilemap and tileset lookup, tile id checks and the deferred-read path; a script's pending tile writes; the component-existence probe |
+| `common`, `overlays`, `component_probe` | Tilemap and tileset lookup, tile id and flip bit checks and the deferred-read path; a script's pending tile writes; the component-existence probe |
 | `api/tilemap.toml` | The export descriptors `acacia-bindgen` reads through `API_SOURCE_DIRS` |
 
 ## Key types
@@ -34,10 +34,12 @@ Package: `acacia-tilemap`. Zone: runtime.
 
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`.
-2. Tile ids cross the boundary as `i32`, with `-1` for an empty cell; a
-   write outside the tileset's range is `InvalidArgument`.
-3. During script dispatch a tile write is recorded in the overlay
-   (`overlay_record_tilemap_tile`) and queued with `push_world_command`;
+2. A cell crosses the boundary as an `i32` tile id, `-1` for an empty
+   cell, and a `u8` of flip bits (horizontal 1, vertical 2, diagonal 4),
+   built and read through `TileCell2D`. A write outside the tileset's
+   range, other flip bits or flips on a clear is `InvalidArgument`.
+3. During script dispatch a tile write, flips included, is recorded in the
+   overlay (`overlay_record_tilemap_tile`) and queued with `push_world_command`;
    reads check the overlay first, so a script sees its own pending writes.
    A queued bounds edit that fails at the flush is dropped.
 4. World conversion uses the tilemap's `WorldTransform2D`, the tileset's
@@ -60,7 +62,8 @@ Package: `acacia-tilemap`. Zone: runtime.
   `navigation`, `properties`); `domain_table_registers_every_no_mangle_export`
   holds invariant 1. `src/tests/` covers the probe and the overlay.
 - `dotnet/Acacia/Engine/Tests/Tilemap2DApiTests.cs` checks the C# surface
-  and its argument validation.
+  and its argument validation; `TileCell2DTests.cs` the cell value and its
+  flip bits; `TileData2DTests.cs` the codec through the exports.
 - Steps: `breadth.acacia-tilemap2d-ffi`, `fast.bindgen-consistency`.
 
 ## Entry points

@@ -108,7 +108,7 @@ pub struct Tileset3D {
 
 impl Tileset3D {
     /// A tileset of `tiles`, sorted by id, or the first id two tiles share.
-    pub fn new(mut tiles: Vec<TileDef3D>) -> Result<Self, u32> {
+    pub(crate) fn new(mut tiles: Vec<TileDef3D>) -> Result<Self, u32> {
         tiles.sort_by_key(|tile| tile.id);
         if let Some(pair) = tiles.windows(2).find(|pair| pair[0].id == pair[1].id) {
             return Err(pair[0].id);

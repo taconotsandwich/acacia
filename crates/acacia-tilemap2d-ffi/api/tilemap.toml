@@ -1,7 +1,8 @@
 # Tilemap2D component FFI: cell reads/writes, cell bounds, collision queries,
 # tile-property lookups, and grid<->world coordinate conversion, plus the
 # TileData2D codec over generational u64 handles. All tile ids cross the boundary as i32
-# with -1 meaning "empty cell".
+# with -1 meaning "empty cell"; a cell's flips cross beside the id as u8 flip bits
+# (1 horizontal, 2 vertical, 4 diagonal).
 
 [[functions]]
 name = "acacia_tilemap2d_get_cell_bounds"
@@ -52,8 +53,9 @@ params = [
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "out_tile", type = "*mut i32" },
+    { name = "out_flips", type = "*mut u8" },
 ]
-doc = "Read the tile id at a cell (-1 = empty, as every cell outside the bounds is)."
+doc = "Read the cell value: the tile id (-1 = empty, as every cell outside the bounds is) and its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). During deferred dispatch the calling script's own pending writes are visible."
 
 [[functions]]
 name = "acacia_tilemap2d_set_tile"
@@ -63,8 +65,9 @@ params = [
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "tile_id", type = "i32" },
+    { name = "flips", type = "u8" },
 ]
-doc = "Write the tile id at a cell (-1 clears). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids or a cell too far out to grow to fail with InvalidArgument."
+doc = "Write the tile id at a cell (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids, other flip bits, flips on a clear or a cell too far out to grow to fail with InvalidArgument."
 
 [[functions]]
 name = "acacia_tilemap2d_cell_has_collision"
@@ -238,8 +241,9 @@ params = [
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "out_tile", type = "*mut i32" },
+    { name = "out_flips", type = "*mut u8" },
 ]
-doc = "Read the tile id at a cell of a TileData2D handle (-1 = empty, which every cell outside the bounds is)."
+doc = "Read the cell value at a cell of a TileData2D handle: the tile id (-1 = empty, which every cell outside the bounds is) and its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell)."
 
 [[functions]]
 name = "acacia_tilemap2d_tile_data_set_tile"
@@ -249,8 +253,9 @@ params = [
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "tile_id", type = "i32" },
+    { name = "flips", type = "u8" },
 ]
-doc = "Write the tile id at a cell of a TileData2D handle (-1 clears) as an untransformed cell. A tile outside the bounds grows them; the id is not checked against a tileset."
+doc = "Write the tile id at a cell of a TileData2D handle (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). A tile outside the bounds grows them; the id is not checked against a tileset. Other flip bits or flips on a clear fail with InvalidArgument."
 
 [[functions]]
 name = "acacia_tilemap2d_tile_data_resize_bounds"

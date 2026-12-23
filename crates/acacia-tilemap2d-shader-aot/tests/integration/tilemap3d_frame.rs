@@ -23,7 +23,7 @@ use acacia_render3d::{Camera3D, MaterialId, ProjectionType, StaticInstanceBatche
 use acacia_shader::ShaderVariantCache;
 use acacia_tilemap::tilemap3d::{
     CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
-    TilemapPlugin3D, TilemapRenderPlugin3D, Tileset3D,
+    TilemapPlugin3D, TilemapRenderPlugin3D,
 };
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
@@ -174,7 +174,11 @@ impl Scene {
         acacia_loader::engine::handle_set_loading(&tileset);
         acacia_loader::engine::handle_set_loaded(
             &tileset,
-            Tileset3D::new(vec![tile(0, cube, red, half), tile(1, cube, green, Affine3A::IDENTITY)]).unwrap(),
+            acacia_tilemap::engine::tilemap3d::new_tileset_3d(vec![
+                tile(0, cube, red, half),
+                tile(1, cube, green, Affine3A::IDENTITY),
+            ])
+            .unwrap(),
         );
 
         let mut tilemap = Tilemap3D::new();

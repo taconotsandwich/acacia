@@ -6,9 +6,9 @@ namespace Acacia.Engine.Tilemap2D;
 /// <remarks>
 /// The grid a <see cref="Tilemap2D"/> edits, with the same rules: tiles live
 /// inside <see cref="CellBounds"/>, every cell outside reads as empty, and
-/// writing a tile outside grows the bounds to hold it. Tile ids use
-/// <c>-1</c> for an empty cell and are not checked against a tileset: the
-/// data names none. Backed by a native handle; release it with
+/// writing a tile outside grows the bounds to hold it. Cells are
+/// <see cref="TileCell2D"/> values whose tile ids are not checked against a
+/// tileset: the data names none. Backed by a native handle; release it with
 /// <see cref="Dispose"/>.
 /// </remarks>
 public sealed class TileData2D : IDisposable
@@ -102,31 +102,37 @@ public sealed class TileData2D : IDisposable
         ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_compress_bounds(_handle));
     }
 
-    /// <summary>Tile id at the cell, or <c>-1</c> for an empty cell or one outside <see cref="CellBounds"/>.</summary>
-    public unsafe int GetTile(Vector2Int cell)
+    /// <summary>The cell value, <see cref="TileCell2D.Empty"/> for an empty
+    /// cell or one outside <see cref="CellBounds"/>.</summary>
+    public unsafe TileCell2D GetTile(Vector2Int cell)
     {
         ThrowIfDisposed();
         int tile;
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_get_tile(_handle, cell.X, cell.Y, (IntPtr)(&tile)));
-        return tile;
+        byte flips;
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap2d_tile_data_get_tile(
+                _handle,
+                cell.X,
+                cell.Y,
+                (IntPtr)(&tile),
+                (IntPtr)(&flips)
+            )
+        );
+        return TileCell2D.FromNative(tile, flips);
     }
 
-    /// <summary>Writes the tile id at the cell; <c>-1</c> clears it.</summary>
+    /// <summary>Writes the tile, flips included, at the cell;
+    /// <see cref="TileCell2D.Empty"/> clears it.</summary>
     /// <remarks>
-    /// The cell is written untransformed. A tile outside
-    /// <see cref="CellBounds"/> grows the bounds to hold the cell; clearing a
-    /// cell outside them does nothing.
+    /// A tile outside <see cref="CellBounds"/> grows the bounds to hold the
+    /// cell; clearing a cell outside them does nothing.
     /// </remarks>
-    public void SetTile(Vector2Int cell, int tileId)
+    public void SetTile(Vector2Int cell, TileCell2D tile)
     {
-        if (tileId < -1)
-            throw new ArgumentOutOfRangeException(
-                nameof(tileId),
-                tileId,
-                "Tile id must be -1 (empty) or a tileset index."
-            );
         ThrowIfDisposed();
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_set_tile(_handle, cell.X, cell.Y, tileId));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap2d_tile_data_set_tile(_handle, cell.X, cell.Y, tile.TileId, tile.Flips)
+        );
     }
 
     /// <summary>Releases the native handle.</summary>

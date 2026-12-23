@@ -2126,6 +2126,7 @@ files = [
   "Tilemap2D/TilemapAnimationClipAsset.cs",
   "Tilemap2D/Tileset2DAsset.cs",
   "Tilemap2D/TileData2D.cs",
+  "Tilemap2D/TileCell2D.cs",
 ]
 
 [[projects.groups]]
@@ -3822,6 +3823,7 @@ files = [
 requirements = [["acacia-tilemap"]]
 files = [
   "TileData2DTests.cs",
+  "TileCell2DTests.cs",
   "Tilemap2DApiTests.cs",
 ]
 

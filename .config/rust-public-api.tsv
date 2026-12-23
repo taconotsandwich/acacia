@@ -8703,32 +8703,16 @@ acacia-tilemap	Acacia.Engine	const	CellOrientation	COUNT		script
 acacia-tilemap	Acacia.Engine	const	CellOrientation	IDENTITY		script
 acacia-tilemap	Acacia.Engine	const	TileCell2D	EMPTY		script
 acacia-tilemap	Acacia.Engine	const	TileCell3D	EMPTY		script
-acacia-tilemap	Acacia.Engine	data_enum	TileCollision3D			script
 acacia-tilemap	Acacia.Engine	data_enum	Tilemap3DSettingError			script
 acacia-tilemap	Acacia.Engine	data_enum	TilemapBoundsError2D			script
 acacia-tilemap	Acacia.Engine	enum	CellAxis			script
-acacia-tilemap	Acacia.Engine	enum	TileNavigationSource3D			script
 acacia-tilemap	Acacia.Engine	enum	TilemapProjection			script
 acacia-tilemap	Acacia.Engine	field	CellHit	cell		script
 acacia-tilemap	Acacia.Engine	field	CellHit	distance		script
 acacia-tilemap	Acacia.Engine	field	CellHit	normal		script
 acacia-tilemap	Acacia.Engine	field	CellHit	value		script
-acacia-tilemap	Acacia.Engine	field	TileBox3D	center		script
-acacia-tilemap	Acacia.Engine	field	TileBox3D	size		script
 acacia-tilemap	Acacia.Engine	field	TileDataLenMismatch	actual		script
 acacia-tilemap	Acacia.Engine	field	TileDataLenMismatch	expected		script
-acacia-tilemap	Acacia.Engine	field	TileDef3D	casts_shadows		script
-acacia-tilemap	Acacia.Engine	field	TileDef3D	collision		script
-acacia-tilemap	Acacia.Engine	field	TileDef3D	id		script
-acacia-tilemap	Acacia.Engine	field	TileDef3D	name		script
-acacia-tilemap	Acacia.Engine	field	TileDef3D	navigation		script
-acacia-tilemap	Acacia.Engine	field	TileDef3D	navigation_area		script
-acacia-tilemap	Acacia.Engine	field	TileDef3D	parts		script
-acacia-tilemap	Acacia.Engine	field	TileDef3D	preview		script
-acacia-tilemap	Acacia.Engine	field	TileDef3D	properties		script
-acacia-tilemap	Acacia.Engine	field	TilePart3D	material		script
-acacia-tilemap	Acacia.Engine	field	TilePart3D	mesh		script
-acacia-tilemap	Acacia.Engine	field	TilePart3D	transform		script
 acacia-tilemap	Acacia.Engine	field	TilemapBoundsError3D	bounds		script
 acacia-tilemap	Acacia.Engine	field	TilemapBoundsError3D	cell		script
 acacia-tilemap	Acacia.Engine	method	CellAxis	direction	self	script
@@ -8837,17 +8821,13 @@ acacia-tilemap	Acacia.Engine	method	TilemapProjection	cell_from_local	self	scrip
 acacia-tilemap	Acacia.Engine	method	Tileset2D	set_tile_size	self	script
 acacia-tilemap	Acacia.Engine	method	Tileset2D	tile_size	self	script
 acacia-tilemap	Acacia.Engine	method	Tileset2D	with_tile_size	self	script
-acacia-tilemap	Acacia.Engine	method	Tileset3D	new	assoc|fallible	script
 acacia-tilemap	Acacia.Engine	struct	CellHit		pub_fields=cell,normal,distance,value	script
 acacia-tilemap	Acacia.Engine	struct	CellOrientation			script
-acacia-tilemap	Acacia.Engine	struct	TileBox3D		pub_fields=center,size	script
 acacia-tilemap	Acacia.Engine	struct	TileCell2D			script
 acacia-tilemap	Acacia.Engine	struct	TileCell3D			script
 acacia-tilemap	Acacia.Engine	struct	TileData2D			script
 acacia-tilemap	Acacia.Engine	struct	TileData3D			script
 acacia-tilemap	Acacia.Engine	struct	TileDataLenMismatch		pub_fields=expected,actual	script
-acacia-tilemap	Acacia.Engine	struct	TileDef3D		pub_fields=id,name,preview,parts,collision,navigation,navigation_area,casts_shadows,properties	script
-acacia-tilemap	Acacia.Engine	struct	TilePart3D		pub_fields=mesh,material,transform	script
 acacia-tilemap	Acacia.Engine	struct	Tilemap2D			script
 acacia-tilemap	Acacia.Engine	struct	Tilemap3D			script
 acacia-tilemap	Acacia.Engine	struct	TilemapAnimationClip			script
@@ -8861,12 +8841,6 @@ acacia-tilemap	Acacia.Engine	variant	CellAxis	NegativeZ	unit	script
 acacia-tilemap	Acacia.Engine	variant	CellAxis	PositiveX	unit	script
 acacia-tilemap	Acacia.Engine	variant	CellAxis	PositiveY	unit	script
 acacia-tilemap	Acacia.Engine	variant	CellAxis	PositiveZ	unit	script
-acacia-tilemap	Acacia.Engine	variant	TileCollision3D	Box	data	script
-acacia-tilemap	Acacia.Engine	variant	TileCollision3D	Mesh	data	script
-acacia-tilemap	Acacia.Engine	variant	TileCollision3D	None	unit	script
-acacia-tilemap	Acacia.Engine	variant	TileNavigationSource3D	Collision	unit	script
-acacia-tilemap	Acacia.Engine	variant	TileNavigationSource3D	Mesh	unit	script
-acacia-tilemap	Acacia.Engine	variant	TileNavigationSource3D	None	unit	script
 acacia-tilemap	Acacia.Engine	variant	Tilemap3DSettingError	CellSize	data	script
 acacia-tilemap	Acacia.Engine	variant	Tilemap3DSettingError	TileAnchor	data	script
 acacia-tilemap	Acacia.Engine	variant	TilemapBoundsError2D	Allocation	data	script

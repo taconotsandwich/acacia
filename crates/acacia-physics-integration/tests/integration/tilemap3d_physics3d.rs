@@ -45,7 +45,7 @@ fn floor_tileset() -> Handle<Tileset3D> {
     acacia_loader::engine::handle_set_loading(&tileset);
     acacia_loader::engine::handle_set_loaded(
         &tileset,
-        Tileset3D::new(vec![TileDef3D {
+        acacia_tilemap::engine::tilemap3d::new_tileset_3d(vec![TileDef3D {
             id: 0,
             name: String::new(),
             preview: AssetId::NIL,

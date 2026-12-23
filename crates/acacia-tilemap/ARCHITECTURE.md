@@ -144,4 +144,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 - `TilemapPlugin2D`, `TilemapRenderPlugin2D`, `tilemap3d::{TilemapPlugin3D,TilemapRenderPlugin3D}` (`acacia-runtime`, editor manifest).
 - `register_tilemap_{2d,animator}_descriptor`, `tilemap3d::register_tilemap_3d_descriptor`; `TILEMAP*_SHADER_VARIANTS`.
-- `script`: `script::tilemap2d` and `script::tilemap3d` hold the script types and existing typed error enums; `engine` holds internal helpers and check/apply hooks.
+- `script`: `script::tilemap2d` and `script::tilemap3d` hold the script
+  types and typed error enums; tileset definitions (`TileDef3D` and its
+  parts) are authoring data and stay out. `engine` holds internal helpers,
+  byte codecs, `new_tileset_3d` and check/apply hooks.

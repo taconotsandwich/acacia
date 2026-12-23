@@ -5,7 +5,8 @@ namespace Acacia.Engine.Tilemap2D;
 
 /// <summary>A 2D tile grid rendered from a shared tileset.</summary>
 /// <remarks>
-/// Cell reads and writes use tile ids, with <c>-1</c> meaning "empty cell".
+/// Cell reads and writes use <see cref="TileCell2D"/> values: a tile id with
+/// its flips, or <see cref="TileCell2D.Empty"/>.
 /// Tiles live inside <see cref="CellBounds"/>: every cell outside reads as
 /// empty, and writing a tile outside grows the bounds to hold it.
 /// Collision, property, and coordinate-conversion queries read the tilemap's
@@ -92,31 +93,28 @@ public sealed partial class Tilemap2D : Component2D
         }
     }
 
-    /// <summary>Tile id at the cell, or <c>-1</c> for an empty cell or one outside <see cref="CellBounds"/>.</summary>
-    public unsafe int GetTile(Vector2Int cell)
+    /// <summary>The cell value, <see cref="TileCell2D.Empty"/> for an empty
+    /// cell or one outside <see cref="CellBounds"/>.</summary>
+    public unsafe TileCell2D GetTile(Vector2Int cell)
     {
-        int* tile = stackalloc int[1];
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_tile(Entity, cell.X, cell.Y, (IntPtr)tile));
-        return *tile;
+        int tile;
+        byte flips;
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap2d_get_tile(Entity, cell.X, cell.Y, (IntPtr)(&tile), (IntPtr)(&flips))
+        );
+        return TileCell2D.FromNative(tile, flips);
     }
 
-    /// <summary>Write the tile id at the cell; <c>-1</c> clears it.</summary>
+    /// <summary>Write the tile, flips included, at the cell;
+    /// <see cref="TileCell2D.Empty"/> clears it.</summary>
     /// <remarks>
     /// A tile outside <see cref="CellBounds"/> grows the bounds to hold the
     /// cell; clearing a cell outside them does nothing. The id is validated
     /// against the loaded tileset. The change renders the same frame and wall
     /// colliders are rebuilt before the next physics step.
     /// </remarks>
-    public void SetTile(Vector2Int cell, int tileId)
-    {
-        if (tileId < -1)
-            throw new ArgumentOutOfRangeException(
-                nameof(tileId),
-                tileId,
-                "Tile id must be -1 (empty) or a tileset index."
-            );
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_tile(Entity, cell.X, cell.Y, tileId));
-    }
+    public void SetTile(Vector2Int cell, TileCell2D tile) =>
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_tile(Entity, cell.X, cell.Y, tile.TileId, tile.Flips));
 
     /// <summary>Whether the cell holds a tile whose tileset definition has a collision shape.</summary>
     public unsafe bool CellHasCollision(Vector2Int cell)
