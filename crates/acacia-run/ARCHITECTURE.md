@@ -58,12 +58,8 @@ Package: none. Zone: tooling.
 - `WebInspectRelay`: bridges the browser player's WebSocket at
   `/__acacia/inspect/player` and native `RemoteInspectionClient` peers,
   over raw TCP on the inspect address or WebSocket at
-  `/__acacia/inspect/client`. It forwards frames without reading them, to
-  the newest player and the newest client; one that leaves detaches only
-  itself. The page's address sets the player's launch values
-  `inspect.connect` and `inspect.token`, and the handshake runs end to end.
-  Frames for a player not connected wait in a queue of at most
-  `MAX_PENDING_FRAMES`.
+  `/__acacia/inspect/client`, between the newest player and the newest
+  admitted client; one that leaves detaches only itself.
 
 ## Flow
 
@@ -114,17 +110,20 @@ another waits for. A plan of pages alone runs until it is cancelled.
 8. An exit counts once the output of the instance has ended, so a value it
    published last is not missed. A descendant that left the containment can
    hold that output open, so the wait ends after `OUTPUT_GRACE`.
+9. The player has one socket and one `authenticated` flag for all clients,
+   so the relay attaches only clients that show the token, in an opening
+   `ClientHello`, or gives them `AuthRejected`. Every player gets that hello
+   first. Timeouts and `MAX_` constants bound handshakes and queues.
 
 ## Dependencies
 
 - `acacia-app` (`LaunchKey`, `PublishedValue`, no feature of it),
   `acacia-asset` (`RuntimeRole`), `acacia-build` (builds, `BuildContext`,
   `TargetPlatform`, `resolve_android_sdk`, `sanitize_identifier`),
-  `acacia-project` (`ProjectManifest`, `play_plan`),
-  `acacia-inspection` (`remote` wire format, tokens),
-  `acacia-process-supervisor` (`ProcessContainment`),
-  `acacia-web-bundle-server` (the Web server and its routes), `acacia-fs`
-  (`find_executable` for `adb`, `xcrun`, `xcodebuild`).
+  `acacia-project` (`ProjectManifest`, `play_plan`), `acacia-inspection`
+  (`remote` wire format, tokens), `acacia-process-supervisor`
+  (`ProcessContainment`), `acacia-web-bundle-server` (the Web server and its
+  routes), `acacia-fs` (`find_executable` for `adb`, `xcrun`, `xcodebuild`).
 - Dependent: `acacia-cli`, behind its `run` feature.
 
 ## Features
@@ -140,9 +139,9 @@ another waits for. A plan of pages alone runs until it is cancelled.
   parser; `desktop.rs` runs shell-script players to their exit, the smoke
   deadline and cancellation; `plan` covers what a plan needs before it
   starts, and its `supervisor.rs` runs plans of shell scripts; `run/web`
-  covers serving, the port and a relay round trip; `run/web_relay.rs` which
-  connection gets the frames; `run/browser.rs` the opener and the query. No
-  test opens a browser: a script stands in for it.
+  covers serving, the port and a relay round trip; `run/web_relay.rs` whom
+  it admits and who gets the frames; `run/browser.rs` the opener and the
+  query. No test opens a browser: a script stands in for it.
 - Steps: `breadth.acacia-run`.
 
 ## Entry points

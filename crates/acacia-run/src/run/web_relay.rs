@@ -10,10 +10,11 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use acacia_inspection::{
-    ENDPOINT_LOG_PREFIX, InspectToken, MAX_FRAME_BYTES, RemoteWireError,
+    ENDPOINT_LOG_PREFIX, InspectToken, MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES, PROTOCOL_VERSION, RemoteWireError,
     remote::{FrameReader, WireMessage, decode_frame, encode_frame},
 };
 use acacia_web_bundle_server::{ReplayStream, WebBundleRoutes};
+use tungstenite::error::ProtocolError;
 use tungstenite::{Message, WebSocket};
 
 use super::browser::launch_query;
@@ -47,6 +48,10 @@ struct RelayHub {
     /// The id of the last connection attached to either side.
     last_id: u64,
     pending_to_player: VecDeque<Vec<u8>>,
+    /// The `ClientHello` of the attached client, if it was admitted. Each
+    /// player that attaches gets it first, since a reloaded page has not seen
+    /// it and would refuse the client's frames.
+    client_hello: Option<Vec<u8>>,
 }
 
 impl RelayHub {
@@ -61,9 +66,16 @@ impl RelayHub {
     /// that got them. The result is the id that detaches it.
     fn attach(&mut self, side: Side, frames: Sender<Vec<u8>>) -> u64 {
         if side == Side::Player {
-            for frame in self.pending_to_player.drain(..) {
+            for frame in self
+                .client_hello
+                .iter()
+                .cloned()
+                .chain(self.pending_to_player.drain(..))
+            {
                 let _ = frames.send(frame);
             }
+        } else {
+            self.client_hello = None;
         }
         self.last_id += 1;
         let id = self.last_id;
@@ -71,9 +83,22 @@ impl RelayHub {
         id
     }
 
+    /// Attach an admitted client, whose `ClientHello` is `hello`, and give the
+    /// hello to the player. The result is the id that detaches it.
+    fn admit(&mut self, frames: Sender<Vec<u8>>, hello: Vec<u8>) -> u64 {
+        let id = self.attach(Side::Client, frames);
+        if let Some(player) = &self.player {
+            let _ = player.frames.send(hello.clone());
+        }
+        self.client_hello = Some(hello);
+        id
+    }
+
     /// Detach the connection `id`, unless a newer one has taken its place.
     fn detach(&mut self, side: Side, id: u64) {
-        self.peer(side).take_if(|peer| peer.id == id);
+        if self.peer(side).take_if(|peer| peer.id == id).is_some() && side == Side::Client {
+            self.client_hello = None;
+        }
     }
 
     /// Send `frame` to `side`. One for a player that is not connected waits
@@ -108,6 +133,19 @@ impl Attachment {
         Self {
             hub: Arc::clone(hub),
             side,
+            id,
+            frames,
+        }
+    }
+
+    /// The place of a client admitted with `hello`, which every player gets
+    /// before the client's frames.
+    fn admit(hub: &Arc<Mutex<RelayHub>>, hello: Vec<u8>) -> Self {
+        let (sender, frames) = mpsc::channel();
+        let id = lock(hub).admit(sender, hello);
+        Self {
+            hub: Arc::clone(hub),
+            side: Side::Client,
             id,
             frames,
         }
@@ -199,14 +237,26 @@ impl WebInspectRelay {
     }
 
     fn handle_client_ws(self: &Arc<Self>, stream: ReplayStream) {
-        let Ok(socket) = tungstenite::accept(stream) else {
-            return;
-        };
+        self.serve_client("acacia-web-inspect-client-ws", move |_| {
+            let socket = tungstenite::accept(stream).ok()?;
+            Some(ClientPeer::WebSocket(Box::new(socket)))
+        });
+    }
+
+    /// Serves a client on a thread of its own. `connect` gives its transport,
+    /// or `None` for a connection to drop.
+    fn serve_client(
+        self: &Arc<Self>,
+        thread_name: &str,
+        connect: impl FnOnce(&AtomicBool) -> Option<ClientPeer> + Send + 'static,
+    ) {
         let relay = Arc::clone(self);
-        if let Ok(handle) = std::thread::Builder::new()
-            .name("acacia-web-inspect-client-ws".to_owned())
-            .spawn(move || pump_client_peer(ClientPeer::WebSocket(Box::new(socket)), relay))
-        {
+        let serve = move || {
+            if let Some(peer) = connect(&relay.stop) {
+                relay_client(peer, &relay);
+            }
+        };
+        if let Ok(handle) = std::thread::Builder::new().name(thread_name.to_owned()).spawn(serve) {
             self.push_worker(handle);
         }
     }
@@ -254,19 +304,10 @@ fn accept_client_loop(listener: TcpListener, relay: Arc<WebInspectRelay>) {
         match listener.accept() {
             Ok((stream, _)) => {
                 let _ = stream.set_nonblocking(false);
-                let conn_relay = Arc::clone(&relay);
-                if let Ok(handle) = std::thread::Builder::new()
-                    .name("acacia-web-inspect-client".to_owned())
-                    .spawn(move || {
-                        if let Some(peer) =
-                            detect_client_peer(stream, &conn_relay.stop, Instant::now() + HANDSHAKE_TIMEOUT)
-                        {
-                            pump_client_peer(peer, conn_relay);
-                        }
-                    })
-                {
-                    relay.push_worker(handle);
-                }
+                let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
+                relay.serve_client("acacia-web-inspect-client", move |stop| {
+                    detect_client_peer(stream, stop, deadline)
+                });
             }
             Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
                 std::thread::sleep(POLL_TICK);
@@ -283,6 +324,26 @@ pub(super) enum ClientPeer {
         scratch: Vec<u8>,
     },
     WebSocket(Box<WebSocket<ReplayStream>>),
+}
+
+impl ClientPeer {
+    fn tcp_stream(&self) -> &TcpStream {
+        match self {
+            Self::Tcp { stream, .. } => stream,
+            Self::WebSocket(socket) => socket.get_ref().get_ref(),
+        }
+    }
+}
+
+/// What the first frame of a client decided.
+enum Admission {
+    /// A `ClientHello` that shows the token, as the frame to give the player.
+    Admitted(Vec<u8>),
+    /// Any other first frame, or none by the deadline, with the reason the
+    /// client is told.
+    Refused(String),
+    /// The connection or the relay ended first.
+    Ended,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -345,16 +406,27 @@ pub(super) fn detect_client_peer(stream: TcpStream, stop: &AtomicBool, deadline:
     }
 }
 
-fn pump_client_peer(mut peer: ClientPeer, relay: Arc<WebInspectRelay>) {
-    let tcp_ref = match &peer {
-        ClientPeer::Tcp { stream, .. } => stream,
-        ClientPeer::WebSocket(sock) => sock.get_ref().get_ref(),
-    };
-    let _ = tcp_ref.set_nonblocking(false);
-    let _ = tcp_ref.set_read_timeout(Some(POLL_TICK));
-    let _ = tcp_ref.set_write_timeout(Some(WRITE_TIMEOUT));
+/// Attaches a client whose first frame shows the token, then relays its
+/// frames until it, a newer client or the relay ends. Any other client is told
+/// why with `AuthRejected` and closed: the player has one socket for every
+/// client, so no frame of a client that has not shown the token may reach it.
+fn relay_client(mut peer: ClientPeer, relay: &WebInspectRelay) {
+    let stream = peer.tcp_stream();
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_read_timeout(Some(POLL_TICK));
+    let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
 
-    let attachment = Attachment::new(&relay.hub, Side::Client);
+    let hello = match read_hello(&mut peer, &relay.token, &relay.stop) {
+        Admission::Admitted(hello) => hello,
+        Admission::Refused(reason) => {
+            if let Ok(frame) = encode_frame(&WireMessage::AuthRejected { reason }) {
+                let _ = send_client_frame(&mut peer, &frame);
+            }
+            return;
+        }
+        Admission::Ended => return,
+    };
+    let attachment = Attachment::admit(&relay.hub, hello);
     while !relay.stop.load(Ordering::Relaxed) {
         loop {
             match attachment.frames.try_recv() {
@@ -367,12 +439,42 @@ fn pump_client_peer(mut peer: ClientPeer, relay: Arc<WebInspectRelay>) {
                 Err(TryRecvError::Disconnected) => return,
             }
         }
-        match poll_client_frame(&mut peer) {
+        match reencode(poll_client_message(&mut peer, MAX_FRAME_BYTES)) {
             Ok(Some(frame)) => attachment.forward(frame),
             Ok(None) => {}
             Err(_) => return,
         }
     }
+}
+
+/// Reads the first frame of a client, of at most `MAX_HANDSHAKE_FRAME_BYTES`,
+/// within `HANDSHAKE_TIMEOUT`. Only a `ClientHello` of `PROTOCOL_VERSION` that
+/// shows `token` admits the client.
+fn read_hello(peer: &mut ClientPeer, token: &InspectToken, stop: &AtomicBool) -> Admission {
+    let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
+    while !stop.load(Ordering::Relaxed) {
+        let message = match poll_client_message(peer, MAX_HANDSHAKE_FRAME_BYTES) {
+            Ok(Some(message)) => message,
+            Ok(None) if Instant::now() < deadline => continue,
+            Ok(None) => return Admission::Refused("no ClientHello before the handshake timed out".to_owned()),
+            Err(RemoteWireError::IO(_)) => return Admission::Ended,
+            Err(error) => return Admission::Refused(error.to_string()),
+        };
+        return match message {
+            WireMessage::ClientHello { protocol_version, .. } if protocol_version != PROTOCOL_VERSION => {
+                Admission::Refused(format!("unsupported protocol version {protocol_version}"))
+            }
+            WireMessage::ClientHello { token: candidate, .. } if !token.verify(&candidate) => {
+                Admission::Refused("invalid bearer token".to_owned())
+            }
+            hello @ WireMessage::ClientHello { .. } => match encode_frame(&hello) {
+                Ok(frame) => Admission::Admitted(frame),
+                Err(error) => Admission::Refused(error.to_string()),
+            },
+            _ => Admission::Refused("expected ClientHello".to_owned()),
+        };
+    }
+    Admission::Ended
 }
 
 fn send_client_frame(peer: &mut ClientPeer, frame: &[u8]) -> Result<(), RemoteWireError> {
@@ -388,44 +490,46 @@ fn send_client_frame(peer: &mut ClientPeer, frame: &[u8]) -> Result<(), RemoteWi
     }
 }
 
-fn poll_client_frame(peer: &mut ClientPeer) -> Result<Option<Vec<u8>>, RemoteWireError> {
+/// Reads a message of at most `max_len` bytes from `peer` once it is whole, or
+/// `None` before then. A call reads once at most, so that the caller sees its
+/// deadline and the stop flag however slowly the bytes come.
+fn poll_client_message(peer: &mut ClientPeer, max_len: usize) -> Result<Option<WireMessage>, RemoteWireError> {
     match peer {
         ClientPeer::Tcp {
             stream,
             reader,
             scratch,
         } => {
-            if let Some(msg) = reader.next_frame(MAX_FRAME_BYTES)? {
-                return encode_frame(&msg).map(Some);
+            if let Some(message) = reader.next_frame(max_len)? {
+                return Ok(Some(message));
             }
-            loop {
-                match stream.read(scratch) {
-                    Ok(0) => {
-                        return Err(RemoteWireError::IO(io::Error::new(
-                            io::ErrorKind::UnexpectedEof,
-                            "client closed connection",
-                        )));
-                    }
-                    Ok(n) => {
-                        reader.push_bytes(&scratch[..n]);
-                        if let Some(msg) = reader.next_frame(MAX_FRAME_BYTES)? {
-                            return encode_frame(&msg).map(Some);
-                        }
-                    }
-                    Err(err)
-                        if matches!(
-                            err.kind(),
-                            io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
-                        ) =>
-                    {
-                        return Ok(None);
-                    }
-                    Err(err) => return Err(RemoteWireError::IO(err)),
+            match stream.read(scratch) {
+                Ok(0) => Err(RemoteWireError::IO(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "client closed connection",
+                ))),
+                Ok(n) => {
+                    reader.push_bytes(&scratch[..n]);
+                    reader.next_frame(max_len)
                 }
+                Err(err)
+                    if matches!(
+                        err.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
+                    ) =>
+                {
+                    Ok(None)
+                }
+                Err(err) => Err(RemoteWireError::IO(err)),
             }
         }
-        ClientPeer::WebSocket(socket) => poll_ws_frame(socket.as_mut()),
+        ClientPeer::WebSocket(socket) => poll_ws_message(socket.as_mut(), max_len),
     }
+}
+
+/// The frame to forward for a polled message.
+fn reencode(polled: Result<Option<WireMessage>, RemoteWireError>) -> Result<Option<Vec<u8>>, RemoteWireError> {
+    polled?.as_ref().map(encode_frame).transpose()
 }
 
 fn pump_player_ws(mut socket: WebSocket<ReplayStream>, relay: Arc<WebInspectRelay>) {
@@ -446,7 +550,7 @@ fn pump_player_ws(mut socket: WebSocket<ReplayStream>, relay: Arc<WebInspectRela
                 Err(TryRecvError::Disconnected) => return,
             }
         }
-        match poll_ws_frame(&mut socket) {
+        match reencode(poll_ws_message(&mut socket, MAX_FRAME_BYTES)) {
             Ok(Some(frame)) => attachment.forward(frame),
             Ok(None) => {}
             Err(_) => return,
@@ -454,46 +558,45 @@ fn pump_player_ws(mut socket: WebSocket<ReplayStream>, relay: Arc<WebInspectRela
     }
 }
 
-fn poll_ws_frame<S: Read + Write>(socket: &mut WebSocket<S>) -> Result<Option<Vec<u8>>, RemoteWireError> {
-    loop {
-        match socket.read() {
-            Ok(Message::Binary(bytes)) => {
-                let msg: WireMessage = decode_frame(&bytes, MAX_FRAME_BYTES)?;
-                return encode_frame(&msg).map(Some);
-            }
-            Ok(Message::Ping(payload)) => {
-                socket
-                    .send(Message::Pong(payload))
-                    .map_err(|err| RemoteWireError::Codec(err.to_string()))?;
-            }
-            Ok(Message::Pong(_)) | Ok(Message::Frame(_)) => {}
-            Ok(Message::Close(_)) => {
-                return Err(RemoteWireError::IO(io::Error::new(
-                    io::ErrorKind::UnexpectedEof,
-                    "websocket peer closed",
-                )));
-            }
-            Ok(Message::Text(_)) => {
-                return Err(RemoteWireError::Codec(
-                    "unexpected text frame on inspection relay".to_owned(),
-                ));
-            }
-            Err(tungstenite::Error::Io(err))
-                if matches!(
-                    err.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
-                ) =>
-            {
-                return Ok(None);
-            }
-            Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => {
-                return Err(RemoteWireError::IO(io::Error::new(
-                    io::ErrorKind::UnexpectedEof,
-                    "websocket closed",
-                )));
-            }
-            Err(err) => return Err(RemoteWireError::Codec(err.to_string())),
+/// Reads one message from `socket`: a frame of at most `max_len` bytes, or
+/// `None` for a control message or for nothing in time. A connection that
+/// breaks or ends is an `IO` error.
+fn poll_ws_message<S: Read + Write>(
+    socket: &mut WebSocket<S>,
+    max_len: usize,
+) -> Result<Option<WireMessage>, RemoteWireError> {
+    match socket.read() {
+        Ok(Message::Binary(bytes)) => decode_frame(&bytes, max_len).map(Some),
+        Ok(Message::Ping(payload)) => socket
+            .send(Message::Pong(payload))
+            .map(|()| None)
+            .map_err(|err| RemoteWireError::Codec(err.to_string())),
+        Ok(Message::Pong(_) | Message::Frame(_)) => Ok(None),
+        Ok(Message::Close(_)) => Err(RemoteWireError::IO(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "websocket peer closed",
+        ))),
+        Ok(Message::Text(_)) => Err(RemoteWireError::Codec(
+            "unexpected text frame on inspection relay".to_owned(),
+        )),
+        Err(tungstenite::Error::Io(err))
+            if matches!(
+                err.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
+            ) =>
+        {
+            Ok(None)
         }
+        Err(tungstenite::Error::Io(err)) => Err(RemoteWireError::IO(err)),
+        Err(
+            tungstenite::Error::ConnectionClosed
+            | tungstenite::Error::AlreadyClosed
+            | tungstenite::Error::Protocol(ProtocolError::ResetWithoutClosingHandshake),
+        ) => Err(RemoteWireError::IO(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "websocket closed",
+        ))),
+        Err(err) => Err(RemoteWireError::Codec(err.to_string())),
     }
 }
 
