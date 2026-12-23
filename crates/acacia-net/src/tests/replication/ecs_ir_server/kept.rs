@@ -203,8 +203,16 @@ impl Scene {
         }
     }
 
-    /// Makes `entity` a node of the instance of `root`.
+    /// Makes `entity` a node of the instance of `root`, below it.
     fn join(&mut self, entity: Entity, root: Entity) {
+        self.join_in_place(entity, root);
+        if entity != root {
+            self.world.set_parent(entity, root);
+        }
+    }
+
+    /// Makes `entity` a node of the instance of `root`, wherever it is.
+    fn join_in_place(&mut self, entity: Entity, root: Entity) {
         for node in [entity, root] {
             let source = NodeInstanceSource {
                 asset_id: Some(self.asset),
@@ -213,9 +221,6 @@ impl Scene {
                 instance_root: root,
             };
             self.world.add_component(node, source);
-        }
-        if entity != root {
-            self.world.set_parent(entity, root);
         }
     }
 
@@ -363,6 +368,33 @@ impl Scene {
             current.map(|current| current.entity).collect::<BTreeSet<_>>(),
             replicated
         );
+        self.check_spawn_groups(&kept.current, None);
+        for known in kept.current.entities.keys() {
+            self.check_spawn_groups(&kept.current, Some(*known));
+        }
+    }
+
+    /// Asserts that a client without any node, or with one, can make the groups
+    /// that it is given one after the other.
+    fn check_spawn_groups(&self, current: &CurrentScripts, known: Option<NetworkEntityId>) {
+        let ids = self.world.resource::<NetworkEntityRegistry>();
+        let mut waiting = current.entities.keys().copied().collect::<BTreeSet<_>>();
+        waiting.retain(|id| Some(*id) != known);
+        let spawns = waiting.iter().copied().collect::<Vec<_>>();
+        for (root, members) in ordered_spawn_groups(&self.world, current, &spawns).unwrap() {
+            assert!(members.contains(&root));
+            assert!(members.iter().all(|id| waiting.remove(id)));
+            let mut places = BTreeSet::new();
+            for id in members {
+                let entity = current.entities[&id].entity;
+                let parent = self.world.get_component::<Parent>(entity);
+                let parent = parent.and_then(|parent| ids.id_for(parent.0));
+                assert!(parent.is_none_or(|parent| !waiting.contains(&parent)));
+                let source = self.world.get_component::<NodeInstanceSource>(entity);
+                assert!(places.insert(source.map(|source| source.source_node)));
+            }
+        }
+        assert!(waiting.is_empty());
     }
 
     /// Asserts that every client has exactly what the server keeps.
@@ -748,7 +780,8 @@ fn an_instance_is_replicated_as_long_as_one_of_its_nodes_has_a_script() {
     let current = |scene: &Scene| {
         let current = &scene.server.kept.as_ref().unwrap().current;
         let groups = current.node_groups.values().cloned().collect::<Vec<_>>();
-        (current.spawn_root(child_id), groups)
+        let ids = scene.world.resource::<NetworkEntityRegistry>();
+        (current.spawn_root(&ids, child_id), groups)
     };
     assert_eq!(current(&scene), (root_id, vec![BTreeSet::from([root_id, child_id])]));
 
@@ -835,7 +868,8 @@ fn a_node_without_an_asset_is_replicated_alone() {
     assert_eq!(scene.id(root), None);
     let id = scene.id(child).unwrap();
     let current = &server.kept.as_ref().unwrap().current;
-    assert_eq!(current.spawn_root(id), id);
+    let ids = scene.world.resource::<NetworkEntityRegistry>();
+    assert_eq!(current.spawn_root(&ids, id), id);
     assert!(current.node_groups.is_empty());
 }
 

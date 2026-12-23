@@ -23,6 +23,7 @@ use super::current::*;
 use super::errors::EcsIrServerError;
 use super::kept::*;
 use super::membership::*;
+use super::nodes::ordered_spawn_groups;
 use super::ordering::*;
 use super::references::*;
 use super::report::*;

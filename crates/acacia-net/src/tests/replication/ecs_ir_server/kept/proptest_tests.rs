@@ -13,10 +13,14 @@ enum Edit {
     Attach(usize, usize, u32),
     Detach(usize, usize),
     Own(usize, Option<ConnectionId>),
+    /// Makes the first slot a node of the instance of the second, and moves it
+    /// below that root if the hierarchy can take it.
     Join(usize, usize),
     /// Replaces the entity of the first slot with a copy of the second.
     Copy(usize, usize),
     Leave(usize),
+    /// Moves the first slot below the second, or out of its parent if it is the
+    /// same. A node is in a later slot than its parent, so no cycle is made.
     Parent(usize, usize),
     Tick(Tick),
 }
@@ -55,10 +59,10 @@ fn edit() -> impl Strategy<Value = Edit> {
             .prop_map(|(slot, script, value)| Edit::Attach(slot, script, value)),
         3 => (slot(), 0..SCRIPTS.len()).prop_map(|(slot, script)| Edit::Detach(slot, script)),
         2 => (slot(), peer()).prop_map(|(slot, owner)| Edit::Own(slot, owner)),
-        3 => pair().prop_map(|(slot, root)| Edit::Join(slot, root)),
+        3 => (slot(), slot()).prop_map(|(slot, root)| Edit::Join(slot, root)),
         1 => pair().prop_map(|(slot, source)| Edit::Copy(slot, source)),
         1 => slot().prop_map(Edit::Leave),
-        1 => pair().prop_map(|(child, parent)| Edit::Parent(child, parent)),
+        3 => pair().prop_map(|(child, parent)| Edit::Parent(child, parent)),
         6 => tick.prop_map(|(ready, blocked, lapsed, resynced, broken)| {
             Edit::Tick(Tick { ready, blocked, lapsed, resynced, broken })
         }),
@@ -97,10 +101,14 @@ impl Edited {
                 scene.own(entity, owner);
             }
             Edit::Join(slot, root) => {
-                let (Some(entity), Some(root)) = (slots[slot], slots[root]) else {
+                let (Some(entity), Some(instance)) = (slots[slot], slots[root]) else {
                     return;
                 };
-                scene.join(entity, root);
+                if slot > root {
+                    scene.join(entity, instance);
+                } else {
+                    scene.join_in_place(entity, instance);
+                }
             }
             Edit::Copy(slot, source) => {
                 let (false, Some(node)) = (slot == source, slots[source]) else {
@@ -119,9 +127,9 @@ impl Edited {
                 let (Some(child), Some(parent)) = (slots[child], slots[parent]) else {
                     return;
                 };
-                // A node of an instance stays below its root, so that no two
-                // instances can hold each other.
-                if child != parent && scene.root_of(child).is_none_or(|root| root == child) {
+                if child == parent {
+                    scene.world.remove_parent(child);
+                } else {
                     scene.world.set_parent(child, parent);
                 }
             }
@@ -157,7 +165,7 @@ impl Edited {
             }
             if scene
                 .root_of(entity)
-                .is_some_and(|root| scene.root_of(root) != Some(root))
+                .is_some_and(|root| scene.world.is_alive(root) && scene.root_of(root) != Some(root))
             {
                 scene.leave(entity);
             }

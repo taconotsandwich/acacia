@@ -275,9 +275,9 @@ impl KeptScripts {
                 replicated_roots.insert(*root);
             }
             touched.extend(self.instances.members(*root));
-            if let Some((id, members)) = ids.id_for(*root).and_then(|id| current.node_groups.get_key_value(&id)) {
+            if let Some(members) = current.node_groups.get(root) {
                 touched.extend(members.iter().map(|member| current.entities[member].entity));
-                old_groups.insert(*id, members.clone());
+                old_groups.insert(*root, members.clone());
             }
         }
         let mut joined = Vec::new();
@@ -298,8 +298,8 @@ impl KeptScripts {
         membership |= !joined.is_empty() || !left.is_empty();
         drop(ids);
 
-        for id in old_groups.keys() {
-            self.current.node_groups.remove(id);
+        for root in old_groups.keys() {
+            self.current.node_groups.remove(root);
         }
         for member in old_groups.values().flatten() {
             self.current
@@ -346,7 +346,6 @@ impl KeptScripts {
         }
         let mut groups = BTreeMap::new();
         for root in replicated_roots {
-            let id = id_of(&ids, root)?;
             let members = self
                 .instances
                 .members(root)
@@ -357,9 +356,9 @@ impl KeptScripts {
                     .entities
                     .get_mut(member)
                     .expect("a member is replicated")
-                    .group = Some(id);
+                    .group = Some(root);
             }
-            groups.insert(id, members);
+            groups.insert(root, members);
         }
         membership |= groups != old_groups;
         self.current.node_groups.append(&mut groups);

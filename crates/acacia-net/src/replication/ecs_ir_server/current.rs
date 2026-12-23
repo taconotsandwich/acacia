@@ -30,8 +30,9 @@ pub(super) struct RuntimeScriptStorage {
 pub(super) struct CurrentEntity {
     pub(super) entity: Entity,
     pub(super) owner: Option<ConnectionId>,
-    /// The root of the node instance that the entity is replicated with.
-    pub(super) group: Option<NetworkEntityId>,
+    /// The root of the node instance that the entity is replicated with. The
+    /// nodes of an instance can outlive it.
+    pub(super) group: Option<Entity>,
 }
 
 /// The replicated entities of the world and their scripts.
@@ -39,8 +40,9 @@ pub(super) struct CurrentEntity {
 pub(super) struct CurrentScripts {
     pub(super) entities: BTreeMap<NetworkEntityId, CurrentEntity>,
     pub(super) scripts: BTreeMap<EcsIrScriptKey, RuntimeScriptStorage>,
-    /// The members of each replicated node instance, its root among them.
-    pub(super) node_groups: BTreeMap<NetworkEntityId, BTreeSet<NetworkEntityId>>,
+    /// The members of each replicated node instance by its root, which is one
+    /// of them while it is alive.
+    pub(super) node_groups: BTreeMap<Entity, BTreeSet<NetworkEntityId>>,
     /// The replicated types that each script type requires.
     pub(super) dependencies: BTreeMap<u64, Vec<u64>>,
     type_ranks: BTreeMap<u64, usize>,
@@ -75,9 +77,13 @@ impl CurrentScripts {
             .map(|(key, runtime)| (*key, *runtime))
     }
 
-    /// The root of the entities that `entity` is spawned with.
-    pub(super) fn spawn_root(&self, entity: NetworkEntityId) -> NetworkEntityId {
-        self.entities[&entity].group.unwrap_or(entity)
+    /// The root of the entities that `entity` is spawned with. A node that
+    /// outlived the root of its instance is spawned alone.
+    pub(super) fn spawn_root(&self, registry: &NetworkEntityRegistry, entity: NetworkEntityId) -> NetworkEntityId {
+        self.entities[&entity]
+            .group
+            .and_then(|root| registry.id_for(root))
+            .unwrap_or(entity)
     }
 
     /// The script of a type that `entity` has.

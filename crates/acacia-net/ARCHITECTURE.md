@@ -106,8 +106,8 @@ Package: `acacia-networking`. Zone: runtime.
     and updates them from the change stamps of the ECS and the revisions of
     `ManagedScriptStore`. It reads the world anew after an error, a full resync, a
     new catalog, or another writer of `NetworkEntityRegistry`.
-14. A client makes a node instance whole, from its asset. A node that joins one the
-    client has, or is a copy of a node in it, is sent as an instance of its own.
+14. A client makes a node instance whole, from its asset. A node is sent on its own if it
+    joins one the client has, copies a node of it, is below another one or lost its root.
 
 ## Dependencies
 
