@@ -507,12 +507,18 @@ mod wiring {
         // the queue the terrain render plugin installs.
         #[cfg(feature = "acacia-terrain3d")]
         resources.register::<acacia_terrain_runtime::TerrainGpuReleaseQueue>();
-        // What a Rust script's `Rigidbody3D` calls reach: the body in the
-        // physics world, and the forces queued for its next step.
+        // What a Rust script's `Rigidbody3D` and `Rigidbody2D` calls reach:
+        // the body in its physics world, and the forces queued for its next
+        // step.
         #[cfg(feature = "acacia-physics3d")]
         {
             resources.register::<acacia_physics3d::PhysicsWorld3D>();
             resources.register::<acacia_physics3d::ForceBuffer3D>();
+        }
+        #[cfg(feature = "acacia-physics2d")]
+        {
+            resources.register::<acacia_physics2d::resources::PhysicsWorlds2D>();
+            resources.register::<acacia_physics2d::resources::ForceBuffer2D>();
         }
         resources
     }

@@ -206,6 +206,9 @@ pub struct PrevWorldTransform2D {
     pub scale: Vec2,
 }
 
+#[cfg(feature = "native-scripts")]
+mod script_world;
+
 #[cfg(test)]
 #[path = "../tests/components/rigidbody/mod.rs"]
 mod tests;

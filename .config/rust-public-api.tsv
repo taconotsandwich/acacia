@@ -7119,6 +7119,7 @@ acacia-physics2d	Acacia.Engine	const	Collider2D	EDGE_MIN_POINTS		script
 acacia-physics2d	Acacia.Engine	data_enum	Collider2D			script
 acacia-physics2d	Acacia.Engine	data_enum	JointType2D			script
 acacia-physics2d	Acacia.Engine	data_enum	QueryShape2D			script
+acacia-physics2d	Acacia.Engine	data_enum	RigidbodyError			script
 acacia-physics2d	Acacia.Engine	enum	Interpolation			script
 acacia-physics2d	Acacia.Engine	enum	QueryTriggerMode2D			script
 acacia-physics2d	Acacia.Engine	field	CharacterController2D	ground_entity		script
@@ -7179,7 +7180,14 @@ acacia-physics2d	Acacia.Engine	method	Collider2D	is_valid_edge	assoc	script
 acacia-physics2d	Acacia.Engine	method	Collider2D	polygon	assoc	script
 acacia-physics2d	Acacia.Engine	method	Collider2D	rect	assoc	script
 acacia-physics2d	Acacia.Engine	method	CollisionEvent2D	contacts	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	add_force	ctx|fallible	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	add_force_at_position	ctx|fallible	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	add_impulse	ctx|fallible	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	add_impulse_at_position	ctx|fallible	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	add_torque	ctx|fallible	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	add_torque_impulse	ctx|fallible	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	angular_damping	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	angular_velocity	ctx|fallible	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	body_type	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	ccd_enabled	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	freeze_position	self	script
@@ -7187,8 +7195,11 @@ acacia-physics2d	Acacia.Engine	method	Rigidbody2D	freeze_rotation	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	gravity_scale	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	interpolation	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	linear_damping	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	linear_velocity	ctx|fallible	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	mass_override	self|fallible	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	of	ctx|fallible	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_angular_damping	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_angular_velocity	ctx|fallible	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_body_type	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_ccd_enabled	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_freeze_position	self	script
@@ -7196,8 +7207,10 @@ acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_freeze_rotation	self	scrip
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_gravity_scale	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_interpolation	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_linear_damping	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_linear_velocity	ctx|fallible	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_mass_override	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_world_id	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	wake_up	ctx|fallible	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_angular_damping	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_body_type	self	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_ccd_enabled	self	script
@@ -7239,6 +7252,14 @@ acacia-physics2d	Acacia.Engine	variant	QueryTriggerMode2D	Collide	unit	script
 acacia-physics2d	Acacia.Engine	variant	QueryTriggerMode2D	Ignore	unit	script
 acacia-physics2d	Acacia.Engine	variant	QueryTriggerMode2D	Only	unit	script
 acacia-physics2d	Acacia.Engine	variant	QueryTriggerMode2D	UseGlobal	unit	script
+acacia-physics2d	Acacia.Engine	variant	RigidbodyError	InvalidAngularDamping	data	script
+acacia-physics2d	Acacia.Engine	variant	RigidbodyError	InvalidGravityScale	data	script
+acacia-physics2d	Acacia.Engine	variant	RigidbodyError	InvalidLinearDamping	data	script
+acacia-physics2d	Acacia.Engine	variant	RigidbodyError	InvalidMassOverride	data	script
+acacia-physics2d	Acacia.Engine	variant	RigidbodyError	MissingPhysicsWorld	unit	script
+acacia-physics2d	Acacia.Engine	variant	RigidbodyError	MissingRigidbody	unit	script
+acacia-physics2d	Acacia.Engine	variant	RigidbodyError	NotFinite	data	script
+acacia-physics2d	Acacia.Engine	variant	RigidbodyError	ZeroRotation	data	script
 acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Box	half_extents		script
 acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Capsule	half_height		script
 acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Capsule	radius		script

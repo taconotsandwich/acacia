@@ -14,6 +14,10 @@ authoring = [
     "acacia-node/authoring",
     "acacia-physics-core/authoring",
 ]
+# The `Rigidbody2D` calls of Rust scripts that reach the body in its physics
+# world through the script context. The `script` feature of `acacia` turns it
+# on.
+native-scripts = ["dep:acacia-script-host"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -24,6 +28,7 @@ acacia-events = { path = "../acacia-events", default-features = false, features 
 acacia-app = { path = "../acacia-app", features = ["dimension-2d"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 acacia-physics-core = { path = "../acacia-physics-core" }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
 serde = { workspace = true, features = ["derive"] }
 hashbrown = { workspace = true }
@@ -32,6 +37,10 @@ tracing = { workspace = true }
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-2d"] }
+# The script calls' tests run a script context in a `ScriptHarness`; the self
+# edge turns `native-scripts` on for test builds.
+acacia-physics2d = { path = ".", features = ["native-scripts"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 uuid = { workspace = true, features = ["v4"] }
 serde_json.workspace = true

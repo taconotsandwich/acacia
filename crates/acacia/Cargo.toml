@@ -167,6 +167,7 @@ script = [
     "acacia-behavior?/native-scripts",
     "acacia-particles2d?/native-scripts",
     "acacia-particles3d?/native-scripts",
+    "acacia-physics2d?/native-scripts",
     "acacia-physics3d?/native-scripts",
     "acacia-terrain-runtime?/native-scripts",
 ]

@@ -1,7 +1,6 @@
 //! Frame-coherent force, impulse, and torque buffers shared across 2D and 3D physics.
 
 use acacia_core::Entity;
-use acacia_ecs::Resource;
 
 /// Queued force/impulse/torque entry parameterized by linear vector `V` and torque `T`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -27,7 +26,8 @@ impl<V, T> ForceEntry<V, T> {
     }
 }
 
-/// ECS resource buffering force and impulse commands until the next physics step.
+/// Force and impulse commands buffered until the next physics step. Each
+/// dimension wraps it in a resource type of its own.
 #[derive(Debug, Clone)]
 pub struct ForceBuffer<V, T> {
     entries: Vec<ForceEntry<V, T>>,
@@ -97,5 +97,3 @@ impl<V, T> ForceBuffer<V, T> {
         self.entries.is_empty()
     }
 }
-
-impl<V: Send + Sync + 'static, T: Send + Sync + 'static> Resource for ForceBuffer<V, T> {}

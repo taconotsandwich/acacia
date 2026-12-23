@@ -23,6 +23,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 |---|---|
 | `backend` | `PhysicsBackend2D`, the object-safe backend contract |
 | `components` | `Rigidbody2D` and `WorldId2D`, `Collider2D` (Circle, Box, Capsule, Polygon, Edge), `ColliderProps2D`, `Joint2D`, `CharacterController2D`, `Interpolation`, `PrevWorldTransform2D` |
+| `components::rigidbody::script_world` | With `native-scripts`, the `Rigidbody2D` calls of Rust scripts: velocities, forces, waking |
 | `events` | `CollisionEvent2D`, `TriggerEvent2D`, `JointBrokenEvent2D`, `ContactPoint2D` |
 | `queries` | `PhysicsQueryFilter2D`, `QueryShape2D`, `QueryTriggerMode2D`, `PhysicsHit2D`, `PhysicsOverlap2D` |
 | `resources` | `PhysicsWorld2D`, `PhysicsWorlds2D`, `PhysicsBackendFactory2D`, `PhysicsSettings2D`, `ForceBuffer2D`, `PhysicsRoutingCache2D`, `PhysicsParentTransformCache2D`, `register_physics_2d_inspection` |
@@ -101,13 +102,18 @@ force routing, step, writeback and publish once at the given dt.
    while the entity's rigidbody is disabled.
 9. `authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`).
+10. A Rust script's `Rigidbody2D` call writes `PhysicsWorlds2D` or
+    `ForceBuffer2D` through `ScriptCtx` and refuses with `RigidbodyError`
+    what the C ABI refuses. `ForceBuffer2D` is its own type because a
+    script names a resource by its bare type name, which 3D would share.
 
 ## Dependencies
 
 - `acacia-physics-core` (generic components, character solver, config
   checks, inspection), `acacia-core`, `acacia-ecs`, `acacia-events`,
   `acacia-app` (settings), `acacia-node` and `acacia-api-desc`
-  (descriptors), `acacia-binary`.
+  (descriptors), `acacia-binary`; `acacia-script-host` with
+  `native-scripts`.
 - Dependents: `acacia-physics2d-rapier`, `acacia-physics2d-ffi`,
   `acacia-navigation2d`, `acacia-particles2d`, `acacia-tilemap`,
   `acacia-terrain`, `acacia-audio-event`, `acacia-runtime`, `acacia`,
@@ -120,12 +126,15 @@ force routing, step, writeback and publish once at the given dt.
   `AuthoringSettingsProvider` for `PhysicsSettings2D` and adds the
   collider descriptor's serializer. Turned on by the `editor-host`
   feature of `acacia-runtime` and by `acacia-editor-manifest`.
+- `native-scripts`: the `Rigidbody2D` script calls, through
+  `acacia-script-host`. Turned on by the `script` feature of `acacia`.
 
 ## Testing
 
 - Unit tests under `src/tests/` (components, events, node descriptors,
   queries, settings, world, sync, character, publish) run without a real
-  backend.
+  backend; the rigidbody script calls run in a `ScriptHarness` over a
+  backend that keeps hand-built bodies.
   Backend-driven tests live in `acacia-physics2d-rapier`.
 - Steps: `physics.2d-api`, `isolation.editor-runtime-2d-check`,
   `tilemap.collision-invalidation`, `tilemap.collision-integration`,
@@ -138,4 +147,4 @@ force routing, step, writeback and publish once at the given dt.
   `acacia-physics2d-rapier`.
 - `register_rigidbody_descriptor_2d` and its sibling descriptor
   functions, for a node component registry.
-- `script`: opt-in script surface re-exporting 2D physics components, events, `ContactPoint2D`, `JointType2D`, `JointMotor`, `PhysicsLayerMask` and query types.
+- `script`: opt-in script surface re-exporting 2D physics components, events, `ContactPoint2D`, `JointType2D`, `JointMotor`, `PhysicsLayerMask` and query types, and with `native-scripts` `RigidbodyError`.

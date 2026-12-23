@@ -146,6 +146,22 @@ fn rigidbody_scripts_reach_the_3d_physics_world_and_force_buffer_by_name() {
     );
 }
 
+/// A script's `Rigidbody2D` calls reach the physics worlds and the force buffer
+/// by their bare type names.
+#[cfg(feature = "acacia-physics2d")]
+#[test]
+fn rigidbody_scripts_reach_the_2d_physics_worlds_and_force_buffer_by_name() {
+    let resources = super::wiring::build_resource_access_registry();
+    assert_eq!(
+        resources.resolve("PhysicsWorlds2D").map(|accessor| accessor.type_id()),
+        Some(std::any::TypeId::of::<acacia_physics2d::resources::PhysicsWorlds2D>())
+    );
+    assert_eq!(
+        resources.resolve("ForceBuffer2D").map(|accessor| accessor.type_id()),
+        Some(std::any::TypeId::of::<acacia_physics2d::resources::ForceBuffer2D>())
+    );
+}
+
 /// The name a script writes in `resource_read(..)` is the bare type name, and it
 /// must resolve to the host's own `ScreenSize` id - the id the window and editor
 /// viewport layers insert the resource under.
