@@ -17,6 +17,7 @@ use super::runtime::{
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;
 use acacia_core::{AssetId, DevicePreference, PackCompression, SoftwareAdapterPolicy};
+use acacia_engine_packages::managed_build_defines;
 use acacia_file_lock::{FileLock, TryLockError};
 use acacia_loader::{BinaryCatalog, Catalog, RuntimeManifest};
 use acacia_project::{

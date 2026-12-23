@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::RuntimeRole;
-use acacia_engine_packages::engine_packages_for_role;
+use acacia_engine_packages::{engine_packages_for_role, managed_build_defines};
 use acacia_paths::ManagedToolSource;
 use acacia_project::{
     manifest::ProjectManifest,
@@ -14,7 +14,6 @@ use acacia_scripting_build::{
 
 use super::BuildError;
 use super::dotnet_command::build_failure;
-use super::managed::managed_build_defines;
 
 /// Inputs for `acacia internal prepare-sdk`, invoked on demand by `Acacia.Sdk`
 /// when a caller (such as plain `dotnet build` or an IDE) did not pre-supply
@@ -71,9 +70,12 @@ pub(super) fn prepare_sdk_from(
         let packages = manifest.resolve_engine_packages()?;
         // The editor links every enabled package; a player links its role's.
         let defines = if options.editor {
-            managed_build_defines(Some(packages.enabled()), role)
+            managed_build_defines(Some(packages.enabled()), role.is_server())
         } else {
-            managed_build_defines(Some(&engine_packages_for_role(&packages, role.is_server())), role)
+            managed_build_defines(
+                Some(&engine_packages_for_role(&packages, role.is_server())),
+                role.is_server(),
+            )
         };
         let entry = resolve_entry_csproj(
             &project_dir.join("assets/scripts/csharp"),
@@ -88,7 +90,7 @@ pub(super) fn prepare_sdk_from(
         };
         (defines, entry, layouts)
     } else {
-        (managed_build_defines(None, role), None, Vec::new())
+        (managed_build_defines(None, role.is_server()), None, Vec::new())
     };
 
     let (engine_assembly, editor_assembly, testing_assembly) = prepare_assemblies(

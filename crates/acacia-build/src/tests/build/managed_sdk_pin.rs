@@ -1,5 +1,7 @@
 #[cfg(feature = "scripting")]
 use super::*;
+#[cfg(feature = "scripting")]
+use acacia_asset::RuntimeRole;
 
 /// A C#-scripting project, with an entry csproj when `csproj` is set.
 #[cfg(feature = "scripting")]
