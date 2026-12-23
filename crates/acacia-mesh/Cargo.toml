@@ -17,7 +17,7 @@ serde.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-meshopt.workspace = true
+meshoptimizer-rs.workspace = true
 
 [lints]
 workspace = true

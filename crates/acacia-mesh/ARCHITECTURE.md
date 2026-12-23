@@ -13,7 +13,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - Owns `SurfaceVertex`, the one interleaved vertex every mesh uploads as,
   and the normal and tangent generation that fills what a mesh lacks.
 - Builds the cube, sphere, plane and capsule primitives, and decimates
-  LOD levels with meshopt.
+  LOD levels with `meshoptimizer-rs`.
 - Uploads nothing to the GPU and registers no components; GPU meshes and
   `MeshFilter` belong to `acacia-render3d`.
 
@@ -51,14 +51,17 @@ Package: `acacia-rendering3d`. Zone: runtime.
    the levels or lists only their thresholds (`encode_mesh_with_lod_refs`),
    whose geometry lives in separate subassets the loader leaves empty.
 4. `generate_lods` returns levels with strictly decreasing, non-zero
-   triangle counts, each self-contained. On `wasm32` meshopt is not
-   linked, and an enabled configuration is an error.
+   triangle counts, each self-contained. A mesh with non-finite positions
+   or indices past its vertices gets no levels, so its import still
+   succeeds at full detail. The simplifier runs without its default
+   memory and work limits, which refuse very large meshes. On `wasm32` it
+   is not linked, and an enabled configuration is an error.
 
 ## Dependencies
 
 - `acacia-core`, `acacia-loader`, `acacia-app`, `acacia-binary` (with
-  `typed-payload-encoding`), `acacia-rhi` for the vertex layout; `meshopt`
-  off `wasm32`.
+  `typed-payload-encoding`), `acacia-rhi` for the vertex layout;
+  `meshoptimizer-rs` off `wasm32`.
 - Dependents: `acacia-render3d`, `acacia-material`,
   `acacia-model-import` (and the format importers in their tests),
   `acacia-animation3d`, `acacia-cloth`, `acacia-particles3d`,

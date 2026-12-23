@@ -1,3 +1,5 @@
+#[cfg(not(target_arch = "wasm32"))]
+use meshoptimizer_rs::{Error, Limits, Positions, SimplifyOptions, SimplifySettings, Workspace, simplify};
 use serde::{Deserialize, Serialize};
 
 use crate::Mesh;
@@ -57,7 +59,7 @@ impl LodGenError {
     }
 }
 
-/// Generate decimated LOD levels for `base` using meshopt's simplifier.
+/// Generate decimated LOD levels for `base` by collapsing edges.
 ///
 /// Returns a [`LodGroup`] whose levels are ordered highest detail first. The
 /// base mesh itself is NOT included as a level; only the coarser, generated
@@ -71,8 +73,9 @@ impl LodGenError {
 ///   vertices copied into that level) and its own `lods` field is empty.
 ///
 /// A mesh that is non-indexed, empty, or too small to simplify yields an empty
-/// group. A configuration that is ambiguous or outside its documented range is
-/// rejected before simplification starts.
+/// group, and so does one with non-finite positions or indices past its
+/// vertices. A configuration that is ambiguous or outside its documented range
+/// is rejected before simplification starts.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> Result<LodGroup, LodGenError> {
     validate_lod_config(cfg)?;
@@ -86,12 +89,11 @@ pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> Result<LodGroup, LodGen
         return Ok(LodGroup::new(Vec::new()));
     }
 
-    // meshopt reads positions through a byte adapter with a 12-byte stride.
-    let position_bytes: &[u8] = bytemuck::cast_slice(&base.positions);
-    let adapter = match meshopt::VertexDataAdapter::new(position_bytes, 12, 0) {
-        Ok(adapter) => adapter,
-        Err(_) => return Ok(LodGroup::new(Vec::new())),
-    };
+    // The default limits refuse a mesh of about ten million triangles.
+    let mut workspace = Workspace::new(Limits {
+        max_bytes: usize::MAX,
+        max_work: u64::MAX,
+    });
 
     let mut levels: Vec<LodLevel> = Vec::new();
     // Tracks the smallest index count emitted so far so each new level is
@@ -106,14 +108,19 @@ pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> Result<LodGroup, LodGen
             continue;
         }
 
-        let simplified = meshopt::simplify(
-            &base.indices,
-            &adapter,
+        let settings = SimplifySettings {
             target_index_count,
-            cfg.target_error,
-            meshopt::SimplifyOptions::None,
-            None,
-        );
+            target_error: cfg.target_error,
+            options: SimplifyOptions::EMPTY,
+        };
+        let positions = Positions::from_packed(&base.positions);
+        let simplified = match simplify(&base.indices, positions, settings, &mut workspace) {
+            Ok(simplified) => simplified.indices,
+            Err(Error::InvalidParameter | Error::IndexOutOfBounds | Error::NumericalFailure) => {
+                return Ok(LodGroup::new(Vec::new()));
+            }
+            Err(error) => return Err(LodGenError::invalid(error.to_string())),
+        };
 
         // Skip levels that are degenerate or not strictly coarser than the
         // previous emitted level (this also drops duplicate results).

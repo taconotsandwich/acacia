@@ -1,5 +1,5 @@
 /// An `n` by `n` cell grid in the XY plane, tessellated into two triangles per
-/// cell. Big enough for meshopt to produce LOD levels.
+/// cell. Big enough for `generate_lods` to produce LOD levels.
 pub(super) fn grid(n: usize) -> (Vec<[f32; 3]>, Vec<u32>) {
     let mut positions = Vec::new();
     for y in 0..=n {
