@@ -38,14 +38,19 @@ pub struct RouteWorker {
 }
 
 /// Why a route run in a worker did not succeed.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum RouteWorkerError {
+    #[error("No project is open.")]
     NoOpenProject,
     /// The `acacia` executable could not be located.
+    #[error("{0}")]
     CliNotFound(String),
     /// The worker could not be started or watched.
+    #[error("Could not launch the acacia CLI: {0}")]
     Spawn(String),
+    #[error("Cancelled.")]
     Cancelled,
+    #[error("{message}")]
     RouteFailed {
         message: String,
         /// What the route made before it failed, as the report of a check that
@@ -53,20 +58,6 @@ pub enum RouteWorkerError {
         value: Option<Value>,
     },
 }
-
-impl std::fmt::Display for RouteWorkerError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NoOpenProject => write!(f, "No project is open."),
-            Self::CliNotFound(detail) => write!(f, "{detail}"),
-            Self::Spawn(detail) => write!(f, "Could not launch the acacia CLI: {detail}"),
-            Self::Cancelled => write!(f, "Cancelled."),
-            Self::RouteFailed { message, .. } => write!(f, "{message}"),
-        }
-    }
-}
-
-impl std::error::Error for RouteWorkerError {}
 
 /// Check that a project is open and find the `acacia` executable, so a missing
 /// one is reported before any worker starts.
