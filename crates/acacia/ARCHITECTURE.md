@@ -124,7 +124,7 @@ Package: none. Zone: runtime.
 - Package id features (`acacia-audio`, `acacia-physics3d`, ...): each turns on its crates, their module and its
   feature edges on other subsystems.
 - `profiler`: turns on `std`, `acacia-profiler` and the profiler features of `acacia-app`, `acacia-ecs`, and
-  `acacia-render` and `acacia-tween` when present. `profiler-tracy` adds the Tracy backend.
+  `acacia-render` and `acacia-tween` when present.
 
 ## Testing
 

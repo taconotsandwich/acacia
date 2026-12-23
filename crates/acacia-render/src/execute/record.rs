@@ -96,8 +96,6 @@ pub(super) fn record_pass(
             resolve_depth(graph, resolve, gpu, &mut encoder, textures, allocations, depth_resolve);
         }
     }
-    #[cfg(feature = "profiler-tracy")]
-    let _cpu_span = acacia_profiler::tracy::scope(&pass_desc.name);
 
     let resources = RenderResources {
         gpu,

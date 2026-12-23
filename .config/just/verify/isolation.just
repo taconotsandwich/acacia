@@ -161,10 +161,10 @@ isolation-editor-only-lint:
 isolation-editor-shell-render-check:
     cargo check -p acacia-editor-app --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering --locked
 
-# optional Tracy scope and timestamp clock tests
+# profiler tests with the trace export, tracing layer and GPU timings
 [private, group("feature-isolation")]
-[metadata("id=isolation.profiler-tracy-tests", "timeout=600", "host=any", "kind=libtest")]
-isolation-profiler-tracy-tests:
+[metadata("id=isolation.profiler-feature-tests", "timeout=600", "host=any", "kind=libtest")]
+isolation-profiler-feature-tests:
     cargo test --locked -p acacia-profiler --all-features --lib -j2
 
 # nonblocking GPU profiling ownership tests

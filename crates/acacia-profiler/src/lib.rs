@@ -11,9 +11,6 @@ pub mod trace_export;
 #[cfg(feature = "profiler-gpu")]
 pub mod gpu;
 
-#[cfg(feature = "profiler-tracy")]
-pub mod tracy;
-
 #[cfg(feature = "tracing-layer")]
 pub mod tracing_layer;
 

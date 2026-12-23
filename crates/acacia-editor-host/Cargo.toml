@@ -11,7 +11,6 @@ publish = false
 ignored = ["acacia-gpu"]
 
 [features]
-profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render/profiler-tracy"]
 import-worker-fixtures = ["acacia-editor/import-worker-fixtures"]
 route-samples = []
 acacia-agent = ["acacia-editor-protocol/acacia-agent"]

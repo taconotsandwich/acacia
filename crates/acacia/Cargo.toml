@@ -98,7 +98,6 @@ profiler = [
     "acacia-render?/profiler",
     "acacia-tween?/profiler",
 ]
-profiler-tracy = ["profiler", "acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
 # `default`, `std`, `script`, `test-harness`, `editor-assets`, `editor`,
 # `dimension-2d`, `dimension-3d` and the `audio-*` features are hand-managed,
 # under acacia-runtime's names where it has them:

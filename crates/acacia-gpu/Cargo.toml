@@ -6,7 +6,6 @@ license = "MIT"
 publish = false
 
 [features]
-profiler-tracy = ["dep:acacia-profiler"]
 default = ["submit-validation"]
 compute = []
 # Editor renderers and their Play children select the same backend set.
@@ -27,7 +26,6 @@ server = []
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-profiler = { path = "../acacia-profiler", default-features = false, features = ["profiler-tracy"], optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-rhi = { path = "../acacia-rhi" }

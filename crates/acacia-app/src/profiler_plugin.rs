@@ -110,8 +110,6 @@ fn sync_runtime_state(enabled: bool, detail_level: ProfilerDetailLevel) {
     enable_profiling(enabled);
     set_profiling_detail(detail_level);
     acacia_profiler::scope::set_enabled(enabled && detail_level == ProfilerDetailLevel::Detailed);
-    #[cfg(feature = "profiler-tracy")]
-    acacia_profiler::tracy::set_enabled(enabled);
 }
 
 fn drain_stale_data(world: &mut acacia_ecs::World) {
@@ -163,9 +161,6 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
     if !enabled {
         return;
     }
-
-    #[cfg(feature = "profiler-tracy")]
-    acacia_profiler::tracy::frame_mark();
 
     if detail_level == ProfilerDetailLevel::Detailed {
         // Anchor custom-span start times to this frame's collection point so

@@ -25,7 +25,6 @@ immediate = ["dep:acacia-gizmos"]
 parallel = ["acacia-ecs/parallel"]
 profiler = ["dep:acacia-profiler", "acacia-app/profiler"]
 profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler-gpu"]
-profiler-tracy = ["profiler", "acacia-profiler/profiler-tracy", "acacia-app/profiler-tracy"]
 shader-authoring = ["acacia-shader/authoring"]
 # acacia-render is normally omitted from headless builds by acacia-build's
 # runtime feature planner. When another crate deliberately keeps acacia-render
