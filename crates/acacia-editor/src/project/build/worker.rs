@@ -46,7 +46,7 @@ pub enum RouteWorkerError {
     /// The worker could not be started or watched.
     Spawn(String),
     Cancelled,
-    Failed {
+    RouteFailed {
         message: String,
         /// What the route made before it failed, as the report of a check that
         /// found errors.
@@ -61,7 +61,7 @@ impl std::fmt::Display for RouteWorkerError {
             Self::CliNotFound(detail) => write!(f, "{detail}"),
             Self::Spawn(detail) => write!(f, "Could not launch the acacia CLI: {detail}"),
             Self::Cancelled => write!(f, "Cancelled."),
-            Self::Failed { message, .. } => write!(f, "{message}"),
+            Self::RouteFailed { message, .. } => write!(f, "{message}"),
         }
     }
 }
@@ -232,12 +232,12 @@ impl RouteWorker {
         let value = result.get_mut("value").map(Value::take);
         match (result.get("error"), value) {
             (Some(error), _) if error["code"] == "cancelled" => Err(RouteWorkerError::Cancelled),
-            (Some(error), value) => Err(RouteWorkerError::Failed {
+            (Some(error), value) => Err(RouteWorkerError::RouteFailed {
                 message: error["message"].as_str().unwrap_or_default().to_owned(),
                 value,
             }),
             (None, Some(value)) => Ok(value),
-            (None, None) => Err(RouteWorkerError::Failed {
+            (None, None) => Err(RouteWorkerError::RouteFailed {
                 message: error_line.unwrap_or_else(|| format!("The acacia CLI left no result ({status}).")),
                 value: None,
             }),

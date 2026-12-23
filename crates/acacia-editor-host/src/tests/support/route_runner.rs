@@ -28,7 +28,7 @@ where
 
 /// How a worker ends that says only why it failed.
 pub(crate) fn failed(message: impl Into<String>) -> RouteWorkerError {
-    RouteWorkerError::Failed {
+    RouteWorkerError::RouteFailed {
         message: message.into(),
         value: None,
     }

@@ -228,7 +228,7 @@ fn an_ended_player_build_reports_how_it_ended() {
     let endings = [
         (Ok(json!(built)), Some(built), BuildResultKind::Succeeded, Vec::new()),
         (
-            Err(RouteWorkerError::Failed {
+            Err(RouteWorkerError::RouteFailed {
                 message: "The build failed.".into(),
                 value: Some(json!(broken)),
             }),
@@ -384,7 +384,7 @@ fn a_route_ends_its_job_with_what_the_worker_made() {
             Some(json!({"errors":0})),
         ),
         (
-            Err(RouteWorkerError::Failed {
+            Err(RouteWorkerError::RouteFailed {
                 message: "Found 2 errors.".into(),
                 value: Some(json!({"errors":2})),
             }),

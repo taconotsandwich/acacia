@@ -191,7 +191,7 @@ pub(super) fn spawn_route_thread(
         }));
         drop(imports);
         let result = result.unwrap_or_else(|_| {
-            Err(RouteWorkerError::Failed {
+            Err(RouteWorkerError::RouteFailed {
                 message: format!("The thread running {} panicked.", worker.api),
                 value: None,
             })

@@ -105,7 +105,7 @@ fn a_worker_is_told_its_job_route_and_arguments_and_streams_its_lines() {
 fn a_worker_ends_as_the_record_of_its_job_says() {
     let editor = Editor::new();
     let failed = |message: &str, value| {
-        Err(RouteWorkerError::Failed {
+        Err(RouteWorkerError::RouteFailed {
             message: message.into(),
             value,
         })
@@ -158,7 +158,7 @@ fn a_worker_that_leaves_no_result_fails_with_its_last_error() {
     ] {
         assert_eq!(
             editor.run(script).0,
-            Err(RouteWorkerError::Failed {
+            Err(RouteWorkerError::RouteFailed {
                 message: expected.into(),
                 value: None
             })
