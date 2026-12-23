@@ -48,17 +48,15 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Key types
 
-- `EditorSession`: the single owner of authoring state; the workspace
-  domain swaps state, import service and file history together when a
-  project is replaced, and the editor lock with them through its
-  `project::ProjectLock`; a bare session takes no lock.
+- `EditorSession`: the single owner of authoring state; the workspace domain swaps state, import
+  service and file history together when a project is replaced, and the editor lock with them
+  through its `project::ProjectLock`; a bare session takes no lock.
 - `EditorHost`: a stateless dispatcher over a session.
-- `SnapshotHandle`: a versioned shared slot holding the latest
-  `EditorPanelSnapshot`.
-- `SessionLauncher`: the launcher's project list as a session calls it, given
-  by the host (`EditorSession::with_launcher`). It names the file whose change
-  means new recents, and reads and forgets the recent projects without blocking.
-  The editor serves no Launcher route; a session without a launcher has no list.
+- `SnapshotHandle`: a versioned shared slot holding the latest `EditorPanelSnapshot`.
+- `SessionLauncher`: the launcher's project list as a session calls it, given by the host
+  (`EditorSession::with_launcher`). It names the file whose change means new recents, and reads and
+  forgets the recent projects without blocking. The editor serves no Launcher route; a session
+  without a launcher has no list.
 
 ## Invariants and decisions
 
@@ -87,20 +85,18 @@ Package: `acacia-editor`. Zone: tooling.
    them. Play builds run outside IPC deadlines and include feature-specific images for projects
    without Rust scripts. Loads a game or editor code (`EditorState::report_failed_load`) reports as
    failed reach the host's import service through `take_failed_loads`.
-9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or
-   packed local NuGet source) with the source generator and weaver of
-   `acacia_paths::ManagedToolSource`, which only a checkout builds, against the
-   engine built for the project's package set (a server's scripts: for the part
-   a server runs), or the one `ACACIA_ENGINE_DIR` names, into the roots
-   `acacia-scripting-build` names for their settings (holding each root's lock;
-   a canceled build stops waiting for it), and reports the engine build and the
-   script compile as build stages. Those roots sit in the output root of
-   `acacia_paths::engine_source_root`, the one engine source every build, tool
-   lookup and managed importer fallback reads, so an install's snapshot is never
-   written; a source without one fails the build (`EditorProjectError::Paths`).
-   Each role has the assembly list and metadata folder `acacia-paths` names. The
-   editor, its managed importer loader and App-host project test builds read the
-   client's; a server's build changes no editor state and builds no editor plugin.
+9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or packed local NuGet
+   source) with the source generator and weaver of `acacia_paths::ManagedToolSource`, which only a
+   checkout builds, against the engine built for the project's package set (a server's scripts: for
+   the part a server runs), or the one `ACACIA_ENGINE_DIR` names, into the roots
+   `acacia-scripting-build` names for their settings (holding each root's lock; a canceled build
+   stops waiting for it), and reports the engine build and the script compile as build stages. Those
+   roots sit in the output root of `acacia_paths::engine_source_root`, the one engine source every
+   build, tool lookup and managed importer fallback reads, so an install's snapshot is never
+   written; a source without one fails the build (`EditorProjectError::Paths`). Each role has the
+   assembly list and metadata folder `acacia-paths` names. The editor, its managed importer loader
+   and App-host project test builds read the client's; a server's build changes no editor state,
+   builds no editor plugin and compiles no script with `ACACIA_EDITOR` or `Acacia.Editor`.
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`) intersects shared components and
     scripts by descriptor identity, collapses differing field values to `"-"`, and commits
     multi-target field edits, node actions (including Add Component) and `SetValue` on `nodes` as one
@@ -114,13 +110,12 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-editor-protocol`, `acacia-editor-play`, `acacia-editor-theme`,
-  `acacia-api-desc`, `acacia-api-manifest`, `acacia-app`, `acacia-asset`,
-  `acacia-node` (packed references), `acacia-ecs`, `acacia-import`
-  (`acacia-rendering`, `acacia-ui`, `shader-compiler`), `acacia-project`,
-  `acacia-engine-packages`, `acacia-scripting-build`, `acacia-script-fields`,
-  `acacia-inspection`, `acacia-profiler`, `acacia-render`, `acacia-ui-controls`,
-  `acacia-pkg`, `acacia-fs`, `acacia-paths`, `toml_edit`, `image`.
+- `acacia-editor-protocol`, `acacia-editor-play`, `acacia-editor-theme`, `acacia-api-desc`,
+  `acacia-api-manifest`, `acacia-app`, `acacia-asset`, `acacia-node` (packed references),
+  `acacia-ecs`, `acacia-import` (`acacia-rendering`, `acacia-ui`, `shader-compiler`),
+  `acacia-project`, `acacia-engine-packages`, `acacia-scripting-build`, `acacia-script-fields`,
+  `acacia-inspection`, `acacia-profiler`, `acacia-render`, `acacia-ui-controls`, `acacia-pkg`,
+  `acacia-fs`, `acacia-paths`, `toml_edit`, `image`.
 - Dependents: `acacia-editor-ffi`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-cli`, `acacia-editor-runtime` and the package editor crates.
 

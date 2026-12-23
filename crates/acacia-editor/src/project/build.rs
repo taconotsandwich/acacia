@@ -287,10 +287,10 @@ fn build_scripts(
     let mut command = dotnet.command_in(project_dir);
     command
         .args(editor_script_build_args(
+            *role,
             &csproj,
             &output_dir,
-            &tools.engine_dll,
-            tools.editor_dll.as_deref(),
+            &tools,
             &package_defines,
             &package_script_projects,
             &metadata_assembly_list,
@@ -334,13 +334,16 @@ fn build_scripts(
     }
 }
 
-/// The `dotnet` arguments for building scripts in the editor, including
-/// `AcaciaEditor=true` to define `ACACIA_EDITOR` and reference `Acacia.Editor`.
+/// The `dotnet` arguments for building a project's scripts for a game of the
+/// editor. Those of a client also run in the editor, so they compile with
+/// `ACACIA_EDITOR` defined and a reference to `Acacia.Editor`. Those of a
+/// server compile without either, as a shipped server's do: code behind
+/// `ACACIA_EDITOR` may use a package that only a client has.
 pub(super) fn editor_script_build_args(
+    role: RuntimeRole,
     csproj: &Path,
     output_dir: &Path,
-    engine_assembly: &Path,
-    editor_assembly: Option<&Path>,
+    tools: &scaffold::EnginePaths,
     package_defines: &str,
     package_script_projects: &[PathBuf],
     metadata_assembly_list: &Path,
@@ -353,14 +356,16 @@ pub(super) fn editor_script_build_args(
         "-o".into(),
         output_dir.into(),
         "-p:UseSharedCompilation=false".into(),
-        "-p:AcaciaEditor=true".into(),
-        msbuild_property_arg("AcaciaEngineAssembly", &engine_assembly.to_string_lossy()).into(),
+        msbuild_property_arg("AcaciaEngineAssembly", &tools.engine_dll.to_string_lossy()).into(),
         msbuild_property_arg("AcaciaEntryProject", &csproj.to_string_lossy()).into(),
         msbuild_property_arg("AcaciaEnginePackageDefines", package_defines).into(),
         msbuild_property_arg("AcaciaMetadataAssemblyList", &metadata_assembly_list.to_string_lossy()).into(),
     ];
-    if let Some(editor_dll) = editor_assembly {
-        args.push(msbuild_property_arg("AcaciaEditorAssembly", &editor_dll.to_string_lossy()).into());
+    if role == RuntimeRole::Client {
+        args.push("-p:AcaciaEditor=true".into());
+        if let Some(editor_dll) = &tools.editor_dll {
+            args.push(msbuild_property_arg("AcaciaEditorAssembly", &editor_dll.to_string_lossy()).into());
+        }
     }
     if !package_script_projects.is_empty() {
         let joined = package_script_projects

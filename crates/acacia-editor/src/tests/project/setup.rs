@@ -115,11 +115,17 @@ scripts = ["dotnet/PixelFx/**/*.cs"]
         build::resolve_existing_package_script_projects(&project_dir, &manifest).unwrap();
 
     assert_eq!(projects, vec![package_project.canonicalize().unwrap()]);
+    let tools = acacia_project::scaffold::EnginePaths {
+        engine_dll: PathBuf::from("/engine/Acacia.Engine.dll"),
+        source_generator_dll: None,
+        weaver_dll: None,
+        editor_dll: None,
+    };
     let args = editor_script_build_args(
+        RuntimeRole::Client,
         &project_dir.join("assets/scripts/csharp/Game.csproj"),
         &project_dir.join("out"),
-        Path::new("/engine/Acacia.Engine.dll"),
-        None,
+        &tools,
         "",
         &projects,
         &project_dir.join("assemblies.txt"),
