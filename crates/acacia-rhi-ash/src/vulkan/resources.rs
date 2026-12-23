@@ -11,7 +11,7 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{
-    allocation::Allocation,
+    allocation::{Allocation, Requirements},
     device::{DeviceOwner, VulkanDevice, lock},
     error::resource_error,
     formats::native_texture_format,
@@ -187,9 +187,8 @@ impl VulkanDevice {
             shared: None,
             owner: Arc::clone(&self.owner),
         };
-        // SAFETY: value was created by this logical device and remains alive in native.
-        let requirements = unsafe { self.owner.raw().get_image_memory_requirements(value) };
-        image::validate_resource_size(requirements.size, format_properties.max_resource_size)?;
+        let requirements = Requirements::of_image(self.owner.raw(), value);
+        image::validate_resource_size(requirements.memory.size, format_properties.max_resource_size)?;
         native.allocation = Some(Allocation::for_image(
             &self.owner,
             value,

@@ -55,7 +55,7 @@ fn live_native_allocation_limit_counts_blocks_instead_of_resources() {
     let buffers: Vec<_> = (0..64)
         .map(|_| device.create_buffer(&descriptor(512)).unwrap())
         .collect();
-    let stats = device.owner.memory_statistics().unwrap();
+    let stats = device.owner.memory_statistics();
     assert_eq!((stats.blocks, stats.allocations), (1, 64));
     state(|s| {
         assert_eq!(s.allocation_calls, 1);
@@ -63,11 +63,11 @@ fn live_native_allocation_limit_counts_blocks_instead_of_resources() {
     });
     let error = device.create_buffer(&descriptor(stats.block_bytes)).unwrap_err();
     assert!(matches!(error, RhiError::ResourceExhausted { .. }));
-    assert_eq!(device.owner.memory_statistics().unwrap(), stats);
+    assert_eq!(device.owner.memory_statistics(), stats);
     state(|s| {
         assert_eq!(
             s.allocation_calls, 1,
-            "VMA must reject before exceeding the native limit"
+            "the allocator must refuse before exceeding the native limit"
         );
         assert_eq!(s.buffers, 64);
         assert_eq!(s.waits, 1);
@@ -90,7 +90,7 @@ fn live_failed_staging_allocation_bind_and_map_release_resources() {
             s.error = vk::Result::ERROR_OUT_OF_DEVICE_MEMORY;
         });
         assert!(StagingBuffer::new(Arc::clone(&device.owner), 512).is_err());
-        assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+        assert_eq!(device.owner.memory_statistics().allocations, 0);
         state(|s| {
             assert!(s.fault_hits > 0);
             assert_eq!(s.buffers, 0);
@@ -105,7 +105,7 @@ fn live_failed_staging_allocation_bind_and_map_release_resources() {
             "successful staging must never probe device idle"
         );
         drop(staging);
-        assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+        assert_eq!(device.owner.memory_statistics().allocations, 0);
         drop(device);
         driver::assert_shutdown();
     }
@@ -129,7 +129,7 @@ fn live_normalized_allocation_loss_is_recovered_without_leaking_objects() {
         assert_eq!(s.waits, 1);
         assert_eq!(s.images, 0);
     });
-    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+    assert_eq!(device.owner.memory_statistics().allocations, 0);
     state(|s| {
         s.fault = Fault::None;
         s.confirmed_loss = false;
@@ -156,7 +156,7 @@ fn live_image_bind_failure_releases_the_allocation_and_image() {
         assert_eq!(s.images, 0);
         assert_eq!(s.waits, 0);
     });
-    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+    assert_eq!(device.owner.memory_statistics().allocations, 0);
     state(|s| s.fault = Fault::None);
     drop(device);
     driver::assert_shutdown();
@@ -184,8 +184,8 @@ fn live_noncoherent_neighbors_and_failed_cache_operations_balance_mapping() {
         eprintln!("skip: native noncoherent host-visible memory unavailable");
         return;
     };
-    // Restrict the selector to one real noncoherent type for this test; VMA and Vulkan still see
-    // the actual physical memory properties. This tests native cache operations even on UMA.
+    // Restrict the selector to one real noncoherent type for this test; the allocator and Vulkan
+    // still see the actual physical memory properties. This tests native cache operations even on UMA.
     let owner = Arc::get_mut(&mut device.owner).unwrap();
     for (other, ty) in owner.memory_properties.memory_types.iter_mut().enumerate() {
         if other != index {
@@ -200,12 +200,12 @@ fn live_noncoherent_neighbors_and_failed_cache_operations_balance_mapping() {
     let second = Arc::clone(lock(&device.buffers).get(handles[1]).unwrap());
     let left = first.allocation.as_ref().unwrap();
     let right = second.allocation.as_ref().unwrap();
-    let info = right.info();
-    assert_eq!(info.memory_type as usize, index);
-    assert_eq!(info.device_memory, left.info().device_memory);
-    assert!(info.offset > left.info().offset);
+    let placed = device.owner.memory_properties.memory_types_as_slice()[index].property_flags;
+    assert_eq!(right.value().memory_properties(), placed);
+    assert_eq!(right.memory(), left.memory());
+    assert!(right.value().offset() > left.value().offset());
     let atom = device.owner.physical_limits.non_coherent_atom_size;
-    assert_eq!(info.offset % atom, 0);
+    assert_eq!(right.value().offset() % atom, 0);
     // SAFETY: no GPU commands use these buffers, and guards borrow separate allocations.
     let mut left_map = unsafe { left.map().unwrap() };
     // SAFETY: `second` was only created, never submitted, so no GPU access to `right` needs
@@ -275,9 +275,9 @@ fn live_shutdown_frees_cached_blocks_before_the_logical_device() {
             }],
         })
         .unwrap();
-    let stats = device.owner.memory_statistics().unwrap();
+    let stats = device.owner.memory_statistics();
     state(|s| {
-        assert_eq!(stats.blocks as usize, s.blocks.len());
+        assert_eq!(stats.blocks, s.blocks.len());
         assert_eq!(s.waits, 0);
     });
     drop(device);
