@@ -36,11 +36,13 @@ pub fn handle(
             world,
             project_root,
             launch_values,
+            unloaded_components,
         } => Response::Entered {
             role,
             result: backend.enter(PlaySessionStart {
                 role,
                 launch_values: &launch_values,
+                unloaded_components: &unloaded_components,
                 ..PlaySessionStart::new(&world, &project_root)
             }),
         },

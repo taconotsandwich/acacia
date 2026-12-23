@@ -11,7 +11,7 @@ use acacia_asset::RuntimeRole;
 use acacia_inspection::{
     InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId,
 };
-use acacia_node::{NodeData, NodeFile};
+use acacia_node::{NodeData, NodeFile, UnloadedComponent};
 use acacia_paths::install::{InstallLayout, Tool};
 use acacia_project::native_plugins::image_store::ImageLease;
 use acacia_project::play_plan::InstanceView;
@@ -52,6 +52,8 @@ pub struct PlayChild {
     /// The launch values of the running game, which a session restarted for a
     /// Rust script reload is given again.
     launch_values: Vec<PlayLaunchValue>,
+    /// The components the running game does not load, given again with them.
+    unloaded_components: Vec<UnloadedComponent>,
     /// What a restarted session answered to its entry, until the next answer
     /// carries it to the host: a reload has no room for it in its own.
     reentered: PlayStepResult,
@@ -168,6 +170,7 @@ impl PlayModeBackend for PlayChild {
         self.stderr_logs.clear();
         self.reentered = PlayStepResult::default();
         self.launch_values = start.launch_values.to_vec();
+        self.unloaded_components = start.unloaded_components.to_vec();
         self.headless = start.view == InstanceView::Headless;
         self.start_game(start)
     }
@@ -184,6 +187,7 @@ impl PlayModeBackend for PlayChild {
         self.present = None;
         self.frame_slots = None;
         self.launch_values = Vec::new();
+        self.unloaded_components = Vec::new();
         self.headless = false;
         self.reentered = PlayStepResult::default();
         self.stop_child()
@@ -298,9 +302,11 @@ impl PlayModeBackend for PlayChild {
             let world = self.proxy()?.snapshot()?;
             let run_mode = self.run_mode;
             let launch_values = self.launch_values.clone();
+            let unloaded_components = self.unloaded_components.clone();
             self.reentered = self.start_game(PlaySessionStart {
                 role: self.role,
                 launch_values: &launch_values,
+                unloaded_components: &unloaded_components,
                 ..PlaySessionStart::new(&world, project_root)
             })?;
             self.set_run_mode(run_mode)?;

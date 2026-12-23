@@ -37,7 +37,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes` (`ManagedToolQueryError`), `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle`, `ToolActivationError` |
 | `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`RouteWorker` runs a Project route in an `acacia` process; `resolve_acacia_binary` finds that program), scripts, whether a role's compiled scripts and plugins are out of date (`script_build_state`, `native_plugin_build_state`), settings tables, the edit journal; a path a project's files name (startup world, world document, asset write, move or rename target) passes `acacia_paths::project_relative` before it is read or written (`EditorProjectError::InvalidProjectRelativePath`) |
-| `presentation`, `panels`, `viewport` | View state (`BuildTargetError`, `GameViewError`), the Console's filters by level and by game (`LogPanel`, `LogGame`), what the role the Hierarchy is viewed as does not load (`role_view`: asks `AuthoringComponents::outside_role`, the rule a build filters by, again only after the role, the world or the project's packages change), panel descriptors and availability, viewport surface types |
+| `presentation`, `panels`, `viewport` | View state (`BuildTargetError`, `GameViewError`), the Console's filters by level and by game (`LogPanel`, `LogGame`), what the role the Hierarchy is viewed as does not load (`role_view`: asks `AuthoringComponents::outside_role`, the rule a build and Play filter by, again only after the role, the world or the project's packages change), panel descriptors and availability, viewport surface types |
 | `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
 | `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, Play presets (`PlayPreset`, with `PresetCounts` of servers, clients and bots), lifecycle hooks |
 | `protocol` | Refresh hints, `normalize_snapshot`, the session replay log (`SessionReplayError`) |
@@ -78,15 +78,15 @@ Package: `acacia-editor`. Zone: tooling.
 7. Previews have owners, and the session tears them down when a document closes, an asset is replaced,
    the project switches or Play starts or stops. Preview ids are never reused.
 8. `PlaySessionState` belongs to the session alone. `PlayDomain` holds Play, each `PlayInstance` one
-   game and its backend, started from a `GameStart`. Every game pauses, steps, reloads and stops;
-   input and edits go to the focused one. A headless game, which every server is, hears nothing of
-   the Game View and has no picture (`SessionPlayError::GameHasNoPicture`). A server takes no input,
-   and a navmesh bakes in a client beside it. Play ends with an essential game or the last. A game's
-   `ConsoleEntry` names it. `play_published_values` holds the newest values a game published until
-   Play ends; they can be secrets, so nothing logs or shows them. Play builds run outside IPC
-   deadlines and include feature-specific images for projects without Rust scripts. Loads a game or
-   editor code (`EditorState::report_failed_load`) reports as failed reach the host's import service
-   through `take_failed_loads`.
+   game and its backend, started from a `GameStart` and told what not to load. Every game pauses,
+   steps, reloads and stops; input and edits of what it loads go to the focused one. A game's
+   `ConsoleEntry` names it. A headless game, as every server is, hears nothing of the Game View and
+   has no picture (`SessionPlayError::GameHasNoPicture`). A server takes no input, and a navmesh
+   bakes in a client beside it. Play ends with an essential game or the last. `play_published_values`
+   holds the newest values a game published until Play ends; they can be secrets, so nothing logs or
+   shows them. Play builds run outside IPC deadlines and include feature-specific images for projects
+   without Rust scripts. Loads a game or editor code (`EditorState::report_failed_load`) reports as
+   failed reach the host's import service through `take_failed_loads`.
 9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or packed local NuGet
    source) with the source generator and weaver of `acacia_paths::ManagedToolSource`, which only a
    checkout builds, against the engine built for the project's package set (a server's scripts: for

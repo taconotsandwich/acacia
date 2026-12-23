@@ -90,5 +90,8 @@ impl Plugin for NodePlugin {
 #[path = "tests/plugin/mod.rs"]
 mod tests;
 
-pub use role::{NodeRole, register_node_role_descriptor};
+pub use role::{
+    NodeRole, NodesOutsideRole, RoleIssue, empty_node_references, nodes_outside_role, register_node_role_descriptor,
+    remove_nodes,
+};
 pub use tags::register_tags_descriptor;

@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 use acacia_asset::RuntimeRole;
-use acacia_node::NodeFile;
+use acacia_node::{NodeFile, NodeRole, UnloadedComponent};
 
 use crate::backend_contract::{ROOT_NODE_NAME, WORLD_NAME, minimal_node, minimal_world};
 use crate::ipc::{Request, RequestEnvelope, Response, ResponseEnvelope, decode, encode};
@@ -239,6 +239,11 @@ fn sizing_and_stepping_requests_round_trip() {
 
 #[test]
 fn world_bearing_requests_round_trip() {
+    let component = NodeRole::node_component_registration();
+    let unloaded = [
+        UnloadedComponent::left_out(&component),
+        UnloadedComponent::refused(&component, "requires a package".to_owned()),
+    ];
     match round_trip_request(Request::Enter {
         world: minimal_world(),
         project_root: "/projects/demo".into(),
@@ -246,11 +251,13 @@ fn world_bearing_requests_round_trip() {
             PlayLaunchValue::new("net.role", "client"),
             PlayLaunchValue::new("net.ticket", "a=b\n\"c\""),
         ],
+        unloaded_components: unloaded.to_vec(),
     }) {
         Request::Enter {
             world,
             project_root,
             launch_values,
+            unloaded_components,
         } => {
             assert_eq!(world, minimal_world(), "the world must survive framing");
             assert_eq!(world.header.name, WORLD_NAME);
@@ -263,6 +270,7 @@ fn world_bearing_requests_round_trip() {
                 ],
                 "every launch value must arrive as it was given, in order"
             );
+            assert_eq!(unloaded_components, unloaded);
         }
         other => panic!("expected an enter request, got {other:?}"),
     }

@@ -4,7 +4,6 @@ use alloc::string::{String, ToString};
 #[cfg(feature = "scripting")]
 use alloc::vec::Vec;
 
-use acacia_api_desc::{DescriptorId, DescriptorKey, FieldId};
 use acacia_core::__private::collections::HashMap;
 
 #[cfg(feature = "scripting")]
@@ -12,8 +11,7 @@ use acacia_script_fields::ScriptReferenceFieldRegistry;
 use uuid::Uuid;
 
 use super::InstanceRootMeta;
-use crate::file::COMPONENT_FIELDS_FIELD;
-use crate::load::remap::remap_component_node_refs;
+use crate::load::remap::{for_each_stored_node_ref, remap_node_refs};
 use crate::registry::NodeComponentRegistry;
 use crate::{NodeData, NodeError, NodeFile};
 
@@ -68,52 +66,10 @@ pub fn remap_expanded_component_references(
 ) -> Result<(), NodeError> {
     for_each_expanded_member(node_file, instances, |node, remap| {
         for (component, value) in &mut node.components {
-            remap_stored_component(registry, component, value, remap);
+            for_each_stored_node_ref(registry, component, value, |_, stored| remap_node_refs(stored, remap));
         }
         Ok(())
     })
-}
-
-/// Remap one component in either stored form: fields by name under the
-/// component's name or key, or fields by id under its descriptor id.
-fn remap_stored_component(
-    registry: &NodeComponentRegistry,
-    component: &str,
-    value: &mut acacia_binary::Value,
-    remap: &dyn Fn(&str) -> Option<String>,
-) {
-    let Some(table) = value.as_table_mut() else {
-        return;
-    };
-    if let Ok(id) = component.parse::<DescriptorId>() {
-        if let Some(descriptor) = registry.get_by_descriptor_id(id)
-            && let Some(fields) = table
-                .get_mut(COMPONENT_FIELDS_FIELD)
-                .and_then(acacia_binary::Value::as_table_mut)
-        {
-            let descriptor = &descriptor.component_descriptor;
-            remap_component_node_refs(
-                descriptor,
-                fields,
-                |field| FieldId::from_component_field(&descriptor.key, &field.name).to_string(),
-                remap,
-            );
-        }
-        return;
-    }
-    let descriptor = registry.get_by_name(component).or_else(|| {
-        DescriptorKey::new(component)
-            .ok()
-            .and_then(|key| registry.get_by_descriptor_key(&key))
-    });
-    if let Some(descriptor) = descriptor {
-        remap_component_node_refs(
-            &descriptor.component_descriptor,
-            table,
-            |field| field.name.clone(),
-            remap,
-        );
-    }
 }
 
 /// Visit every expanded instance member with the function that maps a node id

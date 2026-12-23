@@ -213,6 +213,7 @@ impl Served {
             world: minimal_world(),
             project_root: PROJECT_ROOT.into(),
             launch_values: Vec::new(),
+            unloaded_components: Vec::new(),
         });
         assert!(
             matches!(response, Response::Entered { result: Ok(_), .. }),

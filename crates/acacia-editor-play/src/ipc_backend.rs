@@ -250,6 +250,7 @@ impl PlayModeBackend for IpcPlayBackend {
             world: start.world.clone(),
             project_root: start.project_root.to_path_buf(),
             launch_values: start.launch_values.to_vec(),
+            unloaded_components: start.unloaded_components.to_vec(),
         })?;
         let result = match answer {
             Response::Entered { role, .. } if role != start.role => {

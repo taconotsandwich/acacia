@@ -132,12 +132,9 @@ fn deserialize_fields(
     authoring_to_new: Option<&HashMap<Uuid, Uuid>>,
 ) -> Result<(), NodeError> {
     if let Some(authoring_to_new) = authoring_to_new {
-        remap_component_node_refs(
-            &descriptor.component_descriptor,
-            &mut fields,
-            |field| field.name.clone(),
-            |stored| remap_authoring_uuid(stored, authoring_to_new),
-        );
+        remap_component_node_refs(&descriptor.component_descriptor, &mut fields, |stored| {
+            remap_authoring_uuid(stored, authoring_to_new)
+        });
     }
     (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))
 }

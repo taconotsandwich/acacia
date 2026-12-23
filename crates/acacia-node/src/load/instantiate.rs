@@ -124,6 +124,7 @@ fn instantiate_node_file_internal(
     } = options;
     let PreparedNodeFile {
         node_file,
+        left_out,
         dims,
         mut reference_tables,
     } = prepare_and_validate_node_file(world, registry, node_file, explicit_3d, false)?;
@@ -135,7 +136,10 @@ fn instantiate_node_file_internal(
         return Err(NodeError::InvalidRootCount(root_count));
     }
     if let Some(targets) = targets {
-        validate_instantiation_targets(world, &node_file.nodes, targets)?;
+        validate_instantiation_targets(world, &node_file.nodes, &left_out, targets)?;
+        for node in &left_out {
+            world.release_reserved_entity(targets[node]);
+        }
     }
 
     let mut uuid_to_entity: HashMap<Uuid, Entity> = HashMap::new();

@@ -17,7 +17,8 @@ Package: `acacia-editor`. Zone: tooling.
   (`PlayFailedLoad`), as a refusal does (`PlayError::Undecodable`), and
   each step and poll result the launch values the game published.
 - Starts a game from one value, `PlaySessionStart`: its world, role,
-  project root, launch values and whether it has a view.
+  project root, launch values, whether it has a view and the components it
+  does not load, from which `load_policy` makes its `NodeLoadPolicy`.
 - Carries each trait call as one `RequestEnvelope` and one
   `ResponseEnvelope` of compact JSON per line (`ipc`), so the wire lives
   here rather than in the child.
@@ -61,7 +62,7 @@ Package: `acacia-editor`. Zone: tooling.
   viewport, present target, frame slots and run mode the host set, and
   applies them to each child it starts; a child whose game has no view
   hears of none of the first three. A reload that starts the child again
-  gives the game the launch values it had. It holds a lease on the project's
+  gives the game the launch values and unloaded components it had. It holds a lease on the project's
   Play image while the child runs it, so publishing newer images never
   prunes it. It runs the program of the game's role, which a reload compares
   and starts again.

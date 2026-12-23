@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use acacia_asset::RuntimeRole;
 use acacia_inspection::{InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId};
-use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings};
+use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings, UnloadedComponent};
 use acacia_project::play_plan::{InstanceSpec, InstanceTarget, InstanceView, PlayPlan};
 use acacia_scripting_core::ScriptReloadMode;
 use uuid::Uuid;
@@ -62,6 +62,10 @@ pub(super) struct Game {
     pub(super) failed_loads: Vec<PlayFailedLoad>,
     /// The session the game runs, once it entered.
     pub(super) session: Option<PlaySessionId>,
+    /// The components the editor said the game does not load, as it entered.
+    pub(super) unloaded_components: Vec<UnloadedComponent>,
+    /// Each node the editor had the game apply an edit of, as it was sent.
+    pub(super) applied: Vec<NodeData>,
 }
 
 impl Game {
@@ -208,7 +212,10 @@ impl PlayModeBackend for StagedGame {
         self.frame = 0;
         self.nodes.clone_from(&start.world.nodes);
         self.sent = PlayWorldTracker::default();
-        self.game(|game| game.session = Some(PlaySessionId::fresh()));
+        self.game(|game| {
+            game.session = Some(PlaySessionId::fresh());
+            game.unloaded_components = start.unloaded_components.to_vec();
+        });
         Ok(self.answer())
     }
 
@@ -327,7 +334,9 @@ impl PlayModeBackend for StagedGame {
     }
 
     fn apply_node(&mut self, node: &NodeData, _edit: &LiveNodeEdit) -> Result<(), PlayError> {
-        self.called("apply_node", &format!(" {}", node.name))
+        self.called("apply_node", &format!(" {}", node.name))?;
+        self.game(|game| game.applied.push(node.clone()));
+        Ok(())
     }
 
     fn delete_nodes(&mut self, ids: &[Uuid]) -> Result<(), PlayError> {
@@ -491,9 +500,14 @@ impl Play {
         change(&mut self.stage().games[index]);
     }
 
+    /// Read something of the game at `index`.
+    pub(super) fn read<T>(&self, index: usize, read: impl FnOnce(&Game) -> T) -> T {
+        read(&self.stage().games[index])
+    }
+
     /// The session the game at `index` runs, or ran last.
     pub(super) fn inspection_session(&self, index: usize) -> Option<PlaySessionId> {
-        self.stage().games[index].session
+        self.read(index, |game| game.session)
     }
 
     /// Have `game` behind the next backend the editor makes.

@@ -1,6 +1,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use acacia_engine_packages::ResolvedEnginePackages;
+use acacia_node::NodeFile;
+use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_scripting_core::ScriptReloadMode;
 
 use crate::play::{PlayError, PlayModeBackend, PlaySessionState, PlayViewport, ScriptReloadResult};
@@ -86,11 +89,18 @@ impl PlayDomain {
 
     /// Enter Play with `games`. Those that wait for no value start now, in
     /// their order and all or none, and the others in the steps of Play.
+    /// `open_world` is the world the editor shows, with its node instances
+    /// expanded, whose nodes the edits during Play name.
     ///
     /// Enter reports the backend's own error, unflattened: the editor shell
     /// recovers from one of its variants (a native plugin that was never
     /// built), and a message cannot be matched on without pinning its wording.
-    pub(super) fn enter(&mut self, games: Vec<GameStart>, project_root: &Path) -> Result<(), PlayError> {
+    pub(super) fn enter(
+        &mut self,
+        games: Vec<GameStart>,
+        project_root: &Path,
+        open_world: Option<&NodeFile>,
+    ) -> Result<(), PlayError> {
         if games.is_empty() {
             return Err(PlayError::backend("Play has no game to start."));
         }
@@ -99,8 +109,10 @@ impl PlayDomain {
             instance.start_over(game);
         }
         self.playing_time = PlayingTime::default();
-        let entered = run_play_native_build_steps(project_root)
-            .and_then(|()| self.start_ready_games(project_root).map_err(|refused| refused.error));
+        let entered = prepare_project(project_root).and_then(|packages| {
+            self.give_role_contents(packages.as_ref(), open_world);
+            self.start_ready_games(project_root).map_err(|refused| refused.error)
+        });
         match entered {
             Ok(_) => {
                 self.set_state(PlaySessionState::Playing);
@@ -278,21 +290,22 @@ fn whole_reload(mut reloads: Vec<(String, ScriptReloadResult)>) -> Option<Script
 
 /// Run `[build.native.<id>]` steps matching the host before Play sends its
 /// start message so outputs exist before staging and never count against the
-/// play child's IPC request timeout.
-fn run_play_native_build_steps(project_root: &Path) -> Result<(), PlayError> {
+/// play child's IPC request timeout. Returns the engine packages the project
+/// enables, and `None` for a project without an `acacia.toml`.
+fn prepare_project(project_root: &Path) -> Result<Option<ResolvedEnginePackages>, PlayError> {
     if project_root.as_os_str().is_empty() {
-        return Ok(());
+        return Ok(None);
     }
-    let manifest = match acacia_project::manifest::ProjectManifest::load(project_root) {
+    let unreadable =
+        |error: ManifestError| PlayError::backend(format!("failed to load project manifest for play: {error}"));
+    let manifest = match ProjectManifest::load(project_root) {
         Ok(manifest) => manifest,
-        Err(acacia_project::manifest::ManifestError::NotFound(_)) => return Ok(()),
-        Err(error) => {
-            return Err(PlayError::backend(format!(
-                "failed to load project manifest for play native build steps: {error}"
-            )));
-        }
+        Err(ManifestError::NotFound(_)) => return Ok(None),
+        Err(error) => return Err(unreadable(error)),
     };
-    acacia_project::native_build::run_host_dev_native_build_steps(project_root, &manifest.build.native, None, &|| false)
-        .map(|_| ())
-        .map_err(|error| PlayError::backend(error.to_string()))
+    acacia_project::native_build::run_host_dev_native_build_steps(project_root, &manifest.build.native, None, &|| {
+        false
+    })
+    .map_err(|error| PlayError::backend(error.to_string()))?;
+    manifest.resolve_engine_packages().map(Some).map_err(unreadable)
 }

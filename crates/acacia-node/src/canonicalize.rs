@@ -6,7 +6,7 @@
 //! packer and the editor's viewport loader — canonicalizes through here so
 //! the two agree on the wire form.
 
-use acacia_api_desc::{DescriptorId, DescriptorKey};
+use acacia_api_desc::DescriptorId;
 
 use crate::file::{NodeFile, component_storage_key, encode_component_payload};
 use crate::registry::NodeComponentRegistry;
@@ -27,12 +27,7 @@ pub fn canonicalize_node_components(node_file: &NodeFile, registry: &NodeCompone
                 canonical.insert(name.clone(), value.clone());
                 continue;
             }
-            let descriptor = registry.get_by_name(name).or_else(|| {
-                DescriptorKey::new(name.clone())
-                    .ok()
-                    .and_then(|key| registry.get_by_descriptor_key(&key))
-            });
-            match descriptor {
+            match registry.get_by_stored_key(name) {
                 Some(descriptor) => match encode_component_payload(&descriptor.component_descriptor, value.clone()) {
                     Ok(payload) => {
                         canonical.insert(component_storage_key(descriptor.descriptor.id), payload);

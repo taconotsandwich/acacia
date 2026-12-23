@@ -408,7 +408,7 @@ fn validate_prepared_world(
         for (component_name, value) in &node.components {
             if policy
                 .as_ref()
-                .is_some_and(|policy| policy.ignores_component(component_name))
+                .is_some_and(|policy| policy.leaves_out_component(component_name))
             {
                 continue;
             }

@@ -1,6 +1,6 @@
 use alloc::collections::BTreeMap;
 
-use acacia_api_desc::{DescriptorId, DescriptorKey, FieldDescriptor, FieldType, ReferenceContract};
+use acacia_api_desc::{DescriptorId, FieldDescriptor, FieldType, ReferenceContract};
 use acacia_script_fields::field_map::{
     DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldMapResource,
     ReferenceFieldRole, SerializedTypeOwnerKind,
@@ -77,7 +77,7 @@ fn collect_component_roots(
     roots: &mut Vec<ReferenceRoot>,
 ) -> Result<(), String> {
     for (component_key, value) in components {
-        let descriptor = resolve_component_descriptor(registry, component_key).ok_or_else(|| {
+        let descriptor = registry.get_by_stored_key(component_key).ok_or_else(|| {
             format!(
                 "component owner {component_key:?} has no authoritative descriptor; reference reachability is unknown"
             )
@@ -102,25 +102,6 @@ fn collect_component_roots(
         );
     }
     Ok(())
-}
-
-fn resolve_component_descriptor<'a>(
-    registry: &'a NodeComponentRegistry,
-    component_key: &str,
-) -> Option<&'a NodeComponentDescriptor> {
-    registry
-        .get_by_name(component_key)
-        .or_else(|| {
-            component_key
-                .parse::<DescriptorId>()
-                .ok()
-                .and_then(|id| registry.get_by_descriptor_id(id))
-        })
-        .or_else(|| {
-            DescriptorKey::new(component_key.to_owned())
-                .ok()
-                .and_then(|key| registry.get_by_descriptor_key(&key))
-        })
 }
 
 fn decode_component_owner(

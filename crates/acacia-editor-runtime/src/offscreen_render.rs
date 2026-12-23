@@ -107,6 +107,7 @@ fn load_world(
             &acacia_script_fields::ScriptReferenceFieldRegistry::default(),
             false,
             project_root,
+            None,
         )?
     };
     load_node_file_into_world(&mut app.world, &canonical)

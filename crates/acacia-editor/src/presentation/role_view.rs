@@ -17,8 +17,22 @@ use crate::project_capabilities::resolved_engine_packages_for_project;
 use crate::state::EditorState;
 
 /// The components of every compiled engine package, assembled for the first
-/// role that is viewed.
-static AUTHORING: LazyLock<AuthoringComponents> = LazyLock::new(authoring_components);
+/// role that is viewed or played.
+pub(crate) static AUTHORING: LazyLock<AuthoringComponents> = LazyLock::new(authoring_components);
+
+/// Whether a game of `role` runs an engine package, in a project that enables
+/// `packages`. Without them every package counts as run.
+pub(crate) fn packages_of_role(
+    packages: Option<&ResolvedEnginePackages>,
+    role: RuntimeRole,
+) -> impl Fn(&str) -> bool + use<> {
+    let packages = packages.map(|packages| engine_packages_for_role(packages, role.is_server()));
+    move |package| {
+        packages
+            .as_ref()
+            .is_none_or(|packages| packages.iter().any(|included| included == package))
+    }
+}
 
 /// The nodes and components outside the viewed role, each with the sentence
 /// that says why, by the node ids and component storage keys the editor uses.
@@ -165,15 +179,7 @@ impl RoleView {
         let file = editor.to_expanded_node_file().ok()?;
         // A component no build could pack is left out here; the build says so.
         let (file, _) = canonicalize_node_components(&file, AUTHORING.registry());
-        let packages = state
-            .packages
-            .as_ref()
-            .map(|packages| engine_packages_for_role(packages, role.is_server()));
-        let outside = AUTHORING.outside_role(&file, role, |package| {
-            packages
-                .as_ref()
-                .is_none_or(|packages| packages.iter().any(|included| included == package))
-        });
+        let outside = AUTHORING.outside_role(&file, role, packages_of_role(state.packages.as_ref(), role));
         let outside = Arc::new(OutsideWorld::new(&file, outside, role));
         state.answer = Some(Answer {
             role,

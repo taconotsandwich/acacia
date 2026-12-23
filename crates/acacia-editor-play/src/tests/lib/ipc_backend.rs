@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 use acacia_asset::RuntimeRole;
 use acacia_inspection::{InspectionSnapshot, PlaySessionId};
+use acacia_node::{NodeRole, UnloadedComponent};
 
 use crate::backend_contract::{WORLD_NAME, minimal_node, minimal_world};
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
@@ -119,16 +120,18 @@ fn label(request: &Request) -> String {
             world,
             project_root,
             launch_values,
+            unloaded_components,
         } => {
             let values: Vec<_> = launch_values
                 .iter()
                 .map(|value| format!("{}={}", value.key, value.value))
                 .collect();
             format!(
-                "Enter {} at {} with [{}]",
+                "Enter {} at {} with [{}] without {} components",
                 world.header.name,
                 project_root.display(),
-                values.join(" ")
+                values.join(" "),
+                unloaded_components.len()
             )
         }
         Request::Step { frames } => format!("Step {frames}"),
@@ -326,6 +329,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
                 PlayLaunchValue::new("net.role", "server"),
                 PlayLaunchValue::new("net.port", "0"),
             ],
+            unloaded_components: &[UnloadedComponent::left_out(&NodeRole::node_component_registration())],
             ..PlaySessionStart::new(&world, project_root)
         })
         .expect("a forwarded enter must be accepted");
@@ -453,7 +457,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         peer.conversation(),
         vec![
             "1 SetViewport 320x240",
-            "2 Enter BackendContractWorld at /projects/demo with [net.role=server net.port=0]",
+            "2 Enter BackendContractWorld at /projects/demo with [net.role=server net.port=0] without 1 components",
             "3 Step 3",
             "4 Snapshot",
             "5 UICanvasSnapshots",

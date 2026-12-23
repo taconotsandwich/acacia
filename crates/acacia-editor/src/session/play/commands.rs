@@ -56,7 +56,8 @@ impl EditorSession {
     /// Enter Play with `games`, in their order.
     pub(super) fn enter_games(&mut self, games: Vec<GameStart>) -> Result<EditorCommandResult, PlayError> {
         let project_root = PathBuf::from(self.project_path());
-        let entered = self.play.enter(games, &project_root);
+        let open_world = self.workspace.state.to_expanded_node_file().ok();
+        let entered = self.play.enter(games, &project_root, open_world.as_ref());
         self.forward_play_logs();
         entered?;
         self.sync_previews_with_play();
@@ -421,6 +422,9 @@ impl EditorSession {
         self.play.focused_mut().bake_nav_mesh(vertices, indices, params)
     }
 
+    /// Send the focused game what `edit` names of a node, as the document has
+    /// it. The answer says whether a game took it: `false` when none runs, and
+    /// when the focused one does not hold it because of its role.
     pub fn apply_live_node_edit(&mut self, node_id: &str, edit: &LiveNodeEdit) -> Result<bool, SessionPlayError> {
         if !self.play.focused().has_active_backend() {
             return Ok(false);
@@ -431,8 +435,7 @@ impl EditorSession {
         self.play
             .focused_mut()
             .apply_node(&node, edit)
-            .map_err(|error| SessionPlayError::LiveEditApplyFailed(Box::new(error)))?;
-        Ok(true)
+            .map_err(|error| SessionPlayError::LiveEditApplyFailed(Box::new(error)))
     }
 
     pub fn reload_active_play_scripts(&mut self) -> Result<ScriptReloadResult, SessionPlayError> {

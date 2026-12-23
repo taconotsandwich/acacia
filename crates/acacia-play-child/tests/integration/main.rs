@@ -471,6 +471,7 @@ dimension = "3d"
             world: world.clone(),
             project_root: root.clone(),
             launch_values: Vec::new(),
+            unloaded_components: Vec::new(),
         },
     );
     assert!(
@@ -487,6 +488,7 @@ dimension = "3d"
             world,
             project_root: root,
             launch_values: Vec::new(),
+            unloaded_components: Vec::new(),
         },
     );
     assert!(

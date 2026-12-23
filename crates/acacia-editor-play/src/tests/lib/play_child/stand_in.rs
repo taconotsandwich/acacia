@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use acacia_asset::RuntimeRole;
+use acacia_node::{NodeRole, UnloadedComponent};
 use acacia_project::{
     manifest::ProjectManifest,
     native_plugins::play_image::{ProjectPlayImage, image_root},
@@ -154,6 +155,19 @@ impl Image {
             .collect()
     }
 
+    /// The components each game this image was asked to enter does not load.
+    fn unloaded_by_games(&self) -> Vec<Vec<UnloadedComponent>> {
+        self.requests()
+            .into_iter()
+            .filter_map(|request| match request {
+                Request::Enter {
+                    unloaded_components, ..
+                } => Some(unloaded_components),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Whether a child of this image was told the Game View's size, and
     /// whether one was told where to show its frames.
     fn told_of_the_game_view(&self) -> [bool; 2] {
@@ -180,9 +194,18 @@ fn given() -> [PlayLaunchValue; 2] {
     ]
 }
 
+fn unloaded() -> [UnloadedComponent; 2] {
+    let role = NodeRole::node_component_registration();
+    [
+        UnloadedComponent::left_out(&role),
+        UnloadedComponent::refused(&role, "requires a package".to_owned()),
+    ]
+}
+
 fn enter(backend: &mut PlayChild, project_root: &Path) -> Result<PlayStepResult, PlayError> {
     backend.enter(PlaySessionStart {
         launch_values: &given(),
+        unloaded_components: &unloaded(),
         ..PlaySessionStart::new(&minimal_world(), project_root)
     })
 }
@@ -191,6 +214,7 @@ fn enter_server(backend: &mut PlayChild, project_root: &Path) -> Result<PlayStep
     backend.enter(PlaySessionStart {
         role: RuntimeRole::Server,
         launch_values: &given(),
+        unloaded_components: &unloaded(),
         view: InstanceView::Headless,
         ..PlaySessionStart::new(&minimal_world(), project_root)
     })
@@ -250,6 +274,8 @@ fn a_restarted_game_gets_its_launch_values_again_and_its_entry_rides_the_next_an
 
     assert_eq!(first.entered_with(), [given()]);
     assert_eq!(second.entered_with(), [given()]);
+    assert_eq!(first.unloaded_by_games(), [unloaded()]);
+    assert_eq!(second.unloaded_by_games(), [unloaded()]);
     let result = backend.step(1).expect("a scripted step");
     assert_eq!(result.frame, 1);
     assert_eq!(
@@ -330,6 +356,7 @@ fn a_game_that_starts_anew_hears_nothing_of_the_one_before() {
     assert_eq!(names(&result), [vec![""; 0], vec![""; 0], vec![""; 0]]);
     assert_eq!(messages(backend.take_stderr_logs()), [""; 0]);
     assert_eq!(third.entered_with(), [Vec::<PlayLaunchValue>::new()]);
+    assert_eq!(third.unloaded_by_games(), [Vec::<UnloadedComponent>::new()]);
 
     let fourth = project.publish("fourth");
     fourth.answer("Enter", &entry(RuntimeRole::Client, entered("fourth")));

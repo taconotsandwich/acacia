@@ -262,6 +262,18 @@ impl NodeComponentRegistry {
         self.by_descriptor_key.get(key).and_then(|name| self.get_by_name(name))
     }
 
+    /// The component a node file stores under `key`: its name, its descriptor
+    /// key or its descriptor id.
+    pub fn get_by_stored_key(&self, key: &str) -> Option<&NodeComponentDescriptor> {
+        self.get_by_name(key)
+            .or_else(|| key.parse().ok().and_then(|id| self.get_by_descriptor_id(id)))
+            .or_else(|| {
+                DescriptorKey::new(key)
+                    .ok()
+                    .and_then(|key| self.get_by_descriptor_key(&key))
+            })
+    }
+
     pub fn get_field_by_ids(&self, component_id: DescriptorId, field_id: FieldId) -> Option<NodeFieldDescriptor<'_>> {
         let component = self.get_by_descriptor_id(component_id)?;
         let field_path = find_field_path_by_id(

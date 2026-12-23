@@ -31,6 +31,7 @@ mod logs;
 mod native_plugins;
 mod play_setup;
 mod preview_lifecycle;
+mod role_worlds;
 mod server_role;
 mod stepping;
 mod world_diff;

@@ -4,7 +4,7 @@ use acacia_asset::ImportTarget;
 use acacia_editor_manifest::ProjectRegistryResolver;
 use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
 use acacia_node::{
-    InstanceRootMeta, NodeComponentRegistry, NodeFile, ScriptSchemas, canonicalize_node_components,
+    InstanceRootMeta, NodeComponentRegistry, NodeFile, NodeLoadPolicy, ScriptSchemas, canonicalize_node_components,
     expand_all_instances_with_schemas, remap_expanded_component_references, remap_expanded_script_references,
 };
 use acacia_script_fields::ScriptReferenceFieldRegistry;
@@ -49,9 +49,14 @@ pub(crate) fn expand_project_instances(
 /// the runtime stores them keyed by descriptor id with an encoded payload. For
 /// each named component we look up its descriptor in the live registry and
 /// re-encode. Components whose key already parses as a descriptor id are passed
-/// through (the world is already canonical). Unknown component names -- those
-/// whose plugin is not loaded in this play tier -- are dropped with a warning
-/// rather than failing the whole load.
+/// through (the world is already canonical). A component whose fields do not
+/// fit its descriptor is dropped with a warning.
+///
+/// `policy` is what the game that loads the file does not load. The components
+/// it leaves out are gone from the result, and the file fails when it has one
+/// that no file of the game may have, or one unknown to both the policy and
+/// `registry`. A picture of the world is no game and has no policy: it does
+/// without the components it does not know.
 ///
 /// `keep_scripts` controls the per-node `scripts` table: when `true` (managed
 /// scripting is enabled) the tables are preserved so the loader can produce
@@ -64,6 +69,7 @@ pub(crate) fn canonicalize_file(
     script_fields: &ScriptReferenceFieldRegistry,
     keep_scripts: bool,
     project_root: &Path,
+    policy: Option<&NodeLoadPolicy>,
 ) -> Result<(NodeFile, Vec<PlayLog>), PlayError> {
     let mut logs = Vec::new();
     let (mut out, instance_metas) = expand_project_instances(node_file, field_map, script_fields, project_root)?;
@@ -73,6 +79,13 @@ pub(crate) fn canonicalize_file(
     for meta in instance_metas {
         for warning in meta.warnings {
             logs.push(PlayLog::new(PlayLogLevel::Warn, warning, "play"));
+        }
+    }
+    if let Some(policy) = policy {
+        let mut refused = policy.remove_components(&mut out);
+        refused.extend(unknown_components(&out, registry));
+        if !refused.is_empty() {
+            return Err(PlayError::backend(format!("world load failed: {}", refused.join("; "))));
         }
     }
     let (mut out, issues) = canonicalize_node_components(&out, registry);
@@ -90,4 +103,20 @@ pub(crate) fn canonicalize_file(
         }
     }
     Ok((out, logs))
+}
+
+/// A message for each component of `node_file` that `registry` does not know.
+fn unknown_components(node_file: &NodeFile, registry: &NodeComponentRegistry) -> Vec<String> {
+    let mut unknown = Vec::new();
+    for node in &node_file.nodes {
+        for key in node.components.keys() {
+            if registry.get_by_stored_key(key).is_none() {
+                unknown.push(format!(
+                    "component '{key}' on node '{}' is unknown: no engine package or plugin of the game registers it",
+                    node.name
+                ));
+            }
+        }
+    }
+    unknown
 }

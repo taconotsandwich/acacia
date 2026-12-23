@@ -26,6 +26,16 @@ pub enum NodeError {
     #[error("unknown component: {0}")]
     UnknownComponent(String),
 
+    /// A component whose engine package the project does not enable, in a file
+    /// a [`NodeLoadPolicy`](crate::NodeLoadPolicy) applies to.
+    #[error("{0}")]
+    DisabledComponent(String),
+
+    /// A node whose role conflicts with the one it inherits, or does not
+    /// decode.
+    #[error("{0}")]
+    InvalidNodeRole(String),
+
     #[error("'{group}' is a group of components, not a component; add one of {members}")]
     ComponentGroup { group: String, members: String },
 

@@ -12,6 +12,7 @@ use acacia_editor_play::{
     PlayRunMode, PlayViewport, PlayWorldQuery, PlayWorldView, PresentTarget,
 };
 use acacia_inspection::{InspectionRequest, InspectionUnavailable, PlaySessionId};
+use acacia_node::{NodeRole, UnloadedComponent};
 use acacia_scripting_core::ScriptReloadMode;
 
 use crate::serve;
@@ -97,6 +98,7 @@ fn every_method() -> Vec<Request> {
             world: minimal_world(),
             project_root: PROJECT_ROOT.into(),
             launch_values: vec![PlayLaunchValue::new("net.connect", "127.0.0.1:7777")],
+            unloaded_components: vec![UnloadedComponent::left_out(&NodeRole::node_component_registration())],
         },
         Request::Step { frames: 3 },
         Request::Exit,
@@ -185,7 +187,7 @@ fn every_method_reaches_the_backend_with_its_arguments() {
         backend.calls,
         [
             "set_viewport(1920, 1080, scale 2, focused false)",
-            "enter(BackendContractWorld, 1 node(s), /projects/demo)",
+            "enter(BackendContractWorld, 1 node(s), /projects/demo, without 1 component(s))",
             "step(3)",
             "exit()",
             "send_command(EnemyAI, NextMove, e2e4)",
@@ -531,6 +533,7 @@ fn a_refused_one_way_input_is_reported_by_the_next_answer_with_logs() {
                 world: minimal_world(),
                 project_root: PROJECT_ROOT.into(),
                 launch_values: Vec::new(),
+                unloaded_components: Vec::new(),
             },
         ),
         RequestEnvelope::call(3, Request::Step { frames: 1 }),

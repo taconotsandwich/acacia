@@ -191,19 +191,7 @@ fn remove_component(world: &mut World, entity: Entity, key: &str) -> Result<(), 
         let registry = world
             .get_resource::<NodeComponentRegistry>()
             .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
-        let descriptor = registry
-            .get_by_name(key)
-            .or_else(|| {
-                DescriptorKey::new(key.to_string())
-                    .ok()
-                    .and_then(|key| registry.get_by_descriptor_key(&key))
-            })
-            .or_else(|| {
-                key.parse::<DescriptorId>()
-                    .ok()
-                    .and_then(|id| registry.get_by_descriptor_id(id))
-            });
-        let Some(descriptor) = descriptor else {
+        let Some(descriptor) = registry.get_by_stored_key(key) else {
             return Ok(());
         };
         descriptor.type_id

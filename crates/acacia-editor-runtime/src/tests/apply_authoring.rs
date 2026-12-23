@@ -77,49 +77,6 @@ fn apply_node_rejects_short_disabled_component_key() {
 }
 
 #[test]
-fn authoring_world_drops_unknown_components_with_warnings() {
-    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, TransformData3D};
-
-    let mut components = acacia_binary::Table::new();
-    components.insert(
-        "MadeUpComponent".to_string(),
-        acacia_binary::Value::Table(acacia_binary::Table::new()),
-    );
-    let world = NodeFile {
-        header: NodeHeader {
-            id: Uuid::new_v4(),
-            name: "AuthoringWorld".to_string(),
-            format_version: acacia_node::NODE_FILE_FORMAT,
-            settings: NodeSettings::default(),
-        },
-        nodes: vec![NodeData {
-            id: Uuid::new_v4(),
-            name: "Lonely".into(),
-            order: 0,
-            parent: None,
-            dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(NodeDimension::D3).into()),
-            transform_3d: Some(TransformData3D::default()),
-            transform_2d: None,
-            components,
-            scripts: acacia_binary::Table::new(),
-            refs: Default::default(),
-            instance: None,
-            overrides: None,
-        }],
-    };
-
-    let project = no_package_project();
-    let mut backend = RuntimePlayBackend::new(&[]);
-    let result = backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
-
-    assert!(result.logs.iter().any(|log| log.message.contains("MadeUpComponent")));
-
-    // Despite the dropped component, the node still loads and reads back.
-    let snapshot = backend.snapshot().unwrap();
-    assert_eq!(snapshot.nodes.len(), 1);
-}
-
-#[test]
 fn enter_errors_after_app_construction_shutdown_once() {
     let world = node_world_at(4.0);
     let malformed_project = tempfile::tempdir().unwrap();
