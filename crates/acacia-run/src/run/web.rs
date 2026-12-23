@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, atomic::AtomicBool};
 use std::time::{Duration, Instant};
 
@@ -19,12 +19,7 @@ pub(super) fn run_web(
     inspect: Option<RunInspectConfig>,
     cancellation: &Arc<AtomicBool>,
 ) -> Result<(), RunError> {
-    let bundle_dir = build_client(project_dir, profile, TargetPlatform::Web, cancellation)?.bundle_entry();
-    if !bundle_dir.join("index.html").is_file() {
-        return Err(RunError::WebBundleNotFound { dir: bundle_dir });
-    }
-    let bundle_dir = bundle_dir.canonicalize()?;
-
+    let bundle_dir = build_bundle(project_dir, profile, cancellation)?;
     let relay = inspect.map(WebInspectRelay::bind).transpose()?;
     let result = start_server(&bundle_dir, port, relay.as_ref()).and_then(|server| {
         let port = server.address().port();
@@ -46,7 +41,20 @@ pub(super) fn run_web(
     result
 }
 
-fn start_server(
+/// Build the Web client, until the run is cancelled, and find its bundle.
+pub(super) fn build_bundle(
+    project_dir: &Path,
+    profile: BuildProfile,
+    cancellation: &Arc<AtomicBool>,
+) -> Result<PathBuf, RunError> {
+    let bundle_dir = build_client(project_dir, profile, TargetPlatform::Web, cancellation)?.bundle_entry();
+    if !bundle_dir.join("index.html").is_file() {
+        return Err(RunError::WebBundleNotFound { dir: bundle_dir });
+    }
+    Ok(bundle_dir.canonicalize()?)
+}
+
+pub(super) fn start_server(
     root: &Path,
     port: Option<u16>,
     relay: Option<&Arc<WebInspectRelay>>,

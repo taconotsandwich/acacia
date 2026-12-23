@@ -2,6 +2,7 @@ use acacia_app::LaunchValueError;
 use acacia_project::play_plan::{PlayPlan, PlayPlanError};
 
 use super::*;
+use crate::run::tests::page_launch_values;
 
 fn manifest(plans: &str) -> ProjectManifest {
     ProjectManifest::from_toml(&format!(
@@ -58,35 +59,93 @@ fn a_plan_that_does_not_resolve_is_refused_by_its_name() {
 }
 
 #[test]
-fn an_instance_that_nothing_here_can_start_is_refused_by_its_name() {
+fn a_headless_client_is_refused_by_its_name() {
     let server = "name = 'server'\nrole = 'server'";
-    let error = resolved(&[server, "name = 'browser'\ntarget = 'web'"]).unwrap_err();
-    assert!(
-        matches!(&error, RunError::PlanWebInstance { instance } if instance == "browser"),
-        "{error}"
-    );
-    let error = resolved(&[server, "name = 'bot'\nview = 'headless'"]).unwrap_err();
-    assert!(
-        matches!(&error, RunError::PlanHeadlessClient { instance } if instance == "bot"),
-        "{error}"
-    );
-    let accepted = plan(&[server, "name = 'client'\nview = 'window'"]);
+    for target in ["native", "web"] {
+        let error = resolved(&[server, &format!("name = 'bot'\nview = 'headless'\ntarget = '{target}'")]).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "instance 'bot' is a headless client, and `acacia run --plan` starts a client only with a window; \
+             remove view 'headless'"
+        );
+    }
+    let accepted = plan(&[
+        server,
+        "name = 'client'\nview = 'window'",
+        "name = 'browser'\ntarget = 'web'",
+    ]);
     let names: Vec<&str> = accepted.instances().iter().map(ResolvedInstance::name).collect();
-    assert_eq!(names, ["server", "client"]);
+    assert_eq!(names, ["server", "client", "browser"]);
 }
 
 #[test]
-fn a_reference_to_a_session_value_is_refused_with_its_key() {
+fn an_essential_web_instance_is_refused_by_its_name() {
     let error = resolved(&[
-        "name = 'server'\nrole = 'server'",
-        "name = 'client'\nlaunch = { 'net.connect' = '{server:net.bound}', 'net.token' = '{session:token}' }",
+        "name = 'client'\nessential = true",
+        "name = 'browser'\ntarget = 'web'\nessential = true",
     ])
     .unwrap_err();
     assert_eq!(
         error.to_string(),
-        "instance 'client' refers to '{session:token}', and `acacia run --plan` has no session values; \
-         write the value itself"
+        "instance 'browser' is essential and runs on the web, where `acacia` cannot see that its page was closed; \
+         remove `essential`"
     );
+}
+
+#[test]
+fn a_web_instance_that_names_its_world_is_refused_with_the_setting() {
+    for (setting, named) in [
+        ("world = 'assets/worlds/arena.acacia'", "`world`"),
+        (
+            "launch = { 'world.startup' = 'assets/worlds/arena.acacia' }",
+            "the launch value 'world.startup'",
+        ),
+    ] {
+        let error = resolved(&[&format!("name = 'browser'\ntarget = 'web'\n{setting}")]).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "instance 'browser' sets {named}, and a web build always starts in the world it was built with; \
+                 remove it"
+            )
+        );
+    }
+}
+
+#[test]
+fn a_reference_to_a_web_instance_is_refused_whatever_refers_to_it() {
+    let browser = "name = 'browser'\ntarget = 'web'\ncount = 2";
+    let launch = "launch = { 'game.peers' = '{server:game.id}{browser-2:game.id}' }";
+    for target in ["native", "web"] {
+        let client = format!("name = 'client'\ntarget = '{target}'\n{launch}");
+        let error = resolved(&["name = 'server'\nrole = 'server'", browser, &client]).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "instance 'client' refers to '{browser-2:game.id}', and `acacia` cannot read what a web instance \
+             publishes; refer to a native instance, or write the value itself"
+        );
+    }
+}
+
+#[test]
+fn the_origin_of_the_pages_is_the_only_session_value() {
+    let server =
+        |key: &str| format!("name = 'server'\nrole = 'server'\nlaunch = {{ 'net.ws.origins' = '{{session:{key}}}' }}");
+    let browser = "name = 'browser'\ntarget = 'web'\nlaunch = { 'net.connect' = '{server:net.bound.ws}' }";
+    plan(&[&server("web.origin"), browser]);
+    for (key, instances) in [
+        ("token", vec![server("token"), browser.to_owned()]),
+        ("web.origin", vec![server("web.origin"), "name = 'client'".to_owned()]),
+    ] {
+        let instances: Vec<&str> = instances.iter().map(String::as_str).collect();
+        assert_eq!(
+            resolved(&instances).unwrap_err().to_string(),
+            format!(
+                "instance 'server' refers to '{{session:{key}}}', which this plan has no value for; \
+                 the only session value is '{{session:web.origin}}', in a plan with a web instance"
+            )
+        );
+    }
 }
 
 #[test]
@@ -110,7 +169,7 @@ fn launch_values_and_the_world_become_environment_variables() {
          launch = { 'net.quic.identity' = 'dev' }",
     ]);
     let instance = &plan.instances()[0];
-    let values = instance.launch_values(&Published::new(), &BTreeMap::new()).unwrap();
+    let values = instance.launch_values(&Published::new(), &Session::new()).unwrap();
     assert_eq!(
         environment(instance, values).unwrap(),
         texts(&[
@@ -123,15 +182,37 @@ fn launch_values_and_the_world_become_environment_variables() {
 }
 
 #[test]
+fn launch_values_become_the_query_of_a_page() {
+    let plan = plan(&["name = 'browser'\ntarget = 'web'\nlaunch = { 'game.text' = 'a=b&c d+e%20\u{e9}' }"]);
+    let instance = &plan.instances()[0];
+    let values = instance.launch_values(&Published::new(), &Session::new()).unwrap();
+    let query = page_query(instance, values).unwrap();
+    assert_eq!(
+        page_launch_values(&query),
+        texts(&[
+            ("game.text", "a=b&c d+e%20\u{e9}"),
+            ("instance.name", "browser"),
+            ("instance.view", "window"),
+        ])
+    );
+}
+
+#[test]
 fn a_key_that_is_no_launch_key_is_refused_with_the_name_of_its_instance() {
     let plan = plan(&["name = 'client'"]);
-    let error = environment(&plan.instances()[0], texts(&[("Net", "secret")])).unwrap_err();
-    let RunError::PlanLaunchKey { instance, source } = &error else {
-        panic!("{error}");
-    };
-    assert_eq!(instance, "client");
-    assert_eq!(source, &LaunchValueError::InvalidKey { key: "Net".into() });
-    assert_eq!(error.to_string(), format!("instance 'client': {source}"));
+    let client = &plan.instances()[0];
+    let values = || texts(&[("Net", "secret")]);
+    for error in [
+        environment(client, values()).unwrap_err(),
+        page_query(client, values()).unwrap_err(),
+    ] {
+        let RunError::PlanLaunchKey { instance, source } = &error else {
+            panic!("{error}");
+        };
+        assert_eq!(instance, "client");
+        assert_eq!(source, &LaunchValueError::InvalidKey { key: "Net".into() });
+        assert_eq!(error.to_string(), format!("instance 'client': {source}"));
+    }
 }
 
 #[test]
@@ -147,7 +228,7 @@ fn every_reference_without_a_value_is_missing_and_no_other() {
         source: ReferenceSource::Instance(instance.into()),
         key: key.into(),
     };
-    let (missing, _) = missing_references(client, &Published::new());
+    let (missing, _) = missing_references(client, &Published::new(), &Session::new());
     assert_eq!(
         missing,
         [
@@ -158,34 +239,68 @@ fn every_reference_without_a_value_is_missing_and_no_other() {
     );
 
     let published = Published::from([("server".into(), texts(&[("net.one", "1")]))]);
-    let (missing, values) = missing_references(client, &published);
+    let (missing, values) = missing_references(client, &published, &Session::new());
     assert_eq!(missing, [reference("relay", "net.one"), reference("server", "net.two")]);
     assert_eq!((values["net.a"].as_str(), values["net.b"].as_str()), ("1", "/1"));
 }
 
 #[test]
-fn each_role_of_a_plan_is_built_once() {
+fn a_session_value_is_missing_only_while_there_is_none() {
+    let plan = plan(&[
+        "name = 'server'\nrole = 'server'\nlaunch = { 'net.ws.origins' = '{session:web.origin}' }",
+        "name = 'browser'\ntarget = 'web'",
+    ]);
+    let server = &plan.instances()[0];
+    let (missing, _) = missing_references(server, &Published::new(), &Session::new());
+    let origin = LaunchReference {
+        source: ReferenceSource::Session,
+        key: "web.origin".into(),
+    };
+    assert_eq!(missing, [origin]);
+
+    let session = page_session("http://127.0.0.1:41233".into());
+    let (missing, values) = missing_references(server, &Published::new(), &session);
+    assert!(missing.is_empty());
+    assert_eq!(values["net.ws.origins"], "http://127.0.0.1:41233");
+}
+
+#[test]
+fn each_role_of_a_plan_is_built_once_for_each_target() {
     let plan = plan(&[
         "name = 'client'\ncount = 2",
+        "name = 'browser'\ntarget = 'web'\ncount = 2",
         "name = 'server'\nrole = 'server'",
         "name = 'spectator'",
     ]);
     let mut built = Vec::new();
-    let launches = build_roles(&plan, |role| {
-        built.push(role);
-        Ok(PathBuf::from(if role.is_server() { "server" } else { "player" }))
+    let launches = build_roles(&plan, |role, target| {
+        built.push((role, target));
+        Ok(PathBuf::from(match (role, target) {
+            (RuntimeRole::Client, InstanceTarget::Native) => "player",
+            (RuntimeRole::Client, InstanceTarget::Web) => "bundle",
+            (RuntimeRole::Server, _) => "server",
+        }))
     })
     .unwrap();
-    assert_eq!(built, [RuntimeRole::Client, RuntimeRole::Server]);
-    let executables: Vec<(&str, &str)> = launches
+    assert_eq!(
+        built,
+        [
+            (RuntimeRole::Client, InstanceTarget::Native),
+            (RuntimeRole::Client, InstanceTarget::Web),
+            (RuntimeRole::Server, InstanceTarget::Native),
+        ]
+    );
+    let products: Vec<(&str, &str)> = launches
         .iter()
-        .map(|launch| (launch.instance.name(), launch.executable.to_str().unwrap()))
+        .map(|launch| (launch.instance.name(), launch.product.to_str().unwrap()))
         .collect();
     assert_eq!(
-        executables,
+        products,
         [
             ("client-1", "player"),
             ("client-2", "player"),
+            ("browser-1", "bundle"),
+            ("browser-2", "bundle"),
             ("server", "server"),
             ("spectator", "player"),
         ]
@@ -196,12 +311,12 @@ fn each_role_of_a_plan_is_built_once() {
 fn a_role_the_plan_does_not_use_is_not_built_and_a_failed_build_ends_the_run() {
     let plan = plan(&["name = 'server'\nrole = 'server'", "name = 'client'"]);
     let mut built = Vec::new();
-    let error = build_roles(&plan, |role| {
-        built.push(role);
+    let error = build_roles(&plan, |role, target| {
+        built.push((role, target));
         Err(RunError::Interrupted)
     })
     .err()
     .unwrap();
     assert!(matches!(error, RunError::Interrupted), "{error}");
-    assert_eq!(built, [RuntimeRole::Server]);
+    assert_eq!(built, [(RuntimeRole::Server, InstanceTarget::Native)]);
 }

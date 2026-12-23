@@ -87,7 +87,8 @@ struct GameArgs {
     inspect: Option<String>,
 
     /// Run the instances of this Play plan in acacia.toml together on this
-    /// machine, each as a process of its own.
+    /// machine, a native one as a process of its own and a web one as a page
+    /// in the default browser.
     #[arg(
         long,
         value_name = "NAME",

@@ -16,9 +16,12 @@ use acacia_inspection::{
 use acacia_web_bundle_server::{ReplayStream, WebBundleRoutes};
 use tungstenite::{Message, WebSocket};
 
+use super::browser::launch_query;
 use crate::error::RunError;
 use crate::run::RunInspectConfig;
 
+/// The path at which the relay takes the WebSocket of the player's page.
+const PLAYER_PATH: &str = "/__acacia/inspect/player";
 const POLL_TICK: Duration = Duration::from_millis(15);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 pub(super) const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
@@ -176,10 +179,10 @@ impl WebInspectRelay {
     /// The launch values of the player's page, as the query of its address: the
     /// path of this relay on the page's own host, and the token.
     pub(super) fn player_query_suffix(&self) -> String {
-        format!(
-            "?inspect.connect=%2F__acacia%2Finspect%2Fplayer&inspect.token={}",
-            self.token.to_hex()
-        )
+        launch_query([
+            ("inspect.connect", PLAYER_PATH),
+            ("inspect.token", self.token.to_hex().as_str()),
+        ])
     }
 
     fn handle_player_ws(self: &Arc<Self>, stream: ReplayStream) {
@@ -238,7 +241,7 @@ impl WebInspectRelay {
 impl WebBundleRoutes for WebInspectRelay {
     fn upgrade(self: Arc<Self>, path: &str, stream: ReplayStream) -> Result<(), ReplayStream> {
         match path {
-            "/__acacia/inspect/player" => self.handle_player_ws(stream),
+            PLAYER_PATH => self.handle_player_ws(stream),
             "/__acacia/inspect/client" => self.handle_client_ws(stream),
             _ => return Err(stream),
         }

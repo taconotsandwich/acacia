@@ -1,8 +1,34 @@
-//! Opening a page of a Web bundle in the user's default browser.
+//! Opening a page of a Web bundle in the user's default browser, with its
+//! launch values in the query of its address.
 
 use std::process::{Child, Command, Stdio};
 
 use crate::error::RunError;
+
+/// The query that starts a page with `values`. `acacia-runtime` reads the
+/// launch values of a page back from it.
+pub(super) fn launch_query<'a>(values: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
+    let mut query = String::new();
+    for (key, value) in values {
+        query.push(if query.is_empty() { '?' } else { '&' });
+        push_encoded(&mut query, key);
+        query.push('=');
+        push_encoded(&mut query, value);
+    }
+    query
+}
+
+/// Add `text` to `query`, each byte as `%XX` unless RFC 3986 leaves it
+/// unreserved.
+fn push_encoded(query: &mut String, text: &str) {
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+            query.push(char::from(byte));
+        } else {
+            query.push_str(&format!("%{byte:02X}"));
+        }
+    }
+}
 
 /// The program that was started to open a page. On Linux it can stay for as
 /// long as the browser runs, or be the browser, so nothing here waits for it

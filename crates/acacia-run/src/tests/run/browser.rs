@@ -1,4 +1,5 @@
 use super::*;
+use crate::run::tests::page_launch_values;
 
 #[test]
 fn builds_default_browser_commands_for_desktop_hosts() {
@@ -30,6 +31,30 @@ fn builds_default_browser_commands_for_desktop_hosts() {
 fn rejects_unknown_browser_launcher_hosts() {
     let err = browser_launch_command("unknown-os", "http://127.0.0.1/").unwrap_err();
     assert!(matches!(err, RunError::UnsupportedBrowserHostOs { os } if os == "unknown-os"));
+}
+
+#[test]
+fn a_page_reads_back_every_launch_value_of_its_query() {
+    let values = [
+        ("game.empty", ""),
+        ("game.name", "J\u{f6}rg & \u{65e5}\u{672c} \u{1f3ae}"),
+        ("game.text", "a=b&c=d+e%20f?g#h/i:j\"k'l\\m\tn"),
+        ("net.connect", "ws://127.0.0.1:7777/play?room=1&seat=2"),
+    ];
+    let query = launch_query(values);
+    assert!(query.starts_with('?') && query.is_ascii(), "{query}");
+    assert!(!query[1..].contains(['?', '#', '+', ' ']), "{query}");
+    let expected = values.map(|(key, value)| (key.to_owned(), value.to_owned()));
+    assert_eq!(page_launch_values(&query), expected.into());
+}
+
+#[test]
+fn a_query_encodes_every_byte_that_is_not_unreserved() {
+    assert_eq!(
+        launch_query([("a.b", "Az09-._~"), ("c", "/ +%&=\u{e9}")]),
+        "?a.b=Az09-._~&c=%2F%20%2B%25%26%3D%C3%A9"
+    );
+    assert_eq!(launch_query([]), "");
 }
 
 #[test]
