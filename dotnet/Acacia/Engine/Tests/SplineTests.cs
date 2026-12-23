@@ -14,11 +14,7 @@ public class SplineTests
 
     /// <summary>An L of two straight sides, 3 then 4 long.</summary>
     private static Spline2D Corner(bool closed = false) =>
-        new()
-        {
-            Points = [new(Vector2.Zero), new(new Vector2(3f, 0f)), new(new Vector2(3f, 4f))],
-            Closed = closed,
-        };
+        new() { Points = [new(Vector2.Zero), new(new Vector2(3f, 0f)), new(new Vector2(3f, 4f))], Closed = closed };
 
     private static void Near(Vector2 expected, Vector2 actual) =>
         Assert.True(Vector2.Distance(expected, actual) <= Tol, $"{actual} != {expected}");
@@ -103,14 +99,12 @@ public class SplineTests
     [Fact]
     public void InvalidPointsAndArguments_Throw()
     {
-        Assert.Throws<ArgumentException>(
-            () => new Spline2D { Points = [new(new Vector2(float.NaN, 0f))] }
+        Assert.Throws<ArgumentException>(() => new Spline2D { Points = [new(new Vector2(float.NaN, 0f))] });
+        Assert.Throws<ArgumentException>(() =>
+            new Spline2D { Points = [new(Vector2.Zero, Mode: (SplineTangentMode)9)] }
         );
-        Assert.Throws<ArgumentException>(
-            () => new Spline2D { Points = [new(Vector2.Zero, Mode: (SplineTangentMode)9)] }
-        );
-        Assert.Throws<ArgumentException>(
-            () => new Spline3D { Points = [new(Vector3.Zero, Roll: float.PositiveInfinity)] }
+        Assert.Throws<ArgumentException>(() =>
+            new Spline3D { Points = [new(Vector3.Zero, Roll: float.PositiveInfinity)] }
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => Corner().PositionAt(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => Corner().TrySplit(float.PositiveInfinity, out _));
@@ -119,10 +113,7 @@ public class SplineTests
     [Fact]
     public void A3DSpline_RollsItsUpAboutTheTangent()
     {
-        var path = new Spline3D
-        {
-            Points = [new(Vector3.Zero), new(new Vector3(10f, 0f, 0f), Roll: MathF.PI / 2f)],
-        };
+        var path = new Spline3D { Points = [new(Vector3.Zero), new(new Vector3(10f, 0f, 0f), Roll: MathF.PI / 2f)] };
         Assert.Equal(10f, path.Length, Tol);
         Near(new Vector3(4f, 0f, 0f), path.PositionAtDistance(4f));
         Near(Vector3.UnitX, path.TangentAt(0.5f));

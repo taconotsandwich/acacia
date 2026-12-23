@@ -40,7 +40,10 @@ public sealed class Spline3D
     public bool Closed { get; init; }
 
     /// <summary>How many segments the points form: none below two points.</summary>
-    public int SegmentCount => _points.Length < 2 ? 0 : Closed ? _points.Length : _points.Length - 1;
+    public int SegmentCount =>
+        _points.Length < 2 ? 0
+        : Closed ? _points.Length
+        : _points.Length - 1;
 
     /// <summary>The length of the curve.</summary>
     public unsafe float Length
@@ -57,10 +60,14 @@ public sealed class Spline3D
         }
     }
 
-    /// <summary>The position at <paramref name="fraction"/>; a spline without a segment holds its one point, or the origin.</summary>
+    /// <summary>
+    /// The position at <paramref name="fraction"/>; a spline without a segment holds its one point, or the origin.
+    /// </summary>
     public Vector3 PositionAt(float fraction) => ToVector(Sample(fraction, false).Position);
 
-    /// <summary>The unit direction of travel at <paramref name="fraction"/>, zero where the spline does not move.</summary>
+    /// <summary>
+    /// The unit direction of travel at <paramref name="fraction"/>, zero where the spline does not move.
+    /// </summary>
     public Vector3 TangentAt(float fraction) => ToVector(Sample(fraction, false).Tangent);
 
     /// <summary>
@@ -76,7 +83,9 @@ public sealed class Spline3D
     /// <summary>The unit direction of travel <paramref name="distance"/> along the curve.</summary>
     public Vector3 TangentAtDistance(float distance) => ToVector(Sample(distance, true).Tangent);
 
-    /// <summary>The orientation <paramref name="distance"/> along the curve, as <see cref="RotationAt"/> gives it.</summary>
+    /// <summary>
+    /// The orientation <paramref name="distance"/> along the curve, as <see cref="RotationAt"/> gives it.
+    /// </summary>
     public Quaternion RotationAtDistance(float distance) => ToQuaternion(Sample(distance, true).Rotation);
 
     /// <summary>The nearest place on the curve to <paramref name="position"/>; false without a segment.</summary>
@@ -91,7 +100,12 @@ public sealed class Spline3D
                     (nint)points,
                     Count,
                     Flag(Closed),
-                    new Vec3 { X = position.X, Y = position.Y, Z = position.Z },
+                    new Vec3
+                    {
+                        X = position.X,
+                        Y = position.Y,
+                        Z = position.Z,
+                    },
                     (nint)(&found),
                     (nint)(&native)
                 ),

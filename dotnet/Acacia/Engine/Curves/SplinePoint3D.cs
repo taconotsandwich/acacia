@@ -18,9 +18,24 @@ public readonly record struct SplinePoint3D(
     internal FfiSplinePoint3D ToNative() =>
         new()
         {
-            Position = new Vec3 { X = Position.X, Y = Position.Y, Z = Position.Z },
-            InTangent = new Vec3 { X = InTangent.X, Y = InTangent.Y, Z = InTangent.Z },
-            OutTangent = new Vec3 { X = OutTangent.X, Y = OutTangent.Y, Z = OutTangent.Z },
+            Position = new Vec3
+            {
+                X = Position.X,
+                Y = Position.Y,
+                Z = Position.Z,
+            },
+            InTangent = new Vec3
+            {
+                X = InTangent.X,
+                Y = InTangent.Y,
+                Z = InTangent.Z,
+            },
+            OutTangent = new Vec3
+            {
+                X = OutTangent.X,
+                Y = OutTangent.Y,
+                Z = OutTangent.Z,
+            },
             Roll = Roll,
             Mode = (byte)Mode,
         };

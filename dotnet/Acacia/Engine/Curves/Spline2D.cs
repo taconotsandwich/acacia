@@ -39,7 +39,10 @@ public sealed class Spline2D
     public bool Closed { get; init; }
 
     /// <summary>How many segments the points form: none below two points.</summary>
-    public int SegmentCount => _points.Length < 2 ? 0 : Closed ? _points.Length : _points.Length - 1;
+    public int SegmentCount =>
+        _points.Length < 2 ? 0
+        : Closed ? _points.Length
+        : _points.Length - 1;
 
     /// <summary>The length of the curve.</summary>
     public unsafe float Length
@@ -56,10 +59,14 @@ public sealed class Spline2D
         }
     }
 
-    /// <summary>The position at <paramref name="fraction"/>; a spline without a segment holds its one point, or the origin.</summary>
+    /// <summary>
+    /// The position at <paramref name="fraction"/>; a spline without a segment holds its one point, or the origin.
+    /// </summary>
     public Vector2 PositionAt(float fraction) => ToVector(Sample(fraction, false).Position);
 
-    /// <summary>The unit direction of travel at <paramref name="fraction"/>, zero where the spline does not move.</summary>
+    /// <summary>
+    /// The unit direction of travel at <paramref name="fraction"/>, zero where the spline does not move.
+    /// </summary>
     public Vector2 TangentAt(float fraction) => ToVector(Sample(fraction, false).Tangent);
 
     /// <summary>The angle of <see cref="TangentAt"/> from the +X axis, counterclockwise, in radians.</summary>
