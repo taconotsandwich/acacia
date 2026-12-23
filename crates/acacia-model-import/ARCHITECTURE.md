@@ -62,8 +62,10 @@ node file takes the primary asset id; the rest are sub-assets.
 2. Fragment strings and output bytes are a contract: downstream ids
    derive from fragments, and every frontend's importer algorithm string
    embeds `model_import_algorithm!`, the import cache's invalidation key.
-   A change to the written bytes bumps `MODEL_IMPORT_ALGORITHM`; the
-   frontends' tests pin their algorithm strings to it.
+   Like the format versions, `MODEL_IMPORT_ALGORITHM` stays at `emit1`
+   until the model format is released, so a change to the written bytes
+   leaves cached imports to be re-imported by hand; the frontends' tests
+   pin their algorithm strings to it.
 3. Node UUIDs come from `stable_node_uuid` and component payloads are
    built deterministically, so a re-import is byte-identical.
 4. Morph binding targets are taken from the vector written into
@@ -73,6 +75,10 @@ node file takes the primary asset id; the rest are sub-assets.
 5. `decode_model_import_settings` is the only path from catalog settings
    to `ModelImportSettings`; it applies the schema defaults, then
    validates ranges and capabilities.
+6. A mesh's skin and morph targets are written once, in the base mesh's
+   vertex order. Its LOD levels are separate subassets, and the base
+   mesh's reference table (`encode_mesh_with_lod_refs`) carries each
+   level's source vertices, which map that data onto the level.
 
 ## Dependencies
 
@@ -100,9 +106,10 @@ node file takes the primary asset id; the rest are sub-assets.
 - `src/tests/` mirrors the modules (settings schema, morph schema,
   material, packing, node build, lightmap UVs).
 - `tests/integration/` is one binary: `emit` (with `mesh` and
-  `animation`) covers rigged output, compression, morph bindings, node
-  fragments and lightmap UVs; `static_emit` (`mesh` only) checks that
-  mesh-only output has no animation assets.
+  `animation`) covers rigged output, LOD ids and source vertex tables,
+  compression, morph bindings, node fragments and lightmap UVs;
+  `static_emit` (`mesh` only) checks that mesh-only output has no
+  animation assets.
 - Steps: `breadth.acacia-model-import`, `breadth.acacia-model-import.full`
   (`emit::`), `breadth.acacia-model-import.mesh` (`static_emit::`).
 

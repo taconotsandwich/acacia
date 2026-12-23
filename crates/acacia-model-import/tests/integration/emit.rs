@@ -406,6 +406,60 @@ fn lod_ids_derive_from_source_id_and_canonical_registry_fragment() {
 }
 
 #[test]
+fn lod_reference_table_maps_each_level_vertex_to_its_base_vertex() {
+    use acacia_loader::{AssetLoader, LoadContext};
+    use acacia_mesh::MeshLoader;
+
+    let (positions, indices) = grid(16);
+    let doc = ModelDocument {
+        nodes: vec![ModelNode {
+            name: "A".to_string(),
+            stable_key: "a".to_string(),
+            transform: NodePose3D::IDENTITY,
+            parent: None,
+            attachment: NodeAttachment::Mesh { mesh: 0 },
+        }],
+        meshes: vec![ModelMesh {
+            normals: vec![[0.0, 0.0, 1.0]; positions.len()],
+            positions,
+            indices,
+            material_slot: Some(0),
+            ..ModelMesh::default()
+        }],
+        materials: vec![ModelMaterial::default()],
+        ..ModelDocument::default()
+    };
+
+    let Emitted {
+        _output,
+        asset_id,
+        result,
+        ..
+    } = emit(&doc, &ModelImportSettings::default());
+    let outputs = by_subasset(&result);
+    let load = |output: &ImportOutput| {
+        let bytes = std::fs::read(&output.output_path).unwrap();
+        MeshLoader.load(&bytes, &mut LoadContext::new(output.asset_id)).unwrap()
+    };
+    let base_output = result
+        .outputs
+        .iter()
+        .find(|output| output.asset_id == asset_id)
+        .unwrap();
+    let base = load(base_output);
+    let references = acacia_mesh::engine::lods(&base);
+    assert!(!references.is_empty(), "expected the grid mesh to produce a LOD level");
+
+    for (level, reference) in references.iter().enumerate() {
+        let lod = load(outputs[&format!("lod/{level}.acaciadata")]);
+        assert_eq!(reference.source_vertices.len(), lod.positions().len());
+        for (vertex, &source) in reference.source_vertices.iter().enumerate() {
+            assert_eq!(lod.positions()[vertex], base.positions()[source as usize]);
+        }
+    }
+}
+
+#[test]
 fn skin_influences_truncate_to_top_four_and_renormalize() {
     let mut doc = rigged_document();
     doc.skins = vec![ModelSkin {

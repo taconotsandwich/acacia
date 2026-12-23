@@ -94,6 +94,41 @@ fn generate_lods_produces_decreasing_levels() {
 }
 
 #[test]
+fn generate_lods_maps_each_level_vertex_to_the_base_vertex_it_copies() {
+    let mut base = grid_mesh(16);
+    base.tangents = (0..base.positions.len()).map(|i| [i as f32, 0.0, 0.0, 1.0]).collect();
+    let group = generate_lods(&base, &LodGenConfig::default()).unwrap();
+    assert!(!group.levels.is_empty());
+
+    for (i, level) in group.levels.iter().enumerate() {
+        assert_eq!(
+            level.source_vertices.len(),
+            level.mesh.positions.len(),
+            "level {i} maps every vertex"
+        );
+        for (vertex, &source) in level.source_vertices.iter().enumerate() {
+            let source = source as usize;
+            assert!(
+                source < base.positions.len(),
+                "level {i} source {source} is a base vertex"
+            );
+            assert_eq!(level.mesh.positions[vertex], base.positions[source]);
+            assert_eq!(level.mesh.normals[vertex], base.normals[source]);
+            assert_eq!(level.mesh.uvs[vertex], base.uvs[source]);
+            assert_eq!(level.mesh.tangents[vertex], base.tangents[source]);
+        }
+        let mut sources = level.source_vertices.clone();
+        sources.sort_unstable();
+        sources.dedup();
+        assert_eq!(
+            sources.len(),
+            level.source_vertices.len(),
+            "level {i} copies each base vertex once"
+        );
+    }
+}
+
+#[test]
 fn generate_lods_handles_non_indexed_mesh() {
     let mut base = grid_mesh(8);
     base.indices.clear();
@@ -183,14 +218,17 @@ fn make_group() -> LodGroup {
         LodLevel {
             mesh: dummy_mesh(),
             screen_threshold: 0.5,
+            source_vertices: Vec::new(),
         },
         LodLevel {
             mesh: dummy_mesh(),
             screen_threshold: 0.25,
+            source_vertices: Vec::new(),
         },
         LodLevel {
             mesh: dummy_mesh(),
             screen_threshold: 0.0,
+            source_vertices: Vec::new(),
         },
     ])
 }
@@ -224,6 +262,7 @@ fn select_single_level() {
     let group = LodGroup::new(vec![LodLevel {
         mesh: dummy_mesh(),
         screen_threshold: 0.5,
+        source_vertices: Vec::new(),
     }]);
     // Single level always returns 0
     assert_eq!(group.select(1.0), 0);
@@ -293,4 +332,7 @@ fn generate_lods_keeps_a_valid_single_triangle_level() {
     assert_eq!(level.mesh.positions.len(), 3);
     assert_eq!(level.screen_threshold, 0.25);
     assert_eq!(level.mesh.bounds, base.bounds);
+    let mut sources = level.source_vertices.clone();
+    sources.sort_unstable();
+    assert_eq!(sources, [0, 1, 2]);
 }

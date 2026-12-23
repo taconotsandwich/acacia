@@ -5,9 +5,10 @@ use std::fs;
 fn importer_algorithm_identity_tracks_shared_writer() {
     assert_eq!(
         [GLTF_IMPORTER_STATIC_ALGORITHM, GLTF_IMPORTER_ANIMATED_ALGORITHM,],
-        ["typed-payload-static-emit4", "typed-payload-acaciadata-animation-emit4",],
-        "changing the shared model-import writer REQUIRES bumping MODEL_IMPORT_ALGORITHM because \
-         the constant is the import cache's invalidation key"
+        ["typed-payload-static-emit1", "typed-payload-acaciadata-animation-emit1",],
+        "MODEL_IMPORT_ALGORITHM, the import cache's invalidation key, stays at emit1 like the \
+         format versions until the model format is released; a change to the written bytes \
+         leaves cached imports to be re-imported by hand"
     );
 }
 

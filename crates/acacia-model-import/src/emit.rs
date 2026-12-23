@@ -160,7 +160,6 @@ pub fn emit_model(
             } else {
                 Vec::new()
             };
-            let mut thresholds = Vec::with_capacity(levels.len());
             let mut lod_ids = Vec::with_capacity(levels.len());
             let mut lod_outputs = Vec::with_capacity(levels.len());
             for (level_index, level) in levels.iter().enumerate() {
@@ -178,14 +177,13 @@ pub fn emit_model(
                     &encode_mesh(&level.mesh).map_err(|err| AssetRegistryError::Import(err.to_string()))?,
                     Vec::new(),
                 )?);
-                thresholds.push(level.screen_threshold);
                 lod_ids.push(lod_id);
             }
 
-            let encoded = if thresholds.is_empty() {
+            let encoded = if levels.is_empty() {
                 encode_mesh(&base)
             } else {
-                encode_mesh_with_lod_refs(&base, &thresholds)
+                encode_mesh_with_lod_refs(&base, &levels)
             }
             .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
             let mut dependencies = if index == 0 {

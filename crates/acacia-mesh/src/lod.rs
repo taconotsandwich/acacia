@@ -14,6 +14,11 @@ pub struct LodLevel {
     /// falls below this threshold, this level is used instead of the next
     /// finer one: the base mesh for the first level, else the level before.
     pub screen_threshold: f32,
+    /// For each vertex of this level, the base mesh vertex it was copied
+    /// from, so per-vertex data kept in the base mesh's order (skin weights,
+    /// morph deltas) applies to the level. Empty when the level was not
+    /// derived from the base mesh's vertices.
+    pub source_vertices: Vec<u32>,
 }
 
 /// A group of LOD levels for a single renderable object.
@@ -72,6 +77,8 @@ impl LodGenError {
 ///   indices.
 /// - Each level's mesh is self-contained (its indices reference only the
 ///   vertices copied into that level) and its own `lods` field is empty.
+/// - Each level's `source_vertices` holds one in-range base vertex per level
+///   vertex.
 ///
 /// A mesh that is non-indexed, empty, or too small to simplify yields an empty
 /// group, and so does one with non-finite positions or indices past its
@@ -129,7 +136,7 @@ pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> Result<LodGroup, LodGen
             continue;
         }
 
-        let level_mesh = compact_mesh(base, &simplified);
+        let (level_mesh, source_vertices) = compact_mesh(base, &simplified);
         // A compacted level must still hold real geometry.
         if level_mesh.indices.len() < 3 || level_mesh.positions.is_empty() {
             continue;
@@ -140,6 +147,7 @@ pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> Result<LodGroup, LodGen
         levels.push(LodLevel {
             mesh: level_mesh,
             screen_threshold,
+            source_vertices,
         });
     }
 
@@ -193,13 +201,14 @@ fn validate_lod_sequence(name: &str, values: &[f32]) -> Result<(), LodGenError> 
 
 /// Build a self-contained mesh from `base` that references only the vertices
 /// used by `indices`, remapping indices to a compact 0-based range and copying
-/// across every non-empty attribute array in vertex order.
+/// across every non-empty attribute array in vertex order. Returns the mesh
+/// and, for each of its vertices, the base vertex it was copied from.
 #[cfg(not(target_arch = "wasm32"))]
-fn compact_mesh(base: &Mesh, indices: &[u32]) -> Mesh {
+fn compact_mesh(base: &Mesh, indices: &[u32]) -> (Mesh, Vec<u32>) {
     // Map each original vertex index to its position in the compacted arrays,
     // preserving first-use order so attribute correspondence is maintained.
     let mut remap: Vec<Option<u32>> = vec![None; base.positions.len()];
-    let mut kept: Vec<usize> = Vec::new();
+    let mut kept: Vec<u32> = Vec::new();
     let mut new_indices: Vec<u32> = Vec::with_capacity(indices.len());
 
     for &old in indices {
@@ -213,18 +222,18 @@ fn compact_mesh(base: &Mesh, indices: &[u32]) -> Mesh {
             None => {
                 let new = kept.len() as u32;
                 remap[old] = Some(new);
-                kept.push(old);
+                kept.push(old as u32);
                 new
             }
         };
         new_indices.push(new);
     }
 
-    fn take_kept<T: Copy>(src: &[T], kept: &[usize]) -> Vec<T> {
+    fn take_kept<T: Copy>(src: &[T], kept: &[u32]) -> Vec<T> {
         if src.is_empty() {
             Vec::new()
         } else {
-            kept.iter().map(|&i| src[i]).collect()
+            kept.iter().map(|&i| src[i as usize]).collect()
         }
     }
 
@@ -236,7 +245,7 @@ fn compact_mesh(base: &Mesh, indices: &[u32]) -> Mesh {
     let tangents = take_kept(&base.tangents, &kept);
     let bounds = crate::bounds_from_positions(&positions);
 
-    Mesh {
+    let mesh = Mesh {
         positions,
         normals,
         uvs,
@@ -247,7 +256,8 @@ fn compact_mesh(base: &Mesh, indices: &[u32]) -> Mesh {
         bounds,
         vertex_format: base.vertex_format,
         lods: Vec::new(),
-    }
+    };
+    (mesh, kept)
 }
 
 impl LodGroup {

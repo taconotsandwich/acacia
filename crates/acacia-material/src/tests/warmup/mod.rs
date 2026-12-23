@@ -51,6 +51,7 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     acacia_mesh::engine::lods_mut(&mut lod_mesh).push(acacia_mesh::LodLevel {
         mesh: acacia_mesh::cube_mesh(),
         screen_threshold: 0.25,
+        source_vertices: Vec::new(),
     });
     let loaded_handle = acacia_loader::Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&loaded_handle);

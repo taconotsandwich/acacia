@@ -3,9 +3,10 @@ use super::*;
 #[test]
 fn importer_algorithm_identity_tracks_shared_writer() {
     assert_eq!(
-        OBJ_IMPORTER_ALGORITHM, "typed-payload-emit4",
-        "changing the shared model-import writer REQUIRES bumping MODEL_IMPORT_ALGORITHM because \
-         the constant is the import cache's invalidation key"
+        OBJ_IMPORTER_ALGORITHM, "typed-payload-emit1",
+        "MODEL_IMPORT_ALGORITHM, the import cache's invalidation key, stays at emit1 like the \
+         format versions until the model format is released; a change to the written bytes \
+         leaves cached imports to be re-imported by hand"
     );
 }
 

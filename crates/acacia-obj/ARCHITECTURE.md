@@ -59,8 +59,8 @@ image. `build_document` runs under the `obj-import` diagnostics name and
 4. OBJ carries no animation: the capabilities from
    `ModelImportCapabilities` refuse animation, skinning and morph
    settings, and LOD settings need `mesh`.
-5. `OBJ_IMPORTER_ALGORITHM` embeds `model_import_algorithm!`, so a
-   change to the shared writer changes the OBJ import action.
+5. `OBJ_IMPORTER_ALGORITHM` embeds `model_import_algorithm!`, so the
+   OBJ import action follows the shared writer's cache key.
 
 ## Dependencies
 

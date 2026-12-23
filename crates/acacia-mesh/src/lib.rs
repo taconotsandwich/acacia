@@ -249,13 +249,21 @@ enum MeshVertexPayload {
 enum MeshLodPayload {
     None,
     Embedded(Vec<MeshLodLevelPayload>),
-    Reference(Vec<f32>),
+    Reference(Vec<MeshLodReferencePayload>),
 }
 
 #[derive(Serialize, Deserialize)]
 struct MeshLodLevelPayload {
     mesh: MeshBodyPayload,
     screen_threshold: f32,
+    source_vertices: Vec<u32>,
+}
+
+/// A level whose geometry lives in its own subasset.
+#[derive(Serialize, Deserialize)]
+struct MeshLodReferencePayload {
+    screen_threshold: f32,
+    source_vertices: Vec<u32>,
 }
 
 impl From<&Mesh> for MeshPayload {
@@ -278,7 +286,7 @@ impl From<MeshPayload> for Mesh {
         mesh.lods = match payload.lods {
             MeshLodPayload::None => Vec::new(),
             MeshLodPayload::Embedded(levels) => levels.into_iter().map(Into::into).collect(),
-            MeshLodPayload::Reference(thresholds) => thresholds.into_iter().map(reference_lod).collect(),
+            MeshLodPayload::Reference(levels) => levels.into_iter().map(reference_lod).collect(),
         };
         mesh
     }
@@ -343,6 +351,7 @@ impl From<&LodLevel> for MeshLodLevelPayload {
         Self {
             mesh: (&level.mesh).into(),
             screen_threshold: level.screen_threshold,
+            source_vertices: level.source_vertices.clone(),
         }
     }
 }
@@ -352,11 +361,21 @@ impl From<MeshLodLevelPayload> for LodLevel {
         Self {
             mesh: level.mesh.into(),
             screen_threshold: level.screen_threshold,
+            source_vertices: level.source_vertices,
         }
     }
 }
 
-fn reference_lod(screen_threshold: f32) -> LodLevel {
+impl From<&LodLevel> for MeshLodReferencePayload {
+    fn from(level: &LodLevel) -> Self {
+        Self {
+            screen_threshold: level.screen_threshold,
+            source_vertices: level.source_vertices.clone(),
+        }
+    }
+}
+
+fn reference_lod(level: MeshLodReferencePayload) -> LodLevel {
     LodLevel {
         mesh: Mesh {
             positions: Vec::new(),
@@ -370,7 +389,8 @@ fn reference_lod(screen_threshold: f32) -> LodLevel {
             vertex_format: MeshVertexAttributes::Position,
             lods: Vec::new(),
         },
-        screen_threshold,
+        screen_threshold: level.screen_threshold,
+        source_vertices: level.source_vertices,
     }
 }
 
@@ -382,11 +402,12 @@ pub fn encode_mesh(mesh: &Mesh) -> Result<Vec<u8>, acacia_binary::BinaryError> {
 /// Serialize a base mesh plus a reference-only LOD table into a typed payload.
 ///
 /// The base mesh's own geometry is written, but its `lods` field is ignored.
-/// Each threshold represents geometry stored in a separate subasset.
-pub fn encode_mesh_with_lod_refs(base: &Mesh, thresholds: &[f32]) -> Result<Vec<u8>, acacia_binary::BinaryError> {
+/// Each of `levels` is written as its threshold and source vertices only: its
+/// geometry is stored in a separate subasset.
+pub fn encode_mesh_with_lod_refs(base: &Mesh, levels: &[LodLevel]) -> Result<Vec<u8>, acacia_binary::BinaryError> {
     let payload = MeshPayload {
         base: base.into(),
-        lods: MeshLodPayload::Reference(thresholds.to_vec()),
+        lods: MeshLodPayload::Reference(levels.iter().map(Into::into).collect()),
     };
     typed_payload::encode(Mesh::TYPE_NAME, &payload)
 }
