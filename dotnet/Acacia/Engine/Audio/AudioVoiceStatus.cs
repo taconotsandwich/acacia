@@ -1,8 +1,7 @@
-using Acacia.Engine.Audio;
+namespace Acacia.Engine.Audio;
 
-namespace Acacia.Engine;
-
-internal readonly record struct AudioVoiceStatus(
+/// <summary>One read of a voice's monitor: its render state, the DSP sample of that state, and its timeline.</summary>
+public readonly record struct AudioVoiceStatus(
     AudioRenderState State,
     ulong DspSample,
     double PositionSeconds,
@@ -11,6 +10,7 @@ internal readonly record struct AudioVoiceStatus(
     ulong DroppedMarkers
 )
 {
+    /// <summary>The voice has ended and plays no more.</summary>
     public bool IsTerminal =>
         State
             is AudioRenderState.Finished

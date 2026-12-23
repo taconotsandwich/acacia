@@ -1070,9 +1070,9 @@
     <Compile Include="Audio/AudioModulation.cs" />
     <Compile Include="Audio/AudioModulatorOwner.cs" />
     <Compile Include="Audio/AudioRenderState.cs" />
-    <Compile Include="AudioVoiceMarker.cs" />
-    <Compile Include="AudioVoiceMonitor.cs" />
-    <Compile Include="AudioVoiceStatus.cs" />
+    <Compile Include="Audio/AudioVoiceMarker.cs" />
+    <Compile Include="Audio/AudioVoiceMonitor.cs" />
+    <Compile Include="Audio/AudioVoiceStatus.cs" />
     <Compile Include="Audio/Audio.Sync.cs" />
     <Compile Include="Audio/Audio.Mix.cs" />
     <Compile Include="Audio/AudioHdrConfig.cs" />

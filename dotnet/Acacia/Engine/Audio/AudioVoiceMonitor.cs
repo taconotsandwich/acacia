@@ -1,6 +1,10 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Audio;
 
-internal sealed class AudioVoiceMonitor : IDisposable
+/// <summary>
+/// Reads one voice's render state, timeline and crossed markers. Get one with
+/// <see cref="AudioVoice.GetMonitor" /> and dispose it when done.
+/// </summary>
+public sealed class AudioVoiceMonitor : IDisposable
 {
     private readonly ulong _handle;
     private int _disposed;
@@ -12,6 +16,7 @@ internal sealed class AudioVoiceMonitor : IDisposable
         _handle = handle;
     }
 
+    /// <summary>Read the voice's render state and timeline.</summary>
     public unsafe AudioVoiceStatus Read()
     {
         ThrowIfDisposed();
@@ -23,6 +28,7 @@ internal sealed class AudioVoiceMonitor : IDisposable
         return AudioVoiceStatus.FromNative(value);
     }
 
+    /// <summary>Take the oldest marker the voice crossed, or return false when none is queued.</summary>
     public unsafe bool TryReadMarker(out AudioVoiceMarker marker)
     {
         ThrowIfDisposed();
