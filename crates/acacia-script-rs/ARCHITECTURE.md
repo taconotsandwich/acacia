@@ -33,10 +33,11 @@ Package: `acacia-core`. Zone: runtime.
 ## Key types
 
 - `script`: `Update` and the other lifecycle traits, `ScriptCtx`, `Behavior`,
-  `Events`, `World`, `ReparentMode`, `NodeId`, `Options`, `OptionsType`,
-  `SaveSystem`, `Profiler`, `Time`, and the macros. `OptionsType` is the bound
-  of every options call: `#[options]` implements it, so `get` refuses a
-  `#[serializable]` type that is not an options type at compile time.
+  `Events`, `World`, `ReparentMode`, `Application`, `Debug`, `NodeId`,
+  `Options`, `OptionsType`, `SaveSystem`, `Profiler`, `Time`, and the macros.
+  `OptionsType` is the bound of every options call: `#[options]` implements
+  it, so `get` refuses a `#[serializable]` type that is not an options type at
+  compile time.
 - `__private`: the names the derive output expands to; not a public API.
 
 ## Invariants and decisions

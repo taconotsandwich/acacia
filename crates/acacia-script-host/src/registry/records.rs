@@ -6,7 +6,7 @@ use core::mem::{align_of, size_of};
 
 use acacia_script_manifest::{FieldContainer, FieldKind};
 
-use crate::ctx::{AssetSeam, CommandSeam, PersistenceSeam, ScriptCtx};
+use crate::ctx::{AssetSeam, CommandSeam, DebugSeam, PersistenceSeam, ScriptCtx};
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -431,6 +431,11 @@ const _: () = {
     // host's store.
     assert!(size_of::<PersistenceSeam>() == PTR);
     assert!(align_of::<PersistenceSeam>() == PTR);
+
+    // The debug seam, on the same terms: one function pointer, the log path a
+    // plugin's `Debug` lines must land in.
+    assert!(size_of::<DebugSeam>() == PTR);
+    assert!(align_of::<DebugSeam>() == PTR);
 };
 
 /// One data-asset type's complete manifest record: everything the host needs to

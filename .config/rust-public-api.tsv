@@ -8632,6 +8632,15 @@ acacia-script-rs	Acacia.Engine	const	NodePath	THIS		script
 acacia-script-rs	Acacia.Engine	data_enum	BehaviorStep			script
 acacia-script-rs	Acacia.Engine	enum	ReparentMode			script
 acacia-script-rs	Acacia.Engine	field	BehaviorInput	instantiated		script
+acacia-script-rs	Acacia.Engine	method	Application	is_playing	ctx	script
+acacia-script-rs	Acacia.Engine	method	Application	quit	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Application	render_mode	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Application	request_frame	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Application	request_render	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Application	request_update	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Application	set_render_mode	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Application	set_update_mode	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Application	update_mode	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	asset	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	asset_ref	self	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	bytes	self|fallible	script
@@ -8651,6 +8660,10 @@ acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_fixed_update	assoc	scrip
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_frame	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	seconds	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	until	assoc	script
+acacia-script-rs	Acacia.Engine	method	Debug	assert	ctx	script
+acacia-script-rs	Acacia.Engine	method	Debug	log	ctx	script
+acacia-script-rs	Acacia.Engine	method	Debug	log_error	ctx	script
+acacia-script-rs	Acacia.Engine	method	Debug	log_warning	ctx	script
 acacia-script-rs	Acacia.Engine	method	Events	read	ctx	script
 acacia-script-rs	Acacia.Engine	method	Events	send	ctx	script
 acacia-script-rs	Acacia.Engine	method	FixedUpdate	fixed_update	trait	script
@@ -8768,8 +8781,10 @@ acacia-script-rs	Acacia.Engine	method	World	find_tags	ctx	script
 acacia-script-rs	Acacia.Engine	method	World	get_node	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	roots	ctx	script
 acacia-script-rs	Acacia.Engine	method	World	spawn	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	struct	Application			script
 acacia-script-rs	Acacia.Engine	struct	AssetHandle			script
 acacia-script-rs	Acacia.Engine	struct	BehaviorInput		pub_fields=instantiated	script
+acacia-script-rs	Acacia.Engine	struct	Debug			script
 acacia-script-rs	Acacia.Engine	struct	EventStream			script
 acacia-script-rs	Acacia.Engine	struct	Events			script
 acacia-script-rs	Acacia.Engine	struct	NodeAsset			script

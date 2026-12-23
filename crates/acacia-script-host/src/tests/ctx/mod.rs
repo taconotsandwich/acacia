@@ -32,6 +32,7 @@ use crate::registry::records::ScriptRecord;
 use crate::storage::register_script_components;
 use acacia_scripting_core::ScriptTypeId;
 
+mod application;
 mod assets;
 mod callback_context;
 mod component_access;

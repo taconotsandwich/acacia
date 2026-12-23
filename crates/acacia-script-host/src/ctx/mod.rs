@@ -39,15 +39,22 @@
 //!   [`save_system`](ScriptCtx::save_system) and options documents through
 //!   [`options`](ScriptCtx::options), in the store the managed `SaveSystem` and
 //!   `Options` use. Both hand back handles that hold the store, not the world.
+//! - **Application** ([`application`]): [`Application`], the play state, quit
+//!   request and frame-demand policies over the host's `AppExit` and
+//!   `FrameDemand` resources.
+//! - **Logging** ([`debug`]): [`Debug`], lines written through the host's
+//!   [`DebugSeam`] to the log path managed `Debug.Log` reaches.
 //!
 //! The time types match the engine's authoritative [`acacia_app::Time`]
 //! resource: `delta_time` and `fixed_delta_time` are `f32` seconds, `elapsed`
 //! is `f64` seconds.
 
+mod application;
 mod assets;
 mod behavior;
 mod commands;
 mod components;
+mod debug;
 mod declared_view;
 mod events;
 mod hierarchy;
@@ -74,8 +81,10 @@ use crate::mask::Callback;
 use declared_view::DeclaredView;
 use violation::INSTANTIATE_GUIDANCE;
 
+pub use application::Application;
 pub use assets::{AssetError, AssetHandle, AssetSeam, DataError, NodeAsset, SpawnOptions, SpawnPlacement};
 pub use commands::{CommandSeam, ReparentMode};
+pub use debug::{Debug, DebugSeam};
 pub use events::{EventStream, Events};
 pub use persistence::{
     AutoSaveConfig, Options, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema,

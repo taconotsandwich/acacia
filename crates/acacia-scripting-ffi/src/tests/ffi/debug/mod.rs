@@ -118,3 +118,43 @@ fn debug_log_invalid_utf8_does_not_panic() {
     }
     assert_eq!(peek_last_error(), "msg_ptr: invalid UTF-8 at byte 0");
 }
+
+/// A Rust script's line reaches the console collector as managed lines do,
+/// with the script's file and line as its source and its node as context; an
+/// error carries a stack trace slot, and an empty category is `General`.
+#[test]
+fn a_script_log_line_reaches_the_collector_with_a_rust_source() {
+    let receiver = init_log_collector();
+    let node = acacia_core::Entity::new(3, 1);
+
+    write_script_log(2, "script error reaches the collector", "", "src/player.rs", 12, node);
+    write_script_log(
+        0,
+        "script line reaches the collector",
+        "Gameplay",
+        "src/player.rs",
+        13,
+        node,
+    );
+
+    let entries: Vec<_> = receiver
+        .drain(usize::MAX)
+        .into_iter()
+        .filter(|entry| entry.message.starts_with("script "))
+        .collect();
+    assert_eq!(entries.len(), 2);
+    let (error, line) = (&entries[0], &entries[1]);
+    assert_eq!(error.level, acacia_console::LogLevel::Error);
+    assert_eq!(error.message, "script error reaches the collector");
+    assert_eq!(error.category, "General");
+    assert!(matches!(
+        &error.source,
+        acacia_console::LogSource::Rust { module, file, line: 12 } if module.is_empty() && file == "src/player.rs"
+    ));
+    assert_eq!(error.stack_trace.as_deref(), Some(""));
+    assert_eq!(error.context_entity, Some(node));
+    assert_eq!(line.level, acacia_console::LogLevel::Log);
+    assert_eq!(line.category, "Gameplay");
+    assert!(matches!(&line.source, acacia_console::LogSource::Rust { line: 13, .. }));
+    assert_eq!(line.stack_trace, None);
+}
