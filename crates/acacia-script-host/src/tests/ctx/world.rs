@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::mark_nodes;
 use crate::{ctx::World as NodeWorld, mask::Callback, reference::NodePath};
 use acacia_ecs::{Access, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
 
@@ -16,6 +17,7 @@ fn find_by_name_returns_the_lowest_index_match_or_none() {
     world.add_component(second, Name("twin".to_string()));
     world.add_component(first, Name("twin".to_string()));
     world.set_parent(first, root);
+    mark_nodes(&mut world, &[root, first, second]);
 
     let seams = ScriptSeams::default();
     let ctx = ScriptCtx::new(root, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
@@ -44,6 +46,7 @@ fn find_by_name_skips_inactive_nodes_unless_included() {
     world.set_parent(child, parent);
     world.set_active(hidden, false);
     world.set_active(parent, false);
+    mark_nodes(&mut world, &[root, hidden, shown, parent, child]);
 
     let seams = ScriptSeams::default();
     let ctx = ScriptCtx::new(root, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
@@ -66,38 +69,43 @@ fn find_by_name_skips_inactive_nodes_unless_included() {
 // ---- roots -----------------------------------------------------------------
 
 #[test]
-fn roots_are_parentless_named_nodes_in_index_order() {
+fn roots_are_parentless_nodes_in_index_order() {
     let mut world = World::new();
     register_hierarchy(&mut world);
     world.register_component::<Name>("Name");
 
-    let unnamed = world.spawn();
+    let raw = world.spawn();
     let second_root = world.spawn();
     let first_root = world.spawn();
     let child = world.spawn();
-    world.add_component(first_root, Name("A".to_string()));
-    world.add_component(child, Name("Child".to_string()));
     world.add_component(second_root, Name("B".to_string()));
+    world.add_component(child, Name("Child".to_string()));
     world.set_parent(child, first_root);
     world.set_active(second_root, false);
+    mark_nodes(&mut world, &[second_root, first_root, child]);
 
     let seams = ScriptSeams::default();
-    let ctx = ScriptCtx::new(unnamed, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+    let ctx = ScriptCtx::new(raw, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
     assert_eq!(
         NodeWorld::roots(&ctx),
         vec![second_root, first_root],
-        "an inactive root is still a root; an unnamed entity and a child are not"
+        "an inactive or unnamed node without a parent is a root; a raw entity and a child are not"
     );
 }
 
 #[test]
-fn roots_are_empty_when_no_name_column_is_registered() {
+fn the_world_has_no_nodes_until_one_is_marked() {
     let mut world = World::new();
+    register_hierarchy(&mut world);
+    world.register_component::<Name>("Name");
     let entity = world.spawn();
+    world.add_component(entity, Name("Raw".to_string()));
     let seams = ScriptSeams::default();
     let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
     assert!(NodeWorld::roots(&ctx).is_empty());
+    assert_eq!(NodeWorld::find_by_name(&ctx, "Raw", ActivityPolicy::Active), None);
+    assert_eq!(NodeWorld::get_node(&ctx, &NodePath::new("Raw").unwrap()), None);
 }
 
 // ---- get_node --------------------------------------------------------------
@@ -120,6 +128,7 @@ fn get_node_resolves_absolute_paths_from_roots_and_rejects_self() {
     world.set_parent(child, root);
     world.set_parent(leaf, child);
     world.set_parent(non_root_same_name, root);
+    mark_nodes(&mut world, &[root, child, leaf, non_root_same_name]);
 
     let seams = ScriptSeams::default();
     let ctx = ScriptCtx::new(leaf, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
@@ -153,6 +162,7 @@ fn tagged_world() -> (World, [Entity; 3]) {
     world.add_component(grunt, Tags::from_names(&registry, ["Enemy"]).expect("known tag"));
     world.add_component(boss, Tags::from_names(&registry, ["Enemy.Boss"]).expect("known tag"));
     world.insert_resource(registry);
+    mark_nodes(&mut world, &[grunt, boss, crate_box]);
     (world, [grunt, boss, crate_box])
 }
 
@@ -205,6 +215,38 @@ fn find_tags_is_empty_when_the_tag_registry_is_not_exposed() {
     assert!(NodeWorld::find_tags(&ctx, &exact, ActivityPolicy::IncludeInactive).is_empty());
 }
 
+// ---- What counts as a node -------------------------------------------------
+
+#[test]
+fn a_named_entity_without_the_node_marker_is_not_a_node() {
+    let (mut world, [grunt, boss, crate_box]) = tagged_world();
+    let raw = world.spawn();
+    world.add_component(raw, Name("Raw".to_string()));
+    let tags = {
+        let registry = world.resource::<TagRegistry>();
+        Tags::from_names(&registry, ["Enemy"]).expect("known tag")
+    };
+    world.add_component(raw, tags);
+    let family = query(&world, &["Enemy"], TagQueryMode::Any, TagMatch::Descendants);
+    let seams = seams_exposing_tag_registry();
+    let ctx = ScriptCtx::new(grunt, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+
+    assert_eq!(
+        NodeWorld::roots(&ctx),
+        vec![grunt, boss, crate_box],
+        "a parentless named entity is not a root without the marker"
+    );
+    assert_eq!(
+        NodeWorld::find_by_name(&ctx, "Raw", ActivityPolicy::IncludeInactive),
+        None
+    );
+    assert_eq!(NodeWorld::get_node(&ctx, &NodePath::new("Raw").unwrap()), None);
+    assert_eq!(
+        NodeWorld::find_tags(&ctx, &family, ActivityPolicy::IncludeInactive),
+        vec![grunt, boss]
+    );
+}
+
 // ---- Declared access -------------------------------------------------------
 
 fn declared<'w>(world: &'w World, access: &'w Access, seams: &'w ScriptSeams, node: Entity) -> ScriptCtx<'w> {
@@ -234,8 +276,10 @@ fn world_queries_work_under_declared_access() {
     world.add_component(root, Name("Root".to_string()));
     world.add_component(child, Name("Child".to_string()));
     world.set_parent(child, root);
+    let marker_id = mark_nodes(&mut world, &[root, child]);
 
     let mut access = Access::new();
+    access.add_component_read(marker_id);
     access.add_component_read(name_id);
     access.add_component_read(parent_id);
     access.add_component_read(children_id);
@@ -255,16 +299,49 @@ fn world_queries_work_under_declared_access() {
 }
 
 #[test]
-#[should_panic(expected = "read component `Parent`")]
-fn roots_need_a_declared_parent_read() {
+#[should_panic(expected = "read component `NodeMarker`")]
+fn world_queries_need_a_declared_node_marker_read() {
     let mut world = World::new();
     register_hierarchy(&mut world);
     let name_id = world.register_component::<Name>("Name");
     let root = world.spawn();
     world.add_component(root, Name("Root".to_string()));
+    mark_nodes(&mut world, &[root]);
 
     let mut access = Access::new();
     access.add_component_read(name_id);
+    let seams = ScriptSeams::default();
+    let ctx = declared(&world, &access, &seams, root);
+    let _ = NodeWorld::find_by_name(&ctx, "Root", ActivityPolicy::Active);
+}
+
+#[test]
+#[should_panic(expected = "read component `Name`")]
+fn find_by_name_needs_a_declared_name_read() {
+    let mut world = World::new();
+    register_hierarchy(&mut world);
+    world.register_component::<Name>("Name");
+    let root = world.spawn();
+    world.add_component(root, Name("Root".to_string()));
+    let marker_id = mark_nodes(&mut world, &[root]);
+
+    let mut access = Access::new();
+    access.add_component_read(marker_id);
+    let seams = ScriptSeams::default();
+    let ctx = declared(&world, &access, &seams, root);
+    let _ = NodeWorld::find_by_name(&ctx, "Root", ActivityPolicy::Active);
+}
+
+#[test]
+#[should_panic(expected = "read component `Parent`")]
+fn roots_need_a_declared_parent_read() {
+    let mut world = World::new();
+    register_hierarchy(&mut world);
+    let root = world.spawn();
+    let marker_id = mark_nodes(&mut world, &[root]);
+
+    let mut access = Access::new();
+    access.add_component_read(marker_id);
     let seams = ScriptSeams::default();
     let ctx = declared(&world, &access, &seams, root);
     let _ = NodeWorld::roots(&ctx);
@@ -279,8 +356,10 @@ fn a_multi_segment_get_node_needs_a_declared_children_read() {
     let parent_id = world.register_component::<Parent>("Parent");
     let root = world.spawn();
     world.add_component(root, Name("Root".to_string()));
+    let marker_id = mark_nodes(&mut world, &[root]);
 
     let mut access = Access::new();
+    access.add_component_read(marker_id);
     access.add_component_read(name_id);
     access.add_component_read(parent_id);
     let seams = ScriptSeams::default();
@@ -293,14 +372,14 @@ fn a_multi_segment_get_node_needs_a_declared_children_read() {
 fn find_tags_needs_a_declared_tags_read() {
     let (world, [grunt, ..]) = tagged_world();
     let exact = query(&world, &["Enemy"], TagQueryMode::Any, TagMatch::Exact);
-    let name_id = world
+    let marker_id = world
         .component_registry()
         .iter()
-        .find(|info| info.name == "Name")
+        .find(|info| info.name == "NodeMarker")
         .unwrap()
         .type_id;
     let mut access = Access::new();
-    access.add_component_read(name_id);
+    access.add_component_read(marker_id);
     let seams = seams_exposing_tag_registry();
     let ctx = declared(&world, &access, &seams, grunt);
     let _ = NodeWorld::find_tags(&ctx, &exact, ActivityPolicy::Active);

@@ -4,7 +4,8 @@
 //! drop / clone / deserialize and the autoref-resolved callback slots), registers
 //! them through the host registry, and stands up a live world with the script
 //! columns and the `PendingScriptFields` column - the same setup the attach
-//! tests use, factored out so the runner and teardown suites share it.
+//! tests use, factored out so the runner and teardown suites share it. Marks
+//! user-facing nodes for the tests of the world-wide node queries.
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
@@ -105,4 +106,26 @@ pub(crate) fn stage(world: &mut World, entity: Entity, scripts: &[(&str, &[u8], 
 pub(crate) fn script<T: 'static>(world: &World, entity: Entity, cid: ComponentTypeId) -> acacia_ecs::Borrow<'_, T> {
     crate::access::read_component::<T>(acacia_ecs::WorldAccess::from_shared(world), entity, cid)
         .expect("attached instance has the registered type")
+}
+
+/// Stands in for acacia-node's node marker, which this crate cannot name. It
+/// is registered under the same name, which is all the `World` queries look
+/// it up by.
+#[derive(Clone, Copy, acacia_ecs::Component)]
+pub(crate) struct NodeMarker;
+
+/// Register the node marker, as acacia-node does when its runtime starts, and
+/// return its component id.
+pub(crate) fn register_node_marker(world: &mut World) -> ComponentTypeId {
+    world.register_component::<NodeMarker>("NodeMarker")
+}
+
+/// Mark `nodes` as user-facing nodes, as acacia-node marks every node it
+/// creates, and return the marker's component id.
+pub(crate) fn mark_nodes(world: &mut World, nodes: &[Entity]) -> ComponentTypeId {
+    let marker_id = register_node_marker(world);
+    for &node in nodes {
+        world.add_component(node, NodeMarker);
+    }
+    marker_id
 }

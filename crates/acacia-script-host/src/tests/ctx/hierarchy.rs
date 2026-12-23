@@ -16,6 +16,7 @@ fn hierarchy_parent_children_find_and_is_alive() {
     world.add_component(child_a, Name("childA".to_string()));
     world.set_parent(child_a, root);
     world.set_parent(child_b, root);
+    crate::test_support::mark_nodes(&mut world, &[root, child_a, child_b]);
 
     let doomed = world.spawn();
     world.despawn(doomed);
@@ -132,8 +133,10 @@ fn node_path_lookups_work_under_declared_access() {
     world.add_component(root, Name("Root".to_string()));
     world.add_component(child, Name("Child".to_string()));
     world.set_parent(child, root);
+    let marker_id = crate::test_support::mark_nodes(&mut world, &[root, child]);
 
     let mut access = Access::new();
+    access.add_component_read(marker_id);
     access.add_component_read(name_id);
     access.add_component_read(parent_id);
     access.add_component_read(children_id);

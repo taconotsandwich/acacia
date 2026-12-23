@@ -96,6 +96,7 @@ fn invoke_callback_writes_the_instance_under_the_shared_provenance_of_the_contex
     let other = world.spawn();
     world.add_component(other, Name("other".into()));
     world.add_component(other, Bump(0));
+    crate::test_support::mark_nodes(&mut world, &[other]);
     let entity = world.spawn();
     attach_default::<Prober>(&mut world, entity, cid);
     let timing = FrameTiming {

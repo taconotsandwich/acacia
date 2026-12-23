@@ -81,7 +81,7 @@ use core::any::TypeId;
 
 use acacia_core::__private::collections::{HashMap, HashSet};
 
-use acacia_ecs::{Access, ComponentTypeId, World};
+use acacia_ecs::{Access, ComponentRegistry, ComponentTypeId, World};
 
 use crate::registry::NativeScriptRegistry;
 
@@ -373,10 +373,12 @@ fn resolve_entry(
     // Component reads -> id set (repeated names dedupe; self is rejected).
     let mut read_ids: HashSet<ComponentTypeId> = HashSet::new();
     for name in entry.component_reads() {
-        let (id, layout) = resolve_component(world, name).ok_or_else(|| AccessResolveError::UnknownComponent {
-            script: script.to_owned(),
-            axis: AccessAxis::ComponentRead,
-            name: name.clone(),
+        let (id, layout) = resolve_component(world.component_registry(), name).ok_or_else(|| {
+            AccessResolveError::UnknownComponent {
+                script: script.to_owned(),
+                axis: AccessAxis::ComponentRead,
+                name: name.clone(),
+            }
         })?;
         if id == self_id {
             return Err(AccessResolveError::SelfAccess {
@@ -392,10 +394,12 @@ fn resolve_entry(
     // Component writes -> id set (self rejected; overlap with reads rejected).
     let mut write_ids: HashSet<ComponentTypeId> = HashSet::new();
     for name in entry.component_writes() {
-        let (id, layout) = resolve_component(world, name).ok_or_else(|| AccessResolveError::UnknownComponent {
-            script: script.to_owned(),
-            axis: AccessAxis::ComponentWrite,
-            name: name.clone(),
+        let (id, layout) = resolve_component(world.component_registry(), name).ok_or_else(|| {
+            AccessResolveError::UnknownComponent {
+                script: script.to_owned(),
+                axis: AccessAxis::ComponentWrite,
+                name: name.clone(),
+            }
         })?;
         if id == self_id {
             return Err(AccessResolveError::SelfAccess {
@@ -484,14 +488,16 @@ fn resolve_entry(
     Ok(access)
 }
 
-/// Resolve a component name to its host id and layout by scanning the world's
+/// Resolve a component name to its host id and layout by scanning the host's
 /// component registry - the one identity seam (`info.name == name`), never
 /// `ComponentTypeId::of`. Covers engine components and Rust script structs
 /// alike. The layout rides along so a layout claim on the name can be checked
 /// against the host's own record of the type.
-fn resolve_component(world: &World, name: &str) -> Option<(ComponentTypeId, core::alloc::Layout)> {
-    world
-        .component_registry()
+pub(crate) fn resolve_component(
+    registry: &ComponentRegistry,
+    name: &str,
+) -> Option<(ComponentTypeId, core::alloc::Layout)> {
+    registry
         .iter()
         .find(|info| info.name == name)
         .map(|info| (info.type_id, info.layout))

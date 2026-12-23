@@ -15,7 +15,7 @@ use acacia_ecs::{ActivityPolicy, Entity, Name, Parent, World};
 
 use super::eq_record;
 use super::{
-    E, Health, Position, RCHILDREN, RNAME, RPOS, RTIME, RVEL, Velocity, WHP, WPOS, attach_all, run_both, scripts,
+    E, Health, Position, RCHILDREN, RNODENAME, RPOS, RTIME, RVEL, Velocity, WHP, WPOS, attach_all, run_both, scripts,
     snapshot, spawn_scripted,
 };
 use crate::callbacks::{FixedUpdate, LateUpdate, Start, Update};
@@ -271,7 +271,7 @@ impl Update for Seeker {
 
 #[test]
 fn find_node_by_name_is_equivalent() {
-    let records = [eq_record!(Seeker, "eq::Seeker", RNAME, WPOS, E, E)];
+    let records = [eq_record!(Seeker, "eq::Seeker", RNODENAME, WPOS, E, E)];
     let populate = |world: &mut World, registry: &NativeScriptRegistry| {
         let s = spawn_scripted(world, "eq::Seeker");
         let _ = s;
@@ -286,6 +286,7 @@ fn find_node_by_name_is_equivalent() {
         let beacon2 = world.spawn();
         world.add_component(beacon2, Name("beacon".to_string()));
         world.add_component(beacon2, Position { x: 100.0 });
+        crate::test_support::mark_nodes(world, &[d1, beacon, beacon2]);
         attach_all(world, registry, 1);
     };
 

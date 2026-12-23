@@ -47,7 +47,9 @@ impl Update for WorldSurveyor {
 
 /// The world-wide queries reach the host's node graph and tag registry
 /// through the wired seams: roots, a name search, an absolute path and a tag
-/// search all agree with what the test built.
+/// search all agree with what the test built. The nodes are marked through
+/// acacia-node, so the marker name the queries look up is the one it
+/// registers, and a named, tagged entity it never marked is no node.
 #[test]
 fn world_queries_reach_the_host_node_graph() {
     *SURVEY.lock().unwrap() = None;
@@ -60,12 +62,16 @@ fn world_queries_reach_the_host_node_graph() {
     app.world.register_component::<Name>("Name");
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
+    let raw = app.world.spawn();
     let arena = app.world.spawn();
     let boss = app.world.spawn();
+    app.world.add_component(raw, Name("Boss".to_owned()));
     app.world.add_component(arena, Name("Arena".to_owned()));
     app.world.add_component(boss, Name("Boss".to_owned()));
     app.world.set_parent(boss, arena);
+    app.world.set_tags(raw, ["Enemy"]).expect("known tag");
     app.world.set_tags(boss, ["Enemy.Boss"]).expect("known tag");
+    acacia_node::mark_node_entities(&mut app.world, &[arena, boss]);
     author(&mut app, "acacia_runtime::WorldSurveyor", &[]);
     run_native_boot_attach(&mut app).expect("the surveyor attaches");
 
@@ -74,6 +80,7 @@ fn world_queries_reach_the_host_node_graph() {
     let survey = SURVEY.lock().unwrap().take().expect("the surveyor ran");
     assert!(survey.roots.contains(&arena), "the arena is a root");
     assert!(!survey.roots.contains(&boss), "a child is not a root");
+    assert!(!survey.roots.contains(&raw), "an unmarked entity is not a root");
     assert_eq!(survey.by_name, Some(boss));
     assert_eq!(survey.by_path, Some(boss));
     assert_eq!(survey.tagged, vec![boss]);

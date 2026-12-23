@@ -152,6 +152,7 @@ fn successive_reaches_release_the_row_the_previous_one_parked() {
     // archetype and their `Health` rows in one column cell.
     let beacon = f.world.spawn();
     f.world.add_component(beacon, Name("beacon".to_string()));
+    crate::test_support::mark_nodes(&mut f.world, &[beacon]);
 
     let seams = ScriptSeams::default();
     let mut ctx = ctx_over(&f.world, f.entity, &seams);
