@@ -27,7 +27,7 @@ internal static class ConformanceRuntimeClientRole
             throw new InvalidOperationException("The runtime client probe is already active.");
 
         s_hold = TimeSpan.FromMilliseconds(int.Parse(
-            Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_CLIENT_HOLD_MS") ?? "0"));
+            ConformanceClientRole.Optional("conformance.client.hold.ms") ?? "0"));
         if (s_hold < TimeSpan.Zero || s_hold > TimeSpan.FromSeconds(90))
             throw new InvalidOperationException("Client hold must be between 0 and 90000 milliseconds.");
         s_updates = 0;
@@ -37,10 +37,8 @@ internal static class ConformanceRuntimeClientRole
         s_error = null;
         try
         {
-            string baseUrl = ConformanceClientRole.Required("ACACIA_CONFORMANCE_HTTP_BASE");
-            string transport = ConformanceClientRole.Required("ACACIA_CONFORMANCE_TRANSPORT");
-            ushort port = ConformanceClientRole.RequiredPort("ACACIA_CONFORMANCE_NETWORK_PORT");
-            s_nonce = ConformanceClientRole.RequiredUlong("ACACIA_CONFORMANCE_CLIENT_NONCE");
+            string baseUrl = ConformanceClientRole.Required("conformance.http.base");
+            s_nonce = ConformanceClientRole.RequiredUlong("conformance.client.nonce");
             TicketResponse ticket = ConformanceClientRole.RequestTicket(baseUrl, s_nonce);
             NetworkCredentials credentials = NetworkCredentials.JoinTicket(ticket.Ticket);
             s_credentials = credentials;
@@ -48,12 +46,7 @@ internal static class ConformanceRuntimeClientRole
             Network.ClientDisconnected += OnDisconnected;
             Network.ConnectionError += OnConnectionError;
             s_stopwatch = Stopwatch.StartNew();
-            Network.StartClient(
-                ConformanceClientRole.ClientOptions(
-                    transport,
-                    port,
-                    credentials,
-                    ticket));
+            Network.StartClient(ConformanceClientRole.ClientOptions(credentials, ticket));
         }
         catch (Exception exception)
         {

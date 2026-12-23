@@ -6,7 +6,7 @@ public sealed class BackendConformanceBehaviour : AcaciaScript, IStart, IUpdate,
 {
     public void Start()
     {
-        string role = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_ROLE") ?? "";
+        LaunchValues.TryGet("conformance.role", out string role);
         switch (role)
         {
             case "server":
@@ -26,7 +26,7 @@ public sealed class BackendConformanceBehaviour : AcaciaScript, IStart, IUpdate,
                 break;
             default:
                 throw new InvalidOperationException(
-                    "ACACIA_CONFORMANCE_ROLE must be 'server', 'client', 'runtime-client', or 'runtime-native-client'.");
+                    "Launch value conformance.role must be 'server', 'client', 'runtime-client', or 'runtime-native-client'.");
         }
     }
 

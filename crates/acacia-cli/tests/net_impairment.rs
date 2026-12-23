@@ -38,7 +38,7 @@ use std::{
 
 use process::ProcessGuard;
 use scenario::ProfileMeasurement;
-use support::{CargoLockSnapshot, Transport, free_service_ports, workspace_root};
+use support::{CargoLockSnapshot, Transport, workspace_root};
 
 const CHILD_SENTINEL_ENV: &str = "ACACIA_NET_IMPAIRMENT_CHILD";
 const CHILD_PROFILE_ENV: &str = "ACACIA_NET_IMPAIRMENT_PROFILE";
@@ -87,7 +87,7 @@ fn net_impairment_child() {
     let staging = required_directory(CHILD_STAGING_ENV);
 
     netns::bring_loopback_up();
-    let (http_port, network_port) = free_service_ports(Transport::Quic);
+    let (http_port, network_port) = netns::free_service_ports(Transport::Quic);
     let qdisc = netns::NetemGuard::apply(&selected, network_port);
     let measured = scenario::run_profile(
         &selected,

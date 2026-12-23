@@ -49,6 +49,7 @@ toml.workspace = true
 goblin = "=0.10.7"
 plist.workspace = true
 sha2.workspace = true
+acacia-app = { path = "../acacia-app", default-features = false }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }

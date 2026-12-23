@@ -1,9 +1,10 @@
-use std::{io::Read, net::SocketAddr, time::Duration};
+use std::{io::Read, time::Duration};
 
+use acacia::app::LaunchValues;
 use acacia::http::{ExecutionKind, HttpResponse, HttpServer, HttpServerOptions, Method, StatusCode};
 use acacia::networking::{
     JoinTicketAuthenticator, JoinTicketSigningKey, JoinTicketValidationOptions, NetSession,
-    NetworkListener, NetworkServerOptions, QuicLocalDevelopmentIdentity, WebSocketServerSecurity,
+    NetworkServerOptions, QuicLocalDevelopmentIdentity, WebSocketServerSecurity,
 };
 use acacia::script::{script, ScriptCtx, Start, Update};
 
@@ -34,11 +35,10 @@ struct NativeServerProbe {
 
 impl Start for NativeServerProbe {
     fn start(&mut self, cx: &mut ScriptCtx) {
-        if self.start_client
-            && std::env::var("ACACIA_CONFORMANCE_ROLE").as_deref() == Ok("runtime-native-client")
-        {
+        let values = cx.resource::<LaunchValues>().expect("launch values");
+        if self.start_client && values.get("conformance.role") == Some("runtime-native-client") {
             let session = cx.resource::<NetSession>().expect("networking package");
-            self.client = Some(ClientProbe::start(&session));
+            self.client = Some(ClientProbe::start(&session, &values));
             return;
         }
         if !self.start_server {
@@ -58,34 +58,18 @@ impl Start for NativeServerProbe {
         let identity =
             QuicLocalDevelopmentIdentity::generate("localhost").expect("test TLS identity");
         self.tickets = Some(Tickets::new(key, identity.certificate_der()));
-        let address = service_address(
-            "ACACIA_CONFORMANCE_GAME_HOST",
-            "ACACIA_CONFORMANCE_NETWORK_PORT",
-        );
         let security = WebSocketServerSecurity::tls(
             vec![identity.certificate_der().to_vec()],
             identity.private_key_der().to_vec(),
         )
         .expect("WebSocket TLS identity");
-        let websocket = NetworkListener::websocket(address, "/acacia", security)
-            .expect("WebSocket listener")
-            .with_allowed_origins(
-                std::env::var("ACACIA_CONFORMANCE_BROWSER_ORIGINS")
-                    .unwrap_or_default()
-                    .split(',')
-                    .filter(|origin| !origin.is_empty())
-                    .map(str::to_owned)
-                    .collect(),
-            )
-            .expect("browser origin allowlist");
-        let options = NetworkServerOptions::new(
-            vec![
-                NetworkListener::quic(address, identity.server_identity()),
-                websocket,
-            ],
-            auth,
-        )
-        .expect("shared server options");
+        // The ticket route returns the certificate and the browser listener presents it too, but the
+        // identity `net.quic.identity=dev` makes cannot be read back from the options. The script
+        // makes the identity itself and gives it to every listener.
+        let options = NetworkServerOptions::from_launch(&values, auth)
+            .expect("shared server options")
+            .with_quic_identity(identity.server_identity())
+            .with_websocket_security(security);
         let session = cx.resource::<NetSession>().expect("networking package");
         self.messages = Some(Messages::new(&session));
         session
@@ -102,14 +86,8 @@ impl Start for NativeServerProbe {
             .expect("ticket preflight route");
         http.register_route(Method::POST, "/ticket", ExecutionKind::World)
             .expect("ticket route");
-        http.start(HttpServerOptions {
-            bind_addr: service_address(
-                "ACACIA_CONFORMANCE_HTTP_HOST",
-                "ACACIA_CONFORMANCE_HTTP_PORT",
-            ),
-            ..HttpServerOptions::default()
-        })
-        .expect("HTTP listener");
+        http.start(HttpServerOptions::from_launch(&values).expect("HTTP address"))
+            .expect("HTTP listener");
         http.set_ready(false).expect("close admission");
     }
 }
@@ -167,18 +145,13 @@ impl Update for NativeServerProbe {
                 _ => HttpResponse::new(StatusCode::NOT_FOUND, ""),
             };
             let response = if request.path() == "/ticket" {
-                let origin = request.headers.get("origin");
-                tickets::with_cors(response, origin)
+                let values = cx.resource::<LaunchValues>().expect("launch values");
+                let allowed = values.get("net.ws.origins").unwrap_or_default();
+                tickets::with_cors(response, request.headers.get("origin"), allowed)
             } else {
                 response
             };
             let _ = http.complete(request.generation, request.request_id, response);
         }
     }
-}
-
-fn service_address(host: &str, port: &str) -> SocketAddr {
-    let host = std::env::var(host).unwrap_or_else(|_| "127.0.0.1".to_owned());
-    let port = std::env::var(port).expect("configured service port");
-    format!("{host}:{port}").parse().expect("service address")
 }

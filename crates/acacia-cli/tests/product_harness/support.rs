@@ -1,6 +1,5 @@
 use std::{
     fs,
-    net::{TcpListener, UdpSocket},
     path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
     thread,
@@ -156,48 +155,4 @@ pub(super) fn copy_dir_recursive(source: &Path, destination: &Path) {
             });
         }
     }
-}
-
-pub(super) fn free_service_ports(transport: Transport) -> (u16, u16) {
-    for _ in 0..32 {
-        let http = TcpListener::bind(("127.0.0.1", 0)).expect("reserve ephemeral HTTP port");
-        let http_port = http.local_addr().expect("read HTTP port").port();
-        let network_port = match transport {
-            Transport::Quic => UdpSocket::bind(("127.0.0.1", 0))
-                .expect("reserve ephemeral QUIC port")
-                .local_addr()
-                .expect("read QUIC port")
-                .port(),
-            Transport::WebSocket => TcpListener::bind(("127.0.0.1", 0))
-                .expect("reserve ephemeral WebSocket port")
-                .local_addr()
-                .expect("read WebSocket port")
-                .port(),
-        };
-        if network_port != http_port {
-            return (http_port, network_port);
-        }
-    }
-    panic!("failed to reserve distinct HTTP and network ports");
-}
-
-pub(super) fn free_network_port_except(transport: Transport, excluded: u16) -> u16 {
-    for _ in 0..32 {
-        let port = match transport {
-            Transport::Quic => UdpSocket::bind(("127.0.0.1", 0))
-                .expect("reserve ephemeral QUIC port")
-                .local_addr()
-                .expect("read QUIC port")
-                .port(),
-            Transport::WebSocket => TcpListener::bind(("127.0.0.1", 0))
-                .expect("reserve ephemeral WebSocket port")
-                .local_addr()
-                .expect("read WebSocket port")
-                .port(),
-        };
-        if port != excluded {
-            return port;
-        }
-    }
-    panic!("failed to reserve a network port distinct from {excluded}");
 }

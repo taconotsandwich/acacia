@@ -150,12 +150,10 @@ if container_id="$(
         --platform linux/amd64 \
         --cidfile "$cid_file" \
         --env ACACIA_CONFORMANCE_ROLE=server \
-        --env ACACIA_CONFORMANCE_TRANSPORT=dual \
         --env ACACIA_CONFORMANCE_INSTANCE_TOKEN=image-smoke-test \
-        --env ACACIA_CONFORMANCE_GAME_HOST=0.0.0.0 \
-        --env ACACIA_CONFORMANCE_HTTP_HOST=0.0.0.0 \
-        --env "ACACIA_CONFORMANCE_NETWORK_PORT=$container_network_port" \
-        --env "ACACIA_CONFORMANCE_HTTP_PORT=$container_http_port" \
+        --env "ACACIA_NET_LISTEN=quic://0.0.0.0:$container_network_port,ws://0.0.0.0:$container_network_port/acacia" \
+        --env ACACIA_NET_QUIC_IDENTITY=dev \
+        --env "ACACIA_HTTP_LISTEN=0.0.0.0:$container_http_port" \
         --publish "127.0.0.1::${container_network_port}/udp" \
         --publish "127.0.0.1::${container_network_port}/tcp" \
         --publish "127.0.0.1::${container_http_port}/tcp" \
@@ -301,9 +299,8 @@ if [[ -n "$client_role" ]]; then
     if client_output="$(timeout --signal=TERM --kill-after=10s 40s "$container_engine" run --rm \
         --platform linux/amd64 --cidfile "$client_cid_file" --network "container:$container_id" \
         --env "ACACIA_CONFORMANCE_ROLE=$client_role" \
-        --env ACACIA_CONFORMANCE_TRANSPORT=quic \
+        --env "ACACIA_NET_CONNECT=quic://127.0.0.1:$container_network_port" \
         --env ACACIA_CONFORMANCE_CLIENT_NONCE=18446744073709551615 \
-        --env "ACACIA_CONFORMANCE_NETWORK_PORT=$container_network_port" \
         --env "ACACIA_CONFORMANCE_HTTP_BASE=http://127.0.0.1:$container_http_port" \
         "$image_tag" 2>&1)" && [[ "$client_output" == *'ACACIA_BACKEND_CONFORMANCE_RUNTIME_CLIENT {"Succeeded":true,'* ]]; then
         pass authenticated-client "packaged runtime client received an authenticated pong"

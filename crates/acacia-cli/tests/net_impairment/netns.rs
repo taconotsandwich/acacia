@@ -1,10 +1,11 @@
 use std::{
+    net::{TcpListener, UdpSocket},
     process::Command,
     thread,
     time::{Duration, Instant},
 };
 
-use super::profile::Profile;
+use super::{profile::Profile, support::Transport};
 
 const LOOPBACK: &str = "lo";
 
@@ -37,6 +38,31 @@ pub(super) fn bring_loopback_up() {
     let mut command = Command::new("ip");
     command.args(["link", "set", LOOPBACK, "up"]);
     checked_output("bring private loopback up", &mut command);
+}
+
+/// An HTTP and a network port of the private loopback. Nothing else runs in the namespace, so the
+/// ports stay free until the server binds them, and the packet filter can name one before that.
+pub(super) fn free_service_ports(transport: Transport) -> (u16, u16) {
+    for _ in 0..32 {
+        let http = TcpListener::bind(("127.0.0.1", 0)).expect("reserve ephemeral HTTP port");
+        let http_port = http.local_addr().expect("read HTTP port").port();
+        let network_port = match transport {
+            Transport::Quic => UdpSocket::bind(("127.0.0.1", 0))
+                .expect("reserve ephemeral QUIC port")
+                .local_addr()
+                .expect("read QUIC port")
+                .port(),
+            Transport::WebSocket => TcpListener::bind(("127.0.0.1", 0))
+                .expect("reserve ephemeral WebSocket port")
+                .local_addr()
+                .expect("read WebSocket port")
+                .port(),
+        };
+        if network_port != http_port {
+            return (http_port, network_port);
+        }
+    }
+    panic!("failed to reserve distinct HTTP and network ports");
 }
 
 pub(super) struct NetemGuard;

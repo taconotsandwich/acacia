@@ -54,9 +54,8 @@ start_client() {
         cd -- "$client_working_dir" || exit 125
         exec env \
             ACACIA_CONFORMANCE_ROLE=client \
-            ACACIA_CONFORMANCE_TRANSPORT=quic \
+            "ACACIA_NET_CONNECT=quic://127.0.0.1:$host_network_port" \
             "ACACIA_CONFORMANCE_HTTP_BASE=http://127.0.0.1:$host_http_port" \
-            "ACACIA_CONFORMANCE_NETWORK_PORT=$host_network_port" \
             "ACACIA_CONFORMANCE_CLIENT_NONCE=$nonce" \
             "ACACIA_CONFORMANCE_ITERATIONS=$client_iterations" \
             ACACIA_CONFORMANCE_SOAK_SECONDS=0 \

@@ -33,10 +33,8 @@ internal static partial class ConformanceClientRole
     private static string? s_releaseFile;
     private static string? s_connectGateFile;
     private static bool s_measure;
-    private static string s_transport = "";
     private static string s_baseUrl = "";
     private static string s_subject = "";
-    private static ushort s_networkPort;
     private static ulong s_nonce;
     private static int s_iterations;
     private static int s_primaryPongCount;
@@ -61,22 +59,19 @@ internal static partial class ConformanceClientRole
         ResetState();
         try
         {
-            s_measure = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_MEASURE") == "1";
-            s_releaseFile = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_RELEASE_FILE");
-            if (string.IsNullOrWhiteSpace(s_releaseFile)) s_releaseFile = null;
-            s_connectGateFile = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_CONNECT_GATE_FILE");
-            if (string.IsNullOrWhiteSpace(s_connectGateFile)) s_connectGateFile = null;
+            s_measure = Optional("conformance.measure") == "1";
+            s_releaseFile = Optional("conformance.release.file");
+            s_connectGateFile = Optional("conformance.connect.gate.file");
             s_pongTimeout = ReadPongTimeout();
-            s_waitForServerClose = Environment.GetEnvironmentVariable(
-                "ACACIA_CONFORMANCE_WAIT_FOR_SERVER_CLOSE") == "1";
-            s_iterations = RequiredInt("ACACIA_CONFORMANCE_ITERATIONS");
+            s_waitForServerClose = Optional("conformance.wait.for.server.close") == "1";
+            s_iterations = RequiredInt("conformance.iterations");
             if (s_iterations > MaxPings)
             {
                 throw new InvalidOperationException(
-                    $"ACACIA_CONFORMANCE_ITERATIONS cannot exceed {MaxPings}.");
+                    $"Launch value conformance.iterations cannot exceed {MaxPings}.");
             }
 
-            int soakSeconds = RequiredNonNegativeInt("ACACIA_CONFORMANCE_SOAK_SECONDS");
+            int soakSeconds = RequiredNonNegativeInt("conformance.soak.seconds");
             s_soakDuration = TimeSpan.FromSeconds(soakSeconds);
             s_pingIntervalMilliseconds = soakSeconds == 0 || s_iterations == MaxPings
                 ? 0
@@ -85,10 +80,8 @@ internal static partial class ConformanceClientRole
                     checked(
                         ((long)soakSeconds * 1000 + (MaxPings - s_iterations) - 1)
                         / (MaxPings - s_iterations)));
-            s_baseUrl = Required("ACACIA_CONFORMANCE_HTTP_BASE");
-            s_nonce = RequiredUlong("ACACIA_CONFORMANCE_CLIENT_NONCE");
-            s_networkPort = RequiredPort("ACACIA_CONFORMANCE_NETWORK_PORT");
-            s_transport = Required("ACACIA_CONFORMANCE_TRANSPORT");
+            s_baseUrl = Required("conformance.http.base");
+            s_nonce = RequiredUlong("conformance.client.nonce");
 
             EchoResponse echo = AcaciaHttp
                 .PostAsync<EchoRequest, EchoResponse>(
@@ -215,35 +208,27 @@ internal static partial class ConformanceClientRole
             .GetResult()
             ?? throw new InvalidOperationException("Ticket route returned no response.");
 
-    internal static NetworkClientOptions ClientOptions(
-        string transport,
-        ushort port,
-        NetworkCredentials credentials,
-        TicketResponse ticket)
+    /// <summary>
+    /// The options of the launch values. A QUIC client that was started without <c>net.quic.trust</c>
+    /// trusts the certificate the server's HTTP route returned with the ticket.
+    /// </summary>
+    internal static NetworkClientOptions ClientOptions(NetworkCredentials credentials, TicketResponse ticket)
     {
-        switch (transport)
+        NetworkClientOptions options = NetworkClientOptions.FromLaunch(credentials);
+        if (options.Endpoint.Transport != NetworkTransportKind.Quic || Optional("net.quic.trust") is not null)
+            return options;
+
+        byte[] certificate = Convert.FromBase64String(ticket.PinnedCertificate);
+        try
         {
-            case "quic":
-                byte[] certificate = Convert.FromBase64String(ticket.PinnedCertificate);
-                try
-                {
-                    return NetworkClientOptions.Quic(
-                        NetworkEndpoint.Quic("127.0.0.1", port),
-                        QuicClientTrust.PinnedCertificate("localhost", certificate),
-                        credentials);
-                }
-                finally
-                {
-                    CryptographicOperations.ZeroMemory(certificate);
-                }
-            case "websocket":
-                return NetworkClientOptions.WebSocket(
-                    NetworkEndpoint.WebSocket("127.0.0.1", port, "/acacia"),
-                    credentials,
-                    NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment);
-            default:
-                throw new InvalidOperationException(
-                    "ACACIA_CONFORMANCE_TRANSPORT must be 'quic' or 'websocket'.");
+            return NetworkClientOptions.Quic(
+                options.Endpoint,
+                QuicClientTrust.PinnedCertificate(options.Endpoint.Host, certificate),
+                credentials);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(certificate);
         }
     }
 
@@ -474,7 +459,7 @@ internal static partial class ConformanceClientRole
         s_connectionError = null;
         s_disconnectReason = null;
         s_intentionalStop = false;
-        Network.StartClient(ClientOptions(s_transport, s_networkPort, credentials, ticket));
+        Network.StartClient(ClientOptions(credentials, ticket));
         s_phase = phase;
         s_phaseStartedAt = Stopwatch.GetTimestamp();
     }
@@ -498,8 +483,7 @@ internal static partial class ConformanceClientRole
 
     private static TimeSpan ReadPongTimeout()
     {
-        string? value = Environment.GetEnvironmentVariable(
-            "ACACIA_CONFORMANCE_CLIENT_PONG_TIMEOUT_SECONDS");
+        string? value = Optional("conformance.client.pong.timeout.seconds");
         return int.TryParse(value, out int seconds) && seconds > 0
             ? TimeSpan.FromSeconds(seconds)
             : TimeSpan.FromSeconds(5);

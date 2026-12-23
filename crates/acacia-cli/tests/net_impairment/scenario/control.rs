@@ -89,12 +89,10 @@ pub(super) fn spawn_server(
 ) -> ProcessGuard {
     let variables = [
         ("ACACIA_CONFORMANCE_ROLE", "server".to_string()),
-        ("ACACIA_CONFORMANCE_TRANSPORT", Transport::Quic.name().to_string()),
-        ("ACACIA_CONFORMANCE_HTTP_PORT", http_port.to_string()),
-        ("ACACIA_CONFORMANCE_NETWORK_PORT", network_port.to_string()),
+        ("ACACIA_NET_LISTEN", format!("quic://127.0.0.1:{network_port}")),
+        ("ACACIA_NET_QUIC_IDENTITY", "dev".to_string()),
+        ("ACACIA_HTTP_LISTEN", format!("127.0.0.1:{http_port}")),
         ("ACACIA_CONFORMANCE_INSTANCE_TOKEN", instance_token.to_string()),
-        ("ACACIA_CONFORMANCE_GAME_HOST", "127.0.0.1".to_string()),
-        ("ACACIA_CONFORMANCE_HTTP_HOST", "127.0.0.1".to_string()),
     ];
     let mut server = ProcessGuard::spawn(executable, working_dir, log_dir, "server", &variables);
     wait_for_running_server(&mut server, http_port, instance_token, STARTUP_TIMEOUT);
