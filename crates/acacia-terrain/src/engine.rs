@@ -266,14 +266,6 @@ pub mod terrain3d {
         data.restitution
     }
 
-    pub fn terrain_data_collision_groups_membership(data: &TerrainData) -> u32 {
-        data.collision_groups_membership
-    }
-
-    pub fn terrain_data_collision_groups_filter(data: &TerrainData) -> u32 {
-        data.collision_groups_filter
-    }
-
     pub fn terrain_data_tile_path_prefix(data: &TerrainData) -> &str {
         &data.tile_path_prefix
     }

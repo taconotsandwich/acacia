@@ -192,15 +192,20 @@ pub extern "C" fn acacia_terrain3d_get_physics(entity: FfiEntity, out: Out<'_, F
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::ComponentNotFound;
             };
-            let Some(data) = terrain.terrain_data().get() else {
+            let (Some(friction), Some(restitution), Some(membership), Some(filter)) = (
+                terrain.friction(),
+                terrain.restitution(),
+                terrain.collision_group_membership(),
+                terrain.collision_group_filter(),
+            ) else {
                 set_last_error("Terrain3D.terrain_data handle is not loaded");
                 return StatusCode::InvalidArgument;
             };
             out.write(FfiTerrainPhysics {
-                friction: terrain_engine::terrain_data_friction(&data),
-                restitution: terrain_engine::terrain_data_restitution(&data),
-                collision_groups_membership: terrain_engine::terrain_data_collision_groups_membership(&data),
-                collision_groups_filter: terrain_engine::terrain_data_collision_groups_filter(&data),
+                friction,
+                restitution,
+                collision_groups_membership: membership,
+                collision_groups_filter: filter,
             });
             StatusCode::Ok
         })

@@ -147,4 +147,4 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
 - `TerrainPlugin3D`, `TerrainRenderPlugin3D`, `terrain2d::{TerrainPlugin2D,TerrainRenderPlugin2D}` (`acacia-runtime`, editor manifest).
 - `register_terrain_descriptor`, `terrain2d::register_terrain_2d_descriptor` (`acacia-build`); `TERRAIN_SHADER_VARIANTS`, `terrain2d::SHAPE_SHADER_VARIANTS`.
-- `script`: the script API, split as C# splits `Terrain2D` and `Terrain3D`: `script::terrain2d` (`terrain2d`) holds the shape terrain node, outline types and `TerrainError`, `script::terrain3d` (`terrain3d`) the heightmap terrain node, data assets, `StreamingConfig` and streaming source.
+- `script`: the script API, split as C# splits `Terrain2D` and `Terrain3D`: `script::terrain2d` (`terrain2d`) holds the shape terrain node, outline types and `TerrainError`, `script::terrain3d` (`terrain3d`) the heightmap terrain node, data assets, `StreamingConfig` and streaming source. `Terrain3D`'s collider material and collision groups read the loaded `TerrainData`, the values the C ABI's `acacia_terrain3d_get_physics` returns.
