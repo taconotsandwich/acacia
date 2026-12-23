@@ -110,11 +110,111 @@ version = {LOCKFILE_VERSION}
 name = "pixel-fx"
 version = "0.3.1"
 source = "git+https://github.com/studio-acacia/pixel-fx?tag=v0.3.1"
-commit = "a1b2c3"
+commit = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
 unexpected = true
 "#
     );
-    assert!(Lockfile::from_toml(&entry_with_unknown_field).is_err());
+    assert!(matches!(
+        Lockfile::from_toml(&entry_with_unknown_field),
+        Err(PkgError::LockfileParseError(_))
+    ));
+}
+
+const SHA1: &str = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0";
+
+fn one_entry(name: &str, commit: &str, dependencies: &[&str]) -> String {
+    let mut entry = toml::Table::new();
+    entry.insert("name".into(), name.into());
+    entry.insert("version".into(), "1.0.0".into());
+    entry.insert("source".into(), "git+https://example.com/pkg?tag=v1.0.0".into());
+    entry.insert("commit".into(), commit.into());
+    entry.insert(
+        "dependencies".into(),
+        toml::Value::Array(dependencies.iter().map(|&name| name.into()).collect()),
+    );
+    let mut lockfile = toml::Table::new();
+    lockfile.insert("version".into(), i64::from(LOCKFILE_VERSION).into());
+    lockfile.insert("package".into(), toml::Value::Array(vec![toml::Value::Table(entry)]));
+    toml::to_string(&lockfile).unwrap()
+}
+
+#[test]
+fn from_toml_refuses_an_entry_name_that_leaves_the_packages_folder() {
+    for (name, cause) in [
+        ("..", PackageNameError::LeadingDot),
+        (".hidden", PackageNameError::LeadingDot),
+        ("../x", PackageNameError::InvalidCharacters),
+        ("/abs", PackageNameError::InvalidCharacters),
+        ("", PackageNameError::Empty),
+        ("nul", PackageNameError::ReservedDeviceName),
+    ] {
+        let error = Lockfile::from_toml(&one_entry(name, SHA1, &[])).unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                PkgError::InvalidLockfileEntry { name: entry, source: LockfileEntryError::Name(source) }
+                    if entry == name && *source == cause
+            ),
+            "{name}: {error:?}"
+        );
+    }
+}
+
+#[test]
+fn from_toml_refuses_a_dependency_name_that_leaves_the_packages_folder() {
+    let error = Lockfile::from_toml(&one_entry("pixel-fx", SHA1, &["shader-utils", ".."])).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            PkgError::InvalidLockfileEntry {
+                name,
+                source: LockfileEntryError::DependencyName { name: dependency, source: PackageNameError::LeadingDot },
+            } if name == "pixel-fx" && dependency == ".."
+        ),
+        "{error:?}"
+    );
+    assert_eq!(
+        error.to_string(),
+        "invalid lockfile entry `pixel-fx`: dependency `..` must not start with a dot"
+    );
+}
+
+#[test]
+fn from_toml_refuses_a_commit_that_is_not_a_full_sha() {
+    let not_hex = format!("{}g", &SHA1[..39]);
+    let short = &SHA1[..39];
+    let long = format!("{SHA1}a");
+    for commit in [
+        "-x",
+        "abc",
+        "",
+        "HEAD",
+        "--output=/tmp/x",
+        not_hex.as_str(),
+        short,
+        long.as_str(),
+    ] {
+        let error = Lockfile::from_toml(&one_entry("pixel-fx", commit, &[])).unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                PkgError::InvalidLockfileEntry { name, source: LockfileEntryError::Commit(refused) }
+                    if name == "pixel-fx" && refused == commit
+            ),
+            "{commit}: {error:?}"
+        );
+    }
+}
+
+#[test]
+fn from_toml_accepts_sha1_and_sha256_commits() {
+    let sha256 = "0123456789abcdefABCDEF0123456789abcdef0123456789abcdef0123456789";
+    assert_eq!(sha256.len(), 64);
+    for commit in [SHA1, sha256] {
+        let lockfile = Lockfile::from_toml(&one_entry("pixel-fx", commit, &["shader-utils"])).unwrap();
+        assert_eq!(lockfile.packages[0].commit, commit);
+        assert_eq!(lockfile.packages[0].dependencies, vec!["shader-utils"]);
+    }
 }
 
 #[test]

@@ -204,6 +204,13 @@ fn add(
 
 fn remove(project_dir: &Path, name: &str) -> Result<(), CliError> {
     let _span = tracing::info_span!(target: "acacia::cli", "pkg_remove", package = name).entered();
+    // The name comes from the route's caller: refuse one that is no package
+    // name before either file is rewritten.
+    acacia_pkg::manifest::validate_package_name(name).map_err(|source| CliError::InvalidPackageName {
+        kind: "package name",
+        name: name.to_string(),
+        source,
+    })?;
     // Check if any other package depends on this one
     let lockfile_path = project_dir.join("packages.lock");
     if lockfile_path.exists() {
@@ -273,17 +280,7 @@ fn update(call: &RouteCall, project_dir: &Path, name: Option<&str>) -> Result<Ve
 
         // Re-resolve all deps (the resolver is flat, so we need full context)
         let graph = resolver.resolve(&deps)?;
-        // Update only the named entry
-        if let Some(entry) = graph.find(name) {
-            lockfile.remove(name);
-            lockfile.packages.push(LockfileEntry {
-                name: entry.name.clone(),
-                version: entry.version.to_string(),
-                source: entry.source.clone(),
-                commit: entry.commit.clone(),
-                dependencies: entry.dependencies.clone(),
-            });
-        }
+        relock_package(&mut lockfile, &graph, name);
 
         let toml_str = lockfile.to_toml()?;
         std::fs::write(&lockfile_path, &toml_str)?;

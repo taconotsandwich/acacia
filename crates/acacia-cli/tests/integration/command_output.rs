@@ -166,7 +166,7 @@ fn pkg_list_prints_the_packages_its_job_record_names() {
         project.join("packages.lock"),
         format!(
             "version = {}\n\n[[package]]\nname = \"leaf\"\nversion = \"1.0.0\"\n\
-            source = \"src\"\ncommit = \"aaaaaaaa\"\ndependencies = []\n",
+            source = \"src\"\ncommit = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\ndependencies = []\n",
             acacia_pkg::lockfile::LOCKFILE_VERSION
         ),
     )

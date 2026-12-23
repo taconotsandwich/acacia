@@ -1,6 +1,10 @@
 use super::*;
+use crate::manifest::PackageNameError;
 
 mod control;
+
+/// A full SHA that names no object in the fixture.
+const MISSING_COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 
 fn create_bare_fixture(dir: &Path) -> (PathBuf, String) {
     let work_dir = dir.join("work-repo");
@@ -147,4 +151,92 @@ fn remove_deletes_checkout() {
 
     checkout.remove("test-pkg").unwrap();
     assert!(!checkout_dir.exists());
+}
+
+fn refused_name(result: Result<impl std::fmt::Debug, PkgError>, name: &str) -> PackageNameError {
+    match result {
+        Err(PkgError::InvalidPackageName { name: refused, source }) if refused == name => source,
+        other => panic!("{name}: {other:?}"),
+    }
+}
+
+#[test]
+fn remove_refuses_a_name_outside_the_packages_folder_and_keeps_its_target() {
+    let dir = tempfile::tempdir().unwrap();
+    let checkout = Checkout::new(dir.path());
+    let sibling = checkout.packages_dir().parent().unwrap().join("victim");
+    std::fs::create_dir_all(&sibling).unwrap();
+    std::fs::write(sibling.join(".acacia-commit"), MISSING_COMMIT).unwrap();
+    let absolute = sibling.to_str().unwrap();
+
+    for name in ["../victim", absolute] {
+        assert_eq!(
+            refused_name(checkout.remove(name), name),
+            PackageNameError::InvalidCharacters
+        );
+        assert!(!checkout.verify(name, MISSING_COMMIT), "{name}");
+    }
+    assert_eq!(
+        std::fs::read_to_string(sibling.join(".acacia-commit")).unwrap(),
+        MISSING_COMMIT
+    );
+    assert!(
+        !checkout.packages_dir().exists(),
+        "a refused name takes no lock under the packages folder"
+    );
+}
+
+#[test]
+fn checkout_dir_refuses_names_that_are_not_one_plain_segment() {
+    let dir = tempfile::tempdir().unwrap();
+    let checkout = Checkout::new(dir.path());
+    for (name, cause) in [
+        ("..", PackageNameError::LeadingDot),
+        (".", PackageNameError::LeadingDot),
+        (".locks", PackageNameError::LeadingDot),
+        ("../x", PackageNameError::InvalidCharacters),
+        ("/abs", PackageNameError::InvalidCharacters),
+        ("", PackageNameError::Empty),
+        ("NUL", PackageNameError::ReservedDeviceName),
+    ] {
+        assert_eq!(refused_name(checkout.checkout_dir(name), name), cause);
+        assert_eq!(refused_name(checkout.lock_path(name), name), cause);
+    }
+    assert_eq!(
+        checkout.checkout_dir("pixel-fx").unwrap(),
+        checkout.packages_dir().join("pixel-fx")
+    );
+}
+
+#[test]
+fn checkout_refuses_a_bad_name_or_commit_before_running_git() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache_dir = dir.path().join("cache");
+    let cache = GitCache::with_dir(cache_dir.clone()).unwrap();
+    let checkout = Checkout::new(dir.path());
+
+    assert_eq!(
+        refused_name(checkout.checkout(&cache, "../x", "unused", MISSING_COMMIT), "../x"),
+        PackageNameError::InvalidCharacters
+    );
+    let not_hex = format!("{}g", &MISSING_COMMIT[..39]);
+    for commit in [
+        "-x",
+        "--output=x",
+        "abc",
+        "HEAD",
+        &MISSING_COMMIT[..39],
+        not_hex.as_str(),
+    ] {
+        let result = checkout.checkout(&cache, "test-pkg", "unused", commit);
+        assert!(
+            matches!(
+                &result,
+                Err(PkgError::InvalidCommit { name, commit: refused }) if name == "test-pkg" && refused == commit
+            ),
+            "{commit}: {result:?}"
+        );
+    }
+    assert!(!cache_dir.exists(), "no clone was attempted");
+    assert!(!checkout.packages_dir().exists(), "no lock or staging was made");
 }

@@ -299,7 +299,7 @@ fn collect_provider_layouts(project_dir: &Path, manifest: &ProjectManifest) -> R
         if let Ok(lockfile) = acacia_pkg::lockfile::Lockfile::from_toml(&text) {
             let checkouts = acacia_pkg::checkout::Checkout::new(project_dir);
             for package in lockfile.packages {
-                let checkout = checkouts.checkout_dir(&package.name);
+                let checkout = checkouts.checkout_dir(&package.name)?;
                 if checkout.is_dir() {
                     package_dirs.insert(package.name, checkout);
                 }

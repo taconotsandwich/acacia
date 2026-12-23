@@ -37,7 +37,7 @@ fn canceled_resolution_does_not_create_the_cache() {
 fn package_cache_lock_wait_obeys_the_original_budget() {
     let dir = tempfile::tempdir().unwrap();
     let cache = GitCache::with_dir(dir.path().join("cache")).unwrap();
-    let path = cache.repo_dir("test-pkg", "unused").with_extension("lock");
+    let path = cache.repo_dir("test-pkg", "unused").unwrap().with_extension("lock");
     let _held = cache.control.lock(&path).unwrap();
     for canceled in [false, true] {
         let signal = Arc::new(AtomicBool::new(false));
@@ -158,7 +158,7 @@ fn failed_clone_does_not_publish_a_partial_cache() {
     let missing = dir.path().join("missing.git");
     let url = missing.to_str().unwrap();
     assert!(cache.ensure_cloned("test-pkg", url).is_err());
-    assert!(!cache.repo_dir("test-pkg", url).exists());
+    assert!(!cache.repo_dir("test-pkg", url).unwrap().exists());
     assert!(std::fs::read_dir(cache.cache_dir()).unwrap().all(|entry| {
         entry
             .unwrap()

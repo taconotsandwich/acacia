@@ -49,7 +49,9 @@ pub(in crate::project) fn resolve_existing_package_script_projects(
             .map_err(|error| EditorProjectError::PackageScriptsInvalid(error.to_string()))?;
         let checkouts = acacia_pkg::checkout::Checkout::new(project_dir);
         for package in lockfile.packages {
-            let checkout = checkouts.checkout_dir(&package.name);
+            let checkout = checkouts
+                .checkout_dir(&package.name)
+                .map_err(|error| EditorProjectError::PackageScriptsInvalid(error.to_string()))?;
             if checkout.is_dir() {
                 package_dirs.insert(package.name, checkout);
             } else {

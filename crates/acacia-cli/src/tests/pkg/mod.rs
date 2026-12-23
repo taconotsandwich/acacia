@@ -1,3 +1,5 @@
+use acacia_pkg::resolved::{ResolvedEntry, ResolvedGraph};
+
 use super::*;
 
 fn create_test_project(dir: &Path, packages_toml: &str) -> PathBuf {
@@ -105,14 +107,14 @@ fn cmd_pkg_remove_of_required_dep_fails() {
 name = "base"
 version = "1.0.0"
 source = "src"
-commit = "aaa"
+commit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 dependencies = ["utils"]
 
 [[package]]
 name = "utils"
 version = "1.0.0"
 source = "src"
-commit = "bbb"
+commit = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 dependencies = []
 "#,
             LOCKFILE_VERSION = acacia_pkg::lockfile::LOCKFILE_VERSION
@@ -146,7 +148,7 @@ leaf = { path = "../leaf" }
 name = "leaf"
 version = "1.0.0"
 source = "src"
-commit = "aaa"
+commit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 dependencies = []
 "#,
             LOCKFILE_VERSION = acacia_pkg::lockfile::LOCKFILE_VERSION
@@ -164,6 +166,62 @@ dependencies = []
         !lockfile_content.contains("leaf"),
         "leaf should be removed from lockfile"
     );
+}
+
+#[test]
+fn cmd_pkg_remove_refuses_a_bad_name_and_leaves_both_files_as_they_were() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = create_test_project(
+        dir.path(),
+        r#"[packages]
+".." = { path = "../dotdot" }
+leaf = { path = "../leaf" }
+"#,
+    );
+    let lockfile = format!(
+        r#"# Not in the form Lockfile::to_toml writes, so any rewrite shows.
+version = {LOCKFILE_VERSION}
+
+[[package]]
+name = "leaf"
+version = "1.0.0"
+source = "src"
+commit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+dependencies = []
+"#,
+        LOCKFILE_VERSION = acacia_pkg::lockfile::LOCKFILE_VERSION
+    );
+    std::fs::write(project_dir.join("packages.lock"), &lockfile).unwrap();
+    let manifest = std::fs::read(project_dir.join("acacia.toml")).unwrap();
+    let victim = project_dir.join("caches/victim");
+    std::fs::create_dir_all(&victim).unwrap();
+    std::fs::write(victim.join("kept.txt"), "kept").unwrap();
+
+    for name in ["..", "../victim", victim.to_str().unwrap(), ".hidden", "nul"] {
+        let result = cmd_pkg_remove(&project_dir, name);
+        assert!(
+            matches!(
+                &result,
+                Err(CliError::InvalidPackageName { kind: "package name", name: refused, .. }) if refused == name
+            ),
+            "{name}: {result:?}"
+        );
+        assert_eq!(
+            std::fs::read(project_dir.join("acacia.toml")).unwrap(),
+            manifest,
+            "{name}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(project_dir.join("packages.lock")).unwrap(),
+            lockfile,
+            "{name}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(victim.join("kept.txt")).unwrap(),
+            "kept",
+            "{name}"
+        );
+    }
 }
 
 #[test]
@@ -280,4 +338,89 @@ fn parse_source_url_extracts_git_url() {
         parse_source_url("git+git@github.com:foo/bar.git?branch=main"),
         "git@github.com:foo/bar.git"
     );
+}
+
+const LOCKED_COMMIT: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const RESOLVED_COMMIT: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+fn registry_source(name: &str) -> String {
+    format!("git+https://example.com/{name}?tag=v1.2.0")
+}
+
+fn registry_entry(name: &str, commit: &str) -> ResolvedEntry {
+    ResolvedEntry {
+        name: name.to_string(),
+        version: Version::new(1, 2, 0),
+        commit: commit.to_string(),
+        source: registry_source(name),
+        dependencies: Vec::new(),
+        is_local: false,
+    }
+}
+
+fn local_entry(name: &str) -> ResolvedEntry {
+    ResolvedEntry {
+        name: name.to_string(),
+        version: Version::new(0, 0, 0),
+        commit: String::new(),
+        source: format!("path ../{name}"),
+        dependencies: Vec::new(),
+        is_local: true,
+    }
+}
+
+fn locked(name: &str, commit: &str) -> LockfileEntry {
+    LockfileEntry {
+        name: name.to_string(),
+        version: "1.2.0".to_string(),
+        source: registry_source(name),
+        commit: commit.to_string(),
+        dependencies: Vec::new(),
+    }
+}
+
+fn read_back(lockfile: &Lockfile) -> Lockfile {
+    Lockfile::from_toml(&lockfile.to_toml().unwrap()).unwrap()
+}
+
+#[test]
+fn graph_to_lockfile_leaves_a_local_package_out_of_a_lock_that_reads_back() {
+    let graph = ResolvedGraph {
+        entries: vec![registry_entry("pixel-fx", RESOLVED_COMMIT), local_entry("local-fx")],
+    };
+
+    let lockfile = read_back(&graph_to_lockfile(&graph));
+
+    assert_eq!(lockfile.packages, vec![locked("pixel-fx", RESOLVED_COMMIT)]);
+}
+
+#[test]
+fn relock_package_drops_a_package_that_resolves_local_from_a_lock_that_reads_back() {
+    let mut lockfile = Lockfile::new();
+    lockfile.packages = vec![locked("pixel-fx", LOCKED_COMMIT), locked("ui-toolkit", LOCKED_COMMIT)];
+    let graph = ResolvedGraph {
+        entries: vec![local_entry("pixel-fx"), registry_entry("ui-toolkit", RESOLVED_COMMIT)],
+    };
+
+    relock_package(&mut lockfile, &graph, "pixel-fx");
+
+    let lockfile = read_back(&lockfile);
+    assert_eq!(
+        lockfile.packages,
+        vec![locked("ui-toolkit", LOCKED_COMMIT)],
+        "only the named package is relocked"
+    );
+}
+
+#[test]
+fn relock_package_replaces_the_named_entry_with_the_resolved_one() {
+    let mut lockfile = Lockfile::new();
+    lockfile.packages = vec![locked("pixel-fx", LOCKED_COMMIT)];
+    let graph = ResolvedGraph {
+        entries: vec![registry_entry("pixel-fx", RESOLVED_COMMIT)],
+    };
+
+    relock_package(&mut lockfile, &graph, "pixel-fx");
+
+    assert_eq!(read_back(&lockfile).packages, vec![locked("pixel-fx", RESOLVED_COMMIT)]);
 }

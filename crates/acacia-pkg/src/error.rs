@@ -20,6 +20,13 @@ pub enum PkgError {
     #[error("failed to parse lockfile: {0}")]
     LockfileParseError(String),
 
+    #[error("invalid lockfile entry `{name}`: {source}")]
+    InvalidLockfileEntry {
+        name: String,
+        #[source]
+        source: crate::lockfile::LockfileEntryError,
+    },
+
     #[error(
         "version conflict for package `{name}`:\n  {requirer_a} requires: {range_a}\n  {requirer_b} requires: {range_b}\n  no version satisfies both constraints"
     )]
@@ -52,6 +59,16 @@ pub enum PkgError {
 
     #[error("commit {commit} not found for package `{name}`")]
     CommitNotFound { name: String, commit: String },
+
+    #[error("invalid package name `{name}`: {source}")]
+    InvalidPackageName {
+        name: String,
+        #[source]
+        source: crate::manifest::PackageNameError,
+    },
+
+    #[error("commit `{commit}` of package `{name}` is not a full SHA of 40 or 64 hex digits")]
+    InvalidCommit { name: String, commit: String },
 
     #[error(transparent)]
     IO(#[from] std::io::Error),

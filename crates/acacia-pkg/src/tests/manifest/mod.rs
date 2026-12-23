@@ -147,3 +147,76 @@ fn validate_package_name_reports_typed_errors() {
         Err(PackageNameError::InvalidCharacters)
     );
 }
+
+#[test]
+fn validate_package_name_refuses_names_that_are_not_one_plain_segment() {
+    for name in [".", "..", ".hidden"] {
+        assert_eq!(validate_package_name(name), Err(PackageNameError::LeadingDot), "{name}");
+    }
+    for name in ["../x", "/abs", "a\\b", "c:"] {
+        assert_eq!(
+            validate_package_name(name),
+            Err(PackageNameError::InvalidCharacters),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn validate_package_name_refuses_windows_device_names() {
+    for name in [
+        "CON",
+        "con",
+        "PRN",
+        "Aux",
+        "NUL",
+        "nul.txt",
+        "nul.tar.gz",
+        "com1",
+        "COM9",
+        "lpt1",
+        "LPT9",
+    ] {
+        assert_eq!(
+            validate_package_name(name),
+            Err(PackageNameError::ReservedDeviceName),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn validate_package_name_accepts_names_that_only_contain_a_device_name() {
+    for name in [
+        "pixel-fx",
+        "shader_utils",
+        "ui.toolkit",
+        "v1.0",
+        "console",
+        "nullable",
+        "com10",
+        "lpt",
+        "auxiliary.fx",
+        "my.nul",
+        "a",
+    ] {
+        assert_eq!(validate_package_name(name), Ok(()), "{name}");
+    }
+}
+
+#[test]
+fn manifest_refuses_a_dependency_named_parent_directory() {
+    let toml_str = r#"
+[package]
+name = "test-pkg"
+version = "0.1.0"
+
+[dependencies]
+".." = { path = "../other" }
+"#;
+    let reason = match PackageManifest::from_toml(toml_str) {
+        Err(PkgError::InvalidManifest { reason, .. }) => reason,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(reason, "dependency name `..` must not start with a dot");
+}

@@ -35,7 +35,7 @@ pub(super) fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), BuildE
         let lockfile = Lockfile::from_toml(&content).map_err(pkg_err)?;
         let checkout = Checkout::new(&ctx.project_dir);
         for entry in &lockfile.packages {
-            let checkout_dir = checkout.checkout_dir(&entry.name);
+            let checkout_dir = checkout.checkout_dir(&entry.name).map_err(pkg_err)?;
             if checkout_dir.exists() {
                 ctx.package_dirs.push((entry.name.clone(), checkout_dir));
             }

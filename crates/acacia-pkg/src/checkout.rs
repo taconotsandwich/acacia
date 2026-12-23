@@ -3,8 +3,12 @@ use std::process::Command;
 
 use crate::error::PkgError;
 use crate::git_cache::{GitCache, git_in_bare};
+use crate::lockfile::is_full_commit_sha;
+use crate::manifest::require_package_name;
 
 /// Manages per-project read-only checkouts in `caches/packages/{name}/`.
+/// Every method that takes a name refuses one `validate_package_name`
+/// refuses, so no path it builds leaves the packages folder.
 pub struct Checkout {
     packages_dir: PathBuf,
 }
@@ -18,9 +22,17 @@ impl Checkout {
 
     /// Checkout a package at a specific commit. Creates the checkout directory
     /// and marks files read-only. Idempotent: skips if already at the right commit.
+    /// The commit must be a full SHA, as `packages.lock` holds it, since it
+    /// reaches `git archive` as a revision.
     pub fn checkout(&self, cache: &GitCache, name: &str, url: &str, commit: &str) -> Result<PathBuf, PkgError> {
-        let _lock = cache.control.lock(&self.lock_path(name))?;
-        let checkout_dir = self.packages_dir.join(name);
+        let checkout_dir = self.checkout_dir(name)?;
+        if !is_full_commit_sha(commit) {
+            return Err(PkgError::InvalidCommit {
+                name: name.to_string(),
+                commit: commit.to_string(),
+            });
+        }
+        let _lock = cache.control.lock(&self.lock_path(name)?)?;
         if self.verify_commit(&checkout_dir, commit) {
             return Ok(checkout_dir);
         }
@@ -54,8 +66,9 @@ impl Checkout {
         finish_staging(Ok(checkout_dir), staging)
     }
 
-    fn lock_path(&self, name: &str) -> PathBuf {
-        self.packages_dir.join(".locks").join(format!("{name}.lock"))
+    fn lock_path(&self, name: &str) -> Result<PathBuf, PkgError> {
+        require_package_name(name)?;
+        Ok(self.packages_dir.join(".locks").join(format!("{name}.lock")))
     }
 
     fn prepare(
@@ -98,10 +111,11 @@ impl Checkout {
         Ok(content)
     }
 
-    /// Verify that the checkout matches the expected commit SHA.
+    /// Verify that the checkout matches the expected commit SHA. A name
+    /// `validate_package_name` refuses has no checkout.
     pub fn verify(&self, name: &str, expected_commit: &str) -> bool {
-        let checkout_dir = self.packages_dir.join(name);
-        self.verify_commit(&checkout_dir, expected_commit)
+        self.checkout_dir(name)
+            .is_ok_and(|checkout_dir| self.verify_commit(&checkout_dir, expected_commit))
     }
 
     fn verify_commit(&self, checkout_dir: &Path, expected_commit: &str) -> bool {
@@ -115,8 +129,8 @@ impl Checkout {
 
     /// Remove a package checkout.
     pub fn remove(&self, name: &str) -> Result<(), PkgError> {
-        let _lock = crate::control::PackageControl::default().lock(&self.lock_path(name))?;
-        let checkout_dir = self.packages_dir.join(name);
+        let checkout_dir = self.checkout_dir(name)?;
+        let _lock = crate::control::PackageControl::default().lock(&self.lock_path(name)?)?;
         if checkout_dir.exists() {
             // Need to make files writable before we can delete them
             make_writable_recursive(&checkout_dir)?;
@@ -134,8 +148,9 @@ impl Checkout {
         &self.packages_dir
     }
 
-    pub fn checkout_dir(&self, name: &str) -> PathBuf {
-        self.packages_dir.join(name)
+    pub fn checkout_dir(&self, name: &str) -> Result<PathBuf, PkgError> {
+        require_package_name(name)?;
+        Ok(self.packages_dir.join(name))
     }
 }
 

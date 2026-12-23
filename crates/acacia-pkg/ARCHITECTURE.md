@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 | `resolver`, `resolved` | `VersionProvider`, `InMemoryProvider`, `Resolver`; the `ResolvedGraph` of `ResolvedEntry` it returns |
 | `git_version_provider` | `GitVersionProvider` (versions from `v<semver>` tags) and `RegistryVersionProvider` (registry entries, git for the rest) |
 | `registry` | `PackageRegistry` over a local clone of the index, `RegistryEntry`, `RegistryConfig`, `DEFAULT_REGISTRY_URL`, `check_trust_warning` |
-| `lockfile` | `Lockfile` and `LockfileEntry`, format `LOCKFILE_VERSION` |
+| `lockfile` | `Lockfile` and `LockfileEntry`, format `LOCKFILE_VERSION`; `LockfileEntryError`, why an entry was refused |
 | `git_cache`, `checkout` | `GitCache` (bare clones in the machine cache); `Checkout` (read-only extracted trees per project) |
 | `local_overrides` | `LocalOverrides`: machine-local package paths per project |
 | `control`, `error` | `PackageControl` (deadline, cancellation, process runs, file locks); `PkgError` |
@@ -85,13 +85,27 @@ Package: none. Zone: tooling.
    `GIT_WORK_TREE` and `GIT_INDEX_FILE`, so host git settings and an
    inherited repository never redirect cache commands. A failed fetch
    warns and keeps the cached revisions; a failed clone publishes
-   nothing.
+   nothing. No value from a manifest, lock or the registry reaches git
+   as an option: a clone URL follows `--`, `GitCache::resolve_ref` hands
+   its ref to `rev-parse --verify` after `--end-of-options`, and a commit
+   is a full SHA (invariant 9).
 6. Overrides are machine state: `LocalOverrides` reads only
    `AcaciaPaths::package_overrides_file`, never a file in the project.
 7. Only canonical `pkg://` and `builtin://` keys cross a package
    boundary; a merged package asset never replaces a project entry.
 8. Cycle errors name a concrete path: Kahn's algorithm finds the
    residue, a sorted depth-first walk reports one cycle in it.
+9. A package name is one plain path segment (`validate_package_name`):
+   ASCII letters, digits, `-`, `_` and `.`, never starting with a dot and
+   never a Windows device name such as `NUL` or `nul.txt`. It is checked
+   wherever a name enters: manifests check their own and their
+   dependencies' names, `Lockfile::from_toml` every entry's name and
+   dependencies, and every `Checkout` and `GitCache` method the name it is
+   given, before it builds a path or takes a lock. So every path built
+   from a name stays under its root. A commit reaches `git archive` and
+   `git show` as a revision, so `Lockfile::from_toml`, `Checkout::checkout`
+   and `GitCache::read_file_at_commit` accept only a full SHA of 40 or 64
+   hex digits (`is_full_commit_sha`).
 
 ## Dependencies
 
