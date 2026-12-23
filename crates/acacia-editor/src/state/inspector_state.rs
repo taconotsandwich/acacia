@@ -202,7 +202,7 @@ impl EditorState {
             console_collapse_enabled: false,
             package_refresh_recovery_pending: false,
             package_refresh_recovery_message: String::new(),
-            // The state owns no play session, launcher, import service, project
+            // The state owns no play session, import service, project
             // manifest or Graph authoring session either; the session overrides
             // all of these in `EditorSession::snapshot`.
             play_nodes: None,
@@ -212,7 +212,6 @@ impl EditorState {
             play_input_error: None,
             play_input_trace_paused: false,
             recent_projects: Vec::new(),
-            launcher: Default::default(),
             player_window_size: {
                 let player = acacia_app::PlayerSettings::default();
                 (player.default_width, player.default_height)

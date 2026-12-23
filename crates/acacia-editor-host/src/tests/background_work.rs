@@ -26,7 +26,7 @@ fn idle_background_work_builds_no_snapshot() {
         receiver,
         Some(Box::new(TestWorldView::new(1, 1))),
         &session,
-        Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
+        Rc::new(ProjectWindowCoordinator::from_installed_cli()),
     );
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
@@ -67,7 +67,7 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
         receiver,
         Some(Box::new(TestWorldView::new(1, 1))),
         &session,
-        Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
+        Rc::new(ProjectWindowCoordinator::from_installed_cli()),
     );
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
@@ -136,7 +136,7 @@ fn an_asset_imported_again_reaches_the_asset_postprocessors_once() {
         receiver,
         Some(Box::new(TestWorldView::new(1, 1))),
         &isolated_session(&temp),
-        Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
+        Rc::new(ProjectWindowCoordinator::from_installed_cli()),
     );
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
@@ -195,7 +195,7 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
         receiver,
         Some(Box::new(TestWorldView::new(1, 1))),
         &session.borrow(),
-        Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
+        Rc::new(ProjectWindowCoordinator::from_installed_cli()),
     );
     let events = EditorEvents::default();
     let code = crate::test_support::editor_events::Recorder::new(&session);

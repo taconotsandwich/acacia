@@ -1,136 +1,281 @@
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
-use acacia_editor_protocol::EditorHostErrorKind;
+use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_protocol::routes::api;
-use acacia_launcher::config::ProjectRecord;
-use acacia_project::scaffold::{ScaffoldOptions, create_project};
+use acacia_process_supervisor::write_executable;
 
 use super::*;
 
-/// The launcher of a user whose folders, the one for projects among them,
-/// are in `user_files`.
-pub(crate) fn launcher_in(user_files: &Path) -> StoreLauncher {
-    let launcher = StoreLauncher::new(AcaciaPaths::from_root(user_files));
-    let config = LauncherConfig {
-        project_root: user_files.join("projects"),
-        ..LauncherConfig::default()
-    };
-    launcher.store.save_config(&config).unwrap();
-    launcher
+/// A launcher that keeps its recent projects in a file of its own, one folder to
+/// a line with the one opened last first, as another program that shares the
+/// user's files does. It answers at once.
+#[derive(Clone, Debug)]
+pub(crate) struct FileLauncher {
+    file: PathBuf,
+    read: Arc<Mutex<Option<Vec<RecentProjectEntry>>>>,
+}
+
+/// The launcher of a user whose folders are in `user_files`.
+pub(crate) fn launcher_in(user_files: &Path) -> FileLauncher {
+    std::fs::create_dir_all(user_files).unwrap();
+    FileLauncher {
+        file: user_files.join("recents"),
+        read: Arc::default(),
+    }
 }
 
 /// Make `projects` the ones opened last, as another program that shares the
 /// files does.
-pub(crate) fn list_as_recent(launcher: &StoreLauncher, projects: &[&Path]) {
-    let mut config = launcher.store.load_config().unwrap().config;
-    config.recent_projects = projects
-        .iter()
-        .map(|path| ProjectRecord {
-            path: path.to_path_buf(),
-            last_opened_unix: Some(1),
-        })
-        .collect();
-    launcher.store.save_config(&config).unwrap();
+pub(crate) fn list_as_recent(launcher: &FileLauncher, projects: &[&Path]) {
+    let lines: Vec<String> = projects.iter().map(|path| path.display().to_string()).collect();
+    std::fs::write(&launcher.file, lines.join("\n")).unwrap();
 }
 
-/// A project in `folder`, by the path an editor that opens it shows.
-fn project(folder: &Path, name: &str) -> PathBuf {
-    let root = folder.join(name);
-    create_project(&root, name, ScaffoldOptions::default()).unwrap();
-    root.canonicalize().unwrap()
-}
-
-fn paths(projects: Vec<RecentProjectEntry>) -> Vec<PathBuf> {
-    projects.into_iter().map(|project| project.path.into()).collect()
-}
-
-/// The editor has no list of its own: its session answers what the launcher
-/// answers over the same files.
-#[test]
-fn the_editor_lists_the_projects_the_launcher_lists() {
-    crate::initialize_editor_registry();
-    let temp = tempfile::tempdir().unwrap();
-    let launcher = launcher_in(&temp.path().join("user"));
-    let mut session = EditorSession::new().with_launcher(launcher.clone());
-    for name in ["forest", "desert"] {
-        session
-            .record_opened_project(project(temp.path(), name))
-            .unwrap()
-            .expect("the project as the list shows it");
+impl SessionLauncher for FileLauncher {
+    fn recents_file(&self) -> PathBuf {
+        self.file.clone()
     }
 
-    let list = EditorHostRequest::new(api::LAUNCHER_PROJECTS_LIST);
-    let from_editor = EditorHost::new().dispatch(&mut session, list.clone());
-
-    let Some(EditorHostValue::List(projects)) = &from_editor.value else {
-        panic!("a list of projects: {from_editor:?}");
-    };
-    assert_eq!(projects.len(), 2);
-    let from_launcher = routes::dispatch(
-        &launcher.store,
-        LauncherRoute::LauncherLauncherRecentProjects,
-        &list,
-        &AtomicBool::new(false),
-    );
-    assert_eq!(from_editor.value, from_launcher.value);
-}
-
-#[test]
-fn a_project_the_editor_creates_is_the_launchers() {
-    crate::initialize_editor_registry();
-    let temp = tempfile::tempdir().unwrap();
-    let launcher = launcher_in(&temp.path().join("user"));
-    let mut session = EditorSession::new().with_launcher(launcher.clone());
-    let root = temp.path().join("forest");
-
-    let create =
-        EditorHostRequest::new(api::LAUNCHER_PROJECTS_CREATE).with_argument("path", root.display().to_string().into());
-    let created = EditorHost::new().dispatch(&mut session, create);
-
-    assert_eq!(created.error, None);
-    assert!(root.join("acacia.toml").is_file());
-    assert!(session.project_path().is_empty(), "creating a project does not open it");
-    let listed = launcher.store.load_config().unwrap().config.known_projects;
-    assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0].path.canonicalize().unwrap(), root.canonicalize().unwrap());
-}
-
-#[test]
-fn the_recent_projects_are_the_ones_editors_opened_with_the_last_first() {
-    let temp = tempfile::tempdir().unwrap();
-    let launcher = launcher_in(&temp.path().join("user"));
-    let forest = project(temp.path(), "forest");
-    let desert = project(temp.path(), "desert");
-
-    for opened in [&forest, &desert, &forest] {
-        launcher.record_opened_project(opened).unwrap();
+    fn request_recent_projects(&self) {
+        let text = std::fs::read_to_string(&self.file).unwrap_or_default();
+        let recents = text
+            .lines()
+            .map(|path| RecentProjectEntry {
+                name: Path::new(path).file_name().unwrap().to_string_lossy().into_owned(),
+                path: path.to_owned(),
+            })
+            .collect();
+        *self.read.lock().unwrap() = Some(recents);
     }
-    assert_eq!(paths(launcher.recent_projects()), [forest.clone(), desert.clone()]);
-    assert_eq!(launcher.recent_projects()[0].name, "forest");
 
-    std::fs::remove_file(forest.join("acacia.toml")).unwrap();
-    launcher.prune_recent_projects().unwrap();
-    assert_eq!(paths(launcher.recent_projects()), [desert]);
+    fn take_recent_projects(&self) -> Option<Vec<RecentProjectEntry>> {
+        self.read.lock().unwrap().take()
+    }
 
-    launcher.clear_recent_projects().unwrap();
-    assert!(launcher.recent_projects().is_empty());
+    fn forget_recent_projects(&self, missing_only: bool) {
+        let text = std::fs::read_to_string(&self.file).unwrap_or_default();
+        let kept: Vec<&str> = text
+            .lines()
+            .filter(|folder| missing_only && Path::new(folder).is_dir())
+            .collect();
+        std::fs::write(&self.file, kept.join("\n")).unwrap();
+    }
+
+    fn take_forget_error(&self) -> Option<EditorHostError> {
+        None
+    }
 }
 
-/// An open project shows its folder without symlinks, and the Project menu
-/// finds it among the recent projects by that path.
+/// The recent projects `launcher` reads, once its thread has.
+fn read_recents(launcher: &impl SessionLauncher) -> Vec<RecentProjectEntry> {
+    launcher.request_recent_projects();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        if let Some(recents) = launcher.take_recent_projects() {
+            return recents;
+        }
+        assert!(Instant::now() < deadline, "the recent projects were never read");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// An `acacia` that is a shell script, in `folder`.
+#[cfg(unix)]
+fn fake_acacia(folder: &Path, script: &str) -> PathBuf {
+    let acacia = folder.join("acacia");
+    write_executable(&acacia, format!("#!/bin/sh\n{script}\n").as_bytes()).unwrap();
+    acacia
+}
+
+#[cfg(unix)]
+fn cli_launcher(folder: &Path, script: &str) -> CliLauncher {
+    CliLauncher::new(
+        fake_acacia(folder, script),
+        &AcaciaPaths::from_root(folder.join("user")),
+    )
+}
+
 #[cfg(unix)]
 #[test]
-fn a_recent_project_is_spelled_as_an_open_one_is() {
+fn the_recent_projects_are_those_the_launcher_answers_in_its_order() {
     let temp = tempfile::tempdir().unwrap();
-    let launcher = launcher_in(&temp.path().join("user"));
-    let forest = project(temp.path(), "forest");
+    let forest = temp.path().join("forest");
+    std::fs::create_dir(&forest).unwrap();
     let link = temp.path().join("link");
     std::os::unix::fs::symlink(&forest, &link).unwrap();
-    let gone = temp.path().join("gone");
+    let listed = serde_json::json!([
+        {"path": link.display().to_string(), "name": "forest"},
+        {"path": "/work/desert", "name": "desert"},
+    ]);
+    let launcher = cli_launcher(
+        temp.path(),
+        &format!(
+            "[ \"$*\" = 'run {} --args {{\"recentOnly\":true}}' ] && echo '{listed}'",
+            api::LAUNCHER_PROJECTS_LIST
+        ),
+    );
 
-    list_as_recent(&launcher, &[&link, &gone]);
+    let recents = read_recents(&launcher);
 
-    assert_eq!(paths(launcher.recent_projects()), [forest, gone]);
+    assert_eq!(
+        recents,
+        [
+            RecentProjectEntry {
+                name: "forest".into(),
+                path: forest.canonicalize().unwrap().display().to_string(),
+            },
+            RecentProjectEntry {
+                name: "desert".into(),
+                path: "/work/desert".into(),
+            },
+        ]
+    );
+    assert_eq!(
+        launcher.recents_file(),
+        AcaciaPaths::from_root(temp.path().join("user")).launcher_state_file()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_read_that_fails_leaves_the_session_the_list_it_has() {
+    let temp = tempfile::tempdir().unwrap();
+
+    for script in ["echo 'error: no list' >&2; exit 1", "echo 'not json'"] {
+        let launcher = cli_launcher(temp.path(), script);
+        launcher.request_recent_projects();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while launcher.work().reading {
+            assert!(Instant::now() < deadline, "the read never ended: {script}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(launcher.take_recent_projects(), None, "{script}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn forgetting_is_one_route_run_for_all_or_for_the_missing_only() {
+    let temp = tempfile::tempdir().unwrap();
+    let log = temp.path().join("calls");
+    let launcher = cli_launcher(temp.path(), &format!("echo \"$1 $2 $3 $4\" >> '{}'", log.display()));
+
+    launcher.forget_recent_projects(true);
+    launcher.forget_recent_projects(false);
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let calls = loop {
+        let calls = std::fs::read_to_string(&log).unwrap_or_default();
+        if calls.lines().count() == 2 || Instant::now() > deadline {
+            break calls;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    let route = api::LAUNCHER_PROJECTS_CLEAR_RECENT;
+    let mut calls: Vec<_> = calls.lines().collect();
+    calls.sort_unstable();
+    assert_eq!(
+        calls,
+        [
+            format!("run {route} --args {{\"missingOnly\":false}}"),
+            format!("run {route} --args {{\"missingOnly\":true}}")
+        ]
+    );
+    assert!(launcher.take_forget_error().is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_forgetting_the_launcher_refuses_is_an_error_to_take() {
+    let temp = tempfile::tempdir().unwrap();
+    let launcher = cli_launcher(temp.path(), "echo 'error: the state is unreadable' >&2; exit 1");
+
+    launcher.forget_recent_projects(false);
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let error = loop {
+        if let Some(error) = launcher.take_forget_error() {
+            break error;
+        }
+        assert!(Instant::now() < deadline, "the failure never came");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert_eq!(error.kind, EditorHostErrorKind::Project);
+    assert_eq!(error.message, "the state is unreadable");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_read_asked_for_during_a_read_is_followed_by_one_more() {
+    let temp = tempfile::tempdir().unwrap();
+    let log = temp.path().join("reads");
+    let launcher = cli_launcher(
+        temp.path(),
+        &format!("echo x >> '{}'\nsleep 0.3\necho '[]'", log.display()),
+    );
+
+    launcher.request_recent_projects();
+    launcher.request_recent_projects();
+    launcher.request_recent_projects();
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while std::fs::read_to_string(&log).unwrap_or_default().lines().count() < 2 {
+        assert!(Instant::now() < deadline, "the second read never started");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    std::thread::sleep(Duration::from_millis(800));
+    assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), 2);
+}
+
+#[test]
+fn a_program_that_cannot_run_says_so() {
+    let error = run_route(
+        Path::new("/no/such/acacia"),
+        api::LAUNCHER_PROJECTS_LIST,
+        &serde_json::json!({}),
+    )
+    .unwrap_err();
+
+    assert_eq!(error.kind, EditorHostErrorKind::ExternalTool);
+    assert!(error.message.contains("/no/such/acacia"), "{}", error.message);
+}
+
+#[test]
+fn an_editor_starts_through_the_launcher_route_with_its_project() {
+    let command = start_editor_command(Path::new("/opt/acacia/bin/acacia"), Path::new("/work/forest"));
+
+    assert_eq!(command.get_program(), "/opt/acacia/bin/acacia");
+    assert_eq!(
+        command.get_args().collect::<Vec<_>>(),
+        [
+            "run",
+            api::LAUNCHER_EDITOR_START,
+            "--args",
+            r#"{"project":"/work/forest"}"#
+        ]
+    );
+}
+
+/// The editor serves no Launcher route: its host does not run one, and none is
+/// listed among the routes it serves.
+#[test]
+fn no_launcher_route_is_served_in_the_editor() {
+    crate::initialize_editor_registry();
+    let launcher_routes: Vec<_> = acacia_editor_protocol::routes::route_specs()
+        .filter(|spec| matches!(spec.route, acacia_editor_protocol::routes::Route::Launcher(_)))
+        .collect();
+    assert!(!launcher_routes.is_empty());
+    let mut session = EditorSession::new();
+
+    for spec in launcher_routes {
+        assert!(!EditorHost::serves(spec), "{}", spec.api);
+        let answer = EditorHost::new().dispatch(&mut session, EditorHostRequest::new(spec.api));
+        assert!(answer.error.is_some(), "{}", spec.api);
+    }
 }
 
 /// Only a program's own start finds the user's launcher. Everything else
@@ -138,16 +283,8 @@ fn a_recent_project_is_spelled_as_an_open_one_is() {
 #[test]
 fn only_the_programs_reach_the_launcher_of_the_user() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let discoveries = [
-        concat!("Launcher", "Store::discover("),
-        concat!("Store", "Launcher::discover("),
-    ];
-    let programs = [
-        "acacia-cli/src/main.rs",
-        "acacia-editor-cli/src/host.rs",
-        "acacia-editor-host/src/launcher.rs",
-        "acacia-launcher-app/src/lib.rs",
-    ];
+    let discoveries = [concat!("Launcher", "Store::discover(")];
+    let programs = ["acacia-cli/src/main.rs", "acacia-launcher-app/src/lib.rs"];
     let dock_call = concat!("create", "_dock(");
     let dock_definition = concat!("fn create", "_dock(");
     let mut violations = Vec::new();
@@ -188,24 +325,4 @@ fn rust_sources(root: &Path) -> Vec<PathBuf> {
         }
     }
     sources
-}
-
-/// The test program ships with no editor, so a start gets as far as looking for
-/// one beside it.
-#[test]
-fn a_start_goes_to_the_launcher_with_its_project() {
-    let temp = tempfile::tempdir().unwrap();
-    let launcher = launcher_in(&temp.path().join("user"));
-    let start = |project: &Path| {
-        let request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
-            .with_argument("project", project.display().to_string().into())
-            .with_argument("headless", true.into());
-        launcher.start_editor(&request).err().unwrap().kind
-    };
-
-    assert_eq!(
-        start(&project(temp.path(), "forest")),
-        EditorHostErrorKind::ExternalTool
-    );
-    assert_eq!(start(&temp.path().join("missing")), EditorHostErrorKind::Project);
 }

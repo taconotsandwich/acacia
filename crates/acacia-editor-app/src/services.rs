@@ -4,6 +4,7 @@ use acacia_console::LogCollectorReceiver;
 use acacia_editor::project::ProjectLock;
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices, EditorServicesInitError},
+    launcher::CliLauncher,
     startup::{EditorStartupError, create_dock, prepare_editor},
 };
 use acacia_editor_protocol::{editor_lock::EditorPresence, startup::StartupStep};
@@ -31,8 +32,13 @@ pub fn create(
     // The dock resolves the user's folders once; the session keeps its recent
     // projects there too.
     let dock = create_dock();
-    let mut prepared = prepare_editor(project, false, dock.user_paths(), &|event| startup.report(event))
-        .map_err(|error| EditorServicesCreateError::Prepare(Box::new(error)))?;
+    let mut prepared = prepare_editor(
+        project,
+        false,
+        dock.user_paths().and_then(CliLauncher::of_user),
+        &|event| startup.report(event),
+    )
+    .map_err(|error| EditorServicesCreateError::Prepare(Box::new(error)))?;
     if let Some(failure) = &prepared.failure {
         startup.failed(failure.to_string());
         presence.release();

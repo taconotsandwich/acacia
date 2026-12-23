@@ -80,7 +80,7 @@ pub fn prepare_route_worker(
 /// Locate the `acacia` CLI that ships with the running editor. A bundled
 /// editor uses only its own bundle's CLI; an editor run from cargo output
 /// takes the CLI beside it, then an `acacia` on `PATH`.
-fn resolve_acacia_binary() -> Result<PathBuf, RouteWorkerError> {
+pub fn resolve_acacia_binary() -> Result<PathBuf, RouteWorkerError> {
     resolve_acacia_binary_in(InstallLayout::current().as_ref(), || {
         acacia_fs::find_executable(&Tool::Cli.file_name())
     })

@@ -1,11 +1,9 @@
-using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Serialization;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
-using Acacia.Editor.Launcher;
 using Acacia.Editor.Packages;
 using Acacia.Editor.World;
 using Acacia.Engine;
@@ -40,37 +38,6 @@ internal static partial class NativeEditorHostWire
                 ? labels.AsList().Select(item => item.AsString()).ToArray()
                 : Array.Empty<string>(),
             AssetStateFromHost(fields)
-        );
-    }
-
-    private static LauncherSettings LauncherSettingsValue(EditorHostWireValue value)
-    {
-        var fields = value.AsObject();
-        return new LauncherSettings(RequiredString(fields, "projectRoot"), RequiredString(fields, "graphicsBackend"));
-    }
-
-    private static LauncherProjectStatus LauncherProjectStatusValue(EditorHostWireValue value)
-    {
-        var fields = value.AsObject();
-        return new LauncherProjectStatus(
-            RequiredEnum<LauncherProjectStatusKind>(fields, "kind"),
-            RequiredString(fields, "name"),
-            RequiredString(fields, "engineVersion"),
-            RequiredString(fields, "message")
-        );
-    }
-
-    private static LauncherProjectInfo LauncherProjectInfoValue(EditorHostWireValue value)
-    {
-        var fields = value.AsObject();
-        return new LauncherProjectInfo(
-            RequiredString(fields, "path"),
-            RequiredString(fields, "name"),
-            RequiredString(fields, "engineVersion"),
-            OptionalString(fields, "lastOpened") is { } lastOpened
-                ? DateTimeOffset.Parse(lastOpened, CultureInfo.InvariantCulture)
-                : null,
-            RequiredEnum<LauncherProjectStatusKind>(fields, "status")
         );
     }
 

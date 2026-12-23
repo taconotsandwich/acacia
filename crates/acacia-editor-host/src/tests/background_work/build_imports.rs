@@ -100,7 +100,7 @@ impl Fixture {
             receiver,
             Some(Box::new(TestWorldView::new(1, 1))),
             &session,
-            Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
+            Rc::new(ProjectWindowCoordinator::from_installed_cli()),
         );
         let render = RenderCoordinator::new(
             Some(VisibleRenderers {

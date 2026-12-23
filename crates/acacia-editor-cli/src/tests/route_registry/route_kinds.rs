@@ -8,14 +8,12 @@
 use std::collections::BTreeSet;
 
 use acacia_editor::host::EditorHost;
-use acacia_editor_protocol::routes::{
-    LauncherRoute, ROUTE_GROUPS, Route, RouteKind, RouteSpec, route_count, route_ids, route_specs,
-};
+use acacia_editor_protocol::routes::{ROUTE_GROUPS, Route, RouteKind, RouteSpec, route_count, route_ids, route_specs};
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 261;
+const TOTAL_ROUTES: usize = 262;
 /// Routes the editor host serves on the session.
-const HOST_BOUND_ROUTES: usize = 209;
+const HOST_BOUND_ROUTES: usize = 201;
 /// Routes the editor services serve.
 const LIVE_BOUND_ROUTES: usize = 14;
 /// Routes C# editor code serves.
@@ -24,24 +22,22 @@ const MANAGED_ROUTES: usize = 19;
 const BUILTIN_ROUTES: usize = 4;
 /// Routes whose work the `acacia` command line does, for an editor as well.
 const WORKER_ROUTES: usize = 14;
-/// Routes only the open launcher app serves.
-const LAUNCHER_APP_ROUTES: usize = 1;
 
 /// Host-bound routes per kind.
-const HOST_QUERY: usize = 54;
-const HOST_COMMAND: usize = 72;
-const HOST_COMMAND_VALUE: usize = 80;
-const HOST_JOB: usize = 3;
+const HOST_QUERY: usize = 51;
+const HOST_COMMAND: usize = 70;
+const HOST_COMMAND_VALUE: usize = 78;
+const HOST_JOB: usize = 2;
 
 /// Every route per kind, live, C#-served, built-in and worker routes included.
 const TOTAL_QUERY: usize = 74;
-const TOTAL_COMMAND: usize = 79;
+const TOTAL_COMMAND: usize = 80;
 const TOTAL_COMMAND_VALUE: usize = 92;
 const TOTAL_JOB: usize = 16;
 
 /// Every route per scope.
 const PROJECT_ROUTES: usize = 22;
-const LAUNCHER_ROUTES: usize = 9;
+const LAUNCHER_ROUTES: usize = 10;
 const SESSION_ROUTES: usize = 200;
 const WINDOW_ROUTES: usize = 30;
 
@@ -57,7 +53,7 @@ const GROUP_LENGTHS: [(&str, usize); 27] = [
     ("build", 5),
     ("packages", 2),
     ("world_document", 10),
-    ("launcher", 9),
+    ("launcher", 10),
     ("assets", 4),
     ("ui", 1),
     ("assets", 25),
@@ -156,8 +152,8 @@ fn route_handler_counts_match_the_pinned_totals() {
         .filter(|spec| matches!(spec.route, Route::Project(_)))
         .count();
 
-    let launcher_app = route_specs()
-        .filter(|spec| matches!(spec.route, Route::Launcher(LauncherRoute::LauncherFocus)))
+    let launcher = route_specs()
+        .filter(|spec| matches!(spec.route, Route::Launcher(_)))
         .count();
 
     assert_eq!(host_bound, HOST_BOUND_ROUTES, "host-bound route count moved");
@@ -165,11 +161,11 @@ fn route_handler_counts_match_the_pinned_totals() {
     assert_eq!(managed, MANAGED_ROUTES, "C#-served route count moved");
     assert_eq!(builtin, BUILTIN_ROUTES, "built-in tool count moved");
     assert_eq!(worker, WORKER_ROUTES, "worker route count moved");
-    assert_eq!(launcher_app, LAUNCHER_APP_ROUTES, "launcher app route count moved");
+    assert_eq!(launcher, LAUNCHER_ROUTES, "launcher route count moved");
     assert_eq!(
-        host_bound + live_bound + managed + builtin + worker + launcher_app,
+        host_bound + live_bound + managed + builtin + worker + launcher,
         TOTAL_ROUTES,
-        "host-bound, live-bound, C#-served, built-in, worker and launcher app routes do not cover the registry"
+        "host-bound, live-bound, C#-served, built-in, worker and launcher routes do not cover the registry"
     );
 }
 

@@ -4,7 +4,7 @@ use acacia_editor::{host::EditorHost, session::EditorSession, state::ConsoleEntr
 use acacia_editor_protocol::startup::{StartupEvent, StartupProgress, StartupStep};
 use acacia_paths::AcaciaPaths;
 
-use crate::launcher::StoreLauncher;
+use crate::launcher::CliLauncher;
 use crate::project_init::{ProjectOpenError, empty_editor, open_project_with_progress};
 use crate::project_packages::{ProjectPackagesError, validate_startup_editor_package_support};
 
@@ -32,25 +32,25 @@ pub struct PreparedEditor {
 /// Project-open failures recover with an empty session unless strict startup is requested.
 /// Extensions activate only after the live services have been constructed.
 ///
-/// The session keeps its projects on the launcher's list in `user_paths`, the
-/// folders the user's programs keep across projects, and the startup project
-/// goes on it as the project opened last. Without them the session has no
-/// launcher.
+/// The session shows the launcher's recent projects and takes projects off the
+/// list through `launcher`, which the program that hosts it makes from the
+/// folders the user's programs keep across projects. Without one the session has
+/// no list. The launcher puts a project on its list as it starts the editor.
 ///
 /// The packages, project, import and world steps of the start are reported to
 /// `progress` as they begin.
 pub fn prepare_editor(
     project: &Path,
     strict: bool,
-    user_paths: Option<&AcaciaPaths>,
+    launcher: Option<CliLauncher>,
     progress: StartupProgress<'_>,
 ) -> Result<PreparedEditor, EditorStartupError> {
-    match prepare_project(project, user_paths, progress) {
+    match prepare_project(project, launcher.clone(), progress) {
         Ok(editor) => Ok(editor),
         Err(error) if strict => Err(error),
         Err(error) => {
             let (host, session) = empty_editor()?;
-            let mut session = with_launcher(session, user_paths);
+            let mut session = with_launcher(session, launcher);
             session.push_console_entry(ConsoleEntry::error(
                 format!("Startup project failed to load: {error}"),
                 "project",
@@ -64,16 +64,16 @@ pub fn prepare_editor(
     }
 }
 
-fn with_launcher(session: EditorSession, user_paths: Option<&AcaciaPaths>) -> EditorSession {
-    match user_paths {
-        Some(paths) => session.with_launcher(StoreLauncher::new(paths.clone())),
+fn with_launcher(session: EditorSession, launcher: Option<CliLauncher>) -> EditorSession {
+    match launcher {
+        Some(launcher) => session.with_launcher(launcher),
         None => session,
     }
 }
 
 fn prepare_project(
     project: &Path,
-    user_paths: Option<&AcaciaPaths>,
+    launcher: Option<CliLauncher>,
     progress: StartupProgress<'_>,
 ) -> Result<PreparedEditor, EditorStartupError> {
     progress(StartupEvent::Step {
@@ -82,17 +82,7 @@ fn prepare_project(
     });
     validate_startup_editor_package_support(project)?;
     let (host, session) = open_project_with_progress(project, progress)?;
-    let mut session = with_launcher(session, user_paths);
-    let project_path = session.project_path().to_owned();
-    if let Err(error) = session.record_opened_project(&project_path) {
-        session.push_console_entry(ConsoleEntry::warn(
-            format!(
-                "Could not put the startup project on the launcher's list: {}",
-                error.message
-            ),
-            "project",
-        ));
-    }
+    let session = with_launcher(session, launcher);
     Ok(PreparedEditor {
         host,
         session,

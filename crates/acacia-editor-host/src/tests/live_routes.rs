@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{
     EditorHostErrorKind,
-    routes::{BuiltinRoute, LauncherRoute, PlayAction, TimelineScrubAction, api},
+    routes::{BuiltinRoute, PlayAction, TimelineScrubAction, api},
 };
 
 #[test]
@@ -146,13 +146,10 @@ fn a_bake_or_import_goes_to_a_worker_for_what_only_the_command_line_does() {
 }
 
 #[test]
-fn a_start_of_an_editor_resolves_to_its_typed_host_binding() {
+fn a_start_of_an_editor_resolves_to_no_route_of_this_editor() {
     crate::initialize_editor_registry();
     let request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START);
-    let ControlRoute::Host(spec) = resolve_control_route(&request).unwrap() else {
-        panic!("a start must resolve as a host route");
-    };
-    assert_eq!(spec.route, Route::Launcher(LauncherRoute::LauncherLauncherStartEditor));
+    assert!(matches!(resolve_control_route(&request), Ok(ControlRoute::Missing)));
 }
 
 #[test]

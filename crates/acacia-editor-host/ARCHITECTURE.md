@@ -28,8 +28,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `startup`, `launcher`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, the session's launcher over the launcher's files (`StoreLauncher`), project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
-| `editor_services`, `background_work`, `editor_starts`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, a job for each editor `Acacia.Launcher.Editor.Start` starts (`EditorStarts`), `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
+| `startup`, `launcher`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, the session's launcher, the `acacia` command line that runs the Launcher routes (`CliLauncher`, `run_route`), project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
+| `editor_services`, `background_work`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter`; `SessionFrame::close_requested` hands a request to close to the frontend of an editor with a window |
 | `live_routes`, `live_response` | `live_routes` serves a route by its scope, on the session, in the services, from the board, in loaded C# editor code or, for a Project route whose work or arguments no crate linked here handles, in an `acacia` worker (`ControlRoute`); a headless editor refuses the Window scope |
 | `builds`, `script_build`, `play_builds` | `BuildService` and its workers, `RouteRunner` (`builds::route_runner`) running a Project route in an `acacia` process among them; the play build gate |
@@ -40,7 +40,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `import_watcher`, `lighting_bakes`, `navigation_bakes` | Auto-import (propagating Stage 2 downstream material changes and syncing root `CompiledAssetDiagnostic`s), failed-load retry from source (`EditorServices::request_failed_load_retry`, `EditorSession::take_failed_loads`, `RenderCoordinator::take_failed_loads`, once per object a session), and bakes, as background jobs; `EditorServices::start_asset_import` and `start_stale_asset_import` import on the watcher's worker, at once only without one |
 | `managed_editor`, `editor_events`, `extension_hooks` | Editor code loading, declarations, gizmos, tools, graph extensions, hooks and events |
 | `agentic` | The run jobs and their board: `run` submissions, and one run for each session job the editor UI, C# or the editor itself started (`agentic::jobs::adopt`), with that job's label, progress, message and end, and a `job.progress` event each time progress or message changes while it runs; a `run` step follows the work its route starts (`live_routes::RouteWork`) and ends with its result, while other code that calls the route (`RouteCaller::Code`) gets the run job's id at once; the session shows every one in the Tasks panel (`EditorSession::run_jobs`) under the id `observe` takes; the board, the bounds of results and the job records are `acacia-editor-protocol`'s `jobs`, which `agentic::board` feeds from the session; an `acacia` worker writes the record of the run whose id it is handed; `agentic::builtin` answers the built-in tools (cancel, artifact, status and close) from the board; `acacia-editor-protocol`'s `Access` says what the caller of a `run` reaches |
-| `dock_windows`, `project_window`, `document_workflow`, `presentation` | Floating windows, project windows (each an editor process of its own; a project any editor has open is refused), document save decisions, `PresentationProvider`, editor DOM proxy/forwarder (`EditorDomProxy`, `EditorDomForward`, `EditorDomForwarder`, `apply_editor_dom_ops`) |
+| `dock_windows`, `project_window`, `document_workflow`, `presentation` | Floating windows, project windows (each an editor started through `Acacia.Launcher.Editor.Start`, run by `acacia` as a child process; a project any editor has open is refused), document save decisions, `PresentationProvider`, editor DOM proxy/forwarder (`EditorDomProxy`, `EditorDomForward`, `EditorDomForwarder`, `apply_editor_dom_ops`) |
 | `profiler_projection`, `profiler_metrics_projection`, `frame_diagnostics`, `game_view_metrics` | Profiler rows and frame metrics |
 | `route_samples` | One sample request per host route (`route-samples`) |
 
@@ -108,14 +108,14 @@ Package: `acacia-editor`. Zone: tooling.
 14. Extensions read the snapshot's package views (`sync_snapshot`, from
     `sync_authoring_viewport_preview`) and draw in render-buffer pixels;
     `WorldViewProjection::screen_point` places world points in 2D and 3D.
-15. Only an editor program finds the user's project list; a test's session keeps
-    one in a folder of its own, or none.
+15. No Launcher route or launcher code here: the project list and other editors
+    are reached by running `acacia` (`CliLauncher`); tests get a fake, or none.
 16. Script routes obey scope and the `agent` mark as engine routes do; an agent
     reaches only marked ones. A refused step refuses its batch before any runs.
 
 ## Dependencies
 
-- `acacia-editor`, `acacia-gpu`, `acacia-launcher`, `acacia-editor-protocol`,
+- `acacia-editor`, `acacia-gpu`, `acacia-editor-protocol`,
   `acacia-editor-theme`, `acacia-editor-manifest`, `acacia-editor-rs` (`host`),
   `acacia-import`, `acacia-project`, `acacia-scripting-build`,
   `acacia-script-cs`, `acacia-script-manifest`, `acacia-scripting-tools`,

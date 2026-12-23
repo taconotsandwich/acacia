@@ -22,8 +22,8 @@ use crate::launch::headless::HeadlessOptions;
 use crate::launch::start::{StartedEditor, StartingEditor};
 use crate::project::checks::ProjectCheck;
 use crate::project::{
-    NewProject, ProjectInfo, ProjectStart, create_project, default_template_id, listed_path, project_folder,
-    project_info, register_project, scan_projects, set_project_root,
+    NewProject, ProjectInfo, ProjectStart, clear_recent_projects, create_project, default_template_id, listed_path,
+    project_folder, project_info, prune_recent_projects, register_project, scan_projects, set_project_root,
 };
 use crate::sessions::{ensure_closed, unregister_project};
 use crate::store::LauncherStore;
@@ -41,10 +41,11 @@ pub fn dispatch(
 ) -> EditorHostResponse {
     let fields = &request.arguments;
     let answer = match route {
-        LauncherRoute::LauncherLauncherRecentProjects => list(store),
+        LauncherRoute::LauncherLauncherRecentProjects => list(store, fields),
         LauncherRoute::LauncherLauncherCreateProject => create(store, fields),
         LauncherRoute::LauncherLauncherRegisterExistingProject => register(store, fields),
         LauncherRoute::LauncherLauncherRemoveRecentProject => remove(store, fields),
+        LauncherRoute::LauncherLauncherClearRecentProjects => clear_recent(store, fields),
         LauncherRoute::LauncherLauncherValidateProjectPath => check(store, fields),
         LauncherRoute::LauncherLauncherSettings => settings(store),
         LauncherRoute::LauncherLauncherSetSettings => set_settings(store, fields),
@@ -62,9 +63,18 @@ pub fn dispatch(
     }
 }
 
-/// Every listed project, the one opened last first.
-fn list(store: &LauncherStore) -> Result<Option<EditorHostValue>, EditorHostError> {
-    let mut projects = scan_projects(&store.load_config()?.config);
+/// Every listed project or, as asked, only the recent ones, the one opened last
+/// first. A project that is no longer recent keeps when it was last opened.
+fn list(
+    store: &LauncherStore,
+    fields: &BTreeMap<String, EditorHostValue>,
+) -> Result<Option<EditorHostValue>, EditorHostError> {
+    let recent_only = optional(fields, "recentOnly", "a bool", EditorHostValue::as_bool)?.unwrap_or(false);
+    let config = store.load_config()?.config;
+    let mut projects = scan_projects(&config);
+    if recent_only {
+        projects.retain(|project| config.recent_projects.iter().any(|record| record.path == project.path));
+    }
     projects.sort_by_key(|project| Reverse(project.last_opened_unix));
     Ok(Some(EditorHostValue::List(
         projects.iter().map(project_value).collect(),
@@ -153,6 +163,20 @@ fn remove(
         return Err(LauncherError::ProjectNotListed(listed.display().to_string()).into());
     }
     unregister_project(store, &mut config, listed)?;
+    Ok(None)
+}
+
+fn clear_recent(
+    store: &LauncherStore,
+    fields: &BTreeMap<String, EditorHostValue>,
+) -> Result<Option<EditorHostValue>, EditorHostError> {
+    let missing_only = optional(fields, "missingOnly", "a bool", EditorHostValue::as_bool)?.unwrap_or(false);
+    let mut config = store.load_config()?.config;
+    if missing_only {
+        prune_recent_projects(store, &mut config)?;
+    } else {
+        clear_recent_projects(store, &mut config)?;
+    }
     Ok(None)
 }
 

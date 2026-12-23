@@ -8,6 +8,12 @@ route_group! {
         agent: true,
         description: "List the projects the launcher shows, the one opened last first.",
         arguments: [
+            (
+                "recentOnly",
+                "bool",
+                false,
+                "List only the recent projects, which ClearRecent forgets; defaults to false."
+            ),
         ],
         result: "list<LauncherProjectInfo>",
         requirements: [],
@@ -133,6 +139,25 @@ route_group! {
         description: "Take a project off the launcher's list. Its folder stays.",
         arguments: [
             ("path", "string", true, "Project directory path."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
+    LAUNCHER_PROJECTS_CLEAR_RECENT => LauncherLauncherClearRecentProjects {
+        api: "Acacia.Launcher.Projects.ClearRecent",
+        kind: Command,
+        scope: Launcher,
+        agent: true,
+        description: "Forget which projects were opened last. The list keeps every project.",
+        arguments: [
+            (
+                "missingOnly",
+                "bool",
+                false,
+                "Forget only the recent projects that would not open any more; defaults to false."
+            ),
         ],
         result: "command result",
         requirements: [],

@@ -1,7 +1,11 @@
 use super::EditorSession;
 use crate::package::{FileFact, file_facts};
 use crate::presentation::GameViewSize;
-use crate::{file_stamp::read_if_changed, launcher::RecentProjectEntry, state::EditorPanelSnapshot};
+use crate::{
+    file_stamp::read_if_changed,
+    launcher::RecentProjectEntry,
+    state::{ConsoleEntry, EditorPanelSnapshot},
+};
 
 /// What the snapshot shows from files the session does not own: another
 /// window can rewrite the recents, and any editor a package's file facts
@@ -69,11 +73,19 @@ impl EditorSession {
         let Some(launcher) = self.launcher.get() else {
             return;
         };
-        let recents = read_if_changed(&launcher.recents_file(), &mut self.recents_stamp, |_| {
-            launcher.recent_projects()
+        read_if_changed(&launcher.recents_file(), &mut self.recents_stamp, |_| {
+            launcher.request_recent_projects();
         });
+        let recents = launcher.take_recent_projects();
+        let failure = launcher.take_forget_error();
         if let Some(recents) = recents {
             self.recent_projects = recents;
+        }
+        if let Some(error) = failure {
+            self.push_console_entry(ConsoleEntry::error(
+                format!("Could not forget the recent projects: {}", error.message),
+                "project",
+            ));
         }
     }
 

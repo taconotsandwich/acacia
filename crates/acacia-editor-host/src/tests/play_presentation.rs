@@ -219,7 +219,7 @@ enabled = []
         logs,
         Some(Box::new(TestWorldView::new(1, 1))),
         &play.session.borrow(),
-        Rc::new(crate::project_window::ProjectWindowCoordinator::from_current_process().unwrap()),
+        Rc::new(crate::project_window::ProjectWindowCoordinator::from_installed_cli()),
     );
     let pending = PendingPlayBuilds {
         native_plugins: false,

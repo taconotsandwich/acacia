@@ -9,7 +9,6 @@ using Acacia.Editor.Viewports;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Xunit;
-using EditorLauncher = Acacia.Editor.Launcher.Launcher;
 
 namespace Acacia.Editor.Tests;
 
@@ -167,10 +166,8 @@ public sealed partial class EditorApiSurfaceTests
         var refreshOptions = new AssetRefreshOptions(AssetRefreshMode.ImportStale);
         var refreshResult = new AssetRefreshResult(AssetCount: 4, StaleCount: 2, ImportedCount: 2);
         host.ReturnValues["Acacia.Editor.Session.Application.Summary"] = session;
-        var editorStart = new EditorJobStart("job-8", "The editor is starting.");
         host.ReturnValues["Acacia.Project.Import"] = importJob;
         host.ReturnValues["Acacia.Editor.Session.Assets.Refresh"] = refreshResult;
-        host.ReturnValues["Acacia.Launcher.Editor.Start"] = editorStart;
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
@@ -179,7 +176,6 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(importJob, EditorAssets.Import("assets/hero.png", importOptions));
             Assert.Equal(refreshResult, EditorAssets.Refresh(refreshOptions));
             EditorUndo.Undo();
-            Assert.Equal(editorStart, EditorLauncher.StartEditor("/project", headless: true));
         }
 
         Assert.Contains(host.Calls, call => call.Api == "Acacia.Editor.Session.Application.Summary");
@@ -200,10 +196,6 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Contains(host.Calls, call =>
             call.Api == "Acacia.Editor.Session.Application.Summary" && call.ExpectedResultType == typeof(EditorSession)
         );
-
-        var start = Assert.Single(host.Calls, call => call.Api == "Acacia.Launcher.Editor.Start");
-        Assert.Equal("/project", start.Arguments["project"]);
-        Assert.Equal(true, start.Arguments["headless"]);
     }
 
     [Fact]
@@ -234,15 +226,17 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         host = new RecordingHost();
-        host.Errors["Acacia.Launcher.Editor.Start"] = new EditorHostError(
+        host.Errors["Acacia.Editor.Session.Assets.Refresh"] = new EditorHostError(
             EditorHostErrorKind.HostFailure,
-            "Start failed."
+            "Refresh failed."
         );
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
-            var hostFailure = Assert.Throws<InvalidOperationException>(() => EditorLauncher.StartEditor("/project"));
-            Assert.Contains("Start failed.", hostFailure.Message);
+            var hostFailure = Assert.Throws<InvalidOperationException>(() =>
+                EditorAssets.Refresh(new AssetRefreshOptions(AssetRefreshMode.ImportStale))
+            );
+            Assert.Contains("Refresh failed.", hostFailure.Message);
         }
     }
 

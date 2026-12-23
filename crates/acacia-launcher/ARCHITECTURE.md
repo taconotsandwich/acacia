@@ -41,7 +41,7 @@ Package: none. Zone: tooling.
 | `config` | `LauncherConfig`, `ProjectRecord`, `EditorSession`, `graphics_backend_label` |
 | `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash` |
 | `instance`, `serve` | `LauncherInstancePaths`, `LauncherInstance` (`take_requests`), `StartLauncherOutcome`, `LauncherRequests`; the socket's answers: `run` runs one route as a finished job, `observe` finds the last 64 |
-| `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project root, scanning, creation, registration, the recent projects (`RecentProject`), reveal, package and template options; `project::checks` holds `ProjectCheck` |
+| `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project root, scanning, creation, registration, forgetting the recent projects, reveal, package and template options; `project::checks` holds `ProjectCheck` |
 | `routes` | `dispatch`: the handler of each Launcher route, its arguments, the values it answers (`project_value`, `started_editor_value`) and the error kind of each `LauncherError`; `start_editor` for a host that follows the start itself |
 | `sessions` | `delete_project`, `unregister_project`, `editor_running` |
 | `launch` | `launch_plan`, `launch_project`, `Launch`, `EditorLaunch`, the editor package manifest check, `resolve_editor_executable`, `current_program`; `launch::progress` holds `OpeningProgress` and `OpeningOutcome`, `launch::watch` follows a start (`follow_start`) and the editor after it (`wait_exit`), `launch::headless` spawns the headless host (`HeadlessOptions`), `launch::start` holds `StartingEditor`, either kind until it is ready, and `StartedEditor` |
@@ -134,7 +134,7 @@ weighs each step by how long it took in the project's `last.json`.
   `acacia-process-supervisor`, `acacia-scripting-tools` (`RouteError`);
   `objc2-foundation` for the macOS trash, `trash` elsewhere.
 - Dependents: `acacia-launcher-app`, `acacia-launcher-ui`, `acacia-cli`
-  (`acacia new`), `acacia-editor-host` (the Launcher routes of its session).
+  (`acacia new`, the Launcher routes of `acacia run` and `acacia mcp`).
 
 ## Testing
 

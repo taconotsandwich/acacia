@@ -1,94 +1,193 @@
-//! The launcher's files as an editor session keeps its projects in them.
+//! The launcher as an editor reaches it: through the `acacia` command line,
+//! which runs the Launcher routes. The editor links no launcher code, and
+//! `acacia-cli` links the editor, so each call is a process.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use acacia_editor::launcher::{EditorStart, RecentProjectEntry, SessionLauncher, StartedEditor};
-use acacia_editor_protocol::routes::LauncherRoute;
-use acacia_editor_protocol::{EditorHostError, EditorHostRequest, EditorHostResponse, EditorHostValue};
-use acacia_launcher::LauncherError;
-use acacia_launcher::config::LauncherConfig;
-use acacia_launcher::project::{clear_recent_projects, prune_recent_projects, recent_projects, record_opened_project};
-use acacia_launcher::routes;
-use acacia_launcher::store::LauncherStore;
+use acacia_editor::launcher::{RecentProjectEntry, SessionLauncher};
+use acacia_editor::project::resolve_acacia_binary;
+use acacia_editor_protocol::routes::api;
+use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind};
 use acacia_paths::AcaciaPaths;
+use serde_json::{Value, json};
 
-/// Answers a session from the settings and the state the launcher keeps in
-/// the user's folders.
-#[derive(Clone, Debug)]
-pub struct StoreLauncher {
-    store: LauncherStore,
+/// The command that runs `api` with `arguments` for the `acacia` at `acacia`.
+fn route_command(acacia: &Path, api: &str, arguments: &Value) -> Command {
+    let mut command = Command::new(acacia);
+    command.args(["run", api, "--args"]).arg(arguments.to_string());
+    command
 }
 
-impl StoreLauncher {
-    pub fn new(paths: AcaciaPaths) -> Self {
+/// The command that starts a windowed editor on `project` through the launcher.
+/// It ends when that editor is ready, and the editor outlives it.
+pub(crate) fn start_editor_command(acacia: &Path, project: &Path) -> Command {
+    let mut command = route_command(
+        acacia,
+        api::LAUNCHER_EDITOR_START,
+        &json!({"project": project.display().to_string()}),
+    );
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    command
+}
+
+/// Why `acacia run api` failed: the last line it printed on standard error, as
+/// the command line words an error, or else how it ended.
+pub(crate) fn failure_reason(stderr: &str, api: &str, status: ExitStatus) -> String {
+    let last = stderr.lines().rev().find(|line| !line.trim().is_empty());
+    last.map_or_else(
+        || format!("`acacia run {api}` ended with {status}."),
+        |line| line.strip_prefix("error: ").unwrap_or(line).to_owned(),
+    )
+}
+
+/// Run the Launcher route `api` in an `acacia` process, and answer the value it
+/// prints. The process ends before this returns.
+pub(crate) fn run_route(acacia: &Path, api: &str, arguments: &Value) -> Result<Value, EditorHostError> {
+    let output = route_command(acacia, api, arguments)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| EditorHostError {
+            kind: EditorHostErrorKind::ExternalTool,
+            message: format!("Could not run {}: {error}", acacia.display()),
+        })?;
+    let failed = |message: String| EditorHostError {
+        kind: EditorHostErrorKind::Project,
+        message,
+    };
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(failed(failure_reason(&stderr, api, output.status)));
+    }
+    let printed = String::from_utf8_lossy(&output.stdout);
+    match printed.trim() {
+        "" => Ok(Value::Null),
+        printed => serde_json::from_str(printed)
+            .map_err(|error| failed(format!("`acacia run {api}` printed no JSON: {error}"))),
+    }
+}
+
+/// What the threads of a [`CliLauncher`] have to tell, and whether one reads.
+#[derive(Debug, Default)]
+struct Work {
+    /// A thread is reading the list.
+    reading: bool,
+    /// The list was asked for again while a thread read it.
+    read_again: bool,
+    /// The list as the last read that found one did. A read that fails leaves
+    /// the session the list it has.
+    read: Option<Vec<RecentProjectEntry>>,
+    failures: Vec<EditorHostError>,
+}
+
+/// The launcher's project list, read and changed by the Launcher routes of the
+/// `acacia` command line. Every call is a process, so each runs on a thread of
+/// its own and the session takes the answer later.
+#[derive(Clone, Debug)]
+pub struct CliLauncher {
+    acacia: PathBuf,
+    state_file: PathBuf,
+    work: Arc<Mutex<Work>>,
+}
+
+impl CliLauncher {
+    /// The launcher whose files are under `paths`, reached through `acacia`.
+    pub fn new(acacia: PathBuf, paths: &AcaciaPaths) -> Self {
         Self {
-            store: LauncherStore::new(paths),
+            acacia,
+            state_file: paths.launcher_state_file(),
+            work: Arc::default(),
         }
     }
 
-    /// The launcher of the user who runs this program.
-    pub fn discover() -> Result<Self, LauncherError> {
-        Ok(Self {
-            store: LauncherStore::discover()?,
-        })
+    /// The launcher of the user whose folders are `paths`, reached through the
+    /// `acacia` that ships with this program. Without one the session shows no
+    /// project list.
+    pub fn of_user(paths: &AcaciaPaths) -> Option<Self> {
+        match resolve_acacia_binary() {
+            Ok(acacia) => Some(Self::new(acacia, paths)),
+            Err(error) => {
+                tracing::warn!(%error, "the editor shows no recent projects without the acacia command line");
+                None
+            }
+        }
     }
 
-    fn change<T>(
-        &self,
-        change: impl FnOnce(&LauncherStore, &mut LauncherConfig) -> Result<T, LauncherError>,
-    ) -> Result<T, EditorHostError> {
-        let mut config = self.store.load_config()?.config;
-        Ok(change(&self.store, &mut config)?)
+    fn work(&self) -> MutexGuard<'_, Work> {
+        self.work.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The recent projects of the launcher, the one opened last first.
+    fn read_recent_projects(&self) -> Result<Vec<RecentProjectEntry>, EditorHostError> {
+        let listed = run_route(&self.acacia, api::LAUNCHER_PROJECTS_LIST, &json!({"recentOnly": true}))?;
+        let recents = listed
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|project| {
+                let path = PathBuf::from(project["path"].as_str()?);
+                Some(RecentProjectEntry {
+                    name: project["name"].as_str()?.to_owned(),
+                    path: path.canonicalize().unwrap_or(path).display().to_string(),
+                })
+            })
+            .collect();
+        Ok(recents)
     }
 }
 
-impl SessionLauncher for StoreLauncher {
-    fn dispatch(&self, route: LauncherRoute, request: &EditorHostRequest) -> EditorHostResponse {
-        routes::dispatch(&self.store, route, request, &AtomicBool::new(false))
-    }
-
-    fn start_editor(&self, request: &EditorHostRequest) -> Result<Box<dyn EditorStart>, EditorHostError> {
-        let starting = routes::start_editor(&self.store, request)?;
-        Ok(Box::new(move |stop: &AtomicBool, report: &dyn Fn(f32, &str)| {
-            let started = starting.follow(stop, report)?;
-            Ok(StartedEditor {
-                message: started.to_string(),
-                result: routes::started_editor_value(&started),
-            })
-        }))
-    }
-
+impl SessionLauncher for CliLauncher {
     fn recents_file(&self) -> PathBuf {
-        self.store.state_path()
+        self.state_file.clone()
     }
 
-    fn recent_projects(&self) -> Vec<RecentProjectEntry> {
-        recent_projects(&self.store)
-            .into_iter()
-            .map(|project| RecentProjectEntry {
-                name: project.name,
-                path: project
-                    .path
-                    .canonicalize()
-                    .unwrap_or(project.path)
-                    .display()
-                    .to_string(),
-            })
-            .collect()
+    fn request_recent_projects(&self) {
+        {
+            let mut work = self.work();
+            if work.reading {
+                work.read_again = true;
+                return;
+            }
+            work.reading = true;
+        }
+        let launcher = self.clone();
+        std::thread::spawn(move || {
+            loop {
+                let recents = launcher.read_recent_projects();
+                let mut work = launcher.work();
+                match recents {
+                    Ok(recents) => work.read = Some(recents),
+                    Err(error) => tracing::warn!(error = %error.message, "the recent projects could not be read"),
+                }
+                if !std::mem::take(&mut work.read_again) {
+                    work.reading = false;
+                    return;
+                }
+            }
+        });
     }
 
-    fn record_opened_project(&self, project: &Path) -> Result<EditorHostValue, EditorHostError> {
-        self.change(|store, config| record_opened_project(store, config, project))
-            .map(|project| routes::project_value(&project))
+    fn take_recent_projects(&self) -> Option<Vec<RecentProjectEntry>> {
+        self.work().read.take()
     }
 
-    fn prune_recent_projects(&self) -> Result<(), EditorHostError> {
-        self.change(prune_recent_projects)
+    fn forget_recent_projects(&self, missing_only: bool) {
+        let launcher = self.clone();
+        std::thread::spawn(move || {
+            let arguments = json!({"missingOnly": missing_only});
+            if let Err(error) = run_route(&launcher.acacia, api::LAUNCHER_PROJECTS_CLEAR_RECENT, &arguments) {
+                launcher.work().failures.push(error);
+            }
+        });
     }
 
-    fn clear_recent_projects(&self) -> Result<(), EditorHostError> {
-        self.change(clear_recent_projects)
+    fn take_forget_error(&self) -> Option<EditorHostError> {
+        let mut work = self.work();
+        (!work.failures.is_empty()).then(|| work.failures.remove(0))
     }
 }
 

@@ -1,27 +1,34 @@
 use std::cell::RefCell;
+use std::io::BufRead;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::{Child, ExitStatus};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
-use acacia_editor::host::object;
 use acacia_editor::project::open_project_into_state;
-use acacia_editor::session::EditorSession;
+use acacia_editor::project::{RouteWorkerError, resolve_acacia_binary};
 use acacia_editor::state::EditorState;
 use acacia_editor_protocol::editor_lock::{EditorLockError, ensure_closed};
-use acacia_editor_protocol::routes::{LauncherRoute, api};
-use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind, EditorHostRequest};
+use acacia_editor_protocol::routes::api;
+use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind};
 use acacia_project::manifest::normalize_project_dir_input;
+
+use crate::launcher::{failure_reason, run_route, start_editor_command};
 
 pub mod workflow;
 
 /// Owns the process policy for opening a project in a separate editor window.
 ///
 /// The current editor remains a single-project session. Opening or creating a
-/// different project therefore launches a clean child process instead of
+/// different project therefore has the launcher start another editor, through
+/// its route for that, which the `acacia` command line runs, instead of
 /// replacing the current session's world, render state, or action closures.
 #[derive(Debug)]
 pub struct ProjectWindowCoordinator {
-    editor_executable: PathBuf,
-    children: RefCell<Vec<Child>>,
+    acacia: Result<PathBuf, RouteWorkerError>,
+    children: RefCell<Vec<StartingEditor>>,
+    /// What went wrong with the starts that ended, for the console.
+    failures: RefCell<Vec<String>>,
     pub draft: RefCell<crate::new_project::NewProjectDraft>,
 }
 
@@ -30,7 +37,7 @@ pub enum ProjectWindowError {
     /// An editor has the project open, or its lock could not be read.
     #[error(transparent)]
     EditorLock(#[from] EditorLockError),
-    /// The project does not open, or the launcher could not create or list it.
+    /// The project does not open, or the launcher could not create it.
     #[error("{}", .0.message)]
     Project(EditorHostError),
     #[error("the project was prepared but its editor window could not start: {0}")]
@@ -38,27 +45,36 @@ pub enum ProjectWindowError {
 }
 
 impl ProjectWindowCoordinator {
-    fn new(editor_executable: PathBuf) -> Self {
+    fn new(acacia: Result<PathBuf, RouteWorkerError>) -> Self {
         Self {
-            editor_executable,
+            acacia,
             children: RefCell::new(Vec::new()),
+            failures: RefCell::new(Vec::new()),
             draft: RefCell::default(),
         }
     }
 
-    /// Bind child-window launches to the exact editor executable that owns the
-    /// composition root. A macOS app-bundle run resolves to the binary inside
-    /// the bundle, which is also the correct target for a sibling window.
-    pub fn from_current_process() -> std::io::Result<Self> {
-        Ok(Self::new(std::env::current_exe()?))
+    /// Start other windows through the `acacia` command line that ships with
+    /// the running editor. One that is not there is reported when a window is
+    /// to open, not before.
+    pub fn from_installed_cli() -> Self {
+        Self::new(resolve_acacia_binary())
     }
 
-    /// Validate and record an existing project before launching its editor, and
-    /// answer the project's name.
-    /// The supplied session remains loaded with its current project. A project
-    /// that is open already is refused here, where the user sees why: the
-    /// editor launched on it would be refused by the project's lock and exit.
-    pub fn open(&self, session: &mut EditorSession, project_root: &Path) -> Result<String, ProjectWindowError> {
+    fn acacia(&self) -> std::io::Result<&Path> {
+        self.acacia
+            .as_deref()
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::NotFound, error.to_string()))
+    }
+
+    /// Validate an existing project before launching its editor, and answer the
+    /// project's name. The launcher puts the project on its list as it starts
+    /// the editor.
+    /// The editor opens beside this one, which remains loaded with its current
+    /// project. A project that is open already is refused here, where the user
+    /// sees why: the editor launched on it would be refused by the project's
+    /// lock and exit.
+    pub fn open(&self, project_root: &Path) -> Result<String, ProjectWindowError> {
         if let Ok(project_dir) = normalize_project_dir_input(project_root) {
             ensure_closed(&project_dir)?;
         }
@@ -69,67 +85,109 @@ impl ProjectWindowCoordinator {
                     message: error.to_string(),
                 })
             })?;
-        session
-            .record_opened_project(&project.project_dir)
-            .map_err(ProjectWindowError::Project)?;
         self.spawn_project_window(&project.project_dir)
             .map_err(ProjectWindowError::Spawn)?;
         Ok(project.name)
     }
 
-    /// Have the launcher create the project before launching its editor. The
-    /// supplied session remains loaded with its current project.
-    pub fn create(
-        &self,
-        session: &mut EditorSession,
-        project_root: &Path,
-        template_id: &str,
-    ) -> Result<(), ProjectWindowError> {
-        let request = EditorHostRequest::new(api::LAUNCHER_PROJECTS_CREATE)
-            .with_argument("path", project_root.display().to_string().into())
-            .with_argument("options", object([("templateId", template_id.into())]));
-        let created = session.dispatch_launcher_route(LauncherRoute::LauncherLauncherCreateProject, &request);
-        if let Some(error) = created.error {
-            return Err(ProjectWindowError::Project(error));
-        }
+    /// Have the launcher create the project before launching its editor.
+    pub fn create(&self, project_root: &Path, template_id: &str) -> Result<(), ProjectWindowError> {
+        let arguments = serde_json::json!({
+            "path": project_root.display().to_string(),
+            "options": {"templateId": template_id},
+        });
+        let acacia = self.acacia().map_err(ProjectWindowError::Spawn)?;
+        run_route(acacia, api::LAUNCHER_PROJECTS_CREATE, &arguments).map_err(ProjectWindowError::Project)?;
         self.spawn_project_window(project_root)
             .map_err(ProjectWindowError::Spawn)
     }
 
-    /// Launch one editor process without forwarding parent process probes or
-    /// its live-control socket. Those settings identify this process only and
-    /// would otherwise make sibling windows contend for the same endpoint or
-    /// unexpectedly enter a test-only startup mode.
+    /// Have the launcher start one editor process on `project_root`. The
+    /// `acacia` that asks it to does not wait for it, and ends once that editor
+    /// is ready.
     fn spawn_project_window(&self, project_root: &Path) -> std::io::Result<()> {
         self.reap_finished();
-        let child = self.command_for_project(project_root).spawn()?;
-        self.children.borrow_mut().push(child);
+        let mut child = start_editor_command(self.acacia()?, project_root).spawn()?;
+        let last_line = child
+            .stderr
+            .take()
+            .map(|stderr| std::thread::spawn(move || last_line_of(stderr)));
+        let project = project_root.file_name().unwrap_or(project_root.as_os_str());
+        self.children.borrow_mut().push(StartingEditor {
+            project: project.to_string_lossy().into_owned(),
+            child,
+            ended: None,
+            last_line,
+        });
         Ok(())
     }
 
+    /// Collect the starts that ended, and answer how many did. A start the
+    /// launcher refused, or that failed, leaves what it said for
+    /// [`Self::take_start_failures`].
     pub fn reap_finished(&self) -> usize {
-        reap_finished_children(&mut self.children.borrow_mut())
+        reap_finished_children(&mut self.children.borrow_mut(), &mut self.failures.borrow_mut())
     }
 
-    fn command_for_project(&self, project_root: &Path) -> Command {
-        acacia_project::toolchain::editor_process_command(&self.editor_executable, project_root)
+    /// What the starts that ended unwell said, once, each with the project's name.
+    pub fn take_start_failures(&self) -> Vec<String> {
+        std::mem::take(&mut self.failures.borrow_mut())
     }
+}
+
+/// An `acacia` that starts an editor, and the last line it prints on standard
+/// error, read as it goes so that no pipe fills.
+#[derive(Debug)]
+struct StartingEditor {
+    project: String,
+    child: Child,
+    /// How it ended, and when this saw that.
+    ended: Option<(ExitStatus, Instant)>,
+    last_line: Option<JoinHandle<Option<String>>>,
+}
+
+fn last_line_of(stderr: impl std::io::Read) -> Option<String> {
+    let lines = std::io::BufReader::new(stderr).split(b'\n').map_while(Result::ok);
+    let printed = lines.map(|line| String::from_utf8_lossy(&line).trim_end().to_owned());
+    printed.filter(|line| !line.is_empty()).last()
 }
 
 impl Drop for ProjectWindowCoordinator {
     fn drop(&mut self) {
-        reap_finished_children(self.children.get_mut());
+        reap_finished_children(self.children.get_mut(), self.failures.get_mut());
     }
 }
 
-fn reap_finished_children(children: &mut Vec<Child>) -> usize {
+/// How long after its end a start waits for the rest of what it printed. A
+/// process it left running can hold its pipe open for good.
+const OUTPUT_GRACE: Duration = Duration::from_secs(2);
+
+fn reap_finished_children(children: &mut Vec<StartingEditor>, failures: &mut Vec<String>) -> usize {
     let mut reaped = 0;
-    children.retain_mut(|child| match child.try_wait() {
-        Ok(Some(_)) => {
-            reaped += 1;
-            false
+    children.retain_mut(|starting| {
+        let status = match starting.ended {
+            Some((status, _)) => status,
+            None => match starting.child.try_wait() {
+                Ok(Some(status)) => {
+                    starting.ended = Some((status, Instant::now()));
+                    status
+                }
+                Ok(None) | Err(_) => return true,
+            },
+        };
+        let waited = starting.ended.map_or(Duration::ZERO, |(_, at)| at.elapsed());
+        let read = starting.last_line.as_ref().is_none_or(JoinHandle::is_finished);
+        if !status.success() && !read && waited < OUTPUT_GRACE {
+            return true;
         }
-        Ok(None) | Err(_) => true,
+        reaped += 1;
+        if !status.success() {
+            let said = starting.last_line.take_if(|reader| reader.is_finished());
+            let said = said.and_then(|reader| reader.join().ok().flatten()).unwrap_or_default();
+            let reason = failure_reason(&said, api::LAUNCHER_EDITOR_START, status);
+            failures.push(format!("Could not start an editor on {}: {reason}", starting.project));
+        }
+        false
     });
     reaped
 }

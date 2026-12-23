@@ -308,16 +308,6 @@ pub fn register_project(
     })
 }
 
-/// Put the project at `path`, which an editor opens, on the list as the
-/// project opened last.
-pub fn record_opened_project(
-    store: &LauncherStore,
-    config: &mut LauncherConfig,
-    path: impl AsRef<Path>,
-) -> Result<ProjectInfo, LauncherError> {
-    list_project(store, config, path.as_ref(), mark_recent)
-}
-
 fn list_project(
     store: &LauncherStore,
     config: &mut LauncherConfig,
@@ -335,37 +325,6 @@ fn list_project(
     store.save_config(config)?;
     let last_opened_unix = last_opened(config, &path);
     Ok(project_info(config, path, last_opened_unix))
-}
-
-/// A project opened before, as a menu of them names it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecentProject {
-    /// The name its `acacia.toml` gives, or its folder's when that does not
-    /// load.
-    pub name: String,
-    pub path: PathBuf,
-}
-
-/// The projects opened last, the latest first, as the state file holds them
-/// now. This only reads, so a program that watches the file can ask each time
-/// it changes; a file that cannot be read gives none.
-pub fn recent_projects(store: &LauncherStore) -> Vec<RecentProject> {
-    store
-        .recent_records()
-        .into_iter()
-        .map(|record| RecentProject {
-            name: match ProjectManifest::load(&record.path) {
-                Ok(manifest) => manifest.project.name,
-                Err(_) => record
-                    .path
-                    .file_name()
-                    .unwrap_or(record.path.as_os_str())
-                    .to_string_lossy()
-                    .into_owned(),
-            },
-            path: record.path,
-        })
-        .collect()
 }
 
 /// Drop the recent projects that would not open any more. They stay on the

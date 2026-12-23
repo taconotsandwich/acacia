@@ -86,25 +86,34 @@ fn malformed_project_recovers_without_loading_its_extensions() {
     assert!(prepared.session.project_path().is_empty());
 }
 
-/// The startup project goes on the launcher's list in the user's folders the
-/// editor is handed, and without them the session keeps no list.
+/// The session shows the recent projects of the launcher it is given, and
+/// without one it keeps no list. The editor writes none of the launcher's files.
+#[cfg(unix)]
 #[test]
-fn startup_lists_its_project_only_with_the_launcher_it_is_given() {
+fn startup_shows_the_recent_projects_only_of_the_launcher_it_is_given() {
     let state = tempfile::tempdir().unwrap();
     let paths = acacia_paths::AcaciaPaths::from_root(state.path());
+    let acacia = state.path().join("acacia");
+    let listed = r#"[{"path":"/work/forest","name":"forest","lastOpened":"2026-01-01T00:00:00Z"}]"#;
+    acacia_process_supervisor::write_executable(&acacia, format!("#!/bin/sh\necho '{listed}'\n").as_bytes()).unwrap();
     let project = tempfile::tempdir().unwrap();
     write_render_project(project.path(), "\"acacia-rendering2d\", \"acacia-rendering3d\"");
-    let root = project.path().canonicalize().unwrap();
 
     let without = prepare_editor(project.path(), true, None, &|_| {}).unwrap();
     assert!(without.session.recent_projects().is_empty());
-    assert!(!paths.launcher_state_file().exists());
 
-    let with = prepare_editor(project.path(), true, Some(&paths), &|_| {}).unwrap();
+    let launcher = crate::launcher::CliLauncher::new(acacia, &paths);
+    let with = prepare_editor(project.path(), true, Some(launcher), &|_| {}).unwrap();
+    let mut with = with;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while with.session.recent_projects().is_empty() && std::time::Instant::now() < deadline {
+        with.session.reread_recent_projects();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
     let recents = with.session.recent_projects();
     assert_eq!(recents.len(), 1, "{recents:?}");
-    assert_eq!(Path::new(&recents[0].path), root);
-    assert!(paths.launcher_state_file().is_file());
+    assert_eq!(recents[0].name, "forest");
+    assert!(!paths.launcher_state_file().exists());
 }
 
 #[test]

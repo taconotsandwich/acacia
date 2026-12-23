@@ -49,7 +49,6 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-import = { path = "../acacia-import", default-features = false }
-acacia-launcher = { path = "../acacia-launcher" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
@@ -97,6 +96,7 @@ acacia-inspection = { path = "../acacia-inspection", features = ["profiler"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
 acacia-play-child = { path = "../acacia-play-child", default-features = false }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 # Tests run linked package editors as the editor app does.
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host", "plugin"] }
 # A package editor crate the tests link, as the editor app links its packages'.

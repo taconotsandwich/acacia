@@ -2,7 +2,6 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
-using Acacia.Editor.Launcher;
 using Acacia.Editor.Packages;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.World;
@@ -320,21 +319,6 @@ internal static partial class NativeEditorHostWire
             return AssetInfoValue(value);
         }
 
-        if (nonNullableExpectedType == typeof(LauncherSettings))
-        {
-            return LauncherSettingsValue(value);
-        }
-
-        if (nonNullableExpectedType == typeof(LauncherProjectStatus))
-        {
-            return LauncherProjectStatusValue(value);
-        }
-
-        if (nonNullableExpectedType == typeof(LauncherProjectInfo))
-        {
-            return LauncherProjectInfoValue(value);
-        }
-
         if (nonNullableExpectedType == typeof(AssetSearchResult))
         {
             return AssetSearchResultValue(value);
@@ -403,11 +387,6 @@ internal static partial class NativeEditorHostWire
         if (expectedType == typeof(IReadOnlyList<AssetImporterDescriptor>))
         {
             return value.AsList().Select(AssetImporterDescriptorValue).ToArray();
-        }
-
-        if (expectedType == typeof(IReadOnlyList<LauncherProjectInfo>))
-        {
-            return value.AsList().Select(LauncherProjectInfoValue).ToArray();
         }
 
         if (expectedType == typeof(IReadOnlyList<AssetInfo>))

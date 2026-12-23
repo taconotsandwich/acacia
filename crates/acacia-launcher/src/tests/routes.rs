@@ -67,7 +67,12 @@ impl Fixture {
 
     /// The names of the listed projects, in order.
     fn listed(&self) -> Vec<String> {
-        let list = self.ask(api::LAUNCHER_PROJECTS_LIST, json!({}));
+        self.names(json!({}))
+    }
+
+    /// The names of the projects `Projects.List` answers `arguments` with.
+    fn names(&self, arguments: serde_json::Value) -> Vec<String> {
+        let list = self.ask(api::LAUNCHER_PROJECTS_LIST, arguments);
         let projects = list.as_array().unwrap().iter();
         projects
             .map(|project| project["name"].as_str().unwrap().to_owned())
@@ -485,4 +490,52 @@ fn a_start_looks_for_the_editor_that_ships_with_the_running_program() {
     let mut request = EditorHostRequest::new(api::LAUNCHER_EDITOR_START);
     request.arguments = start_arguments(arguments);
     assert_eq!(start_editor(&fixture.store, &request).err(), Some(error));
+}
+
+impl Fixture {
+    /// The folders of the recent projects, the one opened last first.
+    fn recent(&self) -> Vec<String> {
+        let recent = self.store.load_config().unwrap().config.recent_projects;
+        recent
+            .iter()
+            .map(|record| record.path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect()
+    }
+}
+
+#[test]
+fn forgetting_the_recent_projects_keeps_every_project_listed() {
+    let fixture = Fixture::new();
+    for name in ["kept", "gone", "also-kept"] {
+        fixture.create(name);
+    }
+    fs::remove_dir_all(fixture.temp.path().join("projects/gone")).unwrap();
+    let listed = fixture.listed();
+    let recent = json!({"recentOnly": true});
+    assert_eq!(fixture.names(recent.clone()), listed);
+
+    let pruned = fixture.send(api::LAUNCHER_PROJECTS_CLEAR_RECENT, json!({"missingOnly": true}));
+    assert_eq!(pruned, EditorHostResponse::success(None));
+    assert_eq!(fixture.recent(), ["also-kept", "kept"]);
+    assert_eq!(fixture.names(recent.clone()), ["also-kept", "kept"]);
+    assert_eq!(fixture.listed(), listed);
+
+    let cleared = fixture.send(api::LAUNCHER_PROJECTS_CLEAR_RECENT, json!({}));
+    assert_eq!(cleared, EditorHostResponse::success(None));
+    assert!(fixture.recent().is_empty());
+    assert!(fixture.names(recent).is_empty());
+    assert_eq!(fixture.listed(), listed);
+}
+
+#[test]
+fn which_projects_to_list_or_forget_is_a_bool() {
+    let fixture = Fixture::new();
+
+    for (route, arguments) in [
+        (api::LAUNCHER_PROJECTS_LIST, json!({"recentOnly": "yes"})),
+        (api::LAUNCHER_PROJECTS_CLEAR_RECENT, json!({"missingOnly": "yes"})),
+    ] {
+        let error = fixture.refused(route, arguments);
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{route}");
+    }
 }
