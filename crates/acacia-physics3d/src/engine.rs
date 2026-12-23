@@ -11,6 +11,8 @@ use smallvec::SmallVec;
 
 use crate::components::Rigidbody3D;
 use crate::events::{CollisionEvent3D, ContactPoint3D};
+use crate::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
+use crate::resources::settings::PhysicsSettings3D;
 
 pub fn check_set_gravity_scale(_current: &Rigidbody3D, value: f32) -> Result<f32, RigidbodyError> {
     if value.is_finite() && value >= 0.0 {
@@ -131,3 +133,28 @@ pub fn collision_event_3d(
 pub fn collision_event_3d_contacts_offset() -> usize {
     CollisionEvent3D::contacts_offset()
 }
+
+/// `filter` with [`QueryTriggerMode3D::UseGlobal`] resolved against
+/// `settings`: it collides with triggers when
+/// [`PhysicsSettings3D::queries_hit_triggers`] is on, or when there are no
+/// settings, and ignores them otherwise. Every other field passes through.
+///
+/// The C ABI and the Rust script queries both resolve a filter here, so a
+/// query from C# and one from Rust see triggers the same way.
+pub fn resolve_query_filter_3d(
+    filter: PhysicsQueryFilter3D,
+    settings: Option<&PhysicsSettings3D>,
+) -> PhysicsQueryFilter3D {
+    let trigger_mode = match filter.trigger_mode {
+        QueryTriggerMode3D::UseGlobal if settings.is_none_or(|settings| settings.queries_hit_triggers) => {
+            QueryTriggerMode3D::Collide
+        }
+        QueryTriggerMode3D::UseGlobal => QueryTriggerMode3D::Ignore,
+        mode => mode,
+    };
+    PhysicsQueryFilter3D { trigger_mode, ..filter }
+}
+
+#[cfg(test)]
+#[path = "tests/engine/mod.rs"]
+mod tests;

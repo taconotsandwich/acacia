@@ -1,0 +1,294 @@
+//! [`Physics3D`], the Rust script twin of the C# `Physics3D` static class:
+//! the world's gravity, the debug drawing switches and the scene queries.
+//!
+//! Each function reaches the world only through the `ScriptCtx` by-name
+//! resource API, never through a type id of the calling image, so it holds in
+//! a script plugin as in the host. A declared-access script declares what a
+//! function reads in `resource_read` and what it writes in `resource_write`:
+//! the queries read `PhysicsWorld3D` and `PhysicsSettings3D`, gravity reads or
+//! writes `PhysicsSettings3D`, and the debug switches read or write
+//! `PhysicsDebugConfig`.
+//!
+//! A query resolves its filter's [`QueryTriggerMode3D::UseGlobal`] with
+//! [`resolve_query_filter_3d`], the rule the C ABI applies. With no
+//! `PhysicsWorld3D` a query answers as the C ABI answers C#: no hit, no
+//! overlap, `false`.
+//!
+//! [`QueryTriggerMode3D::UseGlobal`]: crate::QueryTriggerMode3D::UseGlobal
+
+use acacia_script_host::ctx::ScriptCtx;
+use glam::{Quat, Vec3};
+
+use crate::engine::resolve_query_filter_3d;
+use crate::{
+    ColliderShape3D, PhysicsDebugConfig, PhysicsDebugFlags, PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D,
+    PhysicsSettings3D, PhysicsWorld3D,
+};
+
+/// The 3D physics world as a script reaches it: gravity, debug drawing and
+/// the scene queries.
+pub struct Physics3D;
+
+impl Physics3D {
+    /// The gravity of the 3D physics world, or `None` when there are no
+    /// physics settings.
+    pub fn gravity(ctx: &ScriptCtx<'_>) -> Option<Vec3> {
+        ctx.resource::<PhysicsSettings3D>().map(|settings| settings.gravity)
+    }
+
+    /// Set the gravity of the 3D physics world. A gravity that is not finite
+    /// is not written, since the physics step refuses such settings, and
+    /// nothing is written when there are no physics settings.
+    pub fn set_gravity(ctx: &mut ScriptCtx<'_>, gravity: Vec3) {
+        if !gravity.is_finite() {
+            return;
+        }
+        if let Some(mut settings) = ctx.resource_mut::<PhysicsSettings3D>() {
+            settings.gravity = gravity;
+        }
+    }
+
+    /// Whether the physics debug shapes are drawn; `false` when there is no
+    /// debug configuration.
+    pub fn debug_draw(ctx: &ScriptCtx<'_>) -> bool {
+        ctx.resource::<PhysicsDebugConfig>()
+            .is_some_and(|config| config.enabled)
+    }
+
+    /// Turn the physics debug drawing on or off. Nothing is written when
+    /// there is no debug configuration.
+    pub fn set_debug_draw(ctx: &mut ScriptCtx<'_>, enabled: bool) {
+        if let Some(mut config) = ctx.resource_mut::<PhysicsDebugConfig>() {
+            config.enabled = enabled;
+        }
+    }
+
+    /// The categories the physics debug drawing draws; the default
+    /// configuration's when there is no debug configuration.
+    pub fn debug_flags(ctx: &ScriptCtx<'_>) -> PhysicsDebugFlags {
+        ctx.resource::<PhysicsDebugConfig>()
+            .map_or_else(|| PhysicsDebugConfig::default().flags, |config| config.flags)
+    }
+
+    /// Set the categories the physics debug drawing draws. Nothing is written
+    /// when there is no debug configuration.
+    pub fn set_debug_flags(ctx: &mut ScriptCtx<'_>, flags: PhysicsDebugFlags) {
+        if let Some(mut config) = ctx.resource_mut::<PhysicsDebugConfig>() {
+            config.flags = flags;
+        }
+    }
+
+    /// The closest collider a ray from `origin` along `direction` hits within
+    /// `max_distance`, or `None`.
+    pub fn raycast(
+        ctx: &ScriptCtx<'_>,
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        filter: PhysicsQueryFilter3D,
+    ) -> Option<PhysicsHit3D> {
+        query(ctx, filter, |world, filter| {
+            world.raycast(origin, direction, max_distance, filter)
+        })
+    }
+
+    /// Every collider a ray from `origin` along `direction` hits within
+    /// `max_distance`, closest first.
+    pub fn raycast_all(
+        ctx: &ScriptCtx<'_>,
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        filter: PhysicsQueryFilter3D,
+    ) -> Vec<PhysicsHit3D> {
+        query(ctx, filter, |world, filter| {
+            world.raycast_all(origin, direction, max_distance, filter)
+        })
+    }
+
+    /// The closest collider a sphere of `radius` cast from `origin` along
+    /// `direction` hits within `max_distance`, or `None`.
+    pub fn sphere_cast(
+        ctx: &ScriptCtx<'_>,
+        origin: Vec3,
+        radius: f32,
+        direction: Vec3,
+        max_distance: f32,
+        filter: PhysicsQueryFilter3D,
+    ) -> Option<PhysicsHit3D> {
+        query(ctx, filter, |world, filter| {
+            world.sphere_cast(origin, radius, direction, max_distance, filter)
+        })
+    }
+
+    /// The closest collider a capsule at `center`, turned by `rotation`, hits
+    /// when cast along `direction` within `max_distance`, or `None`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn capsule_cast(
+        ctx: &ScriptCtx<'_>,
+        center: Vec3,
+        half_height: f32,
+        radius: f32,
+        rotation: Quat,
+        direction: Vec3,
+        max_distance: f32,
+        filter: PhysicsQueryFilter3D,
+    ) -> Option<PhysicsHit3D> {
+        query(ctx, filter, |world, filter| {
+            world.capsule_cast(center, half_height, radius, rotation, direction, max_distance, filter)
+        })
+    }
+
+    /// The closest collider a box of `half_extents` at `center`, turned by
+    /// `rotation`, hits when cast along `direction` within `max_distance`, or
+    /// `None`.
+    pub fn box_cast(
+        ctx: &ScriptCtx<'_>,
+        center: Vec3,
+        half_extents: Vec3,
+        rotation: Quat,
+        direction: Vec3,
+        max_distance: f32,
+        filter: PhysicsQueryFilter3D,
+    ) -> Option<PhysicsHit3D> {
+        query(ctx, filter, |world, filter| {
+            world.box_cast(center, half_extents, rotation, direction, max_distance, filter)
+        })
+    }
+
+    /// The closest collider `shape` at `origin`, turned by `rotation`, hits
+    /// when cast along `direction` within `max_distance`, or `None`.
+    pub fn shape_cast(
+        ctx: &ScriptCtx<'_>,
+        shape: &ColliderShape3D,
+        origin: Vec3,
+        rotation: Quat,
+        direction: Vec3,
+        max_distance: f32,
+        filter: PhysicsQueryFilter3D,
+    ) -> Option<PhysicsHit3D> {
+        query(ctx, filter, |world, filter| {
+            world.shape_cast(shape, origin, rotation, direction, max_distance, filter)
+        })
+    }
+
+    /// Whether any collider overlaps a sphere of `radius` at `center`.
+    pub fn check_sphere(ctx: &ScriptCtx<'_>, center: Vec3, radius: f32, filter: PhysicsQueryFilter3D) -> bool {
+        query(ctx, filter, |world, filter| world.check_sphere(center, radius, filter))
+    }
+
+    /// Whether any collider overlaps a capsule at `center`, turned by
+    /// `rotation`.
+    pub fn check_capsule(
+        ctx: &ScriptCtx<'_>,
+        center: Vec3,
+        half_height: f32,
+        radius: f32,
+        rotation: Quat,
+        filter: PhysicsQueryFilter3D,
+    ) -> bool {
+        query(ctx, filter, |world, filter| {
+            world.check_capsule(center, half_height, radius, rotation, filter)
+        })
+    }
+
+    /// Whether any collider overlaps a box of `half_extents` at `center`,
+    /// turned by `rotation`.
+    pub fn check_box(
+        ctx: &ScriptCtx<'_>,
+        center: Vec3,
+        half_extents: Vec3,
+        rotation: Quat,
+        filter: PhysicsQueryFilter3D,
+    ) -> bool {
+        query(ctx, filter, |world, filter| {
+            world.check_box(center, half_extents, rotation, filter)
+        })
+    }
+
+    /// Whether any collider contains `point`.
+    pub fn check_point(ctx: &ScriptCtx<'_>, point: Vec3, filter: PhysicsQueryFilter3D) -> bool {
+        query(ctx, filter, |world, filter| world.check_point(point, filter))
+    }
+
+    /// Every collider overlapping a sphere of `radius` at `center`.
+    pub fn overlap_sphere(
+        ctx: &ScriptCtx<'_>,
+        center: Vec3,
+        radius: f32,
+        filter: PhysicsQueryFilter3D,
+    ) -> Vec<PhysicsOverlap3D> {
+        query(ctx, filter, |world, filter| {
+            world.overlap_sphere(center, radius, filter)
+        })
+    }
+
+    /// Every collider overlapping a capsule at `center`, turned by
+    /// `rotation`.
+    pub fn overlap_capsule(
+        ctx: &ScriptCtx<'_>,
+        center: Vec3,
+        half_height: f32,
+        radius: f32,
+        rotation: Quat,
+        filter: PhysicsQueryFilter3D,
+    ) -> Vec<PhysicsOverlap3D> {
+        query(ctx, filter, |world, filter| {
+            world.overlap_capsule(center, half_height, radius, rotation, filter)
+        })
+    }
+
+    /// Every collider overlapping a box of `half_extents` at `center`, turned
+    /// by `rotation`.
+    pub fn overlap_box(
+        ctx: &ScriptCtx<'_>,
+        center: Vec3,
+        half_extents: Vec3,
+        rotation: Quat,
+        filter: PhysicsQueryFilter3D,
+    ) -> Vec<PhysicsOverlap3D> {
+        query(ctx, filter, |world, filter| {
+            world.overlap_box(center, half_extents, rotation, filter)
+        })
+    }
+
+    /// Every collider containing `point`.
+    pub fn point_inside(ctx: &ScriptCtx<'_>, point: Vec3, filter: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+        query(ctx, filter, |world, filter| world.point_inside(point, filter))
+    }
+
+    /// The smallest move that pushes `shape` at `origin`, turned by
+    /// `rotation`, out of every collider it overlaps, keeping `skin_width`
+    /// of clearance; `None` when there is no physics world.
+    pub fn depenetration(
+        ctx: &ScriptCtx<'_>,
+        shape: &ColliderShape3D,
+        origin: Vec3,
+        rotation: Quat,
+        skin_width: f32,
+        filter: PhysicsQueryFilter3D,
+    ) -> Option<Vec3> {
+        query(ctx, filter, |world, filter| {
+            Some(world.depenetration(shape, origin, rotation, skin_width, filter))
+        })
+    }
+}
+
+/// `run` over the 3D physics world with `filter` resolved by
+/// [`resolve_query_filter_3d`] against the physics settings, or `R`'s default
+/// (no hit, no overlap, `false`) when there is no physics world.
+fn query<R: Default>(
+    ctx: &ScriptCtx<'_>,
+    filter: PhysicsQueryFilter3D,
+    run: impl FnOnce(&PhysicsWorld3D, PhysicsQueryFilter3D) -> R,
+) -> R {
+    let Some(world) = ctx.resource::<PhysicsWorld3D>() else {
+        return R::default();
+    };
+    let settings = ctx.resource::<PhysicsSettings3D>();
+    run(&world, resolve_query_filter_3d(filter, settings.as_deref()))
+}
+
+#[cfg(test)]
+#[path = "tests/script_world/mod.rs"]
+mod tests;

@@ -8,7 +8,8 @@ use acacia_physics_core::RigidbodyError;
 use glam::{BVec2, Vec2};
 use smallvec::SmallVec;
 
-use crate::components::{Interpolation, Rigidbody2D};
+use crate::components::{Interpolation, Rigidbody2D, WorldId2D};
+use crate::resources::{PhysicsSettings2D, PhysicsWorlds2D};
 
 /// Fewest points an edge shape needs: one segment.
 pub const EDGE_MIN_POINTS: usize = 2;
@@ -125,6 +126,49 @@ pub fn collision_event_2d(
         total_tangent_impulse,
         relative_velocity,
     )
+}
+
+/// The gravity of 2D physics world `id`: the world's own once it exists. The
+/// default world takes its gravity from the settings when it is created, so
+/// until then it answers the settings' gravity; any other world answers
+/// `None` until it exists.
+///
+/// The C ABI and the Rust script `Physics2D::gravity` both read gravity
+/// here.
+pub fn gravity_2d(
+    worlds: Option<&PhysicsWorlds2D>,
+    settings: Option<&PhysicsSettings2D>,
+    id: WorldId2D,
+) -> Option<Vec2> {
+    worlds
+        .and_then(|worlds| worlds.get(id))
+        .map(|world| world.gravity)
+        .or_else(|| {
+            settings
+                .filter(|_| id == WorldId2D::default())
+                .map(|settings| settings.gravity)
+        })
+}
+
+/// Set the gravity of 2D physics world `id`, creating the world. The default
+/// world's gravity is also the gravity every world created later starts
+/// with.
+///
+/// With [`apply_set_settings_gravity_2d`] this is what a gravity write does,
+/// from the C ABI and from the Rust script `Physics2D::set_gravity`.
+pub fn apply_set_gravity_2d(worlds: &mut PhysicsWorlds2D, id: WorldId2D, gravity: Vec2) {
+    if id == WorldId2D::default() {
+        worlds.default_gravity = gravity;
+    }
+    worlds.get_or_default(id).gravity = gravity;
+}
+
+/// Set the settings' gravity when `id` is the default world, whose gravity
+/// the settings hold; the gravity of any other world leaves them as they are.
+pub fn apply_set_settings_gravity_2d(settings: &mut PhysicsSettings2D, id: WorldId2D, gravity: Vec2) {
+    if id == WorldId2D::default() {
+        settings.gravity = gravity;
+    }
 }
 
 #[cfg(test)]

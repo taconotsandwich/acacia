@@ -26,8 +26,9 @@ Package: `acacia-physics3d`. Zone: runtime.
 | `queries` | `PhysicsQueryFilter3D`, `QueryTriggerMode3D`, `PhysicsHit3D`, `PhysicsOverlap3D`; shape casts and depenetration take a `ColliderShape3D` |
 | `resources` | `PhysicsWorld3D`, `PhysicsSettings3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |
 | `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
-| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody3D`, what an unbuilt body reads as its mass and center of mass, field-offset probes, and the `CollisionEvent3D` backend constructor |
+| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody3D`, what an unbuilt body reads as its mass and center of mass, field-offset probes, the `CollisionEvent3D` backend constructor, and `resolve_query_filter_3d`, the `QueryTriggerMode3D::UseGlobal` rule |
 | `node_descriptors` | `register_rigidbody_descriptor_3d`, `register_collider_descriptor_3d`, `register_character_controller_descriptor_3d` |
+| `script_world` (`native-scripts`) | `Physics3D`, the Rust script twin of the C# `Physics3D` statics: gravity, debug drawing and the scene queries, reached through `ScriptCtx` resources |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -93,19 +94,18 @@ Package: `acacia-physics3d`. Zone: runtime.
    while the entity's rigidbody is disabled.
 8. `authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`).
-9. `CollisionEvent3D::relative_velocity` is `entity_b`'s body velocity
-   minus `entity_a`'s as the step began. The engine event carries it in
-   `f32_4..6` after the normal and tangent impulses; C# gives each
-   receiver the other node's velocity relative to its own.
-10. A Rust script's `Rigidbody3D` call writes `PhysicsWorld3D` or
-    `ForceBuffer3D` at once, through `ScriptCtx`, and refuses with
-    `RigidbodyError` what the C ABI refuses. `ForceBuffer3D` is a type of
-    its own, not an alias of the shared buffer, because a script reaches a
-    resource by its bare type name and the 2D buffer would share it.
-11. The sync sets each active body's pose from its transform every step,
-    dropping the kinematic target a backend holds, so `PhysicsWorld3D`
-    keeps a built body's `move_position` and `move_rotation` and asks
-    again once after the sync, from the pose a transform write gave it.
+9. `CollisionEvent3D::relative_velocity` is `entity_b`'s body velocity minus `entity_a`'s as the step began. The
+   engine event carries it in `f32_4..6` after the normal and tangent impulses; C# gives each receiver the other
+   node's velocity relative to its own.
+10. A Rust script's `Rigidbody3D` call writes `PhysicsWorld3D` or `ForceBuffer3D` at once, through `ScriptCtx`, and
+    refuses with `RigidbodyError` what the C ABI refuses. `ForceBuffer3D` is a type of its own, not an alias of the
+    shared buffer, because a script reaches a resource by its bare type name and the 2D buffer would share it.
+11. The sync sets each active body's pose from its transform every step, dropping the kinematic target a backend
+    holds, so `PhysicsWorld3D` keeps a built body's `move_position` and `move_rotation` and asks again once after the
+    sync, from the pose a transform write gave it.
+12. A query's `QueryTriggerMode3D::UseGlobal` resolves in one place, `engine::resolve_query_filter_3d`, which the C
+    ABI and `Physics3D` both call. Without a `PhysicsWorld3D` a `Physics3D` query answers no hit, no overlap or
+    `false`, as the C ABI answers C#.
 
 ## Dependencies
 
@@ -125,16 +125,14 @@ Package: `acacia-physics3d`. Zone: runtime.
 - `authoring`: forwards `authoring` to `acacia-api-desc`, `acacia-app`, `acacia-binary`, `acacia-node` and
   `acacia-physics-core`, and implements `AuthoringSettingsProvider` for `PhysicsSettings3D`. Turned on by the
   `editor-host` feature of `acacia-runtime` and by `acacia-editor-manifest`.
-- `native-scripts`: the `Rigidbody3D` script calls, and the
-  `CharacterController3D` one of `acacia-physics-core`. Turned on by the
-  `script` feature of `acacia`.
+- `native-scripts`: the `Rigidbody3D` and `Physics3D` script calls, and the `CharacterController3D` one of
+  `acacia-physics-core`. Turned on by the `script` feature of `acacia` and, for the tests, the self edge.
 
 ## Testing
 
-- Unit tests under `src/tests/` (components, events, node descriptors,
-  queries, settings, debug, world, character, step, writeback, publish)
-  run without a real backend; the rigidbody script calls run in a
-  `ScriptHarness` over a backend that keeps hand-built bodies.
+- Unit tests under `src/tests/` (components, events, node descriptors, queries, settings, debug, world, character,
+  step, writeback, publish) run without a real backend; the rigidbody script calls and `Physics3D` run in a
+  `ScriptHarness` over the `test_support` backend, which keeps hand-built bodies and records the queries it is asked.
   Backend-driven tests live in `acacia-physics3d-rapier`.
 - Steps: `physics.3d-api`, `isolation.editor-runtime-3d-check`,
   `tilemap.tilemap3d-physics`, `tilemap.tilemap3d-collision`,
@@ -142,8 +140,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 ## Entry points
 
-- The public systems, scheduled by `PhysicsPlugin3D` in
-  `acacia-physics3d-rapier`.
-- The three descriptor functions listed under Layout, for a node
-  component registry.
-- `script`: opt-in script surface re-exporting 3D physics components, events, `ContactPoint3D`, `PhysicsLayerMask`, queries and debug flags, and with `native-scripts` `RigidbodyError` and `CharacterControllerError`.
+- The public systems, scheduled by `PhysicsPlugin3D` in `acacia-physics3d-rapier`.
+- The three descriptor functions listed under Layout, for a node component registry.
+- `script`: opt-in script surface re-exporting 3D physics components, events, `ContactPoint3D`, `PhysicsLayerMask`,
+  queries and debug flags, and with `native-scripts` `Physics3D`, `RigidbodyError` and `CharacterControllerError`.

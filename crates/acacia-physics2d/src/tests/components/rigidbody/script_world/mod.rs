@@ -8,18 +8,16 @@ use glam::Vec2;
 use crate::components::{Rigidbody2D, WorldId2D};
 use crate::resources::{ForceBuffer2D, ForceEntry2D, PhysicsWorlds2D};
 
-mod backend;
-
-use backend::{Bodies, Body};
+use crate::test_support::{Body, TestBackend};
 
 /// Give `harness` physics worlds whose backends keep hand-built bodies, with
 /// `built` built in world 0, and the force buffer.
 fn add_physics(harness: &mut ScriptHarness, built: &[(Entity, Body)]) {
-    let mut worlds = PhysicsWorlds2D::from_backend_factory(Arc::new(|_| Box::new(Bodies::default())), Vec2::ZERO);
+    let mut worlds = PhysicsWorlds2D::from_backend_factory(Arc::new(|_| Box::new(TestBackend::default())), Vec2::ZERO);
     worlds
         .get_or_default(WorldId2D(0))
         .backend_as_any_mut()
-        .downcast_mut::<Bodies>()
+        .downcast_mut::<TestBackend>()
         .expect("the factory makes test backends")
         .bodies
         .extend(built.iter().copied());
@@ -36,7 +34,7 @@ fn body_in(harness: &mut ScriptHarness, id: WorldId2D, entity: Entity) -> Option
         worlds
             .get(id)?
             .backend_as_any()
-            .downcast_ref::<Bodies>()
+            .downcast_ref::<TestBackend>()
             .and_then(|bodies| bodies.bodies.get(&entity).copied())
     })
 }

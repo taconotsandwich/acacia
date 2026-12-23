@@ -16,6 +16,8 @@ pub use crate::PhysicsQueryFilter2D;
 pub use crate::QueryTriggerMode2D;
 pub use crate::Rigidbody2D;
 pub use crate::TriggerEvent2D;
+#[cfg(feature = "native-scripts")]
+pub use crate::script_world::Physics2D;
 pub use acacia_physics_core::JointMotor;
 #[cfg(feature = "native-scripts")]
 pub use acacia_physics_core::character::CharacterControllerError;

@@ -205,6 +205,48 @@ fn declared_scripts_can_read_zones_and_the_zone_override_registry() {
     );
 }
 
+/// `Physics3D` reaches the physics world, its settings and the debug
+/// configuration by their bare type names.
+#[cfg(feature = "acacia-physics3d")]
+#[test]
+fn physics3d_scripts_reach_the_world_settings_and_debug_configuration() {
+    let resources = super::wiring::build_resource_access_registry();
+    let expected = [
+        ("PhysicsWorld3D", TypeId::of::<acacia_physics3d::PhysicsWorld3D>()),
+        ("PhysicsSettings3D", TypeId::of::<acacia_physics3d::PhysicsSettings3D>()),
+        (
+            "PhysicsDebugConfig",
+            TypeId::of::<acacia_physics3d::PhysicsDebugConfig>(),
+        ),
+    ];
+    for (name, type_id) in expected {
+        assert_eq!(
+            resources.resolve(name).map(|accessor| accessor.type_id()),
+            Some(type_id),
+            "{name}"
+        );
+    }
+}
+
+/// `Physics2D` reaches the physics worlds and their settings by their bare
+/// type names.
+#[cfg(feature = "acacia-physics2d")]
+#[test]
+fn physics2d_scripts_reach_the_worlds_and_settings() {
+    let resources = super::wiring::build_resource_access_registry();
+    let expected = [
+        ("PhysicsWorlds2D", TypeId::of::<acacia_physics2d::PhysicsWorlds2D>()),
+        ("PhysicsSettings2D", TypeId::of::<acacia_physics2d::PhysicsSettings2D>()),
+    ];
+    for (name, type_id) in expected {
+        assert_eq!(
+            resources.resolve(name).map(|accessor| accessor.type_id()),
+            Some(type_id),
+            "{name}"
+        );
+    }
+}
+
 /// A fresh app whose world can already resolve every declared name the linked
 /// fixtures use - see [`fixtures::register_declared_components`] for why every
 /// wiring test needs that, physics world or not.

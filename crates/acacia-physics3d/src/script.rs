@@ -18,6 +18,8 @@ pub use crate::QueryTriggerMode3D;
 pub use crate::Rigidbody3D;
 pub use crate::TriggerEvent3D;
 #[cfg(feature = "native-scripts")]
+pub use crate::script_world::Physics3D;
+#[cfg(feature = "native-scripts")]
 pub use acacia_physics_core::character::CharacterControllerError;
 #[cfg(feature = "native-scripts")]
 pub use acacia_physics_core::config::RigidbodyError;

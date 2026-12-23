@@ -1,5 +1,6 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, In, Out, required};
+use acacia_physics3d::engine::resolve_query_filter_3d;
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 use acacia_physics3d::{PhysicsHit3D, PhysicsLayerMask, PhysicsSettings3D};
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -27,32 +28,19 @@ fn validate_query(query: FfiPhysicsQueryFfi) -> Result<(), StatusCode> {
 }
 
 fn physics_query_filter(world: &World, query: FfiPhysicsQueryFfi) -> Result<PhysicsQueryFilter3D, StatusCode> {
-    let queries_hit_triggers = world
-        .get_resource::<PhysicsSettings3D>()
-        .map(|config| config.queries_hit_triggers)
-        .unwrap_or(true);
-
     let layers = if query.layer_mask == u32::MAX {
         None
     } else {
         Some(PhysicsLayerMask::new(query.layer_mask))
     };
-    let trigger_mode = match trigger_mode_from_ffi(query.trigger_mode)? {
-        QueryTriggerMode3D::UseGlobal => {
-            if queries_hit_triggers {
-                QueryTriggerMode3D::Collide
-            } else {
-                QueryTriggerMode3D::Ignore
-            }
-        }
-        mode => mode,
-    };
-    Ok(PhysicsQueryFilter3D {
+    let filter = PhysicsQueryFilter3D {
         layers,
-        trigger_mode,
+        trigger_mode: trigger_mode_from_ffi(query.trigger_mode)?,
         hit_backfaces: query.hit_backfaces != 0,
         ignore: (query.has_ignore != 0).then(|| FfiEntity(query.ignore_entity).into()),
-    })
+    };
+    let settings = world.get_resource::<PhysicsSettings3D>();
+    Ok(resolve_query_filter_3d(filter, settings.as_deref()))
 }
 
 impl From<PhysicsHit3D> for FfiRaycastHitFfi {

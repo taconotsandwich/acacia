@@ -44,6 +44,9 @@ Package: `acacia-physics3d`. Zone: runtime.
    `acacia_collider3d_get_shape` reports. `collider::ShapeArgs` reads a C
    ABI shape for the collider and for the shape cast and depenetration
    queries.
+5. A query's filter resolves `UseGlobal` through
+   `acacia_physics3d::engine::resolve_query_filter_3d`, the rule the Rust
+   script `Physics3D` follows too.
 
 ## Dependencies
 

@@ -14,9 +14,9 @@ authoring = [
     "acacia-node/authoring",
     "acacia-physics-core/authoring",
 ]
-# The `Rigidbody2D` calls of Rust scripts that reach the body in its physics
-# world through the script context. The `script` feature of `acacia` turns it
-# on.
+# The `Rigidbody2D` and `Physics2D` calls of Rust scripts, which reach the
+# physics worlds through the script context. The `script` feature of `acacia`
+# turns it on.
 native-scripts = ["dep:acacia-script-host", "acacia-physics-core/native-scripts"]
 
 [dependencies]

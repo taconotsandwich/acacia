@@ -46,6 +46,9 @@ Package: `acacia-physics2d`. Zone: runtime.
 5. A shape or joint kind with no C ABI form reads back as `Unsupported`.
    A shape's points are read with the count `acacia_collider2d_get_shape`
    reports; any other count is refused and writes nothing.
+6. Gravity reads and writes go through the `acacia_physics2d::engine`
+   gravity rule, which the Rust script `Physics2D` follows too; the
+   overlay that shows a script its deferred write stays here.
 
 ## Dependencies
 

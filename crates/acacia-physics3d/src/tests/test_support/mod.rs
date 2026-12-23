@@ -1,0 +1,389 @@
+//! A 3D physics backend that keeps the bodies a test builds by hand and
+//! records the scene queries it is asked, answering each with a canned value,
+//! so a test sees what a script function forwarded and that it returns the
+//! world's answer.
+
+use std::any::Any;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use acacia_core::Entity;
+use acacia_ecs::WorldTransform3D;
+use glam::{Quat, Vec3};
+
+use crate::backend::PhysicsBackend3D;
+use crate::{
+    Collider3D, ColliderShape3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsHit3D, PhysicsOverlap3D,
+    PhysicsQueryFilter3D, PhysicsSettings3D, Rigidbody3D, TriggerEvent3D,
+};
+
+/// A scene query the backend was asked, with its arguments.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Query {
+    Raycast {
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        filter: PhysicsQueryFilter3D,
+    },
+    RaycastAll {
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        filter: PhysicsQueryFilter3D,
+    },
+    ShapeCast {
+        shape: ColliderShape3D,
+        origin: Vec3,
+        rotation: Quat,
+        direction: Vec3,
+        max_distance: f32,
+        filter: PhysicsQueryFilter3D,
+    },
+    Depenetration {
+        shape: ColliderShape3D,
+        origin: Vec3,
+        rotation: Quat,
+        skin_width: f32,
+        filter: PhysicsQueryFilter3D,
+    },
+    OverlapSphere {
+        center: Vec3,
+        radius: f32,
+        filter: PhysicsQueryFilter3D,
+    },
+    OverlapBox {
+        center: Vec3,
+        half_extents: Vec3,
+        rotation: Quat,
+        filter: PhysicsQueryFilter3D,
+    },
+    OverlapCapsule {
+        center: Vec3,
+        half_height: f32,
+        radius: f32,
+        rotation: Quat,
+        filter: PhysicsQueryFilter3D,
+    },
+    PointInside {
+        point: Vec3,
+        filter: PhysicsQueryFilter3D,
+    },
+}
+
+/// The hit every ray and shape cast answers, and the first `raycast_all`
+/// answers.
+pub(crate) fn hit() -> PhysicsHit3D {
+    PhysicsHit3D {
+        entity: Entity::new(4, 1),
+        point: Vec3::new(1.0, 2.0, 3.0),
+        normal: Vec3::Y,
+        distance: 2.5,
+    }
+}
+
+/// The second hit `raycast_all` answers.
+pub(crate) fn far_hit() -> PhysicsHit3D {
+    PhysicsHit3D {
+        entity: Entity::new(5, 2),
+        point: Vec3::new(1.0, 2.0, 9.0),
+        normal: Vec3::NEG_Z,
+        distance: 8.5,
+    }
+}
+
+/// The overlap every overlap query answers.
+pub(crate) fn overlap() -> PhysicsOverlap3D {
+    PhysicsOverlap3D {
+        entity: Entity::new(6, 3),
+    }
+}
+
+/// The push every depenetration answers.
+pub(crate) const PUSH: Vec3 = Vec3::new(0.25, -0.5, 1.0);
+
+/// The queries a [`TestBackend`] was asked, shared with the test that
+/// handed the backend to a world.
+#[derive(Clone, Default)]
+pub(crate) struct Queries(Arc<Mutex<Vec<Query>>>);
+
+impl Queries {
+    /// The queries asked since the last call, oldest first.
+    pub(crate) fn take(&self) -> Vec<Query> {
+        std::mem::take(&mut *self.0.lock().expect("no query panics while it records"))
+    }
+
+    fn record(&self, query: Query) {
+        self.0.lock().expect("no query panics while it records").push(query);
+    }
+}
+
+/// What a built body holds.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Body {
+    pub(crate) linear_velocity: Vec3,
+    pub(crate) angular_velocity: Vec3,
+    pub(crate) asleep: bool,
+    pub(crate) target_position: Option<Vec3>,
+    pub(crate) target_rotation: Option<Quat>,
+    pub(crate) mass: f32,
+    pub(crate) center_of_mass: Vec3,
+}
+
+/// A backend that keeps the bodies a test builds by hand and records the
+/// scene queries it is asked.
+#[derive(Default)]
+pub(crate) struct TestBackend {
+    /// The bodies the test built, by entity.
+    pub(crate) bodies: HashMap<Entity, Body>,
+    queries: Queries,
+}
+
+impl TestBackend {
+    /// A backend with no bodies that records into `queries`.
+    pub(crate) fn recording(queries: &Queries) -> Self {
+        Self {
+            queries: queries.clone(),
+            ..Self::default()
+        }
+    }
+}
+
+impl PhysicsBackend3D for TestBackend {
+    fn sync_entity(
+        &mut self,
+        _: Entity,
+        _: &Rigidbody3D,
+        _: &WorldTransform3D,
+        _: Option<&Collider3D>,
+        _: &PhysicsSettings3D,
+    ) {
+    }
+    fn rebuild_collider(&mut self, _: Entity, _: &Collider3D, _: bool) -> bool {
+        false
+    }
+    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider3D, _: Option<Vec3>) {}
+    fn remove_body(&mut self, entity: Entity) {
+        self.bodies.remove(&entity);
+    }
+    fn remove_collider(&mut self, _: Entity) {}
+    fn cleanup_dead(&mut self, _: &mut dyn Iterator<Item = Entity>) {}
+    fn has_body(&self, entity: Entity) -> bool {
+        self.bodies.contains_key(&entity)
+    }
+    fn has_collider(&self, _: Entity) -> bool {
+        false
+    }
+    fn has_joint(&self, _: Entity) -> bool {
+        false
+    }
+    fn body_count(&self) -> usize {
+        self.bodies.len()
+    }
+    fn collider_count(&self) -> usize {
+        0
+    }
+    fn joint_count(&self) -> usize {
+        0
+    }
+    fn tracked_entities(&self) -> Vec<Entity> {
+        self.bodies.keys().copied().collect()
+    }
+    fn linear_velocity(&self, entity: Entity) -> Option<Vec3> {
+        self.bodies.get(&entity).map(|body| body.linear_velocity)
+    }
+    fn angular_velocity(&self, entity: Entity) -> Option<Vec3> {
+        self.bodies.get(&entity).map(|body| body.angular_velocity)
+    }
+    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec3) {
+        if let Some(body) = self.bodies.get_mut(&entity) {
+            body.linear_velocity = velocity;
+        }
+    }
+    fn set_angular_velocity(&mut self, entity: Entity, velocity: Vec3) {
+        if let Some(body) = self.bodies.get_mut(&entity) {
+            body.angular_velocity = velocity;
+        }
+    }
+    fn mass(&self, entity: Entity) -> Option<f32> {
+        self.bodies.get(&entity).map(|body| body.mass)
+    }
+    fn is_sleeping(&self, entity: Entity) -> Option<bool> {
+        self.bodies.get(&entity).map(|body| body.asleep)
+    }
+    fn wake_up(&mut self, entity: Entity) {
+        if let Some(body) = self.bodies.get_mut(&entity) {
+            body.asleep = false;
+        }
+    }
+    fn sleep(&mut self, entity: Entity) {
+        if let Some(body) = self.bodies.get_mut(&entity) {
+            *body = Body {
+                linear_velocity: Vec3::ZERO,
+                angular_velocity: Vec3::ZERO,
+                asleep: true,
+                ..*body
+            };
+        }
+    }
+    fn center_of_mass(&self, entity: Entity) -> Option<Vec3> {
+        self.bodies.get(&entity).map(|body| body.center_of_mass)
+    }
+    fn move_position(&mut self, entity: Entity, target: Vec3) {
+        if let Some(body) = self.bodies.get_mut(&entity) {
+            body.target_position = Some(target);
+        }
+    }
+    fn move_rotation(&mut self, entity: Entity, target: Quat) {
+        if let Some(body) = self.bodies.get_mut(&entity) {
+            body.target_rotation = Some(target);
+        }
+    }
+    fn body_pose(&self, _: Entity) -> Option<(Vec3, Quat)> {
+        None
+    }
+    fn apply_force_entry(&mut self, _: &ForceEntry3D) {}
+    fn step(&mut self, _: &PhysicsSettings3D) {}
+    fn sync_joint(&mut self, _: Entity, _: Entity, _: Entity, _: &Joint3D) {}
+    fn joint_break_magnitudes(&self, _: Entity, _: f32) -> Option<(f32, f32)> {
+        None
+    }
+    fn remove_joint(&mut self, _: Entity) {}
+    fn drain_collision_events(&mut self) -> Vec<CollisionEvent3D> {
+        Vec::new()
+    }
+    fn drain_trigger_events(&mut self) -> Vec<TriggerEvent3D> {
+        Vec::new()
+    }
+    fn collision_events(&self) -> &[CollisionEvent3D] {
+        &[]
+    }
+    fn trigger_events(&self) -> &[TriggerEvent3D] {
+        &[]
+    }
+    fn raycast(
+        &self,
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        query: PhysicsQueryFilter3D,
+    ) -> Option<PhysicsHit3D> {
+        self.queries.record(Query::Raycast {
+            origin,
+            direction,
+            max_distance,
+            filter: query,
+        });
+        Some(hit())
+    }
+
+    fn raycast_all(
+        &self,
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        query: PhysicsQueryFilter3D,
+    ) -> Vec<PhysicsHit3D> {
+        self.queries.record(Query::RaycastAll {
+            origin,
+            direction,
+            max_distance,
+            filter: query,
+        });
+        vec![hit(), far_hit()]
+    }
+
+    fn shape_cast(
+        &self,
+        shape: &ColliderShape3D,
+        origin: Vec3,
+        rotation: Quat,
+        direction: Vec3,
+        max_distance: f32,
+        query: PhysicsQueryFilter3D,
+    ) -> Option<PhysicsHit3D> {
+        self.queries.record(Query::ShapeCast {
+            shape: shape.clone(),
+            origin,
+            rotation,
+            direction,
+            max_distance,
+            filter: query,
+        });
+        Some(hit())
+    }
+
+    fn depenetration(
+        &self,
+        shape: &ColliderShape3D,
+        origin: Vec3,
+        rotation: Quat,
+        skin_width: f32,
+        query: PhysicsQueryFilter3D,
+    ) -> Vec3 {
+        self.queries.record(Query::Depenetration {
+            shape: shape.clone(),
+            origin,
+            rotation,
+            skin_width,
+            filter: query,
+        });
+        PUSH
+    }
+
+    fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+        self.queries.record(Query::OverlapSphere {
+            center,
+            radius,
+            filter: query,
+        });
+        vec![overlap()]
+    }
+
+    fn overlap_box(
+        &self,
+        center: Vec3,
+        half_extents: Vec3,
+        rotation: Quat,
+        query: PhysicsQueryFilter3D,
+    ) -> Vec<PhysicsOverlap3D> {
+        self.queries.record(Query::OverlapBox {
+            center,
+            half_extents,
+            rotation,
+            filter: query,
+        });
+        vec![overlap()]
+    }
+
+    fn overlap_capsule(
+        &self,
+        center: Vec3,
+        half_height: f32,
+        radius: f32,
+        rotation: Quat,
+        query: PhysicsQueryFilter3D,
+    ) -> Vec<PhysicsOverlap3D> {
+        self.queries.record(Query::OverlapCapsule {
+            center,
+            half_height,
+            radius,
+            rotation,
+            filter: query,
+        });
+        vec![overlap()]
+    }
+
+    fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+        self.queries.record(Query::PointInside { point, filter: query });
+        vec![overlap()]
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+}

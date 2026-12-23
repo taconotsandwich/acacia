@@ -36,3 +36,9 @@ pub use systems::{
 };
 
 pub mod script;
+#[cfg(feature = "native-scripts")]
+mod script_world;
+
+#[cfg(test)]
+#[path = "tests/test_support/mod.rs"]
+mod test_support;
