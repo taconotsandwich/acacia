@@ -101,7 +101,7 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
         StatusCode::Ok
     );
     assert_eq!(acacia_loader::engine::handle_ref_count(&skeleton), 3);
-    let saved = AnimationCheckpoint::capture(&app.world, entity)
+    let saved = AnimationSnapshot::capture(&app.world, entity)
         .unwrap()
         .to_bytes()
         .unwrap();
@@ -128,7 +128,7 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
     );
     restore_pending(&mut app.world);
     assert_eq!(
-        AnimationCheckpoint::capture(&app.world, entity)
+        AnimationSnapshot::capture(&app.world, entity)
             .unwrap()
             .to_bytes()
             .unwrap(),

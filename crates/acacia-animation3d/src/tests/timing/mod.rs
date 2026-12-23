@@ -34,7 +34,7 @@ use crate::skinning::SkinningData;
 use crate::tags::AnimationTagEvent;
 use crate::update_mode::AnimationUpdateMode;
 
-use super::AnimationCheckpoint;
+use super::AnimationSnapshot;
 
 mod cadence;
 mod debug;
