@@ -18,6 +18,7 @@
 //   dotnet/Acacia/Engine/Networking/NetSession.cs        -- the session backing
 //   dotnet/Acacia/Engine/Networking/AcaciaNetPostcard.cs -- the postcard codec
 
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Networking;
 using Acacia.SourceGenerator;
 using Xunit;

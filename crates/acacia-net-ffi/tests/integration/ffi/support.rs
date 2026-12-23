@@ -56,6 +56,12 @@ pub(super) fn call_broadcast_oversized_without_payload(type_id: u64, channel: u8
     unsafe { ffi::acacia_net_broadcast_bytes(type_id, channel, std::ptr::null(), ffi_len(payload_len)) }
 }
 
+pub(super) fn call_broadcast_bytes(type_id: u64, channel: u8, payload: &[u8]) -> u32 {
+    // SAFETY: `payload` is readable for exactly the checked length and outlives the
+    // synchronous broadcast call.
+    unsafe { ffi::acacia_net_broadcast_bytes(type_id, channel, input_ptr(payload), ffi_len(payload.len())) }
+}
+
 pub(super) fn call_connections(connections: &mut [u64], count: &mut i32) -> u32 {
     // SAFETY: `connections` is writable for exactly the checked capacity and outlives this
     // synchronous call.
@@ -136,12 +142,6 @@ pub(super) fn drain_engine_net_events(events: &mut [FfiEngineEvent], arena: &mut
 
 pub(super) fn call_session_status(status: &mut FfiSessionStatus) -> u32 {
     ffi::acacia_net_session_status(Out::from(status))
-}
-
-pub(super) fn call_rpc_send(type_id: u64, target_kind: u8, target: u64, payload: &[u8]) -> u32 {
-    // SAFETY: `payload` is either represented canonically as null plus zero or is readable
-    // for exactly the checked length for the duration of the synchronous call.
-    unsafe { ffi::acacia_net_rpc_send(type_id, target_kind, target, input_ptr(payload), ffi_len(payload.len())) }
 }
 
 pub(super) fn call_local_client_id(id: &mut u64) -> u32 {

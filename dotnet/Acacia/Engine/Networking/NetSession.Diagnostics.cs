@@ -8,6 +8,7 @@
 
 using System.Buffers;
 using System.Collections.ObjectModel;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine.Networking;
 
@@ -210,10 +211,8 @@ public sealed partial class NetSession
     // -----------------------------------------------------------------------
     // Typed send/broadcast.
     //
-    // The source generator emits per-T helpers that ultimately route into
-    // these three entry points after encoding the payload into postcard-
-    // compatible bytes. The encoded payload is then handed to the C ABI's
-    // `acacia_net_send_bytes` / `acacia_net_broadcast_bytes`.
+    // Each entry point encodes the message with the codec generated for its
+    // type, then hands the bytes to the session's backend.
     // -----------------------------------------------------------------------
 
     /// <summary>Send a typed message to a target group.</summary>

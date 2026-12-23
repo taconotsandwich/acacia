@@ -108,8 +108,8 @@ public partial class SourceGeneratorTests
             using var stream = new MemoryStream(image, writable: false);
             Assembly assembly = context.LoadFromStream(stream);
             RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
-            foreach (string method in new[] { "HasNetworkRegistration", "HasHttpRegistration" })
-                Assert.Equal(!ScriptRuntime.IsInEditorPluginContext, HasRegistration(assembly, method));
+            Assert.Equal(!ScriptRuntime.IsInEditorPluginContext, HasNetworkRegistration(assembly));
+            Assert.Equal(!ScriptRuntime.IsInEditorPluginContext, HasHttpRegistration(assembly));
             assembly.GetType("Candidate")!.GetMethod("Activate")!.Invoke(null, new object[] { reject });
             return assembly;
         }
@@ -138,8 +138,8 @@ public partial class SourceGeneratorTests
 
         void AssertGameplayBindings()
         {
-            Assert.True(HasRegistration(gameplayAssembly!, "HasNetworkRegistration"));
-            Assert.True(HasRegistration(gameplayAssembly!, "HasHttpRegistration"));
+            Assert.True(HasNetworkRegistration(gameplayAssembly!));
+            Assert.True(HasHttpRegistration(gameplayAssembly!));
             Assert.True(ScriptRuntime.TryCreateScriptByName("Existing.Script", out _, out _, out var created));
             Assert.Same(script, created);
             Assert.True(ScriptSerializer.TryGetGeneratedTypeName(script, out var name));
@@ -165,8 +165,24 @@ public partial class SourceGeneratorTests
         }
     }
 
-    private static bool HasRegistration(Assembly assembly, string method) =>
-        (bool)assembly.GetType("Candidate")!.GetMethod(method)!.Invoke(null, null)!;
+    private static bool HasNetworkRegistration(Assembly assembly)
+    {
+        MethodInfo typeId = typeof(NetTypeRegistry)
+            .GetMethod(nameof(NetTypeRegistry.GetTypeId), BindingFlags.NonPublic | BindingFlags.Static)!
+            .MakeGenericMethod(assembly.GetType("EditorContextMessage")!);
+        try
+        {
+            typeId.Invoke(null, BindingFlags.DoNotWrapExceptions, null, null, null);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    private static bool HasHttpRegistration(Assembly assembly) =>
+        (bool)assembly.GetType("Candidate")!.GetMethod("HasHttpRegistration")!.Invoke(null, null)!;
 
     private static byte[] CompileEditorContextFixture()
     {
@@ -220,19 +236,6 @@ public partial class SourceGeneratorTests
 
             public static class Candidate
             {
-                public static bool HasNetworkRegistration()
-                {
-                    try
-                    {
-                        _ = NetTypeRegistry.GetTypeId<EditorContextMessage>();
-                        return true;
-                    }
-                    catch (System.InvalidOperationException)
-                    {
-                        return false;
-                    }
-                }
-
                 public static bool HasHttpRegistration() =>
                     HttpTypeRegistry.TryGet<EditorContextPayload>(out _);
 

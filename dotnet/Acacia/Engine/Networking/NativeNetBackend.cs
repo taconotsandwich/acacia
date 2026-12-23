@@ -356,17 +356,6 @@ internal sealed partial class NativeNetBackend : INetBackend
         }
     }
 
-    public uint RpcSend(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload)
-    {
-        unsafe
-        {
-            fixed (byte* ptr = payload)
-            {
-                return NativeMethods.acacia_net_rpc_send(typeId, targetKind, targetConn, (IntPtr)ptr, payload.Length);
-            }
-        }
-    }
-
     public int InboxLen(ulong typeId)
     {
         unsafe

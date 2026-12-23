@@ -29,7 +29,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use serde::{Deserialize, Serialize};
 
 mod bridge;
-mod events_rpc;
+mod events;
 mod interest;
 mod quic;
 mod raw_messages;

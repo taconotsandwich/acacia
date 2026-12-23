@@ -1,15 +1,15 @@
-// `NetSession` is the managed view of the world-owned network session and the
-// implementation backing `Network.*` through `SessionManager.Default`.
-//
-// Threading: every entry-point assumes it is being called from the engine
-// thread inside a `with_world` window (the FFI side handles the
-// world-pointer guard). The per-tick pumps drain raw inboxes and the event
-// stream from the same thread.
-
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Acacia.Engine.Networking;
 
-namespace Acacia.Engine.Networking;
+namespace Acacia.Engine.CompilerServices;
 
+/// <summary>
+/// The type id, channel and codec of every <c>[NetMessage]</c> struct. Generated code registers them, and
+/// <see cref="NetSession"/> reads them to send and receive typed messages.
+/// </summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static class NetTypeRegistry
 {
     private sealed class Entry
@@ -25,9 +25,8 @@ public static class NetTypeRegistry
     private static readonly object Lock = new();
 
     /// <summary>
-    /// Source-generator entry point. Called from a per-type
-    /// <c>ModuleInitializer</c> emitted alongside the user's
-    /// <c>[NetMessage]</c> struct.
+    /// Registers a message type, replacing an earlier registration of it. Generated code calls this from the
+    /// module initializer of the assembly that declares the <c>[NetMessage]</c> struct.
     /// </summary>
     public static void Register<T>(
         ulong typeId,
@@ -58,7 +57,7 @@ public static class NetTypeRegistry
         // generator-driven module initializer path.
     }
 
-    public static ulong GetTypeId<T>()
+    internal static ulong GetTypeId<T>()
         where T : struct, INetMessage
     {
         Entry? entry = GetEntry<T>()
@@ -69,7 +68,7 @@ public static class NetTypeRegistry
         return entry.TypeId;
     }
 
-    public static ChannelKind GetChannel<T>()
+    internal static ChannelKind GetChannel<T>()
         where T : struct, INetMessage
     {
         Entry? entry = GetEntry<T>()
@@ -79,14 +78,14 @@ public static class NetTypeRegistry
         return entry.Channel;
     }
 
-    public static int EncodeBufferHint<T>()
+    internal static int EncodeBufferHint<T>()
         where T : struct, INetMessage
     {
         Entry? entry = GetEntry<T>();
         return entry?.EncodeBufferHint ?? 256;
     }
 
-    public static int Encode<T>(in T value, Span<byte> destination)
+    internal static int Encode<T>(in T value, Span<byte> destination)
         where T : struct, INetMessage
     {
         Entry? entry = GetEntry<T>()
@@ -98,7 +97,7 @@ public static class NetTypeRegistry
         return typed(in value, destination);
     }
 
-    public static bool TryDecode<T>(ReadOnlySpan<byte> payload, out T value)
+    internal static bool TryDecode<T>(ReadOnlySpan<byte> payload, out T value)
         where T : struct, INetMessage
     {
         Entry? entry = GetEntry<T>();

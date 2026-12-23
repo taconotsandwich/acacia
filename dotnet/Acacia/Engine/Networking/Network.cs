@@ -191,22 +191,6 @@ public static partial class Network
     public static ConnectionId LocalClientId =>
         SessionManager.TryGetExistingDefault(out NetSession? session) ? session.LocalClientId : ConnectionId.None;
 
-    /// <summary>Send generated raw payload bytes to a single connection.</summary>
-    public static uint SendRaw(
-        ConnectionId targetClient,
-        ulong typeId,
-        ChannelKind channel,
-        ReadOnlySpan<byte> payload
-    ) => SessionManager.Default.SendRaw(targetClient, typeId, channel, payload);
-
-    /// <summary>Broadcast generated raw payload bytes to every connected peer.</summary>
-    public static uint BroadcastRaw(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) =>
-        SessionManager.Default.BroadcastRaw(typeId, channel, payload);
-
-    /// <summary>Send generated RPC payload bytes through the active session.</summary>
-    public static uint SendRpcRaw(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload) =>
-        SessionManager.Default.SendRpcRaw(typeId, targetKind, targetConn, payload);
-
     /// <summary>True after the peer's initial replicated state and script attachments are hydrated.</summary>
     public static bool IsPeerReady(ConnectionId peer) => NativeMethods.acacia_net_peer_ready(peer.Raw) != 0;
 
@@ -315,46 +299,6 @@ public static partial class Network
         );
         acknowledgment = new NetworkInputAck(value.SnapshotSequence, checked((uint)value.Sequence), value.ServerTick);
         return value.Valid != 0;
-    }
-
-    /// <summary>
-    /// Send a script RPC. The engine stamps it with the number of the current fixed step
-    /// (the last step outside one) as its <see cref="RpcContext.InputTick"/>.
-    /// </summary>
-    public static unsafe void SendScriptRpc(
-        AcaciaScript script,
-        ulong method,
-        RpcTarget? target,
-        ConnectionId recipient,
-        ReadOnlySpan<byte> payload
-    )
-    {
-        ArgumentNullException.ThrowIfNull(script);
-        if (payload.Length > 65536)
-            throw new ArgumentOutOfRangeException(nameof(payload));
-        if (script.Entity.Bits == 0 || script.AttachmentIdentity == 0)
-            throw new InvalidOperationException("RPC requires a live script attachment.");
-        if (
-            target is < RpcTarget.All or > RpcTarget.Observers
-            || (target != RpcTarget.Single && recipient != ConnectionId.None)
-        )
-            throw new ArgumentException("RPC recipient is only valid for a single-peer target.");
-        FfiScriptRpcRequest request = new()
-        {
-            Entity = script.Entity.Bits,
-            ScriptType = script.ScriptTypeId,
-            Attachment = script.AttachmentIdentity,
-            Method = method,
-            Recipient = recipient.Raw,
-            Target = target.HasValue ? (uint)target.Value : 255,
-        };
-        fixed (byte* bytes = payload)
-        {
-            NetStatus.ThrowIfError(
-                NativeMethods.acacia_net_script_rpc_send((IntPtr)(&request), (IntPtr)bytes, payload.Length),
-                "Send script RPC"
-            );
-        }
     }
 
     /// <summary>Read a ready server peer's fresh clock sample. Authorities may use ConnectionId.None.</summary>

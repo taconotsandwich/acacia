@@ -6,10 +6,9 @@
 //     produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
-//     classes: emit a per-method dispatch helper that calls the FFI
-//     raw-bytes pathway (acacia_net_rpc_send for typed routing or
-//     acacia_net_send_bytes for point-to-point + acacia_net_broadcast_bytes
-//     for fan-out).
+//     classes: emit a Send{Method} that hands the encoded arguments to
+//     ScriptRpcSender, and the dispatch that decodes them and calls the
+//     method.
 //
 //   - [ServerOnly] / [ClientOnly] class-level attributes: record so the
 //     sibling Network-static-API + Engine ScriptRuntime can mask callback
@@ -178,16 +177,14 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            if (System.Threading.Interlocked.Exchange(ref _registered, 1) != 0)");
             sb.AppendLine("                return;");
             sb.AppendLine();
-            sb.AppendLine("            // W8.5 fix A1: wire each [NetMessage] type into the managed");
-            sb.AppendLine("            // NetTypeRegistry so Network.Send<T>/OnMessage<T> can resolve the");
-            sb.AppendLine("            // codec. The previous build only registered the (typeId, channel)");
-            sb.AppendLine("            // tuple with the FFI side and never told the managed layer about");
-            sb.AppendLine("            // the encode/decode delegates, so every user-defined Send<T> threw.");
+            sb.AppendLine("            // Network.Send<T> and Network.OnMessage<T> look up the type id, channel");
+            sb.AppendLine("            // and codec registered here.");
             foreach (NetMessageInfo m in messages)
             {
                 string helperName = m.SimpleName + "_Net";
                 sb.AppendLine(
-                    $"            global::Acacia.Engine.Networking.NetTypeRegistry.Register<{m.CodeQualifiedName}>("
+                    "            global::Acacia.Engine.CompilerServices.NetTypeRegistry.Register<"
+                        + $"{m.CodeQualifiedName}>("
                 );
                 sb.AppendLine($"                global::Acacia.Engine.Generated.{helperName}.MessageTypeId,");
                 sb.AppendLine($"                (global::Acacia.Engine.Networking.ChannelKind){m.DefaultChannel},");
@@ -218,53 +215,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            // send and receive type ids against whichever explicit backend");
             sb.AppendLine("            // is active when Network.Send<T> or Network.OnMessage<T> runs.");
             sb.AppendLine("        }");
-        }
-
-        private static void EmitSendHelpers(StringBuilder sb, List<NetMessageInfo> messages)
-        {
-            sb.AppendLine("        // -------- typed send helpers (one per [NetMessage] type) --------");
-            foreach (NetMessageInfo m in messages)
-            {
-                string helperName = m.SimpleName + "_Net";
-                sb.AppendLine($"        /// <summary>");
-                sb.AppendLine(
-                    $"        /// Encode + transmit <see cref=\"{m.CodeQualifiedName}\"/> via the raw-bytes FFI path."
-                );
-                sb.AppendLine($"        /// </summary>");
-                sb.AppendLine(
-                    $"        internal static uint Send(ulong connection, in {m.CodeQualifiedName} message, byte "
-                        + $"channel = {m.DefaultChannel})"
-                );
-                sb.AppendLine("        {");
-                sb.AppendLine(
-                    $"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);"
-                );
-                sb.AppendLine(
-                    "            return global::Acacia.Engine.Networking.Network.SendRaw(new global::Acacia.Engine."
-                        + $"Networking.ConnectionId(connection), global::Acacia.Engine.Generated.{helperName}."
-                        + "MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);"
-                );
-                sb.AppendLine("        }");
-                sb.AppendLine();
-                sb.AppendLine(
-                    $"        /// <summary>Broadcast <see cref=\"{m.CodeQualifiedName}\"/> to all peers.</summary>"
-                );
-                sb.AppendLine(
-                    $"        internal static uint Broadcast(in {m.CodeQualifiedName} message, byte channel = "
-                        + $"{m.DefaultChannel})"
-                );
-                sb.AppendLine("        {");
-                sb.AppendLine(
-                    $"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);"
-                );
-                sb.AppendLine(
-                    "            return global::Acacia.Engine.Networking.Network.BroadcastRaw(global::Acacia.Engine."
-                        + $"Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)"
-                        + "channel, bytes);"
-                );
-                sb.AppendLine("        }");
-                sb.AppendLine();
-            }
         }
 
         private static void EmitSideRestrictionHelpers(StringBuilder sb, List<NetworkScriptInfo> scripts)

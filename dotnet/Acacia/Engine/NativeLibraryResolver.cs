@@ -46,7 +46,6 @@ internal static class NativeLibraryResolver
         "acacia_net_inbox_len",
         "acacia_net_inbox_next_payload_len",
         "acacia_net_inbox_drain",
-        "acacia_net_rpc_send",
         "acacia_net_local_client_id",
         "acacia_net_standalone_create",
         "acacia_net_standalone_create_quic_server_authenticated",

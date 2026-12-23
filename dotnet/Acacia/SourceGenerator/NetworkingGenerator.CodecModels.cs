@@ -6,10 +6,9 @@
 //     produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
-//     classes: emit a per-method dispatch helper that calls the FFI
-//     raw-bytes pathway (acacia_net_rpc_send for typed routing or
-//     acacia_net_send_bytes for point-to-point + acacia_net_broadcast_bytes
-//     for fan-out).
+//     classes: emit a Send{Method} that hands the encoded arguments to
+//     ScriptRpcSender, and the dispatch that decodes them and calls the
+//     method.
 //
 //   - [ServerOnly] / [ClientOnly] class-level attributes: record so the
 //     sibling Network-static-API + Engine ScriptRuntime can mask callback

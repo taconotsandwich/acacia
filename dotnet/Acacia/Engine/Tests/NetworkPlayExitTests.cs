@@ -89,8 +89,6 @@ public sealed class NetworkPlayExitTests
 
         public void BroadcastBytes(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
 
-        public uint RpcSend(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload) => 0;
-
         public int InboxLen(ulong typeId) => 0;
 
         public int InboxNextPayloadLen(ulong typeId) => 0;

@@ -80,9 +80,6 @@ namespace Acacia.Engine.Generated
     {
         private static int _registered;
 
-        // Generated send helpers route through Acacia.Engine.Networking.Network so
-        // the active NetSession backend owns native/web transport choice.
-
         public readonly struct MessageEntry
         {
             public readonly ulong TypeId;
@@ -148,12 +145,9 @@ namespace Acacia.Engine.Generated
             if (System.Threading.Interlocked.Exchange(ref _registered, 1) != 0)
                 return;
 
-            // W8.5 fix A1: wire each [NetMessage] type into the managed
-            // NetTypeRegistry so Network.Send<T>/OnMessage<T> can resolve the
-            // codec. The previous build only registered the (typeId, channel)
-            // tuple with the FFI side and never told the managed layer about
-            // the encode/decode delegates, so every user-defined Send<T> threw.
-            global::Acacia.Engine.Networking.NetTypeRegistry.Register<global::Game.ChatMessage>(
+            // Network.Send<T> and Network.OnMessage<T> look up the type id, channel
+            // and codec registered here.
+            global::Acacia.Engine.CompilerServices.NetTypeRegistry.Register<global::Game.ChatMessage>(
                 global::Acacia.Engine.Generated.ChatMessage_Net.MessageTypeId,
                 (global::Acacia.Engine.Networking.ChannelKind)2,
                 static (in global::Game.ChatMessage value, global::System.Span<byte> destination) =>
@@ -173,24 +167,6 @@ namespace Acacia.Engine.Generated
             // send and receive type ids against whichever explicit backend
             // is active when Network.Send<T> or Network.OnMessage<T> runs.
         }
-
-        // -------- typed send helpers (one per [NetMessage] type) --------
-        /// <summary>
-        /// Encode + transmit <see cref="global::Game.ChatMessage"/> via the raw-bytes FFI path.
-        /// </summary>
-        internal static uint Send(ulong connection, in global::Game.ChatMessage message, byte channel = 2)
-        {
-            byte[] bytes = global::Acacia.Engine.Generated.ChatMessage_Net.Encode(in message);
-            return global::Acacia.Engine.Networking.Network.SendRaw(new global::Acacia.Engine.Networking.ConnectionId(connection), global::Acacia.Engine.Generated.ChatMessage_Net.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);
-        }
-
-        /// <summary>Broadcast <see cref="global::Game.ChatMessage"/> to all peers.</summary>
-        internal static uint Broadcast(in global::Game.ChatMessage message, byte channel = 2)
-        {
-            byte[] bytes = global::Acacia.Engine.Generated.ChatMessage_Net.Encode(in message);
-            return global::Acacia.Engine.Networking.Network.BroadcastRaw(global::Acacia.Engine.Generated.ChatMessage_Net.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);
-        }
-
 
         internal static void RegisterRpcMethods()
         {
@@ -257,14 +233,14 @@ partial class @Pilot : global::Acacia.Engine.IGeneratedScriptMethods
     {
         var __writer = new global::Acacia.Engine.Networking.PostcardWriter(64);
         @frame.WriteRpc(ref __writer);
-        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, 0x2DE4BE2B316D9C11UL, null, default, __writer.ToArray());
+        global::Acacia.Engine.CompilerServices.ScriptRpcSender.Send(this, 0x2DE4BE2B316D9C11UL, null, default, __writer.ToArray());
     }
     public void SendSay(string @text, int @channel)
     {
         var __writer = new global::Acacia.Engine.Networking.PostcardWriter(64);
         __writer.WriteString(@text);
         __writer.WriteI32(@channel);
-        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, 0x25F69CA6E4BEC4ACUL, null, default, __writer.ToArray());
+        global::Acacia.Engine.CompilerServices.ScriptRpcSender.Send(this, 0x25F69CA6E4BEC4ACUL, null, default, __writer.ToArray());
     }
 }
 }

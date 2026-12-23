@@ -674,20 +674,6 @@ params = [
 doc = "Probe the byte length of the next pending message for a given type id."
 
 [[functions]]
-name = "acacia_net_rpc_send"
-returns = "u32"
-library = "acacia_net"
-targets = "native"
-params = [
-    { name = "type_id", type = "u64" },
-    { name = "target_kind", type = "u8" },
-    { name = "target_conn", type = "u64" },
-    { name = "bytes_ptr", type = "*const u8" },
-    { name = "bytes_len", type = "i32" },
-]
-doc = "Route an encoded RPC payload to a single peer or all peers."
-
-[[functions]]
 name = "acacia_net_standalone_create"
 returns = "u32"
 library = "acacia_net"

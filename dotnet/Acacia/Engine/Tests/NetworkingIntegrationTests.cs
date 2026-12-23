@@ -19,6 +19,7 @@
 //   dotnet/Acacia/Engine/Networking/AcaciaNetPostcard.cs -- the postcard codec
 
 using System.Runtime.InteropServices;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Networking;
 using Acacia.SourceGenerator;
 using Xunit;
