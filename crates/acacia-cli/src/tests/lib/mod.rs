@@ -1,6 +1,23 @@
 use std::collections::BTreeSet;
+use std::path::Path;
+
+use acacia_launcher::config::LauncherConfig;
+use acacia_launcher::store::LauncherStore;
 
 pub(crate) mod open_editor;
+
+/// A launcher store in `home` whose project and package roots are beside it
+/// there, so a test never reads the projects or packages of the user running it.
+pub(crate) fn launcher_in(home: &Path) -> LauncherStore {
+    let store = LauncherStore::at(home.join("launcher"));
+    let config = LauncherConfig {
+        project_root: home.join("projects"),
+        package_root: home.join("packages"),
+        ..LauncherConfig::default()
+    };
+    store.save_config(&config).unwrap();
+    store
+}
 
 /// `value` as a reader of its JSON text gets it, whose floats can differ from
 /// the written ones in their last bit. A value read from a file equals this one.

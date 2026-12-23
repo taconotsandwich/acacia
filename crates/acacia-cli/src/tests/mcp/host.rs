@@ -7,6 +7,7 @@ use acacia_editor_protocol::{
 };
 
 use super::*;
+use crate::tests::launcher_in;
 use crate::tests::open_editor::{SESSION, project, value, with_editor};
 
 /// A host that is asked nothing of the launcher, whose folder is not there.
@@ -86,7 +87,7 @@ fn a_launcher_run_acts_on_the_launcher_of_the_host() {
     std::fs::write(project.path().join("acacia.toml"), manifest).unwrap();
     let path = project.path().canonicalize().unwrap();
     let host = RouteHost {
-        launcher: LauncherStore::at(home.path().join("launcher")),
+        launcher: launcher_in(home.path()),
         ..host(None, None)
     };
     let done = |operation: &str, args: Value| {

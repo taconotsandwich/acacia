@@ -4,6 +4,7 @@ use acacia_editor_protocol::decode_response;
 use acacia_editor_protocol::routes::registry_fingerprint;
 
 use super::*;
+use crate::test_support::store_in;
 
 struct Fixture {
     _temp: tempfile::TempDir,
@@ -15,7 +16,7 @@ impl Fixture {
     fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
         let requests = Arc::new(Requests::new(None));
-        let routes = SocketRoutes::new(LauncherStore::at(temp.path().join("state")), Arc::clone(&requests));
+        let routes = SocketRoutes::new(store_in(temp.path()), Arc::clone(&requests));
         Self {
             _temp: temp,
             routes,

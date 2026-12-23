@@ -138,10 +138,10 @@ weighs each step by how long it took in the project's `last.json`.
 
 ## Testing
 
-- `src/tests/` per module, on temporary roots through `LauncherStore::at`;
-  `routes` goes through `dispatch`, `serve` through the socket's lines, `launch`
-  runs against fake editors, `StartupReport` snapshots and locks the tests hold.
-  `support.rs` holds a fake `Trash` and an install made of this test binary.
+- `src/tests/` per module, on temporary roots: `support.rs`'s `store_in` puts the project and
+  package roots there too, so no test reads the user's own. `routes` goes through `dispatch`, `serve`
+  through the socket's lines, `launch` runs against fake editors, `StartupReport` snapshots and
+  locks the tests hold. `support.rs` also holds a fake `Trash` and an install made of this binary.
 - Step: `breadth.acacia-launcher`.
 
 ## Entry points
