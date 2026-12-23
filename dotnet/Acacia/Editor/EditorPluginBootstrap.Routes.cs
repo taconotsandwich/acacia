@@ -21,7 +21,7 @@ internal static partial class EditorPluginBootstrap
 
     internal sealed partial class EditorPluginStartupSession
     {
-        internal RouteRegistry Routes { get; private set; } = new(Array.Empty<RouteEntry>());
+        internal RouteRegistry Routes { get; private set; }
 
         internal object InvokeRoutes(string json)
         {

@@ -55,6 +55,7 @@ internal static partial class EditorPluginBootstrap
             _host = new NativeEditorHost(new CallbackEditorHostTransport(StartupHostCallback));
             _bridge = new EditorHostBridge(_host);
             _loadContext = new EditorPluginLoadContext(paths.All);
+            Routes = new RouteRegistry(Array.Empty<RouteEntry>(), _host.Context);
         }
 
         public EditorStartupDeclarations Declarations { get; private set; } = null!;
@@ -149,7 +150,10 @@ internal static partial class EditorPluginBootstrap
                     session._settingsPages = tables.SelectMany(source => source.Table.SettingsPages).ToArray();
                     session.SettingsPages = new ManagedEditorSettingsPageHost(session._settingsPages);
                     session._toolEntries = tables.SelectMany(source => source.Table.Tools).ToArray();
-                    session.Routes = new RouteRegistry(tables.SelectMany(source => source.Table.Routes));
+                    session.Routes = new RouteRegistry(
+                        tables.SelectMany(source => source.Table.Routes),
+                        session._host.Context
+                    );
                     session._validators = tables.SelectMany(source => source.Table.Validators).ToArray();
                     session._windowShortcuts = tables.SelectMany(source => source.Table.WindowShortcuts).ToArray();
                     session._buildProcessors = new ManagedBuildProcessors(
@@ -358,7 +362,7 @@ internal static partial class EditorPluginBootstrap
                 _buildProcessors = ManagedBuildProcessors.Empty;
                 _assetPostprocessors = ManagedAssetPostprocessors.Empty;
                 _graphs = ManagedGraphExtensionHost.Empty;
-                Routes = new(Array.Empty<RouteEntry>());
+                Routes = new(Array.Empty<RouteEntry>(), _host.Context);
                 _assemblies = Array.Empty<Assembly>();
                 if (_loadContext is not null)
                 {

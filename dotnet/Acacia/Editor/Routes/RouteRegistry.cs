@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 
 namespace Acacia.Editor.Routes;
@@ -6,9 +5,11 @@ namespace Acacia.Editor.Routes;
 internal sealed partial class RouteRegistry
 {
     private readonly Dictionary<string, RouteEntry> _entries;
+    private readonly EditorSessionContext _context;
 
-    public RouteRegistry(IEnumerable<RouteEntry> entries)
+    public RouteRegistry(IEnumerable<RouteEntry> entries, EditorSessionContext context)
     {
+        _context = context;
         _entries = new(StringComparer.Ordinal);
         foreach (var entry in entries)
             if (!_entries.TryAdd(entry.Descriptor.Name, entry))
@@ -50,9 +51,7 @@ internal sealed partial class RouteRegistry
 
     private readonly Dictionary<string, Invocation> _pending = new(StringComparer.Ordinal);
 
-    // Each invocation has its own context, so forgetting one leaves what it
-    // awaits with nowhere to continue.
-    private sealed record Invocation(Task<object> Task, CancellationTokenSource Cancellation, SessionContext Context)
+    private sealed record Invocation(Task<object> Task, CancellationTokenSource Cancellation)
     {
         public string? CancellationError { get; private set; }
 
@@ -84,10 +83,9 @@ internal sealed partial class RouteRegistry
                 ? value.Clone()
                 : JsonSerializer.SerializeToElement(new { });
             var cancellation = new CancellationTokenSource();
-            var context = new SessionContext();
             Task<object>? task = null;
-            context.Run(() => task = Invoke(name, args, cancellation.Token));
-            _pending.Add(id, new(task!, cancellation, context));
+            _context.Run(() => task = Invoke(name, args, cancellation.Token));
+            _pending.Add(id, new(task!, cancellation));
         }
         if (!_pending.TryGetValue(id, out var invocation))
             throw new InvalidOperationException("Invocation is no longer pending");
@@ -109,8 +107,8 @@ internal sealed partial class RouteRegistry
             };
         }
         if (operation == "routeCancel")
-            invocation.Context.Run(invocation.Cancel);
-        invocation.Context.Pump();
+            _context.Run(invocation.Cancel);
+        _context.Pump();
         if (!invocation.Task.IsCompleted)
             return new { status = "pending" };
         _pending.Remove(id);
@@ -127,53 +125,14 @@ internal sealed partial class RouteRegistry
     {
         if (_pending.Count == 0)
             return true;
-        foreach (var invocation in _pending.Values.ToArray())
-        {
-            invocation.Context.Run(invocation.Cancel);
-            invocation.Context.Pump();
-        }
+        foreach (var invocation in _pending.Values)
+            _context.Run(invocation.Cancel);
+        _context.Pump();
         if (_pending.Values.Any(invocation => !invocation.Task.IsCompleted))
             return false;
         foreach (var invocation in _pending.Values)
             invocation.Cancellation.Dispose();
         _pending.Clear();
         return true;
-    }
-
-    private sealed class SessionContext : SynchronizationContext
-    {
-        private readonly int _thread = Environment.CurrentManagedThreadId;
-        private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _ready = new();
-
-        public override void Post(SendOrPostCallback d, object? state) => _ready.Enqueue((d, state));
-
-        public override void Send(SendOrPostCallback d, object? state) => Run(() => d(state));
-
-        public override SynchronizationContext CreateCopy() => this;
-
-        public void Run(Action action)
-        {
-            if (Environment.CurrentManagedThreadId != _thread)
-                throw new InvalidOperationException("Route continuations must run on their owning session thread");
-            var previous = Current;
-            SetSynchronizationContext(this);
-            try
-            {
-                action();
-            }
-            finally
-            {
-                SetSynchronizationContext(previous);
-            }
-        }
-
-        public void Pump()
-        {
-            // Only drain the work present at the start, with a per-tick bound.
-            // A handler that repeatedly yields cannot monopolize the editor.
-            var count = Math.Min(_ready.Count, 64);
-            for (var index = 0; index < count && _ready.TryDequeue(out var work); index++)
-                Run(() => work.Callback(work.State));
-        }
     }
 }

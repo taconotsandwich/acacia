@@ -222,7 +222,7 @@ public sealed class RouteTests
     }
 
     [Fact]
-    public void Abandoning_forgets_an_uncooperative_task_and_never_continues_it()
+    public void Abandoning_forgets_an_uncooperative_task_and_the_session_continues_it()
     {
         var key = Guid.NewGuid().ToString();
         var gate = new TaskCompletionSource();
@@ -249,9 +249,10 @@ public sealed class RouteTests
             Assert.Throws<InvalidOperationException>(() => Call(session, "routePoll", "job"));
 
             gate.SetResult();
-            // Another invocation pumping its own work runs nothing of the abandoned one.
+            // The session runs one queue, so any pump continues the abandoned
+            // task on the session thread, with the code it belongs to loaded.
             Wait(session, "other", Call(session, "routeStart", "other", "Tests.Editor.Session.Async", "{\"value\":1}"));
-            Assert.Same(gate.Task, AppDomain.CurrentDomain.GetData(key));
+            Assert.Equal("continued", AppDomain.CurrentDomain.GetData(key));
 
             session.Dispose();
             Assert.Empty(session.Routes.List());

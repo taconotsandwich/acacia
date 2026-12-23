@@ -10,6 +10,7 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly ManagedEditorWindowHost _editorWindows = new();
     private readonly ManagedEditorOverlayHost _editorOverlays = new();
     private readonly NativeEditorHostEntityMap _entities = new();
+    private readonly EditorSessionContext _context = new();
     private readonly bool _presentWindows;
 
     public NativeEditorHost(IEditorHostTransport transport, bool presentWindows = true)
@@ -27,6 +28,11 @@ internal sealed class NativeEditorHost : IEditorHost
     internal ManagedEditorOverlayHost Overlays => _editorOverlays;
 
     internal ManagedEditorEventHost Events => _events;
+
+    /// <summary>
+    /// The synchronization context the session's editor code runs with, bound to the thread that made the host.
+    /// </summary>
+    internal EditorSessionContext Context => _context;
 
     public EditorHostResponse Dispatch(EditorHostRequest request) =>
         TryDispatchManaged(request, out var response) ? response : DispatchNative(request);

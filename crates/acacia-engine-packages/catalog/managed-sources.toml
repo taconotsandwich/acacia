@@ -2472,6 +2472,7 @@ files = [
   "EditorHostBridge.cs",
   "EditorLighting.cs",
   "EditorReports.cs",
+  "EditorSessionContext.cs",
   "RouteIds.g.cs",
   "Inspection/InspectorFieldKind.cs",
   "Inspection/InspectorSchemaSource.cs",
