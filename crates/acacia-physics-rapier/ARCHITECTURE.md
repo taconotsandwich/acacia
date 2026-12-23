@@ -94,8 +94,7 @@ Package: `acacia-physics`. Zone: runtime.
 
 - `src/tests/mod.rs`: the entity helpers always; `dim2_tests` and
   `dim3_tests` (cleanup, events, relative velocity, scratch reuse,
-  depenetration) only with
-  `2d` and `3d`.
+  depenetration, a removed body's joints) only with `2d` and `3d`.
 - Steps: `breadth.acacia-physics-rapier`. The proof macros run through
   the rapier backends in `kani.classification`.
 

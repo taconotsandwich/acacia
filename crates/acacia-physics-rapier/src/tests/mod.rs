@@ -217,9 +217,23 @@ mod dim2_tests {
 mod dim3_tests {
     use acacia_core::{Entity, PhysicsEventPhase};
     use glam::Vec3;
-    use rapier3d::prelude::{ColliderBuilder, Pose, QueryFilter, RigidBodyBuilder, SharedShape, Vector};
+    use rapier3d::prelude::{ColliderBuilder, FixedJoint, Pose, QueryFilter, RigidBodyBuilder, SharedShape, Vector};
 
     use crate::dim3::{RapierCore, vec3_from_rapier};
+
+    #[test]
+    fn removing_a_body_lets_its_joint_entities_go_with_its_joints() {
+        let mut core = RapierCore::new();
+        let (body_a, body_b, joint) = (Entity::new(1, 1), Entity::new(2, 1), Entity::new(3, 1));
+        let ha = core.insert_body(body_a, RigidBodyBuilder::dynamic().build());
+        let hb = core.insert_body(body_b, RigidBodyBuilder::fixed().build());
+        core.insert_joint(joint, ha, hb, FixedJoint::new().data);
+
+        core.remove_body(body_a, true, |_, _| {}, |_, _| {});
+
+        assert_eq!(core.lookup_joint(joint), None);
+        assert_eq!(core.joint_count(), 0);
+    }
 
     #[test]
     fn collision_relative_velocity_is_taken_as_the_step_begins() {
