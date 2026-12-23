@@ -47,7 +47,7 @@ fields = [
     { name = "position", type = "Vec3" },
     { name = "distance_sq", type = "f32" },
 ]
-doc = "Result of a KdTree3D nearest-neighbor query."
+doc = "Result of a 3D nearest query: a KdTree3D point, or the closest point of a spatial map or BVH element."
 
 [[types]]
 name = "RayHit"
@@ -59,7 +59,7 @@ fields = [
     { name = "value", type = "u64" },
     { name = "distance", type = "f32" },
 ]
-doc = "Result of a BvhTree3D raycast query."
+doc = "A raycast hit from a BvhTree3D or spatial map: the element's value and its ray entry distance."
 
 [[types]]
 name = "Plane"
@@ -116,7 +116,7 @@ fields = [
     { name = "position", type = "Vec2" },
     { name = "distance_sq", type = "f32" },
 ]
-doc = "Result of a KdTree2D nearest-neighbor query."
+doc = "Result of a 2D nearest query: a KdTree2D point, or the closest point of a spatial map element."
 
 # --- SpatialMap3D functions ----------------------------------------------------
 
@@ -238,6 +238,39 @@ params = [
 ]
 doc = "Find all elements whose AABBs intersect the frustum. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
 
+[[functions]]
+name = "acacia_collections_spatial_map3d_query_point"
+returns = "i32"
+params = [
+    { name = "map", type = "u64" },
+    { name = "point", type = "Vec3" },
+    { name = "out_buf", type = "*mut u64" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all elements whose AABBs contain the point. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_spatial_map3d_raycast"
+returns = "bool"
+params = [
+    { name = "map", type = "u64" },
+    { name = "origin", type = "Vec3" },
+    { name = "direction", type = "Vec3" },
+    { name = "max_distance", type = "f32" },
+    { name = "out_hit", type = "*mut RayHit" },
+]
+doc = "Cast a ray and write the first element it hits, the one whose AABB it enters soonest. Returns true when it hits one."
+
+[[functions]]
+name = "acacia_collections_spatial_map3d_nearest"
+returns = "bool"
+params = [
+    { name = "map", type = "u64" },
+    { name = "point", type = "Vec3" },
+    { name = "out_result", type = "*mut NearestResult3D" },
+]
+doc = "Write the element whose AABB comes closest to the point, with the closest point of that AABB and its squared distance. Returns true when there is one."
+
 # --- SpatialMap2D functions ----------------------------------------------------
 
 [[functions]]
@@ -346,6 +379,39 @@ params = [
     { name = "buf_len", type = "i32" },
 ]
 doc = "Find all elements whose rectangles overlap a circle. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_query_point"
+returns = "i32"
+params = [
+    { name = "map", type = "u64" },
+    { name = "point", type = "Vec2" },
+    { name = "out_buf", type = "*mut u64" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all elements whose rectangles contain the point. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_raycast"
+returns = "bool"
+params = [
+    { name = "map", type = "u64" },
+    { name = "origin", type = "Vec2" },
+    { name = "direction", type = "Vec2" },
+    { name = "max_distance", type = "f32" },
+    { name = "out_hit", type = "*mut RayHit" },
+]
+doc = "Cast a ray and write the first element it hits, the one whose rectangle it enters soonest. Returns true when it hits one."
+
+[[functions]]
+name = "acacia_collections_spatial_map2d_nearest"
+returns = "bool"
+params = [
+    { name = "map", type = "u64" },
+    { name = "point", type = "Vec2" },
+    { name = "out_result", type = "*mut NearestResult2D" },
+]
+doc = "Write the element whose rectangle comes closest to the point, with the closest point of that rectangle and its squared distance. Returns true when there is one."
 
 # --- KdTree3D functions --------------------------------------------------------
 
@@ -581,7 +647,7 @@ params = [
 doc = "Find all elements whose AABBs overlap a sphere. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
 
 [[functions]]
-name = "acacia_collections_bvh_tree3d_raycast"
+name = "acacia_collections_bvh_tree3d_raycast_all"
 returns = "i32"
 params = [
     { name = "tree", type = "u64" },
@@ -592,3 +658,36 @@ params = [
     { name = "buf_len", type = "i32" },
 ]
 doc = "Cast a ray through the BvhTree3D and return hit elements ordered by ascending entry distance. Writes up to buf_len hits and returns the total hit count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_bvh_tree3d_query_point"
+returns = "i32"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "point", type = "Vec3" },
+    { name = "out_buf", type = "*mut u64" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all elements whose AABBs contain the point. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_bvh_tree3d_raycast"
+returns = "bool"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "origin", type = "Vec3" },
+    { name = "direction", type = "Vec3" },
+    { name = "max_distance", type = "f32" },
+    { name = "out_hit", type = "*mut RayHit" },
+]
+doc = "Cast a ray and write the first element it hits, the one whose AABB it enters soonest. Returns true when it hits one."
+
+[[functions]]
+name = "acacia_collections_bvh_tree3d_nearest"
+returns = "bool"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "point", type = "Vec3" },
+    { name = "out_result", type = "*mut NearestResult3D" },
+]
+doc = "Write the element whose AABB comes closest to the point, with the closest point of that AABB and its squared distance. Returns true when there is one."

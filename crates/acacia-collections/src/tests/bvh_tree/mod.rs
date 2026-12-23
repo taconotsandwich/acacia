@@ -13,7 +13,7 @@ fn empty_tree_is_empty() {
     assert_eq!(tree.query_aabb(q).count(), 0);
     assert_eq!(tree.query_sphere(Vec3::ZERO, 100.0).count(), 0);
     assert_eq!(
-        tree.raycast(Vec3::ZERO, Vec3::X, 100.0).count(),
+        tree.raycast_all(Vec3::ZERO, Vec3::X, 100.0).count(),
         0,
         "raycast on empty tree must be empty"
     );
@@ -70,7 +70,7 @@ fn raycast_hits_box_in_path() {
         Aabb3D::from_min_max(Vec3::new(4.0, -1.0, -1.0), Vec3::new(6.0, 1.0, 1.0)),
         1,
     );
-    let hits: Vec<RayHit<u32>> = tree.raycast(Vec3::ZERO, Vec3::X, 100.0).collect();
+    let hits: Vec<RayHit<u32>> = tree.raycast_all(Vec3::ZERO, Vec3::X, 100.0).collect();
     assert_eq!(hits.len(), 1);
     assert_eq!(*hits[0].value, 1);
 }

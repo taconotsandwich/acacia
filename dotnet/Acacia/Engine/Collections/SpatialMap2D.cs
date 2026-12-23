@@ -166,7 +166,7 @@ public sealed class SpatialMap2D<T> : IDisposable
     /// </summary>
     public int QueryCircle(Vector2 center, float radius, Span<T> results)
     {
-        (Vec2 Center, float Radius) state = CircleState(center, radius);
+        (Vec2 Center, float Radius) state = QueryInput.Circle(center, radius);
         return NativeQuery.IntoSpan<(Vec2 Center, float Radius), ulong, T>(
             _handle,
             nameof(SpatialMap2D<T>),
@@ -183,7 +183,7 @@ public sealed class SpatialMap2D<T> : IDisposable
     /// </summary>
     public int QueryCircle(Vector2 center, float radius, List<T> results)
     {
-        (Vec2 Center, float Radius) state = CircleState(center, radius);
+        (Vec2 Center, float Radius) state = QueryInput.Circle(center, radius);
         return NativeQuery.IntoList<(Vec2 Center, float Radius), ulong, T>(
             _handle,
             nameof(SpatialMap2D<T>),
@@ -192,6 +192,96 @@ public sealed class SpatialMap2D<T> : IDisposable
             RunCircle,
             _values.Lookup
         );
+    }
+
+    /// <summary>
+    /// Find the elements whose rectangles contain <paramref name="point"/>, edges included. Writes as many
+    /// as fit into <paramref name="results"/> and returns the total match count, which exceeds
+    /// <c>results.Length</c> when some did not fit.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="point"/> is not finite.</exception>
+    public int QueryPoint(Vector2 point, Span<T> results)
+    {
+        Vec2 state = QueryInput.Point(point);
+        return NativeQuery.IntoSpan<Vec2, ulong, T>(
+            _handle,
+            nameof(SpatialMap2D<T>),
+            in state,
+            results,
+            RunPoint,
+            _values.Lookup
+        );
+    }
+
+    /// <summary>
+    /// Clear <paramref name="results"/> and fill it with every element whose rectangle contains
+    /// <paramref name="point"/>, edges included. Returns the match count.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="point"/> is not finite.</exception>
+    public int QueryPoint(Vector2 point, List<T> results)
+    {
+        Vec2 state = QueryInput.Point(point);
+        return NativeQuery.IntoList<Vec2, ulong, T>(
+            _handle,
+            nameof(SpatialMap2D<T>),
+            in state,
+            results,
+            RunPoint,
+            _values.Lookup
+        );
+    }
+
+    /// <summary>
+    /// Cast a ray and find the first element it hits: the one whose rectangle it enters soonest,
+    /// within <paramref name="maxDistance"/> in multiples of <paramref name="direction"/>, at distance
+    /// 0 when it starts inside. Returns <c>false</c> when it hits nothing.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="origin"/> is not finite, <paramref name="direction"/> is zero or not finite, or
+    /// <paramref name="maxDistance"/> is not finite and positive.
+    /// </exception>
+    public bool Raycast(Vector2 origin, Vector2 direction, float maxDistance, out RayHit<T> hit)
+    {
+        (Vec2 Origin, Vec2 Direction, float MaxDistance) ray = QueryInput.Ray(origin, direction, maxDistance);
+        (bool found, RayHit<T> first) = _handle.WithHandle(nameof(SpatialMap2D<T>), raw =>
+        {
+            unsafe
+            {
+                FfiRayHit ffi;
+                byte ok = NativeMethods.acacia_collections_spatial_map2d_raycast(
+                    raw,
+                    ray.Origin,
+                    ray.Direction,
+                    ray.MaxDistance,
+                    (IntPtr)(&ffi)
+                );
+                return ok == 0 ? (false, default) : (true, new RayHit<T>(_values.Get(ffi.Value), ffi.Distance));
+            }
+        });
+        hit = first;
+        return found;
+    }
+
+    /// <summary>
+    /// Find the element nearest <paramref name="point"/>: the one whose rectangle comes closest, with
+    /// the closest point of that rectangle and its squared distance, 0 when the rectangle contains the
+    /// point. Returns <c>null</c> when the map is empty.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="point"/> is not finite.</exception>
+    public NearestResult2D<T>? Nearest(Vector2 point)
+    {
+        Vec2 state = QueryInput.Point(point);
+        return _handle.WithHandle(nameof(SpatialMap2D<T>), raw =>
+        {
+            unsafe
+            {
+                FfiNearestResult2D ffi;
+                byte ok = NativeMethods.acacia_collections_spatial_map2d_nearest(raw, state, (IntPtr)(&ffi));
+                return ok == 0
+                    ? (NearestResult2D<T>?)null
+                    : new NearestResult2D<T>(_values.Get(ffi.Value), ffi.Position.FromFfi(), ffi.DistanceSq);
+            }
+        });
     }
 
     /// <summary>Rebuild the quadtree from the current live element set. Invalidates outstanding handles.</summary>
@@ -228,11 +318,8 @@ public sealed class SpatialMap2D<T> : IDisposable
     private static int RunRect(ulong raw, in FfiRect query, IntPtr buffer, int capacity) =>
         NativeMethods.acacia_collections_spatial_map2d_query_rect(raw, query, buffer, capacity);
 
-    private static (Vec2 Center, float Radius) CircleState(Vector2 center, float radius)
-    {
-        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
-        return (center.AsFfi(), RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius)));
-    }
+    private static int RunPoint(ulong raw, in Vec2 point, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_spatial_map2d_query_point(raw, point, buffer, capacity);
 
     private static int RunCircle(ulong raw, in (Vec2 Center, float Radius) query, IntPtr buffer, int capacity) =>
         NativeMethods.acacia_collections_spatial_map2d_query_circle(raw, query.Center, query.Radius, buffer, capacity);

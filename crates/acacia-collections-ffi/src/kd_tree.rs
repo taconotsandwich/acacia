@@ -1,31 +1,15 @@
 use crate::ffi_types::{FfiNearestResult2D, FfiNearestResult3D};
-use acacia_collections::{KdTree2D, KdTree3D, NearestResult2D, NearestResult3D};
+use acacia_collections::{KdTree2D, KdTree3D};
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 use glam::{Vec2, Vec3};
 
-use super::{fill, validate_non_negative_radius, vec2_is_finite, vec3_is_finite};
+use super::{fill, nearest_2d_to_ffi, nearest_3d_to_ffi, validate_non_negative_radius, vec2_is_finite, vec3_is_finite};
 
 static TREES: SyncHandleTable<KdTree3D<u64>> = SyncHandleTable::new();
 static TREES_2D: SyncHandleTable<KdTree2D<u64>> = SyncHandleTable::new();
-
-fn nearest_2d_to_ffi(r: NearestResult2D<'_, u64>) -> FfiNearestResult2D {
-    FfiNearestResult2D {
-        value: *r.value,
-        position: r.position,
-        distance_sq: r.distance_sq,
-    }
-}
-
-fn nearest_to_ffi(r: NearestResult3D<'_, u64>) -> FfiNearestResult3D {
-    FfiNearestResult3D {
-        value: *r.value,
-        position: r.position,
-        distance_sq: r.distance_sq,
-    }
-}
 
 /// Build a `KdTree3D<u64>` from `count` (point, value) pairs given as parallel
 /// arrays. Returns its handle; dispose with
@@ -115,7 +99,7 @@ pub extern "C" fn acacia_collections_kd_tree3d_nearest(
                 }
                 match tree.nearest(query) {
                     Some(r) => {
-                        out_result.write(nearest_to_ffi(r));
+                        out_result.write(nearest_3d_to_ffi(r));
                         true
                     }
                     None => false,
@@ -164,7 +148,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree3d_k_nearest(
                     set_last_error("kd-tree query must contain only finite values");
                     return 0;
                 }
-                fill(out, tree.k_nearest(query, k as usize).map(nearest_to_ffi))
+                fill(out, tree.k_nearest(query, k as usize).map(nearest_3d_to_ffi))
             })
             .unwrap_or(0)
     })
@@ -207,7 +191,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree3d_within_radius(
                 if !validate_non_negative_radius(radius) {
                     return 0;
                 }
-                fill(out, tree.within_radius(query, radius).map(nearest_to_ffi))
+                fill(out, tree.within_radius(query, radius).map(nearest_3d_to_ffi))
             })
             .unwrap_or(0)
     })

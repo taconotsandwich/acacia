@@ -159,7 +159,7 @@ public sealed class BvhTree3D<T> : IDisposable
     /// </summary>
     public int QuerySphere(Vector3 center, float radius, Span<T> results)
     {
-        (Vec3 Center, float Radius) state = SphereState(center, radius);
+        (Vec3 Center, float Radius) state = QueryInput.Sphere(center, radius);
         return NativeQuery.IntoSpan<(Vec3 Center, float Radius), ulong, T>(
             _handle,
             nameof(BvhTree3D<T>),
@@ -176,7 +176,7 @@ public sealed class BvhTree3D<T> : IDisposable
     /// </summary>
     public int QuerySphere(Vector3 center, float radius, List<T> results)
     {
-        (Vec3 Center, float Radius) state = SphereState(center, radius);
+        (Vec3 Center, float Radius) state = QueryInput.Sphere(center, radius);
         return NativeQuery.IntoList<(Vec3 Center, float Radius), ulong, T>(
             _handle,
             nameof(BvhTree3D<T>),
@@ -188,13 +188,13 @@ public sealed class BvhTree3D<T> : IDisposable
     }
 
     /// <summary>
-    /// Cast a ray through the tree. Writes as many hits as fit into <paramref name="results"/>, by
-    /// ascending entry distance, and returns the total hit count, which exceeds
-    /// <c>results.Length</c> when some did not fit.
+    /// Cast a ray through the tree and find every element it hits. Writes as many hits as fit into
+    /// <paramref name="results"/>, by ascending entry distance, and returns the total hit count,
+    /// which exceeds <c>results.Length</c> when some did not fit.
     /// </summary>
     public int Raycast(Vector3 origin, Vector3 direction, float maxDistance, Span<RayHit<T>> results)
     {
-        RayQuery state = RayState(origin, direction, maxDistance);
+        RayQuery state = QueryInput.Ray(origin, direction, maxDistance);
         return NativeQuery.IntoSpan<RayQuery, FfiRayHit, RayHit<T>>(
             _handle,
             nameof(BvhTree3D<T>),
@@ -211,7 +211,7 @@ public sealed class BvhTree3D<T> : IDisposable
     /// </summary>
     public int Raycast(Vector3 origin, Vector3 direction, float maxDistance, List<RayHit<T>> results)
     {
-        RayQuery state = RayState(origin, direction, maxDistance);
+        RayQuery state = QueryInput.Ray(origin, direction, maxDistance);
         return NativeQuery.IntoList<RayQuery, FfiRayHit, RayHit<T>>(
             _handle,
             nameof(BvhTree3D<T>),
@@ -220,6 +220,96 @@ public sealed class BvhTree3D<T> : IDisposable
             RunRaycast,
             _toHit
         );
+    }
+
+    /// <summary>
+    /// Find the elements whose AABBs contain <paramref name="point"/>, faces included. Writes as many
+    /// as fit into <paramref name="results"/> and returns the total match count, which exceeds
+    /// <c>results.Length</c> when some did not fit.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="point"/> is not finite.</exception>
+    public int QueryPoint(Vector3 point, Span<T> results)
+    {
+        Vec3 state = QueryInput.Point(point);
+        return NativeQuery.IntoSpan<Vec3, ulong, T>(
+            _handle,
+            nameof(BvhTree3D<T>),
+            in state,
+            results,
+            RunPoint,
+            _values.Lookup
+        );
+    }
+
+    /// <summary>
+    /// Clear <paramref name="results"/> and fill it with every element whose AABB contains
+    /// <paramref name="point"/>, faces included. Returns the match count.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="point"/> is not finite.</exception>
+    public int QueryPoint(Vector3 point, List<T> results)
+    {
+        Vec3 state = QueryInput.Point(point);
+        return NativeQuery.IntoList<Vec3, ulong, T>(
+            _handle,
+            nameof(BvhTree3D<T>),
+            in state,
+            results,
+            RunPoint,
+            _values.Lookup
+        );
+    }
+
+    /// <summary>
+    /// Cast a ray and find the first element it hits: the one whose AABB it enters soonest,
+    /// within <paramref name="maxDistance"/> in multiples of <paramref name="direction"/>, at distance
+    /// 0 when it starts inside. Returns <c>false</c> when it hits nothing.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="origin"/> is not finite, <paramref name="direction"/> is zero or not finite, or
+    /// <paramref name="maxDistance"/> is not finite and positive.
+    /// </exception>
+    public bool Raycast(Vector3 origin, Vector3 direction, float maxDistance, out RayHit<T> hit)
+    {
+        (Vec3 Origin, Vec3 Direction, float MaxDistance) ray = QueryInput.Ray(origin, direction, maxDistance);
+        (bool found, RayHit<T> first) = _handle.WithHandle(nameof(BvhTree3D<T>), raw =>
+        {
+            unsafe
+            {
+                FfiRayHit ffi;
+                byte ok = NativeMethods.acacia_collections_bvh_tree3d_raycast(
+                    raw,
+                    ray.Origin,
+                    ray.Direction,
+                    ray.MaxDistance,
+                    (IntPtr)(&ffi)
+                );
+                return ok == 0 ? (false, default) : (true, ToHit(ffi));
+            }
+        });
+        hit = first;
+        return found;
+    }
+
+    /// <summary>
+    /// Find the element nearest <paramref name="point"/>: the one whose AABB comes closest, with
+    /// the closest point of that AABB and its squared distance, 0 when the AABB contains the
+    /// point. Returns <c>null</c> when the tree is empty.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="point"/> is not finite.</exception>
+    public NearestResult3D<T>? Nearest(Vector3 point)
+    {
+        Vec3 state = QueryInput.Point(point);
+        return _handle.WithHandle(nameof(BvhTree3D<T>), raw =>
+        {
+            unsafe
+            {
+                FfiNearestResult3D ffi;
+                byte ok = NativeMethods.acacia_collections_bvh_tree3d_nearest(raw, state, (IntPtr)(&ffi));
+                return ok == 0
+                    ? (NearestResult3D<T>?)null
+                    : new NearestResult3D<T>(_values.Get(ffi.Value), ffi.Position.FromFfi(), ffi.DistanceSq);
+            }
+        });
     }
 
     /// <summary>Rebuild the BVH from the current live element set.</summary>
@@ -249,19 +339,8 @@ public sealed class BvhTree3D<T> : IDisposable
         _values.Clear();
     }
 
-    private static RayQuery RayState(Vector3 origin, Vector3 direction, float maxDistance)
-    {
-        RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
-        RuntimeReferenceGuards.RequireNonZero(direction, nameof(direction));
-        maxDistance = RuntimeReferenceGuards.RequirePositive(maxDistance, nameof(maxDistance));
-        return (origin.AsFfi(), direction.AsFfi(), maxDistance);
-    }
-
-    private static (Vec3 Center, float Radius) SphereState(Vector3 center, float radius)
-    {
-        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
-        return (center.AsFfi(), RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius)));
-    }
+    private static int RunPoint(ulong raw, in Vec3 point, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_bvh_tree3d_query_point(raw, point, buffer, capacity);
 
     private static int RunSphere(ulong raw, in (Vec3 Center, float Radius) query, IntPtr buffer, int capacity) =>
         NativeMethods.acacia_collections_bvh_tree3d_query_sphere(raw, query.Center, query.Radius, buffer, capacity);
@@ -270,7 +349,7 @@ public sealed class BvhTree3D<T> : IDisposable
         NativeMethods.acacia_collections_bvh_tree3d_query_aabb(raw, query, buffer, capacity);
 
     private static int RunRaycast(ulong raw, in RayQuery ray, IntPtr buffer, int capacity) =>
-        NativeMethods.acacia_collections_bvh_tree3d_raycast(
+        NativeMethods.acacia_collections_bvh_tree3d_raycast_all(
             raw,
             ray.Origin,
             ray.Direction,

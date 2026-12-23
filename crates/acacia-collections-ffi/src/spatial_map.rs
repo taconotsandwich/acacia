@@ -1,5 +1,8 @@
 use crate::ffi_types::FfiAabb3D;
 use crate::ffi_types::FfiFrustum;
+use crate::ffi_types::FfiNearestResult2D;
+use crate::ffi_types::FfiNearestResult3D;
+use crate::ffi_types::FfiRayHit;
 use crate::ffi_types::FfiRect;
 use crate::ffi_types::FfiSpatialHandle;
 use acacia_collections::{SpatialHandle, SpatialMap2D, SpatialMap3D, SpatialMapConfig2D, SpatialMapConfig3D};
@@ -11,8 +14,9 @@ use acacia_scripting_core::report;
 use glam::{Vec2, Vec3};
 
 use super::{
-    aabb_from_ffi, fill, read_pairs, rect_from_ffi, validate_aabb, validate_non_negative_radius, validate_rect,
-    vec2_is_finite, vec3_is_finite,
+    aabb_from_ffi, fill, nearest_2d_to_ffi, nearest_3d_to_ffi, ray_hit_to_ffi, read_pairs, rect_from_ffi,
+    validate_aabb, validate_non_negative_radius, validate_ray_2d, validate_ray_3d, validate_rect, vec2_is_finite,
+    vec3_is_finite,
 };
 
 static MAPS: SyncHandleTable<SpatialMap3D<u64>> = SyncHandleTable::new();
@@ -312,6 +316,111 @@ pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_frustum(
     })
 }
 
+/// Find all elements whose AABBs contain `point`. Writes up to `buf_len`
+/// values to `out_buf` and returns the total match count, which exceeds
+/// `buf_len` when some did not fit. Returns `0` when `map` is not live, and
+/// `0` with the last error set when `buf_len` is negative, `out_buf` is null
+/// or misaligned while `buf_len > 0`, or `point` is not finite.
+///
+/// # Safety
+///
+/// `out_buf` is null or points to `buf_len` writable `u64` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_point(
+    map: u64,
+    point: Vec3,
+    out_buf: *mut u64,
+    buf_len: i32,
+) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable values.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
+        };
+        MAPS.with_mut(map, |map| {
+            if !vec3_is_finite(point) {
+                set_last_error("point must contain only finite values");
+                return 0;
+            }
+            fill(out, map.query_point(point).copied())
+        })
+        .unwrap_or(0)
+    })
+}
+
+/// Cast a ray through the map and write the first element it hits, the one
+/// whose AABB it enters soonest, to `out_hit`. Returns `true` when it
+/// hits one; `false` when it hits nothing or `map` is not live, and `false`
+/// with the last error set when `out_hit` is null or the ray is invalid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_collections_spatial_map3d_raycast(
+    map: u64,
+    origin: Vec3,
+    direction: Vec3,
+    max_distance: f32,
+    out_hit: Out<'_, FfiRayHit>,
+) -> bool {
+    acacia_ffi_abi::guard(|| {
+        MAPS.with_mut(map, |map| {
+            if out_hit.is_null() {
+                report("out_hit", ArgError::Null { len: None });
+                return false;
+            }
+            if !validate_ray_3d(origin, direction, max_distance) {
+                return false;
+            }
+            match map.raycast(origin, direction, max_distance) {
+                Some(hit) => {
+                    out_hit.write(ray_hit_to_ffi(hit));
+                    true
+                }
+                None => false,
+            }
+        })
+        .unwrap_or(false)
+    })
+}
+
+/// Write the element whose AABB comes closest to `point` to
+/// `out_result`, with the closest point of that AABB and its squared
+/// distance. Returns `true` when the map holds an element; `false` when it
+/// is empty or `map` is not live, and `false` with the last error set when
+/// `out_result` is null or `point` is not finite.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_collections_spatial_map3d_nearest(
+    map: u64,
+    point: Vec3,
+    out_result: Out<'_, FfiNearestResult3D>,
+) -> bool {
+    acacia_ffi_abi::guard(|| {
+        MAPS.with_mut(map, |map| {
+            if out_result.is_null() {
+                report("out_result", ArgError::Null { len: None });
+                return false;
+            }
+            if !vec3_is_finite(point) {
+                set_last_error("point must contain only finite values");
+                return false;
+            }
+            match map.nearest(point) {
+                Some(result) => {
+                    out_result.write(nearest_3d_to_ffi(result));
+                    true
+                }
+                None => false,
+            }
+        })
+        .unwrap_or(false)
+    })
+}
+
 /// The frustum the planes describe, or `None` when a plane is not finite.
 fn frustum_from_ffi(f: FfiFrustum) -> Option<Frustum> {
     let planes = [f.left, f.right, f.bottom, f.top, f.near, f.far];
@@ -570,5 +679,113 @@ pub unsafe extern "C" fn acacia_collections_spatial_map2d_query_circle(
                 fill(out, map.query_circle(center, radius).copied())
             })
             .unwrap_or(0)
+    })
+}
+
+/// Find all elements whose rectangles contain `point`. Writes up to `buf_len`
+/// values to `out_buf` and returns the total match count, which exceeds
+/// `buf_len` when some did not fit. Returns `0` when `map` is not live, and
+/// `0` with the last error set when `buf_len` is negative, `out_buf` is null
+/// or misaligned while `buf_len > 0`, or `point` is not finite.
+///
+/// # Safety
+///
+/// `out_buf` is null or points to `buf_len` writable `u64` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_collections_spatial_map2d_query_point(
+    map: u64,
+    point: Vec2,
+    out_buf: *mut u64,
+    buf_len: i32,
+) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable values.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
+        };
+        MAPS_2D
+            .with_mut(map, |map| {
+                if !vec2_is_finite(point) {
+                    set_last_error("point must contain only finite values");
+                    return 0;
+                }
+                fill(out, map.query_point(point).copied())
+            })
+            .unwrap_or(0)
+    })
+}
+
+/// Cast a ray through the map and write the first element it hits, the one
+/// whose rectangle it enters soonest, to `out_hit`. Returns `true` when it
+/// hits one; `false` when it hits nothing or `map` is not live, and `false`
+/// with the last error set when `out_hit` is null or the ray is invalid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_collections_spatial_map2d_raycast(
+    map: u64,
+    origin: Vec2,
+    direction: Vec2,
+    max_distance: f32,
+    out_hit: Out<'_, FfiRayHit>,
+) -> bool {
+    acacia_ffi_abi::guard(|| {
+        MAPS_2D
+            .with_mut(map, |map| {
+                if out_hit.is_null() {
+                    report("out_hit", ArgError::Null { len: None });
+                    return false;
+                }
+                if !validate_ray_2d(origin, direction, max_distance) {
+                    return false;
+                }
+                match map.raycast(origin, direction, max_distance) {
+                    Some(hit) => {
+                        out_hit.write(ray_hit_to_ffi(hit));
+                        true
+                    }
+                    None => false,
+                }
+            })
+            .unwrap_or(false)
+    })
+}
+
+/// Write the element whose rectangle comes closest to `point` to
+/// `out_result`, with the closest point of that rectangle and its squared
+/// distance. Returns `true` when the map holds an element; `false` when it
+/// is empty or `map` is not live, and `false` with the last error set when
+/// `out_result` is null or `point` is not finite.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_collections_spatial_map2d_nearest(
+    map: u64,
+    point: Vec2,
+    out_result: Out<'_, FfiNearestResult2D>,
+) -> bool {
+    acacia_ffi_abi::guard(|| {
+        MAPS_2D
+            .with_mut(map, |map| {
+                if out_result.is_null() {
+                    report("out_result", ArgError::Null { len: None });
+                    return false;
+                }
+                if !vec2_is_finite(point) {
+                    set_last_error("point must contain only finite values");
+                    return false;
+                }
+                match map.nearest(point) {
+                    Some(result) => {
+                        out_result.write(nearest_2d_to_ffi(result));
+                        true
+                    }
+                    None => false,
+                }
+            })
+            .unwrap_or(false)
     })
 }

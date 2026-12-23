@@ -557,3 +557,139 @@ fn rect_and_circle_queries_match_brute_force_on_1000_entities() {
         assert_eq!(tree_hits, brute, "mismatch on circle {center:?} radius {radius}");
     }
 }
+
+fn first_entry<B>(entities: &[B], max: f32, entry: impl Fn(&B) -> Option<f32>) -> Option<f32> {
+    entities
+        .iter()
+        .filter_map(entry)
+        .filter(|d| *d <= max)
+        .min_by(f32::total_cmp)
+}
+
+#[test]
+fn point_ray_and_nearest_queries_match_brute_force_in_3d() {
+    let mut rng = StdRng::seed_from_u64(0x3D_u64);
+    let mut entities = random_aabbs(&mut rng, 400, 200.0, 6.0);
+    // Wholly outside the root bounds, so it lives at the root.
+    entities.push(Aabb3D::from_min_max(
+        Vec3::new(1000.0, -1.0, -1.0),
+        Vec3::new(1100.0, 1.0, 1.0),
+    ));
+    let config = SpatialMapConfig3D {
+        bounds: Aabb3D::from_min_max(Vec3::splat(-256.0), Vec3::splat(256.0)),
+        max_leaf_elements: 4,
+        max_depth: 6,
+    };
+    let map = SpatialMap3D::build(config, entities.iter().copied().zip(0usize..));
+    let random_point = |rng: &mut StdRng| {
+        Vec3::new(
+            rng.random_range(-220.0..220.0),
+            rng.random_range(-220.0..220.0),
+            rng.random_range(-220.0..220.0),
+        )
+    };
+
+    for _ in 0..60 {
+        let point = random_point(&mut rng);
+        let mut hits: Vec<usize> = map.query_point(point).copied().collect();
+        hits.sort();
+        let brute: Vec<usize> = (0..entities.len())
+            .filter(|&i| entities[i].contains_point(point))
+            .collect();
+        assert_eq!(hits, brute, "point {point:?}");
+        let mut out = vec![&usize::MAX];
+        assert_eq!(map.query_point_into(point, &mut out), brute.len());
+        assert_eq!(out.len(), brute.len() + 1);
+
+        let nearest = map.nearest(point).expect("the map is not empty");
+        let lowest = entities
+            .iter()
+            .map(|a| a.closest_point(point).distance_squared(point))
+            .min_by(f32::total_cmp);
+        assert_eq!(Some(nearest.distance_sq), lowest);
+        assert_eq!(nearest.position, entities[*nearest.value].closest_point(point));
+
+        let direction = random_point(&mut rng);
+        let max = rng.random_range(50.0..400.0);
+        let ray = Ray::new(point, direction);
+        let hit = map.raycast(point, direction, max);
+        assert_eq!(
+            hit.as_ref().map(|h| h.distance),
+            first_entry(&entities, max, |a| ray.intersect_aabb(a))
+        );
+        if let Some(hit) = hit {
+            assert_eq!(ray.intersect_aabb(&entities[*hit.value]), Some(hit.distance));
+        }
+    }
+
+    let toward_outside = map
+        .raycast(Vec3::new(900.0, 0.0, 0.0), Vec3::X, 200.0)
+        .expect("the ray reaches the element outside the root");
+    assert_eq!((*toward_outside.value, toward_outside.distance), (400, 100.0));
+    assert_eq!(
+        map.query_point(Vec3::new(1050.0, 0.0, 0.0))
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![400]
+    );
+    assert!(map.raycast(Vec3::ZERO, Vec3::ZERO, 10.0).is_none());
+    assert!(map.raycast(Vec3::ZERO, Vec3::X, 0.0).is_none());
+    let empty: SpatialMap3D<u32> = SpatialMap3D::new(SpatialMapConfig3D::default());
+    assert!(empty.nearest(Vec3::ZERO).is_none());
+    assert!(empty.raycast(Vec3::ZERO, Vec3::X, 10.0).is_none());
+}
+
+#[test]
+fn point_ray_and_nearest_queries_match_brute_force_in_2d() {
+    let mut rng = StdRng::seed_from_u64(0x2D2D_u64);
+    let mut entities = random_rects(&mut rng, 400, 200.0, 6.0);
+    entities.push(Rect::from_min_max(Vec2::new(1000.0, -1.0), Vec2::new(1100.0, 1.0)));
+    let config = SpatialMapConfig2D {
+        bounds: Rect::from_min_max(Vec2::splat(-256.0), Vec2::splat(256.0)),
+        max_leaf_elements: 4,
+        max_depth: 6,
+    };
+    let map = SpatialMap2D::build(config, entities.iter().copied().zip(0usize..));
+    let random_point = |rng: &mut StdRng| Vec2::new(rng.random_range(-220.0..220.0), rng.random_range(-220.0..220.0));
+
+    for _ in 0..60 {
+        let point = random_point(&mut rng);
+        let mut hits: Vec<usize> = map.query_point(point).copied().collect();
+        hits.sort();
+        let brute: Vec<usize> = (0..entities.len()).filter(|&i| entities[i].contains(point)).collect();
+        assert_eq!(hits, brute, "point {point:?}");
+        let mut out = vec![&usize::MAX];
+        assert_eq!(map.query_point_into(point, &mut out), brute.len());
+        assert_eq!(out.len(), brute.len() + 1);
+
+        let nearest = map.nearest(point).expect("the map is not empty");
+        let lowest = entities
+            .iter()
+            .map(|r| r.closest_point(point).distance_squared(point))
+            .min_by(f32::total_cmp);
+        assert_eq!(Some(nearest.distance_sq), lowest);
+        assert_eq!(nearest.position, entities[*nearest.value].closest_point(point));
+
+        let direction = random_point(&mut rng);
+        let max = rng.random_range(50.0..400.0);
+        let ray = Ray2D::new(point, direction);
+        let hit = map.raycast(point, direction, max);
+        assert_eq!(
+            hit.as_ref().map(|h| h.distance),
+            first_entry(&entities, max, |r| ray.intersect_rect(r))
+        );
+        if let Some(hit) = hit {
+            assert_eq!(ray.intersect_rect(&entities[*hit.value]), Some(hit.distance));
+        }
+    }
+
+    let toward_outside = map
+        .raycast(Vec2::new(900.0, 0.0), Vec2::X, 200.0)
+        .expect("the ray reaches the element outside the root");
+    assert_eq!((*toward_outside.value, toward_outside.distance), (400, 100.0));
+    assert!(map.raycast(Vec2::ZERO, Vec2::ZERO, 10.0).is_none());
+    assert!(map.raycast(Vec2::ZERO, Vec2::X, -1.0).is_none());
+    let empty: SpatialMap2D<u32> = SpatialMap2D::new(SpatialMapConfig2D::default());
+    assert!(empty.nearest(Vec2::ZERO).is_none());
+    assert!(empty.raycast(Vec2::ZERO, Vec2::X, 10.0).is_none());
+}

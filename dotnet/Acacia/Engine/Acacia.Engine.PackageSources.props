@@ -1183,6 +1183,7 @@
     <Compile Include="Collections/NearestResult2D.cs" />
     <Compile Include="Collections/NearestResult3D.cs" />
     <Compile Include="Collections/OverflowPolicy.cs" />
+    <Compile Include="Collections/QueryInput.cs" />
     <Compile Include="Collections/RayHit.cs" />
     <Compile Include="Collections/RingBuffer.cs" />
     <Compile Include="Collections/SpatialMap2D.cs" />

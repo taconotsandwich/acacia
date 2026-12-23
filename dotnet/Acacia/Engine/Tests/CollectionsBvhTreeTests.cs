@@ -64,6 +64,19 @@ public class CollectionsBvhTreeTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             tree.Raycast(Vector3.Zero, Vector3.UnitX, 0f, Array.Empty<RayHit<int>>())
         );
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.Raycast(Vector3.Zero, Vector3.UnitX, float.NaN, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.Raycast(Vector3.Zero, Vector3.Zero, 1f, out _));
+    }
+
+    [Fact]
+    public void PointAndNearest_RejectPointsThatAreNotFiniteBeforeNativeCall()
+    {
+        var tree = BvhTree3D<int>.WrapBorrowed(123UL);
+        var point = new Vector3(0f, float.PositiveInfinity, 0f);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.QueryPoint(point, new int[1]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.QueryPoint(point, new List<int>()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.Nearest(point));
     }
 
     /// <summary>End-to-end FFI round trip. Skipped when native symbols aren't hosted.</summary>
@@ -138,6 +151,21 @@ public class CollectionsBvhTreeTests
             Assert.True(tree.Remove(h));
             Assert.Equal(3, tree.Count);
 
+            // The first hit, the elements at a point and the nearest element.
+            Assert.True(tree.Raycast(new Vector3(10f, 0f, 0f), -Vector3.UnitX, 100f, out RayHit<long> first));
+            Assert.Equal((3L, 3.5f), (first.Value, first.Distance));
+            Assert.False(tree.Raycast(new Vector3(10f, 0f, 0f), Vector3.UnitY, 100f, out first));
+            Assert.Equal(1, tree.QueryPoint(new Vector3(3.25f, 0f, 0f), one));
+            Assert.Equal(2L, one[0]);
+            var atPoint = new List<long> { 99L };
+            Assert.Equal(0, tree.QueryPoint(new Vector3(1.5f, 0f, 0f), atPoint));
+            Assert.Empty(atPoint);
+            NearestResult3D<long> closest = tree.Nearest(new Vector3(3f, 4f, 0f))!.Value;
+            Assert.Equal(
+                (2L, new Vector3(3f, 0.5f, 0f), 12.25f),
+                (closest.Value, closest.Position, closest.DistanceSq)
+            );
+
             using BvhTree3D<long> batch = BvhTree3D<long>.Empty();
             Assert.True(batch.IsEmpty);
             batch.InsertBatch([
@@ -164,8 +192,12 @@ public class CollectionsBvhTreeTests
             Assert.True(names.Remove(third));
             var labels = new List<string>();
             Assert.Equal(0, names.QuerySphere(new Vector3(6f, 0f, 0f), 0.25f, labels));
+            Assert.True(names.Raycast(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, out RayHit<string> named0));
+            Assert.Equal("first", named0.Value);
+            Assert.Equal("second", names.Nearest(new Vector3(5f, 0f, 0f))!.Value.Value);
             names.Clear();
             Assert.Equal(0, names.QueryAabb(Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(100f)), labels));
+            Assert.Null(names.Nearest(Vector3.Zero));
         }
         finally
         {

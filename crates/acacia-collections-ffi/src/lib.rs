@@ -14,7 +14,8 @@
 
 use std::mem::MaybeUninit;
 
-use crate::ffi_types::{FfiAabb3D, FfiRect};
+use crate::ffi_types::{FfiAabb3D, FfiNearestResult2D, FfiNearestResult3D, FfiRayHit, FfiRect};
+use acacia_collections::{NearestResult2D, NearestResult3D, RayHit};
 use acacia_core::{Aabb3D, Rect};
 use acacia_ffi_abi::{slice, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -39,10 +40,6 @@ pub(crate) fn vec2_is_finite(v: Vec2) -> bool {
 
 pub(crate) fn vec3_is_finite(v: Vec3) -> bool {
     v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
-}
-
-pub(crate) fn vec3_is_nonzero(v: Vec3) -> bool {
-    v.x != 0.0 || v.y != 0.0 || v.z != 0.0
 }
 
 pub(crate) fn validate_aabb(a: FfiAabb3D) -> bool {
@@ -109,6 +106,65 @@ pub(crate) unsafe fn read_pairs<'a, F: Copy + 'a, B: 'a>(
     Some(bounds.iter().zip(values).map(move |(b, v)| (convert(*b), *v)))
 }
 
+/// Whether a ray is one the containers can cast: a finite origin, a finite
+/// non-zero direction and a finite positive reach, with the last error set
+/// when it is not.
+pub(crate) fn validate_ray_3d(origin: Vec3, direction: Vec3, max_distance: f32) -> bool {
+    validate_ray(
+        vec3_is_finite(origin),
+        vec3_is_finite(direction) && direction != Vec3::ZERO,
+        max_distance,
+    )
+}
+
+/// [`validate_ray_3d`] for a ray in the plane.
+pub(crate) fn validate_ray_2d(origin: Vec2, direction: Vec2, max_distance: f32) -> bool {
+    validate_ray(
+        vec2_is_finite(origin),
+        vec2_is_finite(direction) && direction != Vec2::ZERO,
+        max_distance,
+    )
+}
+
+fn validate_ray(origin_is_finite: bool, direction_is_usable: bool, max_distance: f32) -> bool {
+    if !origin_is_finite {
+        set_last_error("ray origin must contain only finite values");
+        return false;
+    }
+    if !direction_is_usable {
+        set_last_error("ray direction must be finite and non-zero");
+        return false;
+    }
+    if !max_distance.is_finite() || max_distance <= 0.0 {
+        set_last_error("max distance must be finite and positive");
+        return false;
+    }
+    true
+}
+
+pub(crate) fn ray_hit_to_ffi(hit: RayHit<'_, u64>) -> FfiRayHit {
+    FfiRayHit {
+        value: *hit.value,
+        distance: hit.distance,
+    }
+}
+
+pub(crate) fn nearest_3d_to_ffi(r: NearestResult3D<'_, u64>) -> FfiNearestResult3D {
+    FfiNearestResult3D {
+        value: *r.value,
+        position: r.position,
+        distance_sq: r.distance_sq,
+    }
+}
+
+pub(crate) fn nearest_2d_to_ffi(r: NearestResult2D<'_, u64>) -> FfiNearestResult2D {
+    FfiNearestResult2D {
+        value: *r.value,
+        position: r.position,
+        distance_sq: r.distance_sq,
+    }
+}
+
 pub(crate) fn validate_non_negative_radius(radius: f32) -> bool {
     if !radius.is_finite() || radius < 0.0 {
         set_last_error("radius must be finite and non-negative");
@@ -130,14 +186,17 @@ mod spatial_map;
 pub use spatial_map::{
     acacia_collections_spatial_map2d_clear, acacia_collections_spatial_map2d_dispose,
     acacia_collections_spatial_map2d_insert, acacia_collections_spatial_map2d_insert_batch,
-    acacia_collections_spatial_map2d_len, acacia_collections_spatial_map2d_new,
-    acacia_collections_spatial_map2d_query_circle, acacia_collections_spatial_map2d_query_rect,
-    acacia_collections_spatial_map2d_rebuild, acacia_collections_spatial_map2d_remove,
-    acacia_collections_spatial_map2d_update, acacia_collections_spatial_map3d_clear,
-    acacia_collections_spatial_map3d_dispose, acacia_collections_spatial_map3d_insert,
-    acacia_collections_spatial_map3d_insert_batch, acacia_collections_spatial_map3d_len,
+    acacia_collections_spatial_map2d_len, acacia_collections_spatial_map2d_nearest,
+    acacia_collections_spatial_map2d_new, acacia_collections_spatial_map2d_query_circle,
+    acacia_collections_spatial_map2d_query_point, acacia_collections_spatial_map2d_query_rect,
+    acacia_collections_spatial_map2d_raycast, acacia_collections_spatial_map2d_rebuild,
+    acacia_collections_spatial_map2d_remove, acacia_collections_spatial_map2d_update,
+    acacia_collections_spatial_map3d_clear, acacia_collections_spatial_map3d_dispose,
+    acacia_collections_spatial_map3d_insert, acacia_collections_spatial_map3d_insert_batch,
+    acacia_collections_spatial_map3d_len, acacia_collections_spatial_map3d_nearest,
     acacia_collections_spatial_map3d_new, acacia_collections_spatial_map3d_query_aabb,
-    acacia_collections_spatial_map3d_query_frustum, acacia_collections_spatial_map3d_query_sphere,
+    acacia_collections_spatial_map3d_query_frustum, acacia_collections_spatial_map3d_query_point,
+    acacia_collections_spatial_map3d_query_sphere, acacia_collections_spatial_map3d_raycast,
     acacia_collections_spatial_map3d_rebuild, acacia_collections_spatial_map3d_remove,
     acacia_collections_spatial_map3d_update,
 };
@@ -154,8 +213,9 @@ mod bvh_tree;
 pub use bvh_tree::{
     acacia_collections_bvh_tree3d_build, acacia_collections_bvh_tree3d_clear, acacia_collections_bvh_tree3d_dispose,
     acacia_collections_bvh_tree3d_insert, acacia_collections_bvh_tree3d_insert_batch,
-    acacia_collections_bvh_tree3d_len, acacia_collections_bvh_tree3d_query_aabb,
-    acacia_collections_bvh_tree3d_query_sphere, acacia_collections_bvh_tree3d_raycast,
+    acacia_collections_bvh_tree3d_len, acacia_collections_bvh_tree3d_nearest, acacia_collections_bvh_tree3d_query_aabb,
+    acacia_collections_bvh_tree3d_query_point, acacia_collections_bvh_tree3d_query_sphere,
+    acacia_collections_bvh_tree3d_raycast, acacia_collections_bvh_tree3d_raycast_all,
     acacia_collections_bvh_tree3d_rebuild, acacia_collections_bvh_tree3d_remove, acacia_collections_bvh_tree3d_update,
 };
 
@@ -174,6 +234,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_collections_spatial_map3d_query_sphere,
         acacia_collections_spatial_map3d_insert_batch,
         acacia_collections_spatial_map3d_query_frustum,
+        acacia_collections_spatial_map3d_query_point,
+        acacia_collections_spatial_map3d_raycast,
+        acacia_collections_spatial_map3d_nearest,
         acacia_collections_spatial_map2d_new,
         acacia_collections_spatial_map2d_dispose,
         acacia_collections_spatial_map2d_insert,
@@ -185,6 +248,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_collections_spatial_map2d_len,
         acacia_collections_spatial_map2d_query_rect,
         acacia_collections_spatial_map2d_query_circle,
+        acacia_collections_spatial_map2d_query_point,
+        acacia_collections_spatial_map2d_raycast,
+        acacia_collections_spatial_map2d_nearest,
         acacia_collections_kd_tree3d_build,
         acacia_collections_kd_tree3d_dispose,
         acacia_collections_kd_tree3d_len,
@@ -207,8 +273,11 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_collections_bvh_tree3d_rebuild,
         acacia_collections_bvh_tree3d_query_aabb,
         acacia_collections_bvh_tree3d_raycast,
+        acacia_collections_bvh_tree3d_raycast_all,
         acacia_collections_bvh_tree3d_insert_batch,
         acacia_collections_bvh_tree3d_query_sphere,
+        acacia_collections_bvh_tree3d_query_point,
+        acacia_collections_bvh_tree3d_nearest,
     ],
 }
 

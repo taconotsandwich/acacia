@@ -17,13 +17,20 @@ use acacia_collections_ffi::{
     acacia_collections_bvh_tree3d_build, acacia_collections_bvh_tree3d_dispose, acacia_collections_bvh_tree3d_insert,
     acacia_collections_bvh_tree3d_insert_batch, acacia_collections_bvh_tree3d_len,
     acacia_collections_bvh_tree3d_query_aabb, acacia_collections_bvh_tree3d_query_sphere,
-    acacia_collections_bvh_tree3d_raycast, acacia_collections_kd_tree3d_build, acacia_collections_kd_tree3d_dispose,
-    acacia_collections_kd_tree3d_k_nearest, acacia_collections_kd_tree3d_len, acacia_collections_kd_tree3d_nearest,
-    acacia_collections_spatial_map3d_dispose, acacia_collections_spatial_map3d_insert,
-    acacia_collections_spatial_map3d_insert_batch, acacia_collections_spatial_map3d_len,
-    acacia_collections_spatial_map3d_new, acacia_collections_spatial_map3d_query_aabb,
-    acacia_collections_spatial_map3d_query_frustum, acacia_collections_spatial_map3d_query_sphere,
-    acacia_collections_spatial_map3d_remove,
+    acacia_collections_bvh_tree3d_raycast_all, acacia_collections_kd_tree3d_build,
+    acacia_collections_kd_tree3d_dispose, acacia_collections_kd_tree3d_k_nearest, acacia_collections_kd_tree3d_len,
+    acacia_collections_kd_tree3d_nearest, acacia_collections_spatial_map3d_dispose,
+    acacia_collections_spatial_map3d_insert, acacia_collections_spatial_map3d_insert_batch,
+    acacia_collections_spatial_map3d_len, acacia_collections_spatial_map3d_new,
+    acacia_collections_spatial_map3d_query_aabb, acacia_collections_spatial_map3d_query_frustum,
+    acacia_collections_spatial_map3d_query_sphere, acacia_collections_spatial_map3d_remove,
+};
+use acacia_collections_ffi::{
+    acacia_collections_bvh_tree3d_nearest, acacia_collections_bvh_tree3d_query_point,
+    acacia_collections_bvh_tree3d_raycast, acacia_collections_spatial_map2d_nearest,
+    acacia_collections_spatial_map2d_query_point, acacia_collections_spatial_map2d_raycast,
+    acacia_collections_spatial_map3d_nearest, acacia_collections_spatial_map3d_query_point,
+    acacia_collections_spatial_map3d_raycast,
 };
 use acacia_collections_ffi::{
     acacia_collections_kd_tree2d_build, acacia_collections_kd_tree2d_dispose, acacia_collections_kd_tree2d_k_nearest,
@@ -289,7 +296,7 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
             value: 0,
             distance: 0.0,
         }; 8];
-        let nhits = acacia_collections_bvh_tree3d_raycast(
+        let nhits = acacia_collections_bvh_tree3d_raycast_all(
             tree,
             Vec3::new(-5.0, 0.0, 0.5),
             Vec3::new(1.0, 0.0, 0.0),
@@ -311,7 +318,7 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
             value: 0,
             distance: 0.0,
         }];
-        let count = acacia_collections_bvh_tree3d_raycast(
+        let count = acacia_collections_bvh_tree3d_raycast_all(
             tree,
             Vec3::new(-5.0, 0.0, 0.5),
             Vec3::X,
@@ -545,5 +552,128 @@ fn kd_tree_2d_nearest_k_nearest_and_radius_round_trip() {
 
         acacia_collections_kd_tree2d_dispose(tree);
         assert_eq!(acacia_collections_kd_tree2d_len(tree), 0);
+    }
+}
+
+// ----- Point, first-hit and nearest queries ----------------------------------
+
+#[test]
+fn point_first_hit_and_nearest_queries_cross_the_boundary() {
+    acacia_collections_ffi::register();
+    let blank_hit = FfiRayHit {
+        value: 0,
+        distance: f32::NAN,
+    };
+    // SAFETY: every handle is live until its dispose; every buffer is a live
+    // local of the stated length.
+    unsafe {
+        let map = acacia_collections_spatial_map3d_new(world_bounds(), 4, 3);
+        let mut handle = blank_spatial_handle();
+        assert!(acacia_collections_spatial_map3d_insert(
+            map,
+            unit_aabb_at(Vec3::new(5.0, 0.0, 0.0)),
+            1,
+            Out::from(&mut handle)
+        ));
+        assert!(acacia_collections_spatial_map3d_insert(
+            map,
+            unit_aabb_at(Vec3::new(9.0, 0.0, 0.0)),
+            2,
+            Out::from(&mut handle)
+        ));
+        let mut values = [0u64; 2];
+        let n = acacia_collections_spatial_map3d_query_point(map, Vec3::new(9.25, 0.0, 0.0), values.as_mut_ptr(), 2);
+        assert_eq!(&values[..n as usize], &[2]);
+        let mut hit = blank_hit;
+        assert!(acacia_collections_spatial_map3d_raycast(
+            map,
+            Vec3::ZERO,
+            Vec3::X,
+            20.0,
+            Out::from(&mut hit)
+        ));
+        assert_eq!((hit.value, hit.distance), (1, 4.5));
+        assert!(!acacia_collections_spatial_map3d_raycast(
+            map,
+            Vec3::ZERO,
+            Vec3::Y,
+            20.0,
+            Out::from(&mut hit)
+        ));
+        let mut nearest = blank_nearest();
+        assert!(acacia_collections_spatial_map3d_nearest(
+            map,
+            Vec3::new(12.0, 0.0, 0.0),
+            Out::from(&mut nearest)
+        ));
+        assert_eq!(
+            (nearest.value, nearest.position, nearest.distance_sq),
+            (2, Vec3::new(9.5, 0.0, 0.0), 6.25)
+        );
+        acacia_collections_spatial_map3d_dispose(map);
+
+        let bounds = FfiRect {
+            min: Vec2::splat(-64.0),
+            max: Vec2::splat(64.0),
+        };
+        let plane = acacia_collections_spatial_map2d_new(bounds, 4, 3);
+        assert!(acacia_collections_spatial_map2d_insert(
+            plane,
+            unit_rect_at(Vec2::new(0.0, 5.0)),
+            3,
+            Out::from(&mut handle)
+        ));
+        let n = acacia_collections_spatial_map2d_query_point(plane, Vec2::new(0.0, 5.5), values.as_mut_ptr(), 2);
+        assert_eq!(&values[..n as usize], &[3]);
+        assert!(acacia_collections_spatial_map2d_raycast(
+            plane,
+            Vec2::ZERO,
+            Vec2::new(0.0, 2.0),
+            10.0,
+            Out::from(&mut hit)
+        ));
+        assert_eq!((hit.value, hit.distance), (3, 2.25));
+        let mut nearest_2d = FfiNearestResult2D {
+            value: 0,
+            position: Vec2::NAN,
+            distance_sq: f32::NAN,
+        };
+        assert!(acacia_collections_spatial_map2d_nearest(
+            plane,
+            Vec2::new(3.0, 5.0),
+            Out::from(&mut nearest_2d)
+        ));
+        assert_eq!(
+            (nearest_2d.value, nearest_2d.position, nearest_2d.distance_sq),
+            (3, Vec2::new(0.5, 5.0), 6.25)
+        );
+        acacia_collections_spatial_map2d_dispose(plane);
+
+        let aabbs = [
+            unit_aabb_at(Vec3::new(5.0, 0.0, 0.0)),
+            unit_aabb_at(Vec3::new(9.0, 0.0, 0.0)),
+        ];
+        let ids = [1u64, 2];
+        let tree = acacia_collections_bvh_tree3d_build(aabbs.as_ptr(), ids.as_ptr(), 2);
+        let n = acacia_collections_bvh_tree3d_query_point(tree, Vec3::new(4.75, 0.0, 0.0), values.as_mut_ptr(), 2);
+        assert_eq!(&values[..n as usize], &[1]);
+        assert!(acacia_collections_bvh_tree3d_raycast(
+            tree,
+            Vec3::new(20.0, 0.0, 0.0),
+            Vec3::NEG_X,
+            20.0,
+            Out::from(&mut hit)
+        ));
+        assert_eq!((hit.value, hit.distance), (2, 10.5));
+        assert!(acacia_collections_bvh_tree3d_nearest(
+            tree,
+            Vec3::new(5.0, 3.0, 0.0),
+            Out::from(&mut nearest)
+        ));
+        assert_eq!(
+            (nearest.value, nearest.position, nearest.distance_sq),
+            (1, Vec3::new(5.0, 0.5, 0.0), 6.25)
+        );
+        acacia_collections_bvh_tree3d_dispose(tree);
     }
 }

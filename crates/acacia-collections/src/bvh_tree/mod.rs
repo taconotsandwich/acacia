@@ -22,6 +22,7 @@ use parry3d::partitioning::{Bvh, BvhBuildStrategy};
 use smallvec::SmallVec;
 
 use crate::handle::BvhHandle;
+use crate::kd_tree::NearestResult3D;
 use acacia_core::Aabb3D;
 
 mod query;
@@ -188,16 +189,35 @@ impl<T: Clone> BvhTree3D<T> {
         out.len() - before
     }
 
+    /// Iterate over all elements whose AABBs contain `point`, faces included.
+    pub fn query_point(&self, point: Vec3) -> impl Iterator<Item = &T> + '_ {
+        self.query_aabb(Aabb3D::from_min_max(point, point))
+    }
+
+    /// Append point-query results to `out`. Returns the number of results
+    /// appended by this call.
+    pub fn query_point_into<'a>(&'a self, point: Vec3, out: &mut Vec<&'a T>) -> usize {
+        self.query_aabb_into(Aabb3D::from_min_max(point, point), out)
+    }
+
+    /// The first element a ray hits: the one whose AABB it enters soonest,
+    /// within `max_distance` in multiples of `direction`, 0 when it starts
+    /// inside. `None` when it hits nothing, `direction` is zero or
+    /// `max_distance` is not positive.
+    pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<RayHit<'_, T>> {
+        query::first_ray_hit(self, origin, direction, max_distance)
+    }
+
     /// Cast a ray through the BVH and return all elements whose AABBs the ray
     /// intersects, ordered by ascending entry distance.
-    pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> impl Iterator<Item = RayHit<'_, T>> {
+    pub fn raycast_all(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> impl Iterator<Item = RayHit<'_, T>> {
         query::raycast_hits(self, origin, direction, max_distance)
     }
 
     /// Append every element whose AABB the ray intersects to `out`, ordered
     /// by ascending entry distance, keeping what `out` already holds. Returns
     /// the number of hits appended by this call.
-    pub fn raycast_into<'a>(
+    pub fn raycast_all_into<'a>(
         &'a self,
         origin: Vec3,
         direction: Vec3,
@@ -207,6 +227,13 @@ impl<T: Clone> BvhTree3D<T> {
         let before = out.len();
         out.extend(query::raycast_hits(self, origin, direction, max_distance));
         out.len() - before
+    }
+
+    /// The element nearest `point`: the one whose AABB comes closest, with
+    /// the closest point of that AABB and its squared distance, 0 when the
+    /// AABB contains `point`. `None` when the tree is empty.
+    pub fn nearest(&self, point: Vec3) -> Option<NearestResult3D<'_, T>> {
+        query::nearest(self, point)
     }
 
     // ----- internal helpers shared with the query module -------------------

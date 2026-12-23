@@ -39,14 +39,18 @@ Package: `acacia-collections`. Zone: runtime.
 
 1. A 0, disposed, stale or forged handle makes the call return 0 or
    false, or do nothing. Containers live until C# disposes them.
-2. Non-finite bounds and planes, inverted boxes and rectangles, negative or non-finite
-   radii, a zero leaf size and null or misaligned buffers are refused
+2. Non-finite bounds, planes and points, inverted boxes and rectangles,
+   negative or non-finite radii, a zero or non-finite ray direction, a ray
+   reach that is not finite and positive, a zero leaf size and null or
+   misaligned buffers or out pointers are refused
    through `set_last_error` or `report`, never passed to the containers.
    A batch insert checks every box before it inserts any, so a batch lands
    whole or not at all.
 3. A query writes as many results as fit in the caller's buffer and
    returns the total match count, so the managed side can tell a full
-   buffer from a truncated one and size a list to fit every match.
+   buffer from a truncated one and size a list to fit every match. A
+   single-result query (`nearest`, a first-hit `raycast`) writes through
+   an out pointer and returns whether it found one.
 
 ## Dependencies
 

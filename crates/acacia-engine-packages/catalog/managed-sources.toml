@@ -1242,6 +1242,7 @@ files = [
   "Collections/NearestResult2D.cs",
   "Collections/NearestResult3D.cs",
   "Collections/OverflowPolicy.cs",
+  "Collections/QueryInput.cs",
   "Collections/RayHit.cs",
   "Collections/RingBuffer.cs",
   "Collections/SpatialMap2D.cs",

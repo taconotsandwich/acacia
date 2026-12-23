@@ -182,6 +182,30 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
+    public void PointRayAndNearest_RejectInvalidInputsBeforeNativeCall()
+    {
+        var map = SpatialMap3D<int>.WrapBorrowed(123UL);
+        var plane = SpatialMap2D<int>.WrapBorrowed(123UL);
+        var notFinite = new Vector3(float.NaN, 0f, 0f);
+        var notFinite2D = new Vector2(0f, float.NaN);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.QueryPoint(notFinite, new int[1]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.QueryPoint(notFinite, new List<int>()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.Nearest(notFinite));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.Raycast(notFinite, Vector3.UnitX, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.Raycast(Vector3.Zero, Vector3.Zero, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.Raycast(Vector3.Zero, Vector3.UnitX, -1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => plane.QueryPoint(notFinite2D, new int[1]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => plane.QueryPoint(notFinite2D, new List<int>()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => plane.Nearest(notFinite2D));
+        Assert.Throws<ArgumentOutOfRangeException>(() => plane.Raycast(notFinite2D, Vector2.UnitX, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => plane.Raycast(Vector2.Zero, Vector2.Zero, 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            plane.Raycast(Vector2.Zero, Vector2.UnitX, float.PositiveInfinity, out _)
+        );
+    }
+
+    [Fact]
     public void QueryCircle_RejectsInvalidInputsBeforeNativeCall()
     {
         var map = SpatialMap2D<int>.WrapBorrowed(123UL);
@@ -328,9 +352,20 @@ public class CollectionsSpatialMapTests
             names.Rebuild();
             Assert.Equal(2, names.QueryAabb(everything, found));
             Assert.Equal(["far", "near"], found.Order());
+            Assert.Equal(1, names.QueryPoint(new Vector3(5.25f), found));
+            Assert.Equal(["far"], found);
+            Assert.True(names.Raycast(new Vector3(-10f, -5f, -5f), Vector3.UnitX, 20f, out RayHit<string> hit));
+            Assert.Equal(("near", 4.5f), (hit.Value, hit.Distance));
+            Assert.False(names.Raycast(new Vector3(-10f, -5f, -5f), -Vector3.UnitX, 20f, out hit));
+            NearestResult3D<string> closest = names.Nearest(new Vector3(5f, 5f, 8f))!.Value;
+            Assert.Equal(
+                ("far", new Vector3(5f, 5f, 5.5f), 6.25f),
+                (closest.Value, closest.Position, closest.DistanceSq)
+            );
             names.Clear();
             Assert.True(names.IsEmpty);
             Assert.Equal(0, names.QueryAabb(everything, found));
+            Assert.Null(names.Nearest(Vector3.Zero));
 
             var config2D = new SpatialMapConfig2D
             {
@@ -361,6 +396,16 @@ public class CollectionsSpatialMapTests
             Assert.False(plane.Remove(a));
             plane.Rebuild();
             Assert.Equal(2, plane.Count);
+            Assert.Equal(1, plane.QueryPoint(new Vector2(5.25f), inPlane));
+            Assert.Equal(["c"], inPlane);
+            Assert.Equal(0, plane.QueryPoint(new Vector2(-9f), slot));
+            Assert.True(plane.Raycast(new Vector2(5f, 0f), Vector2.UnitY, 10f, out RayHit<string> planeHit));
+            Assert.Equal(("c", 4.5f), (planeHit.Value, planeHit.Distance));
+            NearestResult2D<string> planeClosest = plane.Nearest(new Vector2(5f, 8f))!.Value;
+            Assert.Equal(
+                ("c", new Vector2(5f, 5.5f), 6.25f),
+                (planeClosest.Value, planeClosest.Position, planeClosest.DistanceSq)
+            );
             using var builtPlane = SpatialMap2D<string>.Build(
                 config2D,
                 [(Rect.FromCenterHalfExtents(Vector2.Zero, half), "d")]

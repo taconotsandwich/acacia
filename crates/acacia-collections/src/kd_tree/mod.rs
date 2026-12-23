@@ -50,7 +50,8 @@ impl<S: Space, T> PointTree<S, T> {
     }
 }
 
-/// Result of a nearest-neighbor query.
+/// Result of a nearest query in 3D: a k-d tree point, or the closest point
+/// of a spatial map or BVH element's bounds.
 #[derive(Clone, Debug)]
 pub struct NearestResult3D<'a, T> {
     /// Reference to the stored value.
@@ -157,7 +158,8 @@ impl<T: Clone> KdTree3D<T> {
     }
 }
 
-/// Result of a nearest-neighbor query in 2D.
+/// Result of a nearest query in 2D: a k-d tree point, or the closest point
+/// of a spatial map element's bounds.
 #[derive(Clone, Debug)]
 pub struct NearestResult2D<'a, T> {
     /// Reference to the stored value.

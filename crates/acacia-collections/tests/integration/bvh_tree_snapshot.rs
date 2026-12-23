@@ -62,7 +62,7 @@ fn raycast_snapshot_for_seeded_100_aabbs_10_rays() {
     let results: Vec<Vec<(usize, f32)>> = rays
         .iter()
         .map(|(o, d, max)| {
-            tree.raycast(*o, *d, *max)
+            tree.raycast_all(*o, *d, *max)
                 .map(|h| (*h.value, round4(h.distance)))
                 .collect()
         })

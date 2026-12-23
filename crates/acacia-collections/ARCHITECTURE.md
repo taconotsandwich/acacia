@@ -13,10 +13,13 @@ Package: `acacia-collections`. Zone: runtime.
   size and depth.
 - Owns `SpatialMap2D<T>`: values with a `Rect`, queried by rectangle or
   circle overlap, with `SpatialMapConfig2D`.
+- Both maps also answer `query_point`, a first-hit `raycast` and
+  `nearest`, the element whose bounds come closest to a point.
 - Owns `KdTree2D<T>` and `KdTree3D<T>`: values at points, built once,
   queried by `nearest`, `k_nearest` and `within_radius`.
 - Owns `BvhTree3D<T>`: values with an `Aabb3D` over the `parry3d` BVH,
-  queried by box, sphere and `raycast`.
+  queried by box, sphere and point, by `raycast` for the first hit and
+  `raycast_all` for every hit, and by `nearest`.
 - Owns the generational handles `SpatialHandle` and `BvhHandle`.
 - Holds no world and no ECS integration; `acacia-collections-ffi` exposes
   the containers to C#, and the `acacia` facade re-exports the crate as
@@ -29,7 +32,7 @@ Package: `acacia-collections`. Zone: runtime.
 | `handle` | `SpatialHandle`, `BvhHandle`: generational index and generation handles |
 | `engine` | Cross-crate raw FFI handle conversions (`spatial_handle_*`, `bvh_handle_*`) |
 | `space` | The private `Space` trait: a dimension's point and bounds types and the operations the trees run on them, so each tree algorithm is written once |
-| `spatial_map` | `SpatialMap2D`, `SpatialMap3D` and their configs; the region tree storage in `src/spatial_map/tree.rs` and the traversal in `src/spatial_map/query.rs`, both generic over `Space` |
+| `spatial_map` | `SpatialMap2D`, `SpatialMap3D` and their configs; the region tree storage in `src/spatial_map/tree.rs` and the traversals in `src/spatial_map/query.rs`, the overlap walk and the best-first search, both generic over `Space` |
 | `kd_tree` | `KdTree2D`, `KdTree3D`, `NearestResult2D`, `NearestResult3D` over the generic `PointTree`; construction in `src/kd_tree/build.rs`, search in `src/kd_tree/query.rs` |
 | `bvh_tree` | `BvhTree3D`, `RayHit`; traversal in `src/bvh_tree/query.rs` |
 | `src/script.rs` | Explicit opt-in script API re-exports, `RingBuffer` and `OverflowPolicy` from `acacia-core` among them |
@@ -48,7 +51,9 @@ Package: `acacia-collections`. Zone: runtime.
   its `_into` twin appends to a caller `Vec` and returns how many it
   appended, so a hot path reuses one buffer.
 - `NearestResult2D`, `NearestResult3D` and `RayHit`: a borrowed value with
-  its squared distance or ray entry distance.
+  its squared distance or ray entry distance. A k-d tree's nearest result
+  is a stored point; a map's or BVH's is the closest point of the nearest
+  element's bounds.
 
 ## Invariants and decisions
 
@@ -73,11 +78,17 @@ Package: `acacia-collections`. Zone: runtime.
 5. Every `BvhTree3D` mutation rebuilds the `parry3d` BVH at once, trading
    mutation throughput for tree quality and queries that never see a
    stale tree.
-6. `k_nearest` orders by ascending squared distance and `raycast` by
+6. `k_nearest` orders by ascending squared distance and `raycast_all` by
    ascending entry distance; `within_radius` and the overlap queries are
    unordered. `k_nearest` caps `k` at the point count, so a huge `k`
    allocates no more than the tree holds.
-7. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc` when
+7. A map's `raycast` and `nearest` search best first: a node whose bounds
+   cannot beat the best element so far is skipped, which holds because
+   every node below the root encloses what it holds. The root is always
+   searched, since it keeps elements reaching past its bounds. Ray
+   distances are in multiples of the direction, and a zero direction or a
+   reach that is not positive hits nothing.
+8. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc` when
    `std` is off.
 
 ## Dependencies

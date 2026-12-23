@@ -3,7 +3,8 @@ using System.Numerics;
 namespace Acacia.Engine.Collections;
 
 /// <summary>
-/// A single result from a <see cref="KdTree2D{T}"/> nearest-neighbor query.
+/// A single result from a nearest query: a <see cref="KdTree2D{T}"/> point, or the closest point of
+/// a <see cref="SpatialMap2D{T}"/> element's bounds.
 /// </summary>
 public readonly struct NearestResult2D<T>
 {
