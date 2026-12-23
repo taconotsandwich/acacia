@@ -7,20 +7,21 @@
 )]
 
 //! Acacia engine facade: the one engine crate a game's Rust scripts and native
-//! plugins of every kind name. Each module is made of engine crates' `script`
-//! modules, the script API those crates declare. The core tier modules (`app`,
-//! `core`, `ecs`, `loader`, `node`, `plugin`) and `script` are one crate's
-//! `script` module each. Every other module is one `Acacia.Engine` namespace:
-//! a crate's whole `script` module when it holds that namespace alone, or the
-//! items of several crates' `script` modules that C# keeps in the namespace,
-//! listed by name. `ui` and `graph` are the UI crates whole, and `editor` is
-//! the API of editor and importer plugins, one submodule per `Acacia.Editor`
-//! namespace taken from the script modules that hold it. `script`, behind the
-//! feature of that name, is the API every script is written against. A crate
-//! that leaves the feature off links no script API and loads as a library.
-//! The feature lattice is generated from the engine-package catalog; every
-//! package feature name is an engine package id, the same vocabulary a C# game
-//! names in `acacia.toml`.
+//! plugins name. Audio processor plugins are the one exception: they name the
+//! dependency-free C ABI crate `acacia-audio-plugin-api` instead. Each module
+//! is made of engine crates' `script` modules, the script API those crates
+//! declare. The core tier modules (`app`, `core`, `curves`, `ecs`, `loader`,
+//! `node`, `plugin`, `tree`) and `script` are one crate's `script` module
+//! each. Every other module is one `Acacia.Engine` namespace: a crate's whole
+//! `script` module when it holds that namespace alone, or the items of several
+//! crates' `script` modules that C# keeps in the namespace, listed by name.
+//! `editor` is the API of editor and importer plugins, one submodule per
+//! `Acacia.Editor` namespace taken from the script modules that hold it.
+//! `script`, behind the feature of that name, is the API every script is
+//! written against. A crate that leaves the feature off links no script API
+//! and loads as a library. The feature lattice is generated from the
+//! engine-package catalog; every package feature name is an engine package id,
+//! the same vocabulary a C# game names in `acacia.toml`.
 
 extern crate alloc;
 

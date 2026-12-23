@@ -1,8 +1,9 @@
 # acacia
 
-The one engine crate a game's Rust scripts and native plugins of every kind name: its modules are made of engine
-crates' `script` modules, one module per `Acacia.Engine` namespace past the core tier, with every optional subsystem
-behind a feature named by its engine package id, and `editor` the API of importer and editor plugins.
+The one engine crate a game's Rust scripts and native plugins name, audio processor plugins aside, which name the
+dependency-free `acacia-audio-plugin-api`: its modules are made of engine crates' `script` modules, one module per
+`Acacia.Engine` namespace past the core tier, with every optional subsystem behind a feature named by its engine
+package id, and `editor` the API of importer and editor plugins.
 
 Package: none. Zone: runtime.
 
@@ -15,11 +16,11 @@ Package: none. Zone: runtime.
   that only exports C functions through `plugin` or an importer or editor plugin, loads as a library in Play and
   player builds.
 - Gives importer and editor plugins their API in `editor`, one submodule per `Acacia.Editor` namespace, so no plugin
-  kind names an engine crate but `acacia`.
+  kind but audio processors names an engine crate other than `acacia`.
 - Uses the engine package ids as feature names, the same ids a C# game lists in `acacia.toml`.
 - Builds as `no_std` with `alloc` when `std` is off.
 - Carries the hidden `__private` module the engine's macros expand through in a game: `script` (`script`), `editor`
-  (`editor`), and `net` (`acacia-networking`).
+  (`editor`), `net` (`acacia-networking`) and `zone` (`std`).
 - Holds no code of its own: no engine logic and no `unsafe` code (`forbid(unsafe_code)`).
 - Must not turn on a tooling feature on any dependency edge it reaches (`edge-feature-purity`).
 
@@ -53,8 +54,6 @@ Package: none. Zone: runtime.
   settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`, `MaterialId`, `ProjectionType`), `persistence` (save types,
   `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window`, `WindowMode`,
   `CursorLockMode`). `app`, `core`, `ecs` and `script` stay whole and keep what they share with these.
-- `ui` is the `acacia-ui` crate whole, under the UI API freeze, until the UI
-  review gives it a script module; the twin check leaves it out.
 - `editor`, on with `editor-assets` or `editor`: the `Acacia.Editor` API, one submodule per C# namespace with twins.
   `editor` holds `EditorEvents`, `EditorGui` and `EditorLighting`; `assets` the importer API of `acacia-asset`'s
   script module (`Importer`, `ImporterMetadata`, `invoke_importer`, ...) with `editor-assets` and `AssetPostprocessor`
@@ -79,7 +78,7 @@ Package: none. Zone: runtime.
    such as the window backend, is not named here: its defaults would turn on what a project turned off.
 5. `tween_targets` compiles through the facade because tests of `acacia-tween` alone cannot see a missing feature
    forwarding edge.
-6. A module re-exports `script` modules or their items and nothing else, `ui`, `glam` and `uuid` aside: what
+6. A module re-exports `script` modules or their items and nothing else, `glam` and `uuid` aside: what
    a game needs from a crate goes into that crate's `script` module, so the twin check sees it. Past the core tier a
    module is one `Acacia.Engine` namespace, missing twins aside; one fed by several crates or by part of one lists its
    items by name, never by glob, and lists every item of a script module it draws from that no module re-exports

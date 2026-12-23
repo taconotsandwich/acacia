@@ -1,8 +1,8 @@
 //! The game-facing script API: every item a script crate names.
 //!
-//! A game depends on `acacia-script-rs` only and names these items through
-//! this module. The macros come from `acacia-script-rs-derive`; the traits and
-//! types are defined by `acacia-script-host`.
+//! A game names these items as `acacia::script`, through the `acacia` facade
+//! it depends on alone. The macros come from `acacia-script-rs-derive`; the
+//! traits and types are defined by `acacia-script-host`.
 
 pub use acacia_app::script::Time;
 pub use acacia_script_host::behavior::{Behavior, BehaviorInput, BehaviorStep};
