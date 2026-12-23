@@ -1,9 +1,20 @@
 use acacia_ffi_abi::utf8;
-use acacia_gpu::compute_shader::{ComputeShaderEntry, ComputeShaderRegistry};
+use acacia_gpu::compute_shader::{ComputeParameterError, ComputeShaderEntry, ComputeShaderRegistry};
 use acacia_rhi::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
+
+/// The status a parameter write reports, recording the error's message.
+fn parameter_status(result: Result<(), ComputeParameterError>) -> StatusCode {
+    match result {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => {
+            set_last_error(&error.to_string());
+            StatusCode::InvalidArgument
+        }
+    }
+}
 
 /// Set a scalar float parameter by name.
 ///
@@ -24,20 +35,10 @@ pub unsafe extern "C" fn acacia_compute_shader_set_float(
             Ok(name) => name,
             Err(err) => return report("name_ptr", err),
         };
-        if !value.is_finite() {
-            set_last_error("float parameter value must be finite");
-            return StatusCode::InvalidArgument;
-        }
-
         match with_world_mut(|world| {
             let reg = world.resource_mut::<ComputeShaderRegistry>();
             let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            if reg.set_float(h, name, value) {
-                StatusCode::Ok
-            } else {
-                set_last_error("invalid handle or parameter not found");
-                StatusCode::InvalidArgument
-            }
+            parameter_status(reg.set_float(h, name, value))
         }) {
             Some(status) => status,
             None => {
@@ -70,12 +71,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_int(
         match with_world_mut(|world| {
             let reg = world.resource_mut::<ComputeShaderRegistry>();
             let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            if reg.set_int(h, name, value) {
-                StatusCode::Ok
-            } else {
-                set_last_error("invalid handle or parameter not found");
-                StatusCode::InvalidArgument
-            }
+            parameter_status(reg.set_int(h, name, value))
         }) {
             Some(status) => status,
             None => {
@@ -108,20 +104,10 @@ pub unsafe extern "C" fn acacia_compute_shader_set_vector(
             Ok(name) => name,
             Err(err) => return report("name_ptr", err),
         };
-        if !x.is_finite() || !y.is_finite() || !z.is_finite() || !w.is_finite() {
-            set_last_error("vector parameter value must be finite");
-            return StatusCode::InvalidArgument;
-        }
-
         match with_world_mut(|world| {
             let reg = world.resource_mut::<ComputeShaderRegistry>();
             let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            if reg.set_vector(h, name, [x, y, z, w]) {
-                StatusCode::Ok
-            } else {
-                set_last_error("invalid handle or parameter not found");
-                StatusCode::InvalidArgument
-            }
+            parameter_status(reg.set_vector(h, name, [x, y, z, w]))
         }) {
             Some(status) => status,
             None => {

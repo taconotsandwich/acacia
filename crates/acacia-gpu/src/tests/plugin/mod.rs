@@ -97,6 +97,74 @@ fn compute_plugin_keeps_a_readback_registry_rendering_installed() {
     );
 }
 
+#[cfg(feature = "compute")]
+#[test]
+fn compute_plugin_destroys_the_dropped_compute_shaders_and_buffers() {
+    use crate::api::{ShaderArtifactPackage, ShaderEntryPoint};
+    use crate::{ComputeBufferType, ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage};
+    use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
+
+    let Some(gpu) = try_init_gpu() else {
+        return;
+    };
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_plugin(GpuComputePlugin);
+    let shader = ShaderArtifactPackage::new(
+        vec![ShaderDescriptor {
+            label: None,
+            package_digest: [1; 32],
+            artifact_digest: [1; 32],
+            interface_digest: [1; 32],
+            artifact: ShaderArtifact {
+                backend: BackendId::WGPU,
+                format: ArtifactFormatId::new(1).unwrap(),
+                payload: std::sync::Arc::from([]),
+                backend_abi: std::sync::Arc::from([]),
+            },
+        }],
+        vec![ShaderEntryPoint {
+            stage: ShaderStage::Compute,
+            name: "main".to_string(),
+            id: ShaderEntryPointId::new(1, 1).unwrap(),
+        }],
+        Vec::new(),
+    )
+    .unwrap();
+    let kernel = ComputeKernelDescriptor {
+        name: "main".to_string(),
+        workgroup_size: [1, 1, 1],
+        bindings: Vec::new(),
+    };
+    let metadata = ComputeShaderMetadata::new(vec![kernel], Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0).unwrap();
+    let package = ComputeShaderPackage::new(shader, metadata).unwrap();
+    let (kept_shader, dropped_shader) = {
+        let shaders = app.world.resource_mut::<ComputeShaderRegistry>();
+        let kept = shaders.register_package(package.clone());
+        let dropped = shaders.register_package(package);
+        shaders.dropped_handles().push(dropped);
+        (kept, dropped)
+    };
+    let (kept_buffer, dropped_buffer) = {
+        let buffers = app.world.resource_mut::<ComputeBufferRegistry>();
+        let kept = buffers.create(1, 4, ComputeBufferType::Default).unwrap();
+        let dropped = buffers.create(1, 4, ComputeBufferType::Default).unwrap();
+        buffers.dropped_handles().push(dropped);
+        (kept, dropped)
+    };
+
+    app.update();
+
+    let shaders = app.world.resource::<ComputeShaderRegistry>();
+    assert!(shaders.get(kept_shader).is_some());
+    assert!(shaders.get(dropped_shader).is_none());
+    assert!(shaders.dropped_handles().take().is_empty());
+    let buffers = app.world.resource::<ComputeBufferRegistry>();
+    assert!(buffers.get(kept_buffer).is_some());
+    assert!(buffers.get(dropped_buffer).is_none());
+    assert!(buffers.dropped_handles().take().is_empty());
+}
+
 #[test]
 fn evict_system_runs_without_panic() {
     let Some(gpu) = try_init_gpu() else {

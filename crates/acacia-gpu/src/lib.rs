@@ -8,6 +8,8 @@ pub mod compute_buffer;
 #[cfg(feature = "compute")]
 pub mod compute_shader;
 pub mod device;
+#[cfg(feature = "compute")]
+pub mod dropped_handles;
 pub mod engine;
 pub mod error;
 pub mod frame_slots;
@@ -43,7 +45,9 @@ pub use bind_group_store::{BindGroupStore, CachedBindGroupEntry};
 pub use buffer_pool::{BufferAliasScope, BufferPool};
 pub use buffer_store::BufferStore;
 #[cfg(feature = "compute")]
-pub use compute_buffer::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType};
+pub use compute_buffer::{
+    ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType, MAX_COMPUTE_BUFFER_BYTES,
+};
 #[cfg(feature = "compute")]
 pub use compute_shader::dispatch::{
     ComputeDispatchContext, ComputeDispatchQueue, ComputeDispatchSize, INDIRECT_DISPATCH_ARGS_SIZE, PendingDispatch,
@@ -51,11 +55,14 @@ pub use compute_shader::dispatch::{
 };
 #[cfg(feature = "compute")]
 pub use compute_shader::{
-    ComputeDispatchError, ComputeKernel, ComputeKernelDescriptor, ComputeShaderEntry, ComputeShaderHandle,
-    ComputeShaderMetadata, ComputeShaderPackage, ComputeShaderPackageError, ComputeShaderRegistry,
+    ComputeDispatchError, ComputeKernel, ComputeKernelDescriptor, ComputeParameterError, ComputeShaderEntry,
+    ComputeShaderHandle, ComputeShaderMetadata, ComputeShaderPackage, ComputeShaderPackageError, ComputeShaderRegistry,
     ComputeStorageBufferLayout, ComputeTextureLayout, ComputeUniformField, ComputeUniformLayout,
+    create_compute_shader_module,
 };
 pub use device::{BINDLESS_TEXTURE_ARRAY_SIZE, GpuDevice, GpuDeviceId};
+#[cfg(feature = "compute")]
+pub use dropped_handles::DroppedHandles;
 pub use error::GpuError;
 pub use frame_slots::FrameSlots;
 pub use frame_upload_batch::FrameUploadBatch;

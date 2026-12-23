@@ -35,16 +35,41 @@ fn set_data(handle: u64, data: &[u8]) -> StatusCode {
 #[test]
 fn compute_shader_uniform_setters_reject_non_finite_values() {
     let name = b"value";
+    let mut world = setup_world();
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    enter_world(&mut world, |_| {
+        // SAFETY: `name` is `name.len()` readable bytes.
+        let status = unsafe { acacia_compute_shader_set_float(123, name.as_ptr(), name.len() as i32, f32::NAN) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "compute shader parameter values must be finite");
 
-    // SAFETY: `name` is `name.len()` readable bytes.
-    let status = unsafe { acacia_compute_shader_set_float(123, name.as_ptr(), name.len() as i32, f32::NAN) };
-    assert_eq!(status, StatusCode::InvalidArgument);
+        // SAFETY: `name` is `name.len()` readable bytes.
+        let status = unsafe {
+            acacia_compute_shader_set_vector(123, name.as_ptr(), name.len() as i32, 0.0, f32::INFINITY, 0.0, 1.0)
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "compute shader parameter values must be finite");
 
-    // SAFETY: `name` is `name.len()` readable bytes.
-    let status = unsafe {
-        acacia_compute_shader_set_vector(123, name.as_ptr(), name.len() as i32, 0.0, f32::INFINITY, 0.0, 1.0)
-    };
-    assert_eq!(status, StatusCode::InvalidArgument);
+        // SAFETY: `name` is `name.len()` readable bytes.
+        let status = unsafe { acacia_compute_shader_set_int(123, name.as_ptr(), name.len() as i32, 1) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "invalid compute shader handle");
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn dispatch_rejects_empty_and_negative_group_counts_before_the_world() {
+    assert_eq!(
+        acacia_compute_shader_dispatch(123, 0, 1, 0, 1),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "dispatch workgroup counts must be positive");
+    assert_eq!(
+        acacia_compute_shader_dispatch(123, 0, 1, 1, -4),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "dispatch workgroup counts must be positive");
 }
 
 #[test]
@@ -62,7 +87,7 @@ fn compute_shader_names_are_checked_as_buffers() {
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
             peek_last_error(),
-            "invalid handle or parameter not found",
+            "invalid compute shader handle",
             "an empty name reaches the registry"
         );
 
@@ -270,7 +295,7 @@ fn indirect_dispatch_checks_its_kernel_before_queueing() {
             acacia_compute_shader_dispatch_indirect(123, 0, args, 0),
             StatusCode::InvalidArgument
         );
-        assert_eq!(peek_last_error(), "invalid shader handle");
+        assert_eq!(peek_last_error(), "invalid compute shader handle");
     })
     .expect("no world is bound");
 }

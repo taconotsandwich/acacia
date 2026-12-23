@@ -115,6 +115,13 @@ impl Plugin for GpuComputePlugin {
             .add_system_to_set(Phase::PreRender, "ComputeDispatch", compute_dispatch_system);
         app.schedule
             .configure_set_order(Phase::PreRender, "ComputeDispatch", "FrustumCull");
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "ComputeRelease",
+            destroy_dropped_compute_objects_system,
+        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "ComputeDispatch", "ComputeRelease");
     }
 }
 
@@ -187,6 +194,36 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
 
     execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context)
         .unwrap_or_else(|error| panic!("compute dispatch failed: {error}"));
+}
+
+#[cfg(feature = "compute")]
+type ComputeReleaseSystemParams<'w> = (
+    ResMut<'w, ComputeShaderRegistry>,
+    ResMut<'w, ComputeBufferRegistry>,
+    ResMut<'w, ShaderModuleStore>,
+    ResMut<'w, BindGroupStore>,
+    ResMut<'w, BufferStore>,
+    ResMut<'w, PipelineCache>,
+);
+
+/// Destroy the compute shaders and buffers whose owners dropped them since the
+/// last frame, after that frame's dispatches ran.
+#[cfg(feature = "compute")]
+fn destroy_dropped_compute_objects_system(params: ComputeReleaseSystemParams<'_>) {
+    let (mut shaders, mut compute_buffers, mut shader_modules, mut bind_groups, mut buffer_store, mut pipelines) =
+        params;
+    for handle in shaders.dropped_handles().take() {
+        shaders.destroy_with_gpu_resources(
+            handle,
+            &mut shader_modules,
+            Some(&mut *bind_groups),
+            Some(&mut *buffer_store),
+            Some(&mut *pipelines),
+        );
+    }
+    for handle in compute_buffers.dropped_handles().take() {
+        compute_buffers.destroy_with_gpu_buffer(handle, &mut buffer_store);
+    }
 }
 
 #[cfg(test)]

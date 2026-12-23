@@ -23,6 +23,28 @@ fn create_zero_stride_fails() {
 }
 
 #[test]
+fn create_refuses_buffers_larger_than_the_byte_limit() {
+    let mut registry = ComputeBufferRegistry::new();
+    assert!(registry.create(u32::MAX, u32::MAX, ComputeBufferType::Raw).is_none());
+    assert!(
+        registry
+            .create(MAX_COMPUTE_BUFFER_BYTES as u32 / 4 + 1, 4, ComputeBufferType::Raw)
+            .is_none()
+    );
+}
+
+#[test]
+fn dropped_handles_share_one_list_per_registry() {
+    let mut registry = ComputeBufferRegistry::new();
+    let handle = registry.create(1, 4, ComputeBufferType::Default).unwrap();
+
+    registry.dropped_handles().push(handle);
+
+    assert_eq!(registry.dropped_handles().take(), vec![handle]);
+    assert!(registry.dropped_handles().take().is_empty());
+}
+
+#[test]
 fn set_data_roundtrip() {
     let mut reg = ComputeBufferRegistry::new();
     let h = reg.create(4, 4, ComputeBufferType::Default).unwrap();
