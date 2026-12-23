@@ -8008,9 +8008,12 @@ acacia-script-rs	Acacia.Engine	method	NodeRef	value	self	script
 acacia-script-rs	Acacia.Engine	method	OnApplicationFocusGained	on_application_focus_gained	trait	script
 acacia-script-rs	Acacia.Engine	method	OnApplicationFocusLost	on_application_focus_lost	trait	script
 acacia-script-rs	Acacia.Engine	method	OnApplicationQuit	on_application_quit	trait	script
+acacia-script-rs	Acacia.Engine	method	OnApplicationResumed	on_application_resumed	trait	script
+acacia-script-rs	Acacia.Engine	method	OnApplicationSuspended	on_application_suspended	trait	script
 acacia-script-rs	Acacia.Engine	method	OnDestroy	on_destroy	trait	script
 acacia-script-rs	Acacia.Engine	method	OnDisable	on_disable	trait	script
 acacia-script-rs	Acacia.Engine	method	OnEnable	on_enable	trait	script
+acacia-script-rs	Acacia.Engine	method	OnLowMemory	on_low_memory	trait	script
 acacia-script-rs	Acacia.Engine	method	Options	get	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	Options	on_changed	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	Options	remove_on_changed	self|fallible	script
@@ -8125,9 +8128,12 @@ acacia-script-rs	Acacia.Engine	trait	LateUpdate			script
 acacia-script-rs	Acacia.Engine	trait	OnApplicationFocusGained			script
 acacia-script-rs	Acacia.Engine	trait	OnApplicationFocusLost			script
 acacia-script-rs	Acacia.Engine	trait	OnApplicationQuit			script
+acacia-script-rs	Acacia.Engine	trait	OnApplicationResumed			script
+acacia-script-rs	Acacia.Engine	trait	OnApplicationSuspended			script
 acacia-script-rs	Acacia.Engine	trait	OnDestroy			script
 acacia-script-rs	Acacia.Engine	trait	OnDisable			script
 acacia-script-rs	Acacia.Engine	trait	OnEnable			script
+acacia-script-rs	Acacia.Engine	trait	OnLowMemory			script
 acacia-script-rs	Acacia.Engine	trait	OptionsType			script
 acacia-script-rs	Acacia.Engine	trait	Start			script
 acacia-script-rs	Acacia.Engine	trait	Update			script

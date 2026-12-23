@@ -44,8 +44,8 @@ use linkme::distributed_slice;
 pub use ::alloc::{string::String, vec::Vec};
 
 use crate::callbacks::{
-    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy,
-    OnDisable, OnEnable, Start, Update,
+    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit,
+    OnApplicationResumed, OnApplicationSuspended, OnDestroy, OnDisable, OnEnable, OnLowMemory, Start, Update,
 };
 use crate::ctx::ScriptCtx;
 pub use crate::field_access::{CaptureScriptFields, ScriptFieldAccess, ScriptFieldValues};
@@ -171,7 +171,7 @@ pub fn build_options_schema<T: acacia_tree::TreeObject>() -> crate::ctx::Persist
 pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
     name: &'static str,
     deserialize: DeserializeThunk,
-    slots: [OptCallbackThunk; 11],
+    slots: [OptCallbackThunk; 14],
     access: [AccessList; 5],
     fields: &'static [FieldMeta],
 ) -> ScriptRecord {
@@ -203,6 +203,9 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         on_application_quit: slots[8],
         on_application_focus_gained: slots[9],
         on_application_focus_lost: slots[10],
+        on_application_suspended: slots[11],
+        on_application_resumed: slots[12],
+        on_low_memory: slots[13],
         network_type_id: acacia_scripting_core::ScriptTypeId::from_name(name).value(),
         rpc_methods: &[],
         invoke_rpc: None,
@@ -504,4 +507,28 @@ define_callback_probe!(
     OnApplicationFocusLostSlot,
     OnApplicationFocusLostSlotFallback,
     on_application_focus_lost_slot
+);
+define_callback_probe!(
+    OnApplicationSuspended,
+    on_application_suspended,
+    on_application_suspended_thunk,
+    OnApplicationSuspendedSlot,
+    OnApplicationSuspendedSlotFallback,
+    on_application_suspended_slot
+);
+define_callback_probe!(
+    OnApplicationResumed,
+    on_application_resumed,
+    on_application_resumed_thunk,
+    OnApplicationResumedSlot,
+    OnApplicationResumedSlotFallback,
+    on_application_resumed_slot
+);
+define_callback_probe!(
+    OnLowMemory,
+    on_low_memory,
+    on_low_memory_thunk,
+    OnLowMemorySlot,
+    OnLowMemorySlotFallback,
+    on_low_memory_slot
 );

@@ -1,7 +1,8 @@
 //! The native application-signal runner: `OnApplicationQuit`,
-//! `OnApplicationFocusGained`, `OnApplicationFocusLost`.
+//! `OnApplicationFocusGained`, `OnApplicationFocusLost`,
+//! `OnApplicationSuspended`, `OnApplicationResumed`, `OnLowMemory`.
 //!
-//! These three callbacks are not per-entity events. The host raises each once
+//! These callbacks are not per-entity events. The host raises each once
 //! for the whole process and this runner fans it out to every live instance that
 //! opted in, mirroring the managed (C#) application-signal system.
 //!
@@ -16,7 +17,7 @@
 //!
 //! # Gate
 //!
-//! One gate for all three signals, identical to the tick runners' and to the
+//! One gate for every signal, identical to the tick runners' and to the
 //! managed `phase_active_in_hierarchy && enabled && started` batch gate:
 //! effective (`enabled && is_active_in_hierarchy`) *and* started. A script that
 //! has not run its `Start` yet is not yet observing the world, so it is not told
@@ -58,9 +59,10 @@ use crate::runners::{NativeStageReport, active_instances};
 /// implements it.
 ///
 /// `cb` must be one of [`Callback::OnApplicationQuit`],
-/// [`Callback::OnApplicationFocusGained`] or
-/// [`Callback::OnApplicationFocusLost`]; the per-frame stage callbacks belong to
-/// [`crate::runners`]. Deciding *whether* a signal is owed is the host's job -
+/// [`Callback::OnApplicationFocusGained`],
+/// [`Callback::OnApplicationFocusLost`], [`Callback::OnApplicationSuspended`],
+/// [`Callback::OnApplicationResumed`] or [`Callback::OnLowMemory`]; the
+/// per-frame stage callbacks belong to [`crate::runners`]. Deciding *whether* a signal is owed is the host's job -
 /// see `acacia_app::ApplicationSignalCursor` - so this stays a pure function of
 /// `(world, registry, cb)` and can be driven directly in tests.
 pub fn run_native_application_signal(
@@ -71,7 +73,12 @@ pub fn run_native_application_signal(
     debug_assert!(
         matches!(
             cb,
-            Callback::OnApplicationQuit | Callback::OnApplicationFocusGained | Callback::OnApplicationFocusLost
+            Callback::OnApplicationQuit
+                | Callback::OnApplicationFocusGained
+                | Callback::OnApplicationFocusLost
+                | Callback::OnApplicationSuspended
+                | Callback::OnApplicationResumed
+                | Callback::OnLowMemory
         ),
         "run_native_application_signal is only for application-level callbacks"
     );

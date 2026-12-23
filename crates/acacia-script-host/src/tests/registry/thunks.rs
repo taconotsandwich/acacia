@@ -14,7 +14,7 @@ fn constructed_value_runs_its_destructor() {
     let record = crate::export::make_record::<DropSpy>(
         "test_game::DropSpy",
         crate::export::deserialize_thunk::<DropSpy>,
-        [None; 11],
+        [None; 14],
         [&[]; 5],
         &[],
     );
@@ -47,7 +47,7 @@ fn registered_column_clones_heap_values_independently() {
     let record = crate::export::make_record::<Heapy>(
         "test_game::Heapy",
         crate::export::deserialize_thunk::<Heapy>,
-        [None; 11],
+        [None; 14],
         [&[]; 5],
         &[],
     );

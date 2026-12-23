@@ -10,8 +10,8 @@ use acacia_ecs::Entity;
 
 use super::{harness, script_component};
 use crate::callbacks::{
-    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy,
-    OnDisable, Start, Update,
+    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit,
+    OnApplicationResumed, OnApplicationSuspended, OnDestroy, OnDisable, OnLowMemory, Start, Update,
 };
 use crate::ctx::ScriptCtx;
 use crate::export::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldValue};
@@ -107,6 +107,24 @@ impl OnApplicationFocusLost for Faulty {
     }
 }
 
+impl OnApplicationSuspended for Faulty {
+    fn on_application_suspended(&mut self, _cx: &mut ScriptCtx) {
+        self.check("OnApplicationSuspended");
+    }
+}
+
+impl OnApplicationResumed for Faulty {
+    fn on_application_resumed(&mut self, _cx: &mut ScriptCtx) {
+        self.check("OnApplicationResumed");
+    }
+}
+
+impl OnLowMemory for Faulty {
+    fn on_low_memory(&mut self, _cx: &mut ScriptCtx) {
+        self.check("OnLowMemory");
+    }
+}
+
 /// A harness with one node carrying a `Faulty` that faults in `callback`.
 fn faulty(callback: &str) -> (ScriptHarness, Entity) {
     let mut harness = harness();
@@ -173,6 +191,24 @@ fn on_application_focus_gained_raises_a_fault() {
 #[should_panic(expected = "`harness_game::Faulty` faulted in OnApplicationFocusLost on ")]
 fn on_application_focus_lost_raises_a_fault() {
     started("OnApplicationFocusLost").0.on_application_focus_lost();
+}
+
+#[test]
+#[should_panic(expected = "`harness_game::Faulty` faulted in OnApplicationSuspended on ")]
+fn on_application_suspended_raises_a_fault() {
+    started("OnApplicationSuspended").0.on_application_suspended();
+}
+
+#[test]
+#[should_panic(expected = "`harness_game::Faulty` faulted in OnApplicationResumed on ")]
+fn on_application_resumed_raises_a_fault() {
+    started("OnApplicationResumed").0.on_application_resumed();
+}
+
+#[test]
+#[should_panic(expected = "`harness_game::Faulty` faulted in OnLowMemory on ")]
+fn on_low_memory_raises_a_fault() {
+    started("OnLowMemory").0.on_low_memory();
 }
 
 #[test]

@@ -7,7 +7,7 @@ use quote::{format_ident, quote};
 use crate::parse::ScriptInput;
 use crate::paths::SCRIPT_API;
 
-/// The eleven probe callsites, in `Callback::ALL` order, one per lifecycle
+/// The fourteen probe callsites, in `Callback::ALL` order, one per lifecycle
 /// trait.
 /// Each resolves to `Some(thunk)` or `None` by autoref specialization at the
 /// concrete type - the `None` arm never names the trait method. Returns the
@@ -25,10 +25,13 @@ pub(super) fn callback_slots(ident: &syn::Ident) -> (TokenStream, TokenStream) {
         ("OnApplicationQuit", "on_application_quit_slot"),
         ("OnApplicationFocusGained", "on_application_focus_gained_slot"),
         ("OnApplicationFocusLost", "on_application_focus_lost_slot"),
+        ("OnApplicationSuspended", "on_application_suspended_slot"),
+        ("OnApplicationResumed", "on_application_resumed_slot"),
+        ("OnLowMemory", "on_low_memory_slot"),
     ];
     let methods: Vec<syn::Ident> = callbacks.iter().map(|(_, method)| format_ident!("{method}")).collect();
     // Both arms of each probe pair, since method syntax only sees a trait that
-    // is in scope. Imported *anonymously*: a named import would bind twenty-two
+    // is in scope. Imported *anonymously*: a named import would bind twenty-eight
     // `__private` names in the builder body, and those bindings shadow the
     // enclosing module - including the script's own type, which the callsites
     // below name.

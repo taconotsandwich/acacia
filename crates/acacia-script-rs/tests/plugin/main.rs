@@ -18,7 +18,8 @@ use acacia_script_host::{
 };
 use acacia_script_rs::script::{
     Awake, FixedUpdate, LateUpdate, NodeRef, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit,
-    OnDestroy, OnDisable, OnEnable, ScriptCtx, Start, Update, script, script_methods,
+    OnApplicationResumed, OnApplicationSuspended, OnDestroy, OnDisable, OnEnable, OnLowMemory, ScriptCtx, Start,
+    Update, script, script_methods,
 };
 use glam::Vec3;
 
@@ -38,7 +39,7 @@ mod test_harness;
 
 // --- The plugin: a spread of scripts exercising every macro responsibility. ---
 
-/// Opts into all eleven lifecycle callbacks; each records a distinct bit so a
+/// Opts into all fourteen lifecycle callbacks; each records a distinct bit so a
 /// dispatched thunk proves it reached the *right* method. Bit `1 << i` matches
 /// `Callback::ALL[i]`.
 #[script]
@@ -100,6 +101,21 @@ impl OnApplicationFocusGained for Full {
 impl OnApplicationFocusLost for Full {
     fn on_application_focus_lost(&mut self, _cx: &mut ScriptCtx) {
         self.fired |= 1 << 10;
+    }
+}
+impl OnApplicationSuspended for Full {
+    fn on_application_suspended(&mut self, _cx: &mut ScriptCtx) {
+        self.fired |= 1 << 11;
+    }
+}
+impl OnApplicationResumed for Full {
+    fn on_application_resumed(&mut self, _cx: &mut ScriptCtx) {
+        self.fired |= 1 << 12;
+    }
+}
+impl OnLowMemory for Full {
+    fn on_low_memory(&mut self, _cx: &mut ScriptCtx) {
+        self.fired |= 1 << 13;
     }
 }
 

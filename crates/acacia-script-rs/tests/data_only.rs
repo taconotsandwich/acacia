@@ -54,7 +54,7 @@ fn linked_cross_kind_collision_leaves_both_registries_untouched() {
     let record = make_record::<()>(
         "data_only::OnlyData",
         deserialize_thunk::<()>,
-        [None; 11],
+        [None; 14],
         [&[]; 5],
         &[],
     );

@@ -152,7 +152,10 @@ pub fn install_declared_script_nodes(schedule: &mut Schedule, registry: &NativeS
         let has_disable = entry.callback(Callback::OnDisable).is_some();
         let has_application_signal = entry.callback(Callback::OnApplicationQuit).is_some()
             || entry.callback(Callback::OnApplicationFocusGained).is_some()
-            || entry.callback(Callback::OnApplicationFocusLost).is_some();
+            || entry.callback(Callback::OnApplicationFocusLost).is_some()
+            || entry.callback(Callback::OnApplicationSuspended).is_some()
+            || entry.callback(Callback::OnApplicationResumed).is_some()
+            || entry.callback(Callback::OnLowMemory).is_some();
 
         // Update node: for every declared type with ANY tick callback, so a
         // tick-only type still gets its started bookkeeping advanced, or an

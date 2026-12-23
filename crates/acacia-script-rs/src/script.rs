@@ -7,8 +7,8 @@
 pub use acacia_app::script::Time;
 pub use acacia_script_host::behavior::{Behavior, BehaviorInput, BehaviorStep};
 pub use acacia_script_host::callbacks::{
-    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy,
-    OnDisable, OnEnable, Start, Update,
+    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit,
+    OnApplicationResumed, OnApplicationSuspended, OnDestroy, OnDisable, OnEnable, OnLowMemory, Start, Update,
 };
 pub use acacia_script_host::ctx::{
     AssetHandle, EventStream, NodeAsset, Options, OptionsType, SaveMetadata, SaveSystem, ScriptCtx, SpawnOptions,

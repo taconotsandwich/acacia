@@ -10,8 +10,8 @@ use acacia_ecs::{Component, ComponentClone, Entity, Resource};
 
 use super::ScriptHarness;
 use crate::callbacks::{
-    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy,
-    OnDisable, OnEnable, Start, Update,
+    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit,
+    OnApplicationResumed, OnApplicationSuspended, OnDestroy, OnDisable, OnEnable, OnLowMemory, Start, Update,
 };
 use crate::ctx::ScriptCtx;
 use crate::export::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldValue};
@@ -164,6 +164,24 @@ impl OnApplicationFocusLost for Pulse {
     }
 }
 
+impl OnApplicationSuspended for Pulse {
+    fn on_application_suspended(&mut self, cx: &mut ScriptCtx) {
+        note(cx, "OnApplicationSuspended");
+    }
+}
+
+impl OnApplicationResumed for Pulse {
+    fn on_application_resumed(&mut self, cx: &mut ScriptCtx) {
+        note(cx, "OnApplicationResumed");
+    }
+}
+
+impl OnLowMemory for Pulse {
+    fn on_low_memory(&mut self, cx: &mut ScriptCtx) {
+        note(cx, "OnLowMemory");
+    }
+}
+
 /// A harness running `Pulse` and the fault fixtures.
 pub(super) fn harness() -> ScriptHarness {
     ScriptHarness::from_registry(registry_of(&[
@@ -282,6 +300,9 @@ fn application_signals_reach_started_scripts() {
     drain(&mut harness, node);
     harness.update();
     harness.on_application_focus_lost();
+    harness.on_application_suspended();
+    harness.on_low_memory();
+    harness.on_application_resumed();
     harness.on_application_focus_gained();
     harness.on_application_quit();
     assert_eq!(
@@ -290,6 +311,9 @@ fn application_signals_reach_started_scripts() {
             "Start",
             "Update",
             "OnApplicationFocusLost",
+            "OnApplicationSuspended",
+            "OnLowMemory",
+            "OnApplicationResumed",
             "OnApplicationFocusGained",
             "OnApplicationQuit"
         ]

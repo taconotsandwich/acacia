@@ -18,7 +18,7 @@ fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> Scr
     make_record::<T>(
         name,
         deserialize_thunk::<T>,
-        [None; 11],
+        [None; 14],
         [EMPTY_ACCESS; 5],
         EMPTY_FIELDS,
     )

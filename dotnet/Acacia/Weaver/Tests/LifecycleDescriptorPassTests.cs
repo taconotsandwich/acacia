@@ -26,7 +26,7 @@ public sealed class LifecycleDescriptorPassTests
                 .Where(descriptor => descriptor.TypeId == pure)
                 .OrderBy(descriptor => descriptor.CallbackBit)
                 .ToArray();
-            Assert.Equal(11, pureDescriptors.Length);
+            Assert.Equal(14, pureDescriptors.Length);
             Assert.All(pureDescriptors.Take(6), descriptor =>
             {
                 Assert.Equal((byte)LifecycleAccessMode.Declared, descriptor.AccessMode);
@@ -168,7 +168,7 @@ public sealed class LifecycleDescriptorPassTests
 
             IReadOnlyList<LifecycleDescriptor> descriptors = LifecycleDescriptorAnalysis.AnalyzeScript(module, script);
 
-            Assert.Equal(11, descriptors.Count);
+            Assert.Equal(14, descriptors.Count);
             Assert.All(descriptors, descriptor =>
                 Assert.Equal(LifecycleAccessMode.WorldExclusive, descriptor.AccessMode)
             );

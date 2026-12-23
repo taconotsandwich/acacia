@@ -24,7 +24,7 @@ use crate::storage::register_script_components;
 macro_rules! record {
     ($ty:ty, $name:expr) => {{
         use crate::export::*;
-        let slots: [crate::registry::records::OptCallbackThunk; 11] = [
+        let slots: [crate::registry::records::OptCallbackThunk; 14] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_enable_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).start_slot(),
@@ -36,6 +36,9 @@ macro_rules! record {
             (&Probe::<$ty>(::core::marker::PhantomData)).on_application_quit_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_application_focus_gained_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_application_focus_lost_slot(),
+            (&Probe::<$ty>(::core::marker::PhantomData)).on_application_suspended_slot(),
+            (&Probe::<$ty>(::core::marker::PhantomData)).on_application_resumed_slot(),
+            (&Probe::<$ty>(::core::marker::PhantomData)).on_low_memory_slot(),
         ];
         make_record::<$ty>(
             $name,

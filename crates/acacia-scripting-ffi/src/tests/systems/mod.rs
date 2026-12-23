@@ -199,7 +199,10 @@ fn mock_dispatch_controls(view: &PacketView<'_>) -> WireResult<()> {
             }
             ScriptDispatchControl::ApplicationQuit
             | ScriptDispatchControl::ApplicationFocusGained
-            | ScriptDispatchControl::ApplicationFocusLost => {
+            | ScriptDispatchControl::ApplicationFocusLost
+            | ScriptDispatchControl::ApplicationSuspended
+            | ScriptDispatchControl::ApplicationResumed
+            | ScriptDispatchControl::LowMemory => {
                 let entries = view.records::<DispatchLifecycleEntry>(
                     control.entries_offset,
                     control.entry_count,

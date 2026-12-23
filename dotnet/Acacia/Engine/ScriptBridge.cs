@@ -513,6 +513,32 @@ public static partial class ScriptBridge
         );
     }
 
+    public static void InvokeApplicationSuspended(ulong gcHandle, ulong entityBits)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationSuspended));
+
+        BindScript(behaviour, entityBits);
+        InvokeAsCurrent(behaviour, behaviour, static script =>
+            ((IOnApplicationSuspended)script).OnApplicationSuspended()
+        );
+    }
+
+    public static void InvokeApplicationResumed(ulong gcHandle, ulong entityBits)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationResumed));
+
+        BindScript(behaviour, entityBits);
+        InvokeAsCurrent(behaviour, behaviour, static script => ((IOnApplicationResumed)script).OnApplicationResumed());
+    }
+
+    public static void InvokeLowMemory(ulong gcHandle, ulong entityBits)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeLowMemory));
+
+        BindScript(behaviour, entityBits);
+        InvokeAsCurrent(behaviour, behaviour, static script => ((IOnLowMemory)script).OnLowMemory());
+    }
+
     public static void InvokeDestroy(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript? behaviour = null;

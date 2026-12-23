@@ -37,6 +37,12 @@ internal static partial class ScriptDispatchPacket
         ScriptBridge.InvokeApplicationFocusGained(state.GcHandle, state.EntityBits);
     private static readonly Action<LifecycleInvocation> ApplicationFocusLostCallback = static state =>
         ScriptBridge.InvokeApplicationFocusLost(state.GcHandle, state.EntityBits);
+    private static readonly Action<LifecycleInvocation> ApplicationSuspendedCallback = static state =>
+        ScriptBridge.InvokeApplicationSuspended(state.GcHandle, state.EntityBits);
+    private static readonly Action<LifecycleInvocation> ApplicationResumedCallback = static state =>
+        ScriptBridge.InvokeApplicationResumed(state.GcHandle, state.EntityBits);
+    private static readonly Action<LifecycleInvocation> LowMemoryCallback = static state =>
+        ScriptBridge.InvokeLowMemory(state.GcHandle, state.EntityBits);
     private static readonly Action<AttachmentInvocation> BindAttachmentCallback = static state =>
         ScriptBridge.InvokeBindAttachment(
             state.GcHandle,
@@ -381,7 +387,10 @@ internal static partial class ScriptDispatchPacket
             or ScriptDispatchControlKind.Destroy
             or ScriptDispatchControlKind.ApplicationQuit
             or ScriptDispatchControlKind.ApplicationFocusGained
-            or ScriptDispatchControlKind.ApplicationFocusLost => ScriptPacketWire.DispatchLifecycleEntrySize,
+            or ScriptDispatchControlKind.ApplicationFocusLost
+            or ScriptDispatchControlKind.ApplicationSuspended
+            or ScriptDispatchControlKind.ApplicationResumed
+            or ScriptDispatchControlKind.LowMemory => ScriptPacketWire.DispatchLifecycleEntrySize,
             ScriptDispatchControlKind.RetireReferences => ScriptPacketWire.RetirementIdentitySize,
             _ => 0,
         };
@@ -424,6 +433,9 @@ internal static partial class ScriptDispatchPacket
             case ScriptDispatchControlKind.ApplicationQuit:
             case ScriptDispatchControlKind.ApplicationFocusGained:
             case ScriptDispatchControlKind.ApplicationFocusLost:
+            case ScriptDispatchControlKind.ApplicationSuspended:
+            case ScriptDispatchControlKind.ApplicationResumed:
+            case ScriptDispatchControlKind.LowMemory:
                 for (int index = 0; index < entryCount; index++)
                 {
                     ScriptPacketWire.ReadDispatchLifecycleEntry(

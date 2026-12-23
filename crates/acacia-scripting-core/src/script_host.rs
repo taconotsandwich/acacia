@@ -52,6 +52,9 @@ impl CallbackMask {
     pub const CB_APPLICATION_QUIT: u16 = 1 << 8;
     pub const CB_APPLICATION_FOCUS_GAINED: u16 = 1 << 9;
     pub const CB_APPLICATION_FOCUS_LOST: u16 = 1 << 10;
+    pub const CB_APPLICATION_SUSPENDED: u16 = 1 << 11;
+    pub const CB_APPLICATION_RESUMED: u16 = 1 << 12;
+    pub const CB_LOW_MEMORY: u16 = 1 << 13;
 
     pub const ALL: Self = Self(
         Self::CB_START
@@ -64,7 +67,10 @@ impl CallbackMask {
             | Self::CB_ON_DISABLE
             | Self::CB_APPLICATION_QUIT
             | Self::CB_APPLICATION_FOCUS_GAINED
-            | Self::CB_APPLICATION_FOCUS_LOST,
+            | Self::CB_APPLICATION_FOCUS_LOST
+            | Self::CB_APPLICATION_SUSPENDED
+            | Self::CB_APPLICATION_RESUMED
+            | Self::CB_LOW_MEMORY,
     );
 
     pub const NONE: Self = Self(0);

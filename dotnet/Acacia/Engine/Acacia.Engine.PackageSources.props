@@ -139,6 +139,9 @@
     <Compile Include="IOnApplicationFocusGained.cs" />
     <Compile Include="IOnApplicationFocusLost.cs" />
     <Compile Include="IOnApplicationQuit.cs" />
+    <Compile Include="IOnApplicationResumed.cs" />
+    <Compile Include="IOnApplicationSuspended.cs" />
+    <Compile Include="IOnLowMemory.cs" />
     <Compile Include="IOnDestroy.cs" />
     <Compile Include="IOnDisable.cs" />
     <Compile Include="IOnEnable.cs" />

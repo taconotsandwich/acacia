@@ -75,7 +75,8 @@ pub(super) fn build_tick_batch(index: &ScriptDispatchIndex, entries: &mut Vec<Di
 }
 
 /// Build the entry array for one application signal (`OnApplicationQuit`,
-/// `OnApplicationFocusGained`, `OnApplicationFocusLost`).
+/// `OnApplicationFocusGained`, `OnApplicationFocusLost`,
+/// `OnApplicationSuspended`, `OnApplicationResumed`, `OnLowMemory`).
 ///
 /// Same gate as a tick phase - active in hierarchy, enabled, started - because
 /// an application signal is a notification to a *live* script: one that has not

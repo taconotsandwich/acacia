@@ -213,7 +213,7 @@ pub struct ScriptTypeEntry {
     behavior: Option<crate::behavior::BehaviorThunk>,
     register_column: RegisterColumnFn,
     deserialize: DeserializeThunk,
-    callbacks: [Option<CallbackThunk>; 11],
+    callbacks: [Option<CallbackThunk>; 14],
     network_type_id: u64,
     rpc_methods: Vec<crate::rpc::ScriptRpcMethod>,
     invoke_rpc: Option<crate::rpc::RpcThunk>,

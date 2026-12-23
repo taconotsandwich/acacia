@@ -1,4 +1,4 @@
-//! Mapping the eleven callback traits onto the engine's callback mask bits.
+//! Mapping the fourteen callback traits onto the engine's callback mask bits.
 //!
 //! Rust scripts share the engine's [`acacia_scripting_core::CallbackMask`]
 //! representation with C#: one `u16`, one bit per lifecycle callback. This
@@ -12,7 +12,7 @@
 
 use acacia_scripting_core::CallbackMask;
 
-/// One of the eleven lifecycle callbacks, in a form that maps to a mask bit and
+/// One of the fourteen lifecycle callbacks, in a form that maps to a mask bit and
 /// to the corresponding trait/method names.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Callback {
@@ -38,11 +38,17 @@ pub enum Callback {
     OnApplicationFocusGained,
     /// [`crate::callbacks::OnApplicationFocusLost`] - `CB_APPLICATION_FOCUS_LOST`.
     OnApplicationFocusLost,
+    /// [`crate::callbacks::OnApplicationSuspended`] - `CB_APPLICATION_SUSPENDED`.
+    OnApplicationSuspended,
+    /// [`crate::callbacks::OnApplicationResumed`] - `CB_APPLICATION_RESUMED`.
+    OnApplicationResumed,
+    /// [`crate::callbacks::OnLowMemory`] - `CB_LOW_MEMORY`.
+    OnLowMemory,
 }
 
 impl Callback {
     /// Every callback, in lifecycle order.
-    pub const ALL: [Callback; 11] = [
+    pub const ALL: [Callback; 14] = [
         Callback::Awake,
         Callback::OnEnable,
         Callback::Start,
@@ -54,6 +60,9 @@ impl Callback {
         Callback::OnApplicationQuit,
         Callback::OnApplicationFocusGained,
         Callback::OnApplicationFocusLost,
+        Callback::OnApplicationSuspended,
+        Callback::OnApplicationResumed,
+        Callback::OnLowMemory,
     ];
 
     /// The single `CallbackMask::CB_*` bit for this callback. These are the
@@ -71,6 +80,9 @@ impl Callback {
             Callback::OnApplicationQuit => CallbackMask::CB_APPLICATION_QUIT,
             Callback::OnApplicationFocusGained => CallbackMask::CB_APPLICATION_FOCUS_GAINED,
             Callback::OnApplicationFocusLost => CallbackMask::CB_APPLICATION_FOCUS_LOST,
+            Callback::OnApplicationSuspended => CallbackMask::CB_APPLICATION_SUSPENDED,
+            Callback::OnApplicationResumed => CallbackMask::CB_APPLICATION_RESUMED,
+            Callback::OnLowMemory => CallbackMask::CB_LOW_MEMORY,
         }
     }
 
@@ -88,6 +100,9 @@ impl Callback {
             Callback::OnApplicationQuit => "OnApplicationQuit",
             Callback::OnApplicationFocusGained => "OnApplicationFocusGained",
             Callback::OnApplicationFocusLost => "OnApplicationFocusLost",
+            Callback::OnApplicationSuspended => "OnApplicationSuspended",
+            Callback::OnApplicationResumed => "OnApplicationResumed",
+            Callback::OnLowMemory => "OnLowMemory",
         }
     }
 
@@ -105,6 +120,9 @@ impl Callback {
             Callback::OnApplicationQuit => "on_application_quit",
             Callback::OnApplicationFocusGained => "on_application_focus_gained",
             Callback::OnApplicationFocusLost => "on_application_focus_lost",
+            Callback::OnApplicationSuspended => "on_application_suspended",
+            Callback::OnApplicationResumed => "on_application_resumed",
+            Callback::OnLowMemory => "on_low_memory",
         }
     }
 }

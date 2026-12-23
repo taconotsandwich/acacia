@@ -8,7 +8,8 @@ namespace Acacia.Engine;
 /// Base class for all gameplay scripts. Implement lifecycle interfaces
 /// (IAwake, IStart, IUpdate, IFixedUpdate, ILateUpdate, IOnEnable,
 /// IOnDisable, IOnDestroy, IOnApplicationQuit, IOnApplicationFocusGained,
-/// IOnApplicationFocusLost) for the callbacks you need.
+/// IOnApplicationFocusLost, IOnApplicationSuspended, IOnApplicationResumed,
+/// IOnLowMemory) for the callbacks you need.
 /// </summary>
 public abstract partial class AcaciaScript : Component, IEnableableComponent
 {
