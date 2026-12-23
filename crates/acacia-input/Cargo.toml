@@ -13,7 +13,7 @@ default = ["gilrs", "action-maps"]
 # a game reading raw controls needs. It sits in `default` because the runtime
 # graph reaches acacia-input with `default-features = false` -- that edge, not
 # this entry, is the switch (the same shape as `gilrs`).
-action-maps = ["dep:toml", "dep:acacia-input-macros", "acacia-input-core/layout-files"]
+action-maps = ["dep:toml", "dep:acacia-curve", "dep:acacia-input-macros", "acacia-input-core/layout-files"]
 authoring = [
     "action-maps",
     "acacia-app/authoring",
@@ -26,6 +26,7 @@ test-support = ["action-maps"]
 acacia-binary = { path = "../acacia-binary" }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core", default-features = false }
+acacia-curve = { path = "../acacia-curve", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-input-core = { path = "../acacia-input-core" }

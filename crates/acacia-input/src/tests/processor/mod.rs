@@ -1,5 +1,9 @@
 use super::*;
 
+fn curve(points: &[(f32, f32)]) -> Processor {
+    Processor::Curve(Curve::from_pairs(points.iter().copied()))
+}
+
 #[test]
 fn deadzone_axis_below_threshold_returns_zero() {
     let p = Processor::Deadzone(0.2);
@@ -140,19 +144,19 @@ fn threshold_bool_passes_through() {
 
 #[test]
 fn curve_below_first_point_returns_first_y() {
-    let p = Processor::Curve(vec![[0.0, 0.0], [0.5, 0.25], [1.0, 1.0]]);
+    let p = curve(&[(0.0, 0.0), (0.5, 0.25), (1.0, 1.0)]);
     assert_eq!(p.apply(InputValue::Axis(-1.0), 0.125), InputValue::Axis(0.0));
 }
 
 #[test]
 fn curve_above_last_point_returns_last_y() {
-    let p = Processor::Curve(vec![[0.0, 0.0], [0.5, 0.25], [1.0, 1.0]]);
+    let p = curve(&[(0.0, 0.0), (0.5, 0.25), (1.0, 1.0)]);
     assert_eq!(p.apply(InputValue::Axis(2.0), 0.125), InputValue::Axis(1.0));
 }
 
 #[test]
 fn curve_interpolates_between_points() {
-    let p = Processor::Curve(vec![[0.0, 0.0], [1.0, 2.0]]);
+    let p = curve(&[(0.0, 0.0), (1.0, 2.0)]);
     if let InputValue::Axis(v) = p.apply(InputValue::Axis(0.5), 0.125) {
         assert!((v - 1.0).abs() < 1e-6, "got {v}");
     } else {
@@ -162,7 +166,7 @@ fn curve_interpolates_between_points() {
 
 #[test]
 fn curve_bool_and_vector2_pass_through() {
-    let p = Processor::Curve(vec![[0.0, 0.0], [1.0, 1.0]]);
+    let p = curve(&[(0.0, 0.0), (1.0, 1.0)]);
     assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
     assert_eq!(
         p.apply(InputValue::Vector2([0.5, 0.5]), 0.125),
@@ -210,7 +214,42 @@ fn parse_threshold() {
 #[test]
 fn parse_curve() {
     let p = Processor::parse("Curve(0.0:0.0, 0.5:0.25, 1.0:1.0)").unwrap();
-    assert_eq!(p, Processor::Curve(vec![[0.0, 0.0], [0.5, 0.25], [1.0, 1.0]]));
+    assert_eq!(p, curve(&[(0.0, 0.0), (0.5, 0.25), (1.0, 1.0)]));
+}
+
+#[test]
+fn parse_curve_sorts_its_keys() {
+    let p = Processor::parse("Curve(1:1, 0:0)").unwrap();
+    assert_eq!(p, curve(&[(0.0, 0.0), (1.0, 1.0)]));
+}
+
+#[test]
+fn parse_curve_refuses_an_empty_or_non_finite_curve() {
+    for text in ["Curve()", "Curve(0:NaN)", "Curve(inf:0)", "Curve(0)"] {
+        assert!(
+            matches!(Processor::parse(text), Err(ProcessorParseError::InvalidParameter(_))),
+            "{text} parsed"
+        );
+    }
+}
+
+#[test]
+fn curve_samples_the_engine_curve_with_its_interpolation() {
+    let keys = vec![
+        acacia_curve::CurveKey::hermite(0.0, 0.0, 0.0, 0.0),
+        acacia_curve::CurveKey::hermite(1.0, 1.0, 0.0, 0.0),
+    ];
+    let response = Curve::new(keys, acacia_curve::CurveInterpolation::CubicHermite);
+    let expected = response.sample(0.25);
+    let p = Processor::Curve(response);
+    assert_eq!(p.apply(InputValue::Axis(0.25), 0.125), InputValue::Axis(expected));
+    assert!(expected < 0.25, "a flat-tangent curve eases in: {expected}");
+}
+
+#[test]
+fn an_empty_curve_passes_the_axis_through() {
+    let p = Processor::Curve(Curve::default());
+    assert_eq!(p.apply(InputValue::Axis(0.7), 0.125), InputValue::Axis(0.7));
 }
 
 #[test]

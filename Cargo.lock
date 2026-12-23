@@ -3249,6 +3249,7 @@ dependencies = [
  "acacia-app",
  "acacia-binary",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-engine-packages",
  "acacia-events",

@@ -110,7 +110,8 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
   `RingBuffer` that keeps each action's intents; `glam` for gesture
   vectors; `acacia-app`, `acacia-ecs`, `acacia-events` for plugins,
   resources and engine events; `acacia-binary` for settings values;
-  `acacia-input-macros` and `toml` under `action-maps`; `gilrs` under `gilrs`.
+  `acacia-input-macros`, `toml` and `acacia-curve` (the `Curve` processor's
+  response curve) under `action-maps`; `gilrs` under `gilrs`.
 - Must not depend on `acacia-window`, `acacia-ui-api`, `acacia-ui`,
   `acacia-input-ffi` or `acacia-input-editor`, which depend on it.
 - Dependents: `acacia-runtime`, `acacia`, `acacia-window`
