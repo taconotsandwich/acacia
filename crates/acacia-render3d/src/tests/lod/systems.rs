@@ -43,6 +43,7 @@ fn reference_level(threshold: f32) -> acacia_mesh::LodLevel {
     LodLevel {
         mesh: acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData::default()),
         screen_threshold: threshold,
+        source_vertices: Vec::new(),
     }
 }
 

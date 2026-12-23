@@ -37,6 +37,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `LodGroup`: LOD levels ordered highest detail first, each with the
   screen coverage below which it replaces the next finer level (the base
   mesh for the first).
+- `LodLevel`: a level's mesh, threshold and `source_vertices`, the base
+  vertex each level vertex was copied from.
 
 ## Invariants and decisions
 
@@ -49,10 +51,18 @@ Package: `acacia-rendering3d`. Zone: runtime.
    vertex (`lightmap_uvs`): material UVs rarely give each triangle its own
    texels.
 3. LODs never nest: a level's own `lods` is empty. A payload either embeds
-   the levels or lists only their thresholds (`encode_mesh_with_lod_refs`),
-   whose geometry lives in separate subassets the loader leaves empty.
-4. `generate_lods` returns levels with strictly decreasing, non-zero
-   triangle counts, each self-contained. A mesh with non-finite positions
+   the levels or lists only their thresholds and source vertices
+   (`encode_mesh_with_lod_refs`), whose geometry lives in separate
+   subassets the loader leaves empty.
+4. A level's `source_vertices` makes per-vertex data kept in the base
+   mesh's vertex order (skin influences, morph deltas) apply to the
+   level: their users gather it through the map, so no asset stores a
+   copy per level. An empty map means the level has no base vertex
+   order. The loader does not check the map against either mesh; its
+   users do.
+5. `generate_lods` returns levels with strictly decreasing, non-zero
+   triangle counts, each self-contained, and maps every level vertex to
+   the base vertex it copies. A mesh with non-finite positions
    or indices past its vertices gets no levels, so its import still
    succeeds at full detail. The simplifier runs without its default
    memory and work limits, which refuse very large meshes. On `wasm32` it
@@ -72,9 +82,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Testing
 
 - `src/tests/`: payload round trips (embedded, generated and reference
-  LODs, position-only, truncated data), the canonical layout and vertex
-  defaults, primitive validity and outward winding, LOD generation and
-  selection.
+  LODs with their source vertices, position-only, truncated data), the
+  canonical layout and vertex defaults, primitive validity and outward
+  winding, LOD generation, its source vertex maps and selection.
 - Steps: `breadth.acacia-mesh`.
 
 ## Entry points

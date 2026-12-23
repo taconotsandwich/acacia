@@ -1,6 +1,6 @@
 use super::*;
 use crate::test_artifacts::Artifacts;
-use acacia_mesh::{cube_mesh, encode_mesh, encode_mesh_with_lod_refs, plane_mesh, sphere_mesh};
+use acacia_mesh::{LodLevel, cube_mesh, encode_mesh, encode_mesh_with_lod_refs, plane_mesh, sphere_mesh};
 use std::cell::RefCell;
 
 #[test]
@@ -10,8 +10,13 @@ fn hydrates_and_reloads_external_lod_subassets() {
     let base = cube_mesh();
     let first_lod = plane_mesh();
     let second_lod = sphere_mesh(8, 4);
+    let level = LodLevel {
+        mesh: first_lod.clone(),
+        screen_threshold: 0.5,
+        source_vertices: Vec::new(),
+    };
     let cache = RefCell::new(HashMap::from([
-        (base_id, encode_mesh_with_lod_refs(&base, &[0.5]).unwrap()),
+        (base_id, encode_mesh_with_lod_refs(&base, &[level]).unwrap()),
         (lod_id, encode_mesh(&first_lod).unwrap()),
     ]));
 

@@ -115,13 +115,15 @@
 //! * Divergent per-slot `KHR_texture_transform`, extra UV sets beyond UV0, and
 //!   vertex colors are preserved where possible and otherwise diagnosed.
 
-// Bump this literal whenever the shared writer can produce different output
-// bytes. Leaf importer cache identities expand the same macro in `concat!`.
+// The import cache's invalidation key for the shared writer's output. Like the
+// format versions it stays at emit1 until the model format is released, so a
+// change to the written bytes leaves cached imports to be re-imported by hand.
+// Leaf importer cache identities expand the same macro in `concat!`.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! model_import_algorithm {
     () => {
-        "emit4"
+        "emit1"
     };
 }
 

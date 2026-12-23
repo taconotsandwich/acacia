@@ -56,6 +56,7 @@ fn mesh_loader_lods_round_trip() {
             lods: Vec::new(),
         },
         screen_threshold: 0.4,
+        source_vertices: vec![2, 0, 1],
     };
     let level1 = LodLevel {
         mesh: Mesh {
@@ -71,6 +72,7 @@ fn mesh_loader_lods_round_trip() {
             lods: Vec::new(),
         },
         screen_threshold: 0.15,
+        source_vertices: Vec::new(),
     };
     mesh.lods = vec![level0, level1];
 
@@ -86,6 +88,8 @@ fn mesh_loader_lods_round_trip() {
     assert_eq!(loaded.lods[1].mesh.positions.len(), 2);
     assert_eq!(loaded.lods[0].screen_threshold, 0.4);
     assert_eq!(loaded.lods[1].screen_threshold, 0.15);
+    assert_eq!(loaded.lods[0].source_vertices, [2, 0, 1]);
+    assert!(loaded.lods[1].source_vertices.is_empty());
     assert_eq!(
         loaded.lods[0].mesh.vertex_format,
         MeshVertexAttributes::PositionNormalUV
@@ -105,6 +109,7 @@ fn mesh_loader_generated_lods_round_trip() {
     assert!(!group.levels.is_empty());
     let expected_tris: Vec<usize> = group.levels.iter().map(|l| l.mesh.indices.len() / 3).collect();
     let expected_thresholds: Vec<f32> = group.levels.iter().map(|l| l.screen_threshold).collect();
+    let expected_sources: Vec<Vec<u32>> = group.levels.iter().map(|l| l.source_vertices.clone()).collect();
     mesh.lods = group.levels;
 
     let bytes = encode_mesh(&mesh).unwrap();
@@ -116,6 +121,8 @@ fn mesh_loader_generated_lods_round_trip() {
     let got_thresholds: Vec<f32> = loaded.lods.iter().map(|l| l.screen_threshold).collect();
     assert_eq!(got_tris, expected_tris);
     assert_eq!(got_thresholds, expected_thresholds);
+    let got_sources: Vec<Vec<u32>> = loaded.lods.iter().map(|l| l.source_vertices.clone()).collect();
+    assert_eq!(got_sources, expected_sources);
     for level in &loaded.lods {
         assert!(level.mesh.lods.is_empty());
     }
@@ -123,14 +130,25 @@ fn mesh_loader_generated_lods_round_trip() {
 
 #[test]
 fn mesh_loader_reference_table_round_trip() {
-    // Reference mode stores the base geometry plus thresholds only.
-    // The decoded mesh must expose one LOD level per threshold, carry the
-    // exact thresholds, embed NO LOD geometry, and preserve the base mesh.
+    // Reference mode stores the base geometry plus each level's threshold
+    // and source vertices only. The decoded mesh must expose one LOD level
+    // per reference, carry the exact thresholds and source vertices, embed NO
+    // LOD geometry, and preserve the base mesh.
     let mesh = sample_mesh();
     assert!(mesh.lods.is_empty());
     let thresholds = [0.4_f32, 0.15, 0.05];
+    let sources = [vec![0, 1, 2], vec![2, 0], Vec::new()];
+    let levels: Vec<LodLevel> = thresholds
+        .iter()
+        .zip(&sources)
+        .map(|(&screen_threshold, source_vertices)| LodLevel {
+            mesh: sample_mesh(),
+            screen_threshold,
+            source_vertices: source_vertices.clone(),
+        })
+        .collect();
 
-    let bytes = encode_mesh_with_lod_refs(&mesh, &thresholds).unwrap();
+    let bytes = encode_mesh_with_lod_refs(&mesh, &levels).unwrap();
 
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
@@ -140,6 +158,8 @@ fn mesh_loader_reference_table_round_trip() {
     assert_eq!(loaded.lods.len(), thresholds.len());
     let got_thresholds: Vec<f32> = loaded.lods.iter().map(|l| l.screen_threshold).collect();
     assert_eq!(got_thresholds, thresholds);
+    let got_sources: Vec<Vec<u32>> = loaded.lods.iter().map(|l| l.source_vertices.clone()).collect();
+    assert_eq!(got_sources, sources);
     for level in &loaded.lods {
         assert!(
             level.mesh.positions.is_empty() && level.mesh.indices.is_empty(),
@@ -160,26 +180,36 @@ fn mesh_loader_reference_table_round_trip() {
 #[test]
 fn mesh_loader_reference_mode_ignores_base_lods_geometry() {
     // Even if the base mesh carries embedded LOD geometry, reference mode
-    // emits only the explicit reference thresholds -- never the geometry.
+    // emits only the explicit reference levels -- never any geometry.
     let mut mesh = sample_mesh();
     mesh.lods = vec![LodLevel {
         mesh: sample_mesh(),
         screen_threshold: 0.9,
+        source_vertices: vec![0, 1, 2],
     }];
 
     let thresholds = [0.4_f32, 0.15];
-    let bytes = encode_mesh_with_lod_refs(&mesh, &thresholds).unwrap();
+    let levels: Vec<LodLevel> = thresholds
+        .iter()
+        .map(|&screen_threshold| LodLevel {
+            mesh: sample_mesh(),
+            screen_threshold,
+            source_vertices: Vec::new(),
+        })
+        .collect();
+    let bytes = encode_mesh_with_lod_refs(&mesh, &levels).unwrap();
 
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("should load");
 
-    // Reference table reflects `thresholds`, not the base's embedded LODs.
+    // Reference table reflects `levels`, not the base's embedded LODs.
     assert_eq!(loaded.lods.len(), thresholds.len());
     let got_thresholds: Vec<f32> = loaded.lods.iter().map(|l| l.screen_threshold).collect();
     assert_eq!(got_thresholds, thresholds);
     for level in &loaded.lods {
         assert!(level.mesh.positions.is_empty() && level.mesh.indices.is_empty());
+        assert!(level.source_vertices.is_empty());
     }
 }
 

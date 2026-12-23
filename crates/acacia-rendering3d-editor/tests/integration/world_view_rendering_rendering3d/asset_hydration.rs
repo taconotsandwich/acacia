@@ -161,11 +161,13 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     *acacia_mesh::engine::lods_mut(&mut first) = vec![LodLevel {
         mesh: first_lod.clone(),
         screen_threshold: 0.5,
+        source_vertices: Vec::new(),
     }];
     let mut second = cube_mesh();
     *acacia_mesh::engine::lods_mut(&mut second) = vec![LodLevel {
         mesh: second_lod.clone(),
         screen_threshold: 0.5,
+        source_vertices: Vec::new(),
     }];
     record_import_output(dir.path(), mesh_id, &encode_mesh(&first).unwrap(), "acacia.mesh.mesh");
 

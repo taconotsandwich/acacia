@@ -80,7 +80,7 @@ enum DecodedMeshVertex {
 enum DecodedMeshLod {
     None,
     Embedded(Vec<DecodedMeshLodLevel>),
-    Reference(Vec<f32>),
+    Reference(Vec<DecodedMeshLodReference>),
 }
 
 #[allow(dead_code)]
@@ -88,6 +88,14 @@ enum DecodedMeshLod {
 struct DecodedMeshLodLevel {
     mesh: DecodedMeshBody,
     screen_threshold: f32,
+    source_vertices: Vec<u32>,
+}
+
+#[allow(dead_code)]
+#[derive(Deserialize)]
+struct DecodedMeshLodReference {
+    screen_threshold: f32,
+    source_vertices: Vec<u32>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
