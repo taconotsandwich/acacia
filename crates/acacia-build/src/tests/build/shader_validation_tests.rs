@@ -7,6 +7,7 @@ fn write_shader_test_manifest(project_dir: &std::path::Path) {
     write_shader_test_manifest_with(project_dir, &["acacia-compute"]);
 }
 
+#[cfg(feature = "acacia-compute")]
 fn write_shader_test_manifest_with(project_dir: &std::path::Path, packages: &[&str]) {
     std::fs::write(
         project_dir.join("acacia.toml"),
