@@ -6,24 +6,6 @@ internal static class CinemachineGuards
 {
     private const float MaxFieldOfViewDegrees = 179f;
 
-    internal const CameraChannel AllCameraChannels =
-        CameraChannel.Default
-        | CameraChannel.Channel01
-        | CameraChannel.Channel02
-        | CameraChannel.Channel03
-        | CameraChannel.Channel04
-        | CameraChannel.Channel05
-        | CameraChannel.Channel06
-        | CameraChannel.Channel07
-        | CameraChannel.Channel08
-        | CameraChannel.Channel09
-        | CameraChannel.Channel10
-        | CameraChannel.Channel11
-        | CameraChannel.Channel12
-        | CameraChannel.Channel13
-        | CameraChannel.Channel14
-        | CameraChannel.Channel15;
-
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     internal static void RequireCameraState3D(in global::Acacia.Engine.Cameras3D.CameraState3D state, string name)
     {
@@ -110,8 +92,11 @@ internal static class CinemachineGuards
         }
     }
 
-    internal static void RequireCameraChannel(CameraChannel channel, string name) =>
-        EnumGuards.ThrowIfUndefinedFlags(channel, AllCameraChannels, name);
+    internal static void RequireCameraChannel(CameraChannel channel, string name)
+    {
+        if (channel.Value == 0 || (channel.Value & ~CameraChannel.All.Value) != 0)
+            throw new ArgumentOutOfRangeException(name, channel, $"Unknown {nameof(CameraChannel)} value.");
+    }
 
     internal static void RequireCandidateCamera(Entity camera, string name)
     {

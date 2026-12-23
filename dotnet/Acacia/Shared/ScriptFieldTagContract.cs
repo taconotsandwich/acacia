@@ -135,6 +135,7 @@ namespace Acacia.Shared
             fullName
                 is "Acacia.Engine.Rendering.RenderLayerMask"
                     or "Acacia.Engine.Physics.PhysicsLayerMask"
-                    or "Acacia.Engine.Zones.ZoneLayerMask";
+                    or "Acacia.Engine.Zones.ZoneLayerMask"
+                    or "Acacia.Engine.Cameras.CameraChannel";
     }
 }

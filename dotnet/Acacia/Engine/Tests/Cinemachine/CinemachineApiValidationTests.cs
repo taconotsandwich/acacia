@@ -75,10 +75,10 @@ public class CinemachineApiValidationTests
         Assert.Throws<ArgumentNullException>(() => brain.Resolve(null!, 0.016f));
         Assert.Throws<ArgumentOutOfRangeException>(() => brain.Resolve(Array.Empty<CameraCandidate3D>(), -0.1f));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            CameraBrain3D.ChannelMatches((CameraChannel)0, CameraChannel.Default)
+            CameraBrain3D.ChannelMatches(new CameraChannel(0), CameraChannel.Default)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            CameraBrain3D.ChannelMatches(CameraChannel.Default, (CameraChannel)(1u << 31))
+            CameraBrain3D.ChannelMatches(CameraChannel.Default, new CameraChannel(1u << 31))
         );
     }
 
@@ -93,7 +93,7 @@ public class CinemachineApiValidationTests
             brain.Resolve(Array.Empty<CameraCandidate2D>(), float.PositiveInfinity)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            CameraBrain2D.ChannelMatches((CameraChannel)0, CameraChannel.Default)
+            CameraBrain2D.ChannelMatches(new CameraChannel(0), CameraChannel.Default)
         );
     }
 
@@ -105,7 +105,7 @@ public class CinemachineApiValidationTests
         // the field under test, so the guard that throws is unambiguous.
         Assert.Throws<ArgumentOutOfRangeException>(() => Valid3DVCam(v => v.FieldOfView = 0f).Evaluate());
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Valid3DVCam(v => v.OutputChannel = (CameraChannel)0).Evaluate()
+            Valid3DVCam(v => v.OutputChannel = new CameraChannel(0)).Evaluate()
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => Valid2DVCam(v => v.Zoom = 0f).Evaluate());
     }

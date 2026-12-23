@@ -27,6 +27,22 @@ namespace Acacia.SourceGenerator
             { "Acacia.Engine.Zones.ZoneLayerMask.None", 0u },
             { "Acacia.Engine.Zones.ZoneLayerMask.All", uint.MaxValue },
             { "Acacia.Engine.Zones.ZoneLayerMask.Default", 1u },
+            { "Acacia.Engine.Cameras.CameraChannel.Default", 1u },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel01", 1u << 1 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel02", 1u << 2 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel03", 1u << 3 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel04", 1u << 4 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel05", 1u << 5 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel06", 1u << 6 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel07", 1u << 7 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel08", 1u << 8 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel09", 1u << 9 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel10", 1u << 10 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel11", 1u << 11 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel12", 1u << 12 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel13", 1u << 13 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel14", 1u << 14 },
+            { "Acacia.Engine.Cameras.CameraChannel.Channel15", 1u << 15 },
         };
 
         /// <summary>

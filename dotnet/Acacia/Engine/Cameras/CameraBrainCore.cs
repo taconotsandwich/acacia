@@ -28,6 +28,6 @@ internal static class CameraBrainCore
     {
         CinemachineGuards.RequireCameraChannel(output, nameof(output));
         CinemachineGuards.RequireCameraChannel(mask, nameof(mask));
-        return (output & mask) != 0;
+        return output.Overlaps(mask);
     }
 }
