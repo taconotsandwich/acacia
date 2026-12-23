@@ -44,3 +44,37 @@ fn install_adds_the_clocks_and_restarts_the_fixed_step() {
     assert_eq!(fixed.delta_secs, 0.0);
     assert_eq!(fixed.accumulator, 0.0);
 }
+
+fn run_frames(clock: ControlledClock, app: &mut App, frames: usize) {
+    for _ in 0..frames {
+        clock.advance(app);
+        app.update();
+    }
+}
+
+#[test]
+fn a_delayed_destroy_counts_game_time() {
+    let mut app = App::new();
+    let clock = ControlledClock {
+        frame_delta: 0.0625,
+        fixed_delta: None,
+    };
+    clock.install(&mut app).unwrap();
+    let entity = app.world.spawn();
+    app.world.push_delayed_destroy(entity, 0.125);
+
+    app.world.resource_mut::<Time>().set_paused(true);
+    run_frames(clock, &mut app, 8);
+    assert!(
+        app.world.is_alive(entity),
+        "half a second of frames with the game paused counted toward the delay"
+    );
+
+    app.world.resource_mut::<Time>().set_paused(false);
+    app.world.resource_mut::<Time>().set_scale(2.0).unwrap();
+    run_frames(clock, &mut app, 1);
+    assert!(
+        !app.world.is_alive(entity),
+        "one frame at double speed is the whole delay of game time"
+    );
+}

@@ -226,8 +226,10 @@ public partial class Node
         return new AcaciaAwaitable(continuation);
     }
 
-    /// <summary>Destroy this live node and its descendants after a real-time delay.</summary>
+    /// <summary>Destroy this live node and its descendants after a delay of game time.</summary>
     /// <remarks>
+    /// The delay counts down with the game clock: it waits while the game is paused and
+    /// follows the game's time scale.
     /// Inside a script callback the descendants are collected when the callback's changes
     /// apply, so they include children spawned or reparented under this node earlier in
     /// the callback.
