@@ -200,6 +200,10 @@ resolver = "2"
 "#,
         )
         .unwrap();
+        // The nextest a runner starts takes its profile from the environment,
+        // where a nextest run of these tests has named this one.
+        std::fs::create_dir(project.path().join(".config")).unwrap();
+        std::fs::write(project.path().join(".config/nextest.toml"), "[profile.acacia]\n").unwrap();
         std::fs::write(
             crate_dir.join("Cargo.toml"),
             r#"[package]

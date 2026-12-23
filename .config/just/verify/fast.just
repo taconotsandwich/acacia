@@ -616,11 +616,11 @@ fast-test-framework-runner-docs:
 
 # project test worker transport, selection, and report contracts
 [private, group("fast"), group("test-framework")]
-[metadata("id=fast.test-framework-runner", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest,node")]
+[metadata("id=fast.test-framework-runner", "timeout=1800", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest,node")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-runner:
-    cargo nextest run --no-fail-fast --locked -p acacia-test-runner --no-default-features --lib
+    cargo nextest run --no-fail-fast --locked -p acacia-test-runner --no-default-features --features build --lib
 
 # project test CLI selection, progress, and reports
 [private, group("fast"), group("test-framework")]
