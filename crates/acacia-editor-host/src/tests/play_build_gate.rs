@@ -26,21 +26,25 @@ fn completed_check_binds_one_decision_to_the_measured_project() {
         checking: Some((project.path().to_owned(), receiver)),
         pending: None,
     };
-    assert!(!gate.begin(project.path()).unwrap());
+    assert!(!gate.begin(project.path(), BuildRoles::CLIENT).unwrap());
     assert!(matches!(gate.poll(project.path()), PlayBuildPoll::Pending));
-    assert!(sender.send(check_play_builds(project.path())).is_ok());
+    assert!(
+        sender
+            .send(check_play_builds(project.path(), BuildRoles::CLIENT))
+            .is_ok()
+    );
     let PlayBuildPoll::Ready(Ok(check)) = gate.poll(project.path()) else {
         panic!("completed build check");
     };
     let prompt = check.prompt().unwrap();
     assert_eq!(prompt.title, "Rebuild Scripts");
     assert!(!prompt.reason.is_empty());
-    assert!(!gate.begin(project.path()).unwrap());
+    assert!(!gate.begin(project.path(), BuildRoles::CLIENT).unwrap());
     assert_eq!(
         gate.take_pending(project.path()),
         Some(PendingPlayBuilds {
-            scripts: true,
-            native_plugins: false
+            scripts: BuildRoles::CLIENT,
+            native_plugins: BuildRoles::default(),
         })
     );
     assert!(gate.take_pending(project.path()).is_none());
@@ -56,15 +60,19 @@ fn cancelled_or_replaced_project_never_receives_a_pending_build_decision() {
         checking: Some((project.path().to_owned(), receiver)),
         pending: None,
     };
-    assert!(sender.send(check_play_builds(project.path())).is_ok());
+    assert!(
+        sender
+            .send(check_play_builds(project.path(), BuildRoles::CLIENT))
+            .is_ok()
+    );
     assert!(matches!(gate.poll(other.path()), PlayBuildPoll::Cancelled));
     assert!(gate.take_pending(other.path()).is_none());
     assert!(gate.take_pending(project.path()).is_none());
     gate.pending = Some((
         project.path().to_owned(),
         PendingPlayBuilds {
-            scripts: true,
-            native_plugins: true,
+            scripts: BuildRoles::CLIENT,
+            native_plugins: BuildRoles::CLIENT,
         },
     ));
     assert!(gate.take_pending(other.path()).is_none());
@@ -72,8 +80,8 @@ fn cancelled_or_replaced_project_never_receives_a_pending_build_decision() {
     gate.pending = Some((
         project.path().to_owned(),
         PendingPlayBuilds {
-            scripts: true,
-            native_plugins: true,
+            scripts: BuildRoles::CLIENT,
+            native_plugins: BuildRoles::CLIENT,
         },
     ));
     gate.cancel();

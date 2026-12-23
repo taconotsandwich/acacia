@@ -1,12 +1,13 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use acacia_asset::RuntimeRole;
 use acacia_project::manifest::ProjectManifest;
 use acacia_project::native_plugins::{
-    NATIVE_SOURCE_EXTENSIONS,
+    NATIVE_SOURCE_EXTENSIONS, TARGET_TRIPLE,
     editor_native::{self, EditorNativeImage},
-    play_image::{ProjectPlayImage, image_root},
-    resolve_native_plugins,
+    play_image::{ProjectPlayImage, role_image_root},
+    resolve_native_plugins_for_target,
 };
 
 /// Extensions that feed a cargo build of a plugin crate. `.rs` is the source,
@@ -23,18 +24,20 @@ const PLUGIN_SOURCE_FILES: [&str; 1] = ["Cargo.lock"];
 /// build products, including the artifact this scan measures against.
 const CARGO_TARGET_DIR: &str = "target";
 
-/// Where a project's native sources stand against their last completed build.
+/// Where a project's native sources stand against their last completed build
+/// for one role.
 /// Rust scripts use the Play image publication time; native extensions use
 /// their compiled library's modification time.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NativePluginBuildState {
     /// The project declares no native plugin crates and no built library for
-    /// the editor, and its feature selection matches the prebuilt child.
+    /// the editor, and its feature selection matches the prebuilt child, which
+    /// is a client: a server's image is always the project's own.
     /// An unreadable manifest or unresolved plugin graph is reported by Play entry.
     NoPlugins,
     /// A declared plugin has no compiled dynamic library at all, so entering play
-    /// would fail outright. A freshly cloned project is the common case:
-    /// `target/` is not checked in.
+    /// would fail outright, or the Play image was never built. A freshly
+    /// cloned project is the common case: `target/` is not checked in.
     NeverBuilt { plugin: String },
     /// A published Play image cannot be loaded, for example because its engine
     /// identity changed. Preserve the loader's reason for the rebuild prompt.
@@ -62,20 +65,23 @@ impl NativePluginBuildState {
     }
 }
 
-/// Compare each declared native plugin crate against the build Play would run.
-/// Resolves the host dependency graph through Cargo before comparing source
-/// timestamps with the artifact selected for each plugin.
+/// Compare each declared native plugin crate against the build Play would run
+/// as `role`. Only a client's build makes the plugins the editor loads, so only
+/// a client's state counts them. Resolves the host dependency graph through
+/// Cargo before comparing source timestamps with the artifact selected for each
+/// plugin.
 ///
 /// The first plugin found unbuilt or stale is the one reported - the prompt asks
 /// a single yes/no question, and one named cause is enough to justify it. A
 /// manifest that cannot be loaded or a plugin path that cannot be resolved report
 /// `NoPlugins` rather than a guess: the enter itself surfaces those with the full
 /// error text.
-pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
+pub fn native_plugin_build_state(project_dir: &Path, role: RuntimeRole) -> NativePluginBuildState {
     let Ok(manifest) = ProjectManifest::load(project_dir) else {
         return NativePluginBuildState::NoPlugins;
     };
-    let Ok(plugins) = resolve_native_plugins(project_dir, &manifest, None, &|| false) else {
+    let Ok(plugins) = resolve_native_plugins_for_target(project_dir, &manifest, TARGET_TRIPLE, role, None, &|| false)
+    else {
         return NativePluginBuildState::NoPlugins;
     };
     // A built library needs no Cargo build, only its snapshot in the editor
@@ -83,18 +89,23 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
     let editor_library = manifest
         .native_plugins
         .iter()
-        .filter(|(_, plugin)| plugin.editor && plugin.crate_path().is_none())
+        .filter(|(_, plugin)| role == RuntimeRole::Client && plugin.editor && plugin.crate_path().is_none())
         .map(|(key, _)| key)
         .min()
         .cloned();
-    match ProjectPlayImage::load_for_play(project_dir, &manifest, &plugins) {
+    let image_pointer = role_image_root(project_dir, role).join("current.json");
+    let image = match role {
+        RuntimeRole::Client => ProjectPlayImage::load_for_play(project_dir, &manifest, &plugins),
+        RuntimeRole::Server => ProjectPlayImage::load_server_for_play(project_dir, &manifest).map(Some),
+    };
+    match image {
         Ok(None) if plugins.is_empty() && editor_library.is_none() => return NativePluginBuildState::NoPlugins,
         Err(reason) => {
             let plugin = plugins.iter().find(|plugin| plugin.links_script_api).map_or_else(
                 || "project-play".to_owned(),
                 |plugin| plugin.declared.package_name.clone(),
             );
-            return if image_root(project_dir).join("current.json").is_file() {
+            return if image_pointer.is_file() {
                 NativePluginBuildState::InvalidImage {
                     plugin,
                     reason: reason.to_string(),
@@ -110,14 +121,15 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
         let artifact = if plugin.links_script_api {
             // Identical executable bytes reuse an immutable image, whose
             // timestamp can predate the sources of a successful rebuild.
-            image_root(project_dir).join("current.json")
+            image_pointer.clone()
         } else {
             plugin.dylib_path()
         };
-        let in_editor = manifest
-            .native_plugins
-            .get(&plugin.declared.key)
-            .is_some_and(|declared| declared.editor);
+        let in_editor = role == RuntimeRole::Client
+            && manifest
+                .native_plugins
+                .get(&plugin.declared.key)
+                .is_some_and(|declared| declared.editor);
         let editor_build = in_editor.then(|| modified_time(&editor_native::pointer(project_dir)));
         // Its oldest build decides, when the plugin is built for the editor too.
         let built = match (modified_time(&artifact), editor_build) {

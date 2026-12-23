@@ -11,20 +11,24 @@ impl BuildService {
         if active.cancel.is_cancelled() || job_status(session, active.job_id) != Some(EditorJobStatus::Running) {
             return None;
         }
-        let follow_up = match active.kind {
-            BuildKind::Scripts if !pending.native_plugins || self.native_script_build => BuildFollowUp::Play,
-            BuildKind::NativePlugins if pending.native_plugins => {
-                if pending.scripts
-                    || self.follow_up.is_some_and(|(_, next)| {
-                        matches!(next, BuildFollowUp::Scripts | BuildFollowUp::ScriptsThenPlay)
-                    })
-                {
-                    BuildFollowUp::ScriptsThenPlay
-                } else {
-                    BuildFollowUp::Play
-                }
-            }
+        let (scripts, native_plugins) = match active.kind {
+            BuildKind::Scripts if self.native_script_build => (active.roles, BuildRoles::CLIENT),
+            BuildKind::Scripts => (active.roles, BuildRoles::default()),
+            BuildKind::NativePlugins if pending.native_plugins.any() => (BuildRoles::default(), active.roles),
             _ => return None,
+        };
+        if !native_plugins.covers(pending.native_plugins) {
+            return None;
+        }
+        // Scripts the running build leaves out are built after it, before Play.
+        let mut remaining = pending.scripts.without(scripts);
+        if let Some((_, BuildFollowUp::Scripts(next) | BuildFollowUp::ScriptsThenPlay(next))) = self.follow_up {
+            remaining = remaining.with(next);
+        }
+        let follow_up = if remaining.any() {
+            BuildFollowUp::ScriptsThenPlay(remaining)
+        } else {
+            BuildFollowUp::Play
         };
         let job_id = active.job_id;
         let job = session.jobs().into_iter().find(|job| job.id == job_id)?;
@@ -43,7 +47,7 @@ impl BuildService {
 
 impl BuildFollowUp {
     pub(super) fn includes_play(self) -> bool {
-        matches!(self, Self::Play | Self::ScriptsThenPlay)
+        matches!(self, Self::Play | Self::ScriptsThenPlay(_))
     }
 }
 

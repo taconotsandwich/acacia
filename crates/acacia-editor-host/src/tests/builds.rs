@@ -1,5 +1,7 @@
 use super::*;
 use crate::test_support::route_runner::{failed, fixture_runner};
+use acacia_asset::RuntimeRole;
+use acacia_editor::project::BuildOutcome;
 
 #[test]
 fn finishing_only_releases_the_matching_build() {
@@ -9,6 +11,7 @@ fn finishing_only_releases_the_matching_build() {
     work.active = Some(ActiveBuild {
         job_id: first,
         kind: BuildKind::Scripts,
+        roles: BuildRoles::CLIENT,
         cancel: BuildCancelHandle::new(),
         worker: None,
         route: None,
@@ -31,17 +34,22 @@ fn cancelled_build_discards_a_late_success() {
     work.active = Some(ActiveBuild {
         job_id,
         kind: BuildKind::NativePlugins,
+        roles: BuildRoles::CLIENT,
         cancel: BuildCancelHandle::new(),
         worker: None,
         route: None,
     });
 
-    work.follow_up = Some((job_id, BuildFollowUp::ScriptsThenPlay));
+    work.follow_up = Some((job_id, BuildFollowUp::ScriptsThenPlay(BuildRoles::CLIENT)));
     assert!(work.cancel_job(&mut session, job_id));
     assert!(work.follow_up.is_none());
     assert!(work.is_building());
     work.native_plugin_tx
-        .send(NativePluginBuildCompletion::Success { job_id, plugins: 1 })
+        .send(NativePluginBuildCompletion {
+            job_id,
+            client_built: true,
+            result: Ok(1),
+        })
         .unwrap();
     let update = work.poll_completions(&mut session);
 
@@ -61,14 +69,16 @@ fn stale_completion_cannot_finish_a_different_build() {
     work.active = Some(ActiveBuild {
         job_id: current,
         kind: BuildKind::NativePlugins,
+        roles: BuildRoles::CLIENT,
         cancel: BuildCancelHandle::new(),
         worker: None,
         route: None,
     });
     work.native_plugin_tx
-        .send(NativePluginBuildCompletion::Success {
+        .send(NativePluginBuildCompletion {
             job_id: stale,
-            plugins: 1,
+            client_built: true,
+            result: Ok(1),
         })
         .unwrap();
 
@@ -86,12 +96,16 @@ fn cancellation_retains_the_lease_until_the_worker_settles() {
     work.active = Some(ActiveBuild {
         job_id,
         kind: BuildKind::Route,
+        roles: BuildRoles::default(),
         cancel: BuildCancelHandle::new(),
         worker: None,
         route: None,
     });
 
-    assert_eq!(work.request_cancel(job_id), Some(BuildKind::Route));
+    assert_eq!(
+        work.request_cancel(job_id),
+        Some((BuildKind::Route, BuildRoles::default()))
+    );
     assert!(work.owns(job_id, BuildKind::Route));
 
     work.finish(job_id);
@@ -114,6 +128,7 @@ fn shutdown_cancels_and_joins_the_active_worker() {
     work.active = Some(ActiveBuild {
         job_id,
         kind: BuildKind::Route,
+        roles: BuildRoles::default(),
         cancel,
         worker: Some(worker),
         route: None,
@@ -173,6 +188,7 @@ fn running_player_build(session: &mut EditorSession, work: &mut BuildService) ->
     work.active = Some(ActiveBuild {
         job_id,
         kind: BuildKind::Route,
+        roles: BuildRoles::default(),
         cancel: BuildCancelHandle::new(),
         worker: None,
         route: Some(ActiveRoute {
@@ -338,6 +354,7 @@ fn a_worker_waits_for_the_run_it_works_for_and_takes_only_the_first() {
     work.active = Some(ActiveBuild {
         job_id,
         kind: BuildKind::Route,
+        roles: BuildRoles::default(),
         cancel: cancel.clone(),
         worker: None,
         route: Some(ActiveRoute {
@@ -426,6 +443,8 @@ fn a_route_ends_its_job_with_what_the_worker_made() {
     }
 }
 
+#[path = "builds/both_roles.rs"]
+mod both_roles;
 #[cfg(unix)]
 #[path = "builds/declaration_reload.rs"]
 mod declaration_reload;
@@ -457,11 +476,15 @@ fn script_worker_shows_each_stage_as_its_jobs_progress_and_preserves_the_complet
     let directory = tempfile::tempdir().unwrap();
     let expected = BuildOutcome {
         output_dir: directory.path().join("script output"),
-        behaviors: Vec::new(),
-        reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(&Default::default()),
+        editor_metadata: Some(acacia_editor::project::EditorScriptMetadata {
+            behaviors: Vec::new(),
+            reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
+                &Default::default(),
+            ),
+            descriptor_warning: Some("Missing field descriptors".into()),
+            descriptor_level: Some(acacia_editor::state::ConsoleLevel::Warn),
+        }),
         info_message: "Built project scripts".into(),
-        descriptor_warning: Some("Missing field descriptors".into()),
-        descriptor_level: Some(acacia_editor::state::ConsoleLevel::Warn),
         script_assembly_path: Some(directory.path().join("script output/GameAssembly.dll")),
     };
     let mut session = EditorSession::new();
@@ -472,6 +495,7 @@ fn script_worker_shows_each_stage_as_its_jobs_progress_and_preserves_the_complet
     work.active = Some(ActiveBuild {
         job_id,
         kind: BuildKind::Scripts,
+        roles: BuildRoles::CLIENT,
         cancel: BuildCancelHandle::new(),
         worker: None,
         route: None,
@@ -479,9 +503,10 @@ fn script_worker_shows_each_stage_as_its_jobs_progress_and_preserves_the_complet
     let worker = spawn_build_scripts_thread(
         work.script_tx.clone(),
         job_id,
-        project::BuildScriptsParams {
+        vec![BuildScriptsParams {
             project_dir: directory.path().to_owned(),
-        },
+            role: RuntimeRole::Client,
+        }],
         BuildCancelHandle::new(),
         std::sync::Arc::new(Builder {
             project_dir: directory.path().to_owned(),
@@ -495,7 +520,8 @@ fn script_worker_shows_each_stage_as_its_jobs_progress_and_preserves_the_complet
     let [
         BuildEvent::ScriptsBuilt {
             job_id: delivered_job,
-            outcome,
+            built,
+            failure: None,
             native_changed,
         },
     ] = update.events.as_slice()
@@ -503,7 +529,8 @@ fn script_worker_shows_each_stage_as_its_jobs_progress_and_preserves_the_complet
         panic!("the successful worker must deliver exactly one script outcome");
     };
     assert_eq!(*delivered_job, job_id);
-    assert_eq!(outcome, &expected);
+    assert_eq!(built.client.as_ref(), Some(&expected));
+    assert_eq!(built.server, None);
     assert!(*native_changed);
     assert!(!work.is_building());
     let job = session.jobs().into_iter().find(|job| job.id == job_id).unwrap();

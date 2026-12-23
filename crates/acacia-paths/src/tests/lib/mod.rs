@@ -215,9 +215,13 @@ fn build_products_root_is_beside_the_machine_local_directory() {
 }
 
 #[test]
-fn editor_script_metadata_assembly_list_is_in_the_build_cache() {
+fn editor_script_metadata_assembly_lists_are_in_the_build_cache() {
     assert_eq!(
         editor_script_metadata_assembly_list(Path::new("/projects/hero")),
         Path::new("/projects/hero/caches/builds/script-metadata/editor-assemblies.txt")
+    );
+    assert_eq!(
+        editor_server_script_metadata_assembly_list(Path::new("/projects/hero")),
+        Path::new("/projects/hero/caches/builds/script-metadata/editor-server-assemblies.txt")
     );
 }

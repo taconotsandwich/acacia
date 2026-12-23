@@ -13,17 +13,19 @@ struct Builder {
     image_output: Mutex<Option<std::path::PathBuf>>,
     release: Mutex<std::sync::mpsc::Receiver<()>>,
     requests: Mutex<Vec<bool>>,
+    roles: Mutex<Vec<acacia_asset::RuntimeRole>>,
 }
 
 impl ScriptBuilder for Builder {
     fn run(
         &self,
-        _: &BuildScriptsParams,
+        params: &BuildScriptsParams,
         _: &BuildCancelHandle,
         native_changed: bool,
         _: &mut dyn FnMut(&str),
     ) -> Result<BuildOutcome, EditorProjectError> {
         self.requests.lock().unwrap().push(native_changed);
+        self.roles.lock().unwrap().push(params.role);
         self.release.lock().unwrap().recv().unwrap();
         if let Some(error) = self.failure.lock().unwrap().take() {
             return Err(error);
@@ -33,13 +35,15 @@ impl ScriptBuilder for Builder {
         }
         Ok(BuildOutcome {
             output_dir: "/tmp/auto-refresh-output".into(),
-            behaviors: Vec::new(),
-            reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
-                &Default::default(),
-            ),
+            editor_metadata: (!params.role.is_server()).then(|| acacia_editor::project::EditorScriptMetadata {
+                behaviors: Vec::new(),
+                reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
+                    &Default::default(),
+                ),
+                descriptor_warning: None,
+                descriptor_level: None,
+            }),
             info_message: "Built scripts".into(),
-            descriptor_warning: None,
-            descriptor_level: None,
             script_assembly_path: Some("/tmp/auto-refresh-output/Game.dll".into()),
         })
     }
@@ -116,6 +120,7 @@ impl Fixture {
             image_output: Mutex::new(None),
             release: Mutex::new(released),
             requests: Mutex::new(Vec::new()),
+            roles: Mutex::new(Vec::new()),
         });
         background.set_script_builder(builder.clone());
         let render = RenderCoordinator::new(
@@ -337,4 +342,26 @@ fn csharp_save_reloads_the_play_child_without_losing_live_field_values() {
     assert_eq!(reloads.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert_eq!(f.session.borrow().play_snapshot().unwrap(), live);
     assert!(f.session.borrow().play_backend_active());
+}
+
+#[test]
+fn a_build_of_the_servers_scripts_leaves_saved_edits_to_the_automatic_build() {
+    use acacia_asset::RuntimeRole::{Client, Server};
+    let mut f = Fixture::with_native(true);
+    f.save("gameplay/src/lib.rs");
+    f.tick(Duration::ZERO);
+    let start = f
+        .background
+        .start_script_build(&mut f.session.borrow_mut(), BuildRoles::SERVER, false);
+    assert!(start.worker_started, "{}", start.result.message);
+    f.tick(QUIET * 2);
+    assert_eq!(f.builds(), 1, "the automatic build waits for the server's");
+    f.finish();
+    f.tick(QUIET * 2);
+    assert_eq!(f.builds(), 2);
+    f.finish();
+    assert_eq!(*f.builder.roles.lock().unwrap(), [Server, Client]);
+    assert_eq!(*f.builder.requests.lock().unwrap(), [false, true]);
+    f.tick(QUIET * 4);
+    assert_eq!(f.builds(), 2);
 }

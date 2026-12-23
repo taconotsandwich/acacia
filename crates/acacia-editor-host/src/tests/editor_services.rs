@@ -33,9 +33,10 @@ fn shutdown_stops_play_and_rejects_work_while_session_handles_survive() {
     services.shutdown();
     assert!(!session.borrow().play_backend_active());
     assert!(session.borrow().play_session_state().can_enter());
-    let build = services
-        .background()
-        .start_script_build(&mut session.borrow_mut(), true);
+    let build =
+        services
+            .background()
+            .start_script_build(&mut session.borrow_mut(), crate::builds::BuildRoles::CLIENT, true);
     assert!(!build.worker_started);
     assert!(!build.result.is_success());
     drop(services);

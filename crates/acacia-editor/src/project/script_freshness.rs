@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use super::scripts::BEHAVIOR_MANIFEST_FILE;
-use acacia_paths::editor_scripts_native_dir;
+use acacia_asset::RuntimeRole;
+use acacia_paths::{editor_scripts_native_dir, editor_server_scripts_native_dir};
 
 /// Project-relative inputs the script build consumes, each either a tree to walk
 /// or a single file.
@@ -27,7 +28,7 @@ const SCRIPT_SOURCE_EXTENSIONS: [&str; 3] = ["cs", "csproj", "acaciadata"];
 /// generated `.cs` files are build products, not authored sources.
 const BUILD_INTERMEDIATE_DIRS: [&str; 4] = ["bin", "obj", "target", acacia_paths::PROJECT_MACHINE_LOCAL_DIR];
 
-/// Where the editor's compiled script output stands against the project's C#
+/// Where one role's compiled script output stands against the project's C#
 /// sources, as measured against the artifacts a script build actually writes.
 ///
 /// The build ends by running `Acacia.Weaver --metadata`, which writes
@@ -82,21 +83,24 @@ pub fn built_script_assembly(project_dir: &Path) -> Result<Option<PathBuf>, supe
 }
 
 /// Compare the project's C# script sources against its last completed script
-/// build. Filesystem-only and cheap enough to run on the UI thread at play-enter:
+/// build for `role`. Filesystem-only and cheap enough to run on the UI thread at play-enter:
 /// it first checks whether managed scripting is enabled and has an active entry
 /// project, then walks [`SCRIPT_SOURCE_ROOTS`] and stats one manifest.
 ///
 /// Unreadable entries are skipped rather than guessed at - a source the editor
 /// cannot stat cannot be shown to be newer than the build.
-pub fn script_build_state(project_dir: &Path) -> ScriptBuildState {
+pub fn script_build_state(project_dir: &Path, role: RuntimeRole) -> ScriptBuildState {
     if !has_managed_script_build(project_dir) {
         return ScriptBuildState::NoSources;
     }
     let Some((newest_source, source_modified)) = newest_script_source(project_dir) else {
         return ScriptBuildState::NoSources;
     };
-    let manifest = editor_scripts_native_dir(project_dir).join(BEHAVIOR_MANIFEST_FILE);
-    let Some(built) = modified_time(&manifest) else {
+    let output_dir = match role {
+        RuntimeRole::Client => editor_scripts_native_dir(project_dir),
+        RuntimeRole::Server => editor_server_scripts_native_dir(project_dir),
+    };
+    let Some(built) = modified_time(&output_dir.join(BEHAVIOR_MANIFEST_FILE)) else {
         return ScriptBuildState::NeverBuilt;
     };
     if source_modified > built {

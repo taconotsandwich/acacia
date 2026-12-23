@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
-use crate::native_plugins::{build_runtime_plugins, build_server_play_image};
+use crate::native_plugins::build_runtime_plugins;
 
 /// The Cargo the fake one stands in for, which still answers every query.
 const REAL_CARGO: &str = "ACACIA_PLAY_IMAGE_FIXTURE_CARGO";
@@ -212,7 +212,8 @@ fn a_build_waits_only_for_a_build_of_its_own_role() {
 }
 
 /// Run the test with a Cargo that logs each build and copies the program beside
-/// it to the output path instead of compiling one.
+/// it to the output path instead of compiling one. A plugin library, whose
+/// build starts with its target directory, is an empty file.
 fn run_with_fake_cargo() -> bool {
     run_in_subprocess_with(|directory, command| {
         command
@@ -237,10 +238,17 @@ impl FakeCargo {
             &cargo,
             &format!(
                 r#"[ "$1" = build ] || exec "${REAL_CARGO}" "$@"
+if [ "$2" = --target-dir ]; then
+    printf '%s library %s\n' "${{ACACIA_SERVER:-client}}" "$3" >> {log:?}
+    mkdir -p "$3/debug"
+    : > "$3/debug/{library}"
+    exit 0
+fi
 printf '%s %s %s\n' "${{ACACIA_SERVER:-client}}" "$3" "$5" >> {log:?}
 [ -f {program:?} ] || {{ echo 'no program to build' >&2; exit 1; }}
 mkdir -p "$5/debug"
 cp {program:?} "$5/debug/$7""#,
+                library = acacia_dylib::dylib_filename("sample"),
                 log = fake.log,
                 program = fake.program,
             ),
@@ -280,14 +288,12 @@ fn each_role_is_built_from_its_own_sources_into_its_own_output() {
     cargo.compiles(&manifest_emission());
     let (project, manifest) = written_project("parallel = false");
 
-    let client = build_runtime_plugins(project.path(), &manifest, &|| false).unwrap();
-    let server = build_server_play_image(project.path(), &manifest, &|| false).unwrap();
+    let build = |role: RuntimeRole| build_runtime_plugins(project.path(), &manifest, role, &|| false).unwrap();
+    let client = build(RuntimeRole::Client);
+    let server = build(RuntimeRole::Server);
 
     assert_eq!(client, [load_for_play(project.path()).unwrap().executable]);
-    assert_eq!(
-        server.executable,
-        load_server_for_play(project.path()).unwrap().executable
-    );
+    assert_eq!(server, [load_server_for_play(project.path()).unwrap().executable]);
     let root = image_root(&project.path().canonicalize().unwrap());
     let line = |role: &str, root: &Path| {
         format!(
@@ -302,6 +308,55 @@ fn each_role_is_built_from_its_own_sources_into_its_own_output() {
     );
 }
 
+/// Play runs the libraries and the image of one role, so its build makes both
+/// for that role. The editor loads its own copy of a plugin from a client's
+/// build, which a server's leaves alone.
+#[test]
+fn a_server_build_makes_the_servers_libraries_and_image_and_no_editor_plugin() {
+    if run_with_fake_cargo() {
+        return;
+    }
+    let cargo = FakeCargo::write();
+    cargo.compiles(&manifest_emission());
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path().canonicalize().unwrap();
+    write_project(
+        &root,
+        "[native_plugins]\nsample = { path = \"plugins/sample\", importers = false, editor = true }\n",
+    );
+    crate::cargo_workspace::write_default(&root, &["plugins/*"]).unwrap();
+    let plugin = root.join("plugins/sample");
+    std::fs::create_dir_all(plugin.join("src")).unwrap();
+    std::fs::write(
+        plugin.join("Cargo.toml"),
+        "[package]\nname = \"sample\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[lib]\ncrate-type = [\"cdylib\"]\n",
+    )
+    .unwrap();
+    std::fs::write(plugin.join("src/lib.rs"), "").unwrap();
+    let manifest = ProjectManifest::load(&root).unwrap();
+
+    let artifacts = build_runtime_plugins(&root, &manifest, RuntimeRole::Server, &|| false).unwrap();
+
+    let plugins =
+        crate::native_plugins::resolve_host_native_plugins(&root, &manifest, RuntimeRole::Server, None, &|| false)
+            .unwrap();
+    assert_eq!(
+        artifacts,
+        [plugins[0].dylib_path(), load_server_for_play(&root).unwrap().executable]
+    );
+    let image = image_root(&root).join("server");
+    assert_eq!(
+        std::fs::read_to_string(&cargo.log).unwrap(),
+        format!(
+            "1 library {}\n1 {} {}\n",
+            root.join("target/acacia-server").display(),
+            image.join("source/Cargo.toml").display(),
+            image.join("target").display()
+        )
+    );
+    assert!(!crate::native_plugins::editor_native::pointer(&root).exists());
+}
+
 #[test]
 fn a_project_without_scripts_gets_a_server_image_and_no_client_image() {
     if run_with_fake_cargo() {
@@ -311,17 +366,11 @@ fn a_project_without_scripts_gets_a_server_image_and_no_client_image() {
     cargo.compiles(&manifest_emission());
     let (project, manifest) = written_project("");
 
-    assert!(
-        build_runtime_plugins(project.path(), &manifest, &|| false)
-            .unwrap()
-            .is_empty()
-    );
-    let server = build_server_play_image(project.path(), &manifest, &|| false).unwrap();
+    let build = |role: RuntimeRole| build_runtime_plugins(project.path(), &manifest, role, &|| false).unwrap();
+    assert!(build(RuntimeRole::Client).is_empty());
+    let server = build(RuntimeRole::Server);
 
-    assert_eq!(
-        server.executable,
-        load_server_for_play(project.path()).unwrap().executable
-    );
+    assert_eq!(server, [load_server_for_play(project.path()).unwrap().executable]);
     assert!(
         !image_root(&project.path().canonicalize().unwrap())
             .join("current.json")
@@ -336,9 +385,8 @@ fn a_failed_build_names_its_role_and_publishes_nothing() {
     }
     let cargo = FakeCargo::write();
     let (project, manifest) = written_project("parallel = false");
-    let build = |role: RuntimeRole, should_cancel: &(dyn Fn() -> bool + Send + Sync)| match role {
-        RuntimeRole::Client => build_runtime_plugins(project.path(), &manifest, should_cancel).map(drop),
-        RuntimeRole::Server => build_server_play_image(project.path(), &manifest, should_cancel).map(drop),
+    let build = |role: RuntimeRole, should_cancel: &(dyn Fn() -> bool + Send + Sync)| {
+        build_runtime_plugins(project.path(), &manifest, role, should_cancel)
     };
     let root = image_root(&project.path().canonicalize().unwrap());
     let roles = [

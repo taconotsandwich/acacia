@@ -1,5 +1,6 @@
 use super::*;
 use crate::render_coordinator::RenderCoordinator;
+use acacia_editor::project::BuildOutcome;
 
 fn render() -> RenderCoordinator {
     use crate::render_coordinator::VisibleRenderers;
@@ -28,6 +29,7 @@ fn successful_script_completion_reports_warning_and_play_once_but_cancelled_comp
         service.active = Some(ActiveBuild {
             job_id,
             kind: BuildKind::Scripts,
+            roles: BuildRoles::CLIENT,
             cancel: BuildCancelHandle::new(),
             worker: None,
             route: None,
@@ -38,14 +40,11 @@ fn successful_script_completion_reports_warning_and_play_once_but_cancelled_comp
         }
         service
             .script_tx
-            .send(BuildScriptsMessage::Done(BuildScriptsCompletion::Success {
+            .send(BuildScriptsMessage::Done(Box::new(BuildScriptsCompletion {
                 job_id,
-                outcome: Box::new(BuildOutcome {
-                    descriptor_warning: Some("Missing field descriptors".into()),
-                    descriptor_level: Some(acacia_editor::state::ConsoleLevel::Warn),
-                    ..script_outcome()
-                }),
-            }))
+                built: client_scripts(Some("Missing field descriptors")),
+                failure: None,
+            })))
             .unwrap();
         let mut update = service.poll(&mut session.borrow_mut());
         update.complete_script_builds(&session, || panic!("no Play session is active"));
@@ -82,9 +81,12 @@ fn follow_up_is_consumed_only_by_its_build_completion() {
     let mut service = BuildService::new();
     let plugins = EditorJobId::from_u64(11);
     let scripts = EditorJobId::from_u64(12);
-    service.follow_up = Some((plugins, BuildFollowUp::ScriptsThenPlay));
+    service.follow_up = Some((plugins, BuildFollowUp::ScriptsThenPlay(BuildRoles::CLIENT)));
     assert_eq!(service.take_follow_up(scripts), BuildFollowUp::None);
-    assert_eq!(service.take_follow_up(plugins), BuildFollowUp::ScriptsThenPlay);
+    assert_eq!(
+        service.take_follow_up(plugins),
+        BuildFollowUp::ScriptsThenPlay(BuildRoles::CLIENT)
+    );
     assert_eq!(service.take_follow_up(plugins), BuildFollowUp::None);
 }
 
@@ -106,7 +108,11 @@ enabled = []
     let (mut session, _) = EditorSession::open_project(project.path(), None).unwrap();
     let mut service = BuildService::new();
     let mut update = BuildUpdate::default();
-    service.continue_build(&mut session, BuildFollowUp::ScriptsThenPlay, &mut update);
+    service.continue_build(
+        &mut session,
+        BuildFollowUp::ScriptsThenPlay(BuildRoles::CLIENT),
+        &mut update,
+    );
     assert!(update.enter_play);
     assert!(!service.is_building());
     assert!(service.follow_up.is_none());
@@ -143,16 +149,18 @@ fn script_rebuild_runs_stop_hooks_before_the_old_editor_code_disconnects() {
     service.active = Some(ActiveBuild {
         job_id,
         kind: BuildKind::Scripts,
+        roles: BuildRoles::CLIENT,
         cancel: BuildCancelHandle::new(),
         worker: None,
         route: None,
     });
     service
         .script_tx
-        .send(BuildScriptsMessage::Done(BuildScriptsCompletion::Success {
+        .send(BuildScriptsMessage::Done(Box::new(BuildScriptsCompletion {
             job_id,
-            outcome: Box::new(script_outcome()),
-        }))
+            built: client_scripts(None),
+            failure: None,
+        })))
         .unwrap();
     let mut update = service.poll(&mut session.borrow_mut());
     update.complete_script_builds(&session, || play.exit());
@@ -172,14 +180,25 @@ fn script_rebuild_runs_stop_hooks_before_the_old_editor_code_disconnects() {
     render.shutdown();
 }
 
-fn script_outcome() -> BuildOutcome {
+fn client_scripts(descriptor_warning: Option<&str>) -> BuiltScripts {
+    BuiltScripts {
+        client: Some(script_outcome(descriptor_warning)),
+        server: None,
+    }
+}
+
+fn script_outcome(descriptor_warning: Option<&str>) -> BuildOutcome {
     BuildOutcome {
         output_dir: "/tmp/workflow-output".into(),
-        behaviors: Vec::new(),
-        reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(&Default::default()),
+        editor_metadata: Some(acacia_editor::project::EditorScriptMetadata {
+            behaviors: Vec::new(),
+            reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
+                &Default::default(),
+            ),
+            descriptor_warning: descriptor_warning.map(str::to_owned),
+            descriptor_level: descriptor_warning.map(|_| acacia_editor::state::ConsoleLevel::Warn),
+        }),
         info_message: "Built scripts".into(),
-        descriptor_warning: None,
-        descriptor_level: None,
         script_assembly_path: Some("/tmp/workflow-output/GameAssembly.dll".into()),
     }
 }
@@ -209,7 +228,7 @@ fn reload_policies_and_the_reload_lock_do_not_stop_play() {
         if locked {
             session.borrow_mut().lock_script_reload();
         }
-        let result = crate::script_build::apply_script_build(&session, script_outcome(), false, || {
+        let result = crate::script_build::apply_script_build(&session, script_outcome(None), false, || {
             panic!("this policy or reload lock must keep Play running")
         });
         assert!(result.is_success(), "{result:?}");

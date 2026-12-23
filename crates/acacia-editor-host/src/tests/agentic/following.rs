@@ -275,13 +275,15 @@ impl ScriptBuilder for GatedScripts {
         self.0.lock().unwrap().recv().unwrap();
         Ok(BuildOutcome {
             output_dir: "unused-fixture-output".into(),
-            behaviors: Vec::new(),
-            reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
-                &Default::default(),
-            ),
+            editor_metadata: Some(acacia_editor::project::EditorScriptMetadata {
+                behaviors: Vec::new(),
+                reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
+                    &Default::default(),
+                ),
+                descriptor_warning: None,
+                descriptor_level: None,
+            }),
             info_message: "Built the fixture's scripts.".into(),
-            descriptor_warning: None,
-            descriptor_level: None,
             script_assembly_path: None,
         })
     }

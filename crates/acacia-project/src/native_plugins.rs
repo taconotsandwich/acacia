@@ -24,7 +24,7 @@ mod shared_build;
 
 pub use engine_source::{EngineSource, EngineSourceError};
 pub use host_artifact::prepare_host_importer_artifacts;
-pub use runtime_build::{build_plugin_library, build_runtime_plugins, build_server_play_image};
+pub use runtime_build::{build_plugin_library, build_runtime_plugins};
 pub use shared_build::{SharedBuildDir, directory as shared_build_directory};
 
 #[cfg(test)]
@@ -91,6 +91,8 @@ impl DeclaredNativePlugin {
 #[derive(Clone, Debug)]
 pub struct ResolvedNativePlugin {
     pub declared: DeclaredNativePlugin,
+    /// The role the plugin was resolved for, whose process loads its library.
+    pub role: RuntimeRole,
     pub workspace_root: PathBuf,
     /// Where Cargo writes this crate's build output: the workspace target
     /// directory, as `CARGO_TARGET_DIR` and `build.target-dir` set it.
@@ -108,10 +110,21 @@ pub struct ResolvedNativePlugin {
 }
 
 impl ResolvedNativePlugin {
-    /// The dev-profile dynamic library `cargo build` leaves for this plugin.
-    /// Every lookup and every check of the built library goes through here.
+    /// The Cargo target directory of [`Self::dylib_path`]. A server's sits
+    /// inside the client's, so that a build for one role never replaces the
+    /// library of the other.
+    fn library_target_directory(&self) -> PathBuf {
+        match self.role {
+            RuntimeRole::Client => self.target_directory.clone(),
+            RuntimeRole::Server => self.target_directory.join("acacia-server"),
+        }
+    }
+
+    /// The dev-profile dynamic library `cargo build` leaves for this plugin
+    /// and its role. Every lookup and every check of the built library goes
+    /// through here.
     pub fn dylib_path(&self) -> PathBuf {
-        self.target_directory
+        self.library_target_directory()
             .join("debug")
             .join(acacia_dylib::dylib_filename(&self.declared.library_name))
     }
@@ -364,6 +377,7 @@ pub fn resolve_native_plugins_for_target(
             let graph = cargo_graph::resolve(&project_dir, &declared, target, role, deadline, should_cancel)?;
             Ok(ResolvedNativePlugin {
                 declared,
+                role,
                 workspace_root: graph.workspace_root.into_std_path_buf(),
                 target_directory: graph.target_directory.into_std_path_buf(),
                 links_script_api: graph.scripts,

@@ -69,7 +69,9 @@ fn auto_refresh_off_discards_pending_saves_and_starts_no_builds() {
 fn manual_build_scripts_still_works_when_auto_refresh_is_off() {
     let mut f = Fixture::new();
     user_preferences(&f, false);
-    let start = f.background.start_script_build(&mut f.session.borrow_mut(), false);
+    let start = f
+        .background
+        .start_script_build(&mut f.session.borrow_mut(), BuildRoles::CLIENT, false);
     assert!(start.worker_started);
     assert_eq!(f.builds(), 1);
     f.finish();
@@ -80,7 +82,9 @@ fn manual_build_scripts_still_works_when_auto_refresh_is_off() {
 fn manual_build_captures_a_rust_save_before_the_next_background_tick() {
     let mut f = Fixture::with_native(true);
     f.save("gameplay/src/lib.rs");
-    let start = f.background.start_script_build(&mut f.session.borrow_mut(), false);
+    let start = f
+        .background
+        .start_script_build(&mut f.session.borrow_mut(), BuildRoles::CLIENT, false);
     assert!(start.worker_started);
     f.finish();
     assert_eq!(*f.builder.requests.lock().unwrap(), [true]);
@@ -94,7 +98,9 @@ fn manual_build_brings_editor_plugins_up_to_date_when_auto_refresh_is_off() {
     user_preferences(&f, false);
     f.tick(QUIET * 2);
     assert_eq!(f.builds(), 0);
-    let start = f.background.start_script_build(&mut f.session.borrow_mut(), false);
+    let start = f
+        .background
+        .start_script_build(&mut f.session.borrow_mut(), BuildRoles::CLIENT, false);
     assert!(start.worker_started);
     f.finish();
     assert_eq!(*f.builder.requests.lock().unwrap(), [true]);

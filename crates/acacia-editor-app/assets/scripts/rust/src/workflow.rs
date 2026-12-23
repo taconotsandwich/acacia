@@ -1,8 +1,8 @@
 use acacia_core::Resource;
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor_host::{
-    editor_services::EditorServices, game_view_metrics::game_view_surface_metrics, play_presentation::RebuildDecision,
-    render_coordinator::tick::EditorSurfaceMetrics, session_thread::SessionHandle,
+    builds::BuildRoles, editor_services::EditorServices, game_view_metrics::game_view_surface_metrics,
+    play_presentation::RebuildDecision, render_coordinator::tick::EditorSurfaceMetrics, session_thread::SessionHandle,
 };
 use acacia_ui_api::UIActionId;
 
@@ -107,7 +107,7 @@ impl EditorWorkflow {
             "build-scripts" => {
                 let result = services
                     .background()
-                    .start_script_build(&mut services.session().borrow_mut(), false)
+                    .start_script_build(&mut services.session().borrow_mut(), BuildRoles::CLIENT, false)
                     .result;
                 if result.is_success() {
                     Ok(())

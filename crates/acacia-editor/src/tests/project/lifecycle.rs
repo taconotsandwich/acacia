@@ -129,6 +129,7 @@ fn run_build_scripts_aborts_before_work_when_already_cancelled() {
     handle.cancel();
     let params = BuildScriptsParams {
         project_dir: PathBuf::from("/this/path/does/not/exist"),
+        role: RuntimeRole::Client,
     };
     let result = run_build_scripts_blocking(&params, &handle, |stage| panic!("a canceled build reported {stage}"));
     assert!(matches!(result, Err(EditorProjectError::BuildCancelled)));

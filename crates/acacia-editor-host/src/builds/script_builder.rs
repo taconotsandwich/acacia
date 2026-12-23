@@ -1,8 +1,11 @@
-use acacia_editor::project::{self, BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError};
+use acacia_editor::project::{
+    self, BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError, EditorScriptMetadata,
+};
 
 pub(crate) trait ScriptBuilder: Send + Sync {
-    /// Build the project's scripts, reporting each long stage to `on_stage`
-    /// as it starts.
+    /// Build the project's scripts for the role of `params`, reporting each
+    /// long stage to `on_stage` as it starts. `native_changed`, which only a
+    /// client's build is given, builds the Rust scripts first.
     fn run(
         &self,
         params: &BuildScriptsParams,
@@ -24,7 +27,7 @@ impl ScriptBuilder for CommandScriptBuilder {
     ) -> Result<BuildOutcome, EditorProjectError> {
         if native_changed {
             let manifest = acacia_project::manifest::ProjectManifest::load(&params.project_dir)?;
-            acacia_project::native_plugins::build_runtime_plugins(&params.project_dir, &manifest, &|| {
+            acacia_project::native_plugins::build_runtime_plugins(&params.project_dir, &manifest, params.role, &|| {
                 cancel.is_cancelled()
             })
             .map_err(|error| {
@@ -37,13 +40,15 @@ impl ScriptBuilder for CommandScriptBuilder {
             if !project::project_builds_scripts(&params.project_dir)? {
                 return Ok(BuildOutcome {
                     output_dir: acacia_project::native_plugins::play_image::image_root(&params.project_dir),
-                    behaviors: Vec::new(),
-                    reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
-                        &Default::default(),
-                    ),
+                    editor_metadata: Some(EditorScriptMetadata {
+                        behaviors: Vec::new(),
+                        reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
+                            &Default::default(),
+                        ),
+                        descriptor_warning: None,
+                        descriptor_level: None,
+                    }),
                     info_message: "Rust scripts built.".into(),
-                    descriptor_warning: None,
-                    descriptor_level: None,
                     script_assembly_path: None,
                 });
             }

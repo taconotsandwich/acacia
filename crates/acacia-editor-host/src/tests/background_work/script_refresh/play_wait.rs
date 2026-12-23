@@ -18,7 +18,7 @@ fn mark_fresh(f: &Fixture) {
     std::fs::create_dir_all(&output).unwrap();
     std::fs::write(output.join("behavior_manifest.json"), "{}").unwrap();
     assert_eq!(
-        acacia_editor::project::script_build_state(f.temp.path()),
+        acacia_editor::project::script_build_state(f.temp.path(), acacia_asset::RuntimeRole::Client),
         acacia_editor::project::ScriptBuildState::Fresh,
     );
 }
@@ -173,8 +173,8 @@ fn rebuild_refusal_joins_complete_sentences_naturally() {
         .build_then_play(
             &f.background,
             PendingPlayBuilds {
-                scripts: true,
-                native_plugins: false,
+                scripts: BuildRoles::CLIENT,
+                native_plugins: BuildRoles::default(),
             },
             None,
         )
@@ -217,8 +217,8 @@ fn a_player_build_refuses_play_with_a_natural_message() {
         .build_then_play(
             &f.background,
             PendingPlayBuilds {
-                scripts: true,
-                native_plugins: false,
+                scripts: BuildRoles::CLIENT,
+                native_plugins: BuildRoles::default(),
             },
             None,
         )

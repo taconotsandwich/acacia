@@ -222,8 +222,8 @@ enabled = []
         Rc::new(crate::project_window::ProjectWindowCoordinator::from_installed_cli()),
     );
     let pending = PendingPlayBuilds {
-        native_plugins: false,
-        scripts: true,
+        native_plugins: BuildRoles::default(),
+        scripts: BuildRoles::CLIENT,
     };
     let start = play.build_then_play(&background, pending, None).unwrap().unwrap();
     assert!(start.result.is_success());

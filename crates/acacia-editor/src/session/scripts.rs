@@ -140,7 +140,9 @@ impl EditorSession {
     /// returning the same command result the synchronous [`Self::build_scripts`]
     /// always produced. On success this mirrors the old in-line build body:
     /// reports the info line, installs the discovered behavior manifest, and marks
-    /// scripts saved; on failure it reports the error to the console. Lives on the
+    /// scripts saved; on failure it reports the error to the console. A server's
+    /// build, whichever way it ended, only reports: the scripts the editor holds
+    /// and their reload state are a client's. Lives on the
     /// session (not a free function) so `state` stays private while the background
     /// job thread hands its [`project::BuildOutcome`] here for application.
     pub fn apply_script_build_result(
@@ -149,16 +151,23 @@ impl EditorSession {
     ) -> EditorCommandResult {
         match result {
             Ok(outcome) => {
-                let descriptor_level = outcome.descriptor_level;
-                let descriptor_message = outcome.descriptor_warning.clone();
-                self.scripts.set_reload_state(ScriptReloadState::Idle);
                 self.workspace.state.report_info(outcome.info_message, "scripting");
+                let Some(metadata) = outcome.editor_metadata else {
+                    return EditorCommandResult::succeeded(
+                        "The server's C# scripts built.",
+                        "scripting",
+                        vec![EditorRefreshHint::Console],
+                    );
+                };
+                self.scripts.set_reload_state(ScriptReloadState::Idle);
+                let descriptor_level = metadata.descriptor_level;
+                let descriptor_message = metadata.descriptor_warning;
                 self.workspace
                     .state
-                    .set_reference_editor_metadata(outcome.reference_metadata);
+                    .set_reference_editor_metadata(metadata.reference_metadata);
                 self.workspace
                     .state
-                    .set_script_behavior_manifest(outcome.behaviors, None);
+                    .set_script_behavior_manifest(metadata.behaviors, None);
                 if let Err(error) = self.workspace.state.validate_and_sweep_reference_graphs() {
                     let message = format!("Script metadata refresh blocked: {error}");
                     self.workspace.state.report_error(&message, "scripting");
@@ -198,7 +207,9 @@ impl EditorSession {
                 result
             }
             Err(err) => {
-                self.scripts.set_reload_state(ScriptReloadState::ReloadFailed);
+                if !matches!(err, EditorProjectError::ServerBuildFailed(_)) {
+                    self.scripts.set_reload_state(ScriptReloadState::ReloadFailed);
+                }
                 self.report_project_error("Script build failed", "scripting", err)
             }
         }

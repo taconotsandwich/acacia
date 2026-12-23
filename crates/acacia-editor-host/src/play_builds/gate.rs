@@ -1,4 +1,5 @@
 use super::{PendingPlayBuilds, PlayBuildCheck, check_play_builds};
+use crate::builds::BuildRoles;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
@@ -24,7 +25,9 @@ pub struct PlayBuildGate {
 }
 
 impl PlayBuildGate {
-    pub fn begin(&mut self, project: &Path) -> Result<bool, PlayBuildGateError> {
+    /// Check what the children of `roles` need built. `false` when a check of
+    /// this project already runs or waits for its answer.
+    pub fn begin(&mut self, project: &Path, roles: BuildRoles) -> Result<bool, PlayBuildGateError> {
         if self.checking.as_ref().is_some_and(|(path, _)| path == project)
             || self.pending.as_ref().is_some_and(|(path, _)| path == project)
         {
@@ -36,7 +39,7 @@ impl PlayBuildGate {
         std::thread::Builder::new()
             .name("play-build-check".into())
             .spawn(move || {
-                let _ = sender.send(check_play_builds(&root));
+                let _ = sender.send(check_play_builds(&root, roles));
             })?;
         self.checking = Some((project.to_owned(), receiver));
         Ok(true)

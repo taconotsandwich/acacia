@@ -306,9 +306,7 @@ crates/acacia-editor-host/src/managed_editor.rs	-	1
 crates/acacia-editor-host/src/tests/agentic/mod.rs	-	2
 crates/acacia-editor-host/src/tests/background_work/script_refresh.rs	-	2
 crates/acacia-editor-host/src/tests/background_work/script_refresh/play_wait.rs	-	1
-crates/acacia-editor-host/src/tests/builds.rs	-	1
 crates/acacia-editor-host/src/tests/builds/declaration_reload/managed.rs	-	1
-crates/acacia-editor-host/src/tests/builds/workflow.rs	-	1
 crates/acacia-editor-host/src/tests/editor_services/asset_preview/providers.rs	-	1
 crates/acacia-editor-host/src/tests/editor_services/native_plugins.rs	-	3
 crates/acacia-editor-host/src/tests/editor_services/native_plugins/rust_image.rs	-	1

@@ -2,7 +2,9 @@ use std::path::Path;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use acacia_editor::project::{self, BuildCancelHandle, BuildOutcome, RouteWorker, RouteWorkerError};
+use acacia_editor::project::{
+    self, BuildCancelHandle, BuildScriptsParams, EditorProjectError, RouteWorker, RouteWorkerError,
+};
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorJobKind, EditorJobStatus, EditorRefreshHint,
     EditorSession, ScriptReloadState,
@@ -21,6 +23,8 @@ mod script_builder;
 pub(crate) use script_builder::ScriptBuilder;
 mod completion;
 mod player;
+mod roles;
+pub use roles::BuildRoles;
 mod route_runner;
 pub(crate) use route_runner::RouteRunner;
 mod play_wait;
@@ -42,6 +46,8 @@ enum BuildKind {
 struct ActiveBuild {
     job_id: EditorJobId,
     kind: BuildKind,
+    /// The roles a script or plugin build builds for, none for a route.
+    roles: BuildRoles,
     cancel: BuildCancelHandle,
     worker: Option<JoinHandle<()>>,
     route: Option<ActiveRoute>,
@@ -72,7 +78,9 @@ pub struct ScriptBuildStart {
 enum BuildEvent {
     ScriptsBuilt {
         job_id: EditorJobId,
-        outcome: BuildOutcome,
+        built: BuiltScripts,
+        /// Why the server's half did not finish.
+        failure: Option<Box<EditorProjectError>>,
         native_changed: bool,
     },
     NativePluginsBuilt {
@@ -98,6 +106,8 @@ struct BuildCompletions {
     pub events: Vec<BuildEvent>,
     pub refresh_hints: Vec<EditorRefreshHint>,
     native_scripts_failed: bool,
+    /// The plugins the editor itself loads were built.
+    client_plugins_built: bool,
 }
 
 /// Owns the exclusive build lease, worker channels, cancellation, and joins.
@@ -154,16 +164,24 @@ impl BuildService {
         self.active.is_some()
     }
 
+    /// Build the C# scripts of each of `roles` that has any, in one job.
+    /// `native_changed` builds the client's Rust scripts first.
     pub fn start_scripts(
         &mut self,
         session: &mut EditorSession,
+        roles: BuildRoles,
         defer_play: bool,
         native_changed: bool,
     ) -> ScriptBuildStart {
         if self.active.is_some() {
             return busy();
         }
-        if !native_changed && !project::project_builds_scripts(Path::new(session.project_path())).unwrap_or(true) {
+        let project = Path::new(session.project_path());
+        let roles = BuildRoles {
+            client: roles.client && (native_changed || project::project_builds_scripts(project).unwrap_or(true)),
+            server: roles.server && project::project_builds_server_scripts(project).unwrap_or(true),
+        };
+        if !roles.any() {
             return ScriptBuildStart {
                 result: EditorCommandResult::succeeded(project::NO_SCRIPT_BUILD_MESSAGE, "scripting", Vec::new()),
                 job_id: None,
@@ -172,14 +190,17 @@ impl BuildService {
         }
         let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
         session.start_job(job_id);
-        session.set_script_reload_state(ScriptReloadState::Building);
+        if roles.client {
+            session.set_script_reload_state(ScriptReloadState::Building);
+        }
         match project::prepare_build_scripts_params(session.project_path()) {
             Ok(params) => {
                 let cancel = BuildCancelHandle::new();
+                let builds = roles.iter().map(|role| BuildScriptsParams { role, ..params.clone() });
                 let worker = spawn_build_scripts_thread(
                     self.script_tx.clone(),
                     job_id,
-                    params,
+                    builds.collect(),
                     cancel.clone(),
                     self.script_builder.clone(),
                     native_changed,
@@ -187,6 +208,7 @@ impl BuildService {
                 self.active = Some(ActiveBuild {
                     job_id,
                     kind: BuildKind::Scripts,
+                    roles,
                     cancel,
                     worker: Some(worker),
                     route: None,
@@ -213,7 +235,12 @@ impl BuildService {
         }
     }
 
-    pub fn start_native_plugins(&mut self, session: &mut EditorSession, follow_up: BuildFollowUp) -> ScriptBuildStart {
+    pub fn start_native_plugins(
+        &mut self,
+        session: &mut EditorSession,
+        roles: BuildRoles,
+        follow_up: BuildFollowUp,
+    ) -> ScriptBuildStart {
         if self.active.is_some() {
             return busy();
         }
@@ -224,11 +251,13 @@ impl BuildService {
             self.native_plugin_tx.clone(),
             job_id,
             session.project_path().into(),
+            roles,
             cancel.clone(),
         );
         self.active = Some(ActiveBuild {
             job_id,
             kind: BuildKind::NativePlugins,
+            roles,
             cancel,
             worker: Some(worker),
             route: None,
@@ -373,6 +402,7 @@ impl BuildService {
         self.active = Some(ActiveBuild {
             job_id,
             kind: BuildKind::Route,
+            roles: BuildRoles::default(),
             cancel,
             worker: Some(worker),
             route: Some(ActiveRoute {
@@ -399,7 +429,7 @@ impl BuildService {
     }
 
     pub fn cancel_job(&mut self, session: &mut EditorSession, job_id: EditorJobId) -> bool {
-        let Some(kind) = self.request_cancel(job_id) else {
+        let Some((kind, roles)) = self.request_cancel(job_id) else {
             return false;
         };
         if self.take_follow_up(job_id).includes_play() {
@@ -407,7 +437,7 @@ impl BuildService {
             play_wait::report_play_build_cancelled(session, job_id);
         }
         session.cancel_job(job_id);
-        if kind == BuildKind::Scripts {
+        if kind == BuildKind::Scripts && roles.client {
             session.set_script_reload_state(ScriptReloadState::Idle);
         }
         session.push_console_entry(ConsoleEntry::info("Build cancellation requested.", "build"));
@@ -457,18 +487,26 @@ impl BuildService {
             .collect()
     }
 
+    /// Whether the client's finished half of the active build is taken over
+    /// although the build did not succeed: a server's half that fails or is
+    /// cancelled takes nothing from the client's before it, whose output is
+    /// already on disk.
+    fn keeps_client_half(&self) -> bool {
+        self.active.as_ref().is_some_and(|active| active.roles.server)
+    }
+
     fn owns(&self, job_id: EditorJobId, kind: BuildKind) -> bool {
         self.active
             .as_ref()
             .is_some_and(|active| active.job_id == job_id && active.kind == kind)
     }
-    fn request_cancel(&mut self, job_id: EditorJobId) -> Option<BuildKind> {
+    fn request_cancel(&mut self, job_id: EditorJobId) -> Option<(BuildKind, BuildRoles)> {
         self.active
             .as_ref()
             .filter(|active| active.job_id == job_id)
             .map(|active| {
                 active.cancel.cancel();
-                active.kind
+                (active.kind, active.roles)
             })
     }
     fn finish(&mut self, job_id: EditorJobId) {

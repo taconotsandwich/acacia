@@ -59,7 +59,8 @@ fn write_software_adapter_policy(
 /// Samples that declare no plugins do not pay for this.
 fn build_staged_native_plugins(id: &str, project: &Path) -> Result<(), String> {
     let manifest = ProjectManifest::load(project).map_err(|err| format!("stage canonical sample {id}: {err}"))?;
-    acacia_project::native_plugins::build_runtime_plugins(project, &manifest, &|| false)
+    // The default role is the client, which is what the inspected editor plays.
+    acacia_project::native_plugins::build_runtime_plugins(project, &manifest, Default::default(), &|| false)
         .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
     Ok(())
 }

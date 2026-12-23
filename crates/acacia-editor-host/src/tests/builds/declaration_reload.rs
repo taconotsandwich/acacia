@@ -7,7 +7,7 @@ enum BuildFixture {
 }
 
 use super::*;
-use crate::builds::{BuildFollowUp, BuildService};
+use crate::builds::{BuildFollowUp, BuildRoles, BuildService};
 use crate::managed_editor::ManagedEditorDeclarations;
 use std::path::Path;
 use std::{cell::RefCell, rc::Rc};
@@ -67,8 +67,10 @@ fn run_build(
     kind: BuildFixture,
 ) -> EditorJobStatus {
     let start = match kind {
-        BuildFixture::NativePlugins => work.start_native_plugins(&mut session.borrow_mut(), BuildFollowUp::None),
-        BuildFixture::Scripts => work.start_scripts(&mut session.borrow_mut(), false, false),
+        BuildFixture::NativePlugins => {
+            work.start_native_plugins(&mut session.borrow_mut(), BuildRoles::CLIENT, BuildFollowUp::None)
+        }
+        BuildFixture::Scripts => work.start_scripts(&mut session.borrow_mut(), BuildRoles::CLIENT, false, false),
     };
     assert!(start.worker_started, "{:?}", start.result);
     let job_id = start.job_id.unwrap();

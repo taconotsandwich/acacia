@@ -523,6 +523,7 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::BehaviorManifestInvalid(_)
         | EditorProjectError::DotnetUnavailable(_)
         | EditorProjectError::ManagedImporters(_) => EditorCommandErrorKind::ExternalTool,
+        EditorProjectError::ServerBuildFailed(error) => project_error_kind(error),
         EditorProjectError::IO(_) => EditorCommandErrorKind::IO,
         EditorProjectError::Manifest(_)
         | EditorProjectError::Project(_)

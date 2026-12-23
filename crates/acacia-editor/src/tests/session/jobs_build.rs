@@ -1,4 +1,5 @@
 use super::*;
+use acacia_asset::RuntimeRole;
 
 #[test]
 fn session_jobs_track_queue_progress_and_completion() {
@@ -64,7 +65,13 @@ fn session_jobs_capture_failures() {
 fn prepare_build_scripts_params_uses_open_project_dir() {
     let params =
         project::prepare_build_scripts_params("/tmp/example-project").expect("a non-empty path should prepare params");
-    assert_eq!(params.project_dir, std::path::PathBuf::from("/tmp/example-project"));
+    assert_eq!(
+        params,
+        project::BuildScriptsParams {
+            project_dir: std::path::PathBuf::from("/tmp/example-project"),
+            role: RuntimeRole::Client,
+        }
+    );
 }
 
 #[test]
@@ -82,22 +89,24 @@ fn apply_script_build_result_success_marks_scripts_saved_and_reports_info() {
 
     let outcome = project::BuildOutcome {
         output_dir: std::path::PathBuf::from("/tmp/out"),
-        behaviors: vec![
-            crate::state::ScriptBehaviorEntry::managed(
-                "Game.Player".to_string(),
-                "Player".to_string(),
-                7,
-                0,
-                crate::state::NodeDimension::General,
-            )
-            .unwrap(),
-        ],
-        reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
-            &acacia_script_fields::field_map::FieldMapResource::new(),
-        ),
+        editor_metadata: Some(project::EditorScriptMetadata {
+            behaviors: vec![
+                crate::state::ScriptBehaviorEntry::managed(
+                    "Game.Player".to_string(),
+                    "Player".to_string(),
+                    7,
+                    0,
+                    crate::state::NodeDimension::General,
+                )
+                .unwrap(),
+            ],
+            reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
+                &acacia_script_fields::field_map::FieldMapResource::new(),
+            ),
+            descriptor_warning: None,
+            descriptor_level: None,
+        }),
         info_message: "C# scripts built to /tmp/out.".to_string(),
-        descriptor_warning: None,
-        descriptor_level: None,
         script_assembly_path: Some(std::path::PathBuf::from("/tmp/out/GameAssembly.dll")),
     };
     let result = session.apply_script_build_result(Ok(outcome));
@@ -127,13 +136,15 @@ fn apply_script_build_result_surfaces_descriptor_warning() {
         .to_string();
     let outcome = project::BuildOutcome {
         output_dir: std::path::PathBuf::from("/tmp/out"),
-        behaviors: Vec::new(),
-        reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
-            &acacia_script_fields::field_map::FieldMapResource::new(),
-        ),
+        editor_metadata: Some(project::EditorScriptMetadata {
+            behaviors: Vec::new(),
+            reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
+                &acacia_script_fields::field_map::FieldMapResource::new(),
+            ),
+            descriptor_warning: Some(warning.clone()),
+            descriptor_level: Some(crate::state::ConsoleLevel::Warn),
+        }),
         info_message: "C# scripts built to /tmp/out.".to_string(),
-        descriptor_warning: Some(warning.clone()),
-        descriptor_level: Some(crate::state::ConsoleLevel::Warn),
         script_assembly_path: Some(std::path::PathBuf::from("/tmp/out/GameAssembly.dll")),
     };
     let result = session.apply_script_build_result(Ok(outcome));
@@ -380,13 +391,15 @@ fn managed_behavior_entry() -> crate::state::ScriptBehaviorEntry {
 fn managed_build_outcome() -> project::BuildOutcome {
     project::BuildOutcome {
         output_dir: std::path::PathBuf::from("/tmp/out"),
-        behaviors: vec![managed_behavior_entry()],
-        reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
-            &acacia_script_fields::field_map::FieldMapResource::new(),
-        ),
+        editor_metadata: Some(project::EditorScriptMetadata {
+            behaviors: vec![managed_behavior_entry()],
+            reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
+                &acacia_script_fields::field_map::FieldMapResource::new(),
+            ),
+            descriptor_warning: None,
+            descriptor_level: None,
+        }),
         info_message: "C# scripts built to /tmp/out.".to_string(),
-        descriptor_warning: None,
-        descriptor_level: None,
         script_assembly_path: Some(std::path::PathBuf::from("/tmp/out/GameAssembly.dll")),
     }
 }
@@ -397,8 +410,9 @@ fn descriptor_build_outcome(level: crate::state::ConsoleLevel, reason: &str) -> 
         "script field descriptors at /tmp/out/descriptor_manifest.json could not be loaded: \
          {reason}; run Build Scripts."
     );
-    outcome.descriptor_warning = Some(message.clone());
-    outcome.descriptor_level = Some(level);
+    let metadata = outcome.editor_metadata.as_mut().unwrap();
+    metadata.descriptor_warning = Some(message.clone());
+    metadata.descriptor_level = Some(level);
     outcome
 }
 
@@ -409,6 +423,61 @@ fn descriptor_error_count(session: &EditorSession) -> usize {
         .iter()
         .filter(|entry| entry.source == "scripting" && entry.level == crate::state::ConsoleLevel::Error)
         .count()
+}
+
+/// A server's build makes nothing the editor holds: the behaviours of the
+/// client's last build and the unsaved mark stay.
+#[test]
+fn a_server_build_leaves_the_editors_script_state_alone() {
+    let mut state = EditorState::default();
+    state.set_script_behavior_manifest(vec![managed_behavior_entry()], None);
+    state.mark_scripts_dirty();
+    let mut session = EditorSession::from_state(state);
+    session.set_script_reload_state(ScriptReloadState::ReloadPending);
+    let before = session.snapshot();
+
+    let result = session.apply_script_build_result(Ok(project::BuildOutcome {
+        output_dir: std::path::PathBuf::from("/tmp/server"),
+        editor_metadata: None,
+        info_message: "The server's C# scripts built to /tmp/server.".to_string(),
+        script_assembly_path: Some(std::path::PathBuf::from("/tmp/server/GameAssembly.dll")),
+    }));
+
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    assert_eq!(result.message, "The server's C# scripts built.");
+    assert_eq!(result.refresh_hints, [EditorRefreshHint::Console]);
+    assert_eq!(
+        session.script_reload_state(),
+        ScriptReloadState::ReloadPending,
+        "the client's scripts still wait for their reload"
+    );
+    let after = session.snapshot();
+    assert_eq!(after.script_behaviors, before.script_behaviors);
+    assert!(after.are_scripts_dirty);
+    assert_eq!(after.console_entries.len(), before.console_entries.len() + 1);
+    let last = after.console_entries.last().unwrap();
+    assert_eq!(last.source, "scripting");
+    assert_eq!(last.message, "The server's C# scripts built to /tmp/server.");
+}
+
+/// A failed build of the server says so, and is the failure it wraps.
+#[test]
+fn a_failed_server_build_names_the_server() {
+    let mut session = EditorSession::new();
+    let result = session.apply_script_build_result(Err(EditorProjectError::ServerBuildFailed(Box::new(
+        EditorProjectError::EnginePackageDisabled("acacia-script-cs"),
+    ))));
+
+    assert_eq!(result.status, EditorCommandStatus::Failed);
+    assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Validation));
+    assert!(
+        result
+            .message
+            .starts_with("Script build failed: the server build failed: "),
+        "{}",
+        result.message
+    );
+    assert_eq!(session.script_reload_state(), ScriptReloadState::Idle);
 }
 
 /// Write the native behaviour manifest where the editor reads it from.
