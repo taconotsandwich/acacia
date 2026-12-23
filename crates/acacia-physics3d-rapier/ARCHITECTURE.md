@@ -88,8 +88,8 @@ Package: `acacia-physics3d`. Zone: runtime.
 - `src/tests/backend/` drives the backend directly (bodies,
   classification, events, queries); `src/tests/plugin/` and
   `src/tests/system_tests/` run full apps (forces, motion set before the
-  body exists, enablement, events, writeback, sync, step, cleanup,
-  joints, characters, static colliders).
+  body exists, kinematic moves of built bodies, enablement, events,
+  writeback, sync, step, cleanup, joints, characters, static colliders).
 - `tests/integration/physics_phase_gate.rs` is the phase-gate suite; its
   collision sequence and gravity trace are `insta` snapshots under
   `tests/integration/physics_phase_gate_cases/snapshots/`.

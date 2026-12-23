@@ -20,13 +20,18 @@ use crate::resources::settings::PhysicsSettings3D;
 ///
 /// `PhysicsWorld3D` is a thin, backend-agnostic facade: it forwards every
 /// operation to a boxed [`PhysicsBackend3D`] and owns only the state of bodies
-/// the backend has not built and the pending joint-broken events (which are
-/// synthesized by the API-side joint-break system rather than the backend).
+/// the backend has not built, the kinematic targets asked since the last sync
+/// and the pending joint-broken events (which are synthesized by the API-side
+/// joint-break system rather than the backend).
 /// Constructing a world requires an explicit backend via
 /// [`PhysicsWorld3D::from_backend`]; there is no default backend.
 pub struct PhysicsWorld3D {
     backend: Box<dyn PhysicsBackend3D>,
     unbuilt_bodies: HashMap<Entity, UnbuiltBody3D>,
+    /// Where built bodies were asked to move or turn since the last sync. The
+    /// sync sets each body's pose from its transform, which drops the target
+    /// the backend holds, so it asks the backend again after.
+    kinematic_targets: HashMap<Entity, KinematicTarget3D>,
     /// Entities whose body stands for a collider without an active rigidbody.
     /// Motion set on such an entity is for the body its rigidbody will get.
     collider_bodies: HashSet<Entity>,
@@ -45,12 +50,20 @@ struct UnbuiltBody3D {
     asleep: bool,
 }
 
+/// Where a built kinematic body was asked to move and turn by its next step.
+#[derive(Default)]
+struct KinematicTarget3D {
+    position: Option<Vec3>,
+    rotation: Option<Quat>,
+}
+
 impl PhysicsWorld3D {
     /// Build a world around a concrete backend.
     pub fn from_backend(backend: Box<dyn PhysicsBackend3D>) -> Self {
         Self {
             backend,
             unbuilt_bodies: HashMap::new(),
+            kinematic_targets: HashMap::new(),
             collider_bodies: HashSet::new(),
             pending_joint_broken_events: Vec::new(),
         }
@@ -58,7 +71,8 @@ impl PhysicsWorld3D {
 
     /// Create or update the body (and its owned collider) for an entity from its
     /// authored physics components. A body that is built here starts with the
-    /// velocities, kinematic target and sleep set on it before.
+    /// velocities, kinematic target and sleep set on it before, and a built
+    /// body keeps the kinematic target asked of it since the last sync.
     #[allow(clippy::too_many_arguments)]
     pub fn sync_entity(
         &mut self,
@@ -73,6 +87,7 @@ impl PhysicsWorld3D {
         self.backend.sync_entity(entity, rb, global, collider, props, config);
         self.collider_bodies.remove(&entity);
         self.apply_unbuilt_body(entity);
+        self.apply_kinematic_target(entity);
     }
 
     /// Create or update the static body of a collider that no active rigidbody
@@ -88,6 +103,7 @@ impl PhysicsWorld3D {
         let body = Rigidbody3D::default().with_body_type(BodyType::Static);
         self.backend.sync_entity(entity, &body, global, collider, props, config);
         self.collider_bodies.insert(entity);
+        self.kinematic_targets.remove(&entity);
     }
 
     /// Whether the backend has built the body of the entity's rigidbody.
@@ -118,6 +134,24 @@ impl PhysicsWorld3D {
         }
         if let Some(target) = unbuilt.target_rotation {
             self.backend.move_rotation(entity, target);
+        }
+    }
+
+    /// Ask the backend again for the move and turn asked of the body since the
+    /// last sync, which set its pose from the transform. The move starts from
+    /// that pose, so a transform written in the same tick moves the body first.
+    fn apply_kinematic_target(&mut self, entity: Entity) {
+        if self.kinematic_targets.is_empty() {
+            return;
+        }
+        let Some(target) = self.kinematic_targets.remove(&entity) else {
+            return;
+        };
+        if let Some(position) = target.position {
+            self.backend.move_position(entity, position);
+        }
+        if let Some(rotation) = target.rotation {
+            self.backend.move_rotation(entity, rotation);
         }
     }
 
@@ -174,6 +208,7 @@ impl PhysicsWorld3D {
     pub fn remove_body(&mut self, entity: Entity) {
         self.backend.remove_body(entity);
         self.collider_bodies.remove(&entity);
+        self.kinematic_targets.remove(&entity);
     }
 
     /// Remove a collider without removing its parent body.
@@ -185,6 +220,8 @@ impl PhysicsWorld3D {
     pub fn cleanup_dead(&mut self, alive: &mut dyn Iterator<Item = Entity>) {
         self.backend.cleanup_dead(alive);
         self.collider_bodies.retain(|entity| self.backend.has_body(*entity));
+        self.kinematic_targets
+            .retain(|entity, _| self.backend.has_body(*entity));
     }
 
     /// Whether a rigid body is tracked for the entity.
@@ -312,22 +349,26 @@ impl PhysicsWorld3D {
     }
 
     /// Set the next target position for a kinematic body. A body the backend
-    /// has not built moves there on its first step.
+    /// has not built moves there on its first step; a built one keeps it
+    /// through the sync before its next step.
     pub fn move_position(&mut self, entity: Entity, target: Vec3) {
         if let Some(unbuilt) = self.unbuilt_body_mut(entity) {
             unbuilt.target_position = Some(target);
         } else {
             self.backend.move_position(entity, target);
+            self.kinematic_targets.entry(entity).or_default().position = Some(target);
         }
     }
 
     /// Set the next target rotation for a kinematic body. A body the backend
-    /// has not built turns there on its first step.
+    /// has not built turns there on its first step; a built one keeps it
+    /// through the sync before its next step.
     pub fn move_rotation(&mut self, entity: Entity, target: Quat) {
         if let Some(unbuilt) = self.unbuilt_body_mut(entity) {
             unbuilt.target_rotation = Some(target);
         } else {
             self.backend.move_rotation(entity, target);
+            self.kinematic_targets.entry(entity).or_default().rotation = Some(target);
         }
     }
 

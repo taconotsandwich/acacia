@@ -39,8 +39,9 @@ Package: `acacia-physics3d`. Zone: runtime.
   queries and events). A backend's own handles never cross it.
 - `PhysicsWorld3D`: the one 3D world, a facade over
   `Box<dyn PhysicsBackend3D>` built with `from_backend`. It holds the
-  pending joint-broken events and what was asked of bodies the backend has
-  not built (velocities, kinematic targets, sleep); `step` takes the whole
+  pending joint-broken events, what was asked of bodies the backend has
+  not built (velocities, kinematic targets, sleep) and the kinematic
+  targets of built bodies until the next sync; `step` takes the whole
   `PhysicsSettings3D`.
 - `PhysicsSettings3D`: the `physics3d` settings table (gravity, fixed
   timestep, solver iterations, velocity cap, sleep thresholds, CCD,
@@ -56,8 +57,9 @@ Package: `acacia-physics3d`. Zone: runtime.
    creates or updates bodies, attaches each child collider to the nearest
    ancestor body found with `resolve_owning_body_by`, and makes a static
    body for a collider with no ancestor body. A body built here starts with
-   what was kept for it. `joint_sync_3d` inserts active joints and removes
-   deactivated ones.
+   what was kept for it, and a built body is asked again for the kinematic
+   target set since the last sync. `joint_sync_3d` inserts active joints
+   and removes deactivated ones.
 3. `physics_step_3d` applies `ForceBuffer3D` and steps the world at the
    configured fixed delta.
 4. `joint_break_check_3d` breaks joints past their force or torque
@@ -99,6 +101,10 @@ Package: `acacia-physics3d`. Zone: runtime.
    `RigidbodyError` what the C ABI refuses. `ForceBuffer3D` is a type of
    its own, not an alias of the shared buffer, because a script reaches a
    resource by its bare type name and the 2D buffer would share it.
+10. The sync sets each active body's pose from its transform every step,
+    dropping the kinematic target a backend holds, so `PhysicsWorld3D`
+    keeps a built body's `move_position` and `move_rotation` and asks
+    again once after the sync, from the pose a transform write gave it.
 
 ## Dependencies
 
