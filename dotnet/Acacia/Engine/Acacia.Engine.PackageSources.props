@@ -1178,16 +1178,22 @@
     <Compile Include="Collections/CollectionsFfiExtensions.cs" />
     <Compile Include="Collections/BvhHandle.cs" />
     <Compile Include="Collections/SpatialHandle.cs" />
+    <Compile Include="Collections/KdTree2D.cs" />
     <Compile Include="Collections/KdTree3D.cs" />
+    <Compile Include="Collections/NearestResult2D.cs" />
     <Compile Include="Collections/NearestResult3D.cs" />
+    <Compile Include="Collections/ObjectPool.cs" />
     <Compile Include="Collections/OverflowPolicy.cs" />
+    <Compile Include="Collections/QueryInput.cs" />
     <Compile Include="Collections/RayHit.cs" />
     <Compile Include="Collections/RingBuffer.cs" />
+    <Compile Include="Collections/SpatialMap2D.cs" />
     <Compile Include="Collections/SpatialMap3D.cs" />
+    <Compile Include="Collections/SpatialMapConfig2D.cs" />
     <Compile Include="Collections/SpatialMapConfig3D.cs" />
     <Compile Include="Collections/NativeCollectionHandle.cs" />
     <Compile Include="Collections/NativeQuery.cs" />
-    <Compile Include="Collections/ValueMarshal.cs" />
+    <Compile Include="Collections/ValueTable.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;'))))">
     <Compile Include="Compute/AsyncGpuReadback.cs" />

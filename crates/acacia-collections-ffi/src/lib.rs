@@ -1,24 +1,26 @@
 //! FFI wrappers for the spatial container types in `acacia-collections`.
 //!
-//! Each spatial type (`SpatialMap3D`, `KdTree3D`, `BvhTree3D`) is handed to C# as a
+//! Each spatial type (`SpatialMap2D`, `SpatialMap3D`, `KdTree2D`, `KdTree3D`,
+//! `BvhTree3D`) is handed to C# as a
 //! generational `u64` handle. The C# side owns the lifetime via the
 //! `*_dispose` calls; a container leaks until it is disposed. A handle that
 //! is not live (`0`, disposed, or never issued) finds nothing: every call
 //! treats it as an empty answer, so it returns `0` or `false`, or does
 //! nothing.
 //!
-//! All container methods specialize `T = u64` here. The C# side marshals
-//! generic `T: unmanaged` by reinterpreting the caller-owned buffers as
-//! contiguous `u64` slots; that work lives in the managed wrapper.
+//! All container methods specialize `T = u64` here. The C# side keeps each
+//! element's value in a managed side table and stores the value's id here,
+//! so a C# container holds any type; that work lives in the managed wrapper.
 
 use std::mem::MaybeUninit;
 
-use crate::ffi_types::FfiAabb3D;
-use acacia_core::Aabb3D;
+use crate::ffi_types::{FfiAabb3D, FfiNearestResult2D, FfiNearestResult3D, FfiRayHit, FfiRect};
+use acacia_collections::{NearestResult2D, NearestResult3D, RayHit};
+use acacia_core::{Aabb3D, Rect};
 use acacia_ffi_abi::{slice, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 // ---------------------------------------------------------------------------
 // Small conversion helpers
@@ -28,12 +30,16 @@ pub(crate) fn aabb_from_ffi(a: FfiAabb3D) -> Aabb3D {
     Aabb3D::from_min_max(a.min, a.max)
 }
 
-pub(crate) fn vec3_is_finite(v: Vec3) -> bool {
-    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+pub(crate) fn rect_from_ffi(r: FfiRect) -> Rect {
+    Rect::from_min_max(r.min, r.max)
 }
 
-pub(crate) fn vec3_is_nonzero(v: Vec3) -> bool {
-    v.x != 0.0 || v.y != 0.0 || v.z != 0.0
+pub(crate) fn vec2_is_finite(v: Vec2) -> bool {
+    v.x.is_finite() && v.y.is_finite()
+}
+
+pub(crate) fn vec3_is_finite(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
 }
 
 pub(crate) fn validate_aabb(a: FfiAabb3D) -> bool {
@@ -48,25 +54,41 @@ pub(crate) fn validate_aabb(a: FfiAabb3D) -> bool {
     true
 }
 
-/// Reads `count` `(aabb, value)` pairs from parallel arrays, checking every
-/// AABB before any is used so a batch is taken whole or not at all. Returns
-/// `None` with the last error set when `count` is negative, an input is null
-/// or misaligned while `count > 0`, or an AABB is invalid.
+pub(crate) fn validate_rect(r: FfiRect) -> bool {
+    if !vec2_is_finite(r.min) || !vec2_is_finite(r.max) {
+        set_last_error("rect bounds must contain only finite values");
+        return false;
+    }
+    if r.min.x > r.max.x || r.min.y > r.max.y {
+        set_last_error("rect min must be <= max componentwise");
+        return false;
+    }
+    true
+}
+
+/// Reads `count` `(bounds, value)` pairs from parallel arrays, checking
+/// every box with `validate` before any is used so a batch is taken whole or
+/// not at all. Returns `None` with the last error set when `count` is
+/// negative, an input is null or misaligned while `count > 0`, or a box is
+/// invalid; `name` names the box array in the error.
 ///
 /// # Safety
 ///
-/// `aabbs` is null or points to `count` readable `FfiAabb3D` values, and
-/// `values` is null or points to `count` readable `u64` values.
-pub(crate) unsafe fn read_aabb_pairs<'a>(
-    aabbs: *const FfiAabb3D,
+/// `bounds` is null or points to `count` readable `F` values, and `values`
+/// is null or points to `count` readable `u64` values.
+pub(crate) unsafe fn read_pairs<'a, F: Copy + 'a, B: 'a>(
+    name: &'static str,
+    bounds: *const F,
     values: *const u64,
     count: i32,
-) -> Option<impl Iterator<Item = (Aabb3D, u64)> + 'a> {
-    // SAFETY: the caller passes `aabbs` as `count` readable boxes.
-    let aabbs: &'a [FfiAabb3D] = match unsafe { slice(aabbs, count) } {
-        Ok(aabbs) => aabbs,
+    validate: fn(F) -> bool,
+    convert: fn(F) -> B,
+) -> Option<impl Iterator<Item = (B, u64)> + 'a> {
+    // SAFETY: the caller passes `bounds` as `count` readable boxes.
+    let bounds: &'a [F] = match unsafe { slice(bounds, count) } {
+        Ok(bounds) => bounds,
         Err(err) => {
-            report("aabbs", err);
+            report(name, err);
             return None;
         }
     };
@@ -78,10 +100,69 @@ pub(crate) unsafe fn read_aabb_pairs<'a>(
             return None;
         }
     };
-    if !aabbs.iter().all(|a| validate_aabb(*a)) {
+    if !bounds.iter().all(|b| validate(*b)) {
         return None;
     }
-    Some(aabbs.iter().zip(values).map(|(a, v)| (aabb_from_ffi(*a), *v)))
+    Some(bounds.iter().zip(values).map(move |(b, v)| (convert(*b), *v)))
+}
+
+/// Whether a ray is one the containers can cast: a finite origin, a finite
+/// non-zero direction and a finite positive reach, with the last error set
+/// when it is not.
+pub(crate) fn validate_ray_3d(origin: Vec3, direction: Vec3, max_distance: f32) -> bool {
+    validate_ray(
+        vec3_is_finite(origin),
+        vec3_is_finite(direction) && direction != Vec3::ZERO,
+        max_distance,
+    )
+}
+
+/// [`validate_ray_3d`] for a ray in the plane.
+pub(crate) fn validate_ray_2d(origin: Vec2, direction: Vec2, max_distance: f32) -> bool {
+    validate_ray(
+        vec2_is_finite(origin),
+        vec2_is_finite(direction) && direction != Vec2::ZERO,
+        max_distance,
+    )
+}
+
+fn validate_ray(origin_is_finite: bool, direction_is_usable: bool, max_distance: f32) -> bool {
+    if !origin_is_finite {
+        set_last_error("ray origin must contain only finite values");
+        return false;
+    }
+    if !direction_is_usable {
+        set_last_error("ray direction must be finite and non-zero");
+        return false;
+    }
+    if !max_distance.is_finite() || max_distance <= 0.0 {
+        set_last_error("max distance must be finite and positive");
+        return false;
+    }
+    true
+}
+
+pub(crate) fn ray_hit_to_ffi(hit: RayHit<'_, u64>) -> FfiRayHit {
+    FfiRayHit {
+        value: *hit.value,
+        distance: hit.distance,
+    }
+}
+
+pub(crate) fn nearest_3d_to_ffi(r: NearestResult3D<'_, u64>) -> FfiNearestResult3D {
+    FfiNearestResult3D {
+        value: *r.value,
+        position: r.position,
+        distance_sq: r.distance_sq,
+    }
+}
+
+pub(crate) fn nearest_2d_to_ffi(r: NearestResult2D<'_, u64>) -> FfiNearestResult2D {
+    FfiNearestResult2D {
+        value: *r.value,
+        position: r.position,
+        distance_sq: r.distance_sq,
+    }
 }
 
 pub(crate) fn validate_non_negative_radius(radius: f32) -> bool {
@@ -103,16 +184,27 @@ pub(crate) fn fill<T>(out: &mut [MaybeUninit<T>], items: impl IntoIterator<Item 
 
 mod spatial_map;
 pub use spatial_map::{
+    acacia_collections_spatial_map2d_clear, acacia_collections_spatial_map2d_dispose,
+    acacia_collections_spatial_map2d_insert, acacia_collections_spatial_map2d_insert_batch,
+    acacia_collections_spatial_map2d_len, acacia_collections_spatial_map2d_nearest,
+    acacia_collections_spatial_map2d_new, acacia_collections_spatial_map2d_query_circle,
+    acacia_collections_spatial_map2d_query_point, acacia_collections_spatial_map2d_query_rect,
+    acacia_collections_spatial_map2d_raycast, acacia_collections_spatial_map2d_rebuild,
+    acacia_collections_spatial_map2d_remove, acacia_collections_spatial_map2d_update,
     acacia_collections_spatial_map3d_clear, acacia_collections_spatial_map3d_dispose,
     acacia_collections_spatial_map3d_insert, acacia_collections_spatial_map3d_insert_batch,
-    acacia_collections_spatial_map3d_len, acacia_collections_spatial_map3d_new,
-    acacia_collections_spatial_map3d_query_aabb, acacia_collections_spatial_map3d_query_frustum,
-    acacia_collections_spatial_map3d_query_sphere, acacia_collections_spatial_map3d_rebuild,
-    acacia_collections_spatial_map3d_remove, acacia_collections_spatial_map3d_update,
+    acacia_collections_spatial_map3d_len, acacia_collections_spatial_map3d_nearest,
+    acacia_collections_spatial_map3d_new, acacia_collections_spatial_map3d_query_aabb,
+    acacia_collections_spatial_map3d_query_frustum, acacia_collections_spatial_map3d_query_point,
+    acacia_collections_spatial_map3d_query_sphere, acacia_collections_spatial_map3d_raycast,
+    acacia_collections_spatial_map3d_rebuild, acacia_collections_spatial_map3d_remove,
+    acacia_collections_spatial_map3d_update,
 };
 
 mod kd_tree;
 pub use kd_tree::{
+    acacia_collections_kd_tree2d_build, acacia_collections_kd_tree2d_dispose, acacia_collections_kd_tree2d_k_nearest,
+    acacia_collections_kd_tree2d_len, acacia_collections_kd_tree2d_nearest, acacia_collections_kd_tree2d_within_radius,
     acacia_collections_kd_tree3d_build, acacia_collections_kd_tree3d_dispose, acacia_collections_kd_tree3d_k_nearest,
     acacia_collections_kd_tree3d_len, acacia_collections_kd_tree3d_nearest, acacia_collections_kd_tree3d_within_radius,
 };
@@ -121,8 +213,9 @@ mod bvh_tree;
 pub use bvh_tree::{
     acacia_collections_bvh_tree3d_build, acacia_collections_bvh_tree3d_clear, acacia_collections_bvh_tree3d_dispose,
     acacia_collections_bvh_tree3d_insert, acacia_collections_bvh_tree3d_insert_batch,
-    acacia_collections_bvh_tree3d_len, acacia_collections_bvh_tree3d_query_aabb,
-    acacia_collections_bvh_tree3d_query_sphere, acacia_collections_bvh_tree3d_raycast,
+    acacia_collections_bvh_tree3d_len, acacia_collections_bvh_tree3d_nearest, acacia_collections_bvh_tree3d_query_aabb,
+    acacia_collections_bvh_tree3d_query_point, acacia_collections_bvh_tree3d_query_sphere,
+    acacia_collections_bvh_tree3d_raycast, acacia_collections_bvh_tree3d_raycast_all,
     acacia_collections_bvh_tree3d_rebuild, acacia_collections_bvh_tree3d_remove, acacia_collections_bvh_tree3d_update,
 };
 
@@ -141,12 +234,35 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_collections_spatial_map3d_query_sphere,
         acacia_collections_spatial_map3d_insert_batch,
         acacia_collections_spatial_map3d_query_frustum,
+        acacia_collections_spatial_map3d_query_point,
+        acacia_collections_spatial_map3d_raycast,
+        acacia_collections_spatial_map3d_nearest,
+        acacia_collections_spatial_map2d_new,
+        acacia_collections_spatial_map2d_dispose,
+        acacia_collections_spatial_map2d_insert,
+        acacia_collections_spatial_map2d_insert_batch,
+        acacia_collections_spatial_map2d_remove,
+        acacia_collections_spatial_map2d_update,
+        acacia_collections_spatial_map2d_clear,
+        acacia_collections_spatial_map2d_rebuild,
+        acacia_collections_spatial_map2d_len,
+        acacia_collections_spatial_map2d_query_rect,
+        acacia_collections_spatial_map2d_query_circle,
+        acacia_collections_spatial_map2d_query_point,
+        acacia_collections_spatial_map2d_raycast,
+        acacia_collections_spatial_map2d_nearest,
         acacia_collections_kd_tree3d_build,
         acacia_collections_kd_tree3d_dispose,
         acacia_collections_kd_tree3d_len,
         acacia_collections_kd_tree3d_nearest,
         acacia_collections_kd_tree3d_k_nearest,
         acacia_collections_kd_tree3d_within_radius,
+        acacia_collections_kd_tree2d_build,
+        acacia_collections_kd_tree2d_dispose,
+        acacia_collections_kd_tree2d_len,
+        acacia_collections_kd_tree2d_nearest,
+        acacia_collections_kd_tree2d_k_nearest,
+        acacia_collections_kd_tree2d_within_radius,
         acacia_collections_bvh_tree3d_build,
         acacia_collections_bvh_tree3d_dispose,
         acacia_collections_bvh_tree3d_len,
@@ -157,8 +273,11 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_collections_bvh_tree3d_rebuild,
         acacia_collections_bvh_tree3d_query_aabb,
         acacia_collections_bvh_tree3d_raycast,
+        acacia_collections_bvh_tree3d_raycast_all,
         acacia_collections_bvh_tree3d_insert_batch,
         acacia_collections_bvh_tree3d_query_sphere,
+        acacia_collections_bvh_tree3d_query_point,
+        acacia_collections_bvh_tree3d_nearest,
     ],
 }
 
@@ -171,7 +290,7 @@ pub fn register() {
 mod tests;
 
 pub mod ffi_types {
-    use glam::Vec3;
+    use glam::{Vec2, Vec3};
 
     include!("ffi_types_collections.rs");
 }

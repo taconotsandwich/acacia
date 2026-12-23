@@ -1,5 +1,6 @@
 use crate::ffi_types::FfiAabb3D;
 use crate::ffi_types::FfiBvhHandle;
+use crate::ffi_types::FfiNearestResult3D;
 use crate::ffi_types::FfiRayHit;
 use acacia_collections::{BvhHandle, BvhTree3D};
 use acacia_ffi_abi::SyncHandleTable;
@@ -9,7 +10,8 @@ use acacia_scripting_core::report;
 use glam::Vec3;
 
 use super::{
-    aabb_from_ffi, fill, read_aabb_pairs, validate_aabb, validate_non_negative_radius, vec3_is_finite, vec3_is_nonzero,
+    aabb_from_ffi, fill, nearest_3d_to_ffi, ray_hit_to_ffi, read_pairs, validate_aabb, validate_non_negative_radius,
+    validate_ray_3d, vec3_is_finite,
 };
 
 static TREES: SyncHandleTable<BvhTree3D<u64>> = SyncHandleTable::new();
@@ -42,7 +44,8 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_build(
 ) -> u64 {
     acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `aabbs` and `values` as `count` readable items each.
-        let Some(elements) = (unsafe { read_aabb_pairs(aabbs, values, count) }) else {
+        let Some(elements) = (unsafe { read_pairs("aabbs", aabbs, values, count, validate_aabb, aabb_from_ffi) })
+        else {
             return 0;
         };
         TREES.insert_or_error(BvhTree3D::build(elements), "every container handle is in use")
@@ -123,7 +126,9 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_insert_batch(
         TREES
             .with_mut(tree, |tree| {
                 // SAFETY: C# passes `aabbs` and `values` as `count` readable items each.
-                let Some(elements) = (unsafe { read_aabb_pairs(aabbs, values, count) }) else {
+                let Some(elements) =
+                    (unsafe { read_pairs("aabbs", aabbs, values, count, validate_aabb, aabb_from_ffi) })
+                else {
                     return false;
                 };
                 tree.insert_batch(elements);
@@ -286,7 +291,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_query_sphere(
 /// `out_buf` is null or points to `buf_len` writable `FfiRayHit` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_bvh_tree3d_raycast(
+pub unsafe extern "C" fn acacia_collections_bvh_tree3d_raycast_all(
     tree: u64,
     origin: Vec3,
     direction: Vec3,
@@ -305,27 +310,122 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree3d_raycast(
         };
         TREES
             .with_mut(tree, |tree| {
-                if !vec3_is_finite(origin) {
-                    set_last_error("ray origin must contain only finite values");
+                if !validate_ray_3d(origin, direction, max_distance) {
                     return 0;
                 }
-                if !vec3_is_finite(direction) || !vec3_is_nonzero(direction) {
-                    set_last_error("ray direction must be finite and non-zero");
-                    return 0;
-                }
-                if !max_distance.is_finite() || max_distance <= 0.0 {
-                    set_last_error("max distance must be finite and positive");
-                    return 0;
-                }
-                let hits = tree.raycast(origin, direction, max_distance);
                 fill(
                     out,
-                    hits.map(|h| FfiRayHit {
-                        value: *h.value,
-                        distance: h.distance,
-                    }),
+                    tree.raycast_all(origin, direction, max_distance).map(ray_hit_to_ffi),
                 )
             })
             .unwrap_or(0)
+    })
+}
+
+/// Cast a ray through the BVH and write the first element it hits, the one
+/// whose AABB it enters soonest, to `out_hit`. Returns `true` when it hits
+/// one; `false` when it hits nothing or `tree` is not live, and `false` with
+/// the last error set when `out_hit` is null or the ray is invalid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_collections_bvh_tree3d_raycast(
+    tree: u64,
+    origin: Vec3,
+    direction: Vec3,
+    max_distance: f32,
+    out_hit: Out<'_, FfiRayHit>,
+) -> bool {
+    acacia_ffi_abi::guard(|| {
+        TREES
+            .with_mut(tree, |tree| {
+                if out_hit.is_null() {
+                    report("out_hit", ArgError::Null { len: None });
+                    return false;
+                }
+                if !validate_ray_3d(origin, direction, max_distance) {
+                    return false;
+                }
+                match tree.raycast(origin, direction, max_distance) {
+                    Some(hit) => {
+                        out_hit.write(ray_hit_to_ffi(hit));
+                        true
+                    }
+                    None => false,
+                }
+            })
+            .unwrap_or(false)
+    })
+}
+
+/// Find all elements whose AABBs contain `point`. Writes up to `buf_len`
+/// values to `out_buf` and returns the total match count, which exceeds
+/// `buf_len` when some did not fit. Returns `0` when `tree` is not live, and
+/// `0` with the last error set when `buf_len` is negative, `out_buf` is null
+/// or misaligned while `buf_len > 0`, or `point` is not finite.
+///
+/// # Safety
+///
+/// `out_buf` is null or points to `buf_len` writable `u64` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_collections_bvh_tree3d_query_point(
+    tree: u64,
+    point: Vec3,
+    out_buf: *mut u64,
+    buf_len: i32,
+) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable values.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
+        };
+        TREES
+            .with_mut(tree, |tree| {
+                if !vec3_is_finite(point) {
+                    set_last_error("point must contain only finite values");
+                    return 0;
+                }
+                fill(out, tree.query_point(point).copied())
+            })
+            .unwrap_or(0)
+    })
+}
+
+/// Write the element whose AABB comes closest to `point` to `out_result`,
+/// with the closest point of that AABB and its squared distance. Returns
+/// `true` when the tree holds an element; `false` when it is empty or `tree`
+/// is not live, and `false` with the last error set when `out_result` is
+/// null or `point` is not finite.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_collections_bvh_tree3d_nearest(
+    tree: u64,
+    point: Vec3,
+    out_result: Out<'_, FfiNearestResult3D>,
+) -> bool {
+    acacia_ffi_abi::guard(|| {
+        TREES
+            .with_mut(tree, |tree| {
+                if out_result.is_null() {
+                    report("out_result", ArgError::Null { len: None });
+                    return false;
+                }
+                if !vec3_is_finite(point) {
+                    set_last_error("point must contain only finite values");
+                    return false;
+                }
+                match tree.nearest(point) {
+                    Some(result) => {
+                        out_result.write(nearest_3d_to_ffi(result));
+                        true
+                    }
+                    None => false,
+                }
+            })
+            .unwrap_or(false)
     })
 }

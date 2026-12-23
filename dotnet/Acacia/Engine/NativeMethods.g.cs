@@ -20426,6 +20426,418 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find all elements whose AABBs contain the point. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map3d_query_point")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_spatial_map3d_query_point_native(ulong map, Vec3 point, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_spatial_map3d_query_point(ulong map, Vec3 point, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map3d_query_point_native(map, point, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map3d_query_point_native(map, point, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map3d_query_point", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Cast a ray and write the first element it hits, the one whose AABB it enters soonest. Returns true when it hits one.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map3d_raycast")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_spatial_map3d_raycast_native(ulong map, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_hit);
+
+    internal static byte acacia_collections_spatial_map3d_raycast(ulong map, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map3d_raycast_native(map, origin, direction, max_distance, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map3d_raycast_native(map, origin, direction, max_distance, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map3d_raycast", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Write the element whose AABB comes closest to the point, with the closest point of that AABB and its squared distance. Returns true when there is one.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map3d_nearest")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_spatial_map3d_nearest_native(ulong map, Vec3 point, IntPtr out_result);
+
+    internal static byte acacia_collections_spatial_map3d_nearest(ulong map, Vec3 point, IntPtr out_result)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map3d_nearest_native(map, point, out_result);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map3d_nearest_native(map, point, out_result);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map3d_nearest", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Allocate a new SpatialMap2D with the given root bounds and subdivision configuration. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_spatial_map2d_dispose.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_new")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_collections_spatial_map2d_new_native(FfiRect bounds, uint max_leaf_elements, uint max_depth);
+
+    internal static ulong acacia_collections_spatial_map2d_new(FfiRect bounds, uint max_leaf_elements, uint max_depth)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map2d_new_native(bounds, max_leaf_elements, max_depth);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map2d_new_native(bounds, max_leaf_elements, max_depth);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_new", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Free a SpatialMap2D previously returned by acacia_collections_spatial_map2d_new. A handle that is not live, 0 included, is a no-op.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_dispose")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_collections_spatial_map2d_dispose_native(ulong map);
+
+    internal static void acacia_collections_spatial_map2d_dispose(ulong map)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_spatial_map2d_dispose_native(map);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_spatial_map2d_dispose_native(map);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_dispose", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Insert an element with its rectangle. Returns true on success; out_handle receives the stable handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_insert")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_spatial_map2d_insert_native(ulong map, FfiRect rect, ulong value, IntPtr out_handle);
+
+    internal static byte acacia_collections_spatial_map2d_insert(ulong map, FfiRect rect, ulong value, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map2d_insert_native(map, rect, value, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map2d_insert_native(map, rect, value, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_insert", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Insert count (rect, value) pairs given as parallel arrays. Checks every rectangle first, so the batch lands whole or not at all. Returns true on success.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_insert_batch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_spatial_map2d_insert_batch_native(ulong map, IntPtr rects, IntPtr values, int count);
+
+    internal static byte acacia_collections_spatial_map2d_insert_batch(ulong map, IntPtr rects, IntPtr values, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map2d_insert_batch_native(map, rects, values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map2d_insert_batch_native(map, rects, values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_insert_batch", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Remove an element by handle. Returns true if removed; out_value receives the removed value when true.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_remove")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_spatial_map2d_remove_native(ulong map, FfiSpatialHandle handle, IntPtr out_value);
+
+    internal static byte acacia_collections_spatial_map2d_remove(ulong map, FfiSpatialHandle handle, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map2d_remove_native(map, handle, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map2d_remove_native(map, handle, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_remove", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Update the rectangle of an existing element. No-op for stale handles.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_update")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_collections_spatial_map2d_update_native(ulong map, FfiSpatialHandle handle, FfiRect new_rect);
+
+    internal static void acacia_collections_spatial_map2d_update(ulong map, FfiSpatialHandle handle, FfiRect new_rect)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_spatial_map2d_update_native(map, handle, new_rect);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_spatial_map2d_update_native(map, handle, new_rect);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_update", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Remove all elements from the SpatialMap2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_clear")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_collections_spatial_map2d_clear_native(ulong map);
+
+    internal static void acacia_collections_spatial_map2d_clear(ulong map)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_spatial_map2d_clear_native(map);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_spatial_map2d_clear_native(map);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_clear", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Rebuild the SpatialMap2D from its current live element set. Invalidates all outstanding handles.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_rebuild")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_collections_spatial_map2d_rebuild_native(ulong map);
+
+    internal static void acacia_collections_spatial_map2d_rebuild(ulong map)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_spatial_map2d_rebuild_native(map);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_spatial_map2d_rebuild_native(map);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_collections_spatial_map2d_rebuild", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Number of elements currently stored in the SpatialMap2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_len")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_spatial_map2d_len_native(ulong map);
+
+    internal static int acacia_collections_spatial_map2d_len(ulong map)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map2d_len_native(map);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map2d_len_native(map);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_len", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find all elements whose rectangles overlap the query rectangle. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_query_rect")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_spatial_map2d_query_rect_native(ulong map, FfiRect query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_spatial_map2d_query_rect(ulong map, FfiRect query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map2d_query_rect_native(map, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map2d_query_rect_native(map, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_query_rect", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find all elements whose rectangles overlap a circle. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_query_circle")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_spatial_map2d_query_circle_native(ulong map, Vec2 center, float radius, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_spatial_map2d_query_circle(ulong map, Vec2 center, float radius, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map2d_query_circle_native(map, center, radius, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map2d_query_circle_native(map, center, radius, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_query_circle", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find all elements whose rectangles contain the point. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_query_point")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_spatial_map2d_query_point_native(ulong map, Vec2 point, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_spatial_map2d_query_point(ulong map, Vec2 point, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map2d_query_point_native(map, point, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map2d_query_point_native(map, point, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_query_point", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Cast a ray and write the first element it hits, the one whose rectangle it enters soonest. Returns true when it hits one.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_raycast")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_spatial_map2d_raycast_native(ulong map, Vec2 origin, Vec2 direction, float max_distance, IntPtr out_hit);
+
+    internal static byte acacia_collections_spatial_map2d_raycast(ulong map, Vec2 origin, Vec2 direction, float max_distance, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map2d_raycast_native(map, origin, direction, max_distance, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map2d_raycast_native(map, origin, direction, max_distance, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_raycast", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Write the element whose rectangle comes closest to the point, with the closest point of that rectangle and its squared distance. Returns true when there is one.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map2d_nearest")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_spatial_map2d_nearest_native(ulong map, Vec2 point, IntPtr out_result);
+
+    internal static byte acacia_collections_spatial_map2d_nearest(ulong map, Vec2 point, IntPtr out_result)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map2d_nearest_native(map, point, out_result);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map2d_nearest_native(map, point, out_result);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map2d_nearest", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Build a KdTree3D from parallel arrays of points and values of the given length. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_kd_tree3d_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree3d_build")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -20566,6 +20978,151 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_kd_tree3d_within_radius", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Build a KdTree2D from parallel arrays of points and values of the given length. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_kd_tree2d_dispose.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree2d_build")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_collections_kd_tree2d_build_native(IntPtr points, IntPtr values, int count);
+
+    internal static ulong acacia_collections_kd_tree2d_build(IntPtr points, IntPtr values, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_kd_tree2d_build_native(points, values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_kd_tree2d_build_native(points, values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_collections_kd_tree2d_build", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Free a KdTree2D previously returned by acacia_collections_kd_tree2d_build. A handle that is not live, 0 included, is a no-op.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree2d_dispose")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_collections_kd_tree2d_dispose_native(ulong tree);
+
+    internal static void acacia_collections_kd_tree2d_dispose(ulong tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_kd_tree2d_dispose_native(tree);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_kd_tree2d_dispose_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_kd_tree2d_dispose", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Number of points stored in the KdTree2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree2d_len")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_kd_tree2d_len_native(ulong tree);
+
+    internal static int acacia_collections_kd_tree2d_len(ulong tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_kd_tree2d_len_native(tree);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_kd_tree2d_len_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_kd_tree2d_len", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find the nearest point to query. Returns true if a result was written (false if the tree is empty).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree2d_nearest")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_kd_tree2d_nearest_native(ulong tree, Vec2 query, IntPtr out_result);
+
+    internal static byte acacia_collections_kd_tree2d_nearest(ulong tree, Vec2 query, IntPtr out_result)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_kd_tree2d_nearest_native(tree, query, out_result);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_kd_tree2d_nearest_native(tree, query, out_result);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_kd_tree2d_nearest", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find the k nearest points to query, ordered by ascending squared distance. Writes up to buf_len results and returns min(k, len), which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree2d_k_nearest")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_kd_tree2d_k_nearest_native(ulong tree, Vec2 query, int k, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_kd_tree2d_k_nearest(ulong tree, Vec2 query, int k, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_kd_tree2d_k_nearest_native(tree, query, k, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_kd_tree2d_k_nearest_native(tree, query, k, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_kd_tree2d_k_nearest", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find all points within radius of query. Writes up to buf_len results and returns the total match count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree2d_within_radius")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_kd_tree2d_within_radius_native(ulong tree, Vec2 query, float radius, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_kd_tree2d_within_radius(ulong tree, Vec2 query, float radius, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_kd_tree2d_within_radius_native(tree, query, radius, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_kd_tree2d_within_radius_native(tree, query, radius, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_kd_tree2d_within_radius", __ffiStart);
         }
     }
 
@@ -20840,24 +21397,96 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Cast a ray through the BvhTree3D and return hit elements ordered by ascending entry distance. Writes up to buf_len hits and returns the total hit count, which exceeds buf_len when some did not fit.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree3d_raycast")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree3d_raycast_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_bvh_tree3d_raycast_native(ulong tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_bvh_tree3d_raycast_all_native(ulong tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_collections_bvh_tree3d_raycast(ulong tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len)
+    internal static int acacia_collections_bvh_tree3d_raycast_all(ulong tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_collections_bvh_tree3d_raycast_native(tree, origin, direction, max_distance, out_buf, buf_len);
+            return acacia_collections_bvh_tree3d_raycast_all_native(tree, origin, direction, max_distance, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_collections_bvh_tree3d_raycast_native(tree, origin, direction, max_distance, out_buf, buf_len);
+            return acacia_collections_bvh_tree3d_raycast_all_native(tree, origin, direction, max_distance, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree3d_raycast_all", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find all elements whose AABBs contain the point. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree3d_query_point")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_bvh_tree3d_query_point_native(ulong tree, Vec3 point, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_bvh_tree3d_query_point(ulong tree, Vec3 point, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree3d_query_point_native(tree, point, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree3d_query_point_native(tree, point, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree3d_query_point", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Cast a ray and write the first element it hits, the one whose AABB it enters soonest. Returns true when it hits one.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree3d_raycast")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_bvh_tree3d_raycast_native(ulong tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_hit);
+
+    internal static byte acacia_collections_bvh_tree3d_raycast(ulong tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree3d_raycast_native(tree, origin, direction, max_distance, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree3d_raycast_native(tree, origin, direction, max_distance, out_hit);
         }
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree3d_raycast", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Write the element whose AABB comes closest to the point, with the closest point of that AABB and its squared distance. Returns true when there is one.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree3d_nearest")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_bvh_tree3d_nearest_native(ulong tree, Vec3 point, IntPtr out_result);
+
+    internal static byte acacia_collections_bvh_tree3d_nearest(ulong tree, Vec3 point, IntPtr out_result)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree3d_nearest_native(tree, point, out_result);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree3d_nearest_native(tree, point, out_result);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree3d_nearest", __ffiStart);
         }
     }
 

@@ -140,6 +140,8 @@ typedef struct acacia_nearest_result3_d acacia_nearest_result3_d;
 typedef struct acacia_ray_hit acacia_ray_hit;
 typedef struct acacia_plane acacia_plane;
 typedef struct acacia_frustum acacia_frustum;
+typedef struct acacia_rect acacia_rect;
+typedef struct acacia_nearest_result2_d acacia_nearest_result2_d;
 typedef struct acacia_collider_props acacia_collider_props;
 typedef struct acacia_box_collider acacia_box_collider;
 typedef struct acacia_sphere_collider acacia_sphere_collider;
@@ -2435,6 +2437,17 @@ struct acacia_vec2 {
     float y;
 };
 
+struct acacia_rect {
+    acacia_vec2 min;
+    acacia_vec2 max;
+};
+
+struct acacia_nearest_result2_d {
+    uint64_t value;
+    acacia_vec2 position;
+    float distance_sq;
+};
+
 struct acacia_collider_props2_d {
     uint32_t collision_membership;
     uint32_t collision_mask;
@@ -3968,12 +3981,35 @@ int32_t acacia_collections_spatial_map3d_query_aabb(uint64_t map, acacia_aabb3_d
 int32_t acacia_collections_spatial_map3d_query_sphere(uint64_t map, acacia_vec3 center, float radius, uint64_t* out_buf, int32_t buf_len);
 uint8_t acacia_collections_spatial_map3d_insert_batch(uint64_t map, const acacia_aabb3_d* aabbs, const uint64_t* values, int32_t count);
 int32_t acacia_collections_spatial_map3d_query_frustum(uint64_t map, acacia_frustum frustum, uint64_t* out_buf, int32_t buf_len);
+int32_t acacia_collections_spatial_map3d_query_point(uint64_t map, acacia_vec3 point, uint64_t* out_buf, int32_t buf_len);
+uint8_t acacia_collections_spatial_map3d_raycast(uint64_t map, acacia_vec3 origin, acacia_vec3 direction, float max_distance, acacia_ray_hit* out_hit);
+uint8_t acacia_collections_spatial_map3d_nearest(uint64_t map, acacia_vec3 point, acacia_nearest_result3_d* out_result);
+uint64_t acacia_collections_spatial_map2d_new(acacia_rect bounds, uint32_t max_leaf_elements, uint32_t max_depth);
+void acacia_collections_spatial_map2d_dispose(uint64_t map);
+uint8_t acacia_collections_spatial_map2d_insert(uint64_t map, acacia_rect rect, uint64_t value, acacia_spatial_handle* out_handle);
+uint8_t acacia_collections_spatial_map2d_insert_batch(uint64_t map, const acacia_rect* rects, const uint64_t* values, int32_t count);
+uint8_t acacia_collections_spatial_map2d_remove(uint64_t map, acacia_spatial_handle handle, uint64_t* out_value);
+void acacia_collections_spatial_map2d_update(uint64_t map, acacia_spatial_handle handle, acacia_rect new_rect);
+void acacia_collections_spatial_map2d_clear(uint64_t map);
+void acacia_collections_spatial_map2d_rebuild(uint64_t map);
+int32_t acacia_collections_spatial_map2d_len(uint64_t map);
+int32_t acacia_collections_spatial_map2d_query_rect(uint64_t map, acacia_rect query, uint64_t* out_buf, int32_t buf_len);
+int32_t acacia_collections_spatial_map2d_query_circle(uint64_t map, acacia_vec2 center, float radius, uint64_t* out_buf, int32_t buf_len);
+int32_t acacia_collections_spatial_map2d_query_point(uint64_t map, acacia_vec2 point, uint64_t* out_buf, int32_t buf_len);
+uint8_t acacia_collections_spatial_map2d_raycast(uint64_t map, acacia_vec2 origin, acacia_vec2 direction, float max_distance, acacia_ray_hit* out_hit);
+uint8_t acacia_collections_spatial_map2d_nearest(uint64_t map, acacia_vec2 point, acacia_nearest_result2_d* out_result);
 uint64_t acacia_collections_kd_tree3d_build(const acacia_vec3* points, const uint64_t* values, int32_t count);
 void acacia_collections_kd_tree3d_dispose(uint64_t tree);
 int32_t acacia_collections_kd_tree3d_len(uint64_t tree);
 uint8_t acacia_collections_kd_tree3d_nearest(uint64_t tree, acacia_vec3 query, acacia_nearest_result3_d* out_result);
 int32_t acacia_collections_kd_tree3d_k_nearest(uint64_t tree, acacia_vec3 query, int32_t k, acacia_nearest_result3_d* out_buf, int32_t buf_len);
 int32_t acacia_collections_kd_tree3d_within_radius(uint64_t tree, acacia_vec3 query, float radius, acacia_nearest_result3_d* out_buf, int32_t buf_len);
+uint64_t acacia_collections_kd_tree2d_build(const acacia_vec2* points, const uint64_t* values, int32_t count);
+void acacia_collections_kd_tree2d_dispose(uint64_t tree);
+int32_t acacia_collections_kd_tree2d_len(uint64_t tree);
+uint8_t acacia_collections_kd_tree2d_nearest(uint64_t tree, acacia_vec2 query, acacia_nearest_result2_d* out_result);
+int32_t acacia_collections_kd_tree2d_k_nearest(uint64_t tree, acacia_vec2 query, int32_t k, acacia_nearest_result2_d* out_buf, int32_t buf_len);
+int32_t acacia_collections_kd_tree2d_within_radius(uint64_t tree, acacia_vec2 query, float radius, acacia_nearest_result2_d* out_buf, int32_t buf_len);
 uint64_t acacia_collections_bvh_tree3d_build(const acacia_aabb3_d* aabbs, const uint64_t* values, int32_t count);
 void acacia_collections_bvh_tree3d_dispose(uint64_t tree);
 int32_t acacia_collections_bvh_tree3d_len(uint64_t tree);
@@ -3985,7 +4021,10 @@ void acacia_collections_bvh_tree3d_clear(uint64_t tree);
 void acacia_collections_bvh_tree3d_rebuild(uint64_t tree);
 int32_t acacia_collections_bvh_tree3d_query_aabb(uint64_t tree, acacia_aabb3_d query, uint64_t* out_buf, int32_t buf_len);
 int32_t acacia_collections_bvh_tree3d_query_sphere(uint64_t tree, acacia_vec3 center, float radius, uint64_t* out_buf, int32_t buf_len);
-int32_t acacia_collections_bvh_tree3d_raycast(uint64_t tree, acacia_vec3 origin, acacia_vec3 direction, float max_distance, acacia_ray_hit* out_buf, int32_t buf_len);
+int32_t acacia_collections_bvh_tree3d_raycast_all(uint64_t tree, acacia_vec3 origin, acacia_vec3 direction, float max_distance, acacia_ray_hit* out_buf, int32_t buf_len);
+int32_t acacia_collections_bvh_tree3d_query_point(uint64_t tree, acacia_vec3 point, uint64_t* out_buf, int32_t buf_len);
+uint8_t acacia_collections_bvh_tree3d_raycast(uint64_t tree, acacia_vec3 origin, acacia_vec3 direction, float max_distance, acacia_ray_hit* out_hit);
+uint8_t acacia_collections_bvh_tree3d_nearest(uint64_t tree, acacia_vec3 point, acacia_nearest_result3_d* out_result);
 acacia_status_code acacia_collider_props3d_get(acacia_entity entity, acacia_collider_props* out);
 acacia_status_code acacia_collider_props3d_set(acacia_entity entity, const acacia_collider_props* data);
 acacia_status_code acacia_collider3d_get_type(acacia_entity entity, uint8_t* out);

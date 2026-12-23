@@ -6,80 +6,62 @@ namespace Acacia.Engine.Collections;
 /// K-d tree for nearest-neighbor queries over a static point set. Built once via
 /// <see cref="Build"/>; release with <see cref="Dispose"/>.
 /// </summary>
-/// <typeparam name="T">
-/// Element value type. Must be <c>unmanaged</c> and at most 8 bytes (it is packed into a <c>ulong</c>
-/// before crossing the FFI boundary).
-/// </typeparam>
+/// <remarks>
+/// The native tree indexes the points; the values stay in managed memory, so <typeparamref name="T"/>
+/// may be any type.
+/// </remarks>
+/// <typeparam name="T">Element value type.</typeparam>
 public sealed class KdTree3D<T> : IDisposable
-    where T : unmanaged
 {
     private readonly NativeCollectionHandle _handle;
 
-    private KdTree3D(ulong handle, bool ownsHandle) =>
+    /// <summary>The point values, indexed by the id each native point carries: its build index.</summary>
+    private readonly T[] _values;
+    private readonly NativeQuery.Convert<FfiNearestResult3D, NearestResult3D<T>> _toResult;
+
+    private KdTree3D(ulong handle, bool ownsHandle, T[] values)
+    {
         _handle = new NativeCollectionHandle(
             handle,
             ownsHandle ? static h => NativeMethods.acacia_collections_kd_tree3d_dispose(h) : null
         );
+        _values = values;
+        _toResult = ToResult;
+    }
 
-    internal static KdTree3D<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
+    internal static KdTree3D<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false, []);
 
     /// <summary>Create a tree with no points.</summary>
-    /// <exception cref="InvalidOperationException">
-    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
-    /// </exception>
+    /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
     public static KdTree3D<T> Empty() => Build([]);
 
     /// <summary>
     /// Build a k-d tree from a sequence of <c>(Position, Value)</c> pairs. The input is consumed
     /// once; subsequent edits to the source span do not affect the tree.
     /// </summary>
-    /// <exception cref="InvalidOperationException">
-    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
-    /// </exception>
-    public static KdTree3D<T> Build(ReadOnlySpan<(Vector3 Position, T Value)> points)
+    /// <exception cref="ArgumentOutOfRangeException">A position is not finite.</exception>
+    /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
+    public static unsafe KdTree3D<T> Build(ReadOnlySpan<(Vector3 Position, T Value)> points)
     {
-        ValueMarshal.EnsureValueSizeFits<T>();
-
         int count = points.Length;
-        unsafe
+        var positions = new Vec3[count];
+        var ids = new ulong[count];
+        var values = new T[count];
+        for (int i = 0; i < count; i++)
         {
-            // Empty trees are valid; native side handles zero-count builds.
-            if (count == 0)
-            {
-                ulong emptyHandle = NativeMethods.acacia_collections_kd_tree3d_build(IntPtr.Zero, IntPtr.Zero, 0);
-                if (emptyHandle == 0)
-                    throw new InvalidOperationException("Failed to allocate native KdTree3D.");
-                return new KdTree3D<T>(emptyHandle, ownsHandle: true);
-            }
+            RuntimeReferenceGuards.RequireFinite(points[i].Position, $"{nameof(points)}[{i}].Position");
+            positions[i] = points[i].Position.AsFfi();
+            ids[i] = (ulong)i;
+            values[i] = points[i].Value;
+        }
 
-            // Decompose the SoA / AoS input into parallel Vec3 and ulong arrays expected by the FFI.
-            Span<Vec3> positions = count <= 64 ? stackalloc Vec3[count] : new Vec3[count];
-            Span<ulong> values = count <= 64 ? stackalloc ulong[count] : new ulong[count];
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 p = points[i].Position;
-                RuntimeReferenceGuards.RequireFinite(p, $"{nameof(points)}[{i}].Position");
-                positions[i] = new Vec3
-                {
-                    X = p.X,
-                    Y = p.Y,
-                    Z = p.Z,
-                };
-                values[i] = ValueMarshal.PackValue(points[i].Value);
-            }
-
-            fixed (Vec3* pPositions = positions)
-            fixed (ulong* pValues = values)
-            {
-                ulong handle = NativeMethods.acacia_collections_kd_tree3d_build(
-                    (IntPtr)pPositions,
-                    (IntPtr)pValues,
-                    count
-                );
-                if (handle == 0)
-                    throw new InvalidOperationException("Failed to allocate native KdTree3D.");
-                return new KdTree3D<T>(handle, ownsHandle: true);
-            }
+        fixed (Vec3* pPositions = positions)
+        fixed (ulong* pIds = ids)
+        {
+            ulong handle = NativeMethods.acacia_collections_kd_tree3d_build((IntPtr)pPositions, (IntPtr)pIds, count);
+            if (handle == 0)
+                throw new InvalidOperationException("Failed to allocate native KdTree3D.");
+            return new KdTree3D<T>(handle, ownsHandle: true, values);
         }
     }
 
@@ -111,7 +93,7 @@ public sealed class KdTree3D<T> : IDisposable
             in state,
             results,
             RunKNearest,
-            ToResult
+            _toResult
         );
     }
 
@@ -129,7 +111,7 @@ public sealed class KdTree3D<T> : IDisposable
             in state,
             results,
             RunKNearest,
-            ToResult
+            _toResult
         );
     }
 
@@ -147,7 +129,7 @@ public sealed class KdTree3D<T> : IDisposable
             in state,
             results,
             RunWithinRadius,
-            ToResult
+            _toResult
         );
     }
 
@@ -164,7 +146,7 @@ public sealed class KdTree3D<T> : IDisposable
             in state,
             results,
             RunWithinRadius,
-            ToResult
+            _toResult
         );
     }
 
@@ -198,6 +180,6 @@ public sealed class KdTree3D<T> : IDisposable
     private static int RunWithinRadius(ulong raw, in (Vec3 Query, float Radius) state, IntPtr buffer, int capacity) =>
         NativeMethods.acacia_collections_kd_tree3d_within_radius(raw, state.Query, state.Radius, buffer, capacity);
 
-    private static NearestResult3D<T> ToResult(FfiNearestResult3D result) =>
-        new(ValueMarshal.UnpackValue<T>(result.Value), result.Position.FromFfi(), result.DistanceSq);
+    private NearestResult3D<T> ToResult(FfiNearestResult3D result) =>
+        new(_values[(int)result.Value], result.Position.FromFfi(), result.DistanceSq);
 }

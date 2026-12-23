@@ -1,31 +1,37 @@
-//! Octree-backed spatial map for AABB, sphere, and frustum range queries.
+//! Region-tree spatial maps: a quadtree for rectangle and circle queries in
+//! 2D, an octree for AABB, sphere and frustum queries in 3D, both with point,
+//! first-hit ray and nearest-element queries.
 //!
 //! The store keeps two parallel tables:
 //!
 //! - A slot table indexed by stable `u32`s — the indices `SpatialHandle`
-//!   refers to. Each slot owns the element's AABB, value, generation, and the
-//!   octant currently holding it.
-//! - An octant table where every entry knows its bounds, depth, optional 8
+//!   refers to. Each slot owns the element's bounds, value, generation, and
+//!   the node currently holding it.
+//! - A node table where every entry knows its bounds, depth, optional
 //!   children, and the slot indices it currently holds.
 //!
-//! Insertion descends from the root and stops at the deepest octant whose
+//! Insertion descends from the root and stops at the deepest node whose
 //! single child fully contains the element. This is the standard non-loose
-//! octree placement strategy; elements straddling the center plane stay at the
-//! parent.
+//! quadtree and octree placement strategy; elements straddling a center line
+//! or plane stay at the parent. The tree in `tree.rs` is written once over
+//! [`crate::space::Space`] and both maps wrap it.
 
 #[cfg(test)]
 use alloc::vec;
 use alloc::vec::Vec;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use smallvec::SmallVec;
 
+use crate::bvh_tree::RayHit;
 use crate::handle::SpatialHandle;
-use acacia_core::{Aabb3D, Frustum};
+use crate::kd_tree::{NearestResult2D, NearestResult3D};
+use crate::space::{Space2D, Space3D};
+use acacia_core::{Aabb3D, Frustum, Ray, Ray2D, Rect};
 
-mod octree;
 mod query;
+mod tree;
 
-use octree::Octree;
+use tree::RegionTree;
 
 /// Configuration governing octree subdivision.
 #[derive(Clone, Copy, Debug)]
@@ -60,14 +66,14 @@ impl Default for SpatialMapConfig3D {
 /// `rebuild` invalidates all outstanding handles by clearing and re-inserting
 /// every element.
 pub struct SpatialMap3D<T> {
-    inner: Octree<T>,
+    inner: RegionTree<Space3D, T>,
 }
 
 impl<T: Clone> SpatialMap3D<T> {
     /// Create an empty spatial map with the given configuration.
     pub fn new(config: SpatialMapConfig3D) -> Self {
         Self {
-            inner: Octree::new(config),
+            inner: RegionTree::new(config.bounds, config.max_leaf_elements, config.max_depth),
         }
     }
 
@@ -116,21 +122,7 @@ impl<T: Clone> SpatialMap3D<T> {
     /// pairs are re-inserted into a fresh tree, so slot indices and
     /// generations are reassigned from scratch.
     pub fn rebuild(&mut self) {
-        let config = self.inner.config;
-        let mut pairs: Vec<(Aabb3D, T)> = Vec::with_capacity(self.inner.len());
-        for slot in &self.inner.slots {
-            if !slot.alive {
-                continue;
-            }
-            if let Some(v) = slot.value.as_ref() {
-                pairs.push((slot.aabb, v.clone()));
-            }
-        }
-        let mut fresh = Octree::new(config);
-        for (aabb, value) in pairs {
-            fresh.insert(aabb, value);
-        }
-        self.inner = fresh;
+        self.inner.rebuild();
     }
 
     /// Number of elements currently stored.
@@ -145,19 +137,22 @@ impl<T: Clone> SpatialMap3D<T> {
 
     /// Iterate over all elements whose AABBs overlap `query`.
     pub fn query_aabb(&self, query: Aabb3D) -> impl Iterator<Item = &T> + '_ {
-        let buf: SmallVec<[&T; 8]> = query::collect_aabb_smallvec(&self.inner, query);
+        let buf: SmallVec<[&T; 8]> = query::collect_smallvec(&self.inner, &|b: &Aabb3D| b.intersects(&query));
         buf.into_iter()
     }
 
     /// Iterate over all elements whose AABBs overlap a sphere.
     pub fn query_sphere(&self, center: Vec3, radius: f32) -> impl Iterator<Item = &T> + '_ {
-        let buf: SmallVec<[&T; 8]> = query::collect_sphere_smallvec(&self.inner, center, radius);
+        let mut buf: SmallVec<[&T; 8]> = SmallVec::new();
+        if radius >= 0.0 {
+            buf = query::collect_smallvec(&self.inner, &|b: &Aabb3D| b.intersects_sphere(center, radius));
+        }
         buf.into_iter()
     }
 
     /// Iterate over all elements whose AABBs intersect `frustum`.
     pub fn query_frustum<'a>(&'a self, frustum: &Frustum) -> impl Iterator<Item = &'a T> + use<'a, T> {
-        let buf: SmallVec<[&'a T; 8]> = query::collect_frustum_smallvec(&self.inner, frustum);
+        let buf: SmallVec<[&'a T; 8]> = query::collect_smallvec(&self.inner, &|b: &Aabb3D| frustum.intersects_aabb(b));
         buf.into_iter()
     }
 
@@ -165,7 +160,7 @@ impl<T: Clone> SpatialMap3D<T> {
     /// appended by this call (not the final length of `out`).
     pub fn query_aabb_into<'a>(&'a self, query: Aabb3D, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
-        query::collect_aabb(&self.inner, query, out);
+        query::collect(&self.inner, &|b: &Aabb3D| b.intersects(&query), out);
         out.len() - before
     }
 
@@ -173,7 +168,9 @@ impl<T: Clone> SpatialMap3D<T> {
     /// appended by this call.
     pub fn query_sphere_into<'a>(&'a self, center: Vec3, radius: f32, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
-        query::collect_sphere(&self.inner, center, radius, out);
+        if radius >= 0.0 {
+            query::collect(&self.inner, &|b: &Aabb3D| b.intersects_sphere(center, radius), out);
+        }
         out.len() - before
     }
 
@@ -181,8 +178,224 @@ impl<T: Clone> SpatialMap3D<T> {
     /// appended by this call.
     pub fn query_frustum_into<'a>(&'a self, frustum: &Frustum, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
-        query::collect_frustum(&self.inner, frustum, out);
+        query::collect(&self.inner, &|b: &Aabb3D| frustum.intersects_aabb(b), out);
         out.len() - before
+    }
+
+    /// Iterate over all elements whose AABBs contain `point`, faces included.
+    pub fn query_point(&self, point: Vec3) -> impl Iterator<Item = &T> + '_ {
+        let buf: SmallVec<[&T; 8]> = query::collect_smallvec(&self.inner, &|b: &Aabb3D| b.contains_point(point));
+        buf.into_iter()
+    }
+
+    /// Append point-query results to `out`. Returns the number of results
+    /// appended by this call.
+    pub fn query_point_into<'a>(&'a self, point: Vec3, out: &mut Vec<&'a T>) -> usize {
+        let before = out.len();
+        query::collect(&self.inner, &|b: &Aabb3D| b.contains_point(point), out);
+        out.len() - before
+    }
+
+    /// The first element a ray hits: the one whose AABB it enters soonest,
+    /// within `max_distance` in multiples of `direction`, 0 when it starts
+    /// inside. `None` when it hits nothing, `direction` is zero or
+    /// `max_distance` is not positive.
+    pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<RayHit<'_, T>> {
+        if direction.length_squared() == 0.0 || max_distance <= 0.0 {
+            return None;
+        }
+        let ray = Ray::new(origin, direction);
+        let (_, value, distance) = query::cheapest(&self.inner, &|b: &Aabb3D| ray.intersect_aabb(b), max_distance)?;
+        Some(RayHit { value, distance })
+    }
+
+    /// The element nearest `point`: the one whose AABB comes closest, with
+    /// the closest point of that AABB and its squared distance, 0 when the
+    /// AABB contains `point`. `None` when the map is empty.
+    pub fn nearest(&self, point: Vec3) -> Option<NearestResult3D<'_, T>> {
+        let distance_sq = |b: &Aabb3D| Some(b.closest_point(point).distance_squared(point));
+        let (bounds, value, distance_sq) = query::cheapest(&self.inner, &distance_sq, f32::INFINITY)?;
+        Some(NearestResult3D {
+            value,
+            position: bounds.closest_point(point),
+            distance_sq,
+        })
+    }
+}
+
+/// Configuration governing quadtree subdivision.
+#[derive(Clone, Copy, Debug)]
+pub struct SpatialMapConfig2D {
+    /// World-space bounds of the root quadrant. Elements outside these bounds
+    /// are stored at the root (not rejected, just not spatially pruned).
+    pub bounds: Rect,
+    /// Maximum elements per leaf before subdivision is triggered. Default 16.
+    pub max_leaf_elements: u32,
+    /// Maximum quadtree depth. Prevents infinite subdivision for tightly
+    /// overlapping elements. Default 8.
+    pub max_depth: u32,
+}
+
+impl Default for SpatialMapConfig2D {
+    fn default() -> Self {
+        Self {
+            bounds: Rect::from_min_max(Vec2::splat(-1024.0), Vec2::splat(1024.0)),
+            max_leaf_elements: 16,
+            max_depth: 8,
+        }
+    }
+}
+
+/// A quadtree-backed spatial map.
+///
+/// Elements are stored with a rectangle and queried by rectangle or circle
+/// overlap. Handles are generational: a removed element's slot may be reused
+/// later, and stale handles return `None` from `remove` (or are silently
+/// ignored by `update`).
+///
+/// `rebuild` invalidates all outstanding handles by clearing and re-inserting
+/// every element.
+pub struct SpatialMap2D<T> {
+    inner: RegionTree<Space2D, T>,
+}
+
+impl<T: Clone> SpatialMap2D<T> {
+    /// Create an empty spatial map with the given configuration.
+    pub fn new(config: SpatialMapConfig2D) -> Self {
+        Self {
+            inner: RegionTree::new(config.bounds, config.max_leaf_elements, config.max_depth),
+        }
+    }
+
+    /// Create a spatial map holding `elements`.
+    pub fn build(config: SpatialMapConfig2D, elements: impl IntoIterator<Item = (Rect, T)>) -> Self {
+        let mut map = Self::new(config);
+        map.insert_batch(elements);
+        map
+    }
+
+    /// Insert a single element. Returns a stable handle that can be used to
+    /// remove or update the element.
+    pub fn insert(&mut self, rect: Rect, value: T) -> SpatialHandle {
+        let (index, generation) = self.inner.insert(rect, value);
+        SpatialHandle::new(index, generation)
+    }
+
+    /// Insert a batch of elements. Equivalent to calling `insert` repeatedly.
+    pub fn insert_batch(&mut self, elements: impl IntoIterator<Item = (Rect, T)>) {
+        for (rect, value) in elements {
+            self.insert(rect, value);
+        }
+    }
+
+    /// Remove the element identified by `handle`. Returns the value, or `None`
+    /// if the handle is stale.
+    pub fn remove(&mut self, handle: SpatialHandle) -> Option<T> {
+        self.inner.remove(handle.index(), handle.generation())
+    }
+
+    /// Update the rectangle of an existing element. Silent no-op for stale
+    /// handles.
+    pub fn update(&mut self, handle: SpatialHandle, new_rect: Rect) {
+        self.inner.update(handle.index(), handle.generation(), new_rect);
+    }
+
+    /// Remove all elements and reset the tree to a single root quadrant.
+    pub fn clear(&mut self) {
+        self.inner.clear();
+    }
+
+    /// Rebuild the entire quadtree from the current element set.
+    ///
+    /// Invalidates **all** outstanding handles — collected `(rect, value)`
+    /// pairs are re-inserted into a fresh tree, so slot indices and
+    /// generations are reassigned from scratch.
+    pub fn rebuild(&mut self) {
+        self.inner.rebuild();
+    }
+
+    /// Number of elements currently stored.
+    pub fn len(&self) -> usize {
+        self.inner.len()
+    }
+
+    /// Returns `true` when the map contains no elements.
+    pub fn is_empty(&self) -> bool {
+        self.inner.len() == 0
+    }
+
+    /// Iterate over all elements whose rectangles overlap `query`.
+    pub fn query_rect(&self, query: Rect) -> impl Iterator<Item = &T> + '_ {
+        let buf: SmallVec<[&T; 8]> = query::collect_smallvec(&self.inner, &|b: &Rect| b.intersects(query));
+        buf.into_iter()
+    }
+
+    /// Iterate over all elements whose rectangles overlap a circle.
+    pub fn query_circle(&self, center: Vec2, radius: f32) -> impl Iterator<Item = &T> + '_ {
+        let mut buf: SmallVec<[&T; 8]> = SmallVec::new();
+        if radius >= 0.0 {
+            buf = query::collect_smallvec(&self.inner, &|b: &Rect| b.intersects_circle(center, radius));
+        }
+        buf.into_iter()
+    }
+
+    /// Append rectangle-query results to `out`. Returns the number of
+    /// results appended by this call (not the final length of `out`).
+    pub fn query_rect_into<'a>(&'a self, query: Rect, out: &mut Vec<&'a T>) -> usize {
+        let before = out.len();
+        query::collect(&self.inner, &|b: &Rect| b.intersects(query), out);
+        out.len() - before
+    }
+
+    /// Append circle-query results to `out`. Returns the number of results
+    /// appended by this call.
+    pub fn query_circle_into<'a>(&'a self, center: Vec2, radius: f32, out: &mut Vec<&'a T>) -> usize {
+        let before = out.len();
+        if radius >= 0.0 {
+            query::collect(&self.inner, &|b: &Rect| b.intersects_circle(center, radius), out);
+        }
+        out.len() - before
+    }
+
+    /// Iterate over all elements whose rectangles contain `point`, edges
+    /// included.
+    pub fn query_point(&self, point: Vec2) -> impl Iterator<Item = &T> + '_ {
+        let buf: SmallVec<[&T; 8]> = query::collect_smallvec(&self.inner, &|b: &Rect| b.contains(point));
+        buf.into_iter()
+    }
+
+    /// Append point-query results to `out`. Returns the number of results
+    /// appended by this call.
+    pub fn query_point_into<'a>(&'a self, point: Vec2, out: &mut Vec<&'a T>) -> usize {
+        let before = out.len();
+        query::collect(&self.inner, &|b: &Rect| b.contains(point), out);
+        out.len() - before
+    }
+
+    /// The first element a ray hits: the one whose rectangle it enters
+    /// soonest, within `max_distance` in multiples of `direction`, 0 when it
+    /// starts inside. `None` when it hits nothing, `direction` is zero or
+    /// `max_distance` is not positive.
+    pub fn raycast(&self, origin: Vec2, direction: Vec2, max_distance: f32) -> Option<RayHit<'_, T>> {
+        if direction.length_squared() == 0.0 || max_distance <= 0.0 {
+            return None;
+        }
+        let ray = Ray2D::new(origin, direction);
+        let (_, value, distance) = query::cheapest(&self.inner, &|b: &Rect| ray.intersect_rect(b), max_distance)?;
+        Some(RayHit { value, distance })
+    }
+
+    /// The element nearest `point`: the one whose rectangle comes closest,
+    /// with the closest point of that rectangle and its squared distance, 0
+    /// when the rectangle contains `point`. `None` when the map is empty.
+    pub fn nearest(&self, point: Vec2) -> Option<NearestResult2D<'_, T>> {
+        let distance_sq = |b: &Rect| Some(b.closest_point(point).distance_squared(point));
+        let (bounds, value, distance_sq) = query::cheapest(&self.inner, &distance_sq, f32::INFINITY)?;
+        Some(NearestResult2D {
+            value,
+            position: bounds.closest_point(point),
+            distance_sq,
+        })
     }
 }
 

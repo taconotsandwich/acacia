@@ -30,21 +30,34 @@ public class CollectionsKdTreeTests
     }
 
     [Fact]
-    public void Build_OversizedValueType_Throws()
-    {
-        Vector3[] _ = []; // unused
-        // Matrix4x4 is 64 bytes, exceeds u64 budget.
-        Assert.Throws<InvalidOperationException>(() =>
-            KdTree3D<Matrix4x4>.Build(ReadOnlySpan<(Vector3, Matrix4x4)>.Empty)
-        );
-    }
-
-    [Fact]
     public void Build_RejectsNonFinitePointsBeforeNativeCall()
     {
         var points = new (Vector3 Position, int Value)[] { (new Vector3(0f, float.NaN, 0f), 1) };
+        var planar = new (Vector2 Position, int Value)[] { (new Vector2(float.PositiveInfinity, 0f), 1) };
 
         Assert.Throws<ArgumentOutOfRangeException>(() => KdTree3D<int>.Build(points));
+        Assert.Throws<ArgumentOutOfRangeException>(() => KdTree2D<int>.Build(planar));
+    }
+
+    [Fact]
+    public void NearestResult2D_HoldsWhatItWasGiven()
+    {
+        var r = new NearestResult2D<string>("a", new Vector2(1f, 2f), 4f);
+        Assert.Equal("a", r.Value);
+        Assert.Equal(new Vector2(1f, 2f), r.Position);
+        Assert.Equal(4f, r.DistanceSq);
+        Assert.Equal(24, Marshal.SizeOf<FfiNearestResult2D>());
+    }
+
+    [Fact]
+    public void Queries2D_RejectInvalidInputsBeforeNativeCall()
+    {
+        var tree = KdTree2D<int>.WrapBorrowed(123UL);
+        var results = new NearestResult2D<int>[1];
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.Nearest(new Vector2(float.NaN, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.KNearest(Vector2.Zero, -1, results));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.WithinRadius(Vector2.Zero, -1f, results));
     }
 
     [Fact]
@@ -118,6 +131,37 @@ public class CollectionsKdTreeTests
             Assert.True(empty.IsEmpty);
             Assert.Equal(0, empty.Count);
             Assert.Null(empty.Nearest(Vector3.Zero));
+
+            // Any value type works: the values stay in managed memory beside the native index.
+            using KdTree3D<string> names = KdTree3D<string>.Build([
+                (Vector3.Zero, "origin"),
+                (new Vector3(4f, 0f, 0f), "east"),
+            ]);
+            Assert.Equal("east", names.Nearest(new Vector3(3f, 0f, 0f))!.Value.Value);
+            var closest = new List<NearestResult3D<string>>();
+            Assert.Equal(2, names.KNearest(Vector3.Zero, 2, closest));
+            Assert.Equal(["origin", "east"], closest.Select(r => r.Value));
+
+            using KdTree2D<string> planar = KdTree2D<string>.Build([
+                (Vector2.Zero, "origin"),
+                (new Vector2(3f, 0f), "east"),
+                (new Vector2(0f, 10f), "north"),
+            ]);
+            Assert.Equal(3, planar.Count);
+            Assert.False(planar.IsEmpty);
+            NearestResult2D<string> hit = planar.Nearest(new Vector2(2.5f, 0f))!.Value;
+            Assert.Equal(("east", new Vector2(3f, 0f), 0.25f), (hit.Value, hit.Position, hit.DistanceSq));
+            Span<NearestResult2D<string>> pair = new NearestResult2D<string>[2];
+            Assert.Equal(3, planar.KNearest(Vector2.Zero, 3, pair));
+            Assert.Equal(["origin", "east"], pair.ToArray().Select(r => r.Value));
+            var nearby = new List<NearestResult2D<string>>();
+            Assert.Equal(2, planar.WithinRadius(Vector2.Zero, 5f, nearby));
+            Assert.Equal(["east", "origin"], nearby.Select(r => r.Value).Order());
+            Assert.Equal(3, planar.KNearest(Vector2.Zero, 5, nearby));
+            Assert.Equal(2, planar.WithinRadius(Vector2.Zero, 5f, pair));
+            using KdTree2D<string> none = KdTree2D<string>.Empty();
+            Assert.True(none.IsEmpty);
+            Assert.Null(none.Nearest(Vector2.Zero));
         }
         finally
         {

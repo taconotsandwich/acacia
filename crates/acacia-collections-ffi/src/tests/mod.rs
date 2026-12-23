@@ -1,6 +1,7 @@
 use super::*;
 use crate::ffi_types::FfiBvhHandle;
 use crate::ffi_types::FfiFrustum;
+use crate::ffi_types::FfiNearestResult2D;
 use crate::ffi_types::FfiNearestResult3D;
 use crate::ffi_types::FfiPlane;
 use crate::ffi_types::FfiRayHit;
@@ -220,7 +221,7 @@ fn collections_buffers_name_a_bad_argument() {
         );
         assert_eq!(peek_last_error(), "out_buf: null pointer with length 2");
         assert_eq!(
-            acacia_collections_bvh_tree3d_raycast(0, Vec3::ZERO, Vec3::X, 1.0, misaligned_hits, 1),
+            acacia_collections_bvh_tree3d_raycast_all(0, Vec3::ZERO, Vec3::X, 1.0, misaligned_hits, 1),
             0
         );
         assert_eq!(peek_last_error(), "out_buf: misaligned pointer for alignment 8");
@@ -311,7 +312,7 @@ fn collections_ffi_rejects_invalid_geometry() {
             distance: 0.0,
         }];
         assert_eq!(
-            acacia_collections_bvh_tree3d_raycast(
+            acacia_collections_bvh_tree3d_raycast_all(
                 bvh,
                 Vec3::ZERO,
                 Vec3::ZERO,
@@ -497,4 +498,449 @@ fn bvh_query_sphere_refuses_a_bad_sphere() {
         assert_eq!(out[0], 9);
     }
     acacia_collections_bvh_tree3d_dispose(bvh);
+}
+
+fn unit_rect_at(center: Vec2) -> FfiRect {
+    FfiRect {
+        min: center - Vec2::splat(0.5),
+        max: center + Vec2::splat(0.5),
+    }
+}
+
+fn blank_nearest_2d() -> FfiNearestResult2D {
+    FfiNearestResult2D {
+        value: 0,
+        position: Vec2::ZERO,
+        distance_sq: 0.0,
+    }
+}
+
+#[test]
+fn two_d_containers_ignore_dead_handles() {
+    crate::register();
+    acacia_collections_spatial_map2d_dispose(0);
+    acacia_collections_spatial_map2d_clear(0);
+    acacia_collections_spatial_map2d_rebuild(0);
+    acacia_collections_spatial_map2d_update(0, blank_spatial_handle(), unit_rect_at(Vec2::ZERO));
+    assert_eq!(acacia_collections_spatial_map2d_len(0), 0);
+    let mut handle = blank_spatial_handle();
+    assert!(!acacia_collections_spatial_map2d_insert(
+        0,
+        unit_rect_at(Vec2::ZERO),
+        1,
+        Out::from(&mut handle)
+    ));
+    let mut value = 0u64;
+    assert!(!acacia_collections_spatial_map2d_remove(
+        0,
+        handle,
+        Out::from(&mut value)
+    ));
+    let rects = [unit_rect_at(Vec2::ZERO)];
+    let values = [1u64];
+    let mut buf = [0u64; 1];
+    let mut results = [blank_nearest_2d()];
+    // SAFETY: every pointer is a live local of the stated length.
+    unsafe {
+        assert!(!acacia_collections_spatial_map2d_insert_batch(
+            0,
+            rects.as_ptr(),
+            values.as_ptr(),
+            1
+        ));
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_rect(0, rects[0], buf.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_circle(0, Vec2::ZERO, 1.0, buf.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_kd_tree2d_k_nearest(0, Vec2::ZERO, 1, results.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_kd_tree2d_within_radius(0, Vec2::ZERO, 1.0, results.as_mut_ptr(), 1),
+            0
+        );
+    }
+    assert!(!acacia_collections_kd_tree2d_nearest(
+        0,
+        Vec2::ZERO,
+        Out::from(&mut results[0])
+    ));
+    acacia_collections_kd_tree2d_dispose(0);
+    assert_eq!(acacia_collections_kd_tree2d_len(0), 0);
+}
+
+#[test]
+fn two_d_containers_refuse_bad_geometry_and_buffers() {
+    crate::register();
+    let inverted = FfiRect {
+        min: Vec2::ONE,
+        max: Vec2::ZERO,
+    };
+    let not_finite = FfiRect {
+        min: Vec2::new(f32::NAN, 0.0),
+        max: Vec2::ONE,
+    };
+    assert_eq!(acacia_collections_spatial_map2d_new(inverted, 4, 3), 0);
+    assert_eq!(peek_last_error(), "rect min must be <= max componentwise");
+    assert_eq!(acacia_collections_spatial_map2d_new(not_finite, 4, 3), 0);
+    assert_eq!(peek_last_error(), "rect bounds must contain only finite values");
+    assert_eq!(acacia_collections_spatial_map2d_new(unit_rect_at(Vec2::ZERO), 0, 3), 0);
+    assert_eq!(peek_last_error(), "max leaf elements must be positive");
+
+    let map = acacia_collections_spatial_map2d_new(unit_rect_at(Vec2::ZERO), 4, 3);
+    assert_ne!(map, 0);
+    let mut handle = blank_spatial_handle();
+    assert!(!acacia_collections_spatial_map2d_insert(
+        map,
+        inverted,
+        1,
+        Out::from(&mut handle)
+    ));
+    assert!(!acacia_collections_spatial_map2d_insert(
+        map,
+        unit_rect_at(Vec2::ZERO),
+        1,
+        Out::null()
+    ));
+    assert_eq!(peek_last_error(), "out_handle: null pointer");
+    assert!(acacia_collections_spatial_map2d_insert(
+        map,
+        unit_rect_at(Vec2::ZERO),
+        1,
+        Out::from(&mut handle)
+    ));
+    assert!(!acacia_collections_spatial_map2d_remove(map, handle, Out::null()));
+    assert_eq!(peek_last_error(), "out_value: null pointer");
+    acacia_collections_spatial_map2d_update(map, handle, not_finite);
+
+    let mut buf = [0u64; 2];
+    let batch = [unit_rect_at(Vec2::splat(0.25)), inverted];
+    let batch_values = [2u64, 3];
+    // SAFETY: every pointer is a live local of the stated length, or null with
+    // a length the call refuses before reading.
+    unsafe {
+        assert!(!acacia_collections_spatial_map2d_insert_batch(
+            map,
+            batch.as_ptr(),
+            batch_values.as_ptr(),
+            2
+        ));
+        assert!(!acacia_collections_spatial_map2d_insert_batch(
+            map,
+            std::ptr::null(),
+            batch_values.as_ptr(),
+            1
+        ));
+        assert_eq!(peek_last_error(), "rects: null pointer with length 1");
+        assert_eq!(acacia_collections_spatial_map2d_len(map), 1);
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_rect(map, unit_rect_at(Vec2::ZERO), buf.as_mut_ptr(), 2),
+            1
+        );
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_rect(map, not_finite, buf.as_mut_ptr(), 2),
+            0
+        );
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_rect(map, unit_rect_at(Vec2::ZERO), buf.as_mut_ptr(), -1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_circle(map, Vec2::new(f32::NAN, 0.0), 1.0, buf.as_mut_ptr(), 2),
+            0
+        );
+        assert_eq!(peek_last_error(), "circle center must contain only finite values");
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_circle(map, Vec2::ZERO, -1.0, buf.as_mut_ptr(), 2),
+            0
+        );
+        assert_eq!(peek_last_error(), "radius must be finite and non-negative");
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_circle(map, Vec2::ZERO, 1.0, std::ptr::null_mut(), 1),
+            0
+        );
+    }
+    acacia_collections_spatial_map2d_dispose(map);
+
+    let bad_points = [Vec2::new(0.0, f32::INFINITY)];
+    let one_point = [Vec2::ZERO];
+    let one_value = [7u64];
+    let mut results = [blank_nearest_2d()];
+    // SAFETY: every pointer is a live local of the stated length, or null with
+    // a length the call refuses before reading.
+    unsafe {
+        assert_eq!(
+            acacia_collections_kd_tree2d_build(bad_points.as_ptr(), one_value.as_ptr(), 1),
+            0
+        );
+        assert_eq!(peek_last_error(), "kd-tree points must contain only finite values");
+        assert_eq!(
+            acacia_collections_kd_tree2d_build(std::ptr::null(), one_value.as_ptr(), 1),
+            0
+        );
+        assert_eq!(peek_last_error(), "points: null pointer with length 1");
+        assert_eq!(
+            acacia_collections_kd_tree2d_build(one_point.as_ptr(), std::ptr::null(), 1),
+            0
+        );
+        assert_eq!(peek_last_error(), "values: null pointer with length 1");
+        let tree = acacia_collections_kd_tree2d_build(one_point.as_ptr(), one_value.as_ptr(), 1);
+        assert_ne!(tree, 0);
+        assert!(!acacia_collections_kd_tree2d_nearest(tree, Vec2::ZERO, Out::null()));
+        assert!(!acacia_collections_kd_tree2d_nearest(
+            tree,
+            Vec2::NAN,
+            Out::from(&mut results[0])
+        ));
+        assert_eq!(peek_last_error(), "kd-tree query must contain only finite values");
+        assert_eq!(
+            acacia_collections_kd_tree2d_k_nearest(tree, Vec2::ZERO, -1, results.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(peek_last_error(), "k must be non-negative");
+        assert_eq!(
+            acacia_collections_kd_tree2d_k_nearest(tree, Vec2::NAN, 1, results.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_kd_tree2d_k_nearest(tree, Vec2::ZERO, 1, std::ptr::null_mut(), 1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_kd_tree2d_within_radius(tree, Vec2::ZERO, f32::NAN, results.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(peek_last_error(), "radius must be finite and non-negative");
+        assert_eq!(
+            acacia_collections_kd_tree2d_within_radius(tree, Vec2::NAN, 1.0, results.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_kd_tree2d_within_radius(tree, Vec2::ZERO, 1.0, results.as_mut_ptr(), -1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_kd_tree2d_within_radius(tree, Vec2::ZERO, 1.0, results.as_mut_ptr(), 1),
+            1
+        );
+        assert_eq!(results[0].value, 7);
+        acacia_collections_kd_tree2d_dispose(tree);
+    }
+}
+
+#[test]
+fn point_first_hit_and_nearest_queries_refuse_bad_input() {
+    crate::register();
+    let map = acacia_collections_spatial_map3d_new(unit_aabb_at(Vec3::ZERO), 4, 3);
+    let plane = acacia_collections_spatial_map2d_new(unit_rect_at(Vec2::ZERO), 4, 3);
+    let tree = empty_bvh_tree();
+    let mut hit = FfiRayHit {
+        value: 0,
+        distance: 0.0,
+    };
+    let mut nearest = blank_nearest();
+    let mut nearest_2d = blank_nearest_2d();
+    let mut values = [0u64; 1];
+
+    for live in [0, map] {
+        assert!(!acacia_collections_spatial_map3d_raycast(
+            live,
+            Vec3::ZERO,
+            Vec3::X,
+            1.0,
+            Out::null()
+        ));
+        assert!(!acacia_collections_spatial_map3d_nearest(live, Vec3::ZERO, Out::null()));
+    }
+    assert_eq!(peek_last_error(), "out_result: null pointer");
+    assert!(!acacia_collections_spatial_map3d_raycast(
+        map,
+        Vec3::NAN,
+        Vec3::X,
+        1.0,
+        Out::from(&mut hit)
+    ));
+    assert_eq!(peek_last_error(), "ray origin must contain only finite values");
+    assert!(!acacia_collections_spatial_map3d_raycast(
+        map,
+        Vec3::ZERO,
+        Vec3::ZERO,
+        1.0,
+        Out::from(&mut hit)
+    ));
+    assert_eq!(peek_last_error(), "ray direction must be finite and non-zero");
+    assert!(!acacia_collections_spatial_map3d_raycast(
+        map,
+        Vec3::ZERO,
+        Vec3::X,
+        0.0,
+        Out::from(&mut hit)
+    ));
+    assert_eq!(peek_last_error(), "max distance must be finite and positive");
+    assert!(!acacia_collections_spatial_map3d_nearest(
+        map,
+        Vec3::NAN,
+        Out::from(&mut nearest)
+    ));
+    assert_eq!(peek_last_error(), "point must contain only finite values");
+    assert!(!acacia_collections_spatial_map3d_nearest(
+        map,
+        Vec3::ZERO,
+        Out::from(&mut nearest)
+    ));
+
+    assert!(!acacia_collections_spatial_map2d_raycast(
+        plane,
+        Vec2::ZERO,
+        Vec2::X,
+        1.0,
+        Out::null()
+    ));
+    assert_eq!(peek_last_error(), "out_hit: null pointer");
+    assert!(!acacia_collections_spatial_map2d_raycast(
+        plane,
+        Vec2::ZERO,
+        Vec2::new(f32::INFINITY, 0.0),
+        1.0,
+        Out::from(&mut hit)
+    ));
+    assert_eq!(peek_last_error(), "ray direction must be finite and non-zero");
+    assert!(!acacia_collections_spatial_map2d_raycast(
+        plane,
+        Vec2::ZERO,
+        Vec2::X,
+        f32::INFINITY,
+        Out::from(&mut hit)
+    ));
+    assert!(!acacia_collections_spatial_map2d_nearest(
+        plane,
+        Vec2::ZERO,
+        Out::null()
+    ));
+    assert!(!acacia_collections_spatial_map2d_nearest(
+        plane,
+        Vec2::NAN,
+        Out::from(&mut nearest_2d)
+    ));
+    assert!(!acacia_collections_spatial_map2d_nearest(
+        plane,
+        Vec2::ZERO,
+        Out::from(&mut nearest_2d)
+    ));
+    assert!(!acacia_collections_spatial_map2d_nearest(
+        0,
+        Vec2::ZERO,
+        Out::from(&mut nearest_2d)
+    ));
+    assert!(!acacia_collections_spatial_map2d_raycast(
+        0,
+        Vec2::ZERO,
+        Vec2::X,
+        1.0,
+        Out::from(&mut hit)
+    ));
+
+    assert!(!acacia_collections_bvh_tree3d_raycast(
+        tree,
+        Vec3::ZERO,
+        Vec3::X,
+        1.0,
+        Out::null()
+    ));
+    assert!(!acacia_collections_bvh_tree3d_raycast(
+        tree,
+        Vec3::ZERO,
+        Vec3::NAN,
+        1.0,
+        Out::from(&mut hit)
+    ));
+    assert!(!acacia_collections_bvh_tree3d_raycast(
+        tree,
+        Vec3::ZERO,
+        Vec3::X,
+        1.0,
+        Out::from(&mut hit)
+    ));
+    assert!(!acacia_collections_bvh_tree3d_raycast(
+        0,
+        Vec3::ZERO,
+        Vec3::X,
+        1.0,
+        Out::from(&mut hit)
+    ));
+    assert!(!acacia_collections_bvh_tree3d_nearest(tree, Vec3::ZERO, Out::null()));
+    assert!(!acacia_collections_bvh_tree3d_nearest(
+        tree,
+        Vec3::NAN,
+        Out::from(&mut nearest)
+    ));
+    assert!(!acacia_collections_bvh_tree3d_nearest(
+        tree,
+        Vec3::ZERO,
+        Out::from(&mut nearest)
+    ));
+    assert!(!acacia_collections_bvh_tree3d_nearest(
+        0,
+        Vec3::ZERO,
+        Out::from(&mut nearest)
+    ));
+
+    // SAFETY: every pointer is a live local of the stated length, or null with
+    // a length the call refuses before writing.
+    unsafe {
+        assert_eq!(
+            acacia_collections_spatial_map3d_query_point(map, Vec3::NAN, values.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(peek_last_error(), "point must contain only finite values");
+        assert_eq!(
+            acacia_collections_spatial_map3d_query_point(map, Vec3::ZERO, std::ptr::null_mut(), 1),
+            0
+        );
+        assert_eq!(peek_last_error(), "out_buf: null pointer with length 1");
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_point(plane, Vec2::NAN, values.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(peek_last_error(), "point must contain only finite values");
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_point(plane, Vec2::ZERO, values.as_mut_ptr(), -1),
+            0
+        );
+        assert_eq!(peek_last_error(), "out_buf: negative length -1");
+        assert_eq!(
+            acacia_collections_bvh_tree3d_query_point(tree, Vec3::NAN, values.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(peek_last_error(), "point must contain only finite values");
+        assert_eq!(
+            acacia_collections_bvh_tree3d_query_point(tree, Vec3::ZERO, std::ptr::null_mut(), 1),
+            0
+        );
+        assert_eq!(peek_last_error(), "out_buf: null pointer with length 1");
+        assert_eq!(
+            acacia_collections_spatial_map3d_query_point(0, Vec3::ZERO, values.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_spatial_map2d_query_point(0, Vec2::ZERO, values.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_bvh_tree3d_query_point(0, Vec3::ZERO, values.as_mut_ptr(), 1),
+            0
+        );
+        assert_eq!(
+            acacia_collections_bvh_tree3d_query_point(tree, Vec3::ZERO, values.as_mut_ptr(), 1),
+            0
+        );
+    }
+    acacia_collections_spatial_map3d_dispose(map);
+    acacia_collections_spatial_map2d_dispose(plane);
+    acacia_collections_bvh_tree3d_dispose(tree);
 }

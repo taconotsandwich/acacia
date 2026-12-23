@@ -5,6 +5,12 @@ namespace Acacia.Engine.Collections;
 
 internal static class CollectionsFfiExtensions
 {
+    internal static Vec2 AsFfi(this Vector2 value) => new() { X = value.X, Y = value.Y };
+
+    internal static Vector2 FromFfi(this Vec2 value) => new(value.X, value.Y);
+
+    internal static FfiRect AsFfi(this Rect rect) => new() { Min = rect.Min.AsFfi(), Max = rect.Max.AsFfi() };
+
     internal static Vec3 AsFfi(this Vector3 value) =>
         new()
         {

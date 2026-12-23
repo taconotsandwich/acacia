@@ -182,6 +182,18 @@ internal static class RuntimeReferenceGuards
             throw new ArgumentOutOfRangeException(name, value, $"{name} components must be in [0, 1].");
     }
 
+    internal static void RequireNonZero(Vector2 value, string name)
+    {
+        RequireFinite(value, name);
+        float lengthSquared = value.LengthSquared();
+        if (!float.IsFinite(lengthSquared) || lengthSquared <= 0f)
+            throw new ArgumentOutOfRangeException(
+                name,
+                value,
+                $"{name} must be finite and must not be the zero vector."
+            );
+    }
+
     internal static void RequireNonZero(Vector3 value, string name)
     {
         RequireFinite(value, name);

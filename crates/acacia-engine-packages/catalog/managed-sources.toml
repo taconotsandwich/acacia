@@ -1237,16 +1237,22 @@ files = [
   "Collections/CollectionsFfiExtensions.cs",
   "Collections/BvhHandle.cs",
   "Collections/SpatialHandle.cs",
+  "Collections/KdTree2D.cs",
   "Collections/KdTree3D.cs",
+  "Collections/NearestResult2D.cs",
   "Collections/NearestResult3D.cs",
+  "Collections/ObjectPool.cs",
   "Collections/OverflowPolicy.cs",
+  "Collections/QueryInput.cs",
   "Collections/RayHit.cs",
   "Collections/RingBuffer.cs",
+  "Collections/SpatialMap2D.cs",
   "Collections/SpatialMap3D.cs",
+  "Collections/SpatialMapConfig2D.cs",
   "Collections/SpatialMapConfig3D.cs",
   "Collections/NativeCollectionHandle.cs",
   "Collections/NativeQuery.cs",
-  "Collections/ValueMarshal.cs",
+  "Collections/ValueTable.cs",
 ]
 
 [[projects.groups]]
@@ -3420,6 +3426,7 @@ requirements = [["acacia-collections"]]
 files = [
   "CollectionsBvhTreeTests.cs",
   "CollectionsKdTreeTests.cs",
+  "CollectionsObjectPoolTests.cs",
   "CollectionsRingBufferTests.cs",
   "CollectionsSpatialMapTests.cs",
 ]

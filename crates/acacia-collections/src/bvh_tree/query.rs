@@ -12,14 +12,17 @@ use glam::Vec3;
 use parry3d::bounding_volume::Aabb as ParryAabb;
 use parry3d::math::Vector;
 use parry3d::partitioning::{BvhNode, TraversalAction};
-use parry3d::query::Ray;
+use parry3d::query::{PointProjection, Ray};
 use smallvec::SmallVec;
 
 use acacia_core::Aabb3D;
 
 use super::BvhTree3D;
+use crate::kd_tree::NearestResult3D;
 
-/// Result of a BVH raycast query.
+/// A raycast hit from a BVH or spatial map: the element's value and the
+/// distance along the ray, in multiples of its direction, at which it entered
+/// the element's bounds; 0 when it started inside.
 #[derive(Clone, Debug)]
 pub struct RayHit<'a, T> {
     pub value: &'a T,
@@ -113,6 +116,52 @@ pub(super) fn raycast_hits<'a, T: Clone>(
         tree.leaf_slot(idx)
             .and_then(|s| s.value.as_ref())
             .map(|v| RayHit { value: v, distance: d })
+    })
+}
+
+/// The element the ray enters soonest, through parry's best-first ray cast
+/// with each leaf's entry distance taken against our own AABB.
+pub(super) fn first_ray_hit<T: Clone>(
+    tree: &BvhTree3D<T>,
+    origin: Vec3,
+    direction: Vec3,
+    max_distance: f32,
+) -> Option<RayHit<'_, T>> {
+    if tree.is_empty() || direction.length_squared() == 0.0 || max_distance <= 0.0 {
+        return None;
+    }
+    let ray = Ray::new(vec3_to_parry(origin), vec3_to_parry(direction));
+    let probe = acacia_core::Ray::new(origin, direction);
+    let (leaf_idx, distance) = tree.bvh.cast_ray(&ray, max_distance, |leaf_idx, _| {
+        tree.leaf_slot(leaf_idx)
+            .and_then(|slot| probe.intersect_aabb(&slot.aabb))
+    })?;
+    let value = tree.leaf_slot(leaf_idx)?.value.as_ref()?;
+    Some(RayHit { value, distance })
+}
+
+/// The element whose AABB comes closest to `point`, through parry's
+/// best-first point projection onto each leaf's AABB.
+pub(super) fn nearest<T: Clone>(tree: &BvhTree3D<T>, point: Vec3) -> Option<NearestResult3D<'_, T>> {
+    if tree.is_empty() {
+        return None;
+    }
+    let (leaf_idx, _) = tree
+        .bvh
+        .project_point(vec3_to_parry(point), f32::INFINITY, |leaf_idx, _| {
+            let slot = tree.leaf_slot(leaf_idx)?;
+            let closest = slot.aabb.closest_point(point);
+            Some(PointProjection::new(
+                slot.aabb.contains_point(point),
+                vec3_to_parry(closest),
+            ))
+        })?;
+    let slot = tree.leaf_slot(leaf_idx)?;
+    let position = slot.aabb.closest_point(point);
+    Some(NearestResult3D {
+        value: slot.value.as_ref()?,
+        position,
+        distance_sq: position.distance_squared(point),
     })
 }
 

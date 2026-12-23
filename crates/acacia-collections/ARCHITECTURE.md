@@ -1,8 +1,8 @@
 # acacia-collections
 
-Generic 3D spatial containers for game code: an octree map for range
-queries, a static k-d tree for nearest-neighbour queries and a bounding
-volume hierarchy for overlap and ray queries.
+Generic spatial containers for game code: quadtree and octree maps for
+range queries, static 2D and 3D k-d trees for nearest-neighbour queries and
+a 3D bounding volume hierarchy for overlap and ray queries.
 
 Package: `acacia-collections`. Zone: runtime.
 
@@ -11,10 +11,15 @@ Package: `acacia-collections`. Zone: runtime.
 - Owns `SpatialMap3D<T>`: values with an `Aabb3D`, queried by box, sphere or
   `Frustum` overlap, with `SpatialMapConfig3D` for the root bounds, leaf
   size and depth.
-- Owns `KdTree3D<T>`: values at points, built once, queried by `nearest`,
-  `k_nearest` and `within_radius`.
+- Owns `SpatialMap2D<T>`: values with a `Rect`, queried by rectangle or
+  circle overlap, with `SpatialMapConfig2D`.
+- Both maps also answer `query_point`, a first-hit `raycast` and
+  `nearest`, the element whose bounds come closest to a point.
+- Owns `KdTree2D<T>` and `KdTree3D<T>`: values at points, built once,
+  queried by `nearest`, `k_nearest` and `within_radius`.
 - Owns `BvhTree3D<T>`: values with an `Aabb3D` over the `parry3d` BVH,
-  queried by box, sphere and `raycast`.
+  queried by box, sphere and point, by `raycast` for the first hit and
+  `raycast_all` for every hit, and by `nearest`.
 - Owns the generational handles `SpatialHandle` and `BvhHandle`.
 - Holds no world and no ECS integration; `acacia-collections-ffi` exposes
   the containers to C#, and the `acacia` facade re-exports the crate as
@@ -26,53 +31,69 @@ Package: `acacia-collections`. Zone: runtime.
 |---|---|
 | `handle` | `SpatialHandle`, `BvhHandle`: generational index and generation handles |
 | `engine` | Cross-crate raw FFI handle conversions (`spatial_handle_*`, `bvh_handle_*`) |
-| `spatial_map` | `SpatialMap3D`, `SpatialMapConfig3D`; the octree storage in `src/spatial_map/octree.rs` and the traversals in `src/spatial_map/query.rs` |
-| `kd_tree` | `KdTree3D`, `NearestResult3D`; construction in `src/kd_tree/build.rs`, search in `src/kd_tree/query.rs` |
+| `space` | The private `Space` trait: a dimension's point and bounds types and the operations the trees run on them, so each tree algorithm is written once |
+| `spatial_map` | `SpatialMap2D`, `SpatialMap3D` and their configs; the region tree storage in `src/spatial_map/tree.rs` and the traversals in `src/spatial_map/query.rs`, the overlap walk and the best-first search, both generic over `Space` |
+| `kd_tree` | `KdTree2D`, `KdTree3D`, `NearestResult2D`, `NearestResult3D` over the generic `PointTree`; construction in `src/kd_tree/build.rs`, search in `src/kd_tree/query.rs` |
 | `bvh_tree` | `BvhTree3D`, `RayHit`; traversal in `src/bvh_tree/query.rs` |
-| `src/script.rs` | Explicit opt-in script API re-exports, `RingBuffer` and `OverflowPolicy` from `acacia-core` among them |
+| `src/script.rs` | Explicit opt-in script API re-exports, `RingBuffer`, `OverflowPolicy` and `ObjectPool` from `acacia-core` among them |
 
 ## Key types
 
-- `SpatialMap3D<T>`: a slot table indexed by the `u32` a `SpatialHandle`
-  holds, and an octant table. `new` and `build`, `insert`,
-  `insert_batch`, `remove`, `update`, `clear`, `rebuild`.
-- `KdTree3D<T>`: an arena of nodes with sentinel child links; `build` and
-  `empty`.
+- `SpatialMap2D<T>` and `SpatialMap3D<T>`: a `RegionTree` of a slot table
+  indexed by the `u32` a `SpatialHandle` holds, and a node table where a
+  split node's children sit next to each other. `new` and `build`,
+  `insert`, `insert_batch`, `remove`, `update`, `clear`, `rebuild`.
+- `KdTree2D<T>` and `KdTree3D<T>`: a `PointTree`, an arena of nodes with
+  sentinel child links; `build` and `empty`.
 - `BvhTree3D<T>`: a slot table with a free list over a `parry3d` `Bvh`;
   `build`, `insert`, `insert_batch`, `remove`, `update`, `rebuild`.
 - Every multi-result query comes in two forms: one returns an iterator, and
   its `_into` twin appends to a caller `Vec` and returns how many it
   appended, so a hot path reuses one buffer.
-- `NearestResult3D` and `RayHit`: a borrowed value with its squared
-  distance or ray entry distance.
+- `NearestResult2D`, `NearestResult3D` and `RayHit`: a borrowed value with
+  its squared distance or ray entry distance. A k-d tree's nearest result
+  is a stored point; a map's or BVH's is the closest point of the nearest
+  element's bounds.
 
 ## Invariants and decisions
 
 1. Handles are generational: removing an element bumps its slot's
    generation, so a stale handle returns `None` from `remove` and is
    ignored by `update` instead of reaching the slot's next occupant.
-   `SpatialMap3D::rebuild` invalidates every outstanding handle.
-2. `SpatialMap3D` places an element in the deepest octant whose single
-   child contains it, so an element straddling a centre plane stays at
-   the parent. Elements outside the root bounds stay at the root.
+   A spatial map's `rebuild` invalidates every outstanding handle.
+2. A spatial map places an element in the deepest quadrant or octant whose
+   single child contains it, so an element straddling a centre line or
+   plane stays at the parent. Elements reaching past the root bounds stay
+   at the root, so every node below the root encloses what it holds and a
+   query may skip a node its bounds rule out.
    Subdivision stops at `max_depth` (default 8) and splits past
    `max_leaf_elements` (default 16).
-3. `KdTree3D` splits on the median along X, Y and Z in turn, so the tree is
+3. A k-d tree splits on the median along each axis in turn, so the tree is
    deterministic for a given input order; it is immutable, so moving
    points means a rebuild.
-4. Every `BvhTree3D` mutation rebuilds the `parry3d` BVH at once, trading
+4. 2D and 3D share one region tree and one k-d tree, generic over the
+   private `Space` trait; each public container only names its own point,
+   bounds and result types. `BvhTree2D` does not exist: it needs
+   `parry2d`.
+5. Every `BvhTree3D` mutation rebuilds the `parry3d` BVH at once, trading
    mutation throughput for tree quality and queries that never see a
    stale tree.
-5. `k_nearest` orders by ascending squared distance and `raycast` by
+6. `k_nearest` orders by ascending squared distance and `raycast_all` by
    ascending entry distance; `within_radius` and the overlap queries are
    unordered. `k_nearest` caps `k` at the point count, so a huge `k`
    allocates no more than the tree holds.
-6. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc` when
+7. A map's `raycast` and `nearest` search best first: a node whose bounds
+   cannot beat the best element so far is skipped, which holds because
+   every node below the root encloses what it holds. The root is always
+   searched, since it keeps elements reaching past its bounds. Ray
+   distances are in multiples of the direction, and a zero direction or a
+   reach that is not positive hits nothing.
+8. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc` when
    `std` is off.
 
 ## Dependencies
 
-- Workspace: `acacia-core`, for `Aabb3D`, `Frustum` and the `RingBuffer`
+- Workspace: `acacia-core`, for `Aabb3D`, `Rect`, `Frustum`, the `ObjectPool` and the `RingBuffer`
   its script API re-exports, without default features. External: `glam`,
   `parry3d`, `smallvec`.
 - Dependents: `acacia-collections-ffi` and the `acacia` facade, behind
@@ -86,7 +107,8 @@ Package: `acacia-collections`. Zone: runtime.
 ## Testing
 
 - `src/tests/`: handle round trips and per-container unit tests for
-  construction and queries, including the octree placement.
+  construction and queries in both dimensions, including the region tree
+  placement and seeded 2D cross-checks against brute force.
 - `tests/integration/collections_phase_gate.rs`: seeded cross-checks of
   each container against brute force. `kd_tree_snapshot.rs`,
   `spatial_map_snapshot.rs` and `bvh_tree_snapshot.rs` in the same
@@ -95,6 +117,6 @@ Package: `acacia-collections`. Zone: runtime.
 
 ## Entry points
 
-- `SpatialMap3D::new` and `SpatialMap3D::build`, `KdTree3D::build`,
-  `BvhTree3D::build`.
-- `script`: opt-in script surface re-exporting the spatial containers, `SpatialMapConfig3D`, handles and query hits, and `RingBuffer` and `OverflowPolicy` from `acacia-core`, so they sit beside the C# `Collections` twins.
+- `SpatialMap2D::new`, `SpatialMap3D::new` and their `build`,
+  `KdTree2D::build`, `KdTree3D::build`, `BvhTree3D::build`.
+- `script`: opt-in script surface re-exporting the spatial containers, their configs, handles and query hits, and `RingBuffer`, `OverflowPolicy` and `ObjectPool` from `acacia-core`, so they sit beside the C# `Collections` twins.

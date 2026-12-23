@@ -293,7 +293,7 @@ fn integration_bvh_tree_raycast_ordering() {
         let max = rng.random_range(5.0..1100.0);
         let origin = Vec3::new(ox, oy, oz);
 
-        let hits: Vec<_> = tree.raycast(origin, Vec3::X, max).collect();
+        let hits: Vec<_> = tree.raycast_all(origin, Vec3::X, max).collect();
 
         // Non-decreasing distance ordering.
         for w in hits.windows(2) {
@@ -385,6 +385,6 @@ fn failure_bvh_tree_remove_stale_handle_returns_none() {
 fn failure_bvh_tree_raycast_zero_length_direction_returns_empty() {
     let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     tree.insert(Aabb3D::from_min_max(Vec3::ZERO, Vec3::ONE), 1);
-    let hits: Vec<_> = tree.raycast(Vec3::ZERO, Vec3::ZERO, 10.0).collect();
+    let hits: Vec<_> = tree.raycast_all(Vec3::ZERO, Vec3::ZERO, 10.0).collect();
     assert!(hits.is_empty());
 }
