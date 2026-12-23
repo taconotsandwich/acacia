@@ -8631,6 +8631,8 @@ acacia-script-rs	Acacia.Engine	const	NodeId	NIL		script
 acacia-script-rs	Acacia.Engine	const	NodePath	THIS		script
 acacia-script-rs	Acacia.Engine	data_enum	BehaviorStep			script
 acacia-script-rs	Acacia.Engine	enum	ReparentMode			script
+acacia-script-rs	Acacia.Engine	field	AssetLoadError	id		script
+acacia-script-rs	Acacia.Engine	field	AssetLoadError	message		script
 acacia-script-rs	Acacia.Engine	field	BehaviorInput	instantiated		script
 acacia-script-rs	Acacia.Engine	method	Application	is_playing	ctx	script
 acacia-script-rs	Acacia.Engine	method	Application	quit	ctx|fallible	script
@@ -8641,6 +8643,14 @@ acacia-script-rs	Acacia.Engine	method	Application	request_update	ctx|fallible	sc
 acacia-script-rs	Acacia.Engine	method	Application	set_render_mode	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	set_update_mode	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	update_mode	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	AssetGroupHandle	errors	self	script
+acacia-script-rs	Acacia.Engine	method	AssetGroupHandle	failed_count	self	script
+acacia-script-rs	Acacia.Engine	method	AssetGroupHandle	has_failed	self	script
+acacia-script-rs	Acacia.Engine	method	AssetGroupHandle	is_done	self	script
+acacia-script-rs	Acacia.Engine	method	AssetGroupHandle	loaded_count	self	script
+acacia-script-rs	Acacia.Engine	method	AssetGroupHandle	progress	self	script
+acacia-script-rs	Acacia.Engine	method	AssetGroupHandle	ready	self	script
+acacia-script-rs	Acacia.Engine	method	AssetGroupHandle	total_count	self	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	asset	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	asset_ref	self	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	bytes	self|fallible	script
@@ -8652,6 +8662,14 @@ acacia-script-rs	Acacia.Engine	method	AssetHandle	progress	self	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	ready	self	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	state	self	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	text	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	Assets	get_catalog_type	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Assets	get_dependencies	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Assets	get_dependents	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Assets	get_path	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Assets	load_group	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Assets	load_label	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Assets	preload_label	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Assets	unload_label	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Awake	awake	trait	script
 acacia-script-rs	Acacia.Engine	method	Behavior	resume	trait	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	during	assoc	script
@@ -8710,8 +8728,6 @@ acacia-script-rs	Acacia.Engine	method	SaveSystem	read_or_default_async	self|fall
 acacia-script-rs	Acacia.Engine	method	SaveSystem	register	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	SaveSystem	write	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	SaveSystem	write_async	self|fallible	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	asset_path	self|fallible	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	asset_type_name	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	children	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy	self	script
@@ -8782,7 +8798,10 @@ acacia-script-rs	Acacia.Engine	method	World	get_node	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	roots	ctx	script
 acacia-script-rs	Acacia.Engine	method	World	spawn	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	struct	Application			script
+acacia-script-rs	Acacia.Engine	struct	AssetGroupHandle			script
 acacia-script-rs	Acacia.Engine	struct	AssetHandle			script
+acacia-script-rs	Acacia.Engine	struct	AssetLoadError		pub_fields=id,message	script
+acacia-script-rs	Acacia.Engine	struct	Assets			script
 acacia-script-rs	Acacia.Engine	struct	BehaviorInput		pub_fields=instantiated	script
 acacia-script-rs	Acacia.Engine	struct	Debug			script
 acacia-script-rs	Acacia.Engine	struct	EventStream			script

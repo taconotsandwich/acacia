@@ -82,7 +82,10 @@ use declared_view::DeclaredView;
 use violation::INSTANTIATE_GUIDANCE;
 
 pub use application::Application;
-pub use assets::{AssetError, AssetHandle, AssetSeam, DataError, NodeAsset, SpawnOptions, SpawnPlacement};
+pub use assets::{
+    AssetError, AssetGroupHandle, AssetHandle, AssetLoadError, AssetSeam, Assets, DataError, NodeAsset, SpawnOptions,
+    SpawnPlacement,
+};
 pub use commands::{CommandSeam, ReparentMode};
 pub use debug::{Debug, DebugSeam};
 pub use events::{EventStream, Events};

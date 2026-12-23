@@ -37,6 +37,17 @@ enum Asked {
     Path(AssetId),
     RawBytes(AssetId),
     WithLoaded(u64),
+    Dependencies(AssetId),
+    Dependents(AssetId),
+    LoadLabel(String),
+    PreloadLabel(String),
+    LoadGroup(u32),
+    UnloadLabel(String),
+    GroupCounts(u64),
+    GroupHasFailed(u64),
+    GroupErrorCount(u64),
+    GroupError(u64, usize),
+    DisposeGroup(u64),
 }
 
 thread_local! {
@@ -129,6 +140,59 @@ fn sink_seam() -> AssetSeam {
             out.extend_from_slice(b"type = \"Weapon\"");
             Ok(())
         },
+        dependencies: |_, id, out| {
+            record(Asked::Dependencies(id));
+            out.clear();
+            out.push(SINK_ASSET_ID);
+            Ok(())
+        },
+        dependents: |_, id, out| {
+            record(Asked::Dependents(id));
+            out.clear();
+            out.extend_from_slice(&[SINK_ASSET_ID, SINK_ASSET_ID]);
+            Ok(())
+        },
+        load_label: |_, label| {
+            record(Asked::LoadLabel(label.to_string()));
+            Ok(21)
+        },
+        preload_label: |_, label| {
+            record(Asked::PreloadLabel(label.to_string()));
+            Ok(22)
+        },
+        load_group: |_, group| {
+            record(Asked::LoadGroup(group));
+            Ok(23)
+        },
+        unload_label: |_, label| {
+            record(Asked::UnloadLabel(label.to_string()));
+            Ok(4)
+        },
+        group_counts: |handle| {
+            record(Asked::GroupCounts(handle));
+            Ok((5, 3, 1))
+        },
+        group_has_failed: |handle| {
+            record(Asked::GroupHasFailed(handle));
+            Ok(true)
+        },
+        group_error_count: |handle| {
+            record(Asked::GroupErrorCount(handle));
+            Ok(2)
+        },
+        group_error: |handle, index, out| {
+            record(Asked::GroupError(handle, index));
+            if index == 1 {
+                return Err(AssetError::InvalidHandle);
+            }
+            out.clear();
+            out.push_str("not UTF-8");
+            Ok(SINK_ASSET_ID)
+        },
+        dispose_group: |handle| {
+            record(Asked::DisposeGroup(handle));
+            Ok(())
+        },
     }
 }
 
@@ -161,9 +225,99 @@ fn an_unavailable_seam_fails_every_entry() {
     assert_eq!(seam.type_name(&world, id, &mut text), Err(AssetError::Unavailable));
     assert_eq!(seam.path(&world, id, &mut text), Err(AssetError::Unavailable));
     assert_eq!(seam.raw_bytes(&world, id, &mut bytes), Err(AssetError::Unavailable));
+    let mut ids = vec![id];
+    assert_eq!((seam.dependencies)(&world, id, &mut ids), Err(AssetError::Unavailable));
+    assert_eq!((seam.dependents)(&world, id, &mut ids), Err(AssetError::Unavailable));
+    assert_eq!((seam.load_label)(&world, "intro"), Err(AssetError::Unavailable));
+    assert_eq!((seam.preload_label)(&world, "intro"), Err(AssetError::Unavailable));
+    assert_eq!((seam.load_group)(&world, 1), Err(AssetError::Unavailable));
+    assert_eq!((seam.unload_label)(&world, "intro"), Err(AssetError::Unavailable));
+    assert_eq!((seam.group_counts)(1), Err(AssetError::Unavailable));
+    assert_eq!((seam.group_has_failed)(1), Err(AssetError::Unavailable));
+    assert_eq!((seam.group_error_count)(1), Err(AssetError::Unavailable));
+    assert_eq!((seam.group_error)(1, 0, &mut text), Err(AssetError::Unavailable));
+    assert_eq!((seam.dispose_group)(1), Err(AssetError::Unavailable));
 
     assert_eq!(text, "caller's own");
     assert_eq!(bytes, vec![9, 9, 9]);
+    assert_eq!(ids, vec![id]);
+}
+
+/// The label, group and dependency entries reach the installed seam with
+/// their arguments, and a group handle asks it for everything it answers -
+/// stopping its error list at the first error the seam refuses - and disposes
+/// its group there when it drops.
+#[test]
+fn the_group_entries_reach_the_installed_seam() {
+    let _ = drain_asked();
+    let seam = sink_seam();
+    let world = World::new();
+    let id = AssetId::new();
+    let mut ids = Vec::new();
+
+    assert_eq!((seam.dependencies)(&world, id, &mut ids), Ok(()));
+    assert_eq!(ids, vec![SINK_ASSET_ID]);
+    assert_eq!((seam.dependents)(&world, id, &mut ids), Ok(()));
+    assert_eq!(ids, vec![SINK_ASSET_ID, SINK_ASSET_ID]);
+    assert_eq!((seam.load_label)(&world, "intro"), Ok(21));
+    assert_eq!((seam.preload_label)(&world, "boot"), Ok(22));
+    assert_eq!((seam.load_group)(&world, 3), Ok(23));
+    assert_eq!((seam.unload_label)(&world, "intro"), Ok(4));
+
+    let group = AssetGroupHandle::adopt(30, seam);
+    assert_eq!(
+        (group.total_count(), group.loaded_count(), group.failed_count()),
+        (5, 3, 1)
+    );
+    assert!(!group.is_done());
+    assert!(group.has_failed());
+    assert_eq!(group.progress(), 0.25);
+    assert_eq!(
+        group.errors(),
+        vec![AssetLoadError {
+            id: SINK_ASSET_ID,
+            message: "not UTF-8".to_string()
+        }]
+    );
+    drop(group);
+
+    assert_eq!(
+        drain_asked(),
+        vec![
+            Asked::Dependencies(id),
+            Asked::Dependents(id),
+            Asked::LoadLabel("intro".to_string()),
+            Asked::PreloadLabel("boot".to_string()),
+            Asked::LoadGroup(3),
+            Asked::UnloadLabel("intro".to_string()),
+            Asked::GroupCounts(30),
+            Asked::GroupCounts(30),
+            Asked::GroupCounts(30),
+            Asked::GroupCounts(30),
+            Asked::GroupHasFailed(30),
+            Asked::Progress(30),
+            Asked::GroupErrorCount(30),
+            Asked::GroupError(30, 0),
+            Asked::GroupError(30, 1),
+            Asked::DisposeGroup(30),
+        ]
+    );
+}
+
+/// A group handle the host no longer answers for reads as empty and done,
+/// with nothing failed, rather than failing the script.
+#[test]
+fn a_group_handle_without_a_host_reads_as_empty() {
+    let group = AssetGroupHandle::adopt(31, AssetSeam::unavailable());
+
+    assert_eq!(
+        (group.total_count(), group.loaded_count(), group.failed_count()),
+        (0, 0, 0)
+    );
+    assert!(group.is_done());
+    assert!(!group.has_failed());
+    assert_eq!(group.progress(), 0.0);
+    assert!(group.errors().is_empty());
 }
 
 /// The proof of routing: every one of the thirteen reaches the installed seam

@@ -21,7 +21,7 @@ use crate::behavior::BehaviorStep;
 ///
 /// # Why the handle carries the seam by value
 ///
-/// [`AssetSeam`] is [`Copy`] and fifteen `fn` pointers wide, and the handle
+/// [`AssetSeam`] is [`Copy`] and twenty-six `fn` pointers wide, and the handle
 /// stores a copy rather than borrowing one from a
 /// [`ScriptCtx`](crate::ctx::ScriptCtx). That is deliberate: `Drop` runs wherever the
 /// handle happens to die - after the callback returned, inside a script struct's
