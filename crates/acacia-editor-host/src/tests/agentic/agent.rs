@@ -1,9 +1,10 @@
 use super::*;
 use std::collections::BTreeSet;
 
-const UNMARKED: [&str; 2] = [
+const UNMARKED: [&str; 3] = [
     routes::api::EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE,
     routes::api::EDITOR_SESSION_UNDO_END_OPERATION_SCOPE,
+    routes::api::PROJECT_PACKAGES_PUBLISH,
 ];
 
 const CLIENT_ONLY: &str = "Fixture.Editor.Session.ClientOnly";
@@ -37,7 +38,7 @@ fn an_agent_lists_every_tool_a_client_lists_but_the_unmarked_routes() {
     let client = listed(&services, "client");
     let agent = listed(&services, "agent");
     let left_out: Vec<_> = client.difference(&agent).map(String::as_str).collect();
-    assert_eq!(left_out, [UNMARKED[0], UNMARKED[1], CLIENT_ONLY]);
+    assert_eq!(left_out, [UNMARKED[0], UNMARKED[1], UNMARKED[2], CLIENT_ONLY]);
     assert!(agent.is_subset(&client));
     for kept in [
         routes::api::EDITOR_SESSION_SNAPSHOT,
