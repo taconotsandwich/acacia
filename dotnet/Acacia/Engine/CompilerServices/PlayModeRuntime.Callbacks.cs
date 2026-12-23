@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using Acacia.Engine.CompilerServices;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
 using Acacia.Engine.Http;
 #endif
@@ -7,7 +6,7 @@ using Acacia.Engine.Http;
 using Acacia.Engine.Networking;
 #endif
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 public static partial class PlayModeRuntime
 {

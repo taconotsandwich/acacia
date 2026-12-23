@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.Loader;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Input;
 using Acacia.Engine.Networking;
 using Acacia.Shared;

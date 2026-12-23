@@ -29,7 +29,7 @@ public static unsafe partial class MyPhysicsBindings
 
     [ModuleInitializer]
     internal static void RequireSignatures() =>
-        global::Acacia.Engine.NativePluginSignatures.Require(
+        global::Acacia.Engine.CompilerServices.NativePluginSignatures.Require(
             typeof(MyPhysicsBindings).Assembly,
             Library,
             "my_physics",

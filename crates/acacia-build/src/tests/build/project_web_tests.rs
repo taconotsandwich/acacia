@@ -186,6 +186,7 @@ fn web_browser_exports_bind_native_dispatch_after_async_initialization() {
     let generated = emit_web_browser_exports_cs(false);
     assert!(generated.contains("public static Task<string> BrowserGetEntryPoints()"));
     assert!(generated.contains("delegate* unmanaged<nint, uint, uint>)&ScriptBridge.DispatchPacket"));
+    assert!(generated.contains("using Acacia.Engine.CompilerServices;"));
     assert!(generated.contains("&PlayModeRuntime.Enter"));
     assert!(generated.contains("&DataBridge.LoadDataAsset"));
     assert!(generated.contains("InitializeForAcaciaBrowserHostManaged()"));

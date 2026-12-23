@@ -23,8 +23,8 @@ internal static class ManagedTypeNames
     internal const string AcaciaScriptDictionary = EngineNamespacePrefix + "AcaciaScriptDictionary`2";
     internal const string AcaciaScriptHashSet = EngineNamespacePrefix + "AcaciaScriptHashSet`1";
     internal const string AcaciaScriptList = EngineNamespacePrefix + "AcaciaScriptList`1";
-    internal const string AcaciaWeavedAttribute = EngineNamespacePrefix + "AcaciaWeavedAttribute";
-    internal const string AcaciaWovenFieldsAttribute = EngineNamespacePrefix + "AcaciaWovenFieldsAttribute";
+    internal const string AcaciaWeavedAttribute = CompilerServicesNamespacePrefix + "AcaciaWeavedAttribute";
+    internal const string AcaciaWovenFieldsAttribute = CompilerServicesNamespacePrefix + "AcaciaWovenFieldsAttribute";
     internal const string AssetRef = EngineNamespacePrefix + "AssetRef`1";
     internal const string Component = EngineNamespacePrefix + "Component";
     internal const string ExecutionOrderAttribute = EngineNamespacePrefix + "ExecutionOrderAttribute";
@@ -49,6 +49,6 @@ internal static class ManagedTypeNames
     internal const string ScriptReferenceRuntime = EngineNamespacePrefix + "ScriptReferenceRuntime";
     internal const string ScriptRegistration = EngineNamespacePrefix + "ScriptRegistration";
     internal const string ScriptRuntime = EngineNamespacePrefix + "ScriptRuntime";
-    internal const string ScriptStringFieldCache = EngineNamespacePrefix + "ScriptStringFieldCache";
+    internal const string ScriptStringFieldCache = CompilerServicesNamespacePrefix + "ScriptStringFieldCache";
     internal const string SerializeFieldAttribute = EngineNamespacePrefix + "SerializeFieldAttribute";
 }

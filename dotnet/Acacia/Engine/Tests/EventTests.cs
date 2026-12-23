@@ -1,3 +1,4 @@
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Particles;
 using Acacia.Engine.Particles2D;
 using Acacia.Engine.Particles3D;

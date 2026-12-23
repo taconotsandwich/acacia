@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using Acacia.Engine.Behavior;
 using Acacia.Engine.Cameras3D;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Timeline;
 using Xunit;

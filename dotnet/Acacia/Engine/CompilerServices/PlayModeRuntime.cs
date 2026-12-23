@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Play mode lifecycle manager. Creates managed script instances

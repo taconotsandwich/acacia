@@ -11,7 +11,7 @@ public static unsafe partial class TestPluginBindings
 
     [ModuleInitializer]
     internal static void RequireSignatures() =>
-        global::Acacia.Engine.NativePluginSignatures.Require(
+        global::Acacia.Engine.CompilerServices.NativePluginSignatures.Require(
             typeof(TestPluginBindings).Assembly,
             Library,
             "test_plugin",

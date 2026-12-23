@@ -572,7 +572,7 @@ public sealed partial class WeaverTests
         // A dynamic list has no fixed blob slot, so its woven-table record is
         // name:0:0:20 (offset 0, size 0, dynamic-list tag 20).
         var attribute = Assert.Single(type.CustomAttributes, a =>
-            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            a.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         Assert.Equal("1:Values:0:0:241", (string)attribute.ConstructorArguments[2].Value);
     }
@@ -600,7 +600,7 @@ public sealed partial class WeaverTests
         Assert.DoesNotContain(tick.Body.Instructions, CallTargetsList);
 
         var attribute = Assert.Single(type.CustomAttributes, a =>
-            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            a.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         Assert.Equal("1:Names:0:0:241", (string)attribute.ConstructorArguments[2].Value);
     }

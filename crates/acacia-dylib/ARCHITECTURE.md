@@ -146,4 +146,4 @@ and only then unloads the old image.
 - For hosts: `FunctionRegistry`, `LinkedPlugins::load`, `LibWatcher`,
   `register_service`.
 - C exports `acacia_plugin_last_error` and `acacia_plugin_check_export`, read by `dotnet/Acacia/Engine/PluginError.cs`
-  and `dotnet/Acacia/Engine/NativePluginSignatures.cs` and kept linked by `crates/acacia-runtime/src/ffi_exports.rs`.
+  and `dotnet/Acacia/Engine/CompilerServices/NativePluginSignatures.cs` and kept linked by `crates/acacia-runtime/src/ffi_exports.rs`.

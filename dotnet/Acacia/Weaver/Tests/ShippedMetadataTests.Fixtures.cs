@@ -188,7 +188,7 @@ public sealed partial class ShippedMetadataTests
     )
     {
         var attribute = new TypeDefinition(
-            "Acacia.Engine",
+            "Acacia.Engine.CompilerServices",
             name,
             TypeAttributes.Class | TypeAttributes.Sealed,
             module.ImportReference(typeof(Attribute))

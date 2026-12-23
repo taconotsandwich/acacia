@@ -128,7 +128,7 @@ public sealed partial class WeaverTests
     private const uint SelfDefinedTimestamp = 0x5F5E1000;
 
     /// Synthesize an assembly named "Acacia.Engine" that DEFINES
-    /// Acacia.Engine.AcaciaWeavedAttribute itself (a single-int-arg attribute) and
+    /// Acacia.Engine.CompilerServices.AcaciaWeavedAttribute itself (a single-int-arg attribute) and
     /// a method carrying sequence points, then write it with a portable PDB. This
     /// mirrors the real engine assembly's self-defined marker: the type lives in
     /// the module, and the module carries no Acacia.Engine reference. A fixed MVID,
@@ -147,7 +147,7 @@ public sealed partial class WeaverTests
 
         var attributeBase = module.ImportReference(typeof(Attribute));
         var attributeType = new TypeDefinition(
-            "Acacia.Engine",
+            "Acacia.Engine.CompilerServices",
             "AcaciaWeavedAttribute",
             TypeAttributes.Public | TypeAttributes.Sealed,
             attributeBase

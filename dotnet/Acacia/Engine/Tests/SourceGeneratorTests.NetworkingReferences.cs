@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.Loader;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Networking;
 using Acacia.Shared;

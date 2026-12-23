@@ -17,7 +17,7 @@ pub const DATA_BRIDGE: &str = "Acacia.Engine.DataBridge, Acacia.Engine";
 /// `ReloadBridge`, the gameplay assembly load and unload surface.
 pub const RELOAD_BRIDGE: &str = "Acacia.Engine.ReloadBridge, Acacia.Engine";
 /// `PlayModeRuntime`, the editor's enter and exit play-mode surface.
-pub const PLAY_MODE_RUNTIME: &str = "Acacia.Engine.PlayModeRuntime, Acacia.Engine";
+pub const PLAY_MODE_RUNTIME: &str = "Acacia.Engine.CompilerServices.PlayModeRuntime, Acacia.Engine";
 /// `GeneratedRuntimeBootstrap`, emitted into the game assembly rather than the
 /// engine, so callers qualify it with the target assembly stem themselves.
 pub const GENERATED_RUNTIME_BOOTSTRAP: &str = "Acacia.Engine.GeneratedRuntimeBootstrap";

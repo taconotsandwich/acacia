@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine;
 

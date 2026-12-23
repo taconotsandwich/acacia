@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Networking;
 using Acacia.Shared;
 using Microsoft.CodeAnalysis;

@@ -220,7 +220,7 @@ public sealed partial class WeaverTests
 
         // The per-type woven-field table records fieldId:name:offset:size:tag.
         var attribute = Assert.Single(type.CustomAttributes, a =>
-            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            a.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         Assert.Equal("1:Speed:0:4:0", (string)attribute.ConstructorArguments[2].Value);
     }
@@ -242,7 +242,7 @@ public sealed partial class WeaverTests
         }
 
         var attribute = Assert.Single(type.CustomAttributes, candidate =>
-            candidate.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            candidate.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         Assert.Equal(
             "1:Speed:0:4:0;2:Bias:4:1:14;3:Capacity:6:2:15;4:Marker:8:2:16",

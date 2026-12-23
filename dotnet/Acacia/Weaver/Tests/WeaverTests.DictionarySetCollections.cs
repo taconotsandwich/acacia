@@ -148,7 +148,7 @@ public sealed partial class WeaverTests
         );
 
         var table = Assert.Single(type.CustomAttributes, a =>
-            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            a.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         string encoded = Assert.IsType<string>(table.ConstructorArguments[2].Value);
         Assert.Contains(":Lookup:0:0:242", encoded);

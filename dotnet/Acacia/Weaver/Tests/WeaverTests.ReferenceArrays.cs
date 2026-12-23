@@ -74,7 +74,7 @@ public sealed partial class WeaverTests
 
         // Each dynamic array carries a name:0:0:19 woven-table record.
         var attribute = Assert.Single(type.CustomAttributes, a =>
-            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            a.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         var record = (string)attribute.ConstructorArguments[2].Value;
         Assert.Contains(":Assets:0:0:240", record);
@@ -154,7 +154,7 @@ public sealed partial class WeaverTests
 
         // Each dynamic list carries a name:0:0:20 woven-table record.
         var attribute = Assert.Single(type.CustomAttributes, a =>
-            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+            a.AttributeType.FullName == "Acacia.Engine.CompilerServices.AcaciaWovenFieldsAttribute"
         );
         var record = (string)attribute.ConstructorArguments[2].Value;
         Assert.Contains(":Assets:0:0:241", record);

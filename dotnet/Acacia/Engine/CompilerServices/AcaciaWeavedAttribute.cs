@@ -1,4 +1,6 @@
-namespace Acacia.Engine;
+using System.ComponentModel;
+
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Injected by the Acacia IL weaver onto every game assembly it processes.
@@ -15,6 +17,7 @@ namespace Acacia.Engine;
 /// single, shared definition.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+[EditorBrowsable(EditorBrowsableState.Never)]
 [NoRustTwin("The C# weaver and source generator read this marker; Rust has no weaver.")]
 public sealed class AcaciaWeavedAttribute : Attribute
 {
