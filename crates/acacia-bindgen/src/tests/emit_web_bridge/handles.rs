@@ -45,7 +45,7 @@ const invoke = (name, args) => bridge.invoke(name, () => managed,
   () => { throw new Error('unexpected managed allocation'); }, () => {}, args);
 const handle = invoke('acacia_tilemap2d_tile_data_new', []);
 if (handle !== created) throw new Error(`created handle became ${handle}`);
-const status = invoke('acacia_tilemap2d_tile_data_set_tile', [handle, 1, 2, 3]);
+const status = invoke('acacia_tilemap2d_tile_data_set_tile', [handle, 1, 2, 3, 0]);
 if (status !== 0) throw new Error(`a write through the handle returned ${status}`);
 invoke('acacia_tilemap2d_tile_data_dispose', [handle]);
 if (disposed[0] !== created) throw new Error(`dispose received ${disposed[0]}`);

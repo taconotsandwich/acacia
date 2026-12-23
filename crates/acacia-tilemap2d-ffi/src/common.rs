@@ -50,18 +50,93 @@ pub(super) fn checked_tile_id(tileset: &Tileset2D, tile_id: i32) -> Result<u32, 
     Ok(tile_id as u32)
 }
 
+/// A real tile id with no tileset to check it against.
+pub(super) fn unchecked_tile_id(tile_id: i32) -> Result<u32, StatusCode> {
+    u32::try_from(tile_id).map_err(|_| {
+        set_last_error(&format!("tile id {tile_id} is neither -1 nor an index"));
+        StatusCode::InvalidArgument
+    })
+}
+
+/// The flip bits a cell crosses the boundary with.
+const FLIP_HORIZONTAL: u8 = 1;
+const FLIP_VERTICAL: u8 = 1 << 1;
+const FLIP_DIAGONAL: u8 = 1 << 2;
+const FLIP_BITS: u8 = FLIP_HORIZONTAL | FLIP_VERTICAL | FLIP_DIAGONAL;
+
+/// The cell `tile_id` and `flips` name: empty for `-1`, else the id `real_id`
+/// accepts with the flips. Clearing never calls `real_id`, so it needs no
+/// tileset. Flip bits past the three flips, or flips on an empty cell, are
+/// `InvalidArgument`.
+pub(super) fn cell_from(
+    tile_id: i32,
+    flips: u8,
+    real_id: impl FnOnce(i32) -> Result<u32, StatusCode>,
+) -> Result<TileCell2D, StatusCode> {
+    if flips & !FLIP_BITS != 0 {
+        set_last_error(&format!("flips {flips:#04x} set bits past the three flips"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    if tile_id == -1 {
+        if flips != 0 {
+            set_last_error("an empty cell has no flips");
+            return Err(StatusCode::InvalidArgument);
+        }
+        return Ok(TileCell2D::EMPTY);
+    }
+    Ok(TileCell2D::transformed(
+        real_id(tile_id)?,
+        flips & FLIP_HORIZONTAL != 0,
+        flips & FLIP_VERTICAL != 0,
+        flips & FLIP_DIAGONAL != 0,
+    ))
+}
+
 pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap2D, cell: IVec2) -> TileCell2D {
     if is_deferred()
         && let Some(pending) = overlay_get_tilemap_tile(e, cell.x, cell.y)
     {
-        return pending.map_or(TileCell2D::EMPTY, TileCell2D::new);
+        return pending;
     }
     tilemap.get_tile(cell)
 }
 
-/// The tile id crossing the boundary: `-1` for an empty cell.
-pub(super) fn tile_id_out(tile: TileCell2D) -> i32 {
-    tile.tile_id().and_then(|id| i32::try_from(id).ok()).unwrap_or(-1)
+/// The two outputs of a cell read: the tile id and its flip bits.
+pub(super) struct TileOut<'a> {
+    tile: Out<'a, i32>,
+    flips: Out<'a, u8>,
+}
+
+impl<'a> TileOut<'a> {
+    /// The outputs, or `InvalidArgument` naming the first missing one.
+    pub(super) fn new(tile: Out<'a, i32>, flips: Out<'a, u8>) -> Result<Self, StatusCode> {
+        if tile.is_null() {
+            return Err(report("out_tile", ArgError::Null { len: None }));
+        }
+        if flips.is_null() {
+            return Err(report("out_flips", ArgError::Null { len: None }));
+        }
+        Ok(Self { tile, flips })
+    }
+
+    /// Write `tile` as its id (`-1` for an empty cell) and its flip bits
+    /// (`0` for an empty cell).
+    pub(super) fn write(self, tile: TileCell2D) -> StatusCode {
+        self.tile
+            .write(tile.tile_id().and_then(|id| i32::try_from(id).ok()).unwrap_or(-1));
+        let mut flips = 0;
+        for (set, bit) in [
+            (tile.flip_horizontal(), FLIP_HORIZONTAL),
+            (tile.flip_vertical(), FLIP_VERTICAL),
+            (tile.flip_diagonal(), FLIP_DIAGONAL),
+        ] {
+            if set {
+                flips |= bit;
+            }
+        }
+        self.flips.write(flips);
+        StatusCode::Ok
+    }
 }
 
 /// The four outputs of a bounds read: the min cell, then the size.

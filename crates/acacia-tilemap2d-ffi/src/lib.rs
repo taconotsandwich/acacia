@@ -6,7 +6,8 @@
 //! [`Tileset2D`](acacia_tilemap::Tileset2D), and convert between world space and grid
 //! cells through the same projection math the renderer and the collider
 //! generator use. Tile ids cross the boundary as `i32` with `-1`
-//! meaning "empty cell". The managed `TileData2D` codec decodes, edits and
+//! meaning "empty cell", and a cell's flips as a `u8` of flip bits. The
+//! managed `TileData2D` codec decodes, edits and
 //! encodes `TileData2D` asset bytes through generational `u64` handles.
 //!
 //! This crate owns the tilemap domain's `#[unsafe(no_mangle)] extern "C"` exports. The

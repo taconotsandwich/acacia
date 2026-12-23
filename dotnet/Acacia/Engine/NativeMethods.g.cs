@@ -43889,21 +43889,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the tile id at a cell (-1 = empty, as every cell outside the bounds is).</summary>
+    /// <summary>Read the cell value: the tile id (-1 = empty, as every cell outside the bounds is) and its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). During deferred dispatch the calling script's own pending writes are visible.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap2d_get_tile_native(Entity entity, int x, int y, IntPtr out_tile);
+    private static partial StatusCode acacia_tilemap2d_get_tile_native(Entity entity, int x, int y, IntPtr out_tile, IntPtr out_flips);
 
-    internal static StatusCode acacia_tilemap2d_get_tile(Entity entity, int x, int y, IntPtr out_tile)
+    internal static StatusCode acacia_tilemap2d_get_tile(Entity entity, int x, int y, IntPtr out_tile, IntPtr out_flips)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap2d_get_tile_native(entity, x, y, out_tile);
+            return acacia_tilemap2d_get_tile_native(entity, x, y, out_tile, out_flips);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap2d_get_tile_native(entity, x, y, out_tile);
+            return acacia_tilemap2d_get_tile_native(entity, x, y, out_tile, out_flips);
         }
         finally
         {
@@ -43913,21 +43913,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Write the tile id at a cell (-1 clears). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids or a cell too far out to grow to fail with InvalidArgument.</summary>
+    /// <summary>Write the tile id at a cell (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids, other flip bits, flips on a clear or a cell too far out to grow to fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap2d_set_tile_native(Entity entity, int x, int y, int tile_id);
+    private static partial StatusCode acacia_tilemap2d_set_tile_native(Entity entity, int x, int y, int tile_id, byte flips);
 
-    internal static StatusCode acacia_tilemap2d_set_tile(Entity entity, int x, int y, int tile_id)
+    internal static StatusCode acacia_tilemap2d_set_tile(Entity entity, int x, int y, int tile_id, byte flips)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap2d_set_tile_native(entity, x, y, tile_id);
+            return acacia_tilemap2d_set_tile_native(entity, x, y, tile_id, flips);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap2d_set_tile_native(entity, x, y, tile_id);
+            return acacia_tilemap2d_set_tile_native(entity, x, y, tile_id, flips);
         }
         finally
         {
@@ -44298,21 +44298,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the tile id at a cell of a TileData2D handle (-1 = empty, which every cell outside the bounds is).</summary>
+    /// <summary>Read the cell value at a cell of a TileData2D handle: the tile id (-1 = empty, which every cell outside the bounds is) and its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap2d_tile_data_get_tile_native(ulong data, int x, int y, IntPtr out_tile);
+    private static partial StatusCode acacia_tilemap2d_tile_data_get_tile_native(ulong data, int x, int y, IntPtr out_tile, IntPtr out_flips);
 
-    internal static StatusCode acacia_tilemap2d_tile_data_get_tile(ulong data, int x, int y, IntPtr out_tile)
+    internal static StatusCode acacia_tilemap2d_tile_data_get_tile(ulong data, int x, int y, IntPtr out_tile, IntPtr out_flips)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap2d_tile_data_get_tile_native(data, x, y, out_tile);
+            return acacia_tilemap2d_tile_data_get_tile_native(data, x, y, out_tile, out_flips);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap2d_tile_data_get_tile_native(data, x, y, out_tile);
+            return acacia_tilemap2d_tile_data_get_tile_native(data, x, y, out_tile, out_flips);
         }
         finally
         {
@@ -44322,21 +44322,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Write the tile id at a cell of a TileData2D handle (-1 clears) as an untransformed cell. A tile outside the bounds grows them; the id is not checked against a tileset.</summary>
+    /// <summary>Write the tile id at a cell of a TileData2D handle (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). A tile outside the bounds grows them; the id is not checked against a tileset. Other flip bits or flips on a clear fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap2d_tile_data_set_tile_native(ulong data, int x, int y, int tile_id);
+    private static partial StatusCode acacia_tilemap2d_tile_data_set_tile_native(ulong data, int x, int y, int tile_id, byte flips);
 
-    internal static StatusCode acacia_tilemap2d_tile_data_set_tile(ulong data, int x, int y, int tile_id)
+    internal static StatusCode acacia_tilemap2d_tile_data_set_tile(ulong data, int x, int y, int tile_id, byte flips)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap2d_tile_data_set_tile_native(data, x, y, tile_id);
+            return acacia_tilemap2d_tile_data_set_tile_native(data, x, y, tile_id, flips);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap2d_tile_data_set_tile_native(data, x, y, tile_id);
+            return acacia_tilemap2d_tile_data_set_tile_native(data, x, y, tile_id, flips);
         }
         finally
         {

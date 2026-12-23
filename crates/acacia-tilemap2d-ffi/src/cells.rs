@@ -5,11 +5,11 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_tilemap::{TileCell2D, Tilemap2D, TilemapBoundsError2D, TilemapProjection};
+use acacia_tilemap::{Tilemap2D, TilemapBoundsError2D, TilemapProjection};
 use glam::IVec2;
 
 use crate::common::{
-    BoundsOut, bounds_error_status, checked_tile_id, loaded_tileset, observed_tile, tile_id_out, with_tilemap,
+    BoundsOut, TileOut, bounds_error_status, cell_from, checked_tile_id, loaded_tileset, observed_tile, with_tilemap,
     with_world,
 };
 
@@ -126,30 +126,38 @@ pub extern "C" fn acacia_tilemap2d_get_projection(entity: FfiEntity, out_project
     })
 }
 
-/// Read the tile id at a cell (`-1` = empty, which every cell outside the
-/// bounds is). During deferred dispatch the calling script's own pending
-/// `set_tile` writes are visible.
+/// Read the cell value: the tile id (`-1` = empty, which every cell outside
+/// the bounds is) and its flip bits (horizontal 1, vertical 2, diagonal 4;
+/// `0` for an empty cell). During deferred dispatch the calling script's own
+/// pending `set_tile` writes are visible.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap2d_get_tile(entity: FfiEntity, x: i32, y: i32, out_tile: Out<'_, i32>) -> StatusCode {
+pub extern "C" fn acacia_tilemap2d_get_tile(
+    entity: FfiEntity,
+    x: i32,
+    y: i32,
+    out_tile: Out<'_, i32>,
+    out_flips: Out<'_, u8>,
+) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if out_tile.is_null() {
-            return report("out_tile", ArgError::Null { len: None });
-        }
+        let out = match TileOut::new(out_tile, out_flips) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
         with_tilemap(entity, |_, e, tilemap| {
-            out_tile.write(tile_id_out(observed_tile(e, tilemap, IVec2::new(x, y))));
-            StatusCode::Ok
+            out.write(observed_tile(e, tilemap, IVec2::new(x, y)))
         })
     })
 }
 
-/// Write the tile id at a cell (`-1` clears). A tile outside the bounds grows
-/// them to hold the cell. Real ids are validated against the loaded tileset;
-/// the write defers like every other component setter during script
-/// dispatch, with read-through via `acacia_tilemap2d_get_tile`.
+/// Write the tile id at a cell (`-1` clears) with its flip bits (horizontal
+/// 1, vertical 2, diagonal 4; a clear takes `0`). A tile outside the bounds
+/// grows them to hold the cell. Real ids are validated against the loaded
+/// tileset; the write defers like every other component setter during
+/// script dispatch, with read-through via `acacia_tilemap2d_get_tile`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap2d_set_tile(entity: FfiEntity, x: i32, y: i32, tile_id: i32) -> StatusCode {
+pub extern "C" fn acacia_tilemap2d_set_tile(entity: FfiEntity, x: i32, y: i32, tile_id: i32, flips: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         // Validate against a read-only view first so the deferred path rejects
         // bad writes at call time instead of dropping them at flush time.
@@ -164,12 +172,9 @@ pub extern "C" fn acacia_tilemap2d_set_tile(entity: FfiEntity, x: i32, y: i32, t
                 return Err(StatusCode::ComponentNotFound);
             };
             let cell = IVec2::new(x, y);
-            let tile = if tile_id == -1 {
-                TileCell2D::EMPTY
-            } else {
-                let tileset = loaded_tileset(world, &tilemap)?;
-                TileCell2D::new(checked_tile_id(&tileset, tile_id)?)
-            };
+            let tile = cell_from(tile_id, flips, |id| {
+                checked_tile_id(&*loaded_tileset(world, &tilemap)?, id)
+            })?;
             // Growth that overflows is refused now; a deferred write that fails
             // at flush (bounds moved meanwhile, or no memory) is dropped.
             let bounds = tilemap.cell_bounds();
@@ -189,7 +194,7 @@ pub extern "C" fn acacia_tilemap2d_set_tile(entity: FfiEntity, x: i32, y: i32, t
 
         if is_deferred() {
             let e = acacia_core::Entity::from(entity);
-            overlay_record_tilemap_tile(e, cell.x, cell.y, tile.tile_id());
+            overlay_record_tilemap_tile(e, cell.x, cell.y, tile);
             push_world_command(move |world| {
                 if world.is_alive(e)
                     && let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e)

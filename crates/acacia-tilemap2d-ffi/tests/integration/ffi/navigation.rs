@@ -118,8 +118,8 @@ fn navigation_cell_query_observes_deferred_set_clear_and_growth() {
         let entity = spawn_tilemap(tileset, UVec2::ONE, vec![TileCell2D::new(2)]);
         enter_deferred();
         begin_script_overlay();
-        assert_eq!(acacia_tilemap2d_set_tile(entity, -3, 2, 1), StatusCode::Ok);
-        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, -3, 2, 1, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 0, 0), StatusCode::Ok);
         assert_eq!(
             query(|out| acacia_tilemap2d_cell_has_navigation(entity, -3, 2, out)),
             (StatusCode::Ok, 1)
@@ -128,7 +128,7 @@ fn navigation_cell_query_observes_deferred_set_clear_and_growth() {
             query(|out| acacia_tilemap2d_cell_has_navigation(entity, 0, 0, out)),
             (StatusCode::Ok, 1)
         );
-        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -1), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -1, 0), StatusCode::Ok);
         assert_eq!(
             query(|out| acacia_tilemap2d_cell_has_navigation(entity, 0, 0, out)),
             (StatusCode::Ok, 0)

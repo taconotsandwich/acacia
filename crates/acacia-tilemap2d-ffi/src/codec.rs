@@ -5,15 +5,15 @@
 //! on id `0` and `InvalidHandle` on an id that is not live.
 
 use acacia_core::RectInt;
+use acacia_ffi_abi::Out;
 use acacia_ffi_abi::SyncHandleTable;
-use acacia_ffi_abi::{ArgError, Out};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::binary_codec::{decode_handle, encode_handle};
-use acacia_scripting_core::{StatusCode, report};
-use acacia_tilemap::{TileCell2D, TileData2D};
+use acacia_tilemap::TileData2D;
 use glam::IVec2;
 
-use crate::common::{BoundsOut, bounds_error_status, tile_id_out};
+use crate::common::{BoundsOut, TileOut, bounds_error_status, cell_from, unchecked_tile_id};
 
 static TILE_DATA: SyncHandleTable<TileData2D> = SyncHandleTable::new();
 
@@ -113,39 +113,47 @@ pub extern "C" fn acacia_tilemap2d_tile_data_get_cell_bounds(
     })
 }
 
-/// Read the tile id at a cell (`-1` = empty, which every cell outside the
-/// bounds is).
+/// Read the cell value: the tile id (`-1` = empty, which every cell outside
+/// the bounds is) and its flip bits (horizontal 1, vertical 2, diagonal 4;
+/// `0` for an empty cell).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap2d_tile_data_get_tile(data: u64, x: i32, y: i32, out_tile: Out<'_, i32>) -> StatusCode {
+pub extern "C" fn acacia_tilemap2d_tile_data_get_tile(
+    data: u64,
+    x: i32,
+    y: i32,
+    out_tile: Out<'_, i32>,
+    out_flips: Out<'_, u8>,
+) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if out_tile.is_null() {
-            return report("out_tile", ArgError::Null { len: None });
-        }
+        let out = match TileOut::new(out_tile, out_flips) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
         match TILE_DATA.with_checked(data, "tile data", |data| data.get_tile(IVec2::new(x, y))) {
-            Ok(tile) => {
-                out_tile.write(tile_id_out(tile));
-                StatusCode::Ok
-            }
+            Ok(tile) => out.write(tile),
             Err(err) => err.into(),
         }
     })
 }
 
-/// Write the tile id at a cell (`-1` clears) as an untransformed cell. A
-/// tile outside the bounds grows them to hold the cell. The id is not
-/// checked against a tileset: the data names none.
+/// Write the tile id at a cell (`-1` clears) with its flip bits (horizontal
+/// 1, vertical 2, diagonal 4; a clear takes `0`). A tile outside the bounds
+/// grows them to hold the cell. The id is not checked against a tileset: the
+/// data names none.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap2d_tile_data_set_tile(data: u64, x: i32, y: i32, tile_id: i32) -> StatusCode {
+pub extern "C" fn acacia_tilemap2d_tile_data_set_tile(
+    data: u64,
+    x: i32,
+    y: i32,
+    tile_id: i32,
+    flips: u8,
+) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let tile = match tile_id {
-            -1 => TileCell2D::EMPTY,
-            id if id >= 0 => TileCell2D::new(id as u32),
-            _ => {
-                set_last_error(&format!("tile id {tile_id} is neither -1 nor an index"));
-                return StatusCode::InvalidArgument;
-            }
+        let tile = match cell_from(tile_id, flips, unchecked_tile_id) {
+            Ok(tile) => tile,
+            Err(status) => return status,
         };
         match TILE_DATA.with_mut_checked(data, "tile data", |data| data.set_tile(IVec2::new(x, y), tile)) {
             Ok(Ok(_)) => StatusCode::Ok,
