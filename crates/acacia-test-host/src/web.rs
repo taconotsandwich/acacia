@@ -201,7 +201,7 @@ impl WebWorker {
                 ) {
                     let message = failure.to_string();
                     rejected = Some(failure);
-                    return Err(message);
+                    return Err(message.into());
                 }
                 let mut selected = tests
                     .into_iter()
