@@ -167,7 +167,7 @@ internal static class TransformFrameCache
 
         state.DirtyLocal2D[key] = transform;
         state.Local2D[key] = transform;
-        state.World2D.Remove(key);
+        state.World2D.Clear();
         return true;
     }
 
@@ -177,7 +177,7 @@ internal static class TransformFrameCache
         if (state != null && state.World2D.TryGetValue(entity.Bits, out transform))
             return true;
 
-        FlushCommittedPhaseWritesForNativeRead();
+        CommitPendingWrites();
 
         transform = default;
         return false;
@@ -230,7 +230,7 @@ internal static class TransformFrameCache
 
         state.DirtyLocal3D[key] = transform;
         state.Local3D[key] = transform;
-        state.World3D.Remove(key);
+        state.World3D.Clear();
         return true;
     }
 
@@ -240,7 +240,7 @@ internal static class TransformFrameCache
         if (state != null && state.World3D.TryGetValue(entity.Bits, out transform))
             return true;
 
-        FlushCommittedPhaseWritesForNativeRead();
+        CommitPendingWrites();
 
         transform = default;
         return false;
@@ -259,30 +259,47 @@ internal static class TransformFrameCache
 
     internal static int PendingPhaseLocal3DWriteCountForTests => _state?.PhaseDirtyLocal3D.Count ?? 0;
 
-    internal static void FlushCommittedPhaseWritesForNativeRead()
+    /// <summary>
+    /// Hand every pending write to native, earlier callbacks' first. Native composes world
+    /// poses and copies local ones from the writes it holds, so it must hold them all before
+    /// it is read or before a teleport. The current callback keeps the writes made
+    /// before this point even when it throws afterwards.
+    /// </summary>
+    internal static void CommitPendingWrites()
     {
-        var state = _state;
-        if (state == null || !state.PhaseActive)
-            return;
-        if (state.PhaseDirtyLocal2D.Count == 0 && state.PhaseDirtyLocal3D.Count == 0)
-            return;
-
-        Flush(state.PhaseDirtyLocal2D, state.PhaseDirtyLocal3D);
-        state.PhaseDirtyLocal2D.Clear();
-        state.PhaseDirtyLocal3D.Clear();
-    }
-
-    internal static void CommitPendingWritesForTeleport()
-    {
-        FlushCommittedPhaseWritesForNativeRead();
         var state = _state;
         if (state == null)
             return;
+
+        if (state.PhaseDirtyLocal2D.Count > 0 || state.PhaseDirtyLocal3D.Count > 0)
+        {
+            Flush(state.PhaseDirtyLocal2D, state.PhaseDirtyLocal3D);
+            state.PhaseDirtyLocal2D.Clear();
+            state.PhaseDirtyLocal3D.Clear();
+        }
+
         if (state.DirtyLocal2D.Count == 0 && state.DirtyLocal3D.Count == 0)
             return;
         Flush(state.DirtyLocal2D, state.DirtyLocal3D);
+        if (state.PhaseActive)
+        {
+            foreach (var (bits, transform) in state.DirtyLocal2D)
+                state.PhaseLatestLocal2D[bits] = transform;
+            foreach (var (bits, transform) in state.DirtyLocal3D)
+                state.PhaseLatestLocal3D[bits] = transform;
+        }
         state.DirtyLocal2D.Clear();
         state.DirtyLocal3D.Clear();
+    }
+
+    /// <summary>Forget the world poses read so far, which a hierarchy change can move.</summary>
+    internal static void ForgetWorldPoses()
+    {
+        var state = _state;
+        if (state == null)
+            return;
+        state.World2D.Clear();
+        state.World3D.Clear();
     }
 
     internal static void RecordTeleport3D(Entity entity, FfiTransform3D transform)

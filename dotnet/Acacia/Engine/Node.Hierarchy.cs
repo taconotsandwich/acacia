@@ -59,6 +59,7 @@ public partial class Node
                 : NativeMethods.acacia_entity_set_parent(Inner, parent.Inner);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Node reparent failed", status));
+        TransformFrameCache.ForgetWorldPoses();
 
         if (saved3D is { } pose3D)
             Require<Transform3D>().SetWorldPose(pose3D);

@@ -174,7 +174,7 @@ public sealed partial class Transform2D : Component2D
         if (count == 0)
             return;
 
-        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+        TransformFrameCache.CommitPendingWrites();
 
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var ffiPositions = ArrayPool<Vec2>.Shared.Rent(count);
@@ -265,7 +265,7 @@ public sealed partial class Transform2D : Component2D
         if (count == 0)
             return;
 
-        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+        TransformFrameCache.CommitPendingWrites();
 
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
@@ -350,7 +350,7 @@ public sealed partial class Transform2D : Component2D
         if (count == 0)
             return;
 
-        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+        TransformFrameCache.CommitPendingWrites();
 
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var ffiPositions = ArrayPool<Vec2>.Shared.Rent(count);
@@ -398,7 +398,7 @@ public sealed partial class Transform2D : Component2D
         if (count == 0)
             return;
 
-        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+        TransformFrameCache.CommitPendingWrites();
 
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
@@ -541,7 +541,7 @@ public sealed partial class Transform2D : Component2D
         if (count == 0)
             return;
 
-        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+        TransformFrameCache.CommitPendingWrites();
 
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var ffiTransforms = ArrayPool<FfiTransform2D>.Shared.Rent(count);
