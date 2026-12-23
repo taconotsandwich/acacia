@@ -32,7 +32,8 @@ Package: none. Zone: runtime.
   the launcher reads in the directory `ACACIA_EDITOR_STARTUP_DIR` names.
 - Defines the single-instance launcher lock and socket name (`launcher`)
   over `launcher.lock` and `launcher.sock`, and `focus`. Serves the route
-  socket transport on Unix (`control`: `spawn`, `call`) for any handler.
+  socket transport on Unix (`control`: `spawn`, `call`) for any handler; a
+  failed accept is tried again, so the server outlasts it.
 
 ## Layout
 
@@ -133,11 +134,10 @@ Package: none. Zone: runtime.
 
 ## Testing
 
-- `src/tests/`: registry, undoable routes, envelope helpers, asset, build,
-  callback, event, field path, viewport and agentic session types; the job
-  board and store and the bounds of a result; who gets a project's editor lock
-  and what its record says; the control transport; the launcher lock and
-  `focus`; the startup files, snapshot updates and durations and their writing.
+- `src/tests/`: registry, undoable routes, envelope helpers, asset, build, callback, event, field
+  path, viewport and agentic session types; the job board and store and the bounds of a result; who
+  gets a project's editor lock and what its record says; the control transport and a failed accept;
+  the launcher lock and `focus`; the startup files, snapshot updates and durations and their writing.
 - `tests/integration/`: wire shapes, value accessors, route names, kinds,
   groups, result types, similar-name hints, the fingerprint, the registry
   contract, and source scans that keep route literals and wire types here.

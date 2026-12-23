@@ -30,6 +30,9 @@ pub mod dispatch;
 /// to a shutdown request (`ControlGuard::drop`) without losing partial input.
 const POLL_INTERVAL: Duration = Duration::from_millis(200);
 
+/// How long the server waits before it tries an accept that failed again.
+const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
+
 /// What one control server accepts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ControlLimits {
@@ -149,7 +152,14 @@ where
         .name("acacia-editor-control".to_string())
         .spawn({
             let stop = Arc::clone(&stop);
-            move || serve(listener, stop, limits, Arc::new(handler))
+            move || {
+                serve(
+                    move || listener.accept().map(|(stream, _)| stream),
+                    stop,
+                    limits,
+                    Arc::new(handler),
+                )
+            }
         })?;
     Ok(ControlGuard {
         stop,
@@ -216,16 +226,22 @@ fn prepare_socket(path: &std::path::Path) -> std::io::Result<()> {
     }
 }
 
-/// Accept connections until stopped, serving each on a thread of its own, and
-/// join them all before returning.
-fn serve<H>(listener: UnixListener, stop: Arc<AtomicBool>, limits: ControlLimits, handler: Arc<H>)
-where
+/// Serve each connection `accept` gives until stopped, each on a thread of its
+/// own, and join them all before returning. A failed accept is tried again
+/// after `ACCEPT_RETRY_DELAY`, so a moment without descriptors does not end the
+/// control server for good.
+fn serve<H>(
+    mut accept: impl FnMut() -> std::io::Result<UnixStream>,
+    stop: Arc<AtomicBool>,
+    limits: ControlLimits,
+    handler: Arc<H>,
+) where
     H: Fn(&str, &AtomicBool) -> String + Send + Sync + 'static,
 {
     let mut connections: Vec<JoinHandle<()>> = Vec::new();
     while !stop.load(Ordering::SeqCst) {
-        match listener.accept() {
-            Ok((stream, _)) => {
+        match accept() {
+            Ok(stream) => {
                 connections.retain(|connection| !connection.is_finished());
                 if connections.len() >= limits.max_connections {
                     refuse(stream, &stop, limits.max_connections);
@@ -250,7 +266,7 @@ where
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::park_timeout(POLL_INTERVAL);
             }
-            Err(_) => break,
+            Err(_) => std::thread::park_timeout(ACCEPT_RETRY_DELAY),
         }
     }
     // Each connection sees `stop` within one poll interval, or its client's

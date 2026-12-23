@@ -22,6 +22,7 @@ use super::wire::{
 };
 
 const ACCEPT_POLL_TICK: Duration = Duration::from_millis(15);
+const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
 const IO_POLL_TICK: Duration = Duration::from_millis(15);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -174,6 +175,19 @@ impl RemoteInspectionServer {
                 addr: local_addr,
                 source,
             })?;
+        Ok(Self::serving(config, session, registry, local_addr, move || {
+            listener.accept().map(|(stream, _)| stream)
+        }))
+    }
+
+    /// A server at `local_addr` that serves each connection `accept` gives.
+    pub(crate) fn serving(
+        config: RemoteInspectConfig,
+        session: PlaySessionId,
+        registry: InspectionRegistry,
+        local_addr: SocketAddr,
+        accept: impl FnMut() -> io::Result<TcpStream> + Send + 'static,
+    ) -> Self {
         let shared = Arc::new(ServerShared {
             session,
             token: config.token,
@@ -185,16 +199,16 @@ impl RemoteInspectionServer {
         let thread_shared = Arc::clone(&shared);
         let accept_thread = std::thread::Builder::new()
             .name("acacia-inspect-listen".to_owned())
-            .spawn(move || accept_loop(listener, thread_shared))
+            .spawn(move || accept_loop(accept, thread_shared))
             .expect("spawn remote inspection listener");
-        Ok(Self {
+        Self {
             inner: Arc::new(ServerInner {
                 local_addr,
                 shared,
                 registry: Mutex::new(registry),
                 accept_thread: Mutex::new(Some(accept_thread)),
             }),
-        })
+        }
     }
 
     /// Bind using every inspection provider registered in `world`.
@@ -295,12 +309,15 @@ impl RemoteInspectionServer {
     }
 }
 
-fn accept_loop(listener: TcpListener, shared: Arc<ServerShared>) {
+/// Serves each connection `accept` gives until the server stops. A failed
+/// accept is tried again after `ACCEPT_RETRY_DELAY`, so a moment without
+/// descriptors does not end the server for good.
+fn accept_loop(mut accept: impl FnMut() -> io::Result<TcpStream>, shared: Arc<ServerShared>) {
     let mut conns: Vec<JoinHandle<()>> = Vec::new();
     while !shared.stop.load(Ordering::Relaxed) {
         conns.retain(|handle| !handle.is_finished());
-        match listener.accept() {
-            Ok((stream, _)) => {
+        match accept() {
+            Ok(stream) => {
                 // BSD/macOS inherits the non-blocking flag from the listener.
                 let _ = stream.set_nonblocking(false);
                 let conn_shared = Arc::clone(&shared);
@@ -314,7 +331,7 @@ fn accept_loop(listener: TcpListener, shared: Arc<ServerShared>) {
             Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
                 std::thread::sleep(ACCEPT_POLL_TICK);
             }
-            Err(_) => break,
+            Err(_) => std::thread::sleep(ACCEPT_RETRY_DELAY),
         }
     }
     for handle in conns {

@@ -54,10 +54,10 @@ Package: `acacia-core`. Zone: runtime.
   `Unsupported` by default. `RemoteInspectionClient` implements it here;
   `acacia-editor-runtime` and `acacia-editor-play` implement it for
   in-process and child-process sessions.
-- `RemoteInspectionServer`: a listener thread that queues requests for
-  the world thread; `drain_captures` answers captures on a paused frame,
-  `drain` answers everything, and `attach_frame_demand` wakes the
-  runtime when a request arrives.
+- `RemoteInspectionServer`: a listener thread, which tries a failed
+  accept again, queues requests for the world thread; `drain_captures`
+  answers captures on a paused frame, `drain` answers everything, and
+  `attach_frame_demand` wakes the runtime when a request arrives.
 
 ## Flow
 
@@ -133,8 +133,8 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
   and command through a transport, and the default transport.
 - `src/tests/remote.rs` (with `remote`): token parsing and verification,
   frame reassembly and limits, TCP and WebSocket round trips, rejected
-  tokens and stale sessions, a stalled peer, and a later `ServerHello`
-  that changes the session, repeats it or is refused.
+  tokens and stale sessions, a stalled peer, a failed accept, and a later
+  `ServerHello` that changes the session, repeats it or is refused.
 - `src/tests/profiler_provider.rs` (with `profiler`): the profiler plugin and
   provider end to end.
 - `breadth.acacia-inspection` runs the default features, so the remote
