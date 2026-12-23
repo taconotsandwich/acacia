@@ -222,7 +222,7 @@ public sealed class RouteTests
     }
 
     [Fact]
-    public void Abandoning_forgets_an_uncooperative_task_and_the_session_continues_it()
+    public void Abandoning_forgets_an_uncooperative_task_and_retirement_waits_for_it()
     {
         var key = Guid.NewGuid().ToString();
         var gate = new TaskCompletionSource();
@@ -247,6 +247,9 @@ public sealed class RouteTests
                 abandoned.GetProperty("outcome").GetProperty("error").GetProperty("code").GetString()
             );
             Assert.Throws<InvalidOperationException>(() => Call(session, "routePoll", "job"));
+            // The forgotten task still runs the session's code, so the code stays loaded.
+            Assert.Throws<InvalidOperationException>(() => session.Dispose());
+            Assert.Null(session.UnloadedContext);
 
             gate.SetResult();
             // The session runs one queue, so any pump continues the abandoned
@@ -256,11 +259,59 @@ public sealed class RouteTests
 
             session.Dispose();
             Assert.Empty(session.Routes.List());
+            Assert.NotNull(session.UnloadedContext);
         }
         finally
         {
             gate.TrySetResult();
             AppDomain.CurrentDomain.SetData(key, null);
+        }
+    }
+
+    [Fact]
+    public void Retirement_cancels_the_pending_work_and_waits_until_it_settles()
+    {
+        var gate = new TaskCompletionSource();
+        var steps = new List<string>();
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
+            typeof(RouteTests).Assembly.Location,
+        ]);
+        try
+        {
+            var cancel = Call(session, "routeStart", "cancel", "Tests.Editor.Session.Cancel");
+            Assert.Equal("pending", cancel.GetProperty("status").GetString());
+            session.Invoke(ResumeThenWait);
+            Assert.Empty(steps);
+
+            Assert.Throws<InvalidOperationException>(() => session.Dispose());
+            Assert.Equal(new[] { "resumed" }, steps);
+            Assert.Equal(
+                "cancelled",
+                Call(session, "routePoll", "cancel")
+                    .GetProperty("outcome")
+                    .GetProperty("error")
+                    .GetProperty("code")
+                    .GetString()
+            );
+            Assert.Null(session.UnloadedContext);
+
+            gate.SetResult();
+            Assert.Equal(1, session.Tick());
+            session.Dispose();
+            Assert.Equal(new[] { "resumed", "finished" }, steps);
+            Assert.NotNull(session.UnloadedContext);
+        }
+        finally
+        {
+            gate.TrySetResult();
+        }
+
+        async void ResumeThenWait()
+        {
+            await Task.Yield();
+            steps.Add("resumed");
+            await gate.Task;
+            steps.Add("finished");
         }
     }
 

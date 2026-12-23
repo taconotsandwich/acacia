@@ -82,16 +82,20 @@ internal sealed partial class RouteRegistry
             var args = call.TryGetProperty("args", out var value)
                 ? value.Clone()
                 : JsonSerializer.SerializeToElement(new { });
-            var cancellation = new CancellationTokenSource();
+            // Stopping the session cancels every invocation it started.
+            var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_context.Stopping);
             Task<object>? task = null;
             _context.Run(() => task = Invoke(name, args, cancellation.Token));
+            _context.Track(task!);
             _pending.Add(id, new(task!, cancellation));
         }
         if (!_pending.TryGetValue(id, out var invocation))
             throw new InvalidOperationException("Invocation is no longer pending");
         if (operation == "routeAbandon")
         {
-            // The handler may still read its token, so the source stays undisposed.
+            // The handler may still read its token, so the source stays
+            // undisposed, and the session waits for the task to end before
+            // its code unloads.
             _pending.Remove(id);
             return new
             {
@@ -117,22 +121,5 @@ internal sealed partial class RouteRegistry
             ? new { error = new { code = "cancellation_failed", message } }
             : invocation.Task.GetAwaiter().GetResult();
         return new { status = "complete", outcome };
-    }
-
-    // A cooperative cancellation can require several host ticks. Keep the
-    // session and its load context intact until every task has settled.
-    public bool TryStop()
-    {
-        if (_pending.Count == 0)
-            return true;
-        foreach (var invocation in _pending.Values)
-            _context.Run(invocation.Cancel);
-        _context.Pump();
-        if (_pending.Values.Any(invocation => !invocation.Task.IsCompleted))
-            return false;
-        foreach (var invocation in _pending.Values)
-            invocation.Cancellation.Dispose();
-        _pending.Clear();
-        return true;
     }
 }

@@ -287,10 +287,14 @@ internal static partial class EditorPluginBootstrap
                 return Array.Empty<EditorWindowState>();
             }
 
+            // A cooperative cancellation can take several ticks. Keep the
+            // session and its load context intact until its work has settled.
             var stopped = false;
-            Invoke(() => stopped = Routes.TryStop());
+            Invoke(() => stopped = _host.Context.TryStop());
             if (!stopped)
-                throw new InvalidOperationException("Routes are still cancelling; retry retirement after they settle");
+                throw new InvalidOperationException(
+                    "Editor code still has work pending; retry retirement after it settles"
+                );
 
             var captured = Array.Empty<EditorWindowState>();
             try
@@ -349,6 +353,7 @@ internal static partial class EditorPluginBootstrap
                 // Before the unload: no handler may run once the code is
                 // going, and none may keep the load context alive.
                 _host.Events.Close();
+                _host.Context.Close();
                 _bridge?.Retire();
                 _bridge = null;
                 _hooks = Array.Empty<EditorHookEntry>();
