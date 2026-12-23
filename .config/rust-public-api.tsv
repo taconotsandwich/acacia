@@ -2104,14 +2104,11 @@ acacia-cloth	Acacia.Engine	struct	Cloth			script
 acacia-cloth	Acacia.Engine	struct	ClothSkinningCoefficient		pub_fields=max_distance,collision_sphere_distance	script
 acacia-cloth	Acacia.Engine	variant	ClothConfigError	NegativeOrNonFinite	data	script
 acacia-cloth	Acacia.Engine	variant	ClothConfigError	NonFiniteVec3	data	script
-acacia-cloth	Acacia.Engine	variant	ClothConfigError	NonPositiveOrNonFinite	data	script
 acacia-cloth	Acacia.Engine	variant	ClothConfigError	OutOfUnitInterval	data	script
 acacia-cloth	Acacia.Engine	variant	ClothConfigError	ZeroSolverFrequency	unit	script
 acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NegativeOrNonFinite	field		script
 acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NegativeOrNonFinite	value		script
 acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NonFiniteVec3	field		script
-acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NonPositiveOrNonFinite	field		script
-acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NonPositiveOrNonFinite	value		script
 acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::OutOfUnitInterval	field		script
 acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::OutOfUnitInterval	value		script
 acacia-collections	Acacia.Engine	enum	OverflowPolicy			script

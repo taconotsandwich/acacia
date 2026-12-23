@@ -1,10 +1,11 @@
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::FixedTimestep;
+use acacia_physics3d::{Collider3D, ColliderShape3D};
 use glam::Vec3;
 
 use super::simulate;
-use crate::cloth_data::{Cloth, ClothParticle, ClothSkinningCoefficient, ClothSphereCollider, SphereColliderDef};
+use crate::cloth_data::{Cloth, ClothParticle, ClothSkinningCoefficient, SphereColliderDef};
 use crate::generate::ClothGeometry;
 use crate::simulation_plugin::ClothSimulationPlugin;
 
@@ -52,12 +53,21 @@ fn curtain_geometry() -> ClothGeometry {
 fn simulation_app() -> App {
     let mut app = App::new();
     app.add_plugin(ClothSimulationPlugin);
+    app.world.register_component::<Collider3D>("Collider3D");
     app.add_resource(FixedTimestep {
         fixed_delta_secs: FIXED_DT,
         delta_secs: FIXED_DT,
         ..FixedTimestep::new()
     });
     app
+}
+
+/// A body carrying a sphere collider of `radius`, to be listed by a cloth.
+fn sphere_body(app: &mut App, radius: f32) -> Entity {
+    let body = app.world.spawn();
+    let collider = Collider3D::default().with_shape(ColliderShape3D::Sphere { radius });
+    app.world.insert(body, collider);
+    body
 }
 
 fn place_sphere(app: &mut App, body: Entity, center: Vec3) {
@@ -71,7 +81,7 @@ fn place_sphere(app: &mut App, body: Entity, center: Vec3) {
 
 fn sweep_metrics(solver_frequency: u32) -> SweepMetrics {
     let mut app = simulation_app();
-    let body = app.world.spawn();
+    let body = sphere_body(&mut app, SPHERE_RADIUS);
     // The sphere intersects the curtain plane by 0.1 at mid-curtain height.
     // Its sinusoid has peak speed amplitude * angular speed = 0.9.
     place_sphere(
@@ -87,11 +97,7 @@ fn sweep_metrics(solver_frequency: u32) -> SweepMetrics {
         damping: 0.1,
         use_gravity: true,
         gravity: Vec3::new(0.0, -9.81, 0.0),
-        sphere_colliders: vec![ClothSphereCollider {
-            entity: body,
-            center: Vec3::ZERO,
-            radius: SPHERE_RADIUS,
-        }],
+        colliders: vec![body],
         ..Default::default()
     };
     curtain_geometry().apply_to(&mut cloth);
@@ -201,7 +207,7 @@ fn static_sphere_deep_overlap_does_not_impart_velocity() {
 fn moving_sphere_imparts_only_its_own_speed() {
     let collider_speed = 0.6;
     let mut app = simulation_app();
-    let body = app.world.spawn();
+    let body = sphere_body(&mut app, 1.0);
     place_sphere(&mut app, body, Vec3::ZERO);
     let cloth_entity = app.world.spawn();
     app.world.insert(
@@ -210,11 +216,7 @@ fn moving_sphere_imparts_only_its_own_speed() {
             solver_frequency: 8,
             use_gravity: false,
             particles: vec![ClothParticle::new(Vec3::X, 1.0)],
-            sphere_colliders: vec![ClothSphereCollider {
-                entity: body,
-                center: Vec3::ZERO,
-                radius: 1.0,
-            }],
+            colliders: vec![body],
             ..Default::default()
         },
     );

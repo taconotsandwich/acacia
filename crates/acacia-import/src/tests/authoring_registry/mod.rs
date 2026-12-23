@@ -736,6 +736,61 @@ fn a_component_reference_to_a_removed_node_is_emptied() {
     assert_eq!(server, file);
 }
 
+/// A component's list of node references drops each entry that names a
+/// removed node, as saving the list leaves out a deleted target, and keeps the
+/// other entries in order.
+#[test]
+fn a_component_reference_list_drops_the_entries_of_removed_nodes() {
+    let mut authoring = authoring_components();
+    let layers = authoring.registry.get_by_name("RenderLayers").unwrap();
+    let key = acacia_api_desc::DescriptorKey::new("acacia.test.Rope").unwrap();
+    let mut descriptor = ComponentDescriptor::new(key, "Rope", layers.component_descriptor.dimension);
+    let element = Box::new(FieldType::EntityRef);
+    descriptor.fields = vec![acacia_api_desc::FieldDescriptor::new(
+        "Anchors",
+        FieldType::Array { element },
+    )];
+    let rope = acacia_node::NodeComponentDescriptor::with_component_descriptor(
+        "Rope",
+        descriptor,
+        layers.type_id,
+        layers.deserialize_fn.clone(),
+        Vec::new(),
+    );
+    authoring.registry.register_custom(rope);
+    let removed_id = id(0xabcdef);
+    let anchors = [
+        removed_id.to_string(),
+        id(1).to_string(),
+        format!(" {} ", removed_id.simple()),
+        String::new(),
+    ];
+    let anchors = Value::Array(anchors.map(Value::String).into());
+    let file = canonical(
+        &authoring,
+        vec![
+            with_role(node(0xabcdef, "Spawner", None), "server"),
+            node(1, "Ground", None),
+            with_component(node(2, "Line", None), "Rope", &[("Anchors", anchors)]),
+        ],
+    );
+    let descriptor = &authoring.registry.get_by_name("Rope").unwrap().component_descriptor;
+    let anchors = |file: &NodeFile| -> Value {
+        let payload = &file.nodes.last().unwrap().components[&component_storage_key(descriptor.id)];
+        let fields = decode_component_fields(descriptor, &payload.as_table().unwrap()[COMPONENT_FIELDS_FIELD]);
+        fields.unwrap()["Anchors"].clone()
+    };
+
+    let (client, removed) = filtered(&authoring, &file, RuntimeRole::Client).unwrap();
+    assert_eq!(removed, ["Spawner"]);
+    let kept = vec![Value::String(id(1).to_string()), Value::String(String::new())];
+    assert_eq!(anchors(&client), Value::Array(kept));
+
+    let (server, removed) = filtered(&authoring, &file, RuntimeRole::Server).unwrap();
+    assert_eq!(removed, NOTHING);
+    assert_eq!(server, file);
+}
+
 /// A script field holds the id of its target and looks it up when a script uses
 /// it, so the id of a removed node finds nothing, as a destroyed node's does.
 #[test]

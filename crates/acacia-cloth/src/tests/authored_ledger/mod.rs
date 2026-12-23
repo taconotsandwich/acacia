@@ -78,6 +78,12 @@ const CLOTH_CLAIMS: &[Entry] = &[
         ),
     ),
     (
+        "colliders",
+        Claim::Consumed(
+            "collider_sync::cloth_collider_sync_system places each listed sphere or capsule Collider3D every tick",
+        ),
+    ),
+    (
         "damping",
         Claim::Consumed("solver::simulate scales every particle's velocity by one minus it"),
     ),

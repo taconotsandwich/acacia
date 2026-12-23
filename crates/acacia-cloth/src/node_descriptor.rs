@@ -1,13 +1,22 @@
 use acacia_api_desc as desc;
-use acacia_node::NodeComponentRegistry;
+use acacia_node::node_component::with_entity_ref_list;
+use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry};
 
 use crate::Cloth;
 
+/// Register `Cloth`'s descriptor and codecs. Its `colliders` save as node ids
+/// and load back as the entities those nodes are.
 pub fn register_cloth_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("Cloth").is_some() {
         return;
     }
-    registry.register_with_default_component_descriptor::<Cloth>("Cloth", cloth_descriptor());
+    let registration = NodeComponentDescriptor::serde_with_default::<Cloth>("Cloth", cloth_descriptor());
+    registry.register_custom(with_entity_ref_list::<Cloth>(
+        registration,
+        "colliders",
+        |cloth| cloth.colliders.as_slice(),
+        |cloth, colliders| cloth.colliders = colliders,
+    ));
 }
 
 fn cloth_descriptor() -> desc::ComponentDescriptor {
@@ -100,6 +109,14 @@ fn cloth_descriptor() -> desc::ComponentDescriptor {
             "world_collision_distance",
             "World Collision Distance",
             desc::FieldType::F32,
+        ),
+        // Nodes whose sphere or capsule `Collider3D` the cloth collides with.
+        field(
+            "colliders",
+            "Colliders",
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::EntityRef),
+            },
         ),
         field("solver_frequency", "Solver Frequency", desc::FieldType::U32),
     ];

@@ -4,7 +4,6 @@ use acacia_cloth::Cloth;
 use acacia_core::Entity;
 use acacia_scripting_core::checked_write;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 pub(super) const CLOTH_OVERLAY_KEY: &str = "acacia.cloth.data";
@@ -31,21 +30,6 @@ where
     V: Clone + Send + Sync + 'static,
 {
     write_cloth(entity, |_| Ok::<_, &'static str>(value), apply)
-}
-
-pub(super) fn check_collider_alive(collider: FfiEntity) -> Result<Entity, StatusCode> {
-    let collider = Entity::from(collider);
-    match read_world(|world| world.is_alive(collider)) {
-        Some(true) => Ok(collider),
-        Some(false) => {
-            set_last_error("collider entity is not alive");
-            Err(StatusCode::EntityDead)
-        }
-        None => {
-            set_last_error("no world pointer set");
-            Err(StatusCode::InternalError)
-        }
-    }
 }
 
 pub(super) fn reject_error<E: Display>(error: E) -> StatusCode {

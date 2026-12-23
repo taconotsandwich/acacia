@@ -4,10 +4,9 @@
 //! enforcing validation before modifying `Cloth`; `cloth_particles_mut` gives
 //! other engine crates the simulated particles scripts never see.
 
-use acacia_core::Entity;
 use glam::Vec3;
 
-use crate::cloth_data::{Cloth, ClothCapsuleCollider, ClothConfigError, ClothParticle, ClothSphereCollider};
+use crate::cloth_data::{Cloth, ClothConfigError, ClothParticle};
 
 fn check_unit(field: &'static str, value: f32) -> Result<f32, ClothConfigError> {
     if value.is_finite() && (0.0..=1.0).contains(&value) {
@@ -22,14 +21,6 @@ fn check_non_negative(field: &'static str, value: f32) -> Result<f32, ClothConfi
         Ok(value)
     } else {
         Err(ClothConfigError::NegativeOrNonFinite { field, value })
-    }
-}
-
-fn check_positive(field: &'static str, value: f32) -> Result<f32, ClothConfigError> {
-    if value.is_finite() && value > 0.0 {
-        Ok(value)
-    } else {
-        Err(ClothConfigError::NonPositiveOrNonFinite { field, value })
     }
 }
 
@@ -119,53 +110,6 @@ pub fn check_set_solver_frequency(_current: &Cloth, value: u32) -> Result<u32, C
 
 pub fn apply_set_solver_frequency(target: &mut Cloth, value: u32) {
     target.solver_frequency = value;
-}
-
-pub fn check_add_capsule_collider(
-    _current: &Cloth,
-    collider: ClothCapsuleCollider,
-) -> Result<ClothCapsuleCollider, ClothConfigError> {
-    check_finite_vec3("capsule start", collider.start)?;
-    check_finite_vec3("capsule end", collider.end)?;
-    check_positive("capsule radius", collider.radius)?;
-    Ok(collider)
-}
-
-pub fn apply_add_capsule_collider(target: &mut Cloth, collider: ClothCapsuleCollider) {
-    target.capsule_colliders.push(collider);
-}
-
-pub fn check_add_sphere_collider(
-    _current: &Cloth,
-    collider: ClothSphereCollider,
-) -> Result<ClothSphereCollider, ClothConfigError> {
-    check_finite_vec3("sphere center", collider.center)?;
-    check_positive("sphere radius", collider.radius)?;
-    Ok(collider)
-}
-
-pub fn apply_add_sphere_collider(target: &mut Cloth, collider: ClothSphereCollider) {
-    target.sphere_colliders.push(collider);
-}
-
-pub fn apply_remove_collider(target: &mut Cloth, collider: Entity) {
-    target.capsule_colliders.retain(|capsule| capsule.entity != collider);
-    target.sphere_colliders.retain(|sphere| sphere.entity != collider);
-}
-
-pub fn apply_clear_colliders(target: &mut Cloth) {
-    target.capsule_colliders.clear();
-    target.sphere_colliders.clear();
-}
-
-/// The capsule colliders the cloth carries, in the order scripts added them.
-pub fn cloth_capsule_colliders(cloth: &Cloth) -> &[ClothCapsuleCollider] {
-    &cloth.capsule_colliders
-}
-
-/// The sphere colliders the cloth carries, in the order scripts added them.
-pub fn cloth_sphere_colliders(cloth: &Cloth) -> &[ClothSphereCollider] {
-    &cloth.sphere_colliders
 }
 
 /// The cloth's simulated particles.

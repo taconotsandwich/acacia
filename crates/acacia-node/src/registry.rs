@@ -196,7 +196,7 @@ impl NodeComponentRegistry {
             name,
             ComponentDimension::Any,
         );
-        self.register_custom(serde_default_descriptor::<T>(name, component));
+        self.register_custom(NodeComponentDescriptor::serde_with_default::<T>(name, component));
     }
 
     pub fn register_with_default_and_fields<T: 'static + NodeRegistrationComponent + Default>(
@@ -210,7 +210,7 @@ impl NodeComponentRegistry {
             ComponentDimension::Any,
         );
         component.fields = fields;
-        self.register_custom(serde_default_descriptor::<T>(name, component));
+        self.register_custom(NodeComponentDescriptor::serde_with_default::<T>(name, component));
     }
 
     pub fn register_with_default_component_descriptor<T: 'static + NodeRegistrationComponent + Default>(
@@ -218,7 +218,10 @@ impl NodeComponentRegistry {
         name: &'static str,
         component_descriptor: ComponentDescriptor,
     ) {
-        self.register_custom(serde_default_descriptor::<T>(name, component_descriptor));
+        self.register_custom(NodeComponentDescriptor::serde_with_default::<T>(
+            name,
+            component_descriptor,
+        ));
     }
 
     pub fn register_custom(&mut self, descriptor: NodeComponentDescriptor) {
@@ -435,38 +438,46 @@ fn serde_descriptor<T: 'static + NodeRegistrationComponent>(
     descriptor
 }
 
-fn serde_default_descriptor<T: 'static + NodeRegistrationComponent + Default>(
-    name: &'static str,
-    component_descriptor: ComponentDescriptor,
-) -> NodeComponentDescriptor {
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        name,
-        component_descriptor,
-        ComponentTypeId::of::<T>(),
-        deserialize_for::<T>(),
-        Vec::new(),
-    );
-    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-    let descriptor = {
-        let serialize_fn: SerializeFn = Arc::new(|world, entity| {
-            world
-                .get_component::<T>(entity)
-                .map(|component| acacia_binary::to_value(&*component))
-                .transpose()
-                .map_err(|error| NodeError::ComponentSerialize {
+impl NodeComponentDescriptor {
+    /// Serde codecs for `T` under `component_descriptor`, with `T::default()`
+    /// as the default value: the registration
+    /// [`NodeComponentRegistry::register_with_default_component_descriptor`]
+    /// registers. A component whose registration is wrapped before it is
+    /// registered, such as by [`crate::node_component::with_entity_ref_list`],
+    /// starts from it.
+    pub fn serde_with_default<T: 'static + NodeRegistrationComponent + Default>(
+        name: &'static str,
+        component_descriptor: ComponentDescriptor,
+    ) -> Self {
+        let descriptor = Self::with_component_descriptor(
+            name,
+            component_descriptor,
+            ComponentTypeId::of::<T>(),
+            deserialize_for::<T>(),
+            Vec::new(),
+        );
+        #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+        let descriptor = {
+            let serialize_fn: SerializeFn = Arc::new(|world, entity| {
+                world
+                    .get_component::<T>(entity)
+                    .map(|component| acacia_binary::to_value(&*component))
+                    .transpose()
+                    .map_err(|error| NodeError::ComponentSerialize {
+                        component: core::any::type_name::<T>().to_string(),
+                        message: error.to_string(),
+                    })
+            });
+            let default_fn: DefaultFn = Arc::new(|| {
+                acacia_binary::to_value(T::default()).map_err(|error| NodeError::ComponentSerialize {
                     component: core::any::type_name::<T>().to_string(),
                     message: error.to_string(),
                 })
-        });
-        let default_fn: DefaultFn = Arc::new(|| {
-            acacia_binary::to_value(T::default()).map_err(|error| NodeError::ComponentSerialize {
-                component: core::any::type_name::<T>().to_string(),
-                message: error.to_string(),
-            })
-        });
-        descriptor.with_authoring(serialize_fn, Some(default_fn))
-    };
-    descriptor
+            });
+            descriptor.with_authoring(serialize_fn, Some(default_fn))
+        };
+        descriptor
+    }
 }
 
 fn find_field_path_by_id(

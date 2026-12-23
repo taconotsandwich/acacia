@@ -1632,14 +1632,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_set_step_height();
         #[cfg(feature = "acacia-cloth")]
-        fn acacia_cloth_add_capsule_collider();
-        #[cfg(feature = "acacia-cloth")]
-        fn acacia_cloth_add_sphere_collider();
-        #[cfg(feature = "acacia-cloth")]
-        fn acacia_cloth_clear_colliders();
-        #[cfg(feature = "acacia-cloth")]
-        fn acacia_cloth_remove_collider();
-        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_bend_stiffness();
         #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_damping();
@@ -5873,14 +5865,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_character_controller3d_set_slope_limit as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_set_step_height as *const () as usize);
-    #[cfg(feature = "acacia-cloth")]
-    black_box(acacia_cloth_add_capsule_collider as *const () as usize);
-    #[cfg(feature = "acacia-cloth")]
-    black_box(acacia_cloth_add_sphere_collider as *const () as usize);
-    #[cfg(feature = "acacia-cloth")]
-    black_box(acacia_cloth_clear_colliders as *const () as usize);
-    #[cfg(feature = "acacia-cloth")]
-    black_box(acacia_cloth_remove_collider as *const () as usize);
     #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_bend_stiffness as *const () as usize);
     #[cfg(feature = "acacia-cloth")]
