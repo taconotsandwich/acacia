@@ -1,42 +1,44 @@
-use acacia_ecs::world::World;
+//! The `Collider3D` property exports, and what every collider export shares:
+//! the entity must be alive and already have a collider, a world must be bound,
+//! and a deferred write reads back at once and lands in the world at the flush.
 
+use acacia_core::{CombineMode, Entity};
+use acacia_ecs::CollisionFilter;
+use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
-use acacia_physics3d::{Collider3D, ColliderProps3D};
-use acacia_physics3d_ffi::collider::{
-    COLLIDER_TYPE_BOX, COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_MESH, COLLIDER_TYPE_SPHERE, acacia_box_collider3d_get,
-    acacia_box_collider3d_set, acacia_capsule_collider3d_get, acacia_capsule_collider3d_set,
-    acacia_collider_props3d_get, acacia_collider_props3d_set, acacia_collider3d_get_type, acacia_cone_collider_get,
-    acacia_cone_collider_set, acacia_cylinder_collider_get, acacia_cylinder_collider_set,
-    acacia_heightfield_collider_set, acacia_mesh_collider_set, acacia_sphere_collider_set,
-};
-use acacia_physics3d_ffi::ffi_types::{
-    FfiBoxCollider, FfiCapsuleCollider, FfiColliderProps, FfiConeCollider, FfiCylinderCollider, FfiSphereCollider,
-};
+use acacia_physics3d::{Collider3D, ColliderShape3D};
+use acacia_physics3d_ffi::collider::{acacia_collider3d_get_props, acacia_collider3d_set_props};
+use acacia_physics3d_ffi::ffi_types::{FfiColliderProps3D, FfiColliderShapeKind3D};
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_scripting_core::ffi::entity::acacia_entity_create;
-use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::ffi::entity::acacia_entity_destroy;
+use acacia_scripting_core::ffi::world_ptr::{WorldScope, enter_world};
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use glam::Vec3;
 
-use crate::written;
+use crate::collider_shape::{ShapeData, set_shape, shape_data, shape_of};
+use crate::{blank_shape, sphere_shape, written};
 
-/// A box no case sets: every half extent is zero.
-const EMPTY_BOX: FfiBoxCollider = FfiBoxCollider {
-    half_extents: Vec3::ZERO,
+/// A props slot no case reads back: its density is zero, which no collider
+/// holds.
+const UNREAD_PROPS: FfiColliderProps3D = FfiColliderProps3D {
+    collision_membership: 0,
+    collision_mask: 0,
+    offset: Vec3::ZERO,
+    friction: 0.0,
+    restitution: 0.0,
+    density: 0.0,
+    contact_skin: 0.0,
+    is_trigger: 0,
+    friction_combine: 0,
+    restitution_combine: 0,
 };
 
-/// The props a collider starts with; every case sets a nonzero offset.
-fn default_props() -> FfiColliderProps {
-    ColliderProps3D::default().into()
-}
-
-fn setup_world() -> World {
+pub(crate) fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<Collider3D>("Collider3D");
-    world.register_component::<ColliderProps3D>("ColliderProps3D");
     world
 }
 
@@ -46,194 +48,165 @@ fn reset_dispatch_state() {
     clear_commands();
 }
 
-#[test]
-fn collider_props_round_trip() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let props = FfiColliderProps {
-            collision_membership: 1,
-            collision_mask: u32::MAX,
-            offset: Vec3::new(1.0, 2.0, 3.0),
-            friction: 0.3,
-            restitution: 0.8,
-            density: 5.0,
-            contact_skin: 0.01,
-            is_trigger: 1,
-            friction_combine: 2,
-            restitution_combine: 3,
-        };
-
-        let status = acacia_collider_props3d_set(entity, Some(&props));
-        assert_eq!(status, StatusCode::Ok);
-
-        let out =
-            written(default_props(), |out| acacia_collider_props3d_get(entity, out)).expect("the props were just set");
-        assert_eq!(out.offset.x, 1.0);
-        assert_eq!(out.offset.y, 2.0);
-        assert_eq!(out.offset.z, 3.0);
-        assert_eq!(out.is_trigger, 1);
-        assert_eq!(out.friction, 0.3);
-        assert_eq!(out.restitution, 0.8);
-        assert_eq!(out.friction_combine, 2);
-        assert_eq!(out.restitution_combine, 3);
-        assert_eq!(out.density, 5.0);
-        assert_eq!(out.contact_skin, 0.01);
-    })
-    .expect("no world is bound");
+/// Give a new entity of `world` the collider `collider`.
+pub(crate) fn spawn_collider(world: &mut World, collider: Collider3D) -> FfiEntity {
+    let entity = world.spawn();
+    world.add_component(entity, collider);
+    entity.into()
 }
 
-#[test]
-fn collider_props_reject_invalid_ffi_values() {
-    let entity = FfiEntity(1);
-    let mut props = FfiColliderProps {
-        collision_membership: 1,
-        collision_mask: u32::MAX,
-        offset: Vec3::ZERO,
+/// The collider `entity` holds in the bound world.
+pub(crate) fn stored(scope: &mut WorldScope, entity: FfiEntity) -> Option<Collider3D> {
+    scope.with_mut(|world| {
+        world
+            .get_component::<Collider3D>(Entity::from(entity))
+            .map(|collider| collider.clone())
+    })
+}
+
+/// Props whose every field differs from what a default collider holds.
+fn props() -> FfiColliderProps3D {
+    FfiColliderProps3D {
+        collision_membership: 4,
+        collision_mask: 6,
+        offset: Vec3::new(1.0, 2.0, 3.0),
         friction: 0.3,
         restitution: 0.8,
         density: 5.0,
         contact_skin: 0.01,
-        is_trigger: 0,
-        friction_combine: 0,
-        restitution_combine: 0,
-    };
+        is_trigger: 1,
+        friction_combine: 2,
+        restitution_combine: 3,
+    }
+}
 
-    props.friction_combine = 255;
-    assert_eq!(
-        acacia_collider_props3d_set(entity, Some(&props)),
-        StatusCode::InvalidArgument
-    );
-
-    props.friction_combine = 0;
-    props.restitution_combine = 255;
-    assert_eq!(
-        acacia_collider_props3d_set(entity, Some(&props)),
-        StatusCode::InvalidArgument
-    );
-
-    props.restitution_combine = 0;
-    props.density = 0.0;
-    assert_eq!(
-        acacia_collider_props3d_set(entity, Some(&props)),
-        StatusCode::InvalidArgument
-    );
+/// The collider with `shape` that [`props`] describes.
+fn props_collider(shape: ColliderShape3D) -> Collider3D {
+    Collider3D::default()
+        .with_shape(shape)
+        .with_filter(CollisionFilter { membership: 4, mask: 6 })
+        .with_offset(Vec3::new(1.0, 2.0, 3.0))
+        .with_friction(0.3)
+        .with_restitution(0.8)
+        .with_density(5.0)
+        .with_contact_skin(0.01)
+        .with_is_trigger(true)
+        .with_friction_combine(CombineMode::Maximum)
+        .with_restitution_combine(CombineMode::Multiply)
 }
 
 #[test]
-fn box_collider_round_trip() {
+fn collider_props_round_trip() {
     let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let data = FfiBoxCollider {
-            half_extents: Vec3::new(1.0, 2.0, 3.0),
-        };
-
-        let status = acacia_box_collider3d_set(entity, Some(&data));
-        assert_eq!(status, StatusCode::Ok);
-
-        let out = written(EMPTY_BOX, |out| acacia_box_collider3d_get(entity, out)).expect("the box was just set");
-        assert_eq!(out.half_extents.x, 1.0);
-        assert_eq!(out.half_extents.y, 2.0);
-        assert_eq!(out.half_extents.z, 3.0);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn deferred_box_collider_reads_through_and_flushes() {
-    reset_dispatch_state();
-    let mut world = setup_world();
+    let shape = ColliderShape3D::Sphere { radius: 0.25 };
+    let entity = spawn_collider(&mut world, Collider3D::default().with_shape(shape.clone()));
     enter_world(&mut world, |scope| {
-        let entity = acacia_entity_create();
-        let e = acacia_core::Entity::from(entity);
-        scope.with_mut(|world| world.add_component(e, Collider3D::Sphere { radius: 1.0 }));
-
-        enter_deferred();
-        begin_script_overlay();
-
-        let data = FfiBoxCollider {
-            half_extents: Vec3::new(2.0, 3.0, 4.0),
-        };
-        let status = acacia_box_collider3d_set(entity, Some(&data));
-        assert_eq!(status, StatusCode::Ok);
-
+        assert_eq!(acacia_collider3d_set_props(entity, Some(&props())), StatusCode::Ok);
         assert_eq!(
-            written(u8::MAX, |out| acacia_collider3d_get_type(entity, out)),
-            Ok(COLLIDER_TYPE_BOX)
+            written(UNREAD_PROPS, |out| acacia_collider3d_get_props(entity, out)),
+            Ok(props())
         );
+        assert_eq!(
+            stored(scope, entity),
+            Some(props_collider(shape)),
+            "set_props writes every property and keeps the shape"
+        );
+    })
+    .expect("no world is bound");
+}
 
-        let out =
-            written(EMPTY_BOX, |out| acacia_box_collider3d_get(entity, out)).expect("the deferred box reads through");
-        assert_eq!(out.half_extents.x, 2.0);
+#[test]
+fn collider_props_get_reports_a_default_collider() {
+    let mut world = setup_world();
+    let entity = spawn_collider(&mut world, Collider3D::default());
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            written(UNREAD_PROPS, |out| acacia_collider3d_get_props(entity, out)),
+            Ok(FfiColliderProps3D {
+                collision_membership: 1,
+                collision_mask: u32::MAX,
+                offset: Vec3::ZERO,
+                friction: 0.5,
+                restitution: 0.0,
+                density: 1.0,
+                contact_skin: 0.0,
+                is_trigger: 0,
+                friction_combine: 0,
+                restitution_combine: 0,
+            })
+        );
+    })
+    .expect("no world is bound");
+}
 
-        scope.with_mut(|world| {
-            assert!(
-                matches!(
-                    world.get_component::<Collider3D>(e),
-                    Some(collider) if matches!(&*collider, Collider3D::Sphere { .. })
-                ),
-                "deferred collider write must not touch the live world before flush"
+#[test]
+fn collider_props_reject_each_invalid_value_and_keep_the_collider() {
+    let mut world = setup_world();
+    let start = Collider3D::default().with_friction(0.2);
+    let entity = spawn_collider(&mut world, start.clone());
+    let valid = props();
+    let cases = [
+        (
+            FfiColliderProps3D {
+                offset: Vec3::new(0.0, f32::NAN, 0.0),
+                ..valid
+            },
+            "collider offset must contain only finite values",
+        ),
+        (
+            FfiColliderProps3D {
+                friction: -0.1,
+                ..valid
+            },
+            "collider friction must be finite and non-negative",
+        ),
+        (
+            FfiColliderProps3D {
+                restitution: -0.1,
+                ..valid
+            },
+            "collider restitution must be finite and non-negative",
+        ),
+        (
+            FfiColliderProps3D { density: 0.0, ..valid },
+            "collider density must be finite and greater than zero",
+        ),
+        (
+            FfiColliderProps3D {
+                contact_skin: -0.01,
+                ..valid
+            },
+            "collider contact skin must be finite and non-negative",
+        ),
+        (
+            FfiColliderProps3D { is_trigger: 2, ..valid },
+            "collider is_trigger must be 0 or 1",
+        ),
+        (
+            FfiColliderProps3D {
+                friction_combine: 255,
+                ..valid
+            },
+            "collider friction combine must be a CombineMode",
+        ),
+        (
+            FfiColliderProps3D {
+                restitution_combine: 4,
+                ..valid
+            },
+            "collider restitution combine must be a CombineMode",
+        ),
+    ];
+    enter_world(&mut world, |scope| {
+        for (props, error) in cases {
+            assert_eq!(
+                acacia_collider3d_set_props(entity, Some(&props)),
+                StatusCode::InvalidArgument,
+                "{error}"
             );
-        });
-
-        end_script_overlay();
-        exit_deferred();
-        scope.with_mut(flush_core_commands);
-
-        scope.with_mut(|world| match world.get_component::<Collider3D>(e).as_deref() {
-            Some(Collider3D::Box { half_extents }) => assert_eq!(half_extents.x, 2.0),
-            other => panic!("expected flushed box collider, got {other:?}"),
-        });
-
-        reset_dispatch_state();
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn collider_get_type_returns_correct_discriminant() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let data = FfiSphereCollider { radius: 1.0 };
-        let status = acacia_sphere_collider_set(entity, Some(&data));
-        assert_eq!(status, StatusCode::Ok);
-
-        assert_eq!(
-            written(u8::MAX, |out| acacia_collider3d_get_type(entity, out)),
-            Ok(COLLIDER_TYPE_SPHERE)
-        );
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn wrong_variant_returns_component_not_found() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let sphere = FfiSphereCollider { radius: 1.0 };
-        let status = acacia_sphere_collider_set(entity, Some(&sphere));
-        assert_eq!(status, StatusCode::Ok);
-
-        let status = written(EMPTY_BOX, |out| acacia_box_collider3d_get(entity, out));
-        assert_eq!(status, Err(StatusCode::ComponentNotFound));
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn collider_props_get_no_component_returns_not_found() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let status = written(default_props(), |out| acacia_collider_props3d_get(entity, out));
-        assert_eq!(status, Err(StatusCode::ComponentNotFound));
+            assert_eq!(peek_last_error(), error);
+            assert_eq!(stored(scope, entity), Some(start.clone()), "{error}");
+        }
     })
     .expect("no world is bound");
 }
@@ -241,9 +214,9 @@ fn collider_props_get_no_component_returns_not_found() {
 #[test]
 fn collider_props_get_null_ptr_returns_invalid_argument() {
     let mut world = setup_world();
+    let entity = spawn_collider(&mut world, Collider3D::default());
     enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let status = acacia_collider_props3d_get(entity, Out::null());
+        let status = acacia_collider3d_get_props(entity, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out: null pointer");
     })
@@ -253,203 +226,156 @@ fn collider_props_get_null_ptr_returns_invalid_argument() {
 #[test]
 fn collider_props_set_null_ptr_returns_invalid_argument() {
     let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let status = acacia_collider_props3d_set(entity, None);
+    let start = Collider3D::default();
+    let entity = spawn_collider(&mut world, start.clone());
+    enter_world(&mut world, |scope| {
+        let status = acacia_collider3d_set_props(entity, None);
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "data: null pointer");
+        assert_eq!(stored(scope, entity), Some(start));
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn collider_get_type_dead_entity_returns_entity_dead() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
-
-        let status = written(u8::MAX, |out| acacia_collider3d_get_type(entity, out));
-        assert_eq!(status, Err(StatusCode::EntityDead));
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn collider_get_type_no_world_returns_internal_error() {
-    let status = written(u8::MAX, |out| acacia_collider3d_get_type(FfiEntity(1), out));
-    assert_eq!(status, Err(StatusCode::InternalError));
-}
-
-#[test]
-fn trimesh_collider_set_stores_component() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let vertices: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-        let indices: [u32; 3] = [0, 1, 2];
-
-        // SAFETY: `vertices` holds 3 vertices of three floats and `indices` one
-        // triangle of three indices.
-        let status = unsafe { acacia_mesh_collider_set(entity, vertices.as_ptr(), 3, indices.as_ptr(), 1) };
-        assert_eq!(status, StatusCode::Ok);
-
-        assert_eq!(
-            written(u8::MAX, |out| acacia_collider3d_get_type(entity, out)),
-            Ok(COLLIDER_TYPE_MESH)
-        );
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn trimesh_collider_set_empty_mesh_returns_invalid_argument() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        // SAFETY: both counts are zero, so neither pointer is read.
-        let status = unsafe { acacia_mesh_collider_set(entity, std::ptr::null(), 0, std::ptr::null(), 0) };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "trimesh needs at least one vertex and one triangle");
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn heightfield_collider_set_stores_component() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
-        let heights: [f32; 4] = [0.0, 1.0, 2.0, 3.0];
-
-        // SAFETY: `heights` holds the 2 x 2 grid.
-        let status = unsafe { acacia_heightfield_collider_set(entity, heights.as_ptr(), 2, 2, 10.0, 1.0, 10.0) };
-        assert_eq!(status, StatusCode::Ok);
-
-        assert_eq!(
-            written(u8::MAX, |out| acacia_collider3d_get_type(entity, out)),
-            Ok(COLLIDER_TYPE_HEIGHTFIELD)
-        );
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn heightfield_collider_set_empty_grid_returns_invalid_argument() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let heights = [0.0_f32; 4];
-        for (ptr, rows, cols) in [
-            (std::ptr::null(), 0, 0),
-            (heights.as_ptr(), 2, 0),
-            (heights.as_ptr(), 0, 2),
-        ] {
-            // SAFETY: one dimension is zero, so the export refuses the grid
-            // before reading `ptr`.
-            let status = unsafe { acacia_heightfield_collider_set(entity, ptr, rows, cols, 1.0, 1.0, 1.0) };
-            assert_eq!(status, StatusCode::InvalidArgument);
-            assert_eq!(peek_last_error(), "heightfield needs at least one row and one column");
-        }
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn trimesh_collider_set_null_vertices_returns_invalid_argument() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let indices: [u32; 3] = [0, 1, 2];
-        // SAFETY: `vertices_ptr` is null, which the export refuses before
-        // reading; `indices` holds one triangle.
-        let status = unsafe { acacia_mesh_collider_set(entity, std::ptr::null(), 3, indices.as_ptr(), 1) };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "vertices_ptr: null pointer with length 3");
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn heightfield_collider_set_overflowing_size_returns_invalid_argument() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        let heights = [0.0_f32; 4];
-        // SAFETY: `i32::MAX * i32::MAX` heights cannot fit in memory, so the
-        // export refuses the size before reading `heights`.
-        let status =
-            unsafe { acacia_heightfield_collider_set(entity, heights.as_ptr(), i32::MAX, i32::MAX, 1.0, 1.0, 1.0) };
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "heights_ptr: length too large: 4611686014132420609");
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn capsule_cone_and_cylinder_colliders_roundtrip_and_reject_dead_entities() {
+fn collider_exports_need_a_collider_and_never_add_one() {
     reset_dispatch_state();
     let mut world = setup_world();
+    let entity = FfiEntity::from(world.spawn());
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            written(UNREAD_PROPS, |out| acacia_collider3d_get_props(entity, out)),
+            Err(StatusCode::ComponentNotFound)
+        );
+        assert_eq!(peek_last_error(), "entity has no Collider3D");
+        assert_eq!(
+            acacia_collider3d_set_props(entity, Some(&props())),
+            StatusCode::ComponentNotFound
+        );
+        assert_eq!(
+            set_shape(entity, &sphere_shape(0.5), &ShapeData::default()),
+            StatusCode::ComponentNotFound
+        );
+        assert_eq!(shape_of(entity), Err(StatusCode::ComponentNotFound));
+        assert_eq!(shape_data(entity, 0, 0, 0).0, StatusCode::ComponentNotFound);
+
+        enter_deferred();
+        begin_script_overlay();
+        assert_eq!(
+            acacia_collider3d_set_props(entity, Some(&props())),
+            StatusCode::ComponentNotFound
+        );
+        assert_eq!(
+            set_shape(entity, &sphere_shape(0.5), &ShapeData::default()),
+            StatusCode::ComponentNotFound
+        );
+        end_script_overlay();
+        exit_deferred();
+        assert_eq!(scope.with_mut(flush_core_commands), StatusCode::Ok);
+
+        assert_eq!(stored(scope, entity), None, "a script never adds a collider");
+        reset_dispatch_state();
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn collider_exports_reject_a_dead_entity() {
+    let mut world = setup_world();
+    let entity = spawn_collider(&mut world, Collider3D::default());
     enter_world(&mut world, |_| {
-        let alive = acacia_entity_create();
-        let dead = acacia_entity_create();
-        acacia_scripting_core::ffi::entity::acacia_entity_destroy(dead);
+        assert_eq!(acacia_entity_destroy(entity), StatusCode::Ok);
 
-        let cap = FfiCapsuleCollider {
-            half_height: 1.5,
-            radius: 0.4,
-        };
-        assert_eq!(acacia_capsule_collider3d_set(alive, Some(&cap)), StatusCode::Ok);
-        let got_cap = written(
-            FfiCapsuleCollider {
-                half_height: 0.0,
-                radius: 0.0,
-            },
-            |out| acacia_capsule_collider3d_get(alive, out),
-        )
-        .expect("alive capsule get");
-        assert_eq!(got_cap, cap);
         assert_eq!(
-            written(cap, |out| acacia_capsule_collider3d_get(dead, out)),
+            written(UNREAD_PROPS, |out| acacia_collider3d_get_props(entity, out)),
             Err(StatusCode::EntityDead)
         );
-
-        let cone = FfiConeCollider {
-            half_height: 2.0,
-            radius: 0.75,
-        };
-        assert_eq!(acacia_cone_collider_set(alive, Some(&cone)), StatusCode::Ok);
-        let got_cone = written(
-            FfiConeCollider {
-                half_height: 0.0,
-                radius: 0.0,
-            },
-            |out| acacia_cone_collider_get(alive, out),
-        )
-        .expect("alive cone get");
-        assert_eq!(got_cone, cone);
+        assert_eq!(peek_last_error(), "entity is not alive");
         assert_eq!(
-            written(cone, |out| acacia_cone_collider_get(dead, out)),
-            Err(StatusCode::EntityDead)
+            acacia_collider3d_set_props(entity, Some(&props())),
+            StatusCode::EntityDead
+        );
+        assert_eq!(shape_of(entity), Err(StatusCode::EntityDead));
+        assert_eq!(shape_data(entity, 0, 0, 0).0, StatusCode::EntityDead);
+        assert_eq!(
+            set_shape(entity, &sphere_shape(0.5), &ShapeData::default()),
+            StatusCode::EntityDead
+        );
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn collider_exports_without_a_world_return_internal_error() {
+    let entity = FfiEntity(1);
+    assert_eq!(
+        written(UNREAD_PROPS, |out| acacia_collider3d_get_props(entity, out)),
+        Err(StatusCode::InternalError)
+    );
+    assert_eq!(peek_last_error(), "no world pointer set");
+    assert_eq!(
+        acacia_collider3d_set_props(entity, Some(&props())),
+        StatusCode::InternalError
+    );
+    assert_eq!(shape_of(entity), Err(StatusCode::InternalError));
+    assert_eq!(shape_data(entity, 0, 0, 0).0, StatusCode::InternalError);
+    assert_eq!(
+        set_shape(entity, &sphere_shape(0.5), &ShapeData::default()),
+        StatusCode::InternalError
+    );
+}
+
+#[test]
+fn deferred_collider_writes_read_through_and_flush() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    let start = Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 1.0 });
+    let entity = spawn_collider(&mut world, start.clone());
+    let hull = vec![Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z];
+    let hull_shape = blank_shape(FfiColliderShapeKind3D::CONVEX_HULL);
+    let hull_data = ShapeData {
+        points: hull.clone(),
+        ..ShapeData::default()
+    };
+    enter_world(&mut world, |scope| {
+        enter_deferred();
+        begin_script_overlay();
+
+        assert_eq!(set_shape(entity, &hull_shape, &hull_data), StatusCode::Ok);
+        assert_eq!(acacia_collider3d_set_props(entity, Some(&props())), StatusCode::Ok);
+        assert_eq!(
+            set_shape(entity, &sphere_shape(0.0), &ShapeData::default()),
+            StatusCode::InvalidArgument,
+            "a refused write leaves the pending collider"
         );
 
-        let cyl = FfiCylinderCollider {
-            half_height: 1.25,
-            radius: 0.6,
-        };
-        assert_eq!(acacia_cylinder_collider_set(alive, Some(&cyl)), StatusCode::Ok);
-        let got_cyl = written(
-            FfiCylinderCollider {
-                half_height: 0.0,
-                radius: 0.0,
-            },
-            |out| acacia_cylinder_collider_get(alive, out),
-        )
-        .expect("alive cylinder get");
-        assert_eq!(got_cyl, cyl);
-        assert_eq!(acacia_cylinder_collider_set(dead, Some(&cyl)), StatusCode::EntityDead);
+        assert_eq!(
+            shape_of(entity),
+            Ok((hull_shape, 4, 0)),
+            "the script reads its pending shape"
+        );
+        assert_eq!(shape_data(entity, 4, 0, 0), (StatusCode::Ok, hull_data.clone()));
+        assert_eq!(
+            written(UNREAD_PROPS, |out| acacia_collider3d_get_props(entity, out)),
+            Ok(props()),
+            "the script reads its pending props"
+        );
+        assert_eq!(
+            stored(scope, entity),
+            Some(start.clone()),
+            "a deferred write leaves the live collider until the flush"
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        assert_eq!(scope.with_mut(flush_core_commands), StatusCode::Ok);
+
+        assert_eq!(
+            stored(scope, entity),
+            Some(props_collider(ColliderShape3D::ConvexHull { points: hull.clone() })),
+            "both deferred writes land at the flush"
+        );
+        reset_dispatch_state();
     })
     .expect("no world is bound");
 }

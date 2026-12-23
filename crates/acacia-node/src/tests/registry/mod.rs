@@ -240,8 +240,8 @@ fn default_descriptor_keys_use_package_owned_namespaces() {
         "acacia.render3d.Camera3D"
     );
     assert_eq!(
-        default_descriptor_key_for_component("ColliderProps2D").as_str(),
-        "acacia.physics2d.ColliderProps2D"
+        default_descriptor_key_for_component("Collider2D").as_str(),
+        "acacia.physics2d.Collider2D"
     );
     assert_eq!(
         default_descriptor_key_for_component("Rigidbody3D").as_str(),

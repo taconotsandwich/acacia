@@ -4,9 +4,9 @@ use acacia_core::{Entity, PhysicsEventPhase};
 use acacia_physics_core::PhysicsLiveEntities;
 use acacia_physics_rapier::dim2::{body_type_to_rapier, pos_angle_from_pose, pose_from_pos_angle, vec2_from_rapier};
 use acacia_physics2d::backend::PhysicsBackend2D;
-use acacia_physics2d::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
+use acacia_physics2d::components::{Collider2D, ColliderShape2D, Joint2D, Rigidbody2D};
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
-use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
+use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D};
 use acacia_physics2d::resources::force_buffer::ForceEntry2D;
 use glam::Vec2;
 use smallvec::SmallVec;
@@ -25,7 +25,6 @@ impl PhysicsBackend2D for RapierBackend2D {
         global_pos: Vec2,
         global_rot: f32,
         collider: Option<&Collider2D>,
-        props: Option<&ColliderProps2D>,
     ) {
         let pose = pose_from_pos_angle(global_pos, global_rot);
         if let Some(body_handle) = self.lookup_body(entity) {
@@ -40,13 +39,13 @@ impl PhysicsBackend2D for RapierBackend2D {
                 body.enable_ccd(rb.ccd_enabled());
             }
             match (collider, self.lookup_collider(entity)) {
-                (Some(_), Some(ch)) => {
+                (Some(collider), Some(ch)) => {
                     if let Some(col) = self.core.collider_set.get_mut(ch) {
-                        col.set_collision_groups(compute_interaction_groups(props));
+                        col.set_collision_groups(compute_interaction_groups(Some(collider)));
                     }
                 }
                 (None, Some(_)) => self.remove_collider(entity),
-                (Some(shape), None) => self.insert_own_collider(entity, body_handle, shape, props),
+                (Some(collider), None) => self.insert_own_collider(entity, body_handle, collider),
                 (None, None) => {}
             }
             apply_mass_override(rb.mass_override(), body_handle, self);
@@ -55,14 +54,14 @@ impl PhysicsBackend2D for RapierBackend2D {
                 self.remove_collider(entity);
             }
             let body_handle = self.core.insert_body(entity, build_rapier_body(rb, pose));
-            if let Some(shape) = collider {
-                self.insert_own_collider(entity, body_handle, shape, props);
+            if let Some(collider) = collider {
+                self.insert_own_collider(entity, body_handle, collider);
             }
             apply_mass_override(rb.mass_override(), body_handle, self);
         }
     }
 
-    fn rebuild_collider(&mut self, entity: Entity, collider: &Collider2D, props: Option<&ColliderProps2D>) {
+    fn rebuild_collider(&mut self, entity: Entity, collider: &Collider2D) {
         let body_handle = self.lookup_body(entity).or_else(|| {
             let collider = self.lookup_collider(entity)?;
             self.core.collider_set.get(collider)?.parent()
@@ -71,7 +70,7 @@ impl PhysicsBackend2D for RapierBackend2D {
             return;
         };
         self.remove_collider(entity);
-        self.insert_own_collider(entity, body_handle, collider, props);
+        self.insert_own_collider(entity, body_handle, collider);
     }
 
     fn sync_child_collider(
@@ -79,7 +78,6 @@ impl PhysicsBackend2D for RapierBackend2D {
         child_entity: Entity,
         parent_entity: Entity,
         collider: &Collider2D,
-        props: Option<&ColliderProps2D>,
         local_pos: Vec2,
         local_rot: f32,
     ) {
@@ -94,23 +92,21 @@ impl PhysicsBackend2D for RapierBackend2D {
                     .collider_set
                     .get_mut(ch)
                     .expect("looked-up collider handle should remain valid");
-                let base_offset = props.map(|p| p.offset).unwrap_or(Vec2::ZERO);
-                col.set_position_wrt_parent(pose_from_pos_angle(base_offset + local_pos, local_rot));
-                col.set_collision_groups(compute_interaction_groups(props));
-                if let Some(props) = props {
-                    col.set_sensor(props.is_trigger);
-                    col.set_friction(props.material.friction);
-                    col.set_restitution(props.material.restitution);
-                }
+                col.set_position_wrt_parent(pose_from_pos_angle(collider.offset() + local_pos, local_rot));
+                col.set_collision_groups(compute_interaction_groups(Some(collider)));
+                col.set_sensor(collider.is_trigger());
+                col.set_friction(collider.friction());
+                col.set_restitution(collider.restitution());
                 return;
             }
             self.remove_collider(child_entity);
         }
-        let Some(mut rapier_col) = build_rapier_collider(collider, props) else {
+        let Some(mut rapier_col) = build_rapier_collider(collider) else {
             return;
         };
-        let base_offset = props.map(|p| p.offset).unwrap_or(Vec2::ZERO);
-        rapier_col.set_position_wrt_parent(pose_from_pos_angle(base_offset + local_pos, local_rot));
+        // An unparented collider's pose becomes its pose relative to the body
+        // it is inserted on.
+        rapier_col.set_position(pose_from_pos_angle(collider.offset() + local_pos, local_rot));
         self.core.insert_collider(child_entity, rapier_col, body_handle);
     }
 
@@ -245,7 +241,7 @@ impl PhysicsBackend2D for RapierBackend2D {
             return;
         };
         let mut rapier_joint = build_rapier_joint_2d(joint);
-        rapier_joint.contacts_enabled = joint.enable_collision;
+        rapier_joint.contacts_enabled = joint.enable_collision();
         self.insert_joint(joint_entity, body_a_handle, body_b_handle, rapier_joint);
     }
 
@@ -312,7 +308,7 @@ impl PhysicsBackend2D for RapierBackend2D {
 
     fn shape_cast(
         &self,
-        shape: QueryShape2D,
+        shape: &ColliderShape2D,
         origin: Vec2,
         angle: f32,
         direction: Vec2,
@@ -324,7 +320,7 @@ impl PhysicsBackend2D for RapierBackend2D {
 
     fn depenetration(
         &self,
-        shape: QueryShape2D,
+        shape: &ColliderShape2D,
         origin: Vec2,
         angle: f32,
         skin_width: f32,

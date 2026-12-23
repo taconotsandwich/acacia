@@ -91,7 +91,7 @@ fn a_velocity_set_on_a_disabled_body_waits_until_it_is_enabled() {
     let mut app = ticking_app();
     let bare = spawn_free(&mut app, Vec2::ZERO);
     let solid = spawn_free(&mut app, Vec2::new(5.0, 0.0));
-    app.world.insert(solid, Collider2D::circle(0.5));
+    app.world.insert(solid, circle(0.5));
     for entity in [bare, solid] {
         app.world.set_component_enabled::<Rigidbody2D>(entity, false);
         set_velocity_in(&mut app, 0, entity, Vec2::X, 1.0);

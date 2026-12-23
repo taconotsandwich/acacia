@@ -28,20 +28,149 @@ impl Default for JointMotor {
     }
 }
 
-/// ECS joint component connecting `body_a` and `body_b` with dimension-specific `J`.
+/// ECS joint component connecting `body_a` and `body_b` with the
+/// dimension-specific joint kind `J`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Joint<V: PhysicsVector, J> {
-    pub body_a: Entity,
-    pub body_b: Entity,
-    pub joint_type: J,
-    pub anchor_a: V,
-    pub anchor_b: V,
-    pub break_force: Option<f32>,
-    pub break_torque: Option<f32>,
-    pub enable_collision: bool,
-    /// Marked `true` once force or torque exceeds the break threshold; the
-    /// constraint is removed while the entity remains alive for event readers.
-    pub broken: bool,
+    body_a: Entity,
+    body_b: Entity,
+    kind: J,
+    anchor_a: V,
+    anchor_b: V,
+    break_force: Option<f32>,
+    break_torque: Option<f32>,
+    enable_collision: bool,
+    /// `true` once force or torque exceeded a break limit; the constraint is
+    /// removed while the entity remains alive for event readers.
+    pub(crate) broken: bool,
+}
+
+impl<V: PhysicsVector, J: Default> Default for Joint<V, J> {
+    fn default() -> Self {
+        Self {
+            body_a: Entity::PLACEHOLDER,
+            body_b: Entity::PLACEHOLDER,
+            kind: J::default(),
+            anchor_a: V::ZERO,
+            anchor_b: V::ZERO,
+            break_force: None,
+            break_torque: None,
+            enable_collision: false,
+            broken: false,
+        }
+    }
+}
+
+impl<V: PhysicsVector, J> Joint<V, J> {
+    pub fn body_a(&self) -> Entity {
+        self.body_a
+    }
+
+    pub fn set_body_a(&mut self, value: Entity) {
+        self.body_a = value;
+    }
+
+    pub fn with_body_a(mut self, value: Entity) -> Self {
+        self.body_a = value;
+        self
+    }
+
+    pub fn body_b(&self) -> Entity {
+        self.body_b
+    }
+
+    pub fn set_body_b(&mut self, value: Entity) {
+        self.body_b = value;
+    }
+
+    pub fn with_body_b(mut self, value: Entity) -> Self {
+        self.body_b = value;
+        self
+    }
+
+    pub fn kind(&self) -> &J {
+        &self.kind
+    }
+
+    pub fn set_kind(&mut self, value: J) {
+        self.kind = value;
+    }
+
+    pub fn with_kind(mut self, value: J) -> Self {
+        self.kind = value;
+        self
+    }
+
+    pub fn anchor_a(&self) -> V {
+        self.anchor_a
+    }
+
+    pub fn set_anchor_a(&mut self, value: V) {
+        self.anchor_a = value;
+    }
+
+    pub fn with_anchor_a(mut self, value: V) -> Self {
+        self.anchor_a = value;
+        self
+    }
+
+    pub fn anchor_b(&self) -> V {
+        self.anchor_b
+    }
+
+    pub fn set_anchor_b(&mut self, value: V) {
+        self.anchor_b = value;
+    }
+
+    pub fn with_anchor_b(mut self, value: V) -> Self {
+        self.anchor_b = value;
+        self
+    }
+
+    pub fn break_force(&self) -> Option<f32> {
+        self.break_force
+    }
+
+    pub fn set_break_force(&mut self, value: Option<f32>) {
+        self.break_force = value;
+    }
+
+    pub fn with_break_force(mut self, value: Option<f32>) -> Self {
+        self.break_force = value;
+        self
+    }
+
+    pub fn break_torque(&self) -> Option<f32> {
+        self.break_torque
+    }
+
+    pub fn set_break_torque(&mut self, value: Option<f32>) {
+        self.break_torque = value;
+    }
+
+    pub fn with_break_torque(mut self, value: Option<f32>) -> Self {
+        self.break_torque = value;
+        self
+    }
+
+    pub fn enable_collision(&self) -> bool {
+        self.enable_collision
+    }
+
+    pub fn set_enable_collision(&mut self, value: bool) {
+        self.enable_collision = value;
+    }
+
+    pub fn with_enable_collision(mut self, value: bool) -> Self {
+        self.enable_collision = value;
+        self
+    }
+
+    /// Whether force or torque exceeded a break limit. Only the physics step
+    /// breaks a joint, through [`crate::engine::break_joint`].
+    pub fn broken(&self) -> bool {
+        self.broken
+    }
 }
 
 impl<V: PhysicsVector, J: Clone + Send + Sync + 'static> Component for Joint<V, J> {

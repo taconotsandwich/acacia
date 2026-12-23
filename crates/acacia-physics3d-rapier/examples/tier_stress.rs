@@ -15,7 +15,7 @@ use acacia_ecs::{
     Active, Component, Entity, Phase, Query, Transform3D, World, WorldTransform3D, enable_profiling, take_frame_timings,
 };
 use acacia_node::NodePlugin;
-use acacia_physics3d::{Collider3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use glam::{Quat, Vec3};
 
@@ -217,7 +217,10 @@ fn build(tier: &Tier) -> App {
         let position = body_position(index);
         app.world
             .insert(entity, Rigidbody3D::default().with_body_type(body_type));
-        app.world.insert(entity, Collider3D::sphere(0.5));
+        app.world.insert(
+            entity,
+            Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.5 }),
+        );
         app.world.insert(
             entity,
             Transform3D::identity()

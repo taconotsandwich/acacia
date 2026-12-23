@@ -4,8 +4,8 @@ use acacia_core::Entity;
 use acacia_ecs::WorldTransform3D;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{
-    Collider3D, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D, PhysicsHit3D,
-    PhysicsOverlap3D, PhysicsSettings3D, QueryShape3D, Rigidbody3D, TriggerEvent3D,
+    Collider3D, ColliderShape3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D, PhysicsHit3D,
+    PhysicsOverlap3D, PhysicsSettings3D, Rigidbody3D, TriggerEvent3D,
 };
 use glam::{Quat, Vec3};
 
@@ -51,24 +51,16 @@ impl PhysicsBackend3D for StepGround {
         _: &Rigidbody3D,
         _: &WorldTransform3D,
         _: Option<&Collider3D>,
-        _: Option<&ColliderProps3D>,
         _: &PhysicsSettings3D,
     ) {
         unreachable!()
     }
 
-    fn rebuild_collider(&mut self, _: Entity, _: &Collider3D, _: Option<&ColliderProps3D>, _: bool) -> bool {
+    fn rebuild_collider(&mut self, _: Entity, _: &Collider3D, _: bool) -> bool {
         unreachable!()
     }
 
-    fn sync_child_collider(
-        &mut self,
-        _: Entity,
-        _: Entity,
-        _: &Collider3D,
-        _: Option<&ColliderProps3D>,
-        _: Option<Vec3>,
-    ) {
+    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider3D, _: Option<Vec3>) {
         unreachable!()
     }
 
@@ -202,7 +194,7 @@ impl PhysicsBackend3D for StepGround {
 
     fn shape_cast(
         &self,
-        _: QueryShape3D,
+        _: &ColliderShape3D,
         _: Vec3,
         _: Quat,
         _: Vec3,
@@ -212,7 +204,7 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn depenetration(&self, _: QueryShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
+    fn depenetration(&self, _: &ColliderShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
         unreachable!()
     }
 

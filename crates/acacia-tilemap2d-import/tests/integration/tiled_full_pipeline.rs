@@ -265,10 +265,10 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         .and_then(|v| v.as_table())
         .expect("Collider2D fields table");
     let rect_shape = rect_fields
-        .get(&collider_field_key("shape"))
+        .get(&collider_field_key("shape.type"))
         .and_then(|v| v.as_str())
-        .expect("Collider2D shape field");
-    assert_eq!(rect_shape, "box");
+        .expect("Collider2D shape type field");
+    assert_eq!(rect_shape, "Box");
 
     let poly_collider = poly_node
         .components
@@ -279,10 +279,10 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         .and_then(|v| v.as_table())
         .expect("Collider2D fields table");
     let poly_shape = poly_fields
-        .get(&collider_field_key("shape"))
+        .get(&collider_field_key("shape.type"))
         .and_then(|v| v.as_str())
-        .expect("Collider2D shape field");
-    assert_eq!(poly_shape, "polygon");
+        .expect("Collider2D shape type field");
+    assert_eq!(poly_shape, "Polygon");
 
     // Tear down.
 }

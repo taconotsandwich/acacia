@@ -24,6 +24,7 @@ pub mod overlays;
 pub mod physics_debug;
 pub mod physics_query;
 pub mod rigidbody;
+pub mod test_fixtures;
 
 use character::{
     acacia_character_controller3d_get_ground_normal, acacia_character_controller3d_get_is_grounded,
@@ -32,10 +33,8 @@ use character::{
     acacia_character_controller3d_set_step_height,
 };
 use collider::{
-    acacia_box_collider3d_get, acacia_box_collider3d_set, acacia_capsule_collider3d_get, acacia_capsule_collider3d_set,
-    acacia_collider_props3d_get, acacia_collider_props3d_set, acacia_collider3d_get_type, acacia_cone_collider_get,
-    acacia_cone_collider_set, acacia_cylinder_collider_get, acacia_cylinder_collider_set,
-    acacia_heightfield_collider_set, acacia_mesh_collider_set, acacia_sphere_collider_get, acacia_sphere_collider_set,
+    acacia_collider3d_get_props, acacia_collider3d_get_shape, acacia_collider3d_get_shape_data,
+    acacia_collider3d_set_props, acacia_collider3d_set_shape,
 };
 use joints::{acacia_joint3d_get, acacia_joint3d_remove, acacia_joint3d_set};
 use physics_debug::{acacia_physics_debug_set_enabled, acacia_physics_debug_set_flags};
@@ -55,14 +54,14 @@ use rigidbody::{
     acacia_rigidbody3d_set_angular_velocity, acacia_rigidbody3d_set_linear_velocity, acacia_rigidbody3d_sleep,
     acacia_rigidbody3d_wake_up,
 };
+use test_fixtures::{
+    acacia_physics3d_test_world_attach_collider, acacia_physics3d_test_world_attach_joint,
+    acacia_physics3d_test_world_break_joint,
+};
 
 acacia_scripting_core::domain_ffi_exports! {
     domain: "physics3d",
     exports: [
-        acacia_box_collider3d_get,
-        acacia_box_collider3d_set,
-        acacia_capsule_collider3d_get,
-        acacia_capsule_collider3d_set,
         acacia_character_controller3d_get_ground_normal,
         acacia_character_controller3d_get_is_grounded,
         acacia_character_controller3d_get_velocity,
@@ -70,14 +69,11 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_character_controller3d_set_skin_width,
         acacia_character_controller3d_set_slope_limit,
         acacia_character_controller3d_set_step_height,
-        acacia_collider3d_get_type,
-        acacia_collider_props3d_get,
-        acacia_collider_props3d_set,
-        acacia_cone_collider_get,
-        acacia_cone_collider_set,
-        acacia_cylinder_collider_get,
-        acacia_cylinder_collider_set,
-        acacia_heightfield_collider_set,
+        acacia_collider3d_get_props,
+        acacia_collider3d_get_shape,
+        acacia_collider3d_get_shape_data,
+        acacia_collider3d_set_props,
+        acacia_collider3d_set_shape,
         acacia_joint3d_get,
         acacia_joint3d_remove,
         acacia_joint3d_set,
@@ -96,6 +92,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_physics3d_set_gravity,
         acacia_physics3d_shapecast,
         acacia_physics3d_spherecast,
+        acacia_physics3d_test_world_attach_collider,
+        acacia_physics3d_test_world_attach_joint,
+        acacia_physics3d_test_world_break_joint,
         acacia_rigidbody3d_add_force,
         acacia_rigidbody3d_add_force_at_point,
         acacia_rigidbody3d_add_impulse,
@@ -115,9 +114,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_rigidbody3d_set_linear_velocity,
         acacia_rigidbody3d_sleep,
         acacia_rigidbody3d_wake_up,
-        acacia_sphere_collider_get,
-        acacia_sphere_collider_set,
-        acacia_mesh_collider_set,
     ],
 }
 

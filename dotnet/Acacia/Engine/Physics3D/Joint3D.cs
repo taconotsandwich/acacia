@@ -2,8 +2,8 @@ using System.Numerics;
 
 namespace Acacia.Engine.Physics3D;
 
-/// <summary>Base class for all physics joints connecting two bodies.</summary>
-public abstract partial class Joint3D : Component3D
+/// <summary>A physics joint that constrains two bodies against each other.</summary>
+public sealed partial class Joint3D : Component3D
 {
     internal Joint3D(Entity entity)
     {
@@ -11,99 +11,129 @@ public abstract partial class Joint3D : Component3D
         Transform3D = Transform3D.For(entity);
     }
 
-    /// <summary>The entity connected to this joint.</summary>
-    public Entity ConnectedBody
+    /// <summary>The first body the joint connects.</summary>
+    public Entity BodyA
     {
-        get => new(ReadJoint().ConnectedEntity);
+        get => new(ReadJoint().BodyA);
+        set => UpdateJoint((ref FfiJoint3D data) => data.BodyA = value.Bits);
+    }
+
+    /// <summary>The second body the joint connects.</summary>
+    public Entity BodyB
+    {
+        get => new(ReadJoint().BodyB);
+        set => UpdateJoint((ref FfiJoint3D data) => data.BodyB = value.Bits);
+    }
+
+    /// <summary>What the joint constrains between the two bodies.</summary>
+    /// <exception cref="ArgumentNullException">The value is null.</exception>
+    /// <exception cref="ArgumentException">An axis, limit, motor or distance of the value is out of range.</exception>
+    public JointKind3D Kind
+    {
+        get => JointKind3D.FromNative(ReadJoint());
         set
         {
-            FfiJoint data = ReadJoint();
-            data.ConnectedEntity = value.Bits;
-            WriteJoint(data);
+            ArgumentNullException.ThrowIfNull(value);
+            // A write into a scratch struct checks the value before the joint is read, so an
+            // out-of-range kind fails without a native call.
+            FfiJoint3D scratch = default;
+            value.WriteTo(ref scratch, nameof(value));
+            UpdateJoint((ref FfiJoint3D data) => value.WriteTo(ref data, nameof(value)));
         }
     }
 
-    /// <summary>The anchor point on the local body in local space.</summary>
+    /// <summary>The anchor point on <see cref="BodyA"/>, in that body's local space.</summary>
     public Vector3 AnchorA
     {
-        get
-        {
-            FfiJoint data = ReadJoint();
-            var value = new Vector3(data.AnchorAX, data.AnchorAY, data.AnchorAZ);
-            PhysicsGuards.RequireFinite(value, nameof(AnchorA));
-            return value;
-        }
+        get => ToVector3(ReadJoint().AnchorA, nameof(AnchorA));
         set
         {
-            value = PhysicsGuards.RequireFinite(value, nameof(value));
-            FfiJoint data = ReadJoint();
-            data.AnchorAX = value.X;
-            data.AnchorAY = value.Y;
-            data.AnchorAZ = value.Z;
-            WriteJoint(data);
+            Vec3 anchor = ToVec3(value, nameof(value));
+            UpdateJoint((ref FfiJoint3D data) => data.AnchorA = anchor);
         }
     }
 
-    /// <summary>The anchor point on the connected body in local space.</summary>
+    /// <summary>The anchor point on <see cref="BodyB"/>, in that body's local space.</summary>
     public Vector3 AnchorB
     {
+        get => ToVector3(ReadJoint().AnchorB, nameof(AnchorB));
+        set
+        {
+            Vec3 anchor = ToVec3(value, nameof(value));
+            UpdateJoint((ref FfiJoint3D data) => data.AnchorB = anchor);
+        }
+    }
+
+    /// <summary>The force above which the joint breaks, or null for a joint that force never breaks.</summary>
+    public float? BreakForce
+    {
         get
         {
-            FfiJoint data = ReadJoint();
-            var value = new Vector3(data.AnchorBX, data.AnchorBY, data.AnchorBZ);
-            PhysicsGuards.RequireFinite(value, nameof(AnchorB));
-            return value;
+            FfiJoint3D data = ReadJoint();
+            return PhysicsGuards.ReadBoolByte(data.HasBreakForce, nameof(BreakForce)) ? data.BreakForce : null;
         }
         set
         {
-            value = PhysicsGuards.RequireFinite(value, nameof(value));
-            FfiJoint data = ReadJoint();
-            data.AnchorBX = value.X;
-            data.AnchorBY = value.Y;
-            data.AnchorBZ = value.Z;
-            WriteJoint(data);
+            float limit = value is float force ? PhysicsGuards.RequireNonNegative(force, nameof(value)) : 0f;
+            UpdateJoint(
+                (ref FfiJoint3D data) =>
+                {
+                    data.HasBreakForce = value.HasValue ? (byte)1 : (byte)0;
+                    data.BreakForce = limit;
+                }
+            );
         }
     }
 
-    /// <summary>The force threshold at which this joint breaks. float.MaxValue means unbreakable.</summary>
-    public float BreakForce
+    /// <summary>The torque above which the joint breaks, or null for a joint that torque never breaks.</summary>
+    public float? BreakTorque
     {
-        get => PhysicsGuards.RequireNonNegative(ReadJoint().BreakForce, nameof(BreakForce));
+        get
+        {
+            FfiJoint3D data = ReadJoint();
+            return PhysicsGuards.ReadBoolByte(data.HasBreakTorque, nameof(BreakTorque)) ? data.BreakTorque : null;
+        }
         set
         {
-            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            FfiJoint data = ReadJoint();
-            data.BreakForce = value;
-            WriteJoint(data);
+            float limit = value is float torque ? PhysicsGuards.RequireNonNegative(torque, nameof(value)) : 0f;
+            UpdateJoint(
+                (ref FfiJoint3D data) =>
+                {
+                    data.HasBreakTorque = value.HasValue ? (byte)1 : (byte)0;
+                    data.BreakTorque = limit;
+                }
+            );
         }
     }
 
-    /// <summary>The torque threshold at which this joint breaks. float.MaxValue means unbreakable.</summary>
-    public float BreakTorque
+    /// <summary>Whether the two connected bodies collide with each other.</summary>
+    public bool EnableCollision
     {
-        get => PhysicsGuards.RequireNonNegative(ReadJoint().BreakTorque, nameof(BreakTorque));
-        set
-        {
-            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            FfiJoint data = ReadJoint();
-            data.BreakTorque = value;
-            WriteJoint(data);
-        }
+        get => PhysicsGuards.ReadBoolByte(ReadJoint().EnableCollision, nameof(EnableCollision));
+        set => UpdateJoint((ref FfiJoint3D data) => data.EnableCollision = value ? (byte)1 : (byte)0);
     }
 
-    /// <summary>Whether connected bodies should collide with each other.</summary>
-    public bool CollideConnected
+    /// <summary>
+    /// Whether force or torque exceeded a break limit. Only the physics step breaks a joint; writing any
+    /// other property of the joint keeps this state.
+    /// </summary>
+    public bool Broken => PhysicsGuards.ReadBoolByte(ReadJoint().Broken, nameof(Broken));
+
+    private static Vector3 ToVector3(Vec3 value, string name) =>
+        PhysicsGuards.RequireFinite(new Vector3(value.X, value.Y, value.Z), name);
+
+    private static Vec3 ToVec3(Vector3 value, string name)
     {
-        get => PhysicsGuards.ReadBoolByte(ReadJoint().EnableCollision, nameof(CollideConnected));
-        set
+        value = PhysicsGuards.RequireFinite(value, name);
+        return new Vec3
         {
-            FfiJoint data = ReadJoint();
-            data.EnableCollision = value ? (byte)1 : (byte)0;
-            WriteJoint(data);
-        }
+            X = value.X,
+            Y = value.Y,
+            Z = value.Z,
+        };
     }
 
-    private protected void UpdateJoint(PhysicsGuards.NativeStructUpdate<FfiJoint> update) =>
+    private void UpdateJoint(PhysicsGuards.NativeStructUpdate<FfiJoint3D> update) =>
         PhysicsGuards.UpdateNativeStruct(
             Entity,
             NativeMethods.acacia_joint3d_get,
@@ -113,9 +143,6 @@ public abstract partial class Joint3D : Component3D
             update
         );
 
-    private protected FfiJoint ReadJoint() =>
-        PhysicsGuards.ReadNativeStruct<FfiJoint>(Entity, NativeMethods.acacia_joint3d_get, "Failed to read Joint3D");
-
-    private protected void WriteJoint(FfiJoint data) =>
-        PhysicsGuards.WriteNativeStruct(Entity, in data, NativeMethods.acacia_joint3d_set, "Failed to write Joint3D");
+    private FfiJoint3D ReadJoint() =>
+        PhysicsGuards.ReadNativeStruct<FfiJoint3D>(Entity, NativeMethods.acacia_joint3d_get, "Failed to read Joint3D");
 }

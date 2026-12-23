@@ -243,9 +243,9 @@ public static class Physics3D
         PhysicsQueryFilter3D query = default
     ) => Shapecast(center, 0f, halfExtents, rotation, direction, out hit, maxDistance, query, ShapeCastKind.Box);
 
-    /// <summary>Cast a 3D query shape along a direction and return the closest hit.</summary>
+    /// <summary>Cast a 3D collider shape along a direction and return the closest hit.</summary>
     public static unsafe bool ShapeCast(
-        QueryShape3D shape,
+        ColliderShape3D shape,
         Vector3 origin,
         Quaternion rotation,
         Vector3 direction,
@@ -254,22 +254,36 @@ public static class Physics3D
         PhysicsQueryFilter3D query = default
     )
     {
-        FfiQueryShape3D ffiShape = shape.ToFfi(nameof(shape));
+        ArgumentNullException.ThrowIfNull(shape);
+        var native = shape.ToNative(nameof(shape));
+        FfiColliderShape3D ffiShape = native.Shape;
         Vec3 ffiOrigin = ToVec3(origin);
         Quat ffiRotation = ToQuat(rotation);
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
         FfiPhysicsQuery nativeQuery = ToFfiQuery(query);
         FfiRaycastHit ffiHit = default;
-        byte result = NativeMethods.acacia_physics3d_shapecast(
-            ffiShape,
-            ffiOrigin,
-            ffiRotation,
-            ToVec3(direction),
-            nativeMaxDistance,
-            nativeQuery,
-            (IntPtr)(&ffiHit)
-        );
+        byte result;
+        fixed (Vector3* points = native.Points)
+        fixed (uint* indices = native.Indices)
+        fixed (float* heights = native.Heights)
+        {
+            result = NativeMethods.acacia_physics3d_shapecast(
+                (IntPtr)(&ffiShape),
+                (IntPtr)points,
+                native.Points.Length,
+                (IntPtr)indices,
+                native.Indices.Length,
+                (IntPtr)heights,
+                native.Heights.Length,
+                ffiOrigin,
+                ffiRotation,
+                ToVec3(direction),
+                nativeMaxDistance,
+                nativeQuery,
+                (IntPtr)(&ffiHit)
+            );
+        }
         if (result != 0)
         {
             hit = ToPhysicsHit(ffiHit);
@@ -379,30 +393,44 @@ public static class Physics3D
     ) => FillOverlaps(results, RawPointInside(point, ToFfiQuery(query), results.Length));
 
     /// <summary>
-    /// Compute the minimal translation that pushes a query shape out of any colliders it currently overlaps.
+    /// Compute the minimal translation that pushes a collider shape out of any colliders it currently overlaps.
     /// </summary>
     public static unsafe Vector3 Depenetration(
-        QueryShape3D shape,
+        ColliderShape3D shape,
         Vector3 origin,
         Quaternion rotation = default,
         float skinWidth = 0f,
         PhysicsQueryFilter3D query = default
     )
     {
-        FfiQueryShape3D ffiShape = shape.ToFfi(nameof(shape));
+        ArgumentNullException.ThrowIfNull(shape);
+        var native = shape.ToNative(nameof(shape));
+        FfiColliderShape3D ffiShape = native.Shape;
         Vec3 ffiOrigin = ToVec3(origin);
         Quat ffiRotation = ToQuat(rotation);
         float nativeSkinWidth = PhysicsGuards.RequireNonNegative(skinWidth, nameof(skinWidth));
         FfiPhysicsQuery nativeQuery = ToFfiQuery(query);
         Vec3 push;
-        StatusCode status = NativeMethods.acacia_physics3d_depenetration(
-            ffiShape,
-            ffiOrigin,
-            ffiRotation,
-            nativeSkinWidth,
-            nativeQuery,
-            (IntPtr)(&push)
-        );
+        StatusCode status;
+        fixed (Vector3* points = native.Points)
+        fixed (uint* indices = native.Indices)
+        fixed (float* heights = native.Heights)
+        {
+            status = NativeMethods.acacia_physics3d_depenetration(
+                (IntPtr)(&ffiShape),
+                (IntPtr)points,
+                native.Points.Length,
+                (IntPtr)indices,
+                native.Indices.Length,
+                (IntPtr)heights,
+                native.Heights.Length,
+                ffiOrigin,
+                ffiRotation,
+                nativeSkinWidth,
+                nativeQuery,
+                (IntPtr)(&push)
+            );
+        }
         PhysicsGuards.ThrowIfFailed(status, nameof(Depenetration));
         return new Vector3(push.X, push.Y, push.Z);
     }

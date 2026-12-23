@@ -13,13 +13,7 @@ internal enum ManagedComponentKind : uint
     Animator3D = 0,
     AudioSource3D = 1,
     AudioListener3D = 2,
-    BoxCollider3D = 3,
-    SphereCollider = 4,
-    CapsuleCollider3D = 5,
-    CylinderCollider = 6,
-    ConeCollider = 7,
-    MeshCollider = 8,
-    HeightfieldCollider = 9,
+    Collider3D = 3,
     CharacterController3D = 10,
     Cloth = 11,
     Camera3D = 12,
@@ -31,12 +25,7 @@ internal enum ManagedComponentKind : uint
     MeshRenderer = 18,
     Rigidbody3D = 19,
     UICanvas = 20,
-    FixedJoint3D = 21,
-    RevoluteJoint3D = 22,
-    PrismaticJoint3D = 23,
-    SphericalJoint = 24,
-    RopeJoint = 25,
-    SpringJoint3D = 26,
+    Joint3D = 21,
     MeshFilter = 27,
     Decal = 28,
     SkinnedMeshRenderer = 29,
@@ -52,16 +41,8 @@ internal enum ManagedComponentKind : uint
     AmbientLight = 39,
     ShadowCaster = 40,
     CharacterController2D = 42,
-    CircleCollider = 43,
-    BoxCollider2D = 44,
-    CapsuleCollider2D = 45,
-    PolygonCollider = 46,
-    EdgeCollider = 47,
-    FixedJoint2D = 48,
-    RevoluteJoint2D = 49,
-    PrismaticJoint2D = 50,
-    DistanceJoint = 51,
-    SpringJoint2D = 52,
+    Collider2D = 43,
+    Joint2D = 48,
     Transform2D = 53,
     AudioSource2D = 54,
     AudioListener2D = 55,
@@ -100,32 +81,20 @@ internal enum ManagedComponentKind : uint
 internal enum NativeComponentCategory : uint
 {
     Component = 0,
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    Collider2D = 1,
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    Collider3D = 2,
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    Joint2D = 3,
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    Joint3D = 4,
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    Renderer = 5,
+    Renderer = 1,
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    Renderer2D = 6,
+    Renderer2D = 2,
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    Renderer3D = 7,
+    Renderer3D = 3,
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    ParticleSystem2D = 8,
+    ParticleSystem2D = 4,
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    ParticleSystem3D = 9,
+    ParticleSystem3D = 5,
 #endif
 }
 
@@ -151,25 +120,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.Audio.AudioListener3D>(ManagedComponentKind.AudioListener3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.BoxCollider3D>(ManagedComponentKind.BoxCollider3D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.SphereCollider>(ManagedComponentKind.SphereCollider);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.CapsuleCollider3D>(ManagedComponentKind.CapsuleCollider3D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.CylinderCollider>(ManagedComponentKind.CylinderCollider);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.ConeCollider>(ManagedComponentKind.ConeCollider);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.MeshCollider>(ManagedComponentKind.MeshCollider);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.HeightfieldCollider>(ManagedComponentKind.HeightfieldCollider);
+        RegisterNativeKind<global::Acacia.Engine.Physics3D.Collider3D>(ManagedComponentKind.Collider3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         RegisterNativeKind<global::Acacia.Engine.Physics3D.CharacterController3D>(ManagedComponentKind.CharacterController3D);
@@ -205,22 +156,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.UI.UICanvas>(ManagedComponentKind.UICanvas);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.FixedJoint3D>(ManagedComponentKind.FixedJoint3D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.RevoluteJoint3D>(ManagedComponentKind.RevoluteJoint3D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.PrismaticJoint3D>(ManagedComponentKind.PrismaticJoint3D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.SphericalJoint>(ManagedComponentKind.SphericalJoint);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.RopeJoint>(ManagedComponentKind.RopeJoint);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<global::Acacia.Engine.Physics3D.SpringJoint3D>(ManagedComponentKind.SpringJoint3D);
+        RegisterNativeKind<global::Acacia.Engine.Physics3D.Joint3D>(ManagedComponentKind.Joint3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterNativeKind<global::Acacia.Engine.Rendering3D.MeshFilter>(ManagedComponentKind.MeshFilter);
@@ -266,34 +202,10 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.Physics2D.CharacterController2D>(ManagedComponentKind.CharacterController2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<global::Acacia.Engine.Physics2D.CircleCollider>(ManagedComponentKind.CircleCollider);
+        RegisterNativeKind<global::Acacia.Engine.Physics2D.Collider2D>(ManagedComponentKind.Collider2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<global::Acacia.Engine.Physics2D.BoxCollider2D>(ManagedComponentKind.BoxCollider2D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<global::Acacia.Engine.Physics2D.CapsuleCollider2D>(ManagedComponentKind.CapsuleCollider2D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<global::Acacia.Engine.Physics2D.PolygonCollider>(ManagedComponentKind.PolygonCollider);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<global::Acacia.Engine.Physics2D.EdgeCollider>(ManagedComponentKind.EdgeCollider);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<global::Acacia.Engine.Physics2D.FixedJoint2D>(ManagedComponentKind.FixedJoint2D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<global::Acacia.Engine.Physics2D.RevoluteJoint2D>(ManagedComponentKind.RevoluteJoint2D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<global::Acacia.Engine.Physics2D.PrismaticJoint2D>(ManagedComponentKind.PrismaticJoint2D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<global::Acacia.Engine.Physics2D.DistanceJoint>(ManagedComponentKind.DistanceJoint);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<global::Acacia.Engine.Physics2D.SpringJoint2D>(ManagedComponentKind.SpringJoint2D);
+        RegisterNativeKind<global::Acacia.Engine.Physics2D.Joint2D>(ManagedComponentKind.Joint2D);
 #endif
         RegisterNativeKind<Transform2D>(ManagedComponentKind.Transform2D);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
@@ -389,18 +301,6 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.Rendering.CameraRenderOverrides>(ManagedComponentKind.CameraRenderOverrides);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeCategory<global::Acacia.Engine.Physics2D.Collider2D>(NativeComponentCategory.Collider2D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeCategory<global::Acacia.Engine.Physics3D.Collider3D>(NativeComponentCategory.Collider3D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeCategory<global::Acacia.Engine.Physics2D.Joint2D>(NativeComponentCategory.Joint2D);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeCategory<global::Acacia.Engine.Physics3D.Joint3D>(NativeComponentCategory.Joint3D);
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
         RegisterNativeCategory<Renderer>(NativeComponentCategory.Renderer);
 #endif
@@ -457,25 +357,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.AudioListener3D => new global::Acacia.Engine.Audio.AudioListener3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.BoxCollider3D => new global::Acacia.Engine.Physics3D.BoxCollider3D(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.SphereCollider => new global::Acacia.Engine.Physics3D.SphereCollider(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.CapsuleCollider3D => new global::Acacia.Engine.Physics3D.CapsuleCollider3D(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.CylinderCollider => new global::Acacia.Engine.Physics3D.CylinderCollider(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.ConeCollider => new global::Acacia.Engine.Physics3D.ConeCollider(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.MeshCollider => new global::Acacia.Engine.Physics3D.MeshCollider(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.HeightfieldCollider => new global::Acacia.Engine.Physics3D.HeightfieldCollider(entity),
+            ManagedComponentKind.Collider3D => new global::Acacia.Engine.Physics3D.Collider3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
             ManagedComponentKind.CharacterController3D => new global::Acacia.Engine.Physics3D.CharacterController3D(entity),
@@ -511,22 +393,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.UICanvas => new global::Acacia.Engine.UI.UICanvas(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.FixedJoint3D => new global::Acacia.Engine.Physics3D.FixedJoint3D(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.RevoluteJoint3D => new global::Acacia.Engine.Physics3D.RevoluteJoint3D(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.PrismaticJoint3D => new global::Acacia.Engine.Physics3D.PrismaticJoint3D(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.SphericalJoint => new global::Acacia.Engine.Physics3D.SphericalJoint(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.RopeJoint => new global::Acacia.Engine.Physics3D.RopeJoint(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.SpringJoint3D => new global::Acacia.Engine.Physics3D.SpringJoint3D(entity),
+            ManagedComponentKind.Joint3D => new global::Acacia.Engine.Physics3D.Joint3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
             ManagedComponentKind.MeshFilter => new global::Acacia.Engine.Rendering3D.MeshFilter(entity),
@@ -572,34 +439,10 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.CharacterController2D => new global::Acacia.Engine.Physics2D.CharacterController2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.CircleCollider => new global::Acacia.Engine.Physics2D.CircleCollider(entity),
+            ManagedComponentKind.Collider2D => new global::Acacia.Engine.Physics2D.Collider2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.BoxCollider2D => new global::Acacia.Engine.Physics2D.BoxCollider2D(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.CapsuleCollider2D => new global::Acacia.Engine.Physics2D.CapsuleCollider2D(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.PolygonCollider => new global::Acacia.Engine.Physics2D.PolygonCollider(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.EdgeCollider => new global::Acacia.Engine.Physics2D.EdgeCollider(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.FixedJoint2D => new global::Acacia.Engine.Physics2D.FixedJoint2D(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.RevoluteJoint2D => new global::Acacia.Engine.Physics2D.RevoluteJoint2D(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.PrismaticJoint2D => new global::Acacia.Engine.Physics2D.PrismaticJoint2D(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.DistanceJoint => new global::Acacia.Engine.Physics2D.DistanceJoint(entity),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.SpringJoint2D => new global::Acacia.Engine.Physics2D.SpringJoint2D(entity),
+            ManagedComponentKind.Joint2D => new global::Acacia.Engine.Physics2D.Joint2D(entity),
 #endif
             ManagedComponentKind.Transform2D => new Transform2D(entity),
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO

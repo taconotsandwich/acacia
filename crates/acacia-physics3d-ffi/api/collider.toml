@@ -1,8 +1,9 @@
 [[types]]
-name = "ColliderProps"
+name = "ColliderProps3D"
 kind = "struct"
 generate_ffi = true
 rust_module = "physics3d"
+csharp_name = "FfiColliderProps3D"
 fields = [
     { name = "collision_membership", type = "u32" },
     { name = "collision_mask", type = "u32" },
@@ -17,197 +18,87 @@ fields = [
 ]
 
 [[types]]
-name = "BoxCollider"
+name = "ColliderShapeKind3D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "physics3d"
+csharp_name = "FfiColliderShapeKind3D"
+variants = ["Sphere", "Box", "Capsule", "Cylinder", "Cone", "ConvexHull", "Mesh", "Heightfield"]
+
+[[types]]
+name = "ColliderShape3D"
 kind = "struct"
 generate_ffi = true
 rust_module = "physics3d"
-csharp_name = "FfiBoxCollider"
+csharp_name = "FfiColliderShape3D"
 fields = [
+    { name = "kind", type = "ColliderShapeKind3D" },
+    { name = "pad0", type = "u8" },
+    { name = "pad1", type = "u8" },
+    { name = "pad2", type = "u8" },
+    { name = "radius", type = "f32" },
+    { name = "half_height", type = "f32" },
     { name = "half_extents", type = "Vec3" },
-]
-
-[[types]]
-name = "SphereCollider"
-kind = "struct"
-generate_ffi = true
-rust_module = "physics3d"
-csharp_name = "FfiSphereCollider"
-fields = [
-    { name = "radius", type = "f32" },
-]
-
-[[types]]
-name = "CapsuleCollider"
-kind = "struct"
-generate_ffi = true
-rust_module = "physics3d"
-csharp_name = "FfiCapsuleCollider"
-fields = [
-    { name = "half_height", type = "f32" },
-    { name = "radius", type = "f32" },
-]
-
-[[types]]
-name = "CylinderCollider"
-kind = "struct"
-generate_ffi = true
-rust_module = "physics3d"
-csharp_name = "FfiCylinderCollider"
-fields = [
-    { name = "half_height", type = "f32" },
-    { name = "radius", type = "f32" },
-]
-
-[[types]]
-name = "ConeCollider"
-kind = "struct"
-generate_ffi = true
-rust_module = "physics3d"
-csharp_name = "FfiConeCollider"
-fields = [
-    { name = "half_height", type = "f32" },
-    { name = "radius", type = "f32" },
-]
-
-[[functions]]
-name = "acacia_collider_props3d_get"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut ColliderProps" },
-]
-doc = "Read the ColliderProps companion component for a Collider3D entity."
-
-[[functions]]
-name = "acacia_collider_props3d_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "data", type = "*const ColliderProps" },
-]
-doc = "Write the ColliderProps companion component for a Collider3D entity."
-
-[[functions]]
-name = "acacia_collider3d_get_type"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut u8" },
-]
-doc = "Get the collider shape type discriminant."
-
-[[functions]]
-name = "acacia_box_collider3d_get"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut BoxCollider" },
-]
-doc = "Read box collider shape data."
-
-[[functions]]
-name = "acacia_box_collider3d_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "data", type = "*const BoxCollider" },
-]
-doc = "Write box collider shape data."
-
-[[functions]]
-name = "acacia_sphere_collider_get"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut SphereCollider" },
-]
-doc = "Read sphere collider shape data."
-
-[[functions]]
-name = "acacia_sphere_collider_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "data", type = "*const SphereCollider" },
-]
-doc = "Write sphere collider shape data."
-
-[[functions]]
-name = "acacia_capsule_collider3d_get"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut CapsuleCollider" },
-]
-doc = "Read capsule collider shape data."
-
-[[functions]]
-name = "acacia_capsule_collider3d_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "data", type = "*const CapsuleCollider" },
-]
-doc = "Write capsule collider shape data."
-
-[[functions]]
-name = "acacia_cylinder_collider_get"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut CylinderCollider" },
-]
-doc = "Read cylinder collider shape data."
-
-[[functions]]
-name = "acacia_cylinder_collider_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "data", type = "*const CylinderCollider" },
-]
-doc = "Write cylinder collider shape data."
-
-[[functions]]
-name = "acacia_cone_collider_get"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut ConeCollider" },
-]
-doc = "Read cone collider shape data."
-
-[[functions]]
-name = "acacia_cone_collider_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "data", type = "*const ConeCollider" },
-]
-doc = "Write cone collider shape data."
-
-[[functions]]
-name = "acacia_mesh_collider_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "vertices_ptr", type = "*const f32" },
-    { name = "vertex_count", type = "i32" },
-    { name = "indices_ptr", type = "*const u32" },
-    { name = "triangle_count", type = "i32" },
-]
-doc = "Set a triangle mesh collider from raw vertex and index data."
-
-[[functions]]
-name = "acacia_heightfield_collider_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "heights_ptr", type = "*const f32" },
+    { name = "scale", type = "Vec3" },
     { name = "rows", type = "i32" },
     { name = "cols", type = "i32" },
-    { name = "scale_x", type = "f32" },
-    { name = "scale_y", type = "f32" },
-    { name = "scale_z", type = "f32" },
 ]
-doc = "Set a heightfield collider from a grid of height samples."
+
+[[functions]]
+name = "acacia_collider3d_get_props"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut ColliderProps3D" },
+]
+doc = "Read every Collider3D property but the shape."
+
+[[functions]]
+name = "acacia_collider3d_set_props"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const ColliderProps3D" },
+]
+doc = "Write every Collider3D property but the shape. The entity must have a Collider3D."
+
+[[functions]]
+name = "acacia_collider3d_get_shape"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_shape", type = "*mut ColliderShape3D", web_single_value = true },
+    { name = "out_point_count", type = "*mut i32", web_single_value = true },
+    { name = "out_index_count", type = "*mut i32", web_single_value = true },
+]
+doc = "Read the Collider3D shape: its kind, its scalar fields, and how many points (convex hull points or mesh vertices) and mesh indices acacia_collider3d_get_shape_data returns."
+
+[[functions]]
+name = "acacia_collider3d_get_shape_data"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_points", type = "*mut Vec3", web_length = "point_count" },
+    { name = "point_count", type = "i32" },
+    { name = "out_indices", type = "*mut u32", web_length = "index_count" },
+    { name = "index_count", type = "i32" },
+    { name = "out_heights", type = "*mut f32", web_length = "height_count" },
+    { name = "height_count", type = "i32" },
+]
+doc = "Copy the Collider3D shape's points, mesh indices (three per triangle) and row-major heights. Each count must equal what acacia_collider3d_get_shape reported (heights: rows * cols)."
+
+[[functions]]
+name = "acacia_collider3d_set_shape"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "shape", type = "*const ColliderShape3D", web_single_value = true },
+    { name = "points", type = "*const Vec3", web_length = "point_count" },
+    { name = "point_count", type = "i32" },
+    { name = "indices", type = "*const u32", web_length = "index_count" },
+    { name = "index_count", type = "i32" },
+    { name = "heights", type = "*const f32", web_length = "height_count" },
+    { name = "height_count", type = "i32" },
+]
+doc = "Replace the Collider3D shape. Convex hull points and mesh vertices come from points, mesh triangles from indices (three per triangle), heightfield samples from heights in row-major order (rows * cols). The entity must have a Collider3D."

@@ -9,7 +9,7 @@ fn shape_to_query_capsule() {
     let query = shape_to_query(&shape);
     assert!(matches!(
         query,
-        QueryShape2D::Capsule { half_height, radius }
+        crate::components::ColliderShape2D::Capsule { half_height, radius }
             if (half_height - 0.5).abs() < 1e-6 && (radius - 0.3).abs() < 1e-6
     ));
 }
@@ -20,5 +20,5 @@ fn shape_to_query_box() {
         half_extents: Vec2::ONE,
     };
     let query = shape_to_query(&shape);
-    assert!(matches!(query, QueryShape2D::Box { half_extents } if half_extents == Vec2::ONE));
+    assert!(matches!(query, crate::components::ColliderShape2D::Box { half_extents } if half_extents == Vec2::ONE));
 }

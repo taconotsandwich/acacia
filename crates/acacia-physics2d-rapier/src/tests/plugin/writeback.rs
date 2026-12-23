@@ -34,13 +34,13 @@ fn writeback_local_space_under_parent() {
     let parent = app.world.spawn();
     app.world
         .insert(parent, Rigidbody2D::default().with_body_type(BodyType::Static));
-    app.world.insert(parent, Collider2D::circle(0.1));
+    app.world.insert(parent, circle(0.1));
     app.world.insert(parent, local(Vec2::new(10.0, 0.0)));
     app.world.insert(parent, global(Vec2::new(10.0, 0.0)));
 
     let child = app.world.spawn();
     app.world.insert(child, Rigidbody2D::default());
-    app.world.insert(child, Collider2D::circle(0.1));
+    app.world.insert(child, circle(0.1));
     app.world.insert(child, local(Vec2::ZERO));
     app.world.insert(child, global(Vec2::new(10.0, 0.0)));
     app.world.set_parent(child, parent);
@@ -91,7 +91,7 @@ fn writeback_with_no_physics_parent() {
 
     let child = app.world.spawn();
     app.world.insert(child, Rigidbody2D::default());
-    app.world.insert(child, Collider2D::circle(0.5));
+    app.world.insert(child, circle(0.5));
     app.world.insert(child, local(Vec2::ZERO));
     app.world.insert(child, global(Vec2::new(0.0, 10.0)));
     app.world.set_parent(child, parent);

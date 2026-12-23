@@ -53,7 +53,7 @@ fn build_body(world: &mut World, entity: FfiEntity) {
     world
         .resource_mut::<PhysicsWorlds2D>()
         .get_or_default(WorldId2D(rigidbody.world_id()))
-        .sync_entity(entity, &rigidbody, Vec2::ZERO, 0.0, None, None);
+        .sync_entity(entity, &rigidbody, Vec2::ZERO, 0.0, None);
 }
 
 fn body_velocity(world: &World, id: u32, entity: FfiEntity) -> (Option<Vec2>, Option<f32>) {

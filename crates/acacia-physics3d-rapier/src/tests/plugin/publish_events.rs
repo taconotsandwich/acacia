@@ -9,13 +9,13 @@ fn make_ball_on_floor(mut app: App, initial_y: f32) -> (App, acacia_core::Entity
     let floor = app.world.spawn();
     app.world
         .insert(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
-    app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
+    app.world.insert(floor, box_collider(Vec3::new(10.0, 0.5, 10.0)));
     app.world.insert(floor, make_transform(Vec3::ZERO));
     app.world.insert(floor, make_global_transform(Vec3::ZERO));
 
     let ball = app.world.spawn();
     app.world.insert(ball, Rigidbody3D::default());
-    app.world.insert(ball, Collider3D::sphere(0.5));
+    app.world.insert(ball, sphere_collider(0.5));
     app.world.insert(ball, make_transform(Vec3::new(0.0, initial_y, 0.0)));
     app.world
         .insert(ball, make_global_transform(Vec3::new(0.0, initial_y, 0.0)));
@@ -118,20 +118,13 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
     let sensor = app.world.spawn();
     app.world
         .insert(sensor, Rigidbody3D::default().with_body_type(BodyType::Static));
-    app.world.insert(sensor, Collider3D::sphere(2.0));
-    app.world.insert(
-        sensor,
-        ColliderProps3D {
-            is_trigger: true,
-            ..ColliderProps3D::default()
-        },
-    );
+    app.world.insert(sensor, sphere_collider(2.0).with_is_trigger(true));
     app.world.insert(sensor, make_transform(Vec3::ZERO));
     app.world.insert(sensor, make_global_transform(Vec3::ZERO));
 
     let mover = app.world.spawn();
     app.world.insert(mover, Rigidbody3D::default().with_gravity_scale(0.0));
-    app.world.insert(mover, Collider3D::sphere(0.5));
+    app.world.insert(mover, sphere_collider(0.5));
     app.world.insert(mover, make_transform(Vec3::new(0.5, 0.0, 0.0)));
     app.world.insert(mover, make_global_transform(Vec3::new(0.5, 0.0, 0.0)));
 

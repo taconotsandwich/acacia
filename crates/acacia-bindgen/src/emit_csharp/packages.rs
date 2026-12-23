@@ -69,21 +69,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "AudioSource3D" | "AudioListener3D" | "AudioSource2D" | "AudioListener2D" | "AudioRoom" | "AudioPortal" => {
             Some("acacia-audio")
         }
-        "BoxCollider3D"
-        | "SphereCollider"
-        | "CapsuleCollider3D"
-        | "CylinderCollider"
-        | "ConeCollider"
-        | "MeshCollider"
-        | "HeightfieldCollider"
-        | "CharacterController3D"
-        | "Rigidbody3D"
-        | "FixedJoint3D"
-        | "RevoluteJoint3D"
-        | "PrismaticJoint3D"
-        | "SphericalJoint"
-        | "RopeJoint"
-        | "SpringJoint3D" => Some("acacia-physics3d"),
+        "Collider3D" | "CharacterController3D" | "Rigidbody3D" | "Joint3D" => Some("acacia-physics3d"),
         "Cloth" => Some("acacia-cloth"),
         "Atmosphere" | "SkyCubemap" | "VolumetricClouds" | "VolumetricFog" => Some("acacia-environment3d"),
         "Camera3D"
@@ -111,18 +97,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "CpuParticleSystem3D" | "GpuParticleSystem3D" => Some("acacia-particles3d"),
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => Some("acacia-particles2d"),
         "WaterSurface" | "Buoyancy" => Some("acacia-water"),
-        "Rigidbody2D"
-        | "CharacterController2D"
-        | "CircleCollider"
-        | "BoxCollider2D"
-        | "CapsuleCollider2D"
-        | "PolygonCollider"
-        | "EdgeCollider"
-        | "FixedJoint2D"
-        | "RevoluteJoint2D"
-        | "PrismaticJoint2D"
-        | "DistanceJoint"
-        | "SpringJoint2D" => Some("acacia-physics2d"),
+        "Rigidbody2D" | "CharacterController2D" | "Collider2D" | "Joint2D" => Some("acacia-physics2d"),
         "TextRenderer" | "CameraRenderOverrides" => Some("acacia-rendering"),
         "UICanvas" => Some("acacia-ui"),
         "NavMeshAgent3D" | "NavMeshSurface3D" | "NavMeshObstacle3D" => Some("acacia-navigation3d"),
@@ -134,8 +109,6 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
 
 pub(super) fn native_component_category_package(category: &str) -> Option<&'static str> {
     match category {
-        "Collider2D" | "Joint2D" => Some("acacia-physics2d"),
-        "Collider3D" | "Joint3D" => Some("acacia-physics3d"),
         "Renderer2D" => Some("acacia-rendering2d"),
         "Renderer3D" => Some("acacia-rendering3d"),
         "Renderer" => Some("acacia-rendering"),
@@ -191,22 +164,18 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         "FfiAabb3D" | "FfiSpatialHandle" | "FfiBvhHandle" | "FfiNearestResult3D" | "FfiRayHit" => {
             Some("acacia-collections")
         }
-        "ColliderProps"
-        | "FfiBoxCollider"
-        | "FfiSphereCollider"
-        | "FfiCapsuleCollider"
-        | "FfiCylinderCollider"
-        | "FfiConeCollider"
-        | "JointType3D"
-        | "FfiJoint"
+        "FfiColliderProps3D"
+        | "FfiColliderShapeKind3D"
+        | "FfiColliderShape3D"
+        | "FfiJointKind3D"
+        | "FfiJoint3D"
         | "FfiPhysicsQuery"
         | "FfiRaycastHit"
         | "FfiRigidbody3D" => Some("acacia-physics3d"),
         "FfiColliderProps2D"
-        | "FfiCircleCollider2D"
-        | "FfiBoxCollider2D"
-        | "FfiCapsuleCollider2D"
-        | "JointType2D"
+        | "FfiColliderShapeKind2D"
+        | "FfiColliderShape2D"
+        | "FfiJointKind2D"
         | "FfiJoint2D"
         | "FfiPhysicsQuery2D"
         | "FfiRaycastHit2D"

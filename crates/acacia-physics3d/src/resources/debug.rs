@@ -4,6 +4,7 @@ use glam::Vec3;
 
 bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[non_exhaustive]
     pub struct PhysicsDebugFlags: u32 {
         const COLLIDER_SHAPES   = 1 << 0;
         const COLLIDER_AABBS    = 1 << 1;

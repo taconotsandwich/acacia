@@ -7,7 +7,7 @@ use super::*;
 fn spawn_dynamic_body(app: &mut App, pos: Vec2) -> Entity {
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
-    app.world.insert(e, Collider2D::circle(0.1));
+    app.world.insert(e, circle(0.1));
     insert_transform_2d(&mut app.world, e, pos);
     e
 }
@@ -31,22 +31,17 @@ fn joint_2d_revolute_pins_two_bodies() {
     let joint = app.world.spawn();
     app.world.insert(
         joint,
-        Joint2D {
-            body_a: a,
-            body_b: b,
-            joint_type: JointType2D::Revolute {
+        Joint2D::default()
+            .with_body_a(a)
+            .with_body_b(b)
+            .with_kind(JointKind2D::Revolute {
                 limits: None,
                 motor: None,
-            },
+            })
             // Anchor on body_a at (+0.5, 0) and on body_b at (-0.5, 0) so the
             // resting separation is 1.0 (the spawn distance).
-            anchor_a: Vec2::new(0.5, 0.0),
-            anchor_b: Vec2::new(-0.5, 0.0),
-            break_force: None,
-            break_torque: None,
-            enable_collision: false,
-            broken: false,
-        },
+            .with_anchor_a(Vec2::new(0.5, 0.0))
+            .with_anchor_b(Vec2::new(-0.5, 0.0)),
     );
 
     // Settle the constraint.
@@ -91,17 +86,10 @@ fn joint_2d_distance_maintains_separation() {
     let joint = app.world.spawn();
     app.world.insert(
         joint,
-        Joint2D {
-            body_a: a,
-            body_b: b,
-            joint_type: JointType2D::Distance { max_distance: 1.0 },
-            anchor_a: Vec2::ZERO,
-            anchor_b: Vec2::ZERO,
-            break_force: None,
-            break_torque: None,
-            enable_collision: false,
-            broken: false,
-        },
+        Joint2D::default()
+            .with_body_a(a)
+            .with_body_b(b)
+            .with_kind(JointKind2D::Distance { max_distance: 1.0 }),
     );
 
     for _ in 0..5 {
@@ -143,18 +131,14 @@ fn joint_2d_break_event_fires_above_threshold() {
     let joint = app.world.spawn();
     app.world.insert(
         joint,
-        Joint2D {
-            body_a: a,
-            body_b: b,
-            joint_type: JointType2D::Fixed,
-            anchor_a: Vec2::new(0.5, 0.0),
-            anchor_b: Vec2::new(-0.5, 0.0),
+        Joint2D::default()
+            .with_body_a(a)
+            .with_body_b(b)
+            .with_kind(JointKind2D::Fixed)
+            .with_anchor_a(Vec2::new(0.5, 0.0))
+            .with_anchor_b(Vec2::new(-0.5, 0.0))
             // Very low force threshold so a single hard yank breaks it.
-            break_force: Some(0.5),
-            break_torque: None,
-            enable_collision: false,
-            broken: false,
-        },
+            .with_break_force(Some(0.5)),
     );
 
     // Settle, then apply huge opposing impulses each tick until we observe
@@ -196,7 +180,7 @@ fn joint_2d_break_event_fires_above_threshold() {
         .world
         .get_component::<Joint2D>(joint)
         .expect("joint entity should still be alive");
-    assert!(joint_comp.broken, "Joint2D.broken flag should be set");
+    assert!(joint_comp.broken(), "Joint2D::broken should be set");
     drop(joint_comp);
 
     // Apply continuous opposing forces; without a joint the bodies should
@@ -228,17 +212,10 @@ fn joint_2d_cleanup_when_body_despawned() {
     let joint = app.world.spawn();
     app.world.insert(
         joint,
-        Joint2D {
-            body_a: a,
-            body_b: b,
-            joint_type: JointType2D::Fixed,
-            anchor_a: Vec2::ZERO,
-            anchor_b: Vec2::ZERO,
-            break_force: None,
-            break_torque: None,
-            enable_collision: false,
-            broken: false,
-        },
+        Joint2D::default()
+            .with_body_a(a)
+            .with_body_b(b)
+            .with_kind(JointKind2D::Fixed),
     );
     for _ in 0..3 {
         app.update();

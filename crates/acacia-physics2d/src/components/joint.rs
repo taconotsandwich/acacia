@@ -4,12 +4,13 @@ use acacia_physics_core::{Joint, JointMotor};
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
-pub type Joint2D = Joint<Vec2, JointType2D>;
+pub type Joint2D = Joint<Vec2, JointKind2D>;
 
-/// 2D joint shape + per-variant configuration. Mirrors the 3D `JointType3D` minus
-/// `Spherical` and `Generic` (not meaningful in 2D).
+/// What a [`Joint2D`] constrains between its two bodies. Mirrors the 3D
+/// `JointKind3D` minus `Spherical`, which is not meaningful in 2D.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub enum JointType2D {
+#[non_exhaustive]
+pub enum JointKind2D {
     /// Locks all relative translation and rotation between two bodies.
     #[default]
     Fixed,

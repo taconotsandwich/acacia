@@ -13,7 +13,7 @@ use acacia_core::{AssetId, Entity, HeightmapFormat};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
-use acacia_physics3d::{Collider3D, ColliderProps3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D};
 use acacia_terrain::engine::terrain3d::{
     TerrainDataFields, TerrainTileDataFields, new_terrain_data, new_terrain_tile_data,
 };
@@ -81,7 +81,6 @@ fn register_components(world: &mut World) {
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider3D>("Collider3D");
-    world.register_component::<ColliderProps3D>("ColliderProps3D");
     world.register_component::<acacia_ecs::Transform3D>("Transform3D");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");
@@ -253,7 +252,7 @@ fn camera_move_past_unload_removes_collider_for_far_tile() {
 
 /// After an in-place heightmap edit + stroke-end latch, the collider
 /// is rebuilt with the new heights. Verified by checking the underlying
-/// `Collider3D::Heightfield` payload changed.
+/// `ColliderShape3D::Heightfield` payload changed.
 #[test]
 fn stroke_end_rebuilds_collider_with_new_heights() {
     let mut world = World::new();
@@ -278,9 +277,9 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
     // Snapshot the initial collider heights.
     let initial_heights = match world
         .get_component::<Collider3D>(tile_entity)
-        .map(|collider| collider.clone())
+        .map(|collider| collider.shape().clone())
     {
-        Some(Collider3D::Heightfield { heights, .. }) => heights,
+        Some(ColliderShape3D::Heightfield { heights, .. }) => heights,
         other => panic!("expected initial Heightfield collider, got {other:?}"),
     };
     // All heights start at the height-range minimum (heightmap bytes
@@ -326,9 +325,9 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
     // The collider's heights must reflect the edit.
     let updated_heights = match world
         .get_component::<Collider3D>(tile_entity)
-        .map(|collider| collider.clone())
+        .map(|collider| collider.shape().clone())
     {
-        Some(Collider3D::Heightfield { heights, .. }) => heights,
+        Some(ColliderShape3D::Heightfield { heights, .. }) => heights,
         other => panic!("expected rebuilt Heightfield collider, got {other:?}"),
     };
     assert_ne!(
@@ -379,12 +378,15 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
     // Snapshot both initial colliders.
     let initial: Vec<_> = children
         .iter()
-        .map(
-            |c| match world.get_component::<Collider3D>(*c).map(|collider| collider.clone()) {
-                Some(Collider3D::Heightfield { heights, .. }) => heights,
+        .map(|c| {
+            let shape = world
+                .get_component::<Collider3D>(*c)
+                .map(|collider| collider.shape().clone());
+            match shape {
+                Some(ColliderShape3D::Heightfield { heights, .. }) => heights,
                 other => panic!("expected Heightfield collider, got {other:?}"),
-            },
-        )
+            }
+        })
         .collect();
 
     // Edit + latch both tiles (mimics a stroke crossing the boundary).
@@ -423,9 +425,9 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
     for (child, initial_heights) in children.iter().zip(initial.iter()) {
         let updated_heights = match world
             .get_component::<Collider3D>(*child)
-            .map(|collider| collider.clone())
+            .map(|collider| collider.shape().clone())
         {
-            Some(Collider3D::Heightfield { heights, .. }) => heights,
+            Some(ColliderShape3D::Heightfield { heights, .. }) => heights,
             other => panic!("expected rebuilt Heightfield collider, got {other:?}"),
         };
         assert_ne!(
@@ -529,9 +531,9 @@ fn scripted_tile_gets_a_rebuilt_collider_from_supplied_heights() {
     );
     let heights = match world
         .get_component::<Collider3D>(tile_entity)
-        .map(|collider| collider.clone())
+        .map(|collider| collider.shape().clone())
     {
-        Some(Collider3D::Heightfield { heights, .. }) => heights,
+        Some(ColliderShape3D::Heightfield { heights, .. }) => heights,
         other => panic!("expected Heightfield collider for scripted tile, got {other:?}"),
     };
     assert!(

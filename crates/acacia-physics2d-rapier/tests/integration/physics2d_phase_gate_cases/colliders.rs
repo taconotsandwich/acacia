@@ -11,12 +11,18 @@ fn capsule_collider_collision_enter_fires() {
 
     let capsule = app.world.spawn();
     app.world.insert(capsule, make_static());
-    app.world.insert(capsule, Collider2D::capsule(1.0, 0.4));
+    app.world.insert(
+        capsule,
+        collider(ColliderShape2D::Capsule {
+            half_height: 1.0,
+            radius: 0.4,
+        }),
+    );
     insert_transform_2d(&mut app.world, capsule, Vec2::new(0.0, 0.0));
 
     let ball = app.world.spawn();
     app.world.insert(ball, make_dynamic(1.0));
-    app.world.insert(ball, Collider2D::circle(0.3));
+    app.world.insert(ball, circle(0.3));
     insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 5.0));
 
     let mut seen_enter = false;
@@ -51,12 +57,17 @@ fn polygon_collider_collision_enter_fires() {
     ];
     let polygon = app.world.spawn();
     app.world.insert(polygon, make_static());
-    app.world.insert(polygon, Collider2D::polygon(polygon_verts));
+    app.world.insert(
+        polygon,
+        collider(ColliderShape2D::Polygon {
+            vertices: polygon_verts,
+        }),
+    );
     insert_transform_2d(&mut app.world, polygon, Vec2::new(0.0, 0.0));
 
     let ball = app.world.spawn();
     app.world.insert(ball, make_dynamic(1.0));
-    app.world.insert(ball, Collider2D::circle(0.3));
+    app.world.insert(ball, circle(0.3));
     insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 5.0));
 
     let mut seen_enter = false;
@@ -84,13 +95,17 @@ fn edge_collider_collision_enter_fires() {
 
     let edge = app.world.spawn();
     app.world.insert(edge, make_static());
-    app.world
-        .insert(edge, Collider2D::edge(vec![Vec2::new(-5.0, 0.0), Vec2::new(5.0, 0.0)]));
+    app.world.insert(
+        edge,
+        collider(ColliderShape2D::Edge {
+            points: vec![Vec2::new(-5.0, 0.0), Vec2::new(5.0, 0.0)],
+        }),
+    );
     insert_transform_2d(&mut app.world, edge, Vec2::new(0.0, 0.0));
 
     let ball = app.world.spawn();
     app.world.insert(ball, make_dynamic(1.0));
-    app.world.insert(ball, Collider2D::circle(0.3));
+    app.world.insert(ball, circle(0.3));
     insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 5.0));
 
     let mut seen_enter = false;
@@ -108,9 +123,9 @@ fn edge_collider_collision_enter_fires() {
 }
 
 // -------------------------------------------------------------------------
-// 12. PhysicsMaterial restitution — drop two identical dynamic balls onto
-//     two static floors with different `PhysicsMaterial` (one high
-//     restitution, one zero). The high-restitution ball must reach a higher
+// 12. Collider restitution — drop two identical dynamic balls onto two
+//     static floors with different collider restitution (one high, one
+//     zero). The high-restitution ball must reach a higher
 //     peak y after the first bounce than the zero-restitution ball.
 // -------------------------------------------------------------------------
 
@@ -123,29 +138,23 @@ fn physics_material_2d_restitution_affects_bounce_height() {
         // restitution-combine are `Average`, matching rapier defaults.
         let floor = app.world.spawn();
         app.world.insert(floor, make_static());
-        app.world.insert(floor, Collider2D::rect(Vec2::new(20.0, 0.5)));
         app.world.insert(
             floor,
-            ColliderProps2D {
-                material: PhysicsMaterial {
-                    friction: 0.5,
-                    restitution,
-                    friction_combine: CombineMode::Average,
-                    // Use `Maximum` so the higher restitution value wins
-                    // regardless of the (zero) default on the ball.
-                    restitution_combine: CombineMode::Maximum,
-                },
-                ..ColliderProps2D::default()
-            },
+            rect(Vec2::new(20.0, 0.5))
+                .with_friction(0.5)
+                .with_restitution(restitution)
+                .with_friction_combine(CombineMode::Average)
+                // Use `Maximum` so the higher restitution value wins
+                // regardless of the (zero) default on the ball.
+                .with_restitution_combine(CombineMode::Maximum),
         );
         insert_transform_2d(&mut app.world, floor, Vec2::new(0.0, 0.0));
 
         let ball = app.world.spawn();
         app.world.insert(ball, make_dynamic(1.0));
-        app.world.insert(ball, Collider2D::circle(0.5));
         // Default material on the ball (restitution = 0.0); the floor's
         // `Maximum` rule means the contact uses the floor's value.
-        app.world.insert(ball, ColliderProps2D::default());
+        app.world.insert(ball, circle(0.5));
         insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 5.0));
 
         // Run enough ticks for the ball to fall, hit, and bounce. Track the
@@ -185,7 +194,7 @@ fn physics_material_2d_restitution_affects_bounce_height() {
 }
 
 // -------------------------------------------------------------------------
-// 13. PhysicsMaterial friction — slide a dynamic body along two static
+// 13. Collider friction — slide a dynamic body along two static
 //     floors with different friction (low vs high). Apply identical sideways
 //     impulse and confirm the high-friction body decelerates more (covers
 //     less horizontal distance after N ticks).
@@ -198,20 +207,15 @@ fn physics_material_2d_friction_affects_deceleration() {
 
         let floor = app.world.spawn();
         app.world.insert(floor, make_static());
-        app.world.insert(floor, Collider2D::rect(Vec2::new(40.0, 0.5)));
         app.world.insert(
             floor,
-            ColliderProps2D {
-                material: PhysicsMaterial {
-                    friction,
-                    restitution: 0.0,
-                    // `Maximum` so the floor's friction value wins over the
-                    // ball's (default 0.5).
-                    friction_combine: CombineMode::Maximum,
-                    restitution_combine: CombineMode::Average,
-                },
-                ..ColliderProps2D::default()
-            },
+            rect(Vec2::new(40.0, 0.5))
+                .with_friction(friction)
+                .with_restitution(0.0)
+                // `Maximum` so the floor's friction value wins over the
+                // ball's (default 0.5).
+                .with_friction_combine(CombineMode::Maximum)
+                .with_restitution_combine(CombineMode::Average),
         );
         insert_transform_2d(&mut app.world, floor, Vec2::new(0.0, 0.0));
 
@@ -219,8 +223,7 @@ fn physics_material_2d_friction_affects_deceleration() {
         // Maximum.
         let ball = app.world.spawn();
         app.world.insert(ball, make_dynamic(1.0));
-        app.world.insert(ball, Collider2D::circle(0.3));
-        app.world.insert(ball, ColliderProps2D::default());
+        app.world.insert(ball, circle(0.3));
         // Place the ball just above the floor so it lands almost immediately.
         insert_transform_2d(&mut app.world, ball, Vec2::new(0.0, 1.5));
 
@@ -278,7 +281,7 @@ fn ccd_prevents_tunneling_through_thin_kinematic_collider() {
         let wall_half_x: f32 = 0.05;
         let wall = app.world.spawn();
         app.world.insert(wall, Rigidbody2D::default().with_body_type(wall_type));
-        app.world.insert(wall, Collider2D::rect(Vec2::new(wall_half_x, 1.0)));
+        app.world.insert(wall, rect(Vec2::new(wall_half_x, 1.0)));
         insert_transform_2d(&mut app.world, wall, Vec2::new(wall_x, 0.0));
 
         // High-speed dynamic body, gravity off so motion is purely along +X.
@@ -293,7 +296,7 @@ fn ccd_prevents_tunneling_through_thin_kinematic_collider() {
                 .with_mass_override(Some(1.0))
                 .with_ccd_enabled(ccd_enabled),
         );
-        app.world.insert(ball, Collider2D::circle(0.05));
+        app.world.insert(ball, circle(0.05));
         insert_transform_2d(&mut app.world, ball, Vec2::ZERO);
 
         // First tick wires the body into rapier. Then we set its linear
@@ -376,7 +379,7 @@ fn compound_collider_two_children_form_one_body() {
     // Wide static floor — wide enough to catch both child colliders.
     let floor = app.world.spawn();
     app.world.insert(floor, make_static());
-    app.world.insert(floor, Collider2D::rect(Vec2::new(10.0, 0.5)));
+    app.world.insert(floor, rect(Vec2::new(10.0, 0.5)));
     insert_transform_2d(&mut app.world, floor, Vec2::new(0.0, 0.0));
 
     // Parent: Rigidbody2D + transforms, but NO Collider2D of its own.
@@ -386,7 +389,7 @@ fn compound_collider_two_children_form_one_body() {
 
     // Two child entities each carrying a circle collider, offset along +/- x.
     let child_a = app.world.spawn();
-    app.world.insert(child_a, Collider2D::circle(0.3));
+    app.world.insert(child_a, circle(0.3));
     app.world.insert(
         child_a,
         Transform2D::identity().with_local_position(Vec2::new(0.5, 0.0)),
@@ -395,7 +398,7 @@ fn compound_collider_two_children_form_one_body() {
     app.world.set_parent(child_a, parent);
 
     let child_b = app.world.spawn();
-    app.world.insert(child_b, Collider2D::circle(0.3));
+    app.world.insert(child_b, circle(0.3));
     app.world.insert(
         child_b,
         Transform2D::identity().with_local_position(Vec2::new(-0.5, 0.0)),
@@ -486,7 +489,7 @@ fn compound_collider_rotates_with_parent_body() {
 
     // Child collider offset at (1, 0) in body-local space.
     let child = app.world.spawn();
-    app.world.insert(child, Collider2D::circle(0.1));
+    app.world.insert(child, circle(0.1));
     app.world
         .insert(child, Transform2D::identity().with_local_position(Vec2::new(1.0, 0.0)));
     app.world.insert(child, WorldTransform2D::default());

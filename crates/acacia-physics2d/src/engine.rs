@@ -9,6 +9,16 @@ use glam::{BVec2, Vec2};
 use smallvec::SmallVec;
 
 use crate::components::{Interpolation, Rigidbody2D};
+
+/// Fewest points an edge shape needs: one segment.
+pub const EDGE_MIN_POINTS: usize = 2;
+
+/// Whether `points` form a usable edge polyline: at least [`EDGE_MIN_POINTS`]
+/// points, every coordinate finite. The C ABI and the backend both apply this
+/// rule.
+pub fn is_valid_edge(points: &[Vec2]) -> bool {
+    points.len() >= EDGE_MIN_POINTS && points.iter().all(|point| point.is_finite())
+}
 use crate::events::{CollisionEvent2D, ContactPoint2D};
 
 pub fn check_set_gravity_scale(_current: &Rigidbody2D, value: f32) -> Result<f32, RigidbodyError> {
@@ -116,3 +126,7 @@ pub fn collision_event_2d(
         relative_velocity,
     )
 }
+
+#[cfg(test)]
+#[path = "tests/engine/mod.rs"]
+mod tests;

@@ -29,13 +29,21 @@ Package: `acacia-physics3d`. Zone: runtime.
    table in `src/lib.rs`, one table for all six domains.
 2. A setter called during script dispatch defers through
    `script_commands::push_world_command` (existing `Rigidbody3D`,
-   `CharacterController3D`, and `PhysicsDebugConfig` setters route through
-   `acacia_scripting_core::checked_write`); rigidbody, joint and gravity
-   getters read the overlay first, so a script sees its own pending writes.
+   `CharacterController3D`, `Collider3D` and `PhysicsDebugConfig` setters
+   route through `acacia_scripting_core::checked_write`); rigidbody,
+   collider, joint and gravity getters read the overlay first, so a script
+   sees its own pending writes.
 3. Every rigidbody call fails with `EntityDead` when the entity is gone and
    with `ComponentNotFound` when it has no `Rigidbody3D`; a setter never
    adds one. The component and the velocities work before the body is
    built, and a velocity nobody set reads as zero until then.
+4. Collider and joint calls fail the same way when the entity has no
+   `Collider3D` or `Joint3D`; a joint write keeps `broken`. A shape or
+   joint kind with no C ABI form reads back as `Unsupported`, and a
+   shape's points, indices and heights are read with the counts
+   `acacia_collider3d_get_shape` reports. `collider::ShapeArgs` reads a C
+   ABI shape for the collider and for the shape cast and depenetration
+   queries.
 
 ## Dependencies
 

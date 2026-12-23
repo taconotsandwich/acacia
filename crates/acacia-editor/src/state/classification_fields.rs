@@ -176,7 +176,7 @@ pub(super) fn collision_presets(project: &Path) -> acacia_binary::Table {
 pub(super) fn collider_component(component: &str) -> bool {
     matches!(
         component,
-        "ColliderProps2D" | "ColliderProps3D" | "acacia.physics2d.ColliderProps2D" | "acacia.physics3d.ColliderProps3D"
+        "Collider2D" | "Collider3D" | "acacia.physics2d.Collider2D" | "acacia.physics3d.Collider3D"
     )
 }
 impl super::EditorState {

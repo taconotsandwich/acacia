@@ -5,7 +5,7 @@ use glam::Vec3;
 use crate::{CharacterController, Joint};
 
 /// A joint kind for the generic joint, as a dimension crate supplies one.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Hinge {
     axis: Vec3,
 }
@@ -22,17 +22,13 @@ fn children(world: &World, parent: Entity) -> Vec<Entity> {
 }
 
 fn joint(body_a: Entity, body_b: Entity) -> Joint<Vec3, Hinge> {
-    Joint {
-        body_a,
-        body_b,
-        joint_type: Hinge { axis: Vec3::Z },
-        anchor_a: Vec3::X,
-        anchor_b: Vec3::NEG_X,
-        break_force: Some(10.0),
-        break_torque: None,
-        enable_collision: false,
-        broken: false,
-    }
+    Joint::default()
+        .with_body_a(body_a)
+        .with_body_b(body_b)
+        .with_kind(Hinge { axis: Vec3::Z })
+        .with_anchor_a(Vec3::X)
+        .with_anchor_b(Vec3::NEG_X)
+        .with_break_force(Some(10.0))
 }
 
 #[test]

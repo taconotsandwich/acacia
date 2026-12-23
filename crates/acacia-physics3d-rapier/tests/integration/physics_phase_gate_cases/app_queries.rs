@@ -6,7 +6,7 @@ fn compound_collider_via_app() {
 
     let parent = app.world.spawn();
     app.world.insert(parent, make_dynamic(0.0));
-    app.world.insert(parent, Collider3D::sphere(0.5));
+    app.world.insert(parent, sphere_collider(0.5));
     insert_transform(&mut app.world, parent, Vec3::ZERO);
 
     app.update();
@@ -61,7 +61,7 @@ fn raycast_through_app() {
 
     let target = app.world.spawn();
     app.world.insert(target, make_static());
-    app.world.insert(target, Collider3D::cuboid(Vec3::new(1.0, 1.0, 1.0)));
+    app.world.insert(target, box_collider(Vec3::new(1.0, 1.0, 1.0)));
     insert_transform(&mut app.world, target, Vec3::new(0.0, 0.0, 10.0));
 
     for _ in 0..5 {
@@ -125,19 +125,12 @@ fn trigger_enter_exit_cycle() {
 
     let sensor = app.world.spawn();
     app.world.insert(sensor, make_static());
-    app.world.insert(sensor, Collider3D::sphere(2.0));
-    app.world.insert(
-        sensor,
-        ColliderProps3D {
-            is_trigger: true,
-            ..ColliderProps3D::default()
-        },
-    );
+    app.world.insert(sensor, sphere_collider(2.0).with_is_trigger(true));
     insert_transform(&mut app.world, sensor, Vec3::ZERO);
 
     let mover = app.world.spawn();
     app.world.insert(mover, make_dynamic(0.0));
-    app.world.insert(mover, Collider3D::sphere(0.5));
+    app.world.insert(mover, sphere_collider(0.5));
     insert_transform(&mut app.world, mover, Vec3::new(0.5, 0.0, 0.0));
 
     let mut entered = false;
@@ -176,25 +169,17 @@ fn layer_filtering_end_to_end() {
 
     let body_a = app.world.spawn();
     app.world.insert(body_a, make_dynamic(0.0));
-    app.world.insert(body_a, Collider3D::sphere(0.5));
     app.world.insert(
         body_a,
-        ColliderProps3D {
-            filter: acacia_ecs::CollisionFilter { membership: 1, mask: 0 },
-            ..Default::default()
-        },
+        sphere_collider(0.5).with_filter(acacia_ecs::CollisionFilter { membership: 1, mask: 0 }),
     );
     insert_transform(&mut app.world, body_a, Vec3::new(-0.4, 0.0, 0.0));
 
     let body_b = app.world.spawn();
     app.world.insert(body_b, make_dynamic(0.0));
-    app.world.insert(body_b, Collider3D::sphere(0.5));
     app.world.insert(
         body_b,
-        ColliderProps3D {
-            filter: acacia_ecs::CollisionFilter { membership: 2, mask: 0 },
-            ..Default::default()
-        },
+        sphere_collider(0.5).with_filter(acacia_ecs::CollisionFilter { membership: 2, mask: 0 }),
     );
     insert_transform(&mut app.world, body_b, Vec3::new(0.4, 0.0, 0.0));
 

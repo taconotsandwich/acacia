@@ -7,7 +7,7 @@ use acacia_ecs::system::param::Query;
 use acacia_ecs::{Active, Transform2D, WorldTransform2D};
 use hashbrown::HashMap;
 
-use crate::components::{Collider2D, ColliderProps2D, PrevWorldTransform2D, Rigidbody2D, WorldId2D};
+use crate::components::{Collider2D, PrevWorldTransform2D, Rigidbody2D, WorldId2D};
 use crate::resources::PhysicsWorlds2D;
 
 mod exclusive;
@@ -25,22 +25,9 @@ pub use scheduled::physics_sync_2d;
 /// Snapshot of an entity's sync-relevant components captured before mutating
 /// the world. Built upfront so the query borrow is released before we touch
 /// `PhysicsWorlds2D` mutably.
-pub(crate) type RigidbodySnapshot2D = (
-    Entity,
-    Rigidbody2D,
-    WorldTransform2D,
-    Option<Collider2D>,
-    Option<ColliderProps2D>,
-);
+pub(crate) type RigidbodySnapshot2D = (Entity, Rigidbody2D, WorldTransform2D, Option<Collider2D>);
 
-type ChildColliderSnapshot2D = (
-    Entity,
-    Collider2D,
-    Option<ColliderProps2D>,
-    Option<Entity>,
-    Transform2D,
-    WorldTransform2D,
-);
+type ChildColliderSnapshot2D = (Entity, Collider2D, Option<Entity>, Transform2D, WorldTransform2D);
 
 #[derive(Default)]
 pub struct PhysicsSyncScratch2D {
@@ -71,13 +58,11 @@ type SyncQuery<'w> = Query<
         &'static Rigidbody2D,
         &'static WorldTransform2D,
         Option<&'static Collider2D>,
-        Option<&'static ColliderProps2D>,
     ),
     Active,
 >;
 
-type ChangedColliderQuery<'w> =
-    Query<'w, (Entity, &'static Collider2D, Option<&'static ColliderProps2D>), Active, Changed<Collider2D>>;
+type ChangedColliderQuery<'w> = Query<'w, (Entity, &'static Collider2D), Active, Changed<Collider2D>>;
 
 /// Snapshot of a `Collider2D` (no `Rigidbody2D`) entity.
 type ChildColliderQuery2D<'w> = Query<
@@ -85,7 +70,6 @@ type ChildColliderQuery2D<'w> = Query<
     (
         Entity,
         &'static Collider2D,
-        Option<&'static ColliderProps2D>,
         Option<&'static WorldTransform2D>,
         Option<&'static Parent>,
         Option<&'static Transform2D>,
@@ -124,7 +108,7 @@ fn resolve_owning_body(
 /// iterate over rapier handle counts, not entity counts.
 fn populate_body_world_map_from_routing(routing: &[RigidbodySnapshot2D], out: &mut HashMap<Entity, WorldId2D>) {
     out.clear();
-    out.extend(routing.iter().map(|(e, rb, _, _, _)| (*e, WorldId2D(rb.world_id()))));
+    out.extend(routing.iter().map(|(e, rb, _, _)| (*e, WorldId2D(rb.world_id()))));
 }
 
 fn migrate_or_drop_stale_handles(

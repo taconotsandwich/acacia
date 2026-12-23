@@ -1444,7 +1444,7 @@ internal struct FfiNearestResult2D
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct ColliderProps
+internal struct FfiColliderProps3D
 {
     public uint CollisionMembership;
     public uint CollisionMask;
@@ -1460,45 +1460,33 @@ internal struct ColliderProps
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiBoxCollider
+internal enum FfiColliderShapeKind3D : byte
 {
+    Sphere = 0,
+    Box = 1,
+    Capsule = 2,
+    Cylinder = 3,
+    Cone = 4,
+    ConvexHull = 5,
+    Mesh = 6,
+    Heightfield = 7,
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiColliderShape3D
+{
+    public FfiColliderShapeKind3D Kind;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+    public float Radius;
+    public float HalfHeight;
     public Vec3 HalfExtents;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiSphereCollider
-{
-    public float Radius;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiCapsuleCollider
-{
-    public float HalfHeight;
-    public float Radius;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiCylinderCollider
-{
-    public float HalfHeight;
-    public float Radius;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiConeCollider
-{
-    public float HalfHeight;
-    public float Radius;
+    public Vec3 Scale;
+    public int Rows;
+    public int Cols;
 }
 
 #endif
@@ -1509,34 +1497,39 @@ internal struct FfiColliderProps2D
     public uint CollisionMembership;
     public uint CollisionMask;
     public Vec2 Offset;
+    public float Friction;
+    public float Restitution;
     public float Density;
     public float ContactSkin;
     public byte IsTrigger;
+    public byte FrictionCombine;
+    public byte RestitutionCombine;
+    public byte Pad0;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+internal enum FfiColliderShapeKind2D : byte
+{
+    Circle = 0,
+    Box = 1,
+    Capsule = 2,
+    Polygon = 3,
+    Edge = 4,
 }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiCircleCollider2D
+internal struct FfiColliderShape2D
 {
+    public FfiColliderShapeKind2D Kind;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
     public float Radius;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiBoxCollider2D
-{
-    public Vec2 HalfExtents;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiCapsuleCollider2D
-{
     public float HalfHeight;
-    public float Radius;
+    public Vec2 HalfExtents;
 }
 
 #endif
@@ -1841,48 +1834,53 @@ internal struct InputTouch
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-internal enum JointType3D : byte
+internal enum FfiJointKind3D : byte
 {
     Fixed = 0,
     Revolute = 1,
     Prismatic = 2,
     Spherical = 3,
-    Generic = 4,
-    Rope = 5,
-    Spring = 6,
+    Rope = 4,
+    Spring = 5,
 }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiJoint
+internal struct FfiJoint3D
 {
-    public ulong ConnectedEntity;
-    public JointType3D JointType;
-    public float AnchorAX;
-    public float AnchorAY;
-    public float AnchorAZ;
-    public float AnchorBX;
-    public float AnchorBY;
-    public float AnchorBZ;
-    public float AxisX;
-    public float AxisY;
-    public float AxisZ;
+    public ulong BodyA;
+    public ulong BodyB;
+    public Vec3 AnchorA;
+    public Vec3 AnchorB;
+    public Vec3 Axis;
     public float MinLimit;
     public float MaxLimit;
+    public float TwistMin;
+    public float TwistMax;
+    public float MotorTargetVelocity;
+    public float MotorTargetPosition;
+    public float MotorStiffness;
+    public float MotorDamping;
+    public float MotorMaxForce;
+    public float RestLength;
     public float Stiffness;
     public float Damping;
-    public float MaxForce;
     public float BreakForce;
     public float BreakTorque;
-    public byte EnableCollision;
+    public FfiJointKind3D Kind;
     public byte HasLimits;
+    public byte HasTwistLimits;
     public byte HasMotor;
+    public byte HasBreakForce;
+    public byte HasBreakTorque;
+    public byte EnableCollision;
+    public byte Broken;
 }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-internal enum JointType2D : byte
+internal enum FfiJointKind2D : byte
 {
     Fixed = 0,
     Revolute = 1,
@@ -1896,24 +1894,31 @@ internal enum JointType2D : byte
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiJoint2D
 {
-    public ulong ConnectedEntity;
-    public JointType2D JointType;
-    public float AnchorAX;
-    public float AnchorAY;
-    public float AnchorBX;
-    public float AnchorBY;
-    public float AxisX;
-    public float AxisY;
+    public ulong BodyA;
+    public ulong BodyB;
+    public Vec2 AnchorA;
+    public Vec2 AnchorB;
+    public Vec2 Axis;
     public float MinLimit;
     public float MaxLimit;
+    public float MotorTargetVelocity;
+    public float MotorTargetPosition;
+    public float MotorStiffness;
+    public float MotorDamping;
+    public float MotorMaxForce;
+    public float RestLength;
     public float Stiffness;
     public float Damping;
-    public float MaxForce;
     public float BreakForce;
     public float BreakTorque;
-    public byte EnableCollision;
+    public FfiJointKind2D Kind;
     public byte HasLimits;
     public byte HasMotor;
+    public byte HasBreakForce;
+    public byte HasBreakTorque;
+    public byte EnableCollision;
+    public byte Broken;
+    public byte Pad0;
 }
 
 #endif
@@ -2234,18 +2239,6 @@ internal struct FfiRaycastHit
 }
 
 #endif
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiQueryShape3D
-{
-    public byte Kind;
-    public byte Pad0;
-    public byte Pad1;
-    public byte Pad2;
-    public float A;
-    public float B;
-    public float C;
-}
-
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiPhysicsQuery2D
@@ -2271,17 +2264,6 @@ internal struct FfiRaycastHit2D
 }
 
 #endif
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiQueryShape2D
-{
-    public byte Kind;
-    public byte Pad0;
-    public byte Pad1;
-    public byte Pad2;
-    public float A;
-    public float B;
-}
-
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiProbeVolume
 {

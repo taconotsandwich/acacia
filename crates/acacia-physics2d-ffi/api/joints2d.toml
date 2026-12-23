@@ -1,9 +1,10 @@
 [[types]]
-name = "JointType2D"
+name = "JointKind2D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
 rust_module = "physics2d"
+csharp_name = "FfiJointKind2D"
 variants = ["Fixed", "Revolute", "Prismatic", "Distance", "Spring"]
 
 [[types]]
@@ -13,24 +14,31 @@ generate_ffi = true
 rust_module = "physics2d"
 csharp_name = "FfiJoint2D"
 fields = [
-    { name = "connected_entity", type = "u64" },
-    { name = "joint_type", type = "JointType2D" },
-    { name = "anchor_a_x", type = "f32" },
-    { name = "anchor_a_y", type = "f32" },
-    { name = "anchor_b_x", type = "f32" },
-    { name = "anchor_b_y", type = "f32" },
-    { name = "axis_x", type = "f32" },
-    { name = "axis_y", type = "f32" },
+    { name = "body_a", type = "u64" },
+    { name = "body_b", type = "u64" },
+    { name = "anchor_a", type = "Vec2" },
+    { name = "anchor_b", type = "Vec2" },
+    { name = "axis", type = "Vec2" },
     { name = "min_limit", type = "f32" },
     { name = "max_limit", type = "f32" },
+    { name = "motor_target_velocity", type = "f32" },
+    { name = "motor_target_position", type = "f32" },
+    { name = "motor_stiffness", type = "f32" },
+    { name = "motor_damping", type = "f32" },
+    { name = "motor_max_force", type = "f32" },
+    { name = "rest_length", type = "f32" },
     { name = "stiffness", type = "f32" },
     { name = "damping", type = "f32" },
-    { name = "max_force", type = "f32" },
     { name = "break_force", type = "f32" },
     { name = "break_torque", type = "f32" },
-    { name = "enable_collision", type = "u8" },
+    { name = "kind", type = "JointKind2D" },
     { name = "has_limits", type = "u8" },
     { name = "has_motor", type = "u8" },
+    { name = "has_break_force", type = "u8" },
+    { name = "has_break_torque", type = "u8" },
+    { name = "enable_collision", type = "u8" },
+    { name = "broken", type = "u8" },
+    { name = "pad0", type = "u8" },
 ]
 
 [[functions]]
@@ -40,7 +48,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Joint2D" },
 ]
-doc = "Read the Joint2D component from an entity."
+doc = "Read the Joint2D component from an entity. min_limit and max_limit hold the revolute and prismatic limits; max_limit the distance joint's maximum distance."
 
 [[functions]]
 name = "acacia_joint2d_set"
@@ -49,7 +57,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const Joint2D" },
 ]
-doc = "Write the Joint2D component on an entity."
+doc = "Write the Joint2D component of an entity that has one. broken is read-only: the joint keeps its own."
 
 [[functions]]
 name = "acacia_joint2d_remove"

@@ -42,18 +42,12 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             .with_world_id(7)
             .with_interpolation(Interpolation::Interpolate),
     );
-    app.world.add_component(entity, Collider2D::circle(0.5));
-    app.world.add_component(
-        entity,
-        acacia_physics2d::components::ColliderProps2D {
-            filter: acacia_ecs::CollisionFilter::default(),
-            offset: Vec2::new(1.0, 2.0),
-            is_trigger: true,
-            material: acacia_physics_core::PhysicsMaterial::default(),
-            density: 2.5,
-            contact_skin: 0.01,
-        },
-    );
+    let collider = circle(0.5)
+        .with_offset(Vec2::new(1.0, 2.0))
+        .with_is_trigger(true)
+        .with_density(2.5)
+        .with_contact_skin(0.01);
+    app.world.add_component(entity, collider.clone());
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let node_file = save_node(&app.world, &registry, Uuid::new_v4(), "Physics2DNode", &[entity])
         .expect("physics2d components should save");
@@ -83,14 +77,10 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_component::<Collider2D>(loaded)
         .expect("collider2d should load");
-    assert_eq!(*col, Collider2D::circle(0.5));
-
-    let props = loaded_app
-        .world
-        .get_component::<acacia_physics2d::components::ColliderProps2D>(loaded)
-        .expect("collider props should load");
-    assert_eq!(props.offset, Vec2::new(1.0, 2.0));
-    assert!(props.is_trigger);
-    assert_eq!(props.density, 2.5);
-    assert_eq!(props.contact_skin, 0.01);
+    assert_eq!(*col.shape(), ColliderShape2D::Circle { radius: 0.5 });
+    assert_eq!(col.offset(), Vec2::new(1.0, 2.0));
+    assert!(col.is_trigger());
+    assert_eq!(col.density(), 2.5);
+    assert_eq!(col.contact_skin(), 0.01);
+    assert_eq!(*col, collider);
 }

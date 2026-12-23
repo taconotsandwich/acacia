@@ -8,7 +8,7 @@ use acacia_app::App;
 use acacia_core::{AssetId, BodyType, Entity};
 use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_loader::Handle;
-use acacia_physics3d::{Collider3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_tilemap::tilemap3d::{
     CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
@@ -103,7 +103,10 @@ fn a_ball_rests_on_a_painted_floor_and_falls_through_an_erased_cell() {
     let ball = spawn_at(&mut app, Vec3::new(0.5, 3.0, 0.5));
     app.world
         .add_component(ball, Rigidbody3D::default().with_body_type(BodyType::Dynamic));
-    app.world.add_component(ball, Collider3D::sphere(RADIUS));
+    app.world.add_component(
+        ball,
+        Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: RADIUS }),
+    );
 
     // Three seconds at one 1/60 s physics step per frame.
     for _ in 0..180 {

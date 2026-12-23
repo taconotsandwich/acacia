@@ -10,9 +10,9 @@ use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_physics2d::components::WorldId2D;
 use acacia_physics2d::resources::PhysicsWorlds2D;
-use acacia_physics2d::{Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsSettings2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderShape2D, PhysicsBackend2D, PhysicsSettings2D, Rigidbody2D};
 use acacia_physics2d_ffi::ffi_types::{
-    FfiPhysicsQuery2DFfi as FfiPhysicsQuery2D, FfiQueryShape2DFfi as FfiQueryShape2D,
+    FfiColliderShape2D, FfiColliderShapeKind2D, FfiPhysicsQuery2DFfi as FfiPhysicsQuery2D,
     FfiRaycastHit2DFfi as FfiRaycastHit2D,
 };
 use acacia_physics2d_ffi::gravity::{acacia_physics2d_get_gravity, acacia_physics2d_set_gravity};
@@ -37,6 +37,27 @@ fn setup_world() -> World {
     ));
     world.insert_resource(PhysicsSettings2D::default());
     world
+}
+
+fn circle(radius: f32) -> Collider2D {
+    Collider2D::default().with_shape(ColliderShape2D::Circle { radius })
+}
+
+fn rect(half_extents: Vec2) -> Collider2D {
+    Collider2D::default().with_shape(ColliderShape2D::Box { half_extents })
+}
+
+/// A shape of `kind` with every scalar field zero.
+fn shape(kind: FfiColliderShapeKind2D) -> FfiColliderShape2D {
+    FfiColliderShape2D {
+        kind,
+        pad0: 0,
+        pad1: 0,
+        pad2: 0,
+        radius: 0.0,
+        half_height: 0.0,
+        half_extents: Vec2::ZERO,
+    }
 }
 
 #[test]
@@ -138,20 +159,10 @@ fn query_2d_trigger_mode_only_hits_trigger_and_skips_solid() {
         let worlds = world.resource_mut::<PhysicsWorlds2D>();
         let pw = worlds.get_or_default(WorldId2D(0));
         let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
-        let circle = Collider2D::circle(1.0);
-        let trigger_props = ColliderProps2D {
-            is_trigger: true,
-            ..Default::default()
-        };
-        pw.sync_entity(solid, &static_rb, Vec2::new(3.0, 0.0), 0.0, Some(&circle), None);
-        pw.sync_entity(
-            trigger,
-            &static_rb,
-            Vec2::new(7.0, 0.0),
-            0.0,
-            Some(&circle),
-            Some(&trigger_props),
-        );
+        let solid_circle = circle(1.0);
+        let trigger_circle = circle(1.0).with_is_trigger(true);
+        pw.sync_entity(solid, &static_rb, Vec2::new(3.0, 0.0), 0.0, Some(&solid_circle));
+        pw.sync_entity(trigger, &static_rb, Vec2::new(7.0, 0.0), 0.0, Some(&trigger_circle));
         pw.step(1.0 / 60.0);
     }
 
@@ -210,8 +221,7 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
             &static_rb,
             Vec2::new(5.0, 0.0),
             0.0,
-            Some(&Collider2D::rect(Vec2::new(1.0, 2.0))),
-            None,
+            Some(&rect(Vec2::new(1.0, 2.0))),
         );
         pw.step(1.0 / 60.0);
     }
@@ -225,32 +235,47 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
             reserved1: 0,
             ignore_entity: 0,
         };
-        let circle = FfiQueryShape2D {
-            kind: 0,
-            pad0: 0,
-            pad1: 0,
-            pad2: 0,
-            a: 0.5,
-            b: 0.0,
-        };
-        let bx = FfiQueryShape2D {
-            kind: 1,
-            pad0: 0,
-            pad1: 0,
-            pad2: 0,
-            a: 0.5,
-            b: 0.5,
-        };
-        let capsule = FfiQueryShape2D {
-            kind: 2,
-            pad0: 0,
-            pad1: 0,
-            pad2: 0,
-            a: 0.5,
-            b: 0.25,
-        };
+        let square = [
+            Vec2::new(-0.5, -0.5),
+            Vec2::new(0.5, -0.5),
+            Vec2::new(0.5, 0.5),
+            Vec2::new(-0.5, 0.5),
+        ];
+        let vertical_edge = [Vec2::new(0.0, -1.0), Vec2::new(0.0, 1.0)];
+        // The wall spans x 4..6 and y -2..2. Each shape starts where its
+        // shortest way out of the wall is at least 0.75 through the x = 4 face.
+        let cases: [(FfiColliderShape2D, &[Vec2], f32); 5] = [
+            (
+                FfiColliderShape2D {
+                    radius: 0.5,
+                    ..shape(FfiColliderShapeKind2D::CIRCLE)
+                },
+                &[],
+                4.5,
+            ),
+            (
+                FfiColliderShape2D {
+                    half_extents: Vec2::splat(0.5),
+                    ..shape(FfiColliderShapeKind2D::BOX)
+                },
+                &[],
+                4.5,
+            ),
+            (
+                FfiColliderShape2D {
+                    half_height: 0.5,
+                    radius: 0.25,
+                    ..shape(FfiColliderShapeKind2D::CAPSULE)
+                },
+                &[],
+                4.5,
+            ),
+            (shape(FfiColliderShapeKind2D::POLYGON), &square, 4.5),
+            (shape(FfiColliderShapeKind2D::EDGE), &vertical_edge, 4.75),
+        ];
 
-        for shape in [circle, bx, capsule] {
+        for (data, points, push_from) in cases {
+            let count = i32::try_from(points.len()).expect("the points fit an i32 count");
             let mut hit = FfiRaycastHit2D {
                 point: Vec2::ZERO,
                 normal: Vec2::ZERO,
@@ -258,56 +283,106 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
                 _padding: 0,
                 entity: 0,
             };
-            let did_hit = acacia_physics2d_shapecast(
+            // SAFETY: `points` holds `count` values.
+            let did_hit = unsafe {
+                acacia_physics2d_shapecast(
+                    0,
+                    Some(&data),
+                    points.as_ptr(),
+                    count,
+                    FfiVec2 { x: 0.0, y: 0.0 },
+                    0.0,
+                    FfiVec2 { x: 1.0, y: 0.0 },
+                    10.0,
+                    query,
+                    Out::from(&mut hit),
+                )
+            };
+            assert_eq!(did_hit, FfiBool::TRUE, "{data:?}");
+            assert_eq!(Entity::from(FfiEntity(hit.entity)), wall, "{data:?}");
+
+            let mut push = FfiVec2 { x: 0.0, y: 0.0 };
+            // SAFETY: `points` holds `count` values.
+            let status = unsafe {
+                acacia_physics2d_depenetration(
+                    0,
+                    Some(&data),
+                    points.as_ptr(),
+                    count,
+                    FfiVec2 { x: push_from, y: 0.0 },
+                    0.0,
+                    0.01,
+                    query,
+                    Out::from(&mut push),
+                )
+            };
+            assert_eq!(status, StatusCode::Ok, "{data:?}");
+            assert!(
+                push.x < -0.5,
+                "{data:?}: expected negative X depenetration push, got {push:?}"
+            );
+        }
+
+        let bad_shape = FfiColliderShape2D {
+            half_extents: Vec2::splat(0.5),
+            ..shape(FfiColliderShapeKind2D(9))
+        };
+        let mut hit = FfiRaycastHit2D {
+            point: Vec2::ZERO,
+            normal: Vec2::ZERO,
+            distance: 0.0,
+            _padding: 0,
+            entity: 0,
+        };
+        // SAFETY: a zero count reads no point.
+        let did_hit = unsafe {
+            acacia_physics2d_shapecast(
                 0,
-                shape,
+                Some(&bad_shape),
+                std::ptr::null(),
+                0,
                 FfiVec2 { x: 0.0, y: 0.0 },
                 0.0,
                 FfiVec2 { x: 1.0, y: 0.0 },
                 10.0,
                 query,
                 Out::from(&mut hit),
-            );
-            assert_eq!(did_hit, FfiBool::TRUE);
-            assert_eq!(Entity::from(FfiEntity(hit.entity)), wall);
-
-            let mut push = FfiVec2 { x: 0.0, y: 0.0 };
-            assert_eq!(
-                acacia_physics2d_depenetration(
-                    0,
-                    shape,
-                    FfiVec2 { x: 4.5, y: 0.0 },
-                    0.0,
-                    0.01,
-                    query,
-                    Out::from(&mut push),
-                ),
-                StatusCode::Ok
-            );
-            assert!(push.x < -0.5, "expected negative X depenetration push, got {push:?}");
-        }
-
-        let bad_shape = FfiQueryShape2D {
-            kind: 9,
-            pad0: 0,
-            pad1: 0,
-            pad2: 0,
-            a: 0.5,
-            b: 0.5,
+            )
         };
+        assert_eq!(did_hit, FfiBool::FALSE);
+        assert!(peek_last_error().starts_with("collider shape kind"));
         let mut push = FfiVec2 { x: 0.0, y: 0.0 };
-        assert_eq!(
+        // SAFETY: a zero count reads no point.
+        let status = unsafe {
             acacia_physics2d_depenetration(
                 0,
-                bad_shape,
+                Some(&bad_shape),
+                std::ptr::null(),
+                0,
                 FfiVec2 { x: 4.5, y: 0.0 },
                 0.0,
                 0.01,
                 query,
                 Out::from(&mut push),
-            ),
-            StatusCode::InvalidArgument
-        );
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        // SAFETY: a null shape is refused before `points` is read.
+        let status = unsafe {
+            acacia_physics2d_depenetration(
+                0,
+                None,
+                std::ptr::null(),
+                0,
+                FfiVec2 { x: 4.5, y: 0.0 },
+                0.0,
+                0.01,
+                query,
+                Out::from(&mut push),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "shape: null pointer");
     })
     .expect("no world is bound");
 }
@@ -325,8 +400,7 @@ fn query_2d_boxcast_orders_half_extents_before_angle() {
             &static_rb,
             Vec2::new(5.0, 0.0),
             0.0,
-            Some(&Collider2D::rect(Vec2::new(1.0, 2.0))),
-            None,
+            Some(&rect(Vec2::new(1.0, 2.0))),
         );
         pw.step(1.0 / 60.0);
     }
@@ -396,14 +470,7 @@ fn query_2d_overlap_box_orders_half_extents_before_angle() {
         let worlds = world.resource_mut::<PhysicsWorlds2D>();
         let pw = worlds.get_or_default(WorldId2D(0));
         let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
-        pw.sync_entity(
-            target,
-            &static_rb,
-            Vec2::new(1.5, 0.0),
-            0.0,
-            Some(&Collider2D::circle(0.25)),
-            None,
-        );
+        pw.sync_entity(target, &static_rb, Vec2::new(1.5, 0.0), 0.0, Some(&circle(0.25)));
         pw.step(1.0 / 60.0);
     }
 

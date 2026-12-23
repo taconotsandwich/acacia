@@ -142,8 +142,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // 2D sprite animation (Animator2D).
     #[cfg(feature = "editor-package-acacia-animation2d")]
     app.add_plugin(AnimationPlugin2D);
-    // 2D physics (Rigidbody2D / Collider2D / ColliderProps2D /
-    // CharacterController2D).
+    // 2D physics (Rigidbody2D / Collider2D / CharacterController2D).
     #[cfg(feature = "editor-package-acacia-physics2d")]
     app.add_plugin(PhysicsPlugin2D);
     // Tilemap (Tilemap).
@@ -243,9 +242,9 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "LodIndex"
         | "LodCrossfade" => "acacia-rendering3d",
 
-        "Rigidbody2D" | "Collider2D" | "ColliderProps2D" | "CharacterController2D" => "acacia-physics2d",
+        "Rigidbody2D" | "Collider2D" | "CharacterController2D" => "acacia-physics2d",
 
-        "Rigidbody3D" | "Collider3D" | "ColliderProps3D" | "CharacterController3D" | "Joint3D" => "acacia-physics3d",
+        "Rigidbody3D" | "Collider3D" | "CharacterController3D" | "Joint3D" => "acacia-physics3d",
 
         "AudioSource2D" | "AudioListener2D" => "acacia-audio",
         "AudioSource3D" | "AudioListener3D" => "acacia-audio",

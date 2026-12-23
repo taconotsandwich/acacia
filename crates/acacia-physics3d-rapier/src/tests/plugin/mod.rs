@@ -8,7 +8,7 @@ use super::PhysicsPlugin3D;
 use crate::backend::RapierBackend3D;
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_physics3d::{
-    CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer, ForceBuffer3D,
+    CharacterController3D, Collider3D, ColliderShape3D, CollisionEvent3D, DebugDrawBuffer, ForceBuffer3D,
     PhysicsDebugConfig, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D,
 };
 
@@ -34,6 +34,14 @@ fn make_global_transform(pos: Vec3) -> WorldTransform3D {
     acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE)
 }
 
+fn sphere_collider(radius: f32) -> Collider3D {
+    Collider3D::default().with_shape(ColliderShape3D::Sphere { radius })
+}
+
+fn box_collider(half_extents: Vec3) -> Collider3D {
+    Collider3D::default().with_shape(ColliderShape3D::Box { half_extents })
+}
+
 /// An app that runs one fixed tick per update.
 fn ticking_app() -> App {
     let mut app = make_app();
@@ -50,7 +58,7 @@ fn spawn_body(app: &mut App, position: Vec3) -> Entity {
     let entity = app.world.spawn();
     app.world
         .add_component(entity, Rigidbody3D::default().with_gravity_scale(0.0));
-    app.world.add_component(entity, Collider3D::sphere(0.5));
+    app.world.add_component(entity, sphere_collider(0.5));
     app.world.add_component(entity, make_transform(position));
     app.world.add_component(entity, make_global_transform(position));
     entity
@@ -103,17 +111,19 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D3);
     app.world.add_component(entity, Transform3D::identity());
-    app.world.add_component(entity, Collider3D::capsule(0.5, 0.25));
+    let capsule = ColliderShape3D::Capsule {
+        half_height: 0.5,
+        radius: 0.25,
+    };
     app.world.add_component(
         entity,
-        ColliderProps3D {
-            filter: acacia_ecs::CollisionFilter::default(),
-            offset: Vec3::new(1.0, 2.0, 3.0),
-            is_trigger: true,
-            density: 2.5,
-            contact_skin: 0.01,
-            ..ColliderProps3D::default()
-        },
+        Collider3D::default()
+            .with_shape(capsule.clone())
+            .with_filter(acacia_ecs::CollisionFilter::default())
+            .with_offset(Vec3::new(1.0, 2.0, 3.0))
+            .with_is_trigger(true)
+            .with_density(2.5)
+            .with_contact_skin(0.01),
     );
     app.world.add_component(
         entity,
@@ -147,17 +157,14 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     let load = load_node(&mut loaded_app.world, &loaded_registry, &toml).expect("physics components should load");
     let loaded = load.root_entities[0];
 
-    assert_eq!(
-        *loaded_app.world.get_component::<Collider3D>(loaded).unwrap(),
-        Collider3D::capsule(0.5, 0.25)
-    );
-    let props = loaded_app
+    let collider = loaded_app
         .world
-        .get_component::<ColliderProps3D>(loaded)
-        .expect("collider props should load");
-    assert_eq!(props.offset, Vec3::new(1.0, 2.0, 3.0));
-    assert!(props.is_trigger);
-    assert_eq!(props.density, 2.5);
+        .get_component::<Collider3D>(loaded)
+        .expect("collider should load");
+    assert_eq!(*collider.shape(), capsule);
+    assert_eq!(collider.offset(), Vec3::new(1.0, 2.0, 3.0));
+    assert!(collider.is_trigger());
+    assert_eq!(collider.density(), 2.5);
     let body = loaded_app
         .world
         .get_component::<Rigidbody3D>(loaded)
@@ -181,7 +188,7 @@ fn gravity_pulls_dynamic_body_down() {
 
     let entity = app.world.spawn();
     app.world.insert(entity, Rigidbody3D::default());
-    app.world.insert(entity, Collider3D::sphere(0.5));
+    app.world.insert(entity, sphere_collider(0.5));
     app.world.insert(entity, make_transform(Vec3::new(0.0, 10.0, 0.0)));
     app.world
         .insert(entity, make_global_transform(Vec3::new(0.0, 10.0, 0.0)));
@@ -209,7 +216,7 @@ fn writeback_under_transform_only_parent_keeps_global_world_space() {
 
     let child = app.world.spawn();
     app.world.insert(child, Rigidbody3D::default());
-    app.world.insert(child, Collider3D::sphere(0.5));
+    app.world.insert(child, sphere_collider(0.5));
     app.world.insert(child, make_transform(Vec3::ZERO));
     app.world
         .insert(child, make_global_transform(Vec3::new(0.0, 10.0, 0.0)));
@@ -258,7 +265,7 @@ fn static_body_does_not_move() {
     let entity = app.world.spawn();
     app.world
         .insert(entity, Rigidbody3D::default().with_body_type(BodyType::Static));
-    app.world.insert(entity, Collider3D::sphere(0.5));
+    app.world.insert(entity, sphere_collider(0.5));
     app.world.insert(entity, make_transform(Vec3::new(0.0, 5.0, 0.0)));
     app.world
         .insert(entity, make_global_transform(Vec3::new(0.0, 5.0, 0.0)));
@@ -304,7 +311,7 @@ fn collider_shape_change_detected_at_runtime() {
 
     let entity = app.world.spawn();
     app.world.insert(entity, Rigidbody3D::default());
-    app.world.insert(entity, Collider3D::cuboid(Vec3::new(1.0, 1.0, 1.0)));
+    app.world.insert(entity, box_collider(Vec3::new(1.0, 1.0, 1.0)));
     app.world.insert(entity, make_transform(Vec3::ZERO));
     app.world.insert(entity, make_global_transform(Vec3::ZERO));
 
@@ -326,7 +333,7 @@ fn collider_shape_change_detected_at_runtime() {
     }
 
     // Change the collider to a sphere at runtime.
-    app.world.insert(entity, Collider3D::sphere(2.0));
+    app.world.insert(entity, sphere_collider(2.0));
 
     // Run another frame to trigger change detection.
     app.update();
@@ -356,7 +363,7 @@ fn force_via_buffer_moves_body() {
 
     let entity = app.world.spawn();
     app.world.insert(entity, Rigidbody3D::default().with_gravity_scale(0.0));
-    app.world.insert(entity, Collider3D::sphere(0.5));
+    app.world.insert(entity, sphere_collider(0.5));
     app.world.insert(entity, make_transform(Vec3::ZERO));
     app.world.insert(entity, make_global_transform(Vec3::ZERO));
 
@@ -390,7 +397,7 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
 
     let entity = app.world.spawn();
     app.world.insert(entity, Rigidbody3D::default().with_gravity_scale(0.0));
-    app.world.insert(entity, Collider3D::sphere(0.5));
+    app.world.insert(entity, sphere_collider(0.5));
     app.world.insert(entity, make_transform(Vec3::ZERO));
     app.world.insert(entity, make_global_transform(Vec3::ZERO));
 
@@ -426,18 +433,18 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
 }
 
 fn set_filter_3d(app: &mut App, entity: acacia_core::Entity, membership: u32, mask: u32) {
-    let mut props = app
+    let mut collider = app
         .world
-        .get_component::<ColliderProps3D>(entity)
-        .map(|props| *props)
+        .get_component::<Collider3D>(entity)
+        .map(|collider| collider.clone())
         .unwrap_or_default();
-    props.filter = acacia_ecs::CollisionFilter { membership, mask };
-    app.world.insert(entity, props);
+    collider.set_filter(acacia_ecs::CollisionFilter { membership, mask });
+    app.world.insert(entity, collider);
 }
 fn spawn_filtered_body_3d(app: &mut App, pos: Vec3, membership: u32, mask: u32) -> acacia_core::Entity {
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody3D::default().with_gravity_scale(0.0));
-    app.world.insert(e, Collider3D::sphere(0.5));
+    app.world.insert(e, sphere_collider(0.5));
     set_filter_3d(app, e, membership, mask);
     app.world.insert(e, make_transform(pos));
     app.world.insert(e, make_global_transform(pos));
@@ -499,7 +506,7 @@ fn buffered_force_at_point_acts_for_one_step() {
             .with_linear_damping(0.0)
             .with_angular_damping(0.0),
     );
-    app.world.insert(entity, Collider3D::cuboid(Vec3::splat(0.5)));
+    app.world.insert(entity, box_collider(Vec3::splat(0.5)));
     app.world.insert(entity, make_transform(Vec3::ZERO));
     app.world.insert(entity, make_global_transform(Vec3::ZERO));
     app.update();
@@ -533,7 +540,7 @@ fn buffered_force_at_point_acts_for_one_step() {
 fn inspection_provider_captures_3d_active_sleeping_colliders_joints_and_step_stats() {
     use acacia_inspection::{InspectionRegistry, InspectionRequest, PlaySessionId};
     use acacia_physics_core::inspection::{PHYSICS_INSPECTION_DOMAIN, decode_physics_inspection};
-    use acacia_physics3d::{Joint3D, JointType3D};
+    use acacia_physics3d::{Joint3D, JointKind3D};
 
     let mut app = ticking_app();
     let a = spawn_body(&mut app, Vec3::ZERO);
@@ -541,17 +548,10 @@ fn inspection_provider_captures_3d_active_sleeping_colliders_joints_and_step_sta
     let joint = app.world.spawn();
     app.world.insert(
         joint,
-        Joint3D {
-            body_a: a,
-            body_b: b,
-            joint_type: JointType3D::Fixed,
-            anchor_a: Vec3::ZERO,
-            anchor_b: Vec3::ZERO,
-            break_force: None,
-            break_torque: None,
-            enable_collision: false,
-            broken: false,
-        },
+        Joint3D::default()
+            .with_body_a(a)
+            .with_body_b(b)
+            .with_kind(JointKind3D::Fixed),
     );
 
     app.update();

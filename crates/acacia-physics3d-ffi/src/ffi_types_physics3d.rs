@@ -2,7 +2,7 @@
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiColliderProps {
+pub struct FfiColliderProps3D {
     pub collision_membership: u32,
     pub collision_mask: u32,
     pub offset: Vec3,
@@ -16,76 +16,78 @@ pub struct FfiColliderProps {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiColliderShapeKind3D(pub u8);
+
+impl FfiColliderShapeKind3D {
+    pub const SPHERE: Self = Self(0);
+    pub const BOX: Self = Self(1);
+    pub const CAPSULE: Self = Self(2);
+    pub const CYLINDER: Self = Self(3);
+    pub const CONE: Self = Self(4);
+    pub const CONVEX_HULL: Self = Self(5);
+    pub const MESH: Self = Self(6);
+    pub const HEIGHTFIELD: Self = Self(7);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiBoxCollider {
+pub struct FfiColliderShape3D {
+    pub kind: FfiColliderShapeKind3D,
+    pub pad0: u8,
+    pub pad1: u8,
+    pub pad2: u8,
+    pub radius: f32,
+    pub half_height: f32,
     pub half_extents: Vec3,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiSphereCollider {
-    pub radius: f32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiCapsuleCollider {
-    pub half_height: f32,
-    pub radius: f32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiCylinderCollider {
-    pub half_height: f32,
-    pub radius: f32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiConeCollider {
-    pub half_height: f32,
-    pub radius: f32,
+    pub scale: Vec3,
+    pub rows: i32,
+    pub cols: i32,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiJointType3D(pub u8);
+pub struct FfiJointKind3D(pub u8);
 
-impl FfiJointType3D {
+impl FfiJointKind3D {
     pub const FIXED: Self = Self(0);
     pub const REVOLUTE: Self = Self(1);
     pub const PRISMATIC: Self = Self(2);
     pub const SPHERICAL: Self = Self(3);
-    pub const GENERIC: Self = Self(4);
-    pub const ROPE: Self = Self(5);
-    pub const SPRING: Self = Self(6);
+    pub const ROPE: Self = Self(4);
+    pub const SPRING: Self = Self(5);
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiJoint {
-    pub connected_entity: u64,
-    pub joint_type: FfiJointType3D,
-    pub anchor_a_x: f32,
-    pub anchor_a_y: f32,
-    pub anchor_a_z: f32,
-    pub anchor_b_x: f32,
-    pub anchor_b_y: f32,
-    pub anchor_b_z: f32,
-    pub axis_x: f32,
-    pub axis_y: f32,
-    pub axis_z: f32,
+pub struct FfiJoint3D {
+    pub body_a: u64,
+    pub body_b: u64,
+    pub anchor_a: Vec3,
+    pub anchor_b: Vec3,
+    pub axis: Vec3,
     pub min_limit: f32,
     pub max_limit: f32,
+    pub twist_min: f32,
+    pub twist_max: f32,
+    pub motor_target_velocity: f32,
+    pub motor_target_position: f32,
+    pub motor_stiffness: f32,
+    pub motor_damping: f32,
+    pub motor_max_force: f32,
+    pub rest_length: f32,
     pub stiffness: f32,
     pub damping: f32,
-    pub max_force: f32,
     pub break_force: f32,
     pub break_torque: f32,
-    pub enable_collision: u8,
+    pub kind: FfiJointKind3D,
     pub has_limits: u8,
+    pub has_twist_limits: u8,
     pub has_motor: u8,
+    pub has_break_force: u8,
+    pub has_break_torque: u8,
+    pub enable_collision: u8,
+    pub broken: u8,
 }
 
 #[repr(C)]
@@ -106,18 +108,6 @@ pub struct FfiRaycastHitFfi {
     pub normal: Vec3,
     pub distance: f32,
     pub entity: u64,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiQueryShape3DFfi {
-    pub kind: u8,
-    pub pad0: u8,
-    pub pad1: u8,
-    pub pad2: u8,
-    pub a: f32,
-    pub b: f32,
-    pub c: f32,
 }
 
 #[repr(C)]

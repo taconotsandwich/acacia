@@ -1,39 +1,16 @@
-//! The constants, validation helpers, and FFI conversions shared across the
-//! 2D physics entry points using the bindgen-generated structs in
-//! [`crate::ffi_types`].
-//!
-//! The material embedded in `ColliderProps2D` is deliberately NOT mirrored
-//! through `FfiColliderProps2D` — friction, restitution and combine rules are
-//! configured from Rust via the node-descriptor TOML, so
-//! `acacia_collider_props2d_set` preserves whatever material the entity
-//! already carries (see `collider_props_from_ffi`).
+//! The constants, validation helpers, and FFI conversions of `Rigidbody2D`
+//! shared across the 2D physics entry points using the bindgen-generated
+//! structs in [`crate::ffi_types`].
 
-use acacia_core::{BodyType, Entity};
-use acacia_physics2d::components::{ColliderProps2D, Interpolation, Rigidbody2D};
+use acacia_core::BodyType;
+use acacia_physics2d::components::{Interpolation, Rigidbody2D};
 use acacia_scripting_core::ffi::validation::{invalid_arg, require_non_negative, require_positive};
-use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBodyType, StatusCode};
-use glam::Vec2;
 
-use crate::ffi_types::{FfiBVec2, FfiColliderProps2D, FfiRigidbody2D};
-
-pub const COLLIDER_2D_TYPE_CIRCLE: u8 = 0;
-pub const COLLIDER_2D_TYPE_BOX: u8 = 1;
-pub const COLLIDER_2D_TYPE_CAPSULE: u8 = 2;
-pub const COLLIDER_2D_TYPE_POLYGON: u8 = 3;
-pub const COLLIDER_2D_TYPE_EDGE: u8 = 4;
+use crate::ffi_types::{FfiBVec2, FfiRigidbody2D};
 
 pub const INTERPOLATION_2D_NONE: u8 = 0;
 pub const INTERPOLATION_2D_INTERPOLATE: u8 = 1;
-
-pub(super) const COLLIDER_2D_KIND_KEY: &str = "acacia.collider2d.kind";
-pub(super) const COLLIDER_2D_PROPS_KEY: &str = "acacia.collider2d.props";
-pub(super) const COLLIDER_2D_CIRCLE_KEY: &str = "acacia.collider2d.circle";
-pub(super) const COLLIDER_2D_BOX_KEY: &str = "acacia.collider2d.box";
-pub(super) const COLLIDER_2D_CAPSULE_KEY: &str = "acacia.collider2d.capsule";
-pub(super) const COLLIDER_2D_EDGE_KEY: &str = "acacia.collider2d.edge";
-pub(super) const COLLIDER_2D_POLYGON_KEY: &str = "acacia.collider2d.polygon";
-pub(super) const JOINT_2D_KEY: &str = "acacia.joint2d.value";
 
 fn body_type_from_ffi(value: FfiBodyType) -> Result<BodyType, StatusCode> {
     acacia_core::engine::body_type_from_u8(value.0).map_or_else(|| invalid_arg("invalid BodyType"), Ok)
@@ -102,61 +79,4 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Result<Rigidbody2D, StatusCode
     };
     rb.set_mass_override(mass_override);
     Ok(rb)
-}
-
-pub(super) fn collider_props_to_ffi(p: ColliderProps2D) -> FfiColliderProps2D {
-    FfiColliderProps2D {
-        collision_membership: p.filter.membership,
-        collision_mask: p.filter.mask,
-        offset: p.offset,
-        density: p.density,
-        contact_skin: p.contact_skin,
-        is_trigger: p.is_trigger as u8,
-    }
-}
-
-/// Build a `ColliderProps2D` from FFI, preserving `material` from an existing
-/// component (when present) since the FFI struct does not carry material data.
-pub(super) fn collider_props_from_ffi(ffi: FfiColliderProps2D, prev: Option<ColliderProps2D>) -> ColliderProps2D {
-    ColliderProps2D {
-        filter: acacia_ecs::CollisionFilter {
-            membership: ffi.collision_membership,
-            mask: ffi.collision_mask,
-        },
-        offset: ffi.offset,
-        is_trigger: ffi.is_trigger != 0,
-        material: prev.map(|p| p.material).unwrap_or_default(),
-        density: ffi.density,
-        contact_skin: ffi.contact_skin,
-    }
-}
-
-pub(super) fn pending_collider_2d_kind(entity: Entity) -> Option<u8> {
-    script_commands::overlay_get_value(entity, COLLIDER_2D_KIND_KEY)
-}
-
-pub(super) fn defer_collider_2d_kind(entity: Entity, kind: u8) {
-    script_commands::overlay_record_value(entity, COLLIDER_2D_KIND_KEY, kind);
-}
-
-pub(super) fn encode_vec2_list(vertices: &[Vec2]) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(vertices.len() * 2 * std::mem::size_of::<f32>());
-    for vertex in vertices {
-        bytes.extend_from_slice(&vertex.x.to_ne_bytes());
-        bytes.extend_from_slice(&vertex.y.to_ne_bytes());
-    }
-    bytes
-}
-
-pub(super) fn decode_vec2_list(bytes: &[u8]) -> Vec<Vec2> {
-    bytes
-        .as_chunks::<{ 2 * std::mem::size_of::<f32>() }>()
-        .0
-        .iter()
-        .map(|chunk| {
-            let x = f32::from_ne_bytes(chunk[0..4].try_into().unwrap_or([0; 4]));
-            let y = f32::from_ne_bytes(chunk[4..8].try_into().unwrap_or([0; 4]));
-            Vec2::new(x, y)
-        })
-        .collect()
 }

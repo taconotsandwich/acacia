@@ -14,9 +14,9 @@ use acacia_core::Entity;
 use acacia_physics_core::PhysicsLiveEntities;
 use glam::Vec2;
 
-use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
+use crate::components::{Collider2D, ColliderShape2D, Joint2D, Rigidbody2D};
 use crate::events::{CollisionEvent2D, TriggerEvent2D};
-use crate::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
+use crate::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D};
 use crate::resources::force_buffer::ForceEntry2D;
 
 /// The neutral, object-safe contract a physics backend must satisfy to drive a
@@ -30,7 +30,6 @@ pub trait PhysicsBackend2D: Send + Sync {
     /// Create or update the body for an entity from its authored physics
     /// components. The entity's own collider follows `collider`: it is built
     /// when missing and removed when `None`.
-    #[allow(clippy::too_many_arguments)]
     fn sync_entity(
         &mut self,
         entity: Entity,
@@ -38,22 +37,18 @@ pub trait PhysicsBackend2D: Send + Sync {
         global_pos: Vec2,
         global_rot: f32,
         collider: Option<&Collider2D>,
-        props: Option<&ColliderProps2D>,
     );
 
     /// Rebuild the collider owned by `entity` after a shape or property change.
-    fn rebuild_collider(&mut self, entity: Entity, collider: &Collider2D, props: Option<&ColliderProps2D>);
+    fn rebuild_collider(&mut self, entity: Entity, collider: &Collider2D);
 
     /// Build and attach a child collider to `parent_entity`'s body, folding in
     /// the child's local offset. No-op when the parent body is absent.
-    #[allow(clippy::too_many_arguments)]
     fn sync_child_collider(
         &mut self,
         child_entity: Entity,
         parent_entity: Entity,
         collider: &Collider2D,
-        props: Option<&ColliderProps2D>,
-
         local_pos: Vec2,
         local_rot: f32,
     );
@@ -167,7 +162,7 @@ pub trait PhysicsBackend2D: Send + Sync {
     /// Cast a shape and return the first hit.
     fn shape_cast(
         &self,
-        shape: QueryShape2D,
+        shape: &ColliderShape2D,
         origin: Vec2,
         angle: f32,
         direction: Vec2,
@@ -179,7 +174,7 @@ pub trait PhysicsBackend2D: Send + Sync {
     /// overlaps.
     fn depenetration(
         &self,
-        shape: QueryShape2D,
+        shape: &ColliderShape2D,
         origin: Vec2,
         angle: f32,
         skin_width: f32,

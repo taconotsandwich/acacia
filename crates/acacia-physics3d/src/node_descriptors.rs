@@ -1,14 +1,14 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 use acacia_physics_core::node_descriptors::{
-    character_controller_fields, collider_props_fields, common_rigidbody_fields, custom_ref, field,
+    character_controller_fields, collider_fields, common_rigidbody_fields, custom_ref, field,
     physics_component_descriptor,
 };
 
-use crate::components::{CharacterController3D, Collider3D, ColliderProps3D, Rigidbody3D};
+use crate::components::{CharacterController3D, Collider3D, Rigidbody3D};
 
 pub fn register_collider_descriptor_3d(registry: &mut NodeComponentRegistry) {
-    registry.register_with_component_descriptor::<Collider3D>(
+    registry.register_with_default_component_descriptor::<Collider3D>(
         "Collider3D",
         physics_component_descriptor(
             "acacia.physics3d",
@@ -16,72 +16,61 @@ pub fn register_collider_descriptor_3d(registry: &mut NodeComponentRegistry) {
             "Collider3D",
             "Collider3D",
             desc::EditorIcons::SHIELD_CHECK,
-            vec![
-                field(
-                    "type",
-                    "Type",
-                    desc::enum_field_type!(vec![
-                        "Sphere".to_string(),
-                        "Box".to_string(),
-                        "Capsule".to_string(),
-                        "Cylinder".to_string(),
-                        "Cone".to_string(),
-                        "ConvexHull".to_string(),
-                        "Mesh".to_string(),
-                        "Heightfield".to_string(),
-                    ]),
-                ),
-                field("radius", "Radius", desc::FieldType::F32),
-                field("half_height", "Half Height", desc::FieldType::F32),
-                field("half_extents", "Half Extents", desc::FieldType::Vec3),
-                field(
-                    "points",
-                    "Points",
-                    desc::FieldType::Array {
-                        element: Box::new(desc::FieldType::Vec3),
-                    },
-                ),
-                field(
-                    "vertices",
-                    "Vertices",
-                    desc::FieldType::Array {
-                        element: Box::new(desc::FieldType::Vec3),
-                    },
-                ),
-                field(
-                    "indices",
-                    "Indices",
-                    desc::FieldType::Array {
-                        element: Box::new(desc::FieldType::Array {
-                            element: Box::new(desc::FieldType::U32),
-                        }),
-                    },
-                ),
-                field(
-                    "heights",
-                    "Heights",
-                    desc::FieldType::Array {
-                        element: Box::new(desc::FieldType::Array {
-                            element: Box::new(desc::FieldType::F32),
-                        }),
-                    },
-                ),
-                field("scale", "Scale", desc::FieldType::Vec3),
-            ],
-        ),
-    );
-}
-
-pub fn register_collider_props_descriptor_3d(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<ColliderProps3D>(
-        "ColliderProps3D",
-        physics_component_descriptor(
-            "acacia.physics3d",
-            desc::ComponentDimension::Requires3D,
-            "ColliderProps3D",
-            "Collider Properties",
-            desc::EditorIcons::ADJUSTMENTS_HORIZONTAL,
-            collider_props_fields(desc::FieldType::Vec3),
+            collider_fields(
+                vec![
+                    field(
+                        "type",
+                        "Type",
+                        desc::enum_field_type!(vec![
+                            "Sphere".to_string(),
+                            "Box".to_string(),
+                            "Capsule".to_string(),
+                            "Cylinder".to_string(),
+                            "Cone".to_string(),
+                            "ConvexHull".to_string(),
+                            "Mesh".to_string(),
+                            "Heightfield".to_string(),
+                        ]),
+                    ),
+                    field("radius", "Radius", desc::FieldType::F32),
+                    field("half_height", "Half Height", desc::FieldType::F32),
+                    field("half_extents", "Half Extents", desc::FieldType::Vec3),
+                    field(
+                        "points",
+                        "Points",
+                        desc::FieldType::Array {
+                            element: Box::new(desc::FieldType::Vec3),
+                        },
+                    ),
+                    field(
+                        "vertices",
+                        "Vertices",
+                        desc::FieldType::Array {
+                            element: Box::new(desc::FieldType::Vec3),
+                        },
+                    ),
+                    field(
+                        "indices",
+                        "Indices",
+                        desc::FieldType::Array {
+                            element: Box::new(desc::FieldType::Array {
+                                element: Box::new(desc::FieldType::U32),
+                            }),
+                        },
+                    ),
+                    field(
+                        "heights",
+                        "Heights",
+                        desc::FieldType::Array {
+                            element: Box::new(desc::FieldType::Array {
+                                element: Box::new(desc::FieldType::F32),
+                            }),
+                        },
+                    ),
+                    field("scale", "Scale", desc::FieldType::Vec3),
+                ],
+                desc::FieldType::Vec3,
+            ),
         ),
     );
 }

@@ -12,9 +12,9 @@ use acacia_core::Entity;
 use acacia_ecs::WorldTransform3D;
 use glam::{Quat, Vec3};
 
-use crate::components::{Collider3D, ColliderProps3D, Joint3D, Rigidbody3D};
+use crate::components::{Collider3D, ColliderShape3D, Joint3D, Rigidbody3D};
 use crate::events::{CollisionEvent3D, TriggerEvent3D};
-use crate::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
+use crate::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D};
 use crate::resources::force_buffer::ForceEntry3D;
 use crate::resources::settings::PhysicsSettings3D;
 
@@ -28,40 +28,27 @@ use crate::resources::settings::PhysicsSettings3D;
 pub trait PhysicsBackend3D: Send + Sync {
     /// Create or update the body (and its owned collider) for an entity from its
     /// authored physics components.
-    #[allow(clippy::too_many_arguments)]
     fn sync_entity(
         &mut self,
         entity: Entity,
         rb: &Rigidbody3D,
         global: &WorldTransform3D,
         collider: Option<&Collider3D>,
-        props: Option<&ColliderProps3D>,
-
         config: &PhysicsSettings3D,
     );
 
     /// Rebuild the collider owned by `entity` after a shape or property change.
     /// Returns whether a rebuild was performed.
-    fn rebuild_collider(
-        &mut self,
-        entity: Entity,
-        collider: &Collider3D,
-        props: Option<&ColliderProps3D>,
-
-        enforce_heightfield_static: bool,
-    ) -> bool;
+    fn rebuild_collider(&mut self, entity: Entity, collider: &Collider3D, enforce_heightfield_static: bool) -> bool;
 
     /// Build and attach a child collider to `parent_entity`'s body, folding in
     /// the child's local offset when one is supplied. No-op when the parent body
     /// is absent.
-    #[allow(clippy::too_many_arguments)]
     fn sync_child_collider(
         &mut self,
         child_entity: Entity,
         parent_entity: Entity,
         collider: &Collider3D,
-        props: Option<&ColliderProps3D>,
-
         local_position: Option<Vec3>,
     );
 
@@ -188,7 +175,7 @@ pub trait PhysicsBackend3D: Send + Sync {
     #[allow(clippy::too_many_arguments)]
     fn shape_cast(
         &self,
-        shape: QueryShape3D,
+        shape: &ColliderShape3D,
         origin: Vec3,
         rotation: Quat,
         direction: Vec3,
@@ -199,7 +186,7 @@ pub trait PhysicsBackend3D: Send + Sync {
     /// Minimal translation that pushes a shape out of any colliders it overlaps.
     fn depenetration(
         &self,
-        shape: QueryShape3D,
+        shape: &ColliderShape3D,
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,

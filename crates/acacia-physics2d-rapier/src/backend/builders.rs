@@ -1,11 +1,13 @@
 use acacia_core::BodyType;
 use acacia_physics_rapier::common::configure_joint_limits_and_motor;
 use acacia_physics_rapier::dim2::{combine_rule, interaction_groups};
-use acacia_physics2d::components::{Collider2D, ColliderProps2D, Joint2D, JointType2D, Rigidbody2D};
+use acacia_physics2d::components::{Collider2D, ColliderShape2D, Joint2D, JointKind2D, Rigidbody2D};
+use acacia_physics2d::engine::is_valid_edge;
 use glam::Vec2;
+use rapier2d::math::Vector;
 use rapier2d::prelude::{
     Collider, ColliderBuilder, ColliderHandle, FixedJoint, GenericJoint, InteractionGroups, PrismaticJoint,
-    RevoluteJoint, RigidBody, RigidBodyBuilder, RigidBodyHandle, RopeJoint, SpringJoint,
+    RevoluteJoint, RigidBody, RigidBodyBuilder, RigidBodyHandle, RopeJoint, SharedShape, SpringJoint,
 };
 
 use super::RapierBackend2D;
@@ -29,43 +31,41 @@ pub(super) fn build_rapier_body(rb: &Rigidbody2D, pose: rapier2d::math::Pose) ->
     builder.build()
 }
 
-pub(super) fn build_rapier_collider(collider: &Collider2D, props: Option<&ColliderProps2D>) -> Option<Collider> {
-    let mut builder = match collider {
-        Collider2D::Circle { radius } => ColliderBuilder::ball(*radius),
-        Collider2D::Box { half_extents } => ColliderBuilder::cuboid(half_extents.x, half_extents.y),
-        Collider2D::Capsule { half_height, radius } => ColliderBuilder::capsule_y(*half_height, *radius),
-        Collider2D::Polygon { vertices } => polygon_collider_builder(vertices)?,
-        Collider2D::Edge { points } => {
-            if !Collider2D::is_valid_edge(points) {
-                tracing::warn!("Collider2D::Edge needs at least two finite points, skipping collider");
-                return None;
-            }
-            let points = points
-                .iter()
-                .map(|v| acacia_physics_rapier::dim2::vec2_to_rapier(*v))
-                .collect();
-            ColliderBuilder::polyline(points, None)
+/// The rapier shape for `shape`. Colliders and shape queries both build their
+/// shape here, so a query sees the same geometry a collider of that shape has.
+/// `None`, after a `tracing::warn!`, for a shape rapier cannot represent.
+pub(super) fn build_rapier_shape(shape: &ColliderShape2D) -> Option<SharedShape> {
+    match shape {
+        ColliderShape2D::Circle { radius } => Some(SharedShape::ball(*radius)),
+        ColliderShape2D::Box { half_extents } => Some(SharedShape::cuboid(half_extents.x, half_extents.y)),
+        ColliderShape2D::Capsule { half_height, radius } => Some(SharedShape::capsule_y(*half_height, *radius)),
+        ColliderShape2D::Polygon { vertices } => polygon_shape(vertices),
+        ColliderShape2D::Edge { points } => edge_shape(points),
+        _ => {
+            tracing::warn!("ColliderShape2D variant has no rapier shape, skipping shape");
+            None
         }
-    };
-
-    if let Some(props) = props {
-        builder = builder
-            .sensor(props.is_trigger)
-            .density(props.density)
-            .contact_skin(props.contact_skin)
-            .translation(acacia_physics_rapier::dim2::vec2_to_rapier(props.offset))
-            .friction(props.material.friction)
-            .restitution(props.material.restitution)
-            .friction_combine_rule(combine_rule(props.material.friction_combine))
-            .restitution_combine_rule(combine_rule(props.material.restitution_combine));
     }
+}
 
-    builder = builder.collision_groups(compute_interaction_groups(props));
+pub(super) fn build_rapier_collider(collider: &Collider2D) -> Option<Collider> {
+    let shape = build_rapier_shape(collider.shape())?;
+    let builder = ColliderBuilder::new(shape)
+        .sensor(collider.is_trigger())
+        .density(collider.density())
+        .contact_skin(collider.contact_skin())
+        .translation(acacia_physics_rapier::dim2::vec2_to_rapier(collider.offset()))
+        .friction(collider.friction())
+        .restitution(collider.restitution())
+        .friction_combine_rule(combine_rule(collider.friction_combine()))
+        .restitution_combine_rule(combine_rule(collider.restitution_combine()))
+        .collision_groups(compute_interaction_groups(Some(collider)));
     Some(builder.build())
 }
 
-pub(super) fn compute_interaction_groups(props: Option<&ColliderProps2D>) -> InteractionGroups {
-    interaction_groups(props)
+/// Collision groups for `collider`; `None` gives the default filter's groups.
+pub(super) fn compute_interaction_groups(collider: Option<&Collider2D>) -> InteractionGroups {
+    interaction_groups(collider)
 }
 
 pub(super) fn apply_mass_override(mass_override: Option<f32>, body_handle: RigidBodyHandle, pw: &mut RapierBackend2D) {
@@ -90,17 +90,12 @@ pub(super) fn apply_mass_override(mass_override: Option<f32>, body_handle: Rigid
 }
 
 pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
-    let anchor_a = acacia_physics_rapier::dim2::vec2_to_rapier(joint.anchor_a);
-    let anchor_b = acacia_physics_rapier::dim2::vec2_to_rapier(joint.anchor_b);
+    let anchor_a = acacia_physics_rapier::dim2::vec2_to_rapier(joint.anchor_a());
+    let anchor_b = acacia_physics_rapier::dim2::vec2_to_rapier(joint.anchor_b());
 
-    match &joint.joint_type {
-        JointType2D::Fixed => {
-            let mut j = FixedJoint::new();
-            j.set_local_anchor1(anchor_a);
-            j.set_local_anchor2(anchor_b);
-            j.data
-        }
-        JointType2D::Revolute { limits, motor } => {
+    match joint.kind() {
+        JointKind2D::Fixed => fixed_joint(anchor_a, anchor_b),
+        JointKind2D::Revolute { limits, motor } => {
             let mut j = RevoluteJoint::new();
             j.set_local_anchor1(anchor_a);
             j.set_local_anchor2(anchor_b);
@@ -120,7 +115,7 @@ pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
             );
             j.data
         }
-        JointType2D::Prismatic { axis, limits, motor } => {
+        JointKind2D::Prismatic { axis, limits, motor } => {
             let mut j = PrismaticJoint::new(acacia_physics_rapier::dim2::vec2_to_rapier(*axis));
             j.set_local_anchor1(anchor_a);
             j.set_local_anchor2(anchor_b);
@@ -140,13 +135,13 @@ pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
             );
             j.data
         }
-        JointType2D::Distance { max_distance } => {
+        JointKind2D::Distance { max_distance } => {
             let mut j = RopeJoint::new(*max_distance);
             j.set_local_anchor1(anchor_a);
             j.set_local_anchor2(anchor_b);
             j.data
         }
-        JointType2D::Spring {
+        JointKind2D::Spring {
             rest_length,
             stiffness,
             damping,
@@ -156,21 +151,43 @@ pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
             j.set_local_anchor2(anchor_b);
             j.data
         }
+        // A kind this backend does not know locks the bodies together, as the
+        // default `Fixed` kind does.
+        _ => fixed_joint(anchor_a, anchor_b),
     }
 }
 
-fn polygon_collider_builder(vertices: &[Vec2]) -> Option<ColliderBuilder> {
+fn fixed_joint(anchor_a: Vector, anchor_b: Vector) -> GenericJoint {
+    let mut j = FixedJoint::new();
+    j.set_local_anchor1(anchor_a);
+    j.set_local_anchor2(anchor_b);
+    j.data
+}
+
+fn edge_shape(points: &[Vec2]) -> Option<SharedShape> {
+    if !is_valid_edge(points) {
+        tracing::warn!("ColliderShape2D::Edge needs at least two finite points, skipping shape");
+        return None;
+    }
+    let points = points
+        .iter()
+        .map(|v| acacia_physics_rapier::dim2::vec2_to_rapier(*v))
+        .collect();
+    Some(SharedShape::polyline(points, None))
+}
+
+fn polygon_shape(vertices: &[Vec2]) -> Option<SharedShape> {
     if vertices.len() < 3 || !vertices.iter().all(|v| v.is_finite()) {
-        tracing::warn!("Collider2D::Polygon needs at least three finite vertices, skipping collider");
+        tracing::warn!("ColliderShape2D::Polygon needs at least three finite vertices, skipping shape");
         return None;
     }
     if polygon_self_intersects(vertices) {
-        tracing::warn!("Collider2D::Polygon outline intersects itself, skipping collider");
+        tracing::warn!("ColliderShape2D::Polygon outline intersects itself, skipping shape");
         return None;
     }
     let area = polygon_signed_area_x2(vertices);
     if area == 0.0 {
-        tracing::warn!("Collider2D::Polygon outline has no area, skipping collider");
+        tracing::warn!("ColliderShape2D::Polygon outline has no area, skipping shape");
         return None;
     }
     let mut points: Vec<_> = vertices
@@ -181,9 +198,9 @@ fn polygon_collider_builder(vertices: &[Vec2]) -> Option<ColliderBuilder> {
         points.reverse();
     }
     if polygon_is_convex(vertices, area) {
-        let built = ColliderBuilder::convex_polyline(points);
+        let built = SharedShape::convex_polyline(points);
         if built.is_none() {
-            tracing::warn!("Collider2D::Polygon rejected by rapier (degenerate outline), skipping collider");
+            tracing::warn!("ColliderShape2D::Polygon rejected by rapier (degenerate outline), skipping shape");
         }
         return built;
     }
@@ -193,7 +210,7 @@ fn polygon_collider_builder(vertices: &[Vec2]) -> Option<ColliderBuilder> {
         concavity: 0.0,
         ..Default::default()
     };
-    Some(ColliderBuilder::convex_decomposition_with_params(
+    Some(SharedShape::convex_decomposition_with_params(
         &points,
         &indices,
         &parameters,

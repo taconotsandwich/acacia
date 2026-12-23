@@ -32,7 +32,7 @@ fn sync_inserts_body() {
     let mut w = RapierBackend2D::new();
     let e = Entity::new(1, 1);
     let rb = Rigidbody2D::default();
-    w.sync_entity(e, &rb, Vec2::new(0.0, 5.0), 0.0, None, None);
+    w.sync_entity(e, &rb, Vec2::new(0.0, 5.0), 0.0, None);
     assert_eq!(w.body_count(), 1);
     assert!(w.lookup_body(e).is_some());
 }
@@ -42,8 +42,8 @@ fn sync_inserts_collider() {
     let mut w = RapierBackend2D::new();
     let e = Entity::new(1, 1);
     let rb = Rigidbody2D::default();
-    let c = Collider2D::circle(0.5);
-    w.sync_entity(e, &rb, Vec2::ZERO, 0.0, Some(&c), None);
+    let c = circle(0.5);
+    w.sync_entity(e, &rb, Vec2::ZERO, 0.0, Some(&c));
     assert_eq!(w.body_count(), 1);
     assert_eq!(w.collider_count(), 1);
 }
@@ -53,10 +53,12 @@ fn rebuild_collider_changes_shape() {
     let mut w = RapierBackend2D::new();
     let e = Entity::new(1, 1);
     let rb = Rigidbody2D::default();
-    let c = Collider2D::rect(Vec2::ONE);
-    w.sync_entity(e, &rb, Vec2::ZERO, 0.0, Some(&c), None);
+    let c = Collider2D::default().with_shape(ColliderShape2D::Box {
+        half_extents: Vec2::ONE,
+    });
+    w.sync_entity(e, &rb, Vec2::ZERO, 0.0, Some(&c));
 
-    w.rebuild_collider(e, &Collider2D::circle(2.0), None);
+    w.rebuild_collider(e, &circle(2.0));
     let ch = w.lookup_collider(e).unwrap();
     let col = w.core.collider_set.get(ch).unwrap();
     let ball = col.shape().as_ball().unwrap();
@@ -69,8 +71,8 @@ fn cleanup_removes_dead_body() {
     let alive = Entity::new(1, 1);
     let dead = Entity::new(2, 1);
     let rb = Rigidbody2D::default();
-    w.sync_entity(alive, &rb, Vec2::ZERO, 0.0, None, None);
-    w.sync_entity(dead, &rb, Vec2::ZERO, 0.0, None, None);
+    w.sync_entity(alive, &rb, Vec2::ZERO, 0.0, None);
+    w.sync_entity(dead, &rb, Vec2::ZERO, 0.0, None);
     assert_eq!(w.body_count(), 2);
 
     let mut live = PhysicsLiveEntities::default();

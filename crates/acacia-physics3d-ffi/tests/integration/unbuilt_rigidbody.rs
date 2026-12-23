@@ -51,7 +51,7 @@ fn build_body(world: &mut World, entity: FfiEntity) {
     let rigidbody = *world.get_component::<Rigidbody3D>(entity).unwrap();
     let global = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
     let physics = world.resource_mut::<PhysicsWorld3D>();
-    physics.sync_entity(entity, &rigidbody, &global, None, None, &PhysicsSettings3D::default());
+    physics.sync_entity(entity, &rigidbody, &global, None, &PhysicsSettings3D::default());
     assert!(physics.has_body(entity), "the body was built");
 }
 

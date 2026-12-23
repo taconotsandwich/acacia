@@ -11,17 +11,17 @@ use acacia_physics_core::{
 use glam::Vec2;
 
 use crate::components::{CharacterController2D, CharacterShape2D, Rigidbody2D, WorldId2D};
-use crate::queries::{PhysicsQueryFilter2D, QueryShape2D};
+use crate::queries::PhysicsQueryFilter2D;
 use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 
 #[doc(hidden)]
-pub fn shape_to_query(shape: &CharacterShape2D) -> QueryShape2D {
+pub fn shape_to_query(shape: &CharacterShape2D) -> crate::components::ColliderShape2D {
     match shape {
-        CharacterShape2D::Capsule { half_height, radius } => QueryShape2D::Capsule {
+        CharacterShape2D::Capsule { half_height, radius } => crate::components::ColliderShape2D::Capsule {
             half_height: *half_height,
             radius: *radius,
         },
-        CharacterShape2D::Box { half_extents } => QueryShape2D::Box {
+        CharacterShape2D::Box { half_extents } => crate::components::ColliderShape2D::Box {
             half_extents: *half_extents,
         },
     }
@@ -49,7 +49,7 @@ impl CharacterWorldQuery<Vec2> for WorldQuery2D<'_> {
         ignore: Option<Entity>,
     ) -> Vec2 {
         self.0.depenetration(
-            shape_to_query(shape),
+            &shape_to_query(shape),
             position,
             0.0,
             skin_width,
@@ -68,7 +68,7 @@ impl CharacterWorldQuery<Vec2> for WorldQuery2D<'_> {
     ) -> Option<CharacterHit<Vec2>> {
         self.0
             .shape_cast(
-                shape_to_query(shape),
+                &shape_to_query(shape),
                 origin,
                 0.0,
                 direction,

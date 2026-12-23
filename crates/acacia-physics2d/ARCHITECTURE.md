@@ -10,7 +10,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 ## Responsibilities
 
 - Owns the 2D physics components (`Rigidbody2D`, `Collider2D`,
-  `ColliderProps2D`, `Joint2D`, `CharacterController2D`), their events,
+  `Joint2D`, `CharacterController2D`), their events,
   query types, node-file descriptors and the `physics2d` settings.
 - Owns the systems; `PhysicsPlugin2D` in `acacia-physics2d-rapier`
   schedules them and supplies the backend.
@@ -22,15 +22,15 @@ Package: `acacia-physics2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `backend` | `PhysicsBackend2D`, the object-safe backend contract |
-| `components` | `Rigidbody2D` and `WorldId2D`, `Collider2D` (Circle, Box, Capsule, Polygon, Edge), `ColliderProps2D`, `Joint2D`, `CharacterController2D`, `Interpolation`, `PrevWorldTransform2D` |
+| `components` | `Rigidbody2D` and `WorldId2D`, `Collider2D` with its `ColliderShape2D` (Circle, Box, Capsule, Polygon, Edge), `Joint2D` with its `JointKind2D`, `CharacterController2D`, `Interpolation`, `PrevWorldTransform2D` |
 | `components::rigidbody::script_world` | With `native-scripts`, the `Rigidbody2D` calls of Rust scripts: velocities, forces, waking |
 | `events` | `CollisionEvent2D`, `TriggerEvent2D`, `JointBrokenEvent2D`, `ContactPoint2D` |
-| `queries` | `PhysicsQueryFilter2D`, `QueryShape2D`, `QueryTriggerMode2D`, `PhysicsHit2D`, `PhysicsOverlap2D` |
+| `queries` | `PhysicsQueryFilter2D`, `QueryTriggerMode2D`, `PhysicsHit2D`, `PhysicsOverlap2D`; shape casts and depenetration take a `ColliderShape2D` |
 | `resources` | `PhysicsWorld2D`, `PhysicsWorlds2D`, `PhysicsBackendFactory2D`, `PhysicsSettings2D`, `ForceBuffer2D`, `PhysicsRoutingCache2D`, `PhysicsParentTransformCache2D`, `register_physics_2d_inspection` |
 | `systems` | cleanup, sync (scheduled and exclusive), step, joints, writeback, publish, character |
 | `app_ext` | `AppPhysicsExt2D` (script-driven stepping) |
-| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody2D` plus the `CollisionEvent2D` backend constructor |
-| `node_descriptors` | `register_rigidbody_descriptor_2d` and the collider, collider-props and character-controller descriptors |
+| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody2D`, the edge-shape check `is_valid_edge`, and the `CollisionEvent2D` backend constructor |
+| `node_descriptors` | `register_rigidbody_descriptor_2d` and the collider and character-controller descriptors |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -84,7 +84,9 @@ force routing, step, writeback and publish once at the given dt.
    so a world is never stepped twice in one tick.
 4. A joint lives in its bodies' world; a joint whose bodies sit in two
    worlds is skipped with a warning. A broken joint's constraint is
-   removed and `broken` is set on its component before the event is sent.
+   removed and its component is marked broken through
+   `acacia_physics_core::engine::break_joint` before the event is sent.
+   `ColliderShape2D` and `JointKind2D` are `#[non_exhaustive]`.
 5. `CollisionEvent2D` orders `entity_a` and `entity_b` by id, sends Stay
    for each continuing pair, and carries a scalar tangent impulse and
    `relative_velocity`, `entity_b`'s body velocity minus `entity_a`'s as
@@ -120,11 +122,9 @@ force routing, step, writeback and publish once at the given dt.
 
 ## Features
 
-- `authoring`: forwards `authoring` to `acacia-api-desc`, `acacia-app`,
-  `acacia-binary`, `acacia-node` and `acacia-physics-core`; implements
-  `AuthoringSettingsProvider` for `PhysicsSettings2D` and adds the
-  collider descriptor's serializer. Turned on by the `editor-host`
-  feature of `acacia-runtime` and by `acacia-editor-manifest`.
+- `authoring`: forwards `authoring` to `acacia-api-desc`, `acacia-app`, `acacia-binary`, `acacia-node` and
+  `acacia-physics-core`; implements `AuthoringSettingsProvider` for `PhysicsSettings2D`. Turned on by the
+  `editor-host` feature of `acacia-runtime` and by `acacia-editor-manifest`.
 - `native-scripts`: the `Rigidbody2D` script calls, and the
   `CharacterController2D` one of `acacia-physics-core`. Turned on by the
   `script` feature of `acacia`.
@@ -147,4 +147,4 @@ force routing, step, writeback and publish once at the given dt.
   `acacia-physics2d-rapier`.
 - `register_rigidbody_descriptor_2d` and its sibling descriptor
   functions, for a node component registry.
-- `script`: opt-in script surface re-exporting 2D physics components, events, `ContactPoint2D`, `JointType2D`, `JointMotor`, `PhysicsLayerMask` and query types, and with `native-scripts` `RigidbodyError` and `CharacterControllerError`.
+- `script`: opt-in script surface re-exporting 2D physics components, events, `ContactPoint2D`, `ColliderShape2D`, `JointKind2D`, `JointMotor`, `PhysicsLayerMask` and query types, and with `native-scripts` `RigidbodyError` and `CharacterControllerError`.

@@ -9,9 +9,9 @@ use acacia_physics_core::PhysicsLiveEntities;
 use glam::Vec2;
 
 use crate::backend::PhysicsBackend2D;
-use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
+use crate::components::{Collider2D, ColliderShape2D, Joint2D, Rigidbody2D};
 use crate::events::{CollisionEvent2D, TriggerEvent2D};
-use crate::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
+use crate::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D};
 use crate::resources::ForceEntry2D;
 
 /// What a built body holds.
@@ -30,27 +30,9 @@ pub(super) struct Bodies {
 }
 
 impl PhysicsBackend2D for Bodies {
-    fn sync_entity(
-        &mut self,
-        _: Entity,
-        _: &Rigidbody2D,
-        _: Vec2,
-        _: f32,
-        _: Option<&Collider2D>,
-        _: Option<&ColliderProps2D>,
-    ) {
-    }
-    fn rebuild_collider(&mut self, _: Entity, _: &Collider2D, _: Option<&ColliderProps2D>) {}
-    fn sync_child_collider(
-        &mut self,
-        _: Entity,
-        _: Entity,
-        _: &Collider2D,
-        _: Option<&ColliderProps2D>,
-        _: Vec2,
-        _: f32,
-    ) {
-    }
+    fn sync_entity(&mut self, _: Entity, _: &Rigidbody2D, _: Vec2, _: f32, _: Option<&Collider2D>) {}
+    fn rebuild_collider(&mut self, _: Entity, _: &Collider2D) {}
+    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider2D, _: Vec2, _: f32) {}
     fn remove_body(&mut self, entity: Entity) {
         self.bodies.remove(&entity);
     }
@@ -133,7 +115,7 @@ impl PhysicsBackend2D for Bodies {
     }
     fn shape_cast(
         &self,
-        _: QueryShape2D,
+        _: &ColliderShape2D,
         _: Vec2,
         _: f32,
         _: Vec2,
@@ -142,7 +124,7 @@ impl PhysicsBackend2D for Bodies {
     ) -> Option<PhysicsHit2D> {
         None
     }
-    fn depenetration(&self, _: QueryShape2D, _: Vec2, _: f32, _: f32, _: PhysicsQueryFilter2D) -> Vec2 {
+    fn depenetration(&self, _: &ColliderShape2D, _: Vec2, _: f32, _: f32, _: PhysicsQueryFilter2D) -> Vec2 {
         Vec2::ZERO
     }
     fn overlap_circle(&self, _: Vec2, _: f32, _: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {

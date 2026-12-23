@@ -10,7 +10,7 @@ use acacia_editor_runtime::{
     test_support::{write_test_manifest, write_test_setting},
 };
 use acacia_node::{NodeFile, create_node, save_world_node};
-use acacia_physics3d::{Collider3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use uuid::Uuid;
 
 mod apply_authoring;
@@ -39,7 +39,10 @@ fn falling_body_world(start_y: f32) -> NodeFile {
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::D3);
     app.world.assign_id(entity);
     app.world.add_component(entity, Rigidbody3D::default());
-    app.world.add_component(entity, Collider3D::sphere(0.5));
+    app.world.add_component(
+        entity,
+        Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.5 }),
+    );
     if let Some(transform) = app.world.get_component_mut::<Transform3D>(entity) {
         transform.set_local_position(transform.local_position().with_y(start_y));
     }

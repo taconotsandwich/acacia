@@ -1,64 +1,47 @@
-use super::*;
-use acacia_physics2d_ffi::extended_colliders::{
-    acacia_edge_collider_get_point_count, acacia_edge_collider_get_points, acacia_edge_collider_set_points,
-    acacia_polygon_collider_get_vertices, acacia_polygon_collider_set,
+//! The polygon and edge shapes, whose points travel in a buffer beside the
+//! shape.
+
+use acacia_physics2d::ColliderShape2D;
+use acacia_physics2d_ffi::collider::{acacia_collider2d_get_shape_points, acacia_collider2d_set_shape};
+use acacia_physics2d_ffi::ffi_types::FfiColliderShapeKind2D;
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
-use acacia_physics2d_ffi::types::COLLIDER_2D_TYPE_EDGE;
+use glam::Vec2;
+
+use super::collider::{circle, circle_collider, get_points, get_shape, live_shape, set_shape, shape, spawn_collider};
+use super::{reset_dispatch_state, setup_world};
 
 #[test]
 fn deferred_edge_points_read_through_and_flush() {
     reset_dispatch_state();
     let mut world = setup_world();
+    let entity = spawn_collider(&mut world, circle_collider(1.0));
     enter_world(&mut world, |scope| {
-        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
-        let e = Entity::from(entity);
-        scope.with_mut(|world| world.add_component(e, Collider2D::circle(1.0)));
-
         enter_deferred();
         begin_script_overlay();
-        let points = [-4.0, 3.0, 0.0, 0.0, 4.0, 0.0];
-        assert_eq!(
-            // SAFETY: `points` holds 3 `(x, y)` pairs.
-            unsafe { acacia_edge_collider_set_points(entity, points.as_ptr(), 3) },
-            StatusCode::Ok
-        );
-        assert_eq!(
-            written(|out| acacia_collider2d_get_type(entity, out)),
-            Ok(COLLIDER_2D_TYPE_EDGE)
-        );
-        assert_eq!(written(|out| acacia_edge_collider_get_point_count(entity, out)), Ok(3));
-        let mut out = [99.0; 6];
-        assert_eq!(
-            // SAFETY: `out` holds 3 writable `(x, y)` pairs, so 2 fit.
-            unsafe { acacia_edge_collider_get_points(entity, out.as_mut_ptr(), 2) },
-            2
-        );
-        assert_eq!(&out[..4], &points[..4]);
-        assert_eq!(&out[4..], &[99.0, 99.0]);
+        let points = [Vec2::new(-4.0, 3.0), Vec2::ZERO, Vec2::new(4.0, 0.0)];
+        let edge = shape(FfiColliderShapeKind2D::EDGE);
+        assert_eq!(set_shape(entity, &edge, &points), StatusCode::Ok);
+        assert_eq!(get_shape(entity), Ok((edge, 3)));
+        assert_eq!(get_points(entity), Ok(points.to_vec()));
         scope.with_mut(|world| {
-            assert!(matches!(
-                world.get_component::<Collider2D>(e).as_deref(),
-                Some(Collider2D::Circle { .. })
-            ));
+            assert_eq!(live_shape(world, entity), ColliderShape2D::Circle { radius: 1.0 });
         });
 
         end_script_overlay();
         exit_deferred();
         scope.with_mut(flush_core_commands);
-        assert_eq!(
-            // SAFETY: `out` holds 3 writable `(x, y)` pairs.
-            unsafe { acacia_edge_collider_get_points(entity, out.as_mut_ptr(), 3) },
-            3
-        );
-        assert_eq!(out, points);
+        assert_eq!(get_points(entity), Ok(points.to_vec()));
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<Collider2D>(e).as_deref(),
-                Some(&Collider2D::edge(vec![
-                    Vec2::new(-4.0, 3.0),
-                    Vec2::ZERO,
-                    Vec2::new(4.0, 0.0),
-                ]))
+                live_shape(world, entity),
+                ColliderShape2D::Edge {
+                    points: points.to_vec(),
+                }
             );
         });
 
@@ -67,93 +50,142 @@ fn deferred_edge_points_read_through_and_flush() {
     .expect("no world is bound");
 }
 
-#[test]
-fn edge_points_reject_invalid_input_without_replacing_the_collider() {
+/// Sets `kind` from each `(pointer, count)` buffer, which must all be refused,
+/// and checks the circle collider stays, immediately and deferred.
+fn assert_point_buffers_refused(kind: FfiColliderShapeKind2D, buffers: &[(*const Vec2, i32)]) {
     reset_dispatch_state();
     let mut world = setup_world();
+    let entity = spawn_collider(&mut world, circle_collider(1.0));
     enter_world(&mut world, |scope| {
-        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
-        let e = Entity::from(entity);
-        scope.with_mut(|world| world.add_component(e, Collider2D::circle(1.0)));
-        let point = [0.0, 0.0];
-        let nonfinite = [0.0, 0.0, f32::NAN, 1.0];
-
         for deferred in [false, true] {
             if deferred {
                 enter_deferred();
                 begin_script_overlay();
             }
-            for (pointer, count) in [
-                (std::ptr::null(), -1),
-                (std::ptr::null(), 0),
-                (std::ptr::null(), 2),
-                (point.as_ptr(), 1),
-                (nonfinite.as_ptr(), 2),
-            ] {
+            for &(pointer, count) in buffers {
                 assert_eq!(
-                    // SAFETY: each non-null `pointer` holds `count` `(x, y)` pairs.
-                    unsafe { acacia_edge_collider_set_points(entity, pointer, count) },
-                    StatusCode::InvalidArgument
+                    // SAFETY: each non-null `pointer` holds `count` points.
+                    unsafe { acacia_collider2d_set_shape(entity, Some(&shape(kind)), pointer, count) },
+                    StatusCode::InvalidArgument,
+                    "{count} points"
                 );
-                assert_eq!(
-                    written(|out| acacia_collider2d_get_type(entity, out)),
-                    Ok(COLLIDER_2D_TYPE_CIRCLE)
-                );
+                assert_eq!(get_shape(entity), Ok((circle(1.0), 0)), "{count} points");
             }
             end_script_overlay();
             exit_deferred();
+            assert!(take_commands().is_empty(), "a rejected write must not be queued");
             scope.with_mut(|world| {
                 flush_core_commands(world);
-                assert_eq!(
-                    world.get_component::<Collider2D>(e).as_deref(),
-                    Some(&Collider2D::circle(1.0))
-                );
+                assert_eq!(live_shape(world, entity), ColliderShape2D::Circle { radius: 1.0 });
             });
         }
-
         reset_dispatch_state();
     })
     .expect("no world is bound");
 }
 
 #[test]
+fn edge_points_reject_invalid_input_without_replacing_the_collider() {
+    let point = [Vec2::ZERO];
+    let nonfinite = [Vec2::ZERO, Vec2::new(f32::NAN, 1.0)];
+    assert_point_buffers_refused(
+        FfiColliderShapeKind2D::EDGE,
+        &[
+            (std::ptr::null(), -1),
+            (std::ptr::null(), 0),
+            (std::ptr::null(), 2),
+            (point.as_ptr(), 1),
+            (nonfinite.as_ptr(), 2),
+        ],
+    );
+}
+
+#[test]
+fn polygon_vertices_reject_invalid_input_without_replacing_the_collider() {
+    let segment = [Vec2::ZERO, Vec2::X];
+    let nonfinite = [Vec2::ZERO, Vec2::X, Vec2::new(0.0, f32::INFINITY)];
+    assert_point_buffers_refused(
+        FfiColliderShapeKind2D::POLYGON,
+        &[
+            (std::ptr::null(), -1),
+            (std::ptr::null(), 0),
+            (std::ptr::null(), 3),
+            (segment.as_ptr(), 2),
+            (nonfinite.as_ptr(), 3),
+        ],
+    );
+}
+
+#[test]
 fn polygon_and_edge_buffers_are_checked_pairs() {
     reset_dispatch_state();
     let mut world = setup_world();
+    let entity = spawn_collider(&mut world, circle_collider(1.0));
     enter_world(&mut world, |_| {
-        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
-        let null = std::ptr::null::<f32>();
-        let mut out = [99.0; 4];
+        let polygon = shape(FfiColliderShapeKind2D::POLYGON);
+        let edge = shape(FfiColliderShapeKind2D::EDGE);
+        let null = std::ptr::null::<Vec2>();
+        let mut out = [Vec2::NAN; 3];
 
         // SAFETY: a negative or null buffer is refused before it is read.
-        let status = unsafe { acacia_polygon_collider_set(entity, null, -1) };
+        let status = unsafe { acacia_collider2d_set_shape(entity, Some(&polygon), null, -1) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "vertices_ptr: negative length -1");
+        assert_eq!(peek_last_error(), "points: negative length -1");
         // SAFETY: as above.
-        let status = unsafe { acacia_polygon_collider_set(entity, null, 3) };
+        let status = unsafe { acacia_collider2d_set_shape(entity, Some(&polygon), null, 3) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "vertices_ptr: null pointer with length 3");
+        assert_eq!(peek_last_error(), "points: null pointer with length 3");
         // SAFETY: as above.
-        let status = unsafe { acacia_edge_collider_set_points(entity, null, -1) };
+        let status = unsafe { acacia_collider2d_set_shape(entity, Some(&edge), null, -1) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "points_ptr: negative length -1");
+        assert_eq!(peek_last_error(), "points: negative length -1");
         // SAFETY: a negative length is refused before `out` is written.
-        let count = unsafe { acacia_polygon_collider_get_vertices(entity, out.as_mut_ptr(), -1) };
-        assert_eq!(count, 0);
-        assert_eq!(peek_last_error(), "out_buf: negative length -1");
+        let status = unsafe { acacia_collider2d_get_shape_points(entity, out.as_mut_ptr(), -1) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out_points: negative length -1");
         // SAFETY: a null buffer is refused before it is written.
-        let count = unsafe { acacia_edge_collider_get_points(entity, std::ptr::null_mut(), 2) };
-        assert_eq!(count, 0);
-        assert_eq!(peek_last_error(), "out_buf: null pointer with length 2");
+        let status = unsafe { acacia_collider2d_get_shape_points(entity, std::ptr::null_mut(), 2) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out_points: null pointer with length 2");
 
-        let vertices = [0.0, 0.0, 2.0, 0.0, 0.0, 2.0];
-        // SAFETY: `vertices` holds 3 `(x, y)` pairs.
-        let status = unsafe { acacia_polygon_collider_set(entity, vertices.as_ptr(), 3) };
+        let vertices = [Vec2::ZERO, Vec2::new(2.0, 0.0), Vec2::new(0.0, 2.0)];
+        assert_eq!(set_shape(entity, &polygon, &vertices), StatusCode::Ok);
+        // SAFETY: `out` holds 3 writable points.
+        let status = unsafe { acacia_collider2d_get_shape_points(entity, out.as_mut_ptr(), 3) };
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: `out` holds 2 writable `(x, y)` pairs.
-        let count = unsafe { acacia_polygon_collider_get_vertices(entity, out.as_mut_ptr(), 2) };
-        assert_eq!(count, 2);
-        assert_eq!(out, vertices[..4]);
+        assert_eq!(out, vertices);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn shape_points_are_read_with_the_count_get_shape_reports() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    let entity = spawn_collider(&mut world, circle_collider(1.0));
+    enter_world(&mut world, |_| {
+        let mut out = [Vec2::NAN; 5];
+        // SAFETY: `out` holds 5 writable points, so 1 fits.
+        let status = unsafe { acacia_collider2d_get_shape_points(entity, out.as_mut_ptr(), 1) };
+        assert_eq!(status, StatusCode::InvalidArgument, "a circle has no points");
+        assert_eq!(get_points(entity), Ok(Vec::new()));
+
+        let square = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y];
+        assert_eq!(
+            set_shape(entity, &shape(FfiColliderShapeKind2D::POLYGON), &square),
+            StatusCode::Ok
+        );
+        for count in [3, 5] {
+            // SAFETY: `out` holds 5 writable points, so `count` fit.
+            let status = unsafe { acacia_collider2d_get_shape_points(entity, out.as_mut_ptr(), count) };
+            assert_eq!(status, StatusCode::InvalidArgument, "{count} slots");
+            assert_eq!(
+                peek_last_error(),
+                "shape point count differs from acacia_collider2d_get_shape"
+            );
+            assert!(out.iter().all(|point| point.is_nan()), "a refused read writes nothing");
+        }
+        assert_eq!(get_points(entity), Ok(square.to_vec()));
     })
     .expect("no world is bound");
 }

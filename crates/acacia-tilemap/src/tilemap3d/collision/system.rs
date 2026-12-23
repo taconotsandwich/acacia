@@ -6,7 +6,7 @@ use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component, IncludeInactive, With};
 use acacia_loader::AssetServer;
-use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use glam::{IVec3, Vec3};
 
 use super::merge::{ChunkMesh, build_chunk};
@@ -28,7 +28,10 @@ struct CollisionPlacement {
     scale: Vec3,
     cell_size: Vec3,
     tile_anchor: Vec3,
-    props: Option<ColliderProps3D>,
+    /// The tilemap's own `Collider3D` with its shape left at the default:
+    /// the trigger flag, surface, filter, offset, density and contact skin
+    /// every chunk collider copies.
+    settings: Option<Collider3D>,
 }
 
 impl CollisionPlacement {
@@ -37,7 +40,7 @@ impl CollisionPlacement {
             && self.scale == other.scale
             && self.cell_size == other.cell_size
             && self.tile_anchor == other.tile_anchor
-            && self.props == other.props
+            && self.settings == other.settings
     }
 }
 
@@ -122,7 +125,9 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
         scale: transform.scale(),
         cell_size: tilemap.cell_size(),
         tile_anchor: tilemap.tile_anchor(),
-        props: world.get_component::<ColliderProps3D>(entity).map(|props| *props),
+        settings: world
+            .get_component::<Collider3D>(entity)
+            .map(|collider| collider.clone().with_shape(ColliderShape3D::default())),
     };
     let state = world.get_component::<ChunkColliderState>(entity);
     let rebuild_all = !state
@@ -205,10 +210,11 @@ fn spawn_child(
     transform: WorldTransform3D,
 ) -> Entity {
     let child = world.spawn();
-    world.add_component(child, Collider3D::mesh(mesh.vertices, mesh.indices));
-    if let Some(props) = &placement.props {
-        world.add_component(child, *props);
-    }
+    let shape = ColliderShape3D::Mesh {
+        vertices: mesh.vertices,
+        indices: mesh.indices,
+    };
+    world.add_component(child, placement.settings.clone().unwrap_or_default().with_shape(shape));
     world.add_component(child, Transform3D::identity());
     world.add_component(child, transform);
     world.add_component(child, ChunkColliderChild { chunk });

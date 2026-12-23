@@ -4,12 +4,8 @@ using Acacia.Engine.Physics;
 
 namespace Acacia.Engine.Physics2D;
 
-/// <summary>
-/// Base class for 2D collider components. The concrete shape is reflected by
-/// <see cref="ShapeType"/>; per-shape data is accessed via the shape-specific
-/// FFI getters/setters.
-/// </summary>
-public abstract partial class Collider2D : Component2D
+/// <summary>The collision shape and surface properties of a 2D entity.</summary>
+public sealed partial class Collider2D : Component2D
 {
     internal Collider2D(Entity entity)
     {
@@ -17,22 +13,125 @@ public abstract partial class Collider2D : Component2D
         Transform2D = Transform2D.For(entity);
     }
 
-    /// <summary>The shape type of this collider (Circle, Box, Capsule, Polygon, Edge).</summary>
-    public ColliderShapeType2D ShapeType
+    /// <summary>The geometry of this collider in its local space.</summary>
+    /// <exception cref="ArgumentNullException">The value is null.</exception>
+    /// <exception cref="ArgumentException">A dimension or point of the value is out of range.</exception>
+    public unsafe ColliderShape2D Shape
     {
         get
         {
-            unsafe
+            FfiColliderShape2D shape;
+            int pointCount;
+            PhysicsGuards.ThrowIfFailed(
+                NativeMethods.acacia_collider2d_get_shape(Entity, (nint)(&shape), (nint)(&pointCount)),
+                "Failed to read Collider2D.Shape"
+            );
+            var points = new Vector2[pointCount];
+            fixed (Vector2* pointsPtr = points)
             {
-                byte t;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_collider2d_get_type(Entity, (nint)(&t)),
-                    "Failed to read Collider2D.ShapeType"
+                    NativeMethods.acacia_collider2d_get_shape_points(Entity, (nint)pointsPtr, points.Length),
+                    "Failed to read Collider2D.Shape"
                 );
-                var shape = (ColliderShapeType2D)t;
-                EnumGuards.ThrowIfUndefined(shape, nameof(ShapeType));
-                return shape;
             }
+            return ColliderShape2D.FromNative(shape, points);
+        }
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            var native = value.ToNative(nameof(value));
+            FfiColliderShape2D shape = native.Shape;
+            fixed (Vector2* pointsPtr = native.Points)
+            {
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_collider2d_set_shape(
+                        Entity,
+                        (nint)(&shape),
+                        (nint)pointsPtr,
+                        native.Points.Length
+                    ),
+                    "Failed to write Collider2D.Shape"
+                );
+            }
+        }
+    }
+
+    /// <summary>Whether this collider is a trigger that reports overlaps without blocking bodies.</summary>
+    public bool IsTrigger
+    {
+        get => PhysicsGuards.ReadBoolByte(ReadProps().IsTrigger, nameof(IsTrigger));
+        set
+        {
+            FfiColliderProps2D data = ReadProps();
+            data.IsTrigger = value ? (byte)1 : (byte)0;
+            WriteProps(data);
+        }
+    }
+
+    [Range(0f, 1f)]
+    public float Friction
+    {
+        get => RuntimeReferenceGuards.RequireUnitInterval(ReadProps().Friction, nameof(Friction));
+        set
+        {
+            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+            FfiColliderProps2D data = ReadProps();
+            data.Friction = value;
+            WriteProps(data);
+        }
+    }
+
+    [Range(0f, 1f)]
+    public float Restitution
+    {
+        get => RuntimeReferenceGuards.RequireUnitInterval(ReadProps().Restitution, nameof(Restitution));
+        set
+        {
+            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+            FfiColliderProps2D data = ReadProps();
+            data.Restitution = value;
+            WriteProps(data);
+        }
+    }
+
+    public CombineMode FrictionCombine
+    {
+        get => PhysicsGuards.RequireCombineMode((CombineMode)ReadProps().FrictionCombine, nameof(FrictionCombine));
+        set
+        {
+            value = PhysicsGuards.RequireCombineMode(value, nameof(value));
+            FfiColliderProps2D data = ReadProps();
+            data.FrictionCombine = (byte)value;
+            WriteProps(data);
+        }
+    }
+
+    public CombineMode RestitutionCombine
+    {
+        get =>
+            PhysicsGuards.RequireCombineMode((CombineMode)ReadProps().RestitutionCombine, nameof(RestitutionCombine));
+        set
+        {
+            value = PhysicsGuards.RequireCombineMode(value, nameof(value));
+            FfiColliderProps2D data = ReadProps();
+            data.RestitutionCombine = (byte)value;
+            WriteProps(data);
+        }
+    }
+
+    public CollisionFilter Filter
+    {
+        get
+        {
+            FfiColliderProps2D data = ReadProps();
+            return new(data.CollisionMembership, data.CollisionMask);
+        }
+        set
+        {
+            FfiColliderProps2D data = ReadProps();
+            data.CollisionMembership = value.Membership.Value;
+            data.CollisionMask = value.Mask.Value;
+            WriteProps(data);
         }
     }
 
@@ -82,49 +181,18 @@ public abstract partial class Collider2D : Component2D
         }
     }
 
-    public CollisionFilter Filter
-    {
-        get
-        {
-            var data = ReadProps();
-            return new(data.CollisionMembership, data.CollisionMask);
-        }
-        set
-        {
-            var data = ReadProps();
-            data.CollisionMembership = value.Membership.Value;
-            data.CollisionMask = value.Mask.Value;
-            WriteProps(data);
-        }
-    }
-
-    /// <summary>Whether this collider is a (non-blocking) trigger / sensor.</summary>
-    public bool IsTrigger
-    {
-        get => PhysicsGuards.ReadBoolByte(ReadProps().IsTrigger, nameof(IsTrigger));
-        set
-        {
-            FfiColliderProps2D data = ReadProps();
-            data.IsTrigger = value ? (byte)1 : (byte)0;
-            WriteProps(data);
-        }
-    }
-
-    private unsafe FfiColliderProps2D ReadProps()
-    {
-        FfiColliderProps2D data;
-        PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_collider_props2d_get(Entity, (nint)(&data)),
+    private FfiColliderProps2D ReadProps() =>
+        PhysicsGuards.ReadNativeStruct<FfiColliderProps2D>(
+            Entity,
+            NativeMethods.acacia_collider2d_get_props,
             "Failed to read Collider2D properties"
         );
-        return data;
-    }
 
-    private unsafe void WriteProps(FfiColliderProps2D data)
-    {
-        PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_collider_props2d_set(Entity, (nint)(&data)),
+    private void WriteProps(FfiColliderProps2D data) =>
+        PhysicsGuards.WriteNativeStruct(
+            Entity,
+            in data,
+            NativeMethods.acacia_collider2d_set_props,
             "Failed to write Collider2D properties"
         );
-    }
 }

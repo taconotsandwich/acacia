@@ -60,7 +60,9 @@ Package: `acacia-physics3d`. Zone: runtime.
    differ, so a resting body is not woken every step.
 3. A trimesh on a non-static body is decomposed into convex parts; a
    heightfield on a non-static body is refused with an error. A convex
-   hull or trimesh Rapier rejects falls back to a sphere of radius 0.5.
+   hull or trimesh Rapier rejects, and a `ColliderShape3D` this backend
+   does not know, fall back to a sphere of radius 0.5 with a warning.
+   A child collider sits at its collider offset plus its local pose.
 4. Forces from `ForceBuffer3D` last one step.
 5. The Kani proofs check that collision layers map to Rapier groups as
    `CollisionFilter::allows` decides, and that query filtering matches

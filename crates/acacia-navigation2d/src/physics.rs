@@ -1,7 +1,7 @@
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Active, Parent, With, World, WorldTransform2D};
 use acacia_navigation::geometry::circle_footprint;
-use acacia_physics2d::{Collider2D, ColliderProps2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
 use glam::{Affine2, Vec2};
 
 use crate::NavMeshBuilder2D;
@@ -23,29 +23,30 @@ pub(crate) fn collect_entity(world: &World, entity: Entity, layers: u32, builder
     if !is_static(world, entity) {
         return;
     }
-    let props = world
-        .get_component::<ColliderProps2D>(entity)
-        .map(|props| *props)
-        .unwrap_or_default();
-    if props.is_trigger || !acacia_ecs::engine::collision_filter_matches_query(props.filter, layers) {
+    let collider = collider.get();
+    if collider.is_trigger() || !acacia_ecs::engine::collision_filter_matches_query(collider.filter(), layers) {
         return;
     }
     let transform = world
         .get_component::<WorldTransform2D>(entity)
         .map_or(Affine2::IDENTITY, |transform| transform.affine())
-        * Affine2::from_translation(props.offset);
-    let points = match collider.get() {
-        Collider2D::Circle { radius } => circle_footprint(Vec2::ZERO, *radius),
-        Collider2D::Box { half_extents } => vec![
+        * Affine2::from_translation(collider.offset());
+    let points = match collider.shape() {
+        ColliderShape2D::Circle { radius } => circle_footprint(Vec2::ZERO, *radius),
+        ColliderShape2D::Box { half_extents } => vec![
             Vec2::new(-half_extents.x, -half_extents.y),
             Vec2::new(half_extents.x, -half_extents.y),
             Vec2::new(half_extents.x, half_extents.y),
             Vec2::new(-half_extents.x, half_extents.y),
         ],
-        Collider2D::Capsule { half_height, radius } => capsule_points(*half_height, *radius),
-        Collider2D::Polygon { vertices } => vertices.clone(),
-        Collider2D::Edge { points } => {
+        ColliderShape2D::Capsule { half_height, radius } => capsule_points(*half_height, *radius),
+        ColliderShape2D::Polygon { vertices } => vertices.clone(),
+        ColliderShape2D::Edge { points } => {
             builder.add_obstacle_polyline(&transform_points(points, transform));
+            return;
+        }
+        _ => {
+            tracing::warn!("2D navmesh bake skips the collider of {entity:?}: its shape has no outline");
             return;
         }
     };

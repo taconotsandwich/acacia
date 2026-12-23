@@ -3,7 +3,7 @@
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
-use acacia_physics3d::{Collider3D, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_water::{Buoyancy, WaterPlugin, WaterSurface};
 use glam::{Quat, Vec3};
@@ -42,7 +42,12 @@ fn raft(app: &mut App, mass: f32, position: Vec3) -> Entity {
     let body = app.world.spawn();
     app.world
         .insert(body, Rigidbody3D::default().with_mass_override(Some(mass)));
-    app.world.insert(body, Collider3D::cuboid(size * 0.5));
+    app.world.insert(
+        body,
+        Collider3D::default().with_shape(ColliderShape3D::Box {
+            half_extents: size * 0.5,
+        }),
+    );
     app.world.insert(
         body,
         Transform3D::identity()

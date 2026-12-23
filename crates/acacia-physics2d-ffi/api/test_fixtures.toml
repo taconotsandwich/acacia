@@ -3,3 +3,27 @@ name = "acacia_physics2d_test_world_register_components"
 returns = "StatusCode"
 params = []
 doc = "Register physics components in an installed native test world. Intended only for managed integration tests."
+
+[[functions]]
+name = "acacia_physics2d_test_world_attach_collider"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Give a live entity of an installed native test world a default Collider2D. Intended only for managed integration tests."
+
+[[functions]]
+name = "acacia_physics2d_test_world_attach_joint"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Give a live entity of an installed native test world a default Joint2D. Intended only for managed integration tests."
+
+[[functions]]
+name = "acacia_physics2d_test_world_break_joint"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Break the Joint2D of an entity of an installed native test world as the physics step does. Intended only for managed integration tests."

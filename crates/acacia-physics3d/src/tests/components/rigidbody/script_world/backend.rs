@@ -9,9 +9,9 @@ use acacia_ecs::WorldTransform3D;
 use glam::{Quat, Vec3};
 
 use crate::backend::PhysicsBackend3D;
-use crate::components::{Collider3D, ColliderProps3D, Joint3D, Rigidbody3D};
+use crate::components::{Collider3D, ColliderShape3D, Joint3D, Rigidbody3D};
 use crate::events::{CollisionEvent3D, TriggerEvent3D};
-use crate::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
+use crate::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D};
 use crate::resources::{ForceEntry3D, PhysicsSettings3D};
 
 /// What a built body holds.
@@ -38,22 +38,13 @@ impl PhysicsBackend3D for Bodies {
         _: &Rigidbody3D,
         _: &WorldTransform3D,
         _: Option<&Collider3D>,
-        _: Option<&ColliderProps3D>,
         _: &PhysicsSettings3D,
     ) {
     }
-    fn rebuild_collider(&mut self, _: Entity, _: &Collider3D, _: Option<&ColliderProps3D>, _: bool) -> bool {
+    fn rebuild_collider(&mut self, _: Entity, _: &Collider3D, _: bool) -> bool {
         false
     }
-    fn sync_child_collider(
-        &mut self,
-        _: Entity,
-        _: Entity,
-        _: &Collider3D,
-        _: Option<&ColliderProps3D>,
-        _: Option<Vec3>,
-    ) {
-    }
+    fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider3D, _: Option<Vec3>) {}
     fn remove_body(&mut self, entity: Entity) {
         self.bodies.remove(&entity);
     }
@@ -160,7 +151,7 @@ impl PhysicsBackend3D for Bodies {
     }
     fn shape_cast(
         &self,
-        _: QueryShape3D,
+        _: &ColliderShape3D,
         _: Vec3,
         _: Quat,
         _: Vec3,
@@ -169,7 +160,7 @@ impl PhysicsBackend3D for Bodies {
     ) -> Option<PhysicsHit3D> {
         None
     }
-    fn depenetration(&self, _: QueryShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
+    fn depenetration(&self, _: &ColliderShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
         Vec3::ZERO
     }
     fn overlap_sphere(&self, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {

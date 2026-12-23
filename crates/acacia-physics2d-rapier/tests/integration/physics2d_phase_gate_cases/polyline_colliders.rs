@@ -13,7 +13,7 @@ fn drop_ball_onto(shape: Collider2D, start: Vec2, ticks: u32) -> (Vec2, bool) {
 
     let ball = app.world.spawn();
     app.world.insert(ball, make_dynamic(1.0));
-    app.world.insert(ball, Collider2D::circle(0.3));
+    app.world.insert(ball, circle(0.3));
     insert_transform_2d(&mut app.world, ball, start);
 
     let mut touched = false;
@@ -36,7 +36,9 @@ fn drop_ball_onto(shape: Collider2D, start: Vec2, ticks: u32) -> (Vec2, bool) {
 fn edge_polyline_stops_a_ball_on_its_second_segment() {
     // The first segment slopes down from (-4, 3) to the origin and covers
     // only x <= 0; the second runs flat along y = 0 out to x = 4.
-    let edge = Collider2D::edge(vec![Vec2::new(-4.0, 3.0), Vec2::new(0.0, 0.0), Vec2::new(4.0, 0.0)]);
+    let edge = collider(ColliderShape2D::Edge {
+        points: vec![Vec2::new(-4.0, 3.0), Vec2::new(0.0, 0.0), Vec2::new(4.0, 0.0)],
+    });
     let (rest, touched) = drop_ball_onto(edge, Vec2::new(2.0, 5.0), 240);
 
     assert!(touched, "the ball should Enter contact with the polyline");
@@ -74,7 +76,8 @@ fn ball_falls_into_the_notch_of_a_concave_polygon() {
     let cw: Vec<Vec2> = ccw.iter().rev().copied().collect();
 
     for (winding, vertices) in [("counter-clockwise", ccw), ("clockwise", cw)] {
-        let (rest, touched) = drop_ball_onto(Collider2D::polygon(vertices), Vec2::new(0.0, 5.0), 240);
+        let shape = collider(ColliderShape2D::Polygon { vertices });
+        let (rest, touched) = drop_ball_onto(shape, Vec2::new(0.0, 5.0), 240);
 
         assert!(touched, "{winding}: the ball should Enter contact with the polygon");
         assert!(
@@ -110,19 +113,15 @@ fn self_intersecting_polygon_is_skipped_with_a_warning() {
 
     let mut backend = RapierBackend2D::new();
     let bowtie = Entity::new(1, 0);
-    backend.sync_entity(
-        bowtie,
-        &make_static(),
-        Vec2::ZERO,
-        0.0,
-        Some(&Collider2D::polygon(vec![
+    let outline = collider(ColliderShape2D::Polygon {
+        vertices: vec![
             Vec2::new(-1.0, -1.0),
             Vec2::new(1.0, 1.0),
             Vec2::new(1.0, -1.0),
             Vec2::new(-1.0, 1.0),
-        ])),
-        None,
-    );
+        ],
+    });
+    backend.sync_entity(bowtie, &make_static(), Vec2::ZERO, 0.0, Some(&outline));
     assert!(backend.lookup_body(bowtie).is_some());
     assert!(
         backend.lookup_collider(bowtie).is_none(),

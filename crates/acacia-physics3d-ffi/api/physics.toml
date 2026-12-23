@@ -26,22 +26,6 @@ fields = [
     { name = "entity", type = "u64" },
 ]
 
-[[types]]
-name = "QueryShape3DFfi"
-kind = "struct"
-generate_ffi = true
-rust_module = "physics3d"
-csharp_name = "FfiQueryShape3D"
-fields = [
-    { name = "kind", type = "u8" },
-    { name = "pad0", type = "u8" },
-    { name = "pad1", type = "u8" },
-    { name = "pad2", type = "u8" },
-    { name = "a", type = "f32" },
-    { name = "b", type = "f32" },
-    { name = "c", type = "f32" },
-]
-
 [[functions]]
 name = "acacia_physics3d_get_gravity"
 returns = "StatusCode"
@@ -179,20 +163,32 @@ doc = "Find all colliders containing a world-space point."
 name = "acacia_physics3d_depenetration"
 returns = "StatusCode"
 params = [
-    { name = "shape", type = "QueryShape3DFfi" },
+    { name = "shape", type = "*const ColliderShape3D", web_single_value = true },
+    { name = "points", type = "*const Vec3", web_length = "point_count" },
+    { name = "point_count", type = "i32" },
+    { name = "indices", type = "*const u32", web_length = "index_count" },
+    { name = "index_count", type = "i32" },
+    { name = "heights", type = "*const f32", web_length = "height_count" },
+    { name = "height_count", type = "i32" },
     { name = "origin", type = "Vec3" },
     { name = "rotation", type = "Quat" },
     { name = "skin_width", type = "f32" },
     { name = "query", type = "PhysicsQueryFfi" },
     { name = "out_push", type = "*mut Vec3" },
 ]
-doc = "Compute the minimal translation pushing a 3D query shape out of overlapping colliders."
+doc = "Compute the minimal translation pushing a collider shape out of overlapping colliders. The shape and its points, indices and heights read as in acacia_collider3d_set_shape."
 
 [[functions]]
 name = "acacia_physics3d_shapecast"
 returns = "bool"
 params = [
-    { name = "shape", type = "QueryShape3DFfi" },
+    { name = "shape", type = "*const ColliderShape3D", web_single_value = true },
+    { name = "points", type = "*const Vec3", web_length = "point_count" },
+    { name = "point_count", type = "i32" },
+    { name = "indices", type = "*const u32", web_length = "index_count" },
+    { name = "index_count", type = "i32" },
+    { name = "heights", type = "*const f32", web_length = "height_count" },
+    { name = "height_count", type = "i32" },
     { name = "origin", type = "Vec3" },
     { name = "rotation", type = "Quat" },
     { name = "direction", type = "Vec3" },
@@ -200,4 +196,4 @@ params = [
     { name = "query", type = "PhysicsQueryFfi" },
     { name = "out_hit", type = "*mut RaycastHitFfi" },
 ]
-doc = "Cast a 3D query shape along a direction and return the closest hit."
+doc = "Cast a collider shape along a direction and return the closest hit. The shape and its points, indices and heights read as in acacia_collider3d_set_shape."

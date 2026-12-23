@@ -7,9 +7,9 @@ use acacia_core::{AssetId, BodyType, Entity};
 use acacia_ecs::{CollisionFilter, Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
 use acacia_loader::{AssetError, AssetLoader, AssetLoaderPlugin, AssetServer, LoadContext};
 use acacia_node::{NodeDimension, NodePlugin, create_node};
-use acacia_physics2d::{Collider2D, ColliderProps2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
-use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use glam::Vec3;
 
@@ -69,13 +69,11 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8) 
             *wt = acacia_ecs::engine::world_transform_2d(position.truncate(), wt.rotation(), wt.scale());
             app.world
                 .add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
-            app.world.add_component(entity, Collider2D::circle(0.2));
             app.world.add_component(
                 entity,
-                ColliderProps2D {
-                    filter,
-                    ..Default::default()
-                },
+                Collider2D::default()
+                    .with_shape(ColliderShape2D::Circle { radius: 0.2 })
+                    .with_filter(filter),
             );
             entity
         }
@@ -89,13 +87,11 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8) 
             *wt = acacia_ecs::engine::world_transform_3d(position, wt.rotation(), wt.scale());
             app.world
                 .add_component(entity, Rigidbody3D::default().with_body_type(BodyType::Static));
-            app.world.add_component(entity, Collider3D::sphere(0.2));
             app.world.add_component(
                 entity,
-                ColliderProps3D {
-                    filter,
-                    ..Default::default()
-                },
+                Collider3D::default()
+                    .with_shape(ColliderShape3D::Sphere { radius: 0.2 })
+                    .with_filter(filter),
             );
             entity
         }

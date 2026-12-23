@@ -20,33 +20,24 @@ pub fn physics_sync_2d(
     // Build routing snapshot first so we can mutate worlds without holding the
     // query borrow across iteration. Per plan "Borrow constraint" note.
     scratch.routing.clear();
-    scratch.routing.extend(
-        bodies
-            .iter()
-            .map(|(e, rb, gt, c, p)| (e, *rb, *gt, c.cloned(), p.copied())),
-    );
+    scratch
+        .routing
+        .extend(bodies.iter().map(|(e, rb, gt, c)| (e, *rb, *gt, c.cloned())));
     scratch.rebuild_body_world_map();
 
     // Migration: drop rapier handles whose entity now lives in a different world.
     scratch.migrate_or_drop_stale_handles(&mut worlds);
 
-    for (entity, rb, gt, collider, props) in &scratch.routing {
+    for (entity, rb, gt, collider) in &scratch.routing {
         let w = worlds.get_or_default(WorldId2D(rb.world_id()));
-        w.sync_entity(
-            *entity,
-            rb,
-            gt.position(),
-            gt.rotation(),
-            collider.as_ref(),
-            props.as_ref(),
-        );
+        w.sync_entity(*entity, rb, gt.position(), gt.rotation(), collider.as_ref());
     }
 
-    // Rebuild backend colliders whose ECS `Collider2D` changed shape.
-    for (entity, collider, props) in changed_colliders.iter() {
+    // Rebuild backend colliders whose ECS `Collider2D` changed.
+    for (entity, collider) in changed_colliders.iter() {
         for (_, w) in worlds.iter_mut() {
             if w.has_collider(entity) {
-                w.rebuild_collider(entity, collider, props);
+                w.rebuild_collider(entity, collider);
             }
         }
     }
@@ -56,11 +47,10 @@ pub fn physics_sync_2d(
     scratch.child_colliders.clear();
     scratch
         .child_colliders
-        .extend(children.iter().map(|(e, c, p, gt, parent, lt)| {
+        .extend(children.iter().map(|(e, c, gt, parent, lt)| {
             (
                 e,
                 c.clone(),
-                p.copied(),
                 parent.map(|parent| parent.0),
                 lt.copied().unwrap_or_else(acacia_ecs::Transform2D::identity),
                 gt.copied().unwrap_or_else(acacia_ecs::WorldTransform2D::identity),
@@ -76,7 +66,7 @@ pub fn physics_sync_2d(
         .body_world_map
         .extend(rigidbodies.iter().map(|(e, rb)| (e, WorldId2D(rb.world_id()))));
 
-    for (entity, collider, props, immediate_parent, lt, gt) in &scratch.child_colliders {
+    for (entity, collider, immediate_parent, lt, gt) in &scratch.child_colliders {
         let owning_body = immediate_parent
             .and_then(|parent| resolve_owning_body(parent, &scratch.parent_map, &scratch.body_world_map));
         if let Some((body_entity, body_world)) = owning_body {
@@ -91,23 +81,12 @@ pub fn physics_sync_2d(
             if w.has_body(*entity) {
                 w.remove_body(*entity);
             }
-            w.sync_child_collider(
-                *entity,
-                body_entity,
-                collider,
-                props.as_ref(),
-                lt.local_position(),
-                lt.local_rotation(),
-            );
+            w.sync_child_collider(*entity, body_entity, collider, lt.local_position(), lt.local_rotation());
         } else {
             remove_entity_from_other_worlds(&mut worlds, WorldId2D(0), *entity, &mut scratch.stale_migrations);
-            worlds.get_or_default(WorldId2D(0)).sync_bare_collider(
-                *entity,
-                gt.position(),
-                gt.rotation(),
-                collider,
-                props.as_ref(),
-            );
+            worlds
+                .get_or_default(WorldId2D(0))
+                .sync_bare_collider(*entity, gt.position(), gt.rotation(), collider);
         }
     }
 }

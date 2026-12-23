@@ -76,12 +76,15 @@ fn tmx_object_layer_emits_collider_nodes() {
         wall_node.components.contains_key(&collider_key),
         "wall should have Collider2D"
     );
-    let shape_field =
-        FieldId::from_component_field(&DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(), "shape").to_string();
+    let shape_field = FieldId::from_component_field(
+        &DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(),
+        "shape.type",
+    )
+    .to_string();
     let wall_fields = wall_node.components.get(&collider_key).unwrap().get("fields").unwrap();
     assert_eq!(
         wall_fields.get(&shape_field).and_then(|v| v.as_str()),
-        Some("box"),
+        Some("Box"),
         "wall should have box shape"
     );
 
@@ -98,12 +101,14 @@ fn tmx_object_layer_emits_collider_nodes() {
         .unwrap();
     assert_eq!(
         barrier_fields.get(&shape_field).and_then(|v| v.as_str()),
-        Some("polygon"),
+        Some("Polygon"),
         "barrier should have polygon shape"
     );
-    let verts_field =
-        FieldId::from_component_field(&DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(), "vertices")
-            .to_string();
+    let verts_field = FieldId::from_component_field(
+        &DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(),
+        "shape.vertices",
+    )
+    .to_string();
     let verts = barrier_fields.get(&verts_field).and_then(|v| v.as_array()).unwrap();
     assert_eq!(verts.len(), 3, "polygon should have 3 vertices");
 
@@ -189,17 +194,22 @@ fn ellipse_with_subpixel_rounding_still_becomes_circle() {
 
     let fields = coin_node.components.get(&collider_key).unwrap().get("fields").unwrap();
 
-    let shape_field =
-        FieldId::from_component_field(&DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(), "shape").to_string();
+    let shape_field = FieldId::from_component_field(
+        &DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(),
+        "shape.type",
+    )
+    .to_string();
     assert_eq!(
         fields.get(&shape_field).and_then(|v| v.as_str()),
-        Some("circle"),
+        Some("Circle"),
         "near-circular ellipse should produce a circle shape"
     );
 
-    let radius_field =
-        FieldId::from_component_field(&DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(), "radius")
-            .to_string();
+    let radius_field = FieldId::from_component_field(
+        &DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(),
+        "shape.radius",
+    )
+    .to_string();
     let radius = fields
         .get(&radius_field)
         .and_then(|v| v.as_float())
@@ -275,13 +285,13 @@ fn polyline_object_becomes_an_edge_polyline_collider() {
         .get("fields")
         .unwrap();
 
-    let shape_field = FieldId::from_component_field(&collider, "shape").to_string();
+    let shape_field = FieldId::from_component_field(&collider, "shape.type").to_string();
     assert_eq!(
         fields.get(&shape_field).and_then(|v| v.as_str()),
-        Some("edge"),
+        Some("Edge"),
         "a polyline should produce an edge shape"
     );
-    let points_field = FieldId::from_component_field(&collider, "points").to_string();
+    let points_field = FieldId::from_component_field(&collider, "shape.points").to_string();
     let points = fields
         .get(&points_field)
         .and_then(|v| v.as_array())

@@ -4,7 +4,7 @@ use acacia_ecs::{Active, Transform3D};
 use glam::Vec3;
 
 use crate::components::{CharacterController3D, CharacterShape3D};
-use crate::components::{Collider3D, ColliderProps3D, Rigidbody3D};
+use crate::components::{Collider3D, ColliderShape3D, Rigidbody3D};
 use crate::resources::debug::{DebugDrawBuffer, DebugDrawCommand, PhysicsDebugConfig, PhysicsDebugFlags};
 
 const COLOR_DYNAMIC: [f32; 4] = [0.2, 0.9, 0.2, 0.7];
@@ -19,7 +19,6 @@ type DebugQuery<'w> = Query<
         Entity,
         Option<&'static Rigidbody3D>,
         Option<&'static Collider3D>,
-        Option<&'static ColliderProps3D>,
         Option<&'static CharacterController3D>,
         &'static Transform3D,
     ),
@@ -45,32 +44,32 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
 
     let flags = config.flags;
 
-    for (_entity, rb, collider, props, character, transform) in query.iter() {
+    for (_entity, rb, collider, character, transform) in query.iter() {
         let body_type = rb.map(|r| r.body_type()).unwrap_or(BodyType::Static);
-        let is_trigger = props.is_some_and(|p| p.is_trigger);
-        let offset = props.map_or(Vec3::ZERO, |p| p.offset);
+        let is_trigger = collider.is_some_and(|c| c.is_trigger());
+        let offset = collider.map_or(Vec3::ZERO, |c| c.offset());
         let center = transform.local_position() + offset;
 
         if flags.contains(PhysicsDebugFlags::COLLIDER_SHAPES)
             && let Some(collider) = collider
         {
             let color = body_color(body_type, is_trigger);
-            match collider {
-                Collider3D::Sphere { radius } => {
+            match collider.shape() {
+                ColliderShape3D::Sphere { radius } => {
                     buffer.push(DebugDrawCommand::WireSphere {
                         center,
                         radius: *radius,
                         color,
                     });
                 }
-                Collider3D::Box { half_extents } => {
+                ColliderShape3D::Box { half_extents } => {
                     buffer.push(DebugDrawCommand::WireCube {
                         center,
                         half_extents: *half_extents,
                         color,
                     });
                 }
-                Collider3D::Capsule { half_height, radius } => {
+                ColliderShape3D::Capsule { half_height, radius } => {
                     buffer.push(DebugDrawCommand::WireCapsule {
                         center,
                         half_height: *half_height,
@@ -78,7 +77,7 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
                         color,
                     });
                 }
-                Collider3D::Cylinder { half_height, radius } => {
+                ColliderShape3D::Cylinder { half_height, radius } => {
                     buffer.push(DebugDrawCommand::WireCylinder {
                         center,
                         half_height: *half_height,
@@ -86,7 +85,7 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
                         color,
                     });
                 }
-                Collider3D::Cone { half_height, radius } => {
+                ColliderShape3D::Cone { half_height, radius } => {
                     buffer.push(DebugDrawCommand::WireCone {
                         center,
                         half_height: *half_height,

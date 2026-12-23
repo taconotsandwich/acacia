@@ -187,6 +187,7 @@ files = [
   "Rendering/RenderLayerMask.cs",
   "Physics/PhysicsLayerMask.cs",
   "Physics/CollisionFilter.cs",
+  "Physics/JointMotor.cs",
   "Rendering/RenderLayerSettingsAsset.cs",
   "Physics/CollisionPreset.cs",
   "Physics/CollisionSettingsAsset.cs",
@@ -1764,17 +1765,11 @@ files = [
   "Physics2D/CollisionEvent2D.cs",
   "Physics2D/CharacterController2D.cs",
   "Enablement/CharacterController2D.g.cs",
-  "Physics2D/BoxCollider2D.cs",
-  "Physics2D/CapsuleCollider2D.cs",
-  "Physics2D/CircleCollider.cs",
   "Physics2D/Collider2D.cs",
-  "Physics2D/ColliderShapeType2D.cs",
-  "Physics2D/EdgeCollider.cs",
-  "Physics2D/PolygonCollider.cs",
+  "Physics2D/ColliderShape2D.cs",
   "Enablement/Collider2D.g.cs",
-  "Physics2D/DistanceJoint.cs",
-  "Physics2D/FixedJoint2D.cs",
   "Physics2D/Joint2D.cs",
+  "Physics2D/JointKind2D.cs",
   "Enablement/Joint2D.g.cs",
   "Physics2D/Physics2D.cs",
   "Physics2D/PhysicsHit2D.cs",
@@ -1783,13 +1778,9 @@ files = [
   "Physics2D/QueryTriggerMode2D.cs",
   "Physics2D/PhysicsSettings2DAsset.cs",
   "Physics2D/SimulationMode2D.cs",
-  "Physics2D/PrismaticJoint2D.cs",
-  "Physics2D/QueryShape2D.cs",
-  "Physics2D/RevoluteJoint2D.cs",
   "Physics2D/Interpolation.cs",
   "Physics2D/Rigidbody2D.cs",
   "Enablement/Rigidbody2D.g.cs",
-  "Physics2D/SpringJoint2D.cs",
 ]
 
 [[projects.groups]]
@@ -1797,20 +1788,14 @@ requirements = [["acacia-physics3d"]]
 files = [
   "Physics3D/TriggerEvent3D.cs",
   "Physics3D/JointBrokenEvent3D.cs",
-  "Physics3D/BoxCollider3D.cs",
-  "Physics3D/CapsuleCollider3D.cs",
   "Physics3D/CharacterController3D.cs",
   "Enablement/CharacterController3D.g.cs",
   "Physics3D/Collider3D.cs",
-  "Physics3D/ColliderShapeType3D.cs",
+  "Physics3D/ColliderShape3D.cs",
   "Enablement/Collider3D.g.cs",
-  "Physics3D/ConeCollider.cs",
-  "Physics3D/CylinderCollider.cs",
-  "Physics3D/FixedJoint3D.cs",
-  "Physics3D/HeightfieldCollider.cs",
   "Physics3D/Joint3D.cs",
+  "Physics3D/JointKind3D.cs",
   "Enablement/Joint3D.g.cs",
-  "Physics3D/MeshCollider.cs",
   "Physics3D/Physics3D.cs",
   "Physics3D/PhysicsHit3D.cs",
   "Physics3D/PhysicsOverlap3D.cs",
@@ -1818,15 +1803,8 @@ files = [
   "Physics3D/PhysicsQueryFilter3D.cs",
   "Physics3D/QueryTriggerMode3D.cs",
   "Physics3D/PhysicsSettings3DAsset.cs",
-  "Physics3D/PrismaticJoint3D.cs",
-  "Physics3D/QueryShape3D.cs",
-  "Physics3D/RevoluteJoint3D.cs",
   "Physics3D/Rigidbody3D.cs",
   "Enablement/Rigidbody3D.g.cs",
-  "Physics3D/RopeJoint.cs",
-  "Physics3D/SphereCollider.cs",
-  "Physics3D/SphericalJoint.cs",
-  "Physics3D/SpringJoint3D.cs",
 ]
 
 [[projects.groups]]
@@ -3460,12 +3438,6 @@ files = [
 ]
 
 [[projects.groups]]
-requirements = [["acacia-compute", "acacia-post", "acacia-rendering", "acacia-rendering2d", "acacia-rendering3d"], ["acacia-physics3d"]]
-files = [
-  "MeshColliderTests.cs",
-]
-
-[[projects.groups]]
 requirements = [["acacia-environment3d"]]
 files = [
   "AtmosphereMediumTests.cs",
@@ -3722,9 +3694,18 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-physics2d"]]
+files = [
+  "Collider2DTests.cs",
+  "Joint2DTests.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-physics3d"]]
 files = [
   "ScriptDispatchPacketTests.ControlOrdering.cs",
+  "Collider3DTests.cs",
+  "Joint3DTests.cs",
   "PhysicsTransactionHandler.cs",
   "ScriptReferenceTransactionPacketTests.Physics3D.cs",
 ]

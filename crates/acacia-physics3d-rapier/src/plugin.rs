@@ -6,12 +6,12 @@ use acacia_physics_rapier::plugin::{MissingNodeComponentRegistryError, with_node
 use acacia_physics3d::resources::PhysicsParentTransformCache3D;
 use acacia_physics3d::systems::cache_parent_transforms;
 use acacia_physics3d::{
-    CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer, ForceBuffer3D, Joint3D,
-    JointBrokenEvent3D, PhysicsDebugConfig, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D, TriggerEvent3D,
-    character_clear_deactivated_3d, character_move_3d, joint_break_check_3d, joint_sync_3d, physics_cleanup_3d,
-    physics_debug_draw, physics_publish_events_3d, physics_step_3d, physics_sync_3d, physics_writeback_3d,
-    register_character_controller_descriptor_3d, register_collider_descriptor_3d,
-    register_collider_props_descriptor_3d, register_physics_3d_inspection, register_rigidbody_descriptor_3d,
+    CharacterController3D, Collider3D, CollisionEvent3D, DebugDrawBuffer, ForceBuffer3D, Joint3D, JointBrokenEvent3D,
+    PhysicsDebugConfig, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D, TriggerEvent3D, character_clear_deactivated_3d,
+    character_move_3d, joint_break_check_3d, joint_sync_3d, physics_cleanup_3d, physics_debug_draw,
+    physics_publish_events_3d, physics_step_3d, physics_sync_3d, physics_writeback_3d,
+    register_character_controller_descriptor_3d, register_collider_descriptor_3d, register_physics_3d_inspection,
+    register_rigidbody_descriptor_3d,
 };
 
 use crate::backend::RapierBackend3D;
@@ -22,7 +22,6 @@ impl PhysicsPlugin3D {
     pub fn try_register_node_components(app: &mut App) -> Result<(), MissingNodeComponentRegistryError> {
         with_node_registry_or_insert::<NodeComponentRegistry>(app, MissingNodeComponentRegistryError::ThreeD, |reg| {
             register_collider_descriptor_3d(reg);
-            register_collider_props_descriptor_3d(reg);
             register_rigidbody_descriptor_3d(reg);
             register_character_controller_descriptor_3d(reg);
         })
@@ -36,7 +35,6 @@ impl Plugin for PhysicsPlugin3D {
         }
 
         app.world.register_component::<Collider3D>("Collider3D");
-        app.world.register_component::<ColliderProps3D>("ColliderProps3D");
         app.world.register_component::<Rigidbody3D>("Rigidbody3D");
         app.world
             .register_component::<CharacterController3D>("CharacterController3D");

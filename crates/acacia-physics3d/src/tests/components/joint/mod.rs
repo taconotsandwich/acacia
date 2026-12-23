@@ -12,16 +12,9 @@ fn joint_motor_defaults() {
 }
 
 #[test]
-fn joint_type_default_is_fixed() {
-    assert_eq!(JointType3D::default(), JointType3D::Fixed);
-}
-
-#[test]
-fn joint_axes_mask_bitwise() {
-    let mask = JointAxesMask::LIN_X | JointAxesMask::ANG_Z;
-    assert!(mask.contains(JointAxesMask::LIN_X));
-    assert!(mask.contains(JointAxesMask::ANG_Z));
-    assert!(!mask.contains(JointAxesMask::LIN_Y));
+fn joint_kind_default_is_fixed() {
+    assert_eq!(JointKind3D::default(), JointKind3D::Fixed);
+    assert_eq!(Joint3D::default().kind(), &JointKind3D::Fixed);
 }
 
 #[test]

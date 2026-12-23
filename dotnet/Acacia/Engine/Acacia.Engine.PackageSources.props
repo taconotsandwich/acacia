@@ -170,6 +170,7 @@
     <Compile Include="Rendering/RenderLayerMask.cs" />
     <Compile Include="Physics/PhysicsLayerMask.cs" />
     <Compile Include="Physics/CollisionFilter.cs" />
+    <Compile Include="Physics/JointMotor.cs" />
     <Compile Include="Rendering/RenderLayerSettingsAsset.cs" />
     <Compile Include="Physics/CollisionPreset.cs" />
     <Compile Include="Physics/CollisionSettingsAsset.cs" />
@@ -1651,17 +1652,11 @@
     <Compile Include="Physics2D/CollisionEvent2D.cs" />
     <Compile Include="Physics2D/CharacterController2D.cs" />
     <Compile Include="Enablement/CharacterController2D.g.cs" />
-    <Compile Include="Physics2D/BoxCollider2D.cs" />
-    <Compile Include="Physics2D/CapsuleCollider2D.cs" />
-    <Compile Include="Physics2D/CircleCollider.cs" />
     <Compile Include="Physics2D/Collider2D.cs" />
-    <Compile Include="Physics2D/ColliderShapeType2D.cs" />
-    <Compile Include="Physics2D/EdgeCollider.cs" />
-    <Compile Include="Physics2D/PolygonCollider.cs" />
+    <Compile Include="Physics2D/ColliderShape2D.cs" />
     <Compile Include="Enablement/Collider2D.g.cs" />
-    <Compile Include="Physics2D/DistanceJoint.cs" />
-    <Compile Include="Physics2D/FixedJoint2D.cs" />
     <Compile Include="Physics2D/Joint2D.cs" />
+    <Compile Include="Physics2D/JointKind2D.cs" />
     <Compile Include="Enablement/Joint2D.g.cs" />
     <Compile Include="Physics2D/Physics2D.cs" />
     <Compile Include="Physics2D/PhysicsHit2D.cs" />
@@ -1670,31 +1665,21 @@
     <Compile Include="Physics2D/QueryTriggerMode2D.cs" />
     <Compile Include="Physics2D/PhysicsSettings2DAsset.cs" />
     <Compile Include="Physics2D/SimulationMode2D.cs" />
-    <Compile Include="Physics2D/PrismaticJoint2D.cs" />
-    <Compile Include="Physics2D/QueryShape2D.cs" />
-    <Compile Include="Physics2D/RevoluteJoint2D.cs" />
     <Compile Include="Physics2D/Interpolation.cs" />
     <Compile Include="Physics2D/Rigidbody2D.cs" />
     <Compile Include="Enablement/Rigidbody2D.g.cs" />
-    <Compile Include="Physics2D/SpringJoint2D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))))">
     <Compile Include="Physics3D/TriggerEvent3D.cs" />
     <Compile Include="Physics3D/JointBrokenEvent3D.cs" />
-    <Compile Include="Physics3D/BoxCollider3D.cs" />
-    <Compile Include="Physics3D/CapsuleCollider3D.cs" />
     <Compile Include="Physics3D/CharacterController3D.cs" />
     <Compile Include="Enablement/CharacterController3D.g.cs" />
     <Compile Include="Physics3D/Collider3D.cs" />
-    <Compile Include="Physics3D/ColliderShapeType3D.cs" />
+    <Compile Include="Physics3D/ColliderShape3D.cs" />
     <Compile Include="Enablement/Collider3D.g.cs" />
-    <Compile Include="Physics3D/ConeCollider.cs" />
-    <Compile Include="Physics3D/CylinderCollider.cs" />
-    <Compile Include="Physics3D/FixedJoint3D.cs" />
-    <Compile Include="Physics3D/HeightfieldCollider.cs" />
     <Compile Include="Physics3D/Joint3D.cs" />
+    <Compile Include="Physics3D/JointKind3D.cs" />
     <Compile Include="Enablement/Joint3D.g.cs" />
-    <Compile Include="Physics3D/MeshCollider.cs" />
     <Compile Include="Physics3D/Physics3D.cs" />
     <Compile Include="Physics3D/PhysicsHit3D.cs" />
     <Compile Include="Physics3D/PhysicsOverlap3D.cs" />
@@ -1702,15 +1687,8 @@
     <Compile Include="Physics3D/PhysicsQueryFilter3D.cs" />
     <Compile Include="Physics3D/QueryTriggerMode3D.cs" />
     <Compile Include="Physics3D/PhysicsSettings3DAsset.cs" />
-    <Compile Include="Physics3D/PrismaticJoint3D.cs" />
-    <Compile Include="Physics3D/QueryShape3D.cs" />
-    <Compile Include="Physics3D/RevoluteJoint3D.cs" />
     <Compile Include="Physics3D/Rigidbody3D.cs" />
     <Compile Include="Enablement/Rigidbody3D.g.cs" />
-    <Compile Include="Physics3D/RopeJoint.cs" />
-    <Compile Include="Physics3D/SphereCollider.cs" />
-    <Compile Include="Physics3D/SphericalJoint.cs" />
-    <Compile Include="Physics3D/SpringJoint3D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Post/AcaciaAntiAliasingFeatureAsset.cs" />

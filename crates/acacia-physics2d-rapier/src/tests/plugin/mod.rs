@@ -6,12 +6,22 @@ use acacia_node::{NodeDimension, NodePlugin};
 use glam::{BVec2, Vec2};
 
 use acacia_physics2d::app_ext::AppPhysicsExt2D;
-use acacia_physics2d::components::{Collider2D, Interpolation, PrevWorldTransform2D, Rigidbody2D, WorldId2D};
+use acacia_physics2d::components::{
+    Collider2D, ColliderShape2D, Interpolation, PrevWorldTransform2D, Rigidbody2D, WorldId2D,
+};
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
-use acacia_physics2d::queries::{PhysicsQueryFilter2D, QueryShape2D};
+use acacia_physics2d::queries::PhysicsQueryFilter2D;
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsSettings2D, PhysicsWorlds2D, SimulationMode2D};
 
 use crate::backend::RapierBackend2D;
+
+fn circle(radius: f32) -> Collider2D {
+    Collider2D::default().with_shape(ColliderShape2D::Circle { radius })
+}
+
+fn rect(half_extents: Vec2) -> Collider2D {
+    Collider2D::default().with_shape(ColliderShape2D::Box { half_extents })
+}
 
 fn make_app() -> App {
     let mut app = App::new();
@@ -35,7 +45,7 @@ fn spawn_dynamic(app: &mut App, pos: Vec2) -> Entity {
     // with no collider has zero mass and won't respond to gravity / forces.
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default());
-    app.world.insert(e, Collider2D::circle(0.5));
+    app.world.insert(e, circle(0.5));
     app.world.insert(e, local(pos));
     app.world.insert(e, global(pos));
     e
@@ -73,7 +83,7 @@ include!("unbuilt_bodies.rs");
 fn inspection_provider_captures_2d_bodies_colliders_joints_and_step_stats() {
     use acacia_inspection::{InspectionRegistry, InspectionRequest, PlaySessionId};
     use acacia_physics_core::inspection::{PHYSICS_INSPECTION_DOMAIN, decode_physics_inspection};
-    use acacia_physics2d::components::{Joint2D, JointType2D};
+    use acacia_physics2d::components::{Joint2D, JointKind2D};
 
     let mut app = make_app();
     app.add_resource(FixedTimestep {
@@ -87,17 +97,10 @@ fn inspection_provider_captures_2d_bodies_colliders_joints_and_step_stats() {
     let joint = app.world.spawn();
     app.world.insert(
         joint,
-        Joint2D {
-            body_a: a,
-            body_b: b,
-            joint_type: JointType2D::Fixed,
-            anchor_a: Vec2::ZERO,
-            anchor_b: Vec2::ZERO,
-            break_force: None,
-            break_torque: None,
-            enable_collision: false,
-            broken: false,
-        },
+        Joint2D::default()
+            .with_body_a(a)
+            .with_body_b(b)
+            .with_kind(JointKind2D::Fixed),
     );
 
     app.update();

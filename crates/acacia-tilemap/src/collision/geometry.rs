@@ -1,4 +1,4 @@
-use acacia_physics2d::Collider2D;
+use acacia_physics2d::ColliderShape2D;
 use glam::{UVec2, Vec2};
 
 use crate::tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, Tilemap2D, TilemapCollisionChunk, TilemapProjection};
@@ -10,7 +10,7 @@ use crate::tile_merge::{build_solid_mask, greedy_merge_solids};
 pub(super) struct GeneratedCollider {
     pub chunk: TilemapCollisionChunk,
     pub position: Vec2,
-    pub collider: Collider2D,
+    pub shape: ColliderShape2D,
 }
 
 pub(super) fn chunks_for_size(size: UVec2) -> Vec<TilemapCollisionChunk> {
@@ -48,11 +48,11 @@ pub(super) fn generate_colliders(
         for rect in greedy_merge_solids(&solid_mask, chunk_size) {
             let x = origin.x + rect.x;
             let y = origin.y + rect.y;
-            let (position, collider) = full_collider(tilemap.projection(), x, y, rect.w, rect.h, tile_world_size);
+            let (position, shape) = full_shape(tilemap.projection(), x, y, rect.w, rect.h, tile_world_size);
             generated.push(GeneratedCollider {
                 chunk,
                 position: position + bounds_offset,
-                collider,
+                shape,
             });
         }
 
@@ -77,7 +77,7 @@ pub(super) fn generate_colliders(
                 generated.push(GeneratedCollider {
                     chunk,
                     position: position + bounds_offset,
-                    collider: Collider2D::Polygon { vertices },
+                    shape: ColliderShape2D::Polygon { vertices },
                 });
             }
         }
@@ -99,14 +99,14 @@ fn chunk_region(chunk: TilemapCollisionChunk, map_size: UVec2) -> Option<(UVec2,
     Some((origin, size))
 }
 
-fn full_collider(
+fn full_shape(
     projection: TilemapProjection,
     x: u32,
     y: u32,
     width: u32,
     height: u32,
     tile_world_size: Vec2,
-) -> (Vec2, Collider2D) {
+) -> (Vec2, ColliderShape2D) {
     match projection {
         TilemapProjection::Orthogonal => {
             let position = Vec2::new(
@@ -117,7 +117,7 @@ fn full_collider(
                 width as f32 * 0.5 * tile_world_size.x,
                 height as f32 * 0.5 * tile_world_size.y,
             );
-            (position, Collider2D::Box { half_extents })
+            (position, ColliderShape2D::Box { half_extents })
         }
         TilemapProjection::Isometric => {
             let points = rectangle_points(
@@ -128,7 +128,7 @@ fn full_collider(
             );
             let position = (points[0] + points[2]) * 0.5;
             let vertices = points.into_iter().map(|point| point - position).collect();
-            (position, Collider2D::Polygon { vertices })
+            (position, ColliderShape2D::Polygon { vertices })
         }
     }
 }

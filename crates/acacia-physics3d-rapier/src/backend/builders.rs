@@ -2,10 +2,8 @@ use acacia_core::BodyType;
 use acacia_ecs::WorldTransform3D;
 use acacia_physics_rapier::common::configure_joint_limits_and_motor;
 use acacia_physics_rapier::dim3::{body_type_to_rapier, interaction_groups, isometry_to_rapier, vec3_to_rapier};
-use acacia_physics3d::{
-    Collider3D as EcsCollider, ColliderProps3D, Joint3D, JointAxesMask as EcsJointAxesMask, JointType3D,
-    PhysicsSettings3D, Rigidbody3D,
-};
+use acacia_physics3d::{Collider3D, ColliderShape3D, Joint3D, JointKind3D, PhysicsSettings3D, Rigidbody3D};
+use glam::Vec3;
 use rapier3d::prelude::*;
 use smallvec::SmallVec;
 
@@ -104,66 +102,77 @@ pub fn build_rapier_body(rb: &Rigidbody3D, transform: &WorldTransform3D, config:
     body
 }
 
-pub fn build_rapier_collider(collider: &EcsCollider, props: Option<&ColliderProps3D>) -> Collider {
-    build_rapier_collider_inner(collider, props, false)
+/// The ball a collider or query falls back to when its shape has no Rapier
+/// shape: a convex hull or trimesh Rapier rejects, or a shape this backend
+/// does not know.
+fn fallback_shape() -> SharedShape {
+    SharedShape::ball(0.5)
 }
 
-pub(super) fn build_rapier_collider_inner(
-    collider: &EcsCollider,
-    props: Option<&ColliderProps3D>,
-    force_convex_decomposition: bool,
-) -> Collider {
-    let builder = match collider {
-        EcsCollider::Sphere { radius } => ColliderBuilder::ball(*radius),
-        EcsCollider::Box { half_extents } => ColliderBuilder::cuboid(half_extents.x, half_extents.y, half_extents.z),
-        EcsCollider::Capsule { half_height, radius } => ColliderBuilder::capsule_y(*half_height, *radius),
-        EcsCollider::Cylinder { half_height, radius } => ColliderBuilder::cylinder(*half_height, *radius),
-        EcsCollider::Cone { half_height, radius } => ColliderBuilder::cone(*half_height, *radius),
-        EcsCollider::ConvexHull { points } => {
+/// The Rapier shape for `shape`. Colliders and shape queries both build their
+/// shape here, so a query sees the geometry a collider of that shape has.
+/// `force_convex_decomposition` splits a mesh into convex parts instead of
+/// keeping it a trimesh.
+pub(super) fn shared_shape(shape: &ColliderShape3D, force_convex_decomposition: bool) -> SharedShape {
+    match shape {
+        ColliderShape3D::Sphere { radius } => SharedShape::ball(*radius),
+        ColliderShape3D::Box { half_extents } => SharedShape::cuboid(half_extents.x, half_extents.y, half_extents.z),
+        ColliderShape3D::Capsule { half_height, radius } => SharedShape::capsule_y(*half_height, *radius),
+        ColliderShape3D::Cylinder { half_height, radius } => SharedShape::cylinder(*half_height, *radius),
+        ColliderShape3D::Cone { half_height, radius } => SharedShape::cone(*half_height, *radius),
+        ColliderShape3D::ConvexHull { points } => {
             let rapier_points: Vec<Vector> = points.iter().map(|p| vec3_to_rapier(*p)).collect();
-            ColliderBuilder::convex_hull(&rapier_points).unwrap_or_else(|| ColliderBuilder::ball(0.5))
+            SharedShape::convex_hull(&rapier_points).unwrap_or_else(fallback_shape)
         }
-        EcsCollider::Mesh { vertices, indices } => {
+        ColliderShape3D::Mesh { vertices, indices } => {
             let rapier_verts: Vec<Vector> = vertices.iter().map(|v| vec3_to_rapier(*v)).collect();
             if force_convex_decomposition {
-                ColliderBuilder::convex_decomposition(&rapier_verts, indices)
+                SharedShape::convex_decomposition(&rapier_verts, indices)
             } else {
-                ColliderBuilder::trimesh(rapier_verts, indices.clone()).unwrap_or_else(|_| ColliderBuilder::ball(0.5))
+                SharedShape::trimesh(rapier_verts, indices.clone()).unwrap_or_else(|_| fallback_shape())
             }
         }
-        EcsCollider::Heightfield { heights, scale } => {
+        ColliderShape3D::Heightfield { heights, scale } => {
             let nrows = heights.len();
             let ncols = if nrows > 0 { heights[0].len() } else { 0 };
             let flat: Vec<f32> = heights.iter().flat_map(|row| row.iter().copied()).collect();
-            ColliderBuilder::heightfield(Array2::new(nrows, ncols, flat), vec3_to_rapier(*scale))
+            SharedShape::heightfield(Array2::new(nrows, ncols, flat), vec3_to_rapier(*scale))
         }
-    };
-
-    let builder = if let Some(props) = props {
-        builder
-            .sensor(props.is_trigger)
-            .density(props.density)
-            .friction(props.material.friction)
-            .restitution(props.material.restitution)
-            .contact_skin(props.contact_skin)
-            .translation(vec3_to_rapier(props.offset))
-    } else {
-        builder
-    };
-
-    builder.collision_groups(collider_interaction_groups(props)).build()
+        _ => {
+            tracing::warn!("ColliderShape3D variant has no rapier shape, using a ball of radius 0.5");
+            fallback_shape()
+        }
+    }
 }
 
-pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
-    let anchor_a = vec3_to_rapier(joint.anchor_a);
-    let anchor_b = vec3_to_rapier(joint.anchor_b);
+pub fn build_rapier_collider(collider: &Collider3D) -> Collider {
+    build_rapier_collider_inner(collider, collider.offset(), false)
+}
 
-    match &joint.joint_type {
-        JointType3D::Fixed => GenericJointBuilder::new(JointAxesMask::LOCKED_FIXED_AXES)
-            .local_anchor1(anchor_a)
-            .local_anchor2(anchor_b)
-            .build(),
-        JointType3D::Revolute { axis, limits, motor } => {
+/// The Rapier collider for `collider`, placed at `offset` from its body.
+pub(super) fn build_rapier_collider_inner(
+    collider: &Collider3D,
+    offset: Vec3,
+    force_convex_decomposition: bool,
+) -> Collider {
+    ColliderBuilder::new(shared_shape(collider.shape(), force_convex_decomposition))
+        .sensor(collider.is_trigger())
+        .density(collider.density())
+        .friction(collider.friction())
+        .restitution(collider.restitution())
+        .contact_skin(collider.contact_skin())
+        .translation(vec3_to_rapier(offset))
+        .collision_groups(collider_interaction_groups(Some(collider)))
+        .build()
+}
+
+/// The Rapier joint for `joint`.
+pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
+    let anchor_a = vec3_to_rapier(joint.anchor_a());
+    let anchor_b = vec3_to_rapier(joint.anchor_b());
+
+    match joint.kind() {
+        JointKind3D::Revolute { axis, limits, motor } => {
             let mut j = RevoluteJoint::new(vec3_to_rapier(*axis));
             j.set_local_anchor1(anchor_a);
             j.set_local_anchor2(anchor_b);
@@ -183,7 +192,7 @@ pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
             );
             j.data
         }
-        JointType3D::Prismatic { axis, limits, motor } => {
+        JointKind3D::Prismatic { axis, limits, motor } => {
             let mut j = PrismaticJoint::new(vec3_to_rapier(*axis));
             j.set_local_anchor1(anchor_a);
             j.set_local_anchor2(anchor_b);
@@ -203,7 +212,7 @@ pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
             );
             j.data
         }
-        JointType3D::Spherical {
+        JointKind3D::Spherical {
             swing_limit,
             twist_limits,
         } => {
@@ -219,47 +228,7 @@ pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
             }
             j.data
         }
-        JointType3D::Generic {
-            locked_axes,
-            linear_limits,
-            angular_limits,
-            motors,
-        } => {
-            let mut j = GenericJointBuilder::new(rapier_axes_from_mask(*locked_axes))
-                .local_anchor1(anchor_a)
-                .local_anchor2(anchor_b)
-                .build();
-
-            let lin_axes = [JointAxis::LinX, JointAxis::LinY, JointAxis::LinZ];
-            let ang_axes = [JointAxis::AngX, JointAxis::AngY, JointAxis::AngZ];
-            for (i, axis) in lin_axes.iter().enumerate() {
-                if let Some((min, max)) = linear_limits[i] {
-                    j.set_limits(*axis, [min, max]);
-                }
-            }
-            for (i, axis) in ang_axes.iter().enumerate() {
-                if let Some((min, max)) = angular_limits[i] {
-                    j.set_limits(*axis, [min, max]);
-                }
-            }
-
-            let all_axes = [
-                JointAxis::LinX,
-                JointAxis::LinY,
-                JointAxis::LinZ,
-                JointAxis::AngX,
-                JointAxis::AngY,
-                JointAxis::AngZ,
-            ];
-            for (i, axis) in all_axes.iter().enumerate() {
-                if let Some(m) = &motors[i] {
-                    j.set_motor(*axis, m.target_position, m.target_velocity, m.stiffness, m.damping);
-                    j.set_motor_max_force(*axis, m.max_force);
-                }
-            }
-            j
-        }
-        JointType3D::Rope {
+        JointKind3D::Rope {
             min_distance,
             max_distance,
         } => {
@@ -269,7 +238,7 @@ pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
             j.data.set_limits(JointAxis::LinX, [*min_distance, *max_distance]);
             j.data
         }
-        JointType3D::Spring {
+        JointKind3D::Spring {
             rest_length,
             stiffness,
             damping,
@@ -279,31 +248,18 @@ pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
             j.set_local_anchor2(anchor_b);
             j.data
         }
+        // Fixed, the default kind, and any kind this backend does not know
+        // lock every axis.
+        _ => GenericJointBuilder::new(JointAxesMask::LOCKED_FIXED_AXES)
+            .local_anchor1(anchor_a)
+            .local_anchor2(anchor_b)
+            .build(),
     }
 }
 
-fn rapier_axes_from_mask(mask: EcsJointAxesMask) -> JointAxesMask {
-    use EcsJointAxesMask as E;
-    use rapier3d::prelude::JointAxesMask as R;
-
-    let mut result = R::empty();
-    for (flag, rapier_flag) in [
-        (E::LIN_X, R::LIN_X),
-        (E::LIN_Y, R::LIN_Y),
-        (E::LIN_Z, R::LIN_Z),
-        (E::ANG_X, R::ANG_X),
-        (E::ANG_Y, R::ANG_Y),
-        (E::ANG_Z, R::ANG_Z),
-    ] {
-        if mask.contains(flag) {
-            result |= rapier_flag;
-        }
-    }
-    result
-}
-
-pub(super) fn collider_interaction_groups(props: Option<&ColliderProps3D>) -> InteractionGroups {
-    interaction_groups(props)
+/// Collision groups for `collider`; `None` gives the default filter's groups.
+pub(super) fn collider_interaction_groups(collider: Option<&Collider3D>) -> InteractionGroups {
+    interaction_groups(collider)
 }
 
 #[cfg(kani)]

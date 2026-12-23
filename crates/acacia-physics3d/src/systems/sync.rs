@@ -7,8 +7,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, WorldTransform3D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
-use crate::components::Collider3D as EcsCollider;
-use crate::components::{ColliderProps3D, Rigidbody3D};
+use crate::components::{Collider3D, Rigidbody3D};
 use crate::resources::{PhysicsSettings3D, PhysicsWorld3D};
 
 type SyncQuery<'w> = Query<
@@ -17,8 +16,7 @@ type SyncQuery<'w> = Query<
         Entity,
         &'static Rigidbody3D,
         &'static WorldTransform3D,
-        Option<&'static EcsCollider>,
-        Option<&'static ColliderProps3D>,
+        Option<&'static Collider3D>,
     ),
     Active,
 >;
@@ -27,8 +25,7 @@ type ChildColliderQuery<'w> = Query<
     'w,
     (
         Entity,
-        Option<&'static EcsCollider>,
-        Option<&'static ColliderProps3D>,
+        Option<&'static Collider3D>,
         Option<&'static WorldTransform3D>,
         Option<&'static Parent>,
     ),
@@ -39,30 +36,18 @@ type ChildColliderQuery<'w> = Query<
 /// Query for body colliders that were added or re-enabled since last sync.
 /// A body only builds its own collider when the body is created, so a
 /// collider disabled and enabled again on a live body is put back here.
-type AddedBodyColliderQuery<'w> = Query<
-    'w,
-    (Entity, &'static EcsCollider, Option<&'static ColliderProps3D>),
-    Active,
-    (Added<EcsCollider>, With<Rigidbody3D>),
->;
+type AddedBodyColliderQuery<'w> =
+    Query<'w, (Entity, &'static Collider3D), Active, (Added<Collider3D>, With<Rigidbody3D>)>;
 
-/// Query for entities whose `Collider3D` component has been mutated since last
-/// sync. This lets us detect runtime shape changes and rebuild the Rapier
-/// collider accordingly.
-type ChangedColliderQuery<'w> =
-    Query<'w, (Entity, &'static EcsCollider, Option<&'static ColliderProps3D>), Active, Changed<EcsCollider>>;
-
-/// Query for entities whose `ColliderProps3D` has been mutated since last sync.
-/// This catches density, material, and trigger flag changes that affect mass
-/// properties and collision behavior without changing the collider shape.
-type ChangedPropsQuery<'w> =
-    Query<'w, (Entity, Option<&'static EcsCollider>, &'static ColliderProps3D), Active, Changed<ColliderProps3D>>;
+/// Query for entities whose `Collider3D` has been mutated since last sync: a
+/// new shape, or a density, material, trigger or filter change that affects
+/// mass properties and collision behavior, rebuilds the backend collider.
+type ChangedColliderQuery<'w> = Query<'w, (Entity, &'static Collider3D), Active, Changed<Collider3D>>;
 
 type SyncQueries3D<'w> = (
     SyncQuery<'w>,
     ChildColliderQuery<'w>,
     ChangedColliderQuery<'w>,
-    ChangedPropsQuery<'w>,
     AddedBodyColliderQuery<'w>,
 );
 
@@ -73,10 +58,10 @@ pub fn physics_sync_3d(
     inspection: Option<Res<PhysicsInspectionState>>,
 ) {
     let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim3, PhysicsPhase::Sync);
-    let (query, child_collider_query, changed_collider_query, changed_props_query, added_body_collider_query) = queries;
+    let (query, child_collider_query, changed_collider_query, added_body_collider_query) = queries;
     let parent_map: HashMap<_, _> = child_collider_query
         .iter()
-        .filter_map(|(entity, _collider, _props, _transform, parent)| parent.map(|parent| (entity, parent.0)))
+        .filter_map(|(entity, _collider, _transform, parent)| parent.map(|parent| (entity, parent.0)))
         .collect();
     // Only a parented child collider looks for its owning body, so a scene
     // without one skips mapping every body.
@@ -85,7 +70,7 @@ pub fn physics_sync_3d(
     } else {
         query
             .iter()
-            .map(|(entity, _rb, transform, _collider, _props)| (entity, *transform))
+            .map(|(entity, _rb, transform, _collider)| (entity, *transform))
             .collect()
     };
 
@@ -96,36 +81,20 @@ pub fn physics_sync_3d(
     // them in the main sync loop below.
     let mut rebuilt_collider_entities = std::collections::HashSet::new();
 
-    for (entity, collider_shape, collider_props) in added_body_collider_query.iter() {
+    for (entity, collider) in added_body_collider_query.iter() {
         if physics_world.has_body(entity) && !physics_world.has_collider(entity) {
-            physics_world.sync_child_collider(entity, entity, collider_shape, collider_props, None);
+            physics_world.sync_child_collider(entity, entity, collider, None);
             rebuilt_collider_entities.insert(entity);
         }
     }
 
-    for (entity, collider_shape, collider_props) in changed_collider_query.iter() {
-        if physics_world.rebuild_collider(entity, collider_shape, collider_props, true) {
+    for (entity, collider) in changed_collider_query.iter() {
+        if physics_world.rebuild_collider(entity, collider, true) {
             rebuilt_collider_entities.insert(entity);
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Detect runtime ColliderProps3D changes (density, trigger, material) and
-    // rebuild the Rapier collider to update mass properties.
-    // -----------------------------------------------------------------------
-    for (entity, collider_shape, collider_props) in changed_props_query.iter() {
-        if rebuilt_collider_entities.contains(&entity) {
-            continue;
-        }
-        let Some(collider_shape) = collider_shape else {
-            continue;
-        };
-        if physics_world.rebuild_collider(entity, collider_shape, Some(collider_props), false) {
-            rebuilt_collider_entities.insert(entity);
-        }
-    }
-
-    for (entity, rb, transform, collider, collider_props) in query.iter() {
+    for (entity, rb, transform, collider) in query.iter() {
         // Skip collider creation if this entity's collider was already rebuilt
         // by the changed-collider loop above.
         let collider = if rebuilt_collider_entities.contains(&entity) {
@@ -133,10 +102,10 @@ pub fn physics_sync_3d(
         } else {
             collider
         };
-        physics_world.sync_entity(entity, rb, transform, collider, collider_props, &config);
+        physics_world.sync_entity(entity, rb, transform, collider, &config);
     }
 
-    for (entity, collider_shape, collider_props, transform, parent) in child_collider_query.iter() {
+    for (entity, collider_shape, transform, parent) in child_collider_query.iter() {
         let Some(collider_shape) = collider_shape else {
             continue;
         };
@@ -161,17 +130,11 @@ pub fn physics_sync_3d(
 
             let local_position =
                 body_transform.rotation().inverse() * (transform.position() - body_transform.position());
-            physics_world.sync_child_collider(
-                entity,
-                body_entity,
-                collider_shape,
-                collider_props,
-                Some(local_position),
-            );
+            physics_world.sync_child_collider(entity, body_entity, collider_shape, Some(local_position));
         } else {
             let collider = (!rebuilt_collider_entities.contains(&entity) || !physics_world.has_body(entity))
                 .then_some(collider_shape);
-            physics_world.sync_bare_collider(entity, transform, collider, collider_props, &config);
+            physics_world.sync_bare_collider(entity, transform, collider, &config);
         }
     }
 }

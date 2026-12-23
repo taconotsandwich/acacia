@@ -12,7 +12,7 @@ fn spawn_character(app: &mut App, pos: Vec2) -> Entity {
     // (no capsule rounding interacting with axis-aligned floors). Mirrors the
     // 3D analogue, where the Box variant exists for the same reason.
     let half = Vec2::new(0.3, 0.5);
-    app.world.insert(e, Collider2D::rect(half));
+    app.world.insert(e, rect(half));
     app.world.insert(
         e,
         CharacterController2D {
@@ -27,7 +27,7 @@ fn spawn_character(app: &mut App, pos: Vec2) -> Entity {
 fn spawn_static_box(app: &mut App, pos: Vec2, half: Vec2) -> Entity {
     let e = app.world.spawn();
     app.world.insert(e, make_static());
-    app.world.insert(e, Collider2D::rect(half));
+    app.world.insert(e, rect(half));
     insert_transform_2d(&mut app.world, e, pos);
     e
 }
@@ -113,7 +113,7 @@ fn character_controller_2d_slides_along_slope() {
     let half = Vec2::new(0.1, 5.0);
     let slope = app.world.spawn();
     app.world.insert(slope, make_static());
-    app.world.insert(slope, Collider2D::rect(half));
+    app.world.insert(slope, rect(half));
     app.world.insert(
         slope,
         Transform2D::identity()

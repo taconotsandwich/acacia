@@ -218,7 +218,6 @@ pub fn authoring_components() -> AuthoringComponents {
     #[cfg(feature = "acacia-physics3d")]
     register_owned(&mut registry, &mut owners, &["acacia-physics3d"], |registry| {
         acacia_physics3d::register_collider_descriptor_3d(registry);
-        acacia_physics3d::register_collider_props_descriptor_3d(registry);
         acacia_physics3d::register_rigidbody_descriptor_3d(registry);
         acacia_physics3d::register_character_controller_descriptor_3d(registry);
     });
@@ -226,7 +225,6 @@ pub fn authoring_components() -> AuthoringComponents {
     #[cfg(feature = "acacia-physics2d")]
     register_owned(&mut registry, &mut owners, &["acacia-physics2d"], |registry| {
         acacia_physics2d::register_rigidbody_descriptor_2d(registry);
-        acacia_physics2d::register_collider_props_descriptor_2d(registry);
         acacia_physics2d::register_character_controller_descriptor_2d(registry);
         acacia_physics2d::register_collider_descriptor_2d(registry);
     });

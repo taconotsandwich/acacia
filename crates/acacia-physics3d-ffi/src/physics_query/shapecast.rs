@@ -1,6 +1,5 @@
-use acacia_ffi_abi::{ArgError, Out};
-use acacia_physics3d::PhysicsWorld3D;
-use acacia_physics3d::queries::QueryShape3D;
+use acacia_ffi_abi::{ArgError, In, Out};
+use acacia_physics3d::{ColliderShape3D, PhysicsWorld3D};
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
 use glam::Quat;
 
@@ -10,10 +9,9 @@ use acacia_scripting_core::ffi::validation::{
 };
 use glam::Vec3;
 
-use crate::ffi_types::{FfiPhysicsQueryFfi, FfiQueryShape3DFfi, FfiRaycastHitFfi};
-
-use super::depenetration::query_shape_from_ffi;
 use super::{physics_query_filter, validate_query};
+use crate::collider::ShapeArgs;
+use crate::ffi_types::{FfiColliderShape3D, FfiPhysicsQueryFfi, FfiRaycastHitFfi};
 
 /// Cast a sphere along a direction and return the closest hit.
 ///
@@ -55,14 +53,14 @@ pub extern "C" fn acacia_physics3d_spherecast(
             return FfiBool::FALSE;
         }
 
-        let shape = QueryShape3D::Sphere { radius };
+        let shape = ColliderShape3D::Sphere { radius };
         let result = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,
                 Err(_) => return None,
             };
             world.get_resource::<PhysicsWorld3D>()?.shape_cast(
-                shape,
+                &shape,
                 origin,
                 Quat::IDENTITY,
                 direction,
@@ -125,7 +123,7 @@ pub extern "C" fn acacia_physics3d_boxcast(
             return FfiBool::FALSE;
         }
 
-        let shape = QueryShape3D::Box { half_extents };
+        let shape = ColliderShape3D::Box { half_extents };
         let result = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,
@@ -133,7 +131,7 @@ pub extern "C" fn acacia_physics3d_boxcast(
             };
             world
                 .get_resource::<PhysicsWorld3D>()?
-                .shape_cast(shape, center, rotation, direction, max_dist, query)
+                .shape_cast(&shape, center, rotation, direction, max_dist, query)
         });
 
         if let Some(Some(hit)) = result {
@@ -195,7 +193,7 @@ pub extern "C" fn acacia_physics3d_capsulecast(
             return FfiBool::FALSE;
         }
 
-        let shape = QueryShape3D::Capsule { half_height, radius };
+        let shape = ColliderShape3D::Capsule { half_height, radius };
         let result = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,
@@ -203,7 +201,7 @@ pub extern "C" fn acacia_physics3d_capsulecast(
             };
             world
                 .get_resource::<PhysicsWorld3D>()?
-                .shape_cast(shape, center, rotation, direction, max_dist, query)
+                .shape_cast(&shape, center, rotation, direction, max_dist, query)
         });
 
         if let Some(Some(hit)) = result {
@@ -215,14 +213,25 @@ pub extern "C" fn acacia_physics3d_capsulecast(
     })
 }
 
-/// Cast a 3D query shape along a direction and return the closest hit.
+/// Cast a collider shape along a direction and return the closest hit.
 ///
 /// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
 /// A null `out_hit` is refused with `FfiBool::FALSE`.
+///
+/// # Safety
+///
+/// Each shape buffer pointer comes with its count of readable values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics3d_shapecast(
-    shape: FfiQueryShape3DFfi,
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn acacia_physics3d_shapecast(
+    shape: In<'_, FfiColliderShape3D>,
+    points: *const Vec3,
+    point_count: i32,
+    indices: *const u32,
+    index_count: i32,
+    heights: *const f32,
+    height_count: i32,
     origin: FfiVec3,
     rotation: FfiQuat,
     direction: FfiVec3,
@@ -236,7 +245,9 @@ pub extern "C" fn acacia_physics3d_shapecast(
             return FfiBool::FALSE;
         }
 
-        let shape = match query_shape_from_ffi(shape) {
+        // SAFETY: the caller passes each shape buffer with its count.
+        let args = unsafe { ShapeArgs::read(shape, points, point_count, indices, index_count, heights, height_count) };
+        let shape = match args.and_then(|args| args.to_shape()) {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -267,7 +278,7 @@ pub extern "C" fn acacia_physics3d_shapecast(
             };
             world
                 .get_resource::<PhysicsWorld3D>()?
-                .shape_cast(shape, origin, rotation, direction, max_dist, query)
+                .shape_cast(&shape, origin, rotation, direction, max_dist, query)
         });
 
         if let Some(Some(hit)) = result {

@@ -345,29 +345,15 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_joint2d")
         || name.starts_with("acacia_physics2d")
         || name.starts_with("acacia_collider2d")
-        || name.starts_with("acacia_collider_props2d")
-        || name.starts_with("acacia_box_collider2d")
-        || name.starts_with("acacia_capsule_collider2d")
-        || name.starts_with("acacia_circle_collider")
-        || name.starts_with("acacia_polygon_collider")
-        || name.starts_with("acacia_edge_collider")
     {
         return Some("acacia-physics2d");
     }
-    if name.starts_with("acacia_box_collider3d")
-        || name.starts_with("acacia_capsule_collider3d")
-        || name.starts_with("acacia_character_controller3d")
+    if name.starts_with("acacia_character_controller3d")
         || name.starts_with("acacia_collider3d")
-        || name.starts_with("acacia_collider_props3d")
-        || name.starts_with("acacia_cone_collider")
-        || name.starts_with("acacia_cylinder_collider")
-        || name.starts_with("acacia_heightfield_collider")
         || name.starts_with("acacia_joint3d")
         || name.starts_with("acacia_physics3d")
         || name.starts_with("acacia_physics_debug")
         || name.starts_with("acacia_rigidbody3d")
-        || name.starts_with("acacia_sphere_collider")
-        || name.starts_with("acacia_mesh_collider")
     {
         return Some("acacia-physics3d");
     }

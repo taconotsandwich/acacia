@@ -7,14 +7,7 @@ fn angular_velocity_reports_body_spin_and_none_for_missing_entity() {
     assert_eq!(backend.angular_velocity(missing), None);
 
     let entity = Entity::new(1, 1);
-    backend.sync_entity(
-        entity,
-        &Rigidbody2D::default(),
-        Vec2::ZERO,
-        0.0,
-        Some(&Collider2D::circle(0.5)),
-        None,
-    );
+    backend.sync_entity(entity, &Rigidbody2D::default(), Vec2::ZERO, 0.0, Some(&circle(0.5)));
     assert_eq!(backend.angular_velocity(entity), Some(0.0));
 
     backend.set_angular_velocity(entity, 2.5);
@@ -25,4 +18,79 @@ fn angular_velocity_reports_body_spin_and_none_for_missing_entity() {
         (ang_vel - 2.5).abs() < 1e-5,
         "expected angular velocity 2.5, got {ang_vel}"
     );
+}
+
+#[test]
+fn built_collider_carries_every_collider_property() {
+    use acacia_core::CombineMode;
+    use rapier2d::dynamics::CoefficientCombineRule;
+
+    let collider = circle(0.5)
+        .with_is_trigger(true)
+        .with_density(2.5)
+        .with_contact_skin(0.02)
+        .with_offset(Vec2::new(1.0, -2.0))
+        .with_friction(0.8)
+        .with_restitution(0.4)
+        .with_friction_combine(CombineMode::Minimum)
+        .with_restitution_combine(CombineMode::Maximum)
+        .with_filter(acacia_ecs::CollisionFilter { membership: 4, mask: 8 });
+    let built = build_rapier_collider(&collider).expect("a circle has a rapier shape");
+
+    assert_eq!(built.shape().as_ball().map(|ball| ball.radius), Some(0.5));
+    assert!(built.is_sensor());
+    assert_eq!(built.density(), 2.5);
+    assert_eq!(built.contact_skin(), 0.02);
+    let offset = built.translation();
+    assert_eq!(Vec2::new(offset.x, offset.y), Vec2::new(1.0, -2.0));
+    assert_eq!(built.friction(), 0.8);
+    assert_eq!(built.restitution(), 0.4);
+    assert_eq!(built.friction_combine_rule(), CoefficientCombineRule::Min);
+    assert_eq!(built.restitution_combine_rule(), CoefficientCombineRule::Max);
+    assert_eq!(built.collision_groups().memberships.bits(), 4);
+    assert_eq!(built.collision_groups().filter.bits(), 8);
+}
+
+#[test]
+fn child_collider_sits_at_its_offset_plus_local_position_and_follows_property_changes() {
+    let mut backend = RapierBackend2D::new();
+    let parent = Entity::new(1, 1);
+    let child = Entity::new(2, 1);
+    backend.sync_entity(parent, &Rigidbody2D::default(), Vec2::ZERO, 0.0, None);
+
+    let local_position = Vec2::new(1.0, 0.0);
+    backend.sync_child_collider(
+        child,
+        parent,
+        &circle(0.5).with_offset(Vec2::new(0.0, 1.0)),
+        local_position,
+        0.0,
+    );
+    let handle = backend.lookup_collider(child).expect("the child collider is attached");
+    let attached = backend.collider(child).expect("the child collider is attached");
+    let pose = attached.position_wrt_parent().expect("the child collider has a parent");
+    assert_eq!(Vec2::new(pose.translation.x, pose.translation.y), Vec2::new(1.0, 1.0));
+    assert!(!attached.is_sensor());
+
+    let changed = circle(0.5)
+        .with_offset(Vec2::new(0.0, 2.0))
+        .with_filter(acacia_ecs::CollisionFilter { membership: 4, mask: 8 })
+        .with_is_trigger(true)
+        .with_friction(0.9)
+        .with_restitution(0.3);
+    backend.sync_child_collider(child, parent, &changed, local_position, 0.0);
+
+    assert_eq!(
+        backend.lookup_collider(child),
+        Some(handle),
+        "a re-sync onto the same parent keeps the rapier collider"
+    );
+    let updated = backend.collider(child).expect("the child collider stays attached");
+    let pose = updated.position_wrt_parent().expect("the child collider has a parent");
+    assert_eq!(Vec2::new(pose.translation.x, pose.translation.y), Vec2::new(1.0, 2.0));
+    assert!(updated.is_sensor());
+    assert_eq!(updated.friction(), 0.9);
+    assert_eq!(updated.restitution(), 0.3);
+    assert_eq!(updated.collision_groups().memberships.bits(), 4);
+    assert_eq!(updated.collision_groups().filter.bits(), 8);
 }

@@ -4,7 +4,7 @@
 /// mapping and `InteractionTestMode::And` equivalence with `CollisionFilter::allows`.
 #[macro_export]
 macro_rules! define_rapier_group_proofs {
-    ($props_ty:ty, $fn_name:ident) => {
+    ($collider_ty:ty, $fn_name:ident) => {
         #[kani::proof]
         fn contact_group_mapping() {
             let a = acacia_ecs::CollisionFilter {
@@ -15,12 +15,12 @@ macro_rules! define_rapier_group_proofs {
                 membership: kani::any(),
                 mask: kani::any(),
             };
-            let mut left_props = <$props_ty>::default();
-            left_props.filter = a;
-            let mut right_props = <$props_ty>::default();
-            right_props.filter = b;
-            let left = $fn_name(Some(&left_props));
-            let right = $fn_name(Some(&right_props));
+            let mut left_collider = <$collider_ty>::default();
+            left_collider.set_filter(a);
+            let mut right_collider = <$collider_ty>::default();
+            right_collider.set_filter(b);
+            let left = $fn_name(Some(&left_collider));
+            let right = $fn_name(Some(&right_collider));
             assert_eq!(left.memberships.bits(), a.membership);
             assert_eq!(left.filter.bits(), a.mask);
             assert_eq!(left.test(right), a.allows(b));

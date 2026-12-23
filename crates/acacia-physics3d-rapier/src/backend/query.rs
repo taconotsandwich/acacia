@@ -1,11 +1,11 @@
 use acacia_physics_rapier::dim3::{RapierCore, isometry_to_rapier, vec3_from_rapier, vec3_to_rapier};
-use acacia_physics3d::queries::{
-    PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D,
-};
+use acacia_physics3d::ColliderShape3D;
+use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryTriggerMode3D};
 use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
 
 use super::RapierBackend3D;
+use super::builders::shared_shape;
 
 impl RapierBackend3D {
     fn query_membership_predicate(mask: u32) -> impl Fn(ColliderHandle, &Collider) -> bool {
@@ -35,14 +35,6 @@ impl RapierBackend3D {
         match self.core.collider_set.get(handle).and_then(|c| c.shape().as_trimesh()) {
             Some(mesh) => !mesh.is_backface(intersection.feature),
             None => true,
-        }
-    }
-
-    fn query_shape_to_rapier(shape: QueryShape3D) -> SharedShape {
-        match shape {
-            QueryShape3D::Sphere { radius } => SharedShape::ball(radius),
-            QueryShape3D::Box { half_extents } => SharedShape::cuboid(half_extents.x, half_extents.y, half_extents.z),
-            QueryShape3D::Capsule { half_height, radius } => SharedShape::capsule_y(half_height, radius),
         }
     }
 
@@ -106,7 +98,7 @@ impl RapierBackend3D {
 
     pub fn shape_cast(
         &self,
-        shape: QueryShape3D,
+        shape: &ColliderShape3D,
         origin: Vec3,
         rotation: Quat,
         direction: Vec3,
@@ -122,7 +114,7 @@ impl RapierBackend3D {
             Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_physics3d::PhysicsLayerMask::value));
         let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.core.query_pipeline(filter);
-        let rapier_shape = Self::query_shape_to_rapier(shape);
+        let rapier_shape = shared_shape(shape, false);
         let shape_pos = isometry_to_rapier(origin, rotation);
         let options = rapier3d::parry::query::ShapeCastOptions {
             max_time_of_impact: max_distance,
@@ -148,7 +140,7 @@ impl RapierBackend3D {
 
     pub fn depenetration(
         &self,
-        shape: QueryShape3D,
+        shape: &ColliderShape3D,
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,
@@ -157,7 +149,7 @@ impl RapierBackend3D {
         let membership =
             Self::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_physics3d::PhysicsLayerMask::value));
         let filter = self.make_query_filter(query, &membership);
-        let rapier_shape = Self::query_shape_to_rapier(shape);
+        let rapier_shape = shared_shape(shape, false);
         let shape_pos = isometry_to_rapier(origin, rotation);
         self.core
             .depenetrate_bvh(&rapier_shape, &shape_pos, origin, skin_width, filter)

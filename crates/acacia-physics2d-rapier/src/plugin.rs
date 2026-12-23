@@ -8,12 +8,11 @@ use acacia_node::NodeComponentRegistry;
 use acacia_physics_core::CharacterMotionBuffer2D;
 use acacia_physics_rapier::plugin::{MissingNodeComponentRegistryError, with_node_registry_or_insert};
 use acacia_physics2d::components::{
-    CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevWorldTransform2D, Rigidbody2D, WorldId2D,
+    CharacterController2D, Collider2D, Joint2D, PrevWorldTransform2D, Rigidbody2D, WorldId2D,
 };
 use acacia_physics2d::events::{CollisionEvent2D, JointBrokenEvent2D, TriggerEvent2D};
 use acacia_physics2d::node_descriptors::{
-    register_character_controller_descriptor_2d, register_collider_descriptor_2d,
-    register_collider_props_descriptor_2d, register_rigidbody_descriptor_2d,
+    register_character_controller_descriptor_2d, register_collider_descriptor_2d, register_rigidbody_descriptor_2d,
 };
 use acacia_physics2d::resources::{
     ForceBuffer2D, PhysicsParentTransformCache2D, PhysicsRoutingCache2D, PhysicsSettings2D, PhysicsWorlds2D,
@@ -36,7 +35,6 @@ impl PhysicsPlugin2D {
         with_node_registry_or_insert::<NodeComponentRegistry>(app, MissingNodeComponentRegistryError::TwoD, |reg| {
             register_rigidbody_descriptor_2d(reg);
             register_collider_descriptor_2d(reg);
-            register_collider_props_descriptor_2d(reg);
             register_character_controller_descriptor_2d(reg);
         })
     }
@@ -50,7 +48,6 @@ impl Plugin for PhysicsPlugin2D {
 
         app.world.register_component::<Rigidbody2D>("Rigidbody2D");
         app.world.register_component::<Collider2D>("Collider2D");
-        app.world.register_component::<ColliderProps2D>("ColliderProps2D");
         app.world
             .register_component::<PrevWorldTransform2D>("PrevWorldTransform2D");
         app.world.register_component::<Joint2D>("Joint2D");
