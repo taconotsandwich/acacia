@@ -105,7 +105,8 @@ in order, to `/__acacia/console/<name>`, where it waits to be taken.
   `thiserror`.
 - No CI tool may reach this crate: `ci_tools_do_not_link_engine_crates` in
   `acacia-dev-policy` lists the workspace crates those link.
-- Dependents: `acacia-run`, whose routes are the inspect relay of a Web run;
+- Dependents: `acacia-run`, whose routes are the inspect relay of a Web run
+  and the page console of a plan, whose headless pages it opens;
   `acacia-test-runner`, whose routes carry a test session to its headless
   page and back; as a dev-dependency, `acacia-audio`,
   `acacia-browser-test-support` and `acacia-cli`, whose browser tests serve
@@ -127,5 +128,5 @@ in order, to `/__acacia/console/<name>`, where it waits to be taken.
 
 - `WebBundleServer::start`, called by `acacia-run`'s Web and plan runs, by
   `acacia-test-runner`'s browser session and by the browser tests.
-- `HeadlessBrowser::open` and `PageConsole::new`, called by
-  `acacia-test-runner`'s browser session.
+- `HeadlessBrowser::open` and `PageConsole::new`, called by `acacia-run`'s
+  plan runs and by `acacia-test-runner`'s browser session.

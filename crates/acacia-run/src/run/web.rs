@@ -54,7 +54,7 @@ pub(super) fn build_bundle(
     Ok(bundle_dir.canonicalize()?)
 }
 
-pub(super) fn start_server(
+fn start_server(
     root: &Path,
     port: Option<u16>,
     relay: Option<&Arc<WebInspectRelay>>,

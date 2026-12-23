@@ -139,8 +139,8 @@ pub enum RunError {
     },
 
     #[error(
-        "instance '{instance}' is a headless client, and `acacia run --plan` starts a client only with a window; \
-         remove view 'headless'"
+        "instance '{instance}' is a headless native client, and `acacia run --plan` starts a native client only \
+         with a window; remove view 'headless'"
     )]
     PlanHeadlessClient { instance: String },
 
@@ -151,18 +151,8 @@ pub enum RunError {
     PlanSessionReference { instance: String, key: String },
 
     #[error(
-        "instance '{instance}' refers to '{{{web_instance}:{key}}}', and `acacia` cannot read what a web instance \
-         publishes; refer to a native instance, or write the value itself"
-    )]
-    PlanWebReference {
-        instance: String,
-        web_instance: String,
-        key: String,
-    },
-
-    #[error(
-        "instance '{instance}' is essential and runs on the web, where `acacia` cannot see that its page was closed; \
-         remove `essential`"
+        "instance '{instance}' is essential and runs on the web, where `acacia` cannot see that a page in a window \
+         was closed; remove `essential`"
     )]
     PlanWebEssential { instance: String },
 
@@ -330,6 +320,9 @@ pub enum RunError {
 
     #[error(transparent)]
     WebServer(#[from] acacia_web_bundle_server::WebBundleServerError),
+
+    #[error(transparent)]
+    HeadlessBrowser(#[from] acacia_web_bundle_server::HeadlessBrowserError),
 
     #[error("failed to open the default browser: {source}")]
     BrowserSpawn {

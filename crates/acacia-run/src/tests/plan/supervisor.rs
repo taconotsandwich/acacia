@@ -1,6 +1,6 @@
 //! Scripts stand in for the games: each instance of a plan runs one of its own,
 //! in a folder that all of them share. The script of a web instance is the
-//! program that opens its page.
+//! program that opens its page, or its headless browser.
 
 use std::{
     io::{Read, Write},
@@ -17,6 +17,8 @@ use crate::run::{
     tests::{lock_script_spawn_test, page_launch_values, wait_until, write_unix_script},
 };
 
+mod pages;
+
 const SERVER: &str = "name = 'server'\nrole = 'server'";
 const CLIENT: &str = "name = 'client'\nlaunch = { 'net.connect' = '{server:net.bound.quic}' }";
 const PUBLISH: &str = "echo 'acacia:published net.bound.quic=quic://127.0.0.1:7777'";
@@ -26,9 +28,23 @@ const BROWSER: &str = "name = 'browser'\ntarget = 'web'";
 const OPENS: &str = "exit 0";
 /// What the server of the pages answers.
 const PAGE: &str = "the page of the game";
+/// Stands in for the headless browser: runs the script of the instance whose
+/// page it is to open.
+const CHROME: &str = "cd \"$(dirname \"$0\")\"\nfor address; do :; done\nname=${address#*instance.name=}\n\
+                      exec \"./${name%%&*}.sh\" \"$@\"";
 
 /// How long a run may take before it is cancelled, so that no test hangs.
 const RUN_LIMIT: Duration = Duration::from_secs(45);
+
+/// Cancels a run once it goes, so that a failed assertion beside the run ends
+/// it as well.
+struct CancelsOnDrop<'a>(&'a AtomicBool);
+
+impl Drop for CancelsOnDrop<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
 
 struct Games {
     directory: tempfile::TempDir,
@@ -50,6 +66,7 @@ impl Games {
         let directory = tempfile::tempdir().unwrap();
         std::fs::create_dir(directory.path().join("bundle")).unwrap();
         std::fs::write(directory.path().join("bundle/index.html"), PAGE).unwrap();
+        write_unix_script(directory.path(), "chrome", CHROME);
         Self {
             directory,
             server_shutdown: RUN_LIMIT,
@@ -84,8 +101,8 @@ impl Games {
         opened.iter().map(|(address, _)| address.clone()).collect()
     }
 
-    /// Assert that these instances had their page opened, in this order, that
-    /// it was served then, and that its server is gone.
+    /// Assert that these instances had their page opened in a window, in this
+    /// order, that it was served then, and that its server is gone.
     fn assert_pages_were_served(&self, names: &[&str]) {
         let opened = self.opened.lock().unwrap();
         let opened_names: Vec<String> = opened
@@ -94,7 +111,7 @@ impl Games {
             .collect();
         assert_eq!(opened_names, names);
         for (address, answer) in opened.iter() {
-            assert!(answer.ends_with(PAGE), "{answer}");
+            assert!(is_page(answer), "{answer}");
             assert!(get(address).is_err());
         }
     }
@@ -147,6 +164,7 @@ impl Games {
         let ended = AtomicBool::new(false);
         thread::scope(|scope| {
             scope.spawn(|| {
+                let _cancels = CancelsOnDrop(&cancellation);
                 let limit = Instant::now() + RUN_LIMIT;
                 while !ended.load(Ordering::Acquire) && Instant::now() < limit {
                     if cancel() {
@@ -154,11 +172,17 @@ impl Games {
                     }
                     thread::sleep(Duration::from_millis(10));
                 }
-                cancellation.store(true, Ordering::Release);
             });
             let open_page = |address: &str| self.open(address);
-            let shutdown = self.server_shutdown;
-            let outcome = supervise(&launches, &open_page, smoke, &cancellation, shutdown, output);
+            let outcome = supervise(
+                &launches,
+                &open_page,
+                Some(&self.path("chrome")),
+                smoke,
+                &cancellation,
+                self.server_shutdown,
+                output,
+            );
             ended.store(true, Ordering::Release);
             outcome
         })
@@ -175,6 +199,16 @@ impl Games {
 
 /// The answer of the page at `address`.
 fn get(address: &str) -> io::Result<String> {
+    request("GET", address, "")
+}
+
+/// Whether `answer` is the page of the game with the script that reads its
+/// console.
+fn is_page(answer: &str) -> bool {
+    answer.ends_with(&format!("{PAGE}{}", PageConsole::SCRIPT_TAG))
+}
+
+fn request(method: &str, address: &str, body: &str) -> io::Result<String> {
     let (host, path) = address
         .strip_prefix("http://")
         .and_then(|address| address.split_once('/'))
@@ -182,11 +216,25 @@ fn get(address: &str) -> io::Result<String> {
     let mut server = TcpStream::connect(host)?;
     write!(
         server,
-        "GET /{path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
+        "{method} /{path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
     )?;
     let mut answer = String::new();
     server.read_to_string(&mut answer)?;
     Ok(answer)
+}
+
+/// An output nothing can be written to.
+struct Closed;
+
+impl Write for Closed {
+    fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+        Err(io::ErrorKind::BrokenPipe.into())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 /// The part of a script that leaves its process id in `<name>.pid`.
@@ -471,7 +519,8 @@ fn a_plan_cancelled_before_it_starts_runs_nothing() {
         stderr: &mut stderr,
     };
     let open_page = |address: &str| games.open(address);
-    let outcome = supervise(&launches, &open_page, None, &AtomicBool::new(true), RUN_LIMIT, output);
+    let cancelled = AtomicBool::new(true);
+    let outcome = supervise(&launches, &open_page, None, None, &cancelled, RUN_LIMIT, output);
     assert!(matches!(outcome, Err(RunError::Interrupted)));
     assert!(!games.path("started").exists());
 }
@@ -561,7 +610,8 @@ fn an_instance_that_cannot_be_started_stops_the_ones_that_run_and_the_server_of_
         stderr: &mut stderr,
     };
     let open_page = |address: &str| games.open(address);
-    let error = supervise(&launches, &open_page, None, &AtomicBool::new(false), RUN_LIMIT, output).unwrap_err();
+    let running = AtomicBool::new(false);
+    let error = supervise(&launches, &open_page, None, None, &running, RUN_LIMIT, output).unwrap_err();
     let RunError::PlanInstanceSpawn { instance, path, .. } = &error else {
         panic!("{error}");
     };
@@ -603,17 +653,6 @@ fn a_descendant_that_keeps_the_output_open_does_not_hold_up_the_run() {
 
 #[test]
 fn output_that_cannot_be_written_ends_the_run_in_order() {
-    struct Closed;
-    impl Write for Closed {
-        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-            Err(io::ErrorKind::BrokenPipe.into())
-        }
-
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
     let games = Games::new();
     let server = format!(
         "trap 'echo saving; touch saved; exit 0' TERM\n{}echo ready\nwhile :; do sleep 0.05; done",
@@ -846,7 +885,8 @@ fn a_host_that_cannot_open_a_page_ends_the_run_with_the_name_of_its_instance() {
         stderr: &mut stderr,
     };
     let open_page = |_: &str| Err(RunError::UnsupportedBrowserHostOs { os: "none".into() });
-    let error = supervise(&launches, &open_page, None, &AtomicBool::new(false), RUN_LIMIT, output).unwrap_err();
+    let running = AtomicBool::new(false);
+    let error = supervise(&launches, &open_page, None, None, &running, RUN_LIMIT, output).unwrap_err();
     assert!(
         matches!(&error, RunError::PlanPageNotOpened { instance, source }
             if instance == "browser" && matches!(**source, RunError::UnsupportedBrowserHostOs { .. })),
