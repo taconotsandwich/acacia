@@ -28,7 +28,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `startup`, `launcher`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, the session's launcher over the launcher's files (`StoreLauncher`), the start of a headless editor (`host_headless`), project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
+| `startup`, `launcher`, `project_init`, `project_packages`, `new_project` | Startup preparation (distinguishing `MissingEditorImportManifest` before first import from broken authored renderers), dock setup, the session's launcher over the launcher's files (`StoreLauncher`), project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
 | `editor_services`, `background_work`, `editor_starts`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, a job for each editor `Acacia.Launcher.Editor.Start` starts (`EditorStarts`), `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter`; `SessionFrame::close_requested` hands a request to close to the frontend of an editor with a window |
 | `live_routes`, `live_response` | `live_routes` serves a route by its scope, on the session, in the services, from the board, in loaded C# editor code or, for a Project route whose work or arguments no crate linked here handles, in an `acacia` worker (`ControlRoute`); a headless editor refuses the Window scope |

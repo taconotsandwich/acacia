@@ -22,8 +22,6 @@ use acacia_cli::route_commands::{ListArgs, RouteCallArgs, StreamArgs, cmd_list, 
 #[cfg(feature = "run")]
 use acacia_cli::run::{RunArguments, cmd_run};
 use acacia_cli::{pkg, routes};
-#[cfg(feature = "editor")]
-use acacia_editor_cli::{EditorAction, cmd_editor};
 #[cfg(feature = "build")]
 use acacia_editor_protocol::build::DirectBuildRequest;
 use acacia_editor_protocol::jobs::JobId;
@@ -306,13 +304,6 @@ enum Commands {
     Pkg {
         #[command(subcommand)]
         action: PkgAction,
-    },
-
-    /// Invoke tools in a live editor or an independent headless authoring session.
-    #[cfg(feature = "editor")]
-    Editor {
-        #[command(subcommand)]
-        action: EditorAction,
     },
 
     /// Serve MCP, so an agent can work on a project, in its open editor and without one.
@@ -762,9 +753,6 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                 PkgAction::Publish { package, version } => pkg::cmd_pkg_publish(&package, &version),
             }
         }
-
-        #[cfg(feature = "editor")]
-        Commands::Editor { action } => cmd_editor(action).map_err(Into::into),
 
         #[cfg(feature = "acacia-agent")]
         Commands::Mcp(args) => cmd_mcp(LauncherStore::discover()?, args),

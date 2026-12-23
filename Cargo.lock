@@ -2146,7 +2146,6 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-bindgen",
  "acacia-editor",
- "acacia-editor-client",
  "acacia-editor-host",
  "acacia-editor-manifest",
  "acacia-editor-play",
@@ -2172,7 +2171,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
- "tokio",
  "tracing",
 ]
 

@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::super::support::{copy_dir_recursive, fixture_root};
-use super::{Session, run, success};
+use super::{Session, run, start_editor, success};
 
 const PROJECT_NAME: &str = "editor-authoring";
 const WORLD_ID: &str = "81000000-0000-4000-8000-000000000001";
@@ -67,7 +67,7 @@ fn copy_authoring_project() -> tempfile::TempDir {
 }
 
 fn start_session(project: &Path) -> Session<'_> {
-    let started = success(project, &["editor", "headless", "run", "session.start"]);
+    let started = start_editor(project);
     assert_eq!(started["mode"], "headless");
     Session {
         project,
@@ -76,20 +76,13 @@ fn start_session(project: &Path) -> Session<'_> {
 }
 
 fn headless_run(session: &Session<'_>, operation: &str, args: Option<Value>) -> Value {
-    let mut command = vec![
-        "editor".to_owned(),
-        "headless".to_owned(),
-        "run".to_owned(),
-        operation.to_owned(),
-    ];
+    let mut command = vec!["run".to_owned(), operation.to_owned()];
     if let Some(args) = args {
         command.push("--args".to_owned());
         command.push(args.to_string());
     }
     let refs: Vec<&str> = command.iter().map(String::as_str).collect();
-    let response = success(session.project, &refs);
-    assert_eq!(response["status"], "succeeded", "{response}");
-    response["result"]["value"].clone()
+    success(session.project, &refs)
 }
 
 fn headless_snapshot(session: &Session<'_>) -> Value {
@@ -174,14 +167,7 @@ fn assert_initial_state(session: &Session<'_>, project: &Path) {
     let disabled_xform_args = json!({ "node": DISABLED_ROOT_ID }).to_string();
     let disabled_xform = run(
         session.project,
-        &[
-            "editor",
-            "headless",
-            "run",
-            GET_TRANSFORM_3D_API,
-            "--args",
-            &disabled_xform_args,
-        ],
+        &["run", GET_TRANSFORM_3D_API, "--args", &disabled_xform_args],
     );
     assert!(!disabled_xform.status.success());
 }
@@ -726,20 +712,13 @@ fn malformed_run_rename_leaves_every_editor_projection_unchanged() {
     assert_eq!(before, expected_protocol_initial());
 
     let malformed_args = json!({ "node": CAMERA_ID }).to_string();
-    let output = run(
-        project,
-        &["editor", "headless", "run", RENAME_API, "--args", &malformed_args],
-    );
+    let output = run(project, &["run", RENAME_API, "--args", &malformed_args]);
     assert!(!output.status.success(), "malformed rename unexpectedly succeeded");
-    let response: Value = serde_json::from_slice(&output.stdout).expect("parse run error response");
-    assert_eq!(
-        response,
-        json!({
-            "error": {
-                "code": "invalid_arguments",
-                "message": format!("Route '{RENAME_API}' requires argument 'name'."),
-            },
-        })
+    assert_eq!(output.stdout, b"");
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        stderr.contains(&format!("Route '{RENAME_API}' requires argument 'name'.")),
+        "{stderr}"
     );
 
     let after: ProtocolProjection =

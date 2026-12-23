@@ -30,8 +30,6 @@ acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
 acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
 acacia-video-editor = { path = "../acacia-video-editor", default-features = false, optional = true }
 acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false, optional = true }
-acacia-editor-client = { path = "../acacia-editor-client" }
-tokio = { workspace = true, features = ["rt", "time", "signal", "macros"] }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-bindgen = { path = "../acacia-bindgen" }

@@ -8,7 +8,7 @@ use std::{fs, path::Path};
 use acacia_editor_protocol::routes::{api, route_spec};
 use serde_json::{Value, json};
 
-use super::{Session, success};
+use super::{Session, start_editor, success};
 use crate::mcp::support::{McpProcess, StdioClient, call, tool_outcome};
 
 /// The component the tasks author, for its one float field with a known default.
@@ -30,7 +30,7 @@ fn project_fixture() -> tempfile::TempDir {
 
 /// A headless session on `project`, and an agent connected to it.
 async fn open(project: &Path) -> (Session<'_>, StdioClient) {
-    let started = success(project, &["editor", "headless", "run", "session.start"]);
+    let started = start_editor(project);
     let session = Session {
         project,
         socket: started["socket"].as_str().unwrap().into(),
@@ -238,7 +238,7 @@ async fn an_agent_does_not_reach_a_route_the_command_line_does() {
     .await;
     assert_eq!(marked.unwrap()["tools"][0]["name"], api::EDITOR_SESSION_SNAPSHOT);
 
-    let cli = success(project.path(), &["editor", "headless", "list", unmarked, "--schema"]);
+    let cli = success(project.path(), &["list", unmarked, "--schema"]);
     assert_eq!(cli["tools"][0]["name"], unmarked);
     client.shutdown().await;
 }

@@ -1,7 +1,5 @@
 use std::path::PathBuf;
 
-use acacia_editor_protocol::EditorHostError;
-
 #[derive(Debug, thiserror::Error)]
 pub enum EditorCliError {
     #[error(transparent)]
@@ -18,12 +16,6 @@ pub enum EditorCliError {
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),
-
-    #[error(transparent)]
-    Client(#[from] acacia_editor_client::EditorClientError),
-
-    #[error(transparent)]
-    Join(#[from] tokio::task::JoinError),
 
     #[error(transparent)]
     Play(#[from] acacia_editor::session::SessionPlayError),
@@ -67,22 +59,4 @@ pub enum EditorCliError {
 
     #[error("{}", acacia_editor_host::session_thread::SESSION_THREAD_CLOSED)]
     SessionThreadClosed,
-
-    #[error("Host did not return an invocation: {0}")]
-    InvalidInvocationResponse(#[source] serde_json::Error),
-
-    #[error("Arguments exceed 16 MiB")]
-    ArgumentsTooLarge,
-
-    #[error("{0}")]
-    RouteRejected(String),
-
-    #[error(transparent)]
-    EditorLock(#[from] acacia_editor_protocol::editor_lock::EditorLockError),
-
-    #[error("Headless host did not start: {}", .0.message)]
-    StartHost(EditorHostError),
-
-    #[error("{0}")]
-    InvalidUsage(&'static str),
 }

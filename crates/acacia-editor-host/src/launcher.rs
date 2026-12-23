@@ -2,17 +2,12 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-use std::time::Duration;
 
 use acacia_editor::launcher::{EditorStart, RecentProjectEntry, SessionLauncher, StartedEditor};
-use acacia_editor_protocol::editor_lock::EditorRecord;
 use acacia_editor_protocol::routes::LauncherRoute;
 use acacia_editor_protocol::{EditorHostError, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_launcher::LauncherError;
 use acacia_launcher::config::LauncherConfig;
-use acacia_launcher::launch::current_program;
-use acacia_launcher::launch::headless::HeadlessOptions;
-use acacia_launcher::launch::start::StartingEditor;
 use acacia_launcher::project::{clear_recent_projects, prune_recent_projects, recent_projects, record_opened_project};
 use acacia_launcher::routes;
 use acacia_launcher::store::LauncherStore;
@@ -95,18 +90,6 @@ impl SessionLauncher for StoreLauncher {
     fn clear_recent_projects(&self) -> Result<(), EditorHostError> {
         self.change(clear_recent_projects)
     }
-}
-
-/// Start a headless editor on `project` with the CLI that runs this, and wait
-/// until it is ready. It touches no launcher's files, and blocks its thread.
-pub fn host_headless(
-    project: PathBuf,
-    socket: Option<PathBuf>,
-    idle_timeout: Option<Duration>,
-) -> Result<EditorRecord, EditorHostError> {
-    let options = HeadlessOptions { socket, idle_timeout };
-    let starting = StartingEditor::headless(&current_program()?, project, &options)?;
-    Ok(starting.follow(&AtomicBool::new(false), &|_, _| {})?.record)
 }
 
 #[cfg(test)]

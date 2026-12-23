@@ -12,7 +12,7 @@ use std::{
 
 /// Host a session on `project`, whose editor lock it holds for as long as it
 /// has the project open. Fails, naming it, when another editor does.
-pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliError> {
+fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliError> {
     let _span = tracing::info_span!(target: "acacia::editor_host", "editor_host_startup").entered();
     let started = Instant::now();
     let manifest = {
