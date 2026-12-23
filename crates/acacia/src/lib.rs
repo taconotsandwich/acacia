@@ -44,6 +44,8 @@ pub use acacia_tree::script as tree;
 /// crate but this one. Not an API: its paths change with the macros.
 #[doc(hidden)]
 pub mod __private {
+    #[cfg(feature = "editor-assets")]
+    pub use acacia_dylib::__private as plugin;
     #[cfg(feature = "editor")]
     pub use acacia_editor_rs::__private as editor;
     #[cfg(feature = "acacia-networking")]

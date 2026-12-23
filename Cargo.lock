@@ -1959,6 +1959,7 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-fs",
  "acacia-import-protocol",
+ "acacia-script-rs-derive",
  "insta",
  "libloading 0.9.0",
  "linkme",

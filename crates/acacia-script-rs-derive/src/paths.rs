@@ -1,5 +1,5 @@
-//! The paths every expansion reaches the script API's and the editor API's
-//! support modules through.
+//! The paths every expansion reaches the support modules of the script API,
+//! the editor API and the plugin ABI through.
 
 use proc_macro2::TokenStream;
 use quote::ToTokens;
@@ -28,6 +28,19 @@ pub(crate) const EDITOR_API: EditorApi = EditorApi;
 impl ToTokens for EditorApi {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         tokens.extend(acacia_macro_paths::private_root("editor", "acacia_editor_rs"));
+    }
+}
+
+/// `acacia_dylib::__private` as the crate being expanded names it. A crate
+/// that depends on the `acacia` facade (an importer plugin) reaches it as
+/// `<facade>::__private::plugin`; any other crate names `acacia-dylib` itself.
+pub(crate) struct PluginApi;
+
+pub(crate) const PLUGIN_API: PluginApi = PluginApi;
+
+impl ToTokens for PluginApi {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        tokens.extend(acacia_macro_paths::private_root("plugin", "acacia_dylib"));
     }
 }
 

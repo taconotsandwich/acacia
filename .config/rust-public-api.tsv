@@ -2972,6 +2972,7 @@ acacia-curve	Acacia.Engine	variant_field	Ease::Elastic	direction		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Elastic	period		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Steps	count		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Steps	position		script
+acacia-dylib	Acacia.Editor	attribute		asset_importer	proc_macro_attribute	script
 acacia-dylib	Acacia.Engine	const		EDITOR_SERVICE	mods=abi,dylib	script
 acacia-dylib	Acacia.Engine	const		EDITOR_SERVICE_VERSION	mods=abi,dylib	script
 acacia-dylib	Acacia.Engine	const		NATIVE_IMPORTER_ABI	mods=dylib,native_importer	script
