@@ -35,9 +35,9 @@ Package: `acacia-core`. Zone: runtime.
 | `curve::value` | `CurveValue` and its impls for `f32`, `f64`, the glam vectors, `Quat`, `Color` and `Length`; the `f64` Hermite and Catmull-Rom segments and rates of each `f32` lane |
 | `curve::value::dynamic` | `CurveValue` for `Value`, read as the typed shape its keys hold |
 | `segment` | `CubicSegment` and its `SegmentPoint` and `SegmentScalar` bounds: value, derivative, de Casteljau split, the time-to-parameter solver and turning points; private, named through `engine` |
-| `spline` | `Spline2D`, `Spline3D`, `SplinePoint2D`/`3D`, `SplineTangentMode`, `SplineNearest2D`/`3D`, `SplineData`, `MAX_SPLINE_POINTS` |
+| `spline` | `Spline2D`, `Spline3D`, `SplinePoint2D`/`3D` and `SplineTangentMode` (serde by field and mode name), `SplineNearest2D`/`3D`, `SplineData`, `MAX_SPLINE_POINTS` |
 | `spline::path` | The math both splines share: handles per mode, segments, Gauss-Legendre length, distance inversion, closest point, split |
-| `engine` | Cross-crate compressed-backing, wire-codec, raw-byte enum decode, normalized-curve validation and critical-point helpers; names `CubicSegment`, `hermite_slope`, the sampler and the spline segment locator for other engine crates |
+| `engine` | Cross-crate compressed-backing, wire-codec, raw-byte enum decode, normalized-curve validation and critical-point helpers; names `CubicSegment`, `hermite_slope`, the sampler, the spline segment locator and `spline2d_segment` for other engine crates |
 | `error` | `CurveError`, `SplineError` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -142,9 +142,9 @@ closed) or a distance (Newton on the arc length) and reads its
   extrapolation and value shape, and stepped color bands.
 - `src/tests/spline.rs`, `spline3d.rs`: modes, wrap and clamp, length
   against a polyline, distance, closest point against brute force, split,
-  roll and validation. Step: `breadth.acacia-curve`.
+  roll, validation, segments and serde. Step: `breadth.acacia-curve`.
 
 ## Entry points
 
 - `script`: opt-in script surface re-exporting `Curve`, `CurveError`, `CurveExtrapolation`, `CurveKey`, `CurveKeyIter`, `Ease`, the spline types and their enums.
-- `engine`: cross-crate engine plumbing for compressed curve backings, `EaseWire` encoding/decoding, raw wire enum conversions, normalized-curve validation, ease and curve critical points, `hermite_slope`, the `CubicSegment` that `acacia-terrain`, `acacia-gizmos`, `acacia-gltf` and `acacia-tweening-editor` evaluate through, and `sample_keys`, `sample_keys_derivative` and `wrap_time`, which `acacia-scripting-ffi` samples C ABI keys with.
+- `engine`: cross-crate engine plumbing for compressed curve backings, `EaseWire` encoding/decoding, raw wire enum conversions, normalized-curve validation, ease and curve critical points, `hermite_slope`, the `CubicSegment` that `acacia-terrain`, `acacia-gizmos`, `acacia-gltf` and `acacia-tweening-editor` evaluate through, `spline2d_segment`, which `acacia-terrain` flattens Terrain2D outlines with, and `sample_keys`, `sample_keys_derivative` and `wrap_time`, which `acacia-scripting-ffi` samples C ABI keys with.

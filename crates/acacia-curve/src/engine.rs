@@ -102,3 +102,10 @@ pub const fn spline_tangent_mode_from_u8(raw: u8) -> Option<SplineTangentMode> {
 pub fn spline_segment_at(point_count: usize, closed: bool, fraction: f32) -> Option<(usize, f32)> {
     crate::spline::locate(point_count, closed, fraction)
 }
+
+/// The Bezier segment `spline` runs along from its point `segment` to the next, with the
+/// handles the two points' tangent modes give them; `None` past its segments. A follower
+/// that samples a segment at its own parameters reads the curve the spline samples.
+pub fn spline2d_segment(spline: &crate::Spline2D, segment: usize) -> Option<CubicSegment<glam::Vec2>> {
+    spline.segment_internal(segment)
+}

@@ -8,6 +8,7 @@ use super::MAX_SPLINE_POINTS;
 use super::path::{Knot, Path, direction, locate};
 use super::point::SplinePoint2D;
 use crate::error::SplineError;
+use crate::segment::CubicSegment;
 
 /// A 2D spline: cubic Bezier segments through its points, open or closed.
 ///
@@ -118,6 +119,11 @@ impl Spline2D {
             points: self.path().split(segment, u),
             closed: self.closed,
         })
+    }
+
+    /// The Bezier segment `segment` runs along, or `None` past the segments.
+    pub(crate) fn segment_internal(&self, segment: usize) -> Option<CubicSegment<Vec2>> {
+        (segment < self.segment_count()).then(|| self.path().segment(segment))
     }
 
     fn path(&self) -> Path<'_, SplinePoint2D> {
