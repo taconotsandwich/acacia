@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use acacia_api_desc::FieldType;
 
 use super::EditorStateError;
@@ -47,16 +49,9 @@ pub(crate) fn parse_component_field_value(
                 "expected 'true' or 'false'",
             )),
         },
-        FieldType::I32 | FieldType::I64 => value
-            .trim()
-            .parse::<i64>()
-            .map(acacia_binary::Value::Integer)
-            .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
-        FieldType::U32 => value
-            .trim()
-            .parse::<u32>()
-            .map(|value| acacia_binary::Value::Integer(value.into()))
-            .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
+        FieldType::I32 => parse_integer_in(i64::from(i32::MIN)..=i64::from(i32::MAX), value, component, field),
+        FieldType::I64 => parse_integer_in(i64::MIN..=i64::MAX, value, component, field),
+        FieldType::U32 => parse_integer_in(0..=i64::from(u32::MAX), value, component, field),
         FieldType::U64 => {
             let parsed = value
                 .trim()
@@ -129,6 +124,30 @@ pub(crate) fn parse_component_field_value(
             invalid_component_input(component, field, value, "this field type cannot be edited inline yet"),
         ),
     }
+}
+
+/// Parse a whole number for an integer field whose type holds `range`. The
+/// stored value is an `i64` whatever the field's width, so a number outside
+/// `range` is refused when it is written rather than stored for the field.
+fn parse_integer_in(
+    range: RangeInclusive<i64>,
+    value: &str,
+    component: &str,
+    field: &str,
+) -> Result<acacia_binary::Value, EditorStateError> {
+    let parsed = value
+        .trim()
+        .parse::<i64>()
+        .map_err(|err| invalid_component_input(component, field, value, err.to_string()))?;
+    if !range.contains(&parsed) {
+        return Err(invalid_component_input(
+            component,
+            field,
+            value,
+            format!("expected a whole number from {} to {}", range.start(), range.end()),
+        ));
+    }
+    Ok(acacia_binary::Value::Integer(parsed))
 }
 
 fn parse_float_array(value: &str, n: usize) -> Result<Vec<acacia_binary::Value>, String> {

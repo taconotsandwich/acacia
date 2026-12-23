@@ -377,6 +377,33 @@ fn unsigned_field_round_trips_through_format_and_parse_as_integer() {
 }
 
 #[test]
+fn thirty_two_bit_fields_refuse_whole_numbers_outside_their_range() {
+    for (ty, refused, bounds) in [
+        (
+            FieldType::I32,
+            ["3000000000", "-2147483649"],
+            ["-2147483648", "2147483647"],
+        ),
+        (FieldType::U32, ["-1", "4294967296"], ["0", "4294967295"]),
+    ] {
+        for value in refused {
+            let message = parse_component_field_value(&ty, value, "C", "f")
+                .expect_err(value)
+                .to_string();
+            let range = format!("from {} to {}", bounds[0], bounds[1]);
+            assert!(message.contains(&range), "{value}: {message}");
+        }
+        for value in bounds {
+            assert_eq!(
+                parse_component_field_value(&ty, value, "C", "f").unwrap(),
+                acacia_binary::Value::Integer(value.parse().unwrap()),
+                "{value}"
+            );
+        }
+    }
+}
+
+#[test]
 fn script_inspector_rows_are_typed_and_editable_per_field() {
     let (state, _) = scripted_state();
     let snapshot = state.snapshot();
