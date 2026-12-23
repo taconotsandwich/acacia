@@ -3,7 +3,7 @@ use crate::enums::tests::Damage;
 use crate::leaves::tests::{read, written};
 use crate::reader::{LoadMode, TreeReader};
 use crate::writer::null;
-use acacia_binary::{Table, Value};
+use acacia_binary::Value;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use alloc::vec;
@@ -40,8 +40,7 @@ fn arrays_keep_their_order_and_name_the_failing_index() {
             String::from("Expected an integer, found the string 'two'.")
         )
     );
-    let root = Table::new();
-    let mut lenient = TreeReader::new(LoadMode::Lenient, &root, false);
+    let mut lenient = TreeReader::new(LoadMode::Lenient);
     let error = Vec::<i32>::read_new(&mut lenient, &bad).expect_err("whole array fails");
     assert_eq!(error.path(), "");
 }

@@ -1,16 +1,13 @@
-//! `#[serializable]`: the value-tree codec of a struct, a unit enum or a reference contract,
-//! with the rules of the managed `[Serializable]` generator, so one logical type reads and
+//! `#[serializable]`: the value-tree codec of a struct or a unit enum, with the rules of the managed `[Serializable]` generator, so one logical type reads and
 //! writes the same tree from Rust and C#.
 //!
 //! A struct stores its fields under their keys in UTF-8 key order, writes `$version` when
 //! its version is above 1, reads a missing key as "keep the value", and runs the
 //! `SerializationCallbacks` and `Upgradable` hooks it implements. A unit enum stores member
-//! names; a reference contract delegates to the implementation a variant holds. Every
-//! generated path goes through `acacia_tree` in `paths::SCRIPT_API`.
+//! names. Every generated path goes through `acacia_tree` in `paths::SCRIPT_API`.
 
 mod args;
 mod field;
-mod reference;
 mod shape;
 
 use proc_macro2::TokenStream;
@@ -26,7 +23,6 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         Ok(input) => match &input.shape {
             Shape::Object(fields) => object(&input, fields),
             Shape::Enum(members) => unit_enum(&input, members),
-            Shape::Reference(implementations) => reference::contract(&input, implementations),
         },
         Err(error) => error.to_compile_error(),
     }
@@ -135,11 +131,10 @@ pub(crate) fn object_codec(codec: &ObjectCodec<'_>) -> TokenStream {
                     ::core::result::Result::Ok(__acacia_table)
                 }
 
-                fn read_fields<'__acacia>(
+                fn read_fields(
                     &mut self,
-                    __acacia_reader: &mut #tree::TreeReader<'__acacia>,
-                    __acacia_table: &'__acacia #tree::Table,
-                    __acacia_reserved: ::core::primitive::usize,
+                    __acacia_reader: &mut #tree::TreeReader,
+                    __acacia_table: &#tree::Table,
                 ) -> ::core::result::Result<(), #tree::TreeError> {
                     let __acacia_probe = &#tree::__private::Probe::<Self>(
                         #tree::__private::PhantomData,
@@ -150,7 +145,7 @@ pub(crate) fn object_codec(codec: &ObjectCodec<'_>) -> TokenStream {
                         return ::core::result::Result::Ok(());
                     };
                     #[allow(unused_mut)]
-                    let mut __acacia_found = __acacia_reserved;
+                    let mut __acacia_found: ::core::primitive::usize = 0;
                     #(#reads)*
                     __acacia_probe.finish(
                         __acacia_reader,
@@ -159,7 +154,6 @@ pub(crate) fn object_codec(codec: &ObjectCodec<'_>) -> TokenStream {
                         __acacia_table,
                         __acacia_found,
                         &[#(#known),*],
-                        __acacia_reserved != 0,
                     )?;
                     __acacia_probe.after_load(self);
                     ::core::result::Result::Ok(())

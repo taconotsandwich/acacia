@@ -14,12 +14,12 @@ impl TreeCodec for Count {
         Ok(Value::Integer(self.0))
     }
 
-    fn read_into<'a>(&mut self, r: &mut TreeReader<'a>, v: &'a Value) -> Result<(), TreeError> {
+    fn read_into(&mut self, r: &mut TreeReader, v: &Value) -> Result<(), TreeError> {
         *self = Self::read_new(r, v)?;
         Ok(())
     }
 
-    fn read_new<'a>(_: &mut TreeReader<'a>, v: &'a Value) -> Result<Self, TreeError> {
+    fn read_new(_: &mut TreeReader, v: &Value) -> Result<Self, TreeError> {
         match v {
             Value::Integer(number) => Ok(Self(*number)),
             _ => Err(TreeError::new("Expected an integer.")),
@@ -53,11 +53,11 @@ impl TreeObject for Pair {
         Ok(table)
     }
 
-    fn read_fields<'a>(&mut self, r: &mut TreeReader<'a>, table: &'a Table, reserved: usize) -> Result<(), TreeError> {
+    fn read_fields(&mut self, r: &mut TreeReader, table: &Table) -> Result<(), TreeError> {
         let Some(_) = r.version(table, Self::VERSION)? else {
             return Ok(());
         };
-        let mut found = reserved;
+        let mut found = 0;
         if let Some(stored) = super::lookup(table, "child", &[]) {
             found += 1;
             let mut child = Pair::default();
@@ -68,7 +68,7 @@ impl TreeObject for Pair {
         }
         r.field(table, &mut found, "first", &["one"], &mut self.first)?;
         r.field(table, &mut found, "second", &[], &mut self.second)?;
-        r.end_table(table, found, &["child", "first", "one", "second"], reserved != 0)
+        r.end_table(table, found, &["child", "first", "one", "second"])
     }
 }
 

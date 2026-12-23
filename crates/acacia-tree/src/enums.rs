@@ -93,18 +93,18 @@ macro_rules! enum_codec {
                 $crate::write_enum(*self)
             }
 
-            fn read_into<'a>(
+            fn read_into(
                 &mut self,
-                _: &mut $crate::TreeReader<'a>,
-                value: &'a $crate::Value,
+                _: &mut $crate::TreeReader,
+                value: &$crate::Value,
             ) -> ::core::result::Result<(), $crate::TreeError> {
                 *self = $crate::read_enum(value)?;
                 ::core::result::Result::Ok(())
             }
 
-            fn read_new<'a>(
-                _: &mut $crate::TreeReader<'a>,
-                value: &'a $crate::Value,
+            fn read_new(
+                _: &mut $crate::TreeReader,
+                value: &$crate::Value,
             ) -> ::core::result::Result<Self, $crate::TreeError> {
                 $crate::read_enum(value)
             }

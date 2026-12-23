@@ -52,44 +52,42 @@ impl<T> CallbacksFallback<T> for &Probe<T> {
 /// a member leaves its field for the upgrade, and the upgrade sees every stored key instead
 /// of a Strict read rejecting the unknown ones.
 pub trait UpgradeSlot<T> {
-    fn field<'a, F: TreeCodec>(
+    fn field<F: TreeCodec>(
         &self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
+        reader: &mut TreeReader,
+        table: &Table,
         found: &mut usize,
         key: &str,
         former: &[&str],
         value: &mut F,
     ) -> Result<(), TreeError>;
 
-    fn serde_field<'a, F: Serialize + DeserializeOwned>(
+    fn serde_field<F: Serialize + DeserializeOwned>(
         &self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
+        reader: &mut TreeReader,
+        table: &Table,
         found: &mut usize,
         key: &str,
         former: &[&str],
         value: &mut F,
     ) -> Result<(), TreeError>;
 
-    #[allow(clippy::too_many_arguments)]
-    fn finish<'a>(
+    fn finish(
         &self,
-        reader: &mut TreeReader<'a>,
+        reader: &mut TreeReader,
         value: &mut T,
         from_version: i32,
-        table: &'a Table,
+        table: &Table,
         found: usize,
         known: &[&str],
-        reference: bool,
     ) -> Result<(), TreeError>;
 }
 
 impl<T: Upgradable> UpgradeSlot<T> for Probe<T> {
-    fn field<'a, F: TreeCodec>(
+    fn field<F: TreeCodec>(
         &self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
+        reader: &mut TreeReader,
+        table: &Table,
         found: &mut usize,
         key: &str,
         former: &[&str],
@@ -98,10 +96,10 @@ impl<T: Upgradable> UpgradeSlot<T> for Probe<T> {
         reader.upgradable_field(table, found, key, former, value)
     }
 
-    fn serde_field<'a, F: Serialize + DeserializeOwned>(
+    fn serde_field<F: Serialize + DeserializeOwned>(
         &self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
+        reader: &mut TreeReader,
+        table: &Table,
         found: &mut usize,
         key: &str,
         former: &[&str],
@@ -110,17 +108,16 @@ impl<T: Upgradable> UpgradeSlot<T> for Probe<T> {
         via_serde::read_upgradable_field(reader, table, found, key, former, value)
     }
 
-    fn finish<'a>(
+    fn finish(
         &self,
-        reader: &mut TreeReader<'a>,
+        reader: &mut TreeReader,
         value: &mut T,
         from_version: i32,
-        table: &'a Table,
+        table: &Table,
         _: usize,
         _: &[&str],
-        reference: bool,
     ) -> Result<(), TreeError> {
-        reader.upgrade(value, from_version, table, reference);
+        reader.upgrade(value, from_version, table);
         Ok(())
     }
 }
@@ -128,44 +125,42 @@ impl<T: Upgradable> UpgradeSlot<T> for Probe<T> {
 /// The field reads and table end of a type without [`Upgradable`]: plain reads, and a
 /// Strict read fails on a key no field read.
 pub trait UpgradeFallback<T> {
-    fn field<'a, F: TreeCodec>(
+    fn field<F: TreeCodec>(
         &self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
+        reader: &mut TreeReader,
+        table: &Table,
         found: &mut usize,
         key: &str,
         former: &[&str],
         value: &mut F,
     ) -> Result<(), TreeError>;
 
-    fn serde_field<'a, F: Serialize + DeserializeOwned>(
+    fn serde_field<F: Serialize + DeserializeOwned>(
         &self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
+        reader: &mut TreeReader,
+        table: &Table,
         found: &mut usize,
         key: &str,
         former: &[&str],
         value: &mut F,
     ) -> Result<(), TreeError>;
 
-    #[allow(clippy::too_many_arguments)]
-    fn finish<'a>(
+    fn finish(
         &self,
-        reader: &mut TreeReader<'a>,
+        reader: &mut TreeReader,
         value: &mut T,
         from_version: i32,
-        table: &'a Table,
+        table: &Table,
         found: usize,
         known: &[&str],
-        reference: bool,
     ) -> Result<(), TreeError>;
 }
 
 impl<T> UpgradeFallback<T> for &Probe<T> {
-    fn field<'a, F: TreeCodec>(
+    fn field<F: TreeCodec>(
         &self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
+        reader: &mut TreeReader,
+        table: &Table,
         found: &mut usize,
         key: &str,
         former: &[&str],
@@ -174,10 +169,10 @@ impl<T> UpgradeFallback<T> for &Probe<T> {
         reader.field(table, found, key, former, value)
     }
 
-    fn serde_field<'a, F: Serialize + DeserializeOwned>(
+    fn serde_field<F: Serialize + DeserializeOwned>(
         &self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
+        reader: &mut TreeReader,
+        table: &Table,
         found: &mut usize,
         key: &str,
         former: &[&str],
@@ -186,16 +181,15 @@ impl<T> UpgradeFallback<T> for &Probe<T> {
         via_serde::read_field(reader, table, found, key, former, value)
     }
 
-    fn finish<'a>(
+    fn finish(
         &self,
-        reader: &mut TreeReader<'a>,
+        reader: &mut TreeReader,
         _: &mut T,
         _: i32,
-        table: &'a Table,
+        table: &Table,
         found: usize,
         known: &[&str],
-        reference: bool,
     ) -> Result<(), TreeError> {
-        reader.end_table(table, found, known, reference)
+        reader.end_table(table, found, known)
     }
 }

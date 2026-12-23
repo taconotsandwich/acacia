@@ -2,7 +2,7 @@ use crate::codec::{TreeCodec, TreeKey};
 use crate::error::TreeError;
 use crate::reader::{LoadMode, TreeReader};
 use crate::writer::{TreeWriter, null};
-use acacia_binary::{Table, Value};
+use acacia_binary::Value;
 use acacia_core::{AssetRef, Entity, Resource};
 use alloc::string::{String, ToString};
 use uuid::Uuid;
@@ -12,8 +12,7 @@ pub(crate) fn written<T: TreeCodec>(mut value: T) -> Result<Value, TreeError> {
 }
 
 pub(crate) fn read<T: TreeCodec>(tree: &Value) -> Result<T, TreeError> {
-    let root = Table::new();
-    T::read_new(&mut TreeReader::new(LoadMode::Strict, &root, false), tree)
+    T::read_new(&mut TreeReader::new(LoadMode::Strict), tree)
 }
 
 fn text(value: &str) -> Value {
@@ -86,8 +85,7 @@ fn engine_ids_write_their_managed_forms() {
 
 #[test]
 fn a_present_option_reads_into_its_value() {
-    let root = Table::new();
-    let mut reader = TreeReader::new(LoadMode::Strict, &root, false);
+    let mut reader = TreeReader::new(LoadMode::Strict);
     let mut present = Some(4i32);
     present.read_into(&mut reader, &Value::Integer(12)).expect("reads");
     assert_eq!(present, Some(12));

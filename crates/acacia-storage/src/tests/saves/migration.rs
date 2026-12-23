@@ -27,18 +27,13 @@ impl TreeObject for HeroV1 {
         Ok(table)
     }
 
-    fn read_fields<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
-        reserved: usize,
-    ) -> Result<(), TreeError> {
+    fn read_fields(&mut self, reader: &mut TreeReader, table: &Table) -> Result<(), TreeError> {
         let Some(_) = reader.version(table, Self::VERSION)? else {
             return Ok(());
         };
-        let mut found = reserved;
+        let mut found = 0;
         reader.field(table, &mut found, "hp", &[], &mut self.hp)?;
-        reader.end_table(table, found, Self::KEYS, false)
+        reader.end_table(table, found, Self::KEYS)
     }
 }
 
@@ -64,18 +59,13 @@ impl TreeObject for Hero {
         Ok(table)
     }
 
-    fn read_fields<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
-        reserved: usize,
-    ) -> Result<(), TreeError> {
+    fn read_fields(&mut self, reader: &mut TreeReader, table: &Table) -> Result<(), TreeError> {
         let Some(stored) = reader.version(table, Self::VERSION)? else {
             return Ok(());
         };
-        let mut found = reserved;
+        let mut found = 0;
         reader.upgradable_field(table, &mut found, "health", &[], &mut self.health)?;
-        reader.upgrade(self, stored, table, reserved != 0);
+        reader.upgrade(self, stored, table);
         self.on_after_load();
         Ok(())
     }

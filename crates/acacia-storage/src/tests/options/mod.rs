@@ -41,13 +41,8 @@ impl TreeObject for AudioOptions {
         ]))
     }
 
-    fn read_fields<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
-        reserved: usize,
-    ) -> Result<(), TreeError> {
-        let mut found = reserved;
+    fn read_fields(&mut self, reader: &mut TreeReader, table: &Table) -> Result<(), TreeError> {
+        let mut found = 0;
         if let Some(value) = table.get("masterVolume") {
             found += 1;
             let Value::Float(volume) = value else {
@@ -62,7 +57,7 @@ impl TreeObject for AudioOptions {
             };
             self.quality = quality.clone();
         }
-        reader.end_table(table, found, Self::KEYS, false)
+        reader.end_table(table, found, Self::KEYS)
     }
 }
 

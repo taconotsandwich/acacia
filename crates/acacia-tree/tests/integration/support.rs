@@ -44,19 +44,18 @@ macro_rules! tree_object {
                 Ok(table)
             }
 
-            fn read_fields<'a>(
+            fn read_fields(
                 &mut self,
-                reader: &mut acacia_tree::TreeReader<'a>,
-                table: &'a acacia_tree::Table,
-                reserved: usize,
+                reader: &mut acacia_tree::TreeReader,
+                table: &acacia_tree::Table,
             ) -> Result<(), acacia_tree::TreeError> {
                 let Some(stored) = reader.version(table, Self::VERSION)? else {
                     return Ok(());
                 };
-                let mut found = reserved;
+                let mut found = 0;
                 $($crate::tree_object!(@field $upgrade, reader, table, found, $field, self);)*
                 $crate::tree_object!(
-                    @end $upgrade, reader, table, found, stored, reserved, self, [$($field),*]
+                    @end $upgrade, reader, table, found, stored, self, [$($field),*]
                 );
                 $crate::tree_object!(@after_load $callbacks, self);
                 Ok(())
@@ -78,18 +77,18 @@ macro_rules! tree_object {
         $reader.field($table, &mut $found, stringify!($field), &[], &mut $value.$field)?;
     };
     (
-        @end true, $reader:ident, $table:ident, $found:ident, $stored:ident, $reserved:ident,
-        $value:ident, [$($field:ident),*]
+        @end true, $reader:ident, $table:ident, $found:ident, $stored:ident, $value:ident,
+        [$($field:ident),*]
     ) => {
         let _ = $found;
-        $reader.upgrade($value, $stored, $table, $reserved != 0);
+        $reader.upgrade($value, $stored, $table);
     };
     (
-        @end false, $reader:ident, $table:ident, $found:ident, $stored:ident, $reserved:ident,
-        $value:ident, [$($field:ident),*]
+        @end false, $reader:ident, $table:ident, $found:ident, $stored:ident, $value:ident,
+        [$($field:ident),*]
     ) => {
         let _ = $stored;
-        $reader.end_table($table, $found, &[$(stringify!($field)),*], $reserved != 0)?;
+        $reader.end_table($table, $found, &[$(stringify!($field)),*])?;
     };
 }
 
@@ -116,17 +115,16 @@ macro_rules! bridged_object {
                 Ok(table)
             }
 
-            fn read_fields<'a>(
+            fn read_fields(
                 &mut self,
-                reader: &mut acacia_tree::TreeReader<'a>,
-                table: &'a acacia_tree::Table,
-                reserved: usize,
+                reader: &mut acacia_tree::TreeReader,
+                table: &acacia_tree::Table,
             ) -> Result<(), acacia_tree::TreeError> {
-                let mut found = reserved;
+                let mut found = 0;
                 $(acacia_tree::via_serde::read_field(
                     reader, table, &mut found, stringify!($field), &[], &mut self.$field,
                 )?;)*
-                reader.end_table(table, found, &[$(stringify!($field)),*], reserved != 0)
+                reader.end_table(table, found, &[$(stringify!($field)),*])
             }
         }
     };

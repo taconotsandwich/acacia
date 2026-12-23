@@ -11,8 +11,7 @@ fn table(entries: &[(&str, Value)]) -> Table {
 
 #[test]
 fn versions_default_to_one_and_reject_newer_or_bad() {
-    let root = Table::new();
-    let strict = TreeReader::new(LoadMode::Strict, &root, false);
+    let strict = TreeReader::new(LoadMode::Strict);
     assert_eq!(strict.version(&Table::new(), 2), Ok(Some(crate::DEFAULT_TREE_VERSION)));
     assert_eq!(
         strict.version(&table(&[("$version", Value::Integer(2))]), 2),
@@ -32,7 +31,7 @@ fn versions_default_to_one_and_reject_newer_or_bad() {
         bad.to_string(),
         "$version: Expected a non-negative integer, found an integer."
     );
-    let lenient = TreeReader::new(LoadMode::Lenient, &root, false);
+    let lenient = TreeReader::new(LoadMode::Lenient);
     assert_eq!(
         lenient.version(&table(&[("$version", Value::Boolean(true))]), 2),
         Ok(None)
@@ -41,19 +40,29 @@ fn versions_default_to_one_and_reject_newer_or_bad() {
 
 #[test]
 fn unknown_keys_fail_only_strict_reads() {
-    let root = Table::new();
     let stored = table(&[
-        ("$id", Value::Integer(1)),
-        ("$type", Value::String(String::from("T"))),
+        ("$version", Value::Integer(2)),
         ("bogus", Value::Integer(1)),
         ("name", Value::Integer(1)),
     ]);
-    let strict = TreeReader::new(LoadMode::Strict, &root, false);
-    let error = strict.end_table(&stored, 3, &["name"], true).expect_err("bogus");
+    let strict = TreeReader::new(LoadMode::Strict);
+    let error = strict.end_table(&stored, 1, &["name"]).expect_err("bogus");
     assert_eq!(error.to_string(), "bogus: unknown key.");
-    assert!(strict.end_table(&stored, 4, &["name"], true).is_ok());
-    let lenient = TreeReader::new(LoadMode::Lenient, &root, false);
-    assert!(lenient.end_table(&stored, 1, &["name"], false).is_ok());
+    assert!(strict.end_table(&stored, 3, &["name"]).is_ok());
+    let lenient = TreeReader::new(LoadMode::Lenient);
+    assert!(lenient.end_table(&stored, 1, &["name"]).is_ok());
+}
+
+#[test]
+fn a_managed_reference_key_is_unknown_to_a_strict_read() {
+    let stored = table(&[
+        ("$id", Value::Integer(1)),
+        ("$type", Value::String(String::from("T"))),
+        ("name", Value::Integer(1)),
+    ]);
+    let strict = TreeReader::new(LoadMode::Strict);
+    let error = strict.end_table(&stored, 1, &["name"]).expect_err("$id");
+    assert_eq!(error.to_string(), "$id: unknown key.");
 }
 
 #[test]

@@ -5,9 +5,8 @@
 
 use crate::codec::TreeCodec;
 use crate::error::TreeError;
-use crate::references::ReferenceGraph;
 use crate::text::kind;
-use crate::writer::{ID_KEY, TYPE_KEY, VERSION_KEY};
+use crate::writer::VERSION_KEY;
 use acacia_binary::{Table, Value};
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -21,35 +20,22 @@ pub enum LoadMode {
     Lenient,
 }
 
-/// The data-asset type key: a data asset names a reference implementation with `type`.
+/// The key at the root of a data asset's tree that names the asset's type.
 pub const DATA_TYPE_KEY: &str = "type";
 
-/// One read over the tree rooted at `root`, with the reference objects read so far.
+/// One read of a value tree, in one [`LoadMode`].
 #[derive(Debug)]
-pub struct TreeReader<'a> {
+pub struct TreeReader {
     pub(crate) mode: LoadMode,
-    data_asset: bool,
-    #[cfg_attr(not(feature = "std"), allow(dead_code))]
-    pub(crate) graph: ReferenceGraph<'a>,
 }
 
-impl<'a> TreeReader<'a> {
-    pub(crate) fn new(mode: LoadMode, root: &'a Table, data_asset: bool) -> Self {
-        Self {
-            mode,
-            data_asset,
-            graph: ReferenceGraph::new(root),
-        }
+impl TreeReader {
+    pub(crate) fn new(mode: LoadMode) -> Self {
+        Self { mode }
     }
 
     pub fn mode(&self) -> LoadMode {
         self.mode
-    }
-
-    /// Whether this read is a data asset's, which holds a tree and names reference
-    /// implementations with `type`.
-    pub fn is_data_asset(&self) -> bool {
-        self.data_asset
     }
 
     /// The version `table` was written at: the default when it has no `$version`. A version that is
@@ -79,7 +65,7 @@ impl<'a> TreeReader<'a> {
     /// present, into `value`, counting the key in `found`. A missing key keeps `value`.
     pub fn field<T: TreeCodec>(
         &mut self,
-        table: &'a Table,
+        table: &Table,
         found: &mut usize,
         key: &str,
         former: &[&str],
@@ -99,7 +85,7 @@ impl<'a> TreeReader<'a> {
     /// field's enum leaves the field as it is, for the upgrade to map.
     pub fn upgradable_field<T: TreeCodec>(
         &mut self,
-        table: &'a Table,
+        table: &Table,
         found: &mut usize,
         key: &str,
         former: &[&str],
@@ -134,24 +120,14 @@ impl<'a> TreeReader<'a> {
     }
 
     /// Fails a Strict read of `table` on the first key no field read: `found` keys matched
-    /// `known` (field names and former names). `$version` always passes, and so do the
-    /// reference keys of a reference object.
-    pub fn end_table(&self, table: &Table, found: usize, known: &[&str], reference: bool) -> Result<(), TreeError> {
+    /// `known` (field names and former names). `$version` always passes.
+    pub fn end_table(&self, table: &Table, found: usize, known: &[&str]) -> Result<(), TreeError> {
         if found == table.len() || self.mode == LoadMode::Lenient {
             return Ok(());
         }
         for key in table.keys() {
             let key = key.as_str();
             if known.contains(&key) || key == VERSION_KEY {
-                continue;
-            }
-            if reference
-                && (if self.data_asset {
-                    key == DATA_TYPE_KEY
-                } else {
-                    key == ID_KEY || key == TYPE_KEY
-                })
-            {
                 continue;
             }
             return Err(TreeError::at_path(key, "unknown key."));

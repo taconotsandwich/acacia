@@ -1,33 +1,25 @@
 //! The state of one value-tree write and the reserved-key encodings codecs build on.
 //!
-//! Reserved keys start with `$`, which no field name can: `{"$null": true}` is null, a
-//! reference object's first occurrence carries `$id` and `$type`, a later one is
-//! `{"$ref": id}`, and a type with a nondefault version stores it in `$version`. A dictionary
-//! key that starts with `$` is written with one more `$` in front.
+//! Reserved keys start with `$`, which no field name can: `{"$null": true}` is null, and a
+//! type with a nondefault version stores it in `$version`. A dictionary key that starts with
+//! `$` is written with one more `$` in front.
 
 use crate::codec::TreeCodec;
 use crate::error::TreeError;
-use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
-use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::{String, ToString};
-use alloc::vec::Vec;
 use core::cmp::Ordering;
 
 pub const NULL_KEY: &str = "$null";
-pub const ID_KEY: &str = "$id";
-pub const TYPE_KEY: &str = "$type";
-pub const REF_KEY: &str = "$ref";
 pub const VERSION_KEY: &str = "$version";
 
 /// The deepest object nesting a write or read follows; a by-value cycle stops here.
 pub const MAX_DEPTH: usize = 64;
 
-/// One write: the ids handed to reference objects so far, and how deep the objects nest.
+/// One write: how deep the objects nest.
 #[derive(Debug, Default)]
 pub struct TreeWriter {
-    ids: BTreeMap<usize, i64>,
     depth: usize,
 }
 
@@ -52,68 +44,11 @@ impl TreeWriter {
         self.depth -= 1;
     }
 
-    /// The id of the reference object at `identity` (its allocation address), if written.
-    pub fn id_of(&self, identity: usize) -> Option<i64> {
-        self.ids.get(&identity).copied()
-    }
-
-    /// Gives a reference object its id before its fields are written, so a cycle back to it
-    /// becomes a `$ref`. Ids count from 1 in write order, which is the byte order.
-    pub fn add_id(&mut self, identity: usize) -> i64 {
-        let id = i64::try_from(self.ids.len()).unwrap_or(i64::MAX - 1) + 1;
-        self.ids.insert(identity, id);
-        id
-    }
-
     /// Writes one field under `key`, with `key` in the path of any failure.
     pub fn field<T: TreeCodec>(&mut self, table: &mut Table, key: &str, value: &mut T) -> Result<(), TreeError> {
         let tree = value.write(self).map_err(|error| error.at(key, false))?;
         table.insert(key.to_string(), tree);
         Ok(())
-    }
-
-    /// The elements of a set of reference objects in the order they are written, so two
-    /// sets of equal objects write the same bytes whatever order they were added in.
-    /// Objects already written come first, by id; the rest follow by the bytes each one
-    /// would write next, which runs its before-save hook once more. An object the write is
-    /// inside of is a `$ref` there, so a set in a cycle orders without writing the cycle
-    /// again. Equal bytes keep the set's order.
-    pub fn order_reference_set<T: TreeCodec>(&self, items: Vec<T>) -> Result<Vec<T>, TreeError> {
-        let mut keyed = Vec::with_capacity(items.len());
-        for (index, mut item) in items.into_iter().enumerate() {
-            let entry = match item.identity().and_then(|identity| self.id_of(identity)) {
-                Some(id) => (id, Vec::new(), index, item),
-                None => {
-                    let bytes = self.written_next(&mut item, index)?;
-                    (i64::MAX, bytes, index, item)
-                }
-            };
-            keyed.push(entry);
-        }
-        keyed.sort_by(|left, right| {
-            left.0
-                .cmp(&right.0)
-                .then_with(|| left.1.cmp(&right.1))
-                .then_with(|| left.2.cmp(&right.2))
-        });
-        Ok(keyed.into_iter().map(|entry| entry.3).collect())
-    }
-
-    /// The bytes `item` writes from where this write stands: same ids, same depth.
-    fn written_next<T: TreeCodec>(&self, item: &mut T, index: usize) -> Result<Vec<u8>, TreeError> {
-        let mut next = Self {
-            ids: self.ids.clone(),
-            depth: self.depth,
-        };
-        let tree = item
-            .write(&mut next)
-            .map_err(|error| error.at(&index_segment(index), false))?;
-        if is_null(&tree) {
-            return Ok(Vec::new());
-        }
-        let mut wrapper = Table::new();
-        wrapper.insert(String::from("v"), tree);
-        encode_table(&wrapper).map_err(|error| TreeError::new(error.to_string()))
     }
 }
 
@@ -124,21 +59,7 @@ pub fn version(table: &mut Table, version: i32) {
     }
 }
 
-/// The first occurrence of a reference object: its fields plus `$id` and `$type`.
-pub fn identify(mut fields: Table, id: i64, type_name: &str) -> Value {
-    fields.insert(ID_KEY.to_string(), Value::Integer(id));
-    fields.insert(TYPE_KEY.to_string(), Value::String(type_name.to_string()));
-    Value::Table(fields)
-}
-
-/// A later occurrence of a reference object.
-pub fn reference(id: i64) -> Value {
-    let mut table = Table::new();
-    table.insert(REF_KEY.to_string(), Value::Integer(id));
-    Value::Table(table)
-}
-
-/// Null, for an `Option`, a nullable collection or a nullable reference.
+/// Null, for an `Option` or a nullable collection.
 pub fn null() -> Value {
     let mut table = Table::new();
     table.insert(NULL_KEY.to_string(), Value::Boolean(true));
@@ -174,7 +95,7 @@ pub fn key_of(key: &str) -> String {
 }
 
 /// Orders encoded set elements: null first, then integers by value, then strings by their
-/// UTF-8 bytes. Sets of reference objects use [`TreeWriter::order_reference_set`].
+/// UTF-8 bytes.
 pub fn sort_set(items: &mut [Value]) {
     sort_set_by(items, |item| item);
 }
