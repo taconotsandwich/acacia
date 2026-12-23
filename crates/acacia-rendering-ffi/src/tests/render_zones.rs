@@ -48,7 +48,7 @@ fn render_zones_get_rejects_null_pointers_and_reports_absent_zones() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn render_zones_get_returns_live_3d_query_and_anchor_handle() {
-    use acacia_zone::engine::{install_zones, prepare_zones, query_zones_2d, query_zones_3d};
+    use acacia_zone::engine::{install_zones, prepare_zones, query_zones_3d};
     use acacia_zone::{ZoneLayerMask, ZoneQuery};
     use glam::Vec3;
 
@@ -105,7 +105,7 @@ fn render_zones_get_returns_live_3d_query_and_anchor_handle() {
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn render_zones_get_returns_live_2d_query_without_anchor() {
-    use acacia_zone::engine::{install_zones, prepare_zones, query_zones_2d, query_zones_3d};
+    use acacia_zone::engine::{install_zones, prepare_zones, query_zones_2d};
     use acacia_zone::{ZoneLayerMask, ZoneQuery};
     use glam::Vec2;
 
