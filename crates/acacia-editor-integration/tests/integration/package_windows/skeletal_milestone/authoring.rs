@@ -48,13 +48,14 @@ public enum Gait
 
 public sealed partial class HeroBrain : AgentBrain, IAwake
 {
-    private static readonly AnimationFloat Speed = new(new AnimationParameterId(1), "speed");
-
     public AssetRef<BehaviorGraphAsset> Behavior;
+    public AssetRef<AnimationGraphAsset> Locomotion;
     public AssetRef<MontageAsset> StrikeMontage;
     public AssetRef<MontageAsset> FlinchMontage;
     public Gait Pace = Gait.Stroll;
 
+    private AssetHandle<AnimationGraphAsset> _locomotion;
+    private AnimationFloat _speed;
     private AssetHandle<MontageAsset> _strike;
     private AssetHandle<MontageAsset> _flinch;
     private bool _struck;
@@ -63,6 +64,8 @@ public sealed partial class HeroBrain : AgentBrain, IAwake
     public void Awake()
     {
         Graph = Behavior;
+        _locomotion = Assets.Load(Locomotion);
+        _speed = _locomotion.Asset.Float("speed");
         _strike = Assets.Load(StrikeMontage);
         _flinch = Assets.Load(FlinchMontage);
     }
@@ -77,7 +80,7 @@ public sealed partial class HeroBrain : AgentBrain, IAwake
     public LayerStatus Walk()
     {
         float pace = Pace == Gait.March ? 0.5f : 0.25f;
-        Animator3D.Of(Entity).Set(Speed, Keyboard.Current.IsPressed(Key.KeyW) ? pace : 0f);
+        Animator3D.Of(Entity).Set(_speed, Keyboard.Current.IsPressed(Key.KeyW) ? pace : 0f);
         return LayerStatus.Running;
     }
 
@@ -427,6 +430,7 @@ pub(super) fn author_world(
     assert!(attached.is_success(), "{}", attached.message);
     for (field, value) in [
         ("Behavior", behavior.asset.clone()),
+        ("Locomotion", graph.to_string()),
         ("StrikeMontage", montages[0].to_string()),
         ("FlinchMontage", montages[1].to_string()),
         // By its name, as the Inspector's list offers it: the half speed the test reads comes
