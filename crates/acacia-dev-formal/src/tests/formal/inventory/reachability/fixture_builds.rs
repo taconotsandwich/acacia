@@ -10,6 +10,7 @@ fn fixture_reachability_reads_the_canonical_build_and_preserves_required_feature
     package
         .features
         .insert("default".to_owned(), vec!["play-backend".to_owned()]);
+    package.features.insert("presentation".to_owned(), Vec::new());
     package
         .features
         .insert("test-support".to_owned(), vec!["play-backend".to_owned()]);
