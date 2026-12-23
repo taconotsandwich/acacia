@@ -56,6 +56,22 @@ impl ActionMapSet {
                 }
             }
         }
+        for map in self.maps.values() {
+            for action in map.actions.values() {
+                let named = map
+                    .bindings
+                    .get(&action.action_id)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|binding| binding.interaction.as_ref())
+                    .flat_map(|interaction| interaction.named_actions());
+                for named in named {
+                    if !action_ids.contains(named) {
+                        return Err(InputConfigError::UnknownInteractionAction(action.key.clone()));
+                    }
+                }
+            }
+        }
         Ok(())
     }
 

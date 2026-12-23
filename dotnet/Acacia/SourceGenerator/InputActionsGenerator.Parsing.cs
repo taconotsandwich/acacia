@@ -178,6 +178,7 @@ namespace Acacia.SourceGenerator
                     );
 
             var actionKeys = new HashSet<string>(StringComparer.Ordinal);
+            var namedActions = new List<string>();
             foreach (var map in asset.Maps)
             {
                 string mapKey = asset.MapKeys.TryGetValue(map.Key, out string? key) ? key : map.Key;
@@ -198,16 +199,20 @@ namespace Acacia.SourceGenerator
                     TomlTable definition = root.Table("maps").Table(map.Key).Table("actions").Table(action.Name);
                     var bindingIds = new HashSet<(string Scheme, string Id)>();
                     foreach (object value in definition.Array("bindings"))
-                        ValidateBinding(RequireTable(value, "binding"), catalog, bindingIds);
+                        ValidateBinding(RequireTable(value, "binding"), catalog, bindingIds, namedActions);
                 }
             }
+            foreach (string named in namedActions)
+                if (!actionKeys.Contains(named))
+                    throw new FormatException($"interaction names undeclared action '{named}'");
             catalog.Actions.UnionWith(actionKeys);
         }
 
         private static void ValidateBinding(
             TomlTable binding,
             InputCatalog catalog,
-            HashSet<(string Scheme, string Id)> ids
+            HashSet<(string Scheme, string Id)> ids,
+            List<string> namedActions
         )
         {
             string? path = binding.String("path");
@@ -259,7 +264,30 @@ namespace Acacia.SourceGenerator
             }
             string? interaction = binding.String("interaction");
             if (interaction != null)
+            {
                 ValidateOperation(interaction, false);
+                namedActions.AddRange(InteractionActions(interaction));
+            }
+        }
+
+        /// <summary>
+        /// The identity keys of the actions an interaction names: a Chorded chord, or a Combo's
+        /// steps after its window.
+        /// </summary>
+        private static IEnumerable<string> InteractionActions(string interaction)
+        {
+            int open = interaction.IndexOf('(');
+            int close = interaction.LastIndexOf(')');
+            if (open < 0 || close < open)
+                return Array.Empty<string>();
+            string name = interaction.Substring(0, open).Trim();
+            string[] arguments = interaction.Substring(open + 1, close - open - 1).Split(',');
+            return name switch
+            {
+                "Chorded" => new[] { arguments[0].Trim() },
+                "Combo" => arguments.Skip(1).Select(step => step.Trim()),
+                _ => Array.Empty<string>(),
+            };
         }
 
         private static void ValidatePath(string path, InputCatalog catalog)
@@ -287,7 +315,18 @@ namespace Acacia.SourceGenerator
                     "InvertVector2",
                     "ScaleVector2",
                 }
-                : new[] { "Hold", "Tap", "SlowTap", "MultiTap", "Press", "Threshold" };
+                : new[]
+                {
+                    "Hold",
+                    "Tap",
+                    "SlowTap",
+                    "MultiTap",
+                    "Press",
+                    "Threshold",
+                    "Chorded",
+                    "Combo",
+                    "Pulse",
+                };
             if (!names.Contains(name, StringComparer.Ordinal))
                 throw new FormatException($"unknown {(processor ? "processor" : "interaction")} '{operation}'");
         }

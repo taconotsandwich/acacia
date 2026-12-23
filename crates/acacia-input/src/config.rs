@@ -124,6 +124,8 @@ pub enum InputConfigError {
     ProcessorError(#[from] crate::processor::ProcessorParseError),
     #[error("interaction parse error: {0}")]
     InteractionError(#[from] crate::interaction::InteractionParseError),
+    #[error("an interaction of action {0} names an action its asset does not declare")]
+    UnknownInteractionAction(String),
     #[error("binding has none of path, usage and composite")]
     EmptyBinding,
     #[error("binding has more than one of path, usage and composite")]

@@ -1,3 +1,5 @@
+use crate::control_path::ActionId;
+use crate::intent_log::IntentLog;
 use crate::types::{ActionPhase, InputValue};
 
 // ---------------------------------------------------------------------------
@@ -28,15 +30,78 @@ pub enum PressMode {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum InteractionDescriptor {
-    Hold { duration: f64 },
-    Tap { duration: f64 },
-    SlowTap { duration: f64 },
-    MultiTap { tap_count: u32, tap_delay: f64 },
-    Press { mode: PressMode },
-    Threshold { press: f32, release: f32 },
+    Hold {
+        duration: f64,
+    },
+    Tap {
+        duration: f64,
+    },
+    SlowTap {
+        duration: f64,
+    },
+    MultiTap {
+        tap_count: u32,
+        tap_delay: f64,
+    },
+    Press {
+        mode: PressMode,
+    },
+    Threshold {
+        press: f32,
+        release: f32,
+    },
+    /// Pressed only while the `chord` action is pressed too.
+    Chorded {
+        chord: ActionId,
+    },
+    /// Pressed once the `steps` actions performed in order, the first step
+    /// at most `window` seconds before the next and the last at most
+    /// `window` seconds before the press.
+    Combo {
+        window: f64,
+        steps: Vec<ActionId>,
+    },
+    /// Performs on the press and again every `interval` seconds while held.
+    Pulse {
+        interval: f64,
+    },
 }
 
 impl InteractionDescriptor {
+    /// The actions the interaction reads: its chord or its combo's steps.
+    /// An action whose binding reads others resolves after every action that
+    /// reads none, so it sees their state of the same frame.
+    pub fn named_actions(&self) -> &[ActionId] {
+        match self {
+            InteractionDescriptor::Chorded { chord } => std::slice::from_ref(chord),
+            InteractionDescriptor::Combo { steps, .. } => steps,
+            _ => &[],
+        }
+    }
+
+    /// Whether the user's other actions let the binding of `action` press: a
+    /// chord's action is pressed, or a combo already pressed or its steps
+    /// performed in order before `time`.
+    pub(crate) fn admits_press(&self, action: ActionId, intents: &IntentLog, time: f64) -> bool {
+        match self {
+            InteractionDescriptor::Chorded { chord } => intents.is_pressed(*chord),
+            InteractionDescriptor::Combo { window, steps } => {
+                intents.is_pressed(action) || intents.performed_in_order(steps, time, *window)
+            }
+            _ => true,
+        }
+    }
+
+    /// Whether the action performs in the frame it starts.
+    pub(crate) fn performs_on_start(&self) -> bool {
+        matches!(
+            self,
+            InteractionDescriptor::Chorded { .. }
+                | InteractionDescriptor::Combo { .. }
+                | InteractionDescriptor::Pulse { .. }
+        )
+    }
+
     /// Whether `value` counts as a press, given whether the control was
     /// pressed before.
     pub(crate) fn is_pressed(&self, value: &InputValue, was_pressed: bool) -> bool {
@@ -60,6 +125,10 @@ impl InteractionDescriptor {
             InteractionDescriptor::Threshold { press, release } => {
                 Box::new(ThresholdInteraction::new(*press, *release))
             }
+            InteractionDescriptor::Chorded { .. } | InteractionDescriptor::Combo { .. } => {
+                Box::new(GatedPressInteraction::default())
+            }
+            InteractionDescriptor::Pulse { interval } => Box::new(PulseInteraction::new(*interval)),
         }
     }
 }
@@ -101,6 +170,16 @@ pub enum InteractionParseError {
     InvalidThresholdRelease,
     #[error("Threshold release must be less than press")]
     ThresholdReleaseNotLessThanPress,
+    #[error("Chorded requires the identity key of its chord action")]
+    MissingChordAction,
+    #[error("Combo requires a window and at least one step action, got {0} arguments")]
+    InvalidComboArgCount(usize),
+    #[error("Combo window must be a finite number greater than zero")]
+    InvalidComboWindow,
+    #[error("Combo step requires the identity key of an action")]
+    MissingComboStep,
+    #[error("Pulse interval must be a finite number greater than zero")]
+    InvalidPulseInterval,
     #[error("unknown interaction: {0}")]
     UnknownInteraction(String),
 }
@@ -176,7 +255,57 @@ pub fn parse_interaction(s: &str) -> Result<InteractionDescriptor, InteractionPa
         let (press, release) = parse_threshold_args(inner)?;
         return Ok(InteractionDescriptor::Threshold { press, release });
     }
+    if let Some(inner) = s.strip_prefix("Chorded(").and_then(|r| r.strip_suffix(')')) {
+        let chord = inner.trim();
+        if chord.is_empty() {
+            return Err(InteractionParseError::MissingChordAction);
+        }
+        return Ok(InteractionDescriptor::Chorded {
+            chord: ActionId::from_key(chord),
+        });
+    }
+    if let Some(inner) = s.strip_prefix("Combo(").and_then(|r| r.strip_suffix(')')) {
+        return parse_combo_args(inner);
+    }
+    if let Some(inner) = s.strip_prefix("Pulse(").and_then(|r| r.strip_suffix(')')) {
+        let interval = parse_seconds("Pulse", "interval", inner)?;
+        if !interval.is_finite() || interval <= 0.0 {
+            return Err(InteractionParseError::InvalidPulseInterval);
+        }
+        return Ok(InteractionDescriptor::Pulse { interval });
+    }
     Err(InteractionParseError::UnknownInteraction(s.to_owned()))
+}
+
+fn parse_seconds(interaction: &'static str, field: &str, text: &str) -> Result<f64, InteractionParseError> {
+    text.trim()
+        .parse()
+        .map_err(|source| InteractionParseError::InvalidFloat {
+            interaction,
+            field: field.to_owned(),
+            source,
+        })
+}
+
+/// `Combo(<window>, <step>, ...)`: the window in seconds, then the identity
+/// keys of the step actions in order.
+fn parse_combo_args(inner: &str) -> Result<InteractionDescriptor, InteractionParseError> {
+    let parts: Vec<&str> = inner.split(',').collect();
+    if parts.len() < 2 {
+        return Err(InteractionParseError::InvalidComboArgCount(parts.len()));
+    }
+    let window = parse_seconds("Combo", "window", parts[0])?;
+    if !window.is_finite() || window <= 0.0 {
+        return Err(InteractionParseError::InvalidComboWindow);
+    }
+    let steps = parts[1..]
+        .iter()
+        .map(|step| match step.trim() {
+            "" => Err(InteractionParseError::MissingComboStep),
+            key => Ok(ActionId::from_key(key)),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(InteractionDescriptor::Combo { window, steps })
 }
 
 fn parse_threshold_args(inner: &str) -> Result<(f32, f32), InteractionParseError> {
@@ -652,6 +781,85 @@ impl Interaction for ThresholdInteraction {
 
     fn reset(&mut self) {
         self.active = false;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Chorded and Combo
+// ---------------------------------------------------------------------------
+
+/// Starts on the press and cancels on the release. Chorded and Combo admit
+/// the press through [`InteractionDescriptor::admits_press`] before it.
+#[derive(Debug, Default)]
+struct GatedPressInteraction {
+    active: bool,
+}
+
+impl Interaction for GatedPressInteraction {
+    fn process(&mut self, _value: InputValue, is_actuated: bool, _time: f64, _dt: f64) -> Option<ActionPhase> {
+        match (self.active, is_actuated) {
+            (false, true) => {
+                self.active = true;
+                Some(ActionPhase::Started)
+            }
+            (true, false) => {
+                self.active = false;
+                Some(ActionPhase::Canceled)
+            }
+            _ => None,
+        }
+    }
+
+    fn reset(&mut self) {
+        self.active = false;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Pulse
+// ---------------------------------------------------------------------------
+
+#[derive(Debug)]
+struct PulseInteraction {
+    interval: f64,
+    /// When the next pulse is due while held.
+    next: Option<f64>,
+}
+
+impl PulseInteraction {
+    fn new(interval: f64) -> Self {
+        Self { interval, next: None }
+    }
+}
+
+impl Interaction for PulseInteraction {
+    fn process(&mut self, _value: InputValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
+        match (self.next, is_actuated) {
+            (None, true) => {
+                self.next = Some(time + self.interval);
+                Some(ActionPhase::Started)
+            }
+            (Some(_), false) => {
+                self.next = None;
+                Some(ActionPhase::Canceled)
+            }
+            (Some(next), true) if time >= next => {
+                // Keep the cadence; a frame longer than the interval skips
+                // the pulses it missed instead of bursting them.
+                let following = next + self.interval;
+                self.next = Some(if following > time {
+                    following
+                } else {
+                    time + self.interval
+                });
+                Some(ActionPhase::Performed)
+            }
+            _ => None,
+        }
+    }
+
+    fn reset(&mut self) {
+        self.next = None;
     }
 }
 
