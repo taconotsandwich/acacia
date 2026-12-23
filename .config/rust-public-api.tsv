@@ -8343,7 +8343,6 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_component_enabled	self	scrip
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_enabled	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_parent	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_script_enabled	self	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	spawn_node	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	start_behavior	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_document	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_listener	self	script
@@ -8378,6 +8377,7 @@ acacia-script-rs	Acacia.Engine	method	World	find_by_name	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	find_tags	ctx	script
 acacia-script-rs	Acacia.Engine	method	World	get_node	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	roots	ctx	script
+acacia-script-rs	Acacia.Engine	method	World	spawn	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	struct	AssetHandle			script
 acacia-script-rs	Acacia.Engine	struct	BehaviorInput		pub_fields=instantiated	script
 acacia-script-rs	Acacia.Engine	struct	EventStream			script
