@@ -91,3 +91,62 @@ fn health_negative_clamped_to_zero() {
     let stats = w.resource::<ValidationStats>();
     assert_eq!(stats.clamped, 1);
 }
+
+/// Where an owned entity ends up after the installed pipeline judges a move
+/// to `x` made in one frame of `frame_delta` real seconds, with the game
+/// clock at `game_scale` or paused.
+fn position_after_one_frame_move(frame_delta: f32, game_scale: f32, paused: bool, x: f32) -> f32 {
+    let mut app = acacia_app::App::new();
+    app.world.register_component::<Transform3D>("Transform3D");
+    app.add_plugin(AuthorityPlugin::new());
+    let clock = acacia_app::ControlledClock {
+        frame_delta,
+        fixed_delta: None,
+    };
+    clock.install(&mut app).unwrap();
+    let entity = app.world.spawn();
+    app.world.add_component(entity, NetworkOwner(ConnectionId(1)));
+    app.world.add_component(entity, Transform3D::identity());
+    clock.advance(&mut app);
+    app.update();
+
+    let time = app.world.resource_mut::<acacia_app::Time>();
+    time.set_scale(game_scale).unwrap();
+    time.set_paused(paused);
+    app.world
+        .get_component_mut::<Transform3D>(entity)
+        .unwrap()
+        .set_local_position(Vec3::new(x, 0.0, 0.0));
+    clock.advance(&mut app);
+    app.update();
+    app.world
+        .get_component::<Transform3D>(entity)
+        .unwrap()
+        .local_position()
+        .x
+}
+
+#[test]
+fn a_move_is_judged_against_the_game_time_its_frame_took() {
+    // The default limit is 50 m/s of game time.
+    let cases = [
+        ("30 m/s over a 50 ms frame", 0.05, 1.0, false, 1.5, 1.5),
+        ("60 m/s over a 10 ms frame", 0.01, 1.0, false, 0.6, 0.0),
+        (
+            "40 m/s of game time in a 50 ms frame at double speed",
+            0.05,
+            2.0,
+            false,
+            4.0,
+            4.0,
+        ),
+        ("any move while the game is paused", 0.05, 1.0, true, 0.1, 0.0),
+    ];
+    for (case, frame_delta, game_scale, paused, x, kept_at) in cases {
+        assert_eq!(
+            position_after_one_frame_move(frame_delta, game_scale, paused, x),
+            kept_at,
+            "{case}"
+        );
+    }
+}
