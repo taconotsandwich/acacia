@@ -80,7 +80,7 @@ fn set_tile_outside_bounds_grows_them() {
     let far = IVec3::new(i32::MAX, 0, 0);
     assert_eq!(
         data.set_tile(far, tile(1)),
-        Err(TilemapBoundsError3D {
+        Err(TilemapBoundsError3D::Overflow {
             bounds: before.cell_bounds(),
             cell: far
         })
@@ -174,6 +174,69 @@ fn box_fill_sets_every_cell_and_clearing_stays_inside_the_bounds() {
     assert_eq!(data, before);
 }
 
+/// Data with one cell in chunk `(0, 0, 0)` and one in chunk `(1, 0, 0)`.
+fn two_chunks() -> TileData3D {
+    let mut data = TileData3D::new();
+    data.set_tile(IVec3::new(3, 4, 5), tile(1)).unwrap();
+    data.set_tile(IVec3::new(20, 0, 0), tile(2)).unwrap();
+    data
+}
+
+fn assert_unchanged(data: &TileData3D, before: &TileData3D) {
+    assert_eq!(data, before);
+    assert_eq!(data.cell_bounds(), before.cell_bounds());
+    assert_eq!(data.used_cell_count(), before.used_cell_count());
+    assert_eq!(data.content_revision(), before.content_revision());
+    assert_eq!(data.chunk_keys(), before.chunk_keys());
+}
+
+#[test]
+fn a_fill_with_more_chunks_than_memory_can_address_fails_and_changes_nothing() {
+    let mut data = two_chunks();
+    let before = data.clone();
+    let area = BoundsInt::new(IVec3::splat(-(1 << 30)), IVec3::splat(i32::MAX));
+    assert_eq!(
+        data.box_fill(area, tile(7)),
+        Err(TilemapBoundsError3D::Allocation { area })
+    );
+    assert_unchanged(&data, &before);
+}
+
+#[test]
+fn fills_whose_chunks_the_allocator_refuses_fail_and_change_nothing() {
+    use acacia_benchmark_support::refusing_allocations_over;
+
+    let mut data = two_chunks();
+    let before = data.clone();
+    // One chunk's cells take 64 KiB; the limit leaves room for the map.
+    let limit = 16 * 1024;
+    for area in [bounds([0, 0, 0], [16, 16, 16]), bounds([32, 0, 0], [16, 16, 16])] {
+        assert_eq!(
+            refusing_allocations_over(limit, || data.box_fill(area, tile(7))),
+            Err(TilemapBoundsError3D::Allocation { area }),
+            "{area}"
+        );
+        assert_unchanged(&data, &before);
+    }
+
+    let area = bounds([32, 0, 0], [16, 16, 16]);
+    assert_eq!(data.box_fill(area, tile(7)), Ok(true));
+    assert_eq!(data.used_cell_count(), 2 + 4096);
+    assert_eq!(data.chunk_keys().len(), 3);
+}
+
+#[test]
+fn fills_reach_the_last_cells_of_i32() {
+    for min in [i32::MIN, i32::MAX - 3] {
+        let mut data = TileData3D::new();
+        let area = BoundsInt::new(IVec3::splat(min), IVec3::splat(3));
+        assert_eq!(data.box_fill(area, tile(4)), Ok(true));
+        assert_eq!(data.cell_bounds(), area);
+        assert_eq!(data.used_cell_count(), 27);
+        assert!(area.cells().all(|cell| data.get_tile(cell) == tile(4)));
+    }
+}
+
 #[test]
 fn used_cells_run_chunk_by_chunk_in_key_order() {
     let mut data = TileData3D::new();
@@ -255,13 +318,17 @@ fn tilemap3d_compress_bounds_shrinks_after_clearing_edge_cell() {
 
 #[test]
 fn bounds_error_display_includes_cell_and_bounds() {
-    let error = TilemapBoundsError3D {
+    let error = TilemapBoundsError3D::Overflow {
         bounds: bounds([1, 2, 3], [4, 5, 6]),
         cell: IVec3::new(9, 8, 7),
     };
     let text = error.to_string();
     assert!(text.contains("(9, 8, 7)"), "got: {text}");
     assert!(text.contains("too far from tilemap bounds"), "got: {text}");
+
+    let area = bounds([1, 2, 3], [4, 5, 6]);
+    let text = TilemapBoundsError3D::Allocation { area }.to_string();
+    assert!(text.contains(&format!("chunks of tilemap area {area}")), "got: {text}");
 }
 
 #[test]

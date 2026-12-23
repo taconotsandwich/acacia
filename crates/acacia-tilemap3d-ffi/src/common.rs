@@ -110,14 +110,18 @@ pub(super) fn tileset_cell(
     Ok(tile)
 }
 
-/// `Ok`, or `InvalidArgument` for a cell edit that would grow the bounds
-/// past `i32`.
+/// `Ok`, or the status of a cell edit the tilemap refused, with the reason
+/// as the last error: bounds grown past `i32` are the caller's argument,
+/// chunks that cannot be allocated are not.
 pub(super) fn bounds_status(result: Result<bool, TilemapBoundsError3D>) -> StatusCode {
     match result {
         Ok(_) => StatusCode::Ok,
         Err(err) => {
             set_last_error(&err.to_string());
-            StatusCode::InvalidArgument
+            match err {
+                TilemapBoundsError3D::Overflow { .. } => StatusCode::InvalidArgument,
+                TilemapBoundsError3D::Allocation { .. } => StatusCode::InternalError,
+            }
         }
     }
 }

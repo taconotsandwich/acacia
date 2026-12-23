@@ -8727,6 +8727,7 @@ acacia-tilemap	Acacia.Engine	const	TileCell2D	EMPTY		script
 acacia-tilemap	Acacia.Engine	const	TileCell3D	EMPTY		script
 acacia-tilemap	Acacia.Engine	data_enum	Tilemap3DSettingError			script
 acacia-tilemap	Acacia.Engine	data_enum	TilemapBoundsError2D			script
+acacia-tilemap	Acacia.Engine	data_enum	TilemapBoundsError3D			script
 acacia-tilemap	Acacia.Engine	enum	CellAxis			script
 acacia-tilemap	Acacia.Engine	enum	TilemapProjection			script
 acacia-tilemap	Acacia.Engine	field	CellHit	cell		script
@@ -8735,8 +8736,6 @@ acacia-tilemap	Acacia.Engine	field	CellHit	normal		script
 acacia-tilemap	Acacia.Engine	field	CellHit	value		script
 acacia-tilemap	Acacia.Engine	field	TileDataLenMismatch	actual		script
 acacia-tilemap	Acacia.Engine	field	TileDataLenMismatch	expected		script
-acacia-tilemap	Acacia.Engine	field	TilemapBoundsError3D	bounds		script
-acacia-tilemap	Acacia.Engine	field	TilemapBoundsError3D	cell		script
 acacia-tilemap	Acacia.Engine	method	CellAxis	direction	self	script
 acacia-tilemap	Acacia.Engine	method	CellOrientation	from_rotation	assoc	script
 acacia-tilemap	Acacia.Engine	method	CellOrientation	from_rows	assoc|fallible	script
@@ -8854,7 +8853,6 @@ acacia-tilemap	Acacia.Engine	struct	Tilemap2D			script
 acacia-tilemap	Acacia.Engine	struct	Tilemap3D			script
 acacia-tilemap	Acacia.Engine	struct	TilemapAnimationClip			script
 acacia-tilemap	Acacia.Engine	struct	TilemapAnimationFrame			script
-acacia-tilemap	Acacia.Engine	struct	TilemapBoundsError3D		pub_fields=bounds,cell	script
 acacia-tilemap	Acacia.Engine	struct	Tileset2D			script
 acacia-tilemap	Acacia.Engine	struct	Tileset3D			script
 acacia-tilemap	Acacia.Engine	variant	CellAxis	NegativeX	unit	script
@@ -8867,11 +8865,16 @@ acacia-tilemap	Acacia.Engine	variant	Tilemap3DSettingError	CellSize	data	script
 acacia-tilemap	Acacia.Engine	variant	Tilemap3DSettingError	TileAnchor	data	script
 acacia-tilemap	Acacia.Engine	variant	TilemapBoundsError2D	Allocation	data	script
 acacia-tilemap	Acacia.Engine	variant	TilemapBoundsError2D	Overflow	data	script
+acacia-tilemap	Acacia.Engine	variant	TilemapBoundsError3D	Allocation	data	script
+acacia-tilemap	Acacia.Engine	variant	TilemapBoundsError3D	Overflow	data	script
 acacia-tilemap	Acacia.Engine	variant	TilemapProjection	Isometric	unit	script
 acacia-tilemap	Acacia.Engine	variant	TilemapProjection	Orthogonal	unit	script
 acacia-tilemap	Acacia.Engine	variant_field	TilemapBoundsError2D::Allocation	bounds		script
 acacia-tilemap	Acacia.Engine	variant_field	TilemapBoundsError2D::Overflow	bounds		script
 acacia-tilemap	Acacia.Engine	variant_field	TilemapBoundsError2D::Overflow	cell		script
+acacia-tilemap	Acacia.Engine	variant_field	TilemapBoundsError3D::Allocation	area		script
+acacia-tilemap	Acacia.Engine	variant_field	TilemapBoundsError3D::Overflow	bounds		script
+acacia-tilemap	Acacia.Engine	variant_field	TilemapBoundsError3D::Overflow	cell		script
 acacia-tree	Acacia.Engine	field	RangeInt	length		script
 acacia-tree	Acacia.Engine	field	RangeInt	start		script
 acacia-tree	Acacia.Engine	method	RangeInt	new	assoc	script

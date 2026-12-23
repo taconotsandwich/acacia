@@ -210,3 +210,8 @@ const TILEMAP_LIT_VARIANT: acacia_shader::ShaderVariantSet = acacia_shader::Shad
 
 pub mod engine;
 pub mod script;
+
+#[cfg(test)]
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;

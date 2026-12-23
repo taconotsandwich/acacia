@@ -81,12 +81,11 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
    state out (`skip_entity`, `skip`), so the copy builds its own.
 6. Tile animation rewrites only UV and geometry lookup tables, keyed by
    `animation_step` on `Time::total_secs`; cell grids and colliders skip it.
-7. Resident grids write in full on first upload, changed bounds (all rows
-   marked) or a different `DirtyHistory` (such as a replaced or cloned
-   component), else only dirty row runs. Grids over the storage binding
-   limit warn once and skip drawing. The shader draws orthogonal ranges
-   row-major and isometric ones back-to-front (`gx + gy`, `gy`, `gx`),
-   collapsing empty cells to degenerate triangles.
+7. Resident grids write in full on first upload, changed bounds (all rows marked) or a different
+   `DirtyHistory` (such as a replaced or cloned component), else only dirty row runs. Grids over the
+   storage binding limit warn once and skip drawing. The shader draws orthogonal ranges row-major
+   and isometric ones back-to-front (`gx + gy`, `gy`, `gx`), collapsing empty cells to degenerate
+   triangles.
 8. Encodings are canonical: reserved `TileCell2D` bits fail, `TileData3D`
    chunks are sorted without empty ones, and
    `src/tests/fixtures/cell_orientations.txt` pins the 24 orientations
@@ -94,11 +93,12 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 9. Pipelines come from `ShaderLibrary` in `ShaderVariantCache`;
    `TILEMAP_SHADER_SRC` compiles only with `shader-authoring`. Missing
    cache, `SpriteRenderResources` or `GpuDevice` skips pipeline builds.
-10. `acacia-runtime` and `-ffi` crates use default features off;
-    `acacia-script-cs` reaches this crate only via `-ffi`
-    (`tilemap_managed_server_features_are_data_only`). `authoring`,
-    `tilemap3d-authoring` and `shader-authoring` are tooling features no
-    game edge turns on (`edge-feature-purity`).
+10. `acacia-runtime` and `-ffi` crates use default features off; `acacia-script-cs` reaches this
+    crate only via `-ffi` (`tilemap_managed_server_features_are_data_only`). `authoring`,
+    `tilemap3d-authoring` and `shader-authoring` are tooling features no game edge turns on
+    (`edge-feature-purity`).
+11. `TileData3D::box_fill` reserves the chunks and cells of a script's fill before it changes anything,
+    failing with `TilemapBoundsError3D::Allocation` when refused; `Overflow` reports bounds past `i32`.
 
 ## Dependencies
 
@@ -126,15 +126,15 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors modules (`proptest`); `tests/integration/main.rs`
-  gates `collision_invalidation`, `end_to_end`, `headless_asset_server`,
-  `navigation`, `shader_parse` and `tilemap3d` by feature. Benches:
-  `collision_regeneration` (`physics-2d`, `tilemap-collision`) and
-  `frame_prep` (`render`, `tilemap-frame-prep`) in `benchmarks.toml`.
+- `src/tests/` mirrors modules (`proptest`), on `ThreadCountingAllocator` so fill tests can refuse
+  an allocation; `tests/integration/main.rs` gates `collision_invalidation`, `end_to_end`,
+  `headless_asset_server`, `navigation`, `shader_parse` and `tilemap3d` by feature. Benches:
+  `collision_regeneration` (`physics-2d`, `tilemap-collision`) and `frame_prep` (`render`,
+  `tilemap-frame-prep`) in `benchmarks.toml`.
 - Steps: `breadth.acacia-tilemap` (`navigation-2d`), `tilemap.*` in
   `.config/just/verify/tilemap.just` (selects by module path and
-  `isometric_cell_from_local_picks_the_containing_diamond` by full name),
-  `gpu.tilemap-frame-upload` (`shader-authoring`, `gpu_frame`/`atlas_upload`),
+  `isometric_cell_from_local_picks_the_containing_diamond` by full name), `gpu.tilemap-frame-upload`
+  (`shader-authoring`, `gpu_frame`/`atlas_upload`),
   `formal.reachability.tilemap-collision-regeneration`, and
   `formal.reachability.benchmark-workloads`.
 - `gpu.render-integration` runs `acacia-render-integration`'s
