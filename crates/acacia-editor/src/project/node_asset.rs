@@ -2,12 +2,13 @@ use acacia_asset::ProjectImportStore;
 use acacia_core::Asset;
 use acacia_import::ProjectImportService;
 use acacia_node::{NodeAsset, NodeFile, to_toml_string, write_node_file};
+use acacia_paths::project_relative::writable_project_relative_file;
 
 use crate::state::{EditorState, Node};
 
 use super::paths::{
     is_node_asset_path, open_project_dir_from_state, parse_asset_id, parse_bool_field, resolve_asset_source_file,
-    source_path_from_registry_path, writable_project_relative_file, write_project_file_atomically,
+    source_path_from_registry_path, write_project_file_atomically,
 };
 use super::{
     AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,

@@ -90,7 +90,8 @@ Package: `acacia-animation3d`. Zone: tooling.
   `acacia-editor-play`, `acacia-inspection`, `acacia-app`, `acacia-ecs`,
   `acacia-core`, `acacia-binary`, `acacia-curve`; per feature
   `acacia-editor`, `acacia-asset`, `acacia-import`, `acacia-loader`,
-  `acacia-graph-editor`, `acacia-graph`, `acacia-animation2d`,
+  `acacia-paths` (the project-relative check a new retarget map's file
+  passes), `acacia-graph-editor`, `acacia-graph`, `acacia-animation2d`,
   `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-ui`,
   `acacia-editor-rs`, `acacia-script-rs`, `acacia-value`, and
   the `acacia-ui-mount`, `acacia-ui-api`,

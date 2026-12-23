@@ -6,15 +6,16 @@ use acacia_import::{
     ProjectImportService,
 };
 use acacia_node::{NodeFile, read_node_file, write_node_file};
+use acacia_paths::project_relative::{existing_project_relative_file, writable_project_relative_file};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
 use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 
 use super::{
-    EditorProjectError, canonicalize_node_file_script_fields, existing_project_relative_file, load_asset_registry,
-    load_native_script_behaviors, load_reference_editor_metadata, load_script_behavior_manifest,
-    project_import_service_for_project, recover_interrupted_package_refresh, refresh_data_asset_type_names,
-    report_descriptor_manifest_status, script_manifest_console_level, writable_project_relative_file,
+    EditorProjectError, canonicalize_node_file_script_fields, load_asset_registry, load_native_script_behaviors,
+    load_reference_editor_metadata, load_script_behavior_manifest, project_import_service_for_project,
+    recover_interrupted_package_refresh, refresh_data_asset_type_names, report_descriptor_manifest_status,
+    script_manifest_console_level,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
