@@ -5,8 +5,10 @@
 //! replication emits (`net_replication_emit`), so a snapshot carries the
 //! values that validation left. On each tick:
 //!
-//! 1. Snapshot the registered tick `dt` from the `Time` resource (if
-//!    present) or fall back to 1/60.
+//! 1. Take the pass's `dt`, the time since the last pass: the game clock's
+//!    frame delta from the `Time` resource, or the plugin's dt (1/60 unless
+//!    set) in a world with no `Time`. A move is judged in game time, so a
+//!    paused game allows none.
 //! 2. Iterate every entity that has a `NetworkOwner` component.
 //! 3. For each registered validator (keyed by `ComponentTypeId`), find the
 //!    column of its component or Rust script and call `validate(curr, prev)`
@@ -20,7 +22,7 @@
 
 use std::collections::HashSet;
 
-use acacia_app::{App, Plugin};
+use acacia_app::{App, Plugin, Time};
 use acacia_core::ComponentTypeId;
 use acacia_ecs::{IncludeInactive, Phase, Resource, World};
 
@@ -64,8 +66,8 @@ pub struct AuthorityPlugin {
     /// If false, the plugin installs only the resources and components,
     /// skipping the system. Tests use this to drive validation manually.
     install_system: bool,
-    /// Optionally override the tick dt; otherwise the system uses
-    /// `DEFAULT_DT`. The pipeline reads this on every tick.
+    /// The dt a pass uses in a world with no `Time` resource: `DEFAULT_DT`
+    /// unless set.
     dt: f32,
     /// Tick-time per-context knobs. The plugin captures sensible
     /// defaults; gameplay code can override by registering a custom
@@ -94,7 +96,8 @@ impl AuthorityPlugin {
         self
     }
 
-    /// Override the simulation dt. Default: 1/60.
+    /// Override the dt a pass uses in a world with no `Time` resource; with
+    /// `Time` a pass uses the game clock's frame delta. Default: 1/60.
     pub fn with_dt(mut self, dt: f32) -> Self {
         self.dt = dt;
         self
@@ -150,6 +153,7 @@ impl Plugin for AuthorityPlugin {
             let max_velocity = self.max_velocity;
             let max_health = self.max_health;
             app.add_exclusive_system_to_set(Phase::LateUpdate, NET_VALIDATE_SET, move |world: &mut World| {
+                let dt = world.get_resource::<Time>().map_or(dt, |time| time.delta_secs());
                 run_validation(world, dt, max_speed, max_velocity, max_health);
             });
             // Per-connection cleanup on disconnect (W4.5 B2): when a client
