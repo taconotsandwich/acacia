@@ -144,24 +144,6 @@ public sealed class Document
         return found.Bits == 0 ? null : new Element(_canvas, found);
     }
 
-    /// <summary>Create a detached UI element of tag <paramref name="tagName"/> owned by this document.</summary>
-    public unsafe Element CreateElement(string tagName)
-    {
-        byte[] bytes = UIDomInterop.EncodeUtf8(tagName, nameof(tagName));
-        Entity created = default;
-        fixed (byte* ptr = bytes)
-        {
-            StatusCode status = NativeMethods.acacia_ui_document_create_element(
-                _canvas,
-                (IntPtr)ptr,
-                bytes.Length,
-                (IntPtr)(&created)
-            );
-            UIDomInterop.ThrowIfFailed(status, _canvas, "Failed to create UI element");
-        }
-        return new Element(_canvas, created);
-    }
-
     /// <summary>Intern a CSS custom state name for <c>:state(...)</c> matching.</summary>
     public unsafe UIStateId? ResolveState(string name)
     {

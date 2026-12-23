@@ -288,9 +288,6 @@ pub struct MountedUIInstance {
     pub presentation_revision: u64,
     /// Cached parsed selector lists for queries against this canvas.
     pub selectors: select::SelectorCache,
-    /// Detached dynamically created or cloned element subtrees owned by this
-    /// canvas until appended or unmounted.
-    pub(crate) detached_elements: Vec<Entity>,
 }
 
 impl MountedUIInstance {
@@ -425,7 +422,6 @@ impl MountedUIInstance {
             semantics: UISemanticTree::default(),
             presentation_revision: 0,
             selectors: select::SelectorCache::default(),
-            detached_elements: Vec::new(),
         };
         // An unwritten hidden binding starts hidden so an element guarded by
         // `acacia-bind-hidden` never flashes visible on the first frame.
@@ -474,11 +470,6 @@ impl MountedUIInstance {
         for template in self.item_templates.iter() {
             if world.is_alive(template.root) {
                 world.despawn_recursive(template.root);
-            }
-        }
-        for &entity in &self.detached_elements {
-            if world.is_alive(entity) {
-                world.despawn_recursive(entity);
             }
         }
     }

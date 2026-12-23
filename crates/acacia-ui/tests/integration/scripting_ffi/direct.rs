@@ -11,9 +11,8 @@ use acacia_ui_api::{
 };
 use acacia_ui_ffi::{
     UIDomFallback, acacia_ui_binding_get, acacia_ui_binding_set, acacia_ui_collection_find_item,
-    acacia_ui_collection_replace, acacia_ui_document_create_element, acacia_ui_document_get_element_by_id,
-    acacia_ui_document_is_mounted, acacia_ui_element_append, acacia_ui_element_get_selected_keys,
-    acacia_ui_element_get_text_content, acacia_ui_element_remove, acacia_ui_element_set_text_content,
+    acacia_ui_collection_replace, acacia_ui_document_get_element_by_id, acacia_ui_document_is_mounted,
+    acacia_ui_element_get_selected_keys, acacia_ui_element_get_text_content, acacia_ui_element_set_text_content,
     bind_dom_fallback,
 };
 
@@ -87,41 +86,6 @@ fn per_call_dom_exports_resolve_elements_mutate_text_and_reject_stale_handles() 
 
         assert_eq!(write_text(canvas, label, "Hero"), Ok(true));
         assert_eq!(read_text(canvas, label), Ok("Hero".to_owned()));
-
-        // Dynamic topology via create_element / append / remove works through per-call FFI.
-        let mut created = FfiEntity(0);
-        assert_eq!(
-            // SAFETY: `"span"` is valid UTF-8 for 4 bytes.
-            unsafe {
-                acacia_ui_document_create_element(FfiEntity::from(canvas), b"span".as_ptr(), 4, Out::from(&mut created))
-            },
-            StatusCode::Ok
-        );
-        let span = Entity::from(created);
-        assert_eq!(write_text(canvas, span, "Dynamic"), Ok(true));
-        assert_eq!(read_text(canvas, span), Ok("Dynamic".to_owned()));
-        let mut panel = FfiEntity(0);
-        assert_eq!(
-            // SAFETY: `"panel"` is valid UTF-8 for 5 bytes.
-            unsafe {
-                acacia_ui_document_get_element_by_id(
-                    FfiEntity::from(canvas),
-                    b"panel".as_ptr(),
-                    5,
-                    Out::from(&mut panel),
-                )
-            },
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_ui_element_append(FfiEntity::from(canvas), panel, created),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_ui_element_remove(FfiEntity::from(canvas), created),
-            StatusCode::Ok
-        );
-        assert_eq!(read_text(canvas, span), Err(StatusCode::EntityDead));
 
         scope.with_mut(|world| {
             world.resource_mut::<acacia_ui_mount::UIDocumentStore>().remove(canvas);
@@ -299,6 +263,23 @@ fn per_call_collection_projection_and_typed_selection_share_document_scoped_bind
         );
         assert_eq!(has_value, 0);
         assert_eq!(len, 0);
+
+        // A row the collection takes away leaves its handles dead.
+        let no_records = encode_collection_records(&[]).unwrap();
+        assert_eq!(
+            // SAFETY: `no_records` is valid for its length.
+            unsafe {
+                acacia_ui_collection_replace(
+                    FfiEntity::from(canvas),
+                    UICollectionId::from_name("choices").value(),
+                    no_records.as_ptr(),
+                    no_records.len() as i32,
+                    Out::from(&mut changed),
+                )
+            },
+            StatusCode::Ok
+        );
+        assert_eq!(read_text(canvas, Entity::from(option)), Err(StatusCode::EntityDead));
     })
     .expect("no world is bound");
 }

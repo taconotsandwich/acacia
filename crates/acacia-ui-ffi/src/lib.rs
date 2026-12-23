@@ -38,20 +38,18 @@ pub use render_texture::{acacia_ui_element_render_texture_set, acacia_ui_element
 #[path = "ui/document.rs"]
 mod document;
 pub use document::{
-    acacia_ui_document_active_element, acacia_ui_document_clear_focus, acacia_ui_document_create_element,
-    acacia_ui_document_element_from_point, acacia_ui_document_get_element, acacia_ui_document_get_element_by_id,
-    acacia_ui_document_get_instance, acacia_ui_document_is_mounted, acacia_ui_document_move_focus,
-    acacia_ui_document_query_selector, acacia_ui_document_query_selector_all, acacia_ui_document_resolve_state,
-    acacia_ui_document_root,
+    acacia_ui_document_active_element, acacia_ui_document_clear_focus, acacia_ui_document_element_from_point,
+    acacia_ui_document_get_element, acacia_ui_document_get_element_by_id, acacia_ui_document_get_instance,
+    acacia_ui_document_is_mounted, acacia_ui_document_move_focus, acacia_ui_document_query_selector,
+    acacia_ui_document_query_selector_all, acacia_ui_document_resolve_state, acacia_ui_document_root,
 };
 
 #[path = "ui/element.rs"]
 mod element;
 pub use element::{
-    acacia_ui_element_append, acacia_ui_element_clone_node, acacia_ui_element_get_attribute,
-    acacia_ui_element_get_text_content, acacia_ui_element_has_attribute, acacia_ui_element_id,
-    acacia_ui_element_parent_element, acacia_ui_element_query_selector, acacia_ui_element_query_selector_all,
-    acacia_ui_element_remove, acacia_ui_element_remove_attribute, acacia_ui_element_set_attribute,
+    acacia_ui_element_get_attribute, acacia_ui_element_get_text_content, acacia_ui_element_has_attribute,
+    acacia_ui_element_id, acacia_ui_element_parent_element, acacia_ui_element_query_selector,
+    acacia_ui_element_query_selector_all, acacia_ui_element_remove_attribute, acacia_ui_element_set_attribute,
     acacia_ui_element_set_text_content, acacia_ui_element_tag_name,
 };
 
@@ -154,7 +152,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_document_query_selector,
         acacia_ui_document_query_selector_all,
         acacia_ui_document_element_from_point,
-        acacia_ui_document_create_element,
         acacia_ui_document_resolve_state,
         acacia_ui_document_clear_focus,
         acacia_ui_document_move_focus,
@@ -163,9 +160,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_element_tag_name,
         acacia_ui_element_id,
         acacia_ui_element_parent_element,
-        acacia_ui_element_append,
-        acacia_ui_element_remove,
-        acacia_ui_element_clone_node,
         acacia_ui_element_get_text_content,
         acacia_ui_element_set_text_content,
         acacia_ui_element_get_attribute,

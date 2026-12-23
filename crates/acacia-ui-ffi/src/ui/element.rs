@@ -6,16 +6,13 @@ use acacia_ui_mount::components::UIElement;
 use acacia_ui_mount::dom::ops::{
     get_attribute, has_attribute, remove_attribute, set_attribute, set_text_content, text_content,
 };
-use acacia_ui_mount::dom::topology::{append_element, clone_node, remove_element};
 use acacia_ui_mount::ecs_dom::ui_parent;
 use acacia_ui_mount::presentation::element_of;
 
 use super::helpers::{
     finish_bool_write, no_world_status, optional_ffi_entity, read_utf8_arg, require_out, resolve_canvas_arg,
-    resolve_canvas_in_world, ui_error_status, with_instance_read, with_instance_write, write_bytes_out,
-    write_entities_out,
+    with_instance_read, with_instance_write, write_bytes_out, write_entities_out,
 };
-use super::with_world_mut;
 
 /// # Safety
 /// `selector_ptr` must point to `selector_len` readable UTF-8 bytes when `selector_len > 0`.
@@ -172,72 +169,6 @@ pub extern "C" fn acacia_ui_element_parent_element(
         match res {
             Ok(parent) => {
                 out_parent.write(optional_ffi_entity(parent));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_ui_element_append(canvas: FfiEntity, parent: FfiEntity, child: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let parent_entity = Entity::from(parent);
-        let child_entity = Entity::from(child);
-        let Some(res) = with_world_mut(|world| {
-            let canvas_entity = resolve_canvas_in_world(world, canvas, parent_entity)?;
-            append_element(world, canvas_entity, parent_entity, child_entity).map_err(ui_error_status)
-        }) else {
-            return no_world_status();
-        };
-        match res {
-            Ok(()) => StatusCode::Ok,
-            Err(status) => status,
-        }
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_ui_element_remove(canvas: FfiEntity, element: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let element_entity = Entity::from(element);
-        let Some(res) = with_world_mut(|world| {
-            let canvas_entity = resolve_canvas_in_world(world, canvas, element_entity)?;
-            remove_element(world, canvas_entity, element_entity).map_err(ui_error_status)
-        }) else {
-            return no_world_status();
-        };
-        match res {
-            Ok(()) => StatusCode::Ok,
-            Err(status) => status,
-        }
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_ui_element_clone_node(
-    canvas: FfiEntity,
-    element: FfiEntity,
-    deep: u8,
-    out_element: Out<'_, FfiEntity>,
-) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if let Err(status) = require_out("out_element", &out_element) {
-            return status;
-        }
-        let element_entity = Entity::from(element);
-        let Some(res) = with_world_mut(|world| {
-            let canvas_entity = resolve_canvas_in_world(world, canvas, element_entity)?;
-            clone_node(world, canvas_entity, element_entity, deep != 0).map_err(ui_error_status)
-        }) else {
-            return no_world_status();
-        };
-        match res {
-            Ok(cloned) => {
-                out_element.write(FfiEntity::from(cloned));
                 StatusCode::Ok
             }
             Err(status) => status,

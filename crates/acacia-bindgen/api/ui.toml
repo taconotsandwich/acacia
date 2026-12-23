@@ -320,17 +320,6 @@ params = [
 doc = "Write the topmost live element in canvas at logical window coordinates (x, y)."
 
 [[functions]]
-name = "acacia_ui_document_create_element"
-returns = "StatusCode"
-params = [
-    { name = "canvas", type = "Entity" },
-    { name = "tag_ptr", type = "*const u8" },
-    { name = "tag_len", type = "i32" },
-    { name = "out_element", type = "*mut Entity", web_single_value = true },
-]
-doc = "Create a detached UI element of tag name owned by canvas."
-
-[[functions]]
 name = "acacia_ui_document_resolve_state"
 returns = "StatusCode"
 params = [
@@ -360,7 +349,7 @@ params = [
 doc = "Move keyboard focus in direction on canvas and write the newly focused element or placeholder."
 
 # ---------------------------------------------------------------------------
-# Element queries, metadata & topology
+# Element queries & metadata
 # ---------------------------------------------------------------------------
 
 [[functions]]
@@ -422,36 +411,6 @@ params = [
     { name = "out_parent", type = "*mut Entity" },
 ]
 doc = "Write the parent element of element inside canvas, or placeholder for root/detached."
-
-[[functions]]
-name = "acacia_ui_element_append"
-returns = "StatusCode"
-params = [
-    { name = "canvas", type = "Entity" },
-    { name = "parent", type = "Entity" },
-    { name = "child", type = "Entity" },
-]
-doc = "Append child as the last child of parent within canvas."
-
-[[functions]]
-name = "acacia_ui_element_remove"
-returns = "StatusCode"
-params = [
-    { name = "canvas", type = "Entity" },
-    { name = "element", type = "Entity" },
-]
-doc = "Remove and despawn element (and its descendants) from canvas."
-
-[[functions]]
-name = "acacia_ui_element_clone_node"
-returns = "StatusCode"
-params = [
-    { name = "canvas", type = "Entity" },
-    { name = "element", type = "Entity" },
-    { name = "deep", type = "u8" },
-    { name = "out_element", type = "*mut Entity" },
-]
-doc = "Clone element (shallow or deep) into a detached element owned by canvas."
 
 # ---------------------------------------------------------------------------
 # Element content, attributes, classes & inline styles

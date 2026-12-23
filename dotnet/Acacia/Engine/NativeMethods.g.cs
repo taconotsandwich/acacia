@@ -48052,30 +48052,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Create a detached UI element of tag name owned by canvas.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_create_element")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_document_create_element_native(Entity canvas, IntPtr tag_ptr, int tag_len, IntPtr out_element);
-
-    internal static StatusCode acacia_ui_document_create_element(Entity canvas, IntPtr tag_ptr, int tag_len, IntPtr out_element)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_ui_document_create_element_native(canvas, tag_ptr, tag_len, out_element);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_ui_document_create_element_native(canvas, tag_ptr, tag_len, out_element);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_create_element", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Intern a CSS custom state name for :state(...) matching (0 when empty).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_resolve_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -48263,78 +48239,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_parent_element", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Append child as the last child of parent within canvas.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_append")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_element_append_native(Entity canvas, Entity parent, Entity child);
-
-    internal static StatusCode acacia_ui_element_append(Entity canvas, Entity parent, Entity child)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_ui_element_append_native(canvas, parent, child);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_ui_element_append_native(canvas, parent, child);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_append", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Remove and despawn element (and its descendants) from canvas.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_remove")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_element_remove_native(Entity canvas, Entity element);
-
-    internal static StatusCode acacia_ui_element_remove(Entity canvas, Entity element)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_ui_element_remove_native(canvas, element);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_ui_element_remove_native(canvas, element);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_remove", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Clone element (shallow or deep) into a detached element owned by canvas.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_clone_node")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_element_clone_node_native(Entity canvas, Entity element, byte deep, IntPtr out_element);
-
-    internal static StatusCode acacia_ui_element_clone_node(Entity canvas, Entity element, byte deep, IntPtr out_element)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_ui_element_clone_node_native(canvas, element, deep, out_element);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_ui_element_clone_node_native(canvas, element, deep, out_element);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_clone_node", __ffiStart);
         }
     }
 
