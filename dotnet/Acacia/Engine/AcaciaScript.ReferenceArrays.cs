@@ -61,6 +61,7 @@ public abstract partial class AcaciaScript
     /// <summary>
     /// Read one <see cref="AssetRef{T}"/> element; an all-zero slot is <see cref="AssetRef{T}.Empty"/>.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected AssetRef<T> ReadArrayElementAssetRef<T>(uint fieldId, string name, int index)
         where T : Asset
     {
@@ -72,6 +73,7 @@ public abstract partial class AcaciaScript
     }
 
     /// <summary>Overwrite one <see cref="AssetRef{T}"/> element, restamping the field.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteArrayElementAssetRef<T>(uint fieldId, string name, int index, AssetRef<T> value)
         where T : Asset
     {
@@ -82,6 +84,7 @@ public abstract partial class AcaciaScript
     }
 
     /// <summary>Read one node-reference element, resolving the live node; empty/dead/mismatch is <c>null</c>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected T? ReadArrayElementNode<T>(uint fieldId, string name, int index)
         where T : Node
     {
@@ -95,6 +98,7 @@ public abstract partial class AcaciaScript
     }
 
     /// <summary>Overwrite one node-reference element, storing the node's id (empty for null/dead).</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteArrayElementNodeRef(uint fieldId, string name, int index, Node? node)
     {
         if (!ScriptThread.IsCurrent)
@@ -110,6 +114,7 @@ public abstract partial class AcaciaScript
     }
 
     /// <summary>Read one component-reference element via the owning node; empty/dead/missing is <c>null</c>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected T? ReadArrayElementComponent<T>(uint fieldId, string name, int index)
         where T : Component
     {
@@ -127,6 +132,7 @@ public abstract partial class AcaciaScript
     /// <summary>
     /// Overwrite one component-reference element, storing the OWNING node's id (empty for null/dead).
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteArrayElementComponentRef(uint fieldId, string name, int index, Component? component)
     {
         if (!ScriptThread.IsCurrent)
@@ -142,6 +148,7 @@ public abstract partial class AcaciaScript
     }
 
     /// <summary>Replace a whole <see cref="AssetRef{T}"/> array field, restamping the field.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteArrayAssetRefValue<T>(uint fieldId, string name, AssetRef<T>[]? value)
         where T : Asset
     {
@@ -160,6 +167,7 @@ public abstract partial class AcaciaScript
     }
 
     /// <summary>Replace a whole node-reference array field, restamping the field.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteArrayNodeRefValue(uint fieldId, string name, Node[]? value)
     {
         if (!ScriptThread.IsCurrent)
@@ -177,6 +185,7 @@ public abstract partial class AcaciaScript
     }
 
     /// <summary>Replace a whole component-reference array field, restamping the field.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteArrayComponentRefValue(uint fieldId, string name, Component[]? value)
     {
         if (!ScriptThread.IsCurrent)
@@ -223,9 +232,11 @@ public abstract partial class AcaciaScript
     /// instance (after an ALC hot-reload, or a clone) starts with a null cache and
     /// re-binds lazily, so the shim never outlives the instance it is bound to.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected AcaciaScriptList<T> CreateListShim<T>(uint fieldId, string name, byte elementTag, bool isStringElement) =>
         new AcaciaScriptList<T>(this, fieldId, name, elementTag, isStringElement);
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected AcaciaScriptList<T> CreateAggregateListShim<T>(
         uint fieldId,
         string name,
@@ -233,6 +244,7 @@ public abstract partial class AcaciaScript
         Func<byte[], T> decode
     ) => new(this, fieldId, name, ScriptCollectionCodec<T>.CreateAggregate(encode, decode));
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected AcaciaScriptList<T> CreateSerializedReferenceListShim<T>(uint fieldId, string name)
         where T : class =>
         new(
@@ -242,6 +254,7 @@ public abstract partial class AcaciaScript
             ScriptCollectionCodec<T>.CreateReferenceRid()
         );
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeSerializedReferenceList<T>(
         uint fieldId,
         string name,
@@ -252,6 +265,7 @@ public abstract partial class AcaciaScript
             .For(this)
             .ReplaceWholeList(fieldId, name, value, ScriptCollectionCodec<T>.CreateReferenceRid());
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected T? ReadSerializedReferenceArrayElement<T>(uint fieldId, string name, int index)
         where T : class
     {
@@ -260,14 +274,17 @@ public abstract partial class AcaciaScript
         return ScriptReferenceCollectionStorageBackend.For(this).ReadReferenceArrayElement<T>(fieldId, name, index);
     }
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteSerializedReferenceArrayElement<T>(uint fieldId, string name, int index, T? value)
         where T : class =>
         ScriptReferenceCollectionStorageBackend.For(this).WriteReferenceArrayElement(fieldId, name, index, value);
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeSerializedReferenceArray<T>(uint fieldId, string name, T[]? value)
         where T : class =>
         ScriptReferenceCollectionStorageBackend.For(this).ReplaceWholeReferenceArray(fieldId, name, value);
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected AcaciaScriptDictionary<TKey, TValue> CreateSerializedReferenceDictionaryValueShim<TKey, TValue>(
         uint fieldId,
         string name,
@@ -285,6 +302,7 @@ public abstract partial class AcaciaScript
             ScriptCollectionCodec<TValue>.CreateReferenceRid()
         );
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeSerializedReferenceDictionary<TKey, TValue>(
         uint fieldId,
         string name,
@@ -305,6 +323,7 @@ public abstract partial class AcaciaScript
                 ScriptCollectionCodec<TValue>.CreateReferenceRid()
             );
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected AcaciaScriptHashSet<T> CreateSerializedReferenceHashSetShim<T>(uint fieldId, string name)
         where T : class =>
         new(
@@ -314,6 +333,7 @@ public abstract partial class AcaciaScript
             ScriptCollectionCodec<T>.CreateReferenceRid()
         );
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeSerializedReferenceHashSet<T>(
         uint fieldId,
         string name,
@@ -324,6 +344,7 @@ public abstract partial class AcaciaScript
             .For(this)
             .ReplaceWholeSet(fieldId, name, value, ScriptCollectionCodec<T>.CreateReferenceRid());
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected int ReadReferenceAggregateArrayLength<T>(
         uint fieldId,
         string name,
@@ -338,6 +359,7 @@ public abstract partial class AcaciaScript
                 CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: false)
             );
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected T ReadReferenceAggregateArrayElement<T>(
         uint fieldId,
         string name,
@@ -354,6 +376,7 @@ public abstract partial class AcaciaScript
                 CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: false)
             );
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteReferenceAggregateArrayElement<T>(
         uint fieldId,
         string name,
@@ -372,6 +395,7 @@ public abstract partial class AcaciaScript
                 CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: false)
             );
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteWholeReferenceAggregateArray<T>(
         uint fieldId,
         string name,

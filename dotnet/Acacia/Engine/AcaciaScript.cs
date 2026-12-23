@@ -60,6 +60,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
 
     internal ulong AttachmentIdentity => _attachmentIdentity;
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected virtual ulong WovenScriptLayoutId => 0;
 
     internal ulong ScriptLayoutId
@@ -220,6 +221,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
     }
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected T ReadFixedField<T>(uint fieldId, int offset, int width)
         where T : unmanaged
     {
@@ -227,6 +229,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         return OwnerCache.ReadFixed<T>(fieldId, offset, width);
     }
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteFixedField<T>(uint fieldId, int offset, int width, T value)
         where T : unmanaged
     {
@@ -234,6 +237,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         OwnerCache.WriteFixed(fieldId, offset, width, value);
     }
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected T? ReadSerializedReferenceField<T>(uint fieldId, int offset, string storageName)
         where T : class
     {
@@ -289,6 +293,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         );
     }
 
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteSerializedReferenceField<T>(uint fieldId, int offset, string storageName, T? value)
         where T : class
     {
@@ -346,6 +351,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// all-zero slot resolves to <see cref="AssetRef{T}.Empty"/> (asset ids are
     /// stable, so no world lookup is involved).
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected AssetRef<T> ReadAssetRefField<T>(uint fieldId, int offset)
         where T : Asset
     {
@@ -354,6 +360,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     }
 
     /// <summary>Write an <see cref="AssetRef{T}"/> field to its 16-byte blob slot.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteAssetRefField<T>(uint fieldId, int offset, AssetRef<T> value)
         where T : Asset => WriteRefFieldGuid(fieldId, offset, value.Id.Value);
 
@@ -362,6 +369,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// live node through <see cref="World.TryGetNode"/>. An empty slot, a
     /// despawned target, or a dimensional-type mismatch resolves to <c>null</c>.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected T? ReadNodeRefField<T>(uint fieldId, int offset)
         where T : Node
     {
@@ -375,6 +383,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// Write a node reference field, storing the target node's NodeId (or
     /// <see cref="Guid.Empty"/> when the node is null or no longer alive).
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteNodeRefField(uint fieldId, int offset, Node? node) =>
         WriteRefFieldGuid(fieldId, offset, node is { IsAlive: true } ? node.Id.Value : Guid.Empty);
 
@@ -384,6 +393,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// found. An empty slot, a despawned node, or a missing component resolves to
     /// <c>null</c>.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected T? ReadComponentRefField<T>(uint fieldId, int offset)
         where T : Component
     {
@@ -399,6 +409,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// Write a component reference field, storing the OWNING node's NodeId (or
     /// <see cref="Guid.Empty"/> when the component is null or no longer alive).
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteComponentRefField(uint fieldId, int offset, Component? component) =>
         WriteRefFieldGuid(fieldId, offset, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
 
@@ -432,6 +443,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// <see cref="AcaciaScript"/> subclasses
     /// in the game assembly and invoke this through <c>this</c>. Never authored API.
     /// </remarks>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected string? ReadStringField(ref ScriptStringFieldCache cache, uint fieldId, string name)
     {
         // Thread check first, cheap and never compiled out — a woven accessor that
@@ -456,6 +468,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// <paramref name="cache"/> so the just-written value reads back without
     /// re-materialising until native storage changes again.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     protected void WriteStringField(ref ScriptStringFieldCache cache, uint fieldId, string name, string? value)
     {
         if (!ScriptThread.IsCurrent)
