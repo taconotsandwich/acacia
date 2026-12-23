@@ -140,7 +140,10 @@ fn desktop_runtime_features_keep_client_packages() {
 
 /// The C# defines a player build of `packages` compiles with for `role`.
 fn player_defines(packages: &acacia_engine_packages::ResolvedEnginePackages, role: RuntimeRole) -> String {
-    managed_build_defines(Some(&runtime_engine_package_ids_for_build(packages, role)), role)
+    managed_build_defines(
+        Some(&acacia_engine_packages::engine_packages_for_role(packages, role.is_server())),
+        role,
+    )
 }
 
 fn assert_managed_defines_match_native_runtime_packages(

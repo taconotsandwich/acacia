@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt;
 
 #[path = "play_image/process_fixture.rs"]
 mod process_fixture;
-use process_fixture::run_in_subprocess;
+use process_fixture::{run_in_subprocess, run_in_subprocess_with};
 
 fn fixture() -> (tempfile::TempDir, ProjectImageBuild) {
     let project = tempfile::tempdir().unwrap();
@@ -16,13 +16,18 @@ fn fixture() -> (tempfile::TempDir, ProjectImageBuild) {
 fn fixture_build(project: &Path, switches: &str) -> ProjectImageBuild {
     write_project(project, switches);
     crate::cargo_workspace::write_default(project, &[]).unwrap();
+    role_build(project, RuntimeRole::Client)
+}
+
+/// The Play image build of one role of a written project.
+fn role_build(project: &Path, role: RuntimeRole) -> ProjectImageBuild {
     let build = ProjectImageBuild::generate(
         project,
         &[],
         ProjectImageBuildOptions {
             target: None,
             release: false,
-            role: RuntimeRole::Client,
+            role,
             mode: ScriptImageMode::Play,
             tests: ProjectTestImage::None,
         },
@@ -119,7 +124,9 @@ fn selection_changes_require_a_new_image_but_equivalent_edits_keep_it() {
     let build = fixture_build(project.path(), "parallel = false");
     assert!(matches!(
         load_for_play(project.path()),
-        Err(PlayImageError::InputsChanged)
+        Err(PlayImageError::InputsChanged {
+            role: RuntimeRole::Client
+        })
     ));
     emitter(&build, "exit 9");
     let error = build.publish(None, &|| false).unwrap_err();
@@ -162,7 +169,9 @@ fn switch_edits_during_a_build_cannot_publish_the_stale_image() {
     assert_eq!(std::fs::read(pointer).unwrap(), before);
     assert!(matches!(
         load_for_play(project.path()),
-        Err(PlayImageError::InputsChanged)
+        Err(PlayImageError::InputsChanged {
+            role: RuntimeRole::Client
+        })
     ));
 }
 
@@ -189,24 +198,6 @@ fn a_descriptor_cannot_select_an_executable_outside_its_project_images() {
 }
 
 #[test]
-fn server_metadata_does_not_replace_the_client_play_image() {
-    if run_in_subprocess() {
-        return;
-    }
-    let (temp, mut build) = fixture();
-    emitter(&build, &manifest_emission());
-    let client = build.publish(None, &|| false).unwrap();
-    build.role = RuntimeRole::Server;
-    emitter(&build, &format!("{}\nexit 0", manifest_emission()));
-    let server = build.publish(None, &|| false).unwrap();
-    assert_ne!(client.executable, server.executable);
-    assert_eq!(
-        ProjectPlayImage::load(temp.path()).unwrap().executable,
-        client.executable
-    );
-}
-
-#[test]
 fn inspection_publishes_metadata_without_replacing_editor_play() {
     if run_in_subprocess() {
         return;
@@ -216,14 +207,19 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
     emitter(&play, &valid);
     let current = play.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(play.root.join("current.json")).unwrap();
-    for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
+    for (role, tests) in [
+        (RuntimeRole::Client, ProjectTestImage::None),
+        (RuntimeRole::Client, ProjectTestImage::App),
+        (RuntimeRole::Client, ProjectTestImage::Editor),
+        (RuntimeRole::Server, ProjectTestImage::None),
+    ] {
         let inspection = ProjectImageBuild::generate(
             temp.path(),
             &[],
             ProjectImageBuildOptions {
                 target: None,
                 release: false,
-                role: RuntimeRole::Client,
+                role,
                 mode: ScriptImageMode::Inspection,
                 tests,
             },
@@ -338,6 +334,7 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
     // existing source file as the witness that a waiting build writes nothing.
     let (root, _held_lock) = lock_build(
         &project_root,
+        RuntimeRole::Client,
         ScriptImageMode::Play,
         ProjectTestImage::None,
         None,
@@ -478,6 +475,7 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
         matches!(
             load_err,
             PlayImageError::EngineChanged {
+                role: RuntimeRole::Client,
                 ref root,
                 ref built,
                 ref current,
@@ -488,7 +486,7 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
     assert_eq!(
         load_err.to_string(),
         format!(
-            "project Play image was built against engine {first} at {}, which is now {second}; \
+            "project Play client image was built against engine {first} at {}, which is now {second}; \
              rebuild the Play image",
             build.engine_root.display()
         )
@@ -679,6 +677,9 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
 #[path = "play_image/locks.rs"]
 mod locks;
 
+#[path = "play_image/roles.rs"]
+mod roles;
+
 fn publish_distinct(build: &ProjectImageBuild, body: &str) -> ProjectPlayImage {
     emitter(build, &format!("{}\n# {body}", manifest_emission()));
     build.publish(None, &|| false).unwrap()
@@ -739,22 +740,4 @@ fn the_image_just_published_is_never_removed_even_when_it_is_the_oldest() {
 
     assert_eq!(again.executable, first.executable);
     assert!(again.executable.is_file());
-}
-
-#[test]
-fn server_publications_never_remove_the_image_the_receipt_names() {
-    if run_in_subprocess() {
-        return;
-    }
-    let (temp, mut build) = fixture();
-    let client = publish_distinct(&build, "client");
-    build.role = RuntimeRole::Server;
-    publish_distinct(&build, "server one");
-    publish_distinct(&build, "server two");
-
-    assert!(client.executable.is_file());
-    assert_eq!(
-        ProjectPlayImage::load(temp.path()).unwrap().executable,
-        client.executable
-    );
 }

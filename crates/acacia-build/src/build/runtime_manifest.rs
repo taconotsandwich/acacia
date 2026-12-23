@@ -1,10 +1,9 @@
 use acacia_app::SettingsScope;
 use acacia_core::SoftwareAdapterPolicy;
-use acacia_engine_packages::{EnginePackageDomain, catalog, package_spec};
+use acacia_engine_packages::{EnginePackageDomain, catalog, engine_package_runs_in_role, package_spec};
 use acacia_loader::{GraphicsManifest, RendererManifest, RuntimeManifest, StartupWorldPaths};
 use acacia_project::manifest::{PersistenceSection, load_persistence_settings};
 
-use super::runtime::engine_package_runs_in_role;
 use crate::build::BuildContext;
 use crate::error::{AssetBuildError, BuildError};
 
@@ -225,7 +224,7 @@ pub(super) fn declaring_packages(key: &str) -> impl Iterator<Item = &'static str
 /// role, if enabled. Empty means no player of the role registers it.
 fn provider_owner_packages(ctx: &BuildContext, key: &str) -> Vec<&'static str> {
     declaring_packages(key)
-        .filter(|package| engine_package_runs_in_role(package, ctx.role))
+        .filter(|package| engine_package_runs_in_role(package, ctx.role.is_server()))
         .collect()
 }
 

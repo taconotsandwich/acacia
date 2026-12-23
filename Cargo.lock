@@ -2448,6 +2448,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
+ "acacia-engine-identity",
  "acacia-inspection",
  "acacia-node",
  "acacia-paths",

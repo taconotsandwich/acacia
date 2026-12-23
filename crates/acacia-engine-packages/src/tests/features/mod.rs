@@ -1,8 +1,8 @@
 use super::{cargo_feature_env_var, packages_enabled_by_cargo_features_with};
 use crate::{
-    CargoFeatureContext, cargo_feature_context_for_crate, cargo_features_for_packages,
-    generated_cargo_features_for_context, generated_default_cargo_features_for_context, resolve_engine_packages,
-    scoped_cargo_features,
+    CargoFeatureContext, cargo_feature_context_for_crate, cargo_features_for_packages, engine_package_runs_in_role,
+    engine_packages_for_role, generated_cargo_features_for_context, generated_default_cargo_features_for_context,
+    resolve_engine_packages, scoped_cargo_features,
 };
 
 #[test]
@@ -133,4 +133,62 @@ fn crate_names_map_to_their_cargo_feature_context() {
     for unknown in ["", "acacia-ecs", "acacia-dev-fixtures"] {
         assert_eq!(cargo_feature_context_for_crate(unknown), None, "{unknown}");
     }
+}
+
+#[test]
+fn a_package_runs_in_the_roles_the_catalog_gives_it_runtime_features_for() {
+    for (package, client, server) in [
+        ("acacia-core", true, true),
+        ("acacia-networking", true, true),
+        ("acacia-tilemap", true, true),
+        ("acacia-rendering", true, false),
+        ("acacia-ui", true, false),
+        ("acacia-http-server", false, true),
+        // Runtime features for neither role: its C# surface is all it has.
+        ("acacia-http", true, true),
+    ] {
+        assert_eq!(
+            engine_package_runs_in_role(package, false),
+            client,
+            "{package} in a player"
+        );
+        assert_eq!(
+            engine_package_runs_in_role(package, true),
+            server,
+            "{package} in a server"
+        );
+    }
+}
+
+#[test]
+fn a_role_gets_its_enabled_packages_in_their_order() {
+    let packages = resolve_engine_packages(["acacia-ui", "acacia-http-server"]).unwrap();
+
+    assert_eq!(
+        packages.enabled(),
+        [
+            "acacia-core",
+            "acacia-http",
+            "acacia-http-server",
+            "acacia-input",
+            "acacia-rendering",
+            "acacia-ui",
+            "acacia-window",
+        ]
+    );
+    assert_eq!(
+        engine_packages_for_role(&packages, false),
+        [
+            "acacia-core",
+            "acacia-http",
+            "acacia-input",
+            "acacia-rendering",
+            "acacia-ui",
+            "acacia-window",
+        ]
+    );
+    assert_eq!(
+        engine_packages_for_role(&packages, true),
+        ["acacia-core", "acacia-http", "acacia-http-server"]
+    );
 }

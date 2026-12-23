@@ -73,10 +73,12 @@ Package: `acacia-editor`. Zone: tooling.
    is killed and reaped and the failure is kept for the calls that
    follow. Dropping the proxy retires its child, so no child outlives its
    host. A navmesh bake runs in a child of its own with a longer deadline.
-5. Play uses a project image when linked Rust scripts or the effective
+5. A client uses a project image when linked Rust scripts or the effective
    runtime switches require one. Projects without linked Rust scripts
-   and with the default selection use the prebuilt child. Image selection
-   and validation happen before any IPC request.
+   and with the default selection use the prebuilt child. A server never
+   does, since that child is linked as a client: without its image it is
+   an error. `PlayChild` runs the client. Image selection and validation
+   happen before any IPC request.
 6. Only the node the Inspector shows travels whole in a world diff; every
    other node travels as its outline. A mirror that missed a revision is
    answered with the whole world.
@@ -89,7 +91,8 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-rhi`, `acacia-scripting-core`, `acacia-window`, `memmap2`,
   `serde_json`, `uuid`; `rustix` on Linux and `mach2` on macOS for passing
   GPU memory handles. Dev-dependencies include `acacia-asset` (`authoring`)
-  for scratch import stores in backend equivalence tests.
+  for scratch import stores in backend equivalence tests and
+  `acacia-engine-identity` for published images in child selection tests.
 - Dependents: `acacia-editor`, `acacia-editor-runtime`,
   `acacia-editor-cli`, `acacia-play-child` and the package editor crates.
 

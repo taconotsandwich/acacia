@@ -1,13 +1,17 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acacia_inspection::{InspectionRequest, InspectionUnavailable, PlaySessionId};
+use acacia_project::{
+    manifest::ProjectManifest,
+    native_plugins::play_image::{ProjectPlayImage, image_root},
+};
 #[cfg(unix)]
 use acacia_rhi::{SharedMemoryHandle, SharedTextureMemory};
 
 use crate::backend_contract;
 use crate::frame_ring::FRAME_RING_SLOTS;
 use crate::ipc_backend::CHILD_PATH_VAR;
-use crate::play_child::reload_needs_restart;
+use crate::play_child::{project_executable, reload_needs_restart};
 use crate::{FrameDescriptor, PlayChild, PlayError, PlayModeBackend, PlayViewport, SharedFrameSlots};
 
 #[test]
@@ -100,6 +104,76 @@ fn missing_project_play_image_reports_native_scripts_not_built() {
         matches!(error, PlayError::NativeScriptsNotBuilt { .. }),
         "expected NativeScriptsNotBuilt, got {error:?}"
     );
+}
+
+/// Publish an image as a build does into `root`, a role's folder of `project`,
+/// with the fingerprint of that role's inputs and the engine of this editor,
+/// the only one whose images it runs.
+fn publish_image(project: &Path, root: &Path, fingerprint: impl serde::Serialize) -> PathBuf {
+    let directory = root.join("images/fixture");
+    std::fs::create_dir_all(&directory).expect("image folder");
+    for name in ["program", "scripts.json", "editor-declarations.json"] {
+        std::fs::write(directory.join(name), "{}").expect("image file");
+    }
+    let receipt = serde_json::json!({
+        "input_fingerprint": fingerprint,
+        "executable": directory.join("program"),
+        "manifest": directory.join("scripts.json"),
+        "editor_declarations": directory.join("editor-declarations.json"),
+        "project_root": project,
+        "script_crates": [],
+        "engine_source": {
+            "root": acacia_paths::engine_source_root(),
+            "identity": acacia_engine_identity::compiled(),
+        }
+    });
+    std::fs::write(root.join("current.json"), receipt.to_string()).expect("image receipt");
+    directory.join("program")
+}
+
+#[test]
+fn each_role_runs_and_holds_its_own_published_image() {
+    let scratch = scratch_project("parallel = false\n");
+    let project = scratch.path().canonicalize().expect("project root");
+    let manifest = ProjectManifest::load(&project).expect("project manifest");
+    let root = image_root(&project);
+    let client = publish_image(&project, &root, ProjectPlayImage::fingerprint(&manifest).unwrap());
+    let server = publish_image(
+        &project,
+        &root.join("server"),
+        ProjectPlayImage::server_fingerprint(&manifest).unwrap(),
+    );
+
+    for (is_server, expected) in [(false, client), (true, server)] {
+        let (executable, lease) = project_executable(&project, is_server).expect("published image");
+        assert_eq!(executable, expected.canonicalize().expect("published program"));
+        assert!(lease.is_some(), "a running image must be kept from pruning");
+    }
+}
+
+#[test]
+fn a_server_never_falls_back_to_the_prebuilt_child() {
+    let project = scratch_project("");
+
+    let error = project_executable(project.path(), true).expect_err("a server without its image must fail");
+
+    assert!(
+        matches!(&error, PlayError::NativeScriptsNotBuilt { project_root, .. } if project_root == project.path()),
+        "expected NativeScriptsNotBuilt, got {error:?}"
+    );
+}
+
+#[test]
+fn an_unreadable_plugin_crate_does_not_ask_either_role_for_a_build() {
+    let project = scratch_project("[native_plugins]\nsample = { path = \"plugins/missing\", importers = false }\n");
+    for server in [false, true] {
+        let error = project_executable(project.path(), server).expect_err("the plugin crate is missing");
+        assert!(
+            !matches!(error, PlayError::NativeScriptsNotBuilt { .. }),
+            "server={server}: {error:?}"
+        );
+        assert!(error.to_string().contains("sample"), "server={server}: {error}");
+    }
 }
 
 #[test]

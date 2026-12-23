@@ -60,7 +60,7 @@ impl PlayChild {
         if let Err(error) = self.stop_child() {
             tracing::warn!("previous Play session ended with an error: {error}");
         }
-        let (executable, lease) = project_executable(project_root)?;
+        let (executable, lease) = project_executable(project_root, false)?;
         let mut child = IpcPlayBackend::spawn(&executable)?;
         if let Some(viewport) = self.viewport {
             child.set_viewport(viewport)?;
@@ -212,7 +212,7 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
-        let (current, _lease) = project_executable(project_root)?;
+        let (current, _lease) = project_executable(project_root, false)?;
         if reload_needs_restart(self.executable.as_deref(), &current) {
             let world = self.proxy()?.snapshot()?;
             let run_mode = self.run_mode;
@@ -346,23 +346,37 @@ pub(crate) fn reload_needs_restart(running: Option<&Path>, current: &Path) -> bo
     running != Some(current)
 }
 
-fn project_executable(project_root: &Path) -> Result<(PathBuf, Option<ImageLease>), PlayError> {
-    use acacia_project::native_plugins::{play_image::ProjectPlayImage, resolve_native_plugins};
+/// The program Play runs for the project's client, or for its server, with the
+/// lease that keeps a published image. Only a client may run the prebuilt
+/// child, which is linked as one.
+pub(crate) fn project_executable(
+    project_root: &Path,
+    server: bool,
+) -> Result<(PathBuf, Option<ImageLease>), PlayError> {
+    use acacia_project::native_plugins::{
+        play_image::{PlayImageError, ProjectPlayImage},
+        resolve_native_plugins,
+    };
 
+    let not_built = |reason: PlayImageError| match reason {
+        // No build of the image makes an unreadable plugin crate readable.
+        PlayImageError::NativePlugin(error) => PlayError::backend(error.to_string()),
+        reason => PlayError::NativeScriptsNotBuilt {
+            project_root: project_root.to_path_buf(),
+            reason: reason.to_string(),
+        },
+    };
     let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
         .map_err(|error| PlayError::backend(error.to_string()))?;
-    let plugins = resolve_native_plugins(project_root, &manifest, None, &|| false)
-        .map_err(|error| PlayError::backend(error.to_string()))?;
-    if let Some(image) = ProjectPlayImage::load_for_play(project_root, &manifest, &plugins).map_err(|reason| {
-        PlayError::NativeScriptsNotBuilt {
-            project_root: project_root.to_path_buf(),
-            reason: reason.to_string(),
-        }
-    })? {
-        let lease = image.lease().map_err(|reason| PlayError::NativeScriptsNotBuilt {
-            project_root: project_root.to_path_buf(),
-            reason: reason.to_string(),
-        })?;
+    let image = if server {
+        Some(ProjectPlayImage::load_server_for_play(project_root, &manifest).map_err(not_built)?)
+    } else {
+        let plugins = resolve_native_plugins(project_root, &manifest, None, &|| false)
+            .map_err(|error| PlayError::backend(error.to_string()))?;
+        ProjectPlayImage::load_for_play(project_root, &manifest, &plugins).map_err(not_built)?
+    };
+    if let Some(image) = image {
+        let lease = image.lease().map_err(not_built)?;
         return Ok((image.executable, Some(lease)));
     }
     if let Some(path) = std::env::var_os(CHILD_PATH_VAR) {

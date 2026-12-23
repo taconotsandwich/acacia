@@ -24,7 +24,7 @@ mod shared_build;
 
 pub use engine_source::{EngineSource, EngineSourceError};
 pub use host_artifact::prepare_host_importer_artifacts;
-pub use runtime_build::build_runtime_plugins;
+pub use runtime_build::{build_runtime_plugins, build_server_play_image};
 pub use shared_build::{SharedBuildDir, directory as shared_build_directory};
 
 #[cfg(test)]
@@ -313,6 +313,18 @@ pub fn resolve_native_plugins(
     deadline: Option<std::time::Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
+    resolve_host_native_plugins(project_dir, manifest, RuntimeRole::Client, deadline, should_cancel)
+}
+
+/// The project's plugin crates for this host and one role. A project without
+/// one starts no process.
+fn resolve_host_native_plugins(
+    project_dir: &Path,
+    manifest: &ProjectManifest,
+    role: RuntimeRole,
+    deadline: Option<std::time::Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
     acacia_process_supervisor::check_cancellation("resolve native scripts", deadline, should_cancel)?;
     if !manifest
         .native_plugins
@@ -325,7 +337,7 @@ pub fn resolve_native_plugins(
         project_dir,
         manifest,
         &rustc_host_target(deadline, should_cancel)?,
-        RuntimeRole::Client,
+        role,
         deadline,
         should_cancel,
     )
