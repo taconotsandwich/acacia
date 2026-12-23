@@ -414,6 +414,18 @@ pub fn animator_2d_tick_system(
     }
 }
 
+#[cfg(feature = "native-scripts")]
+impl Animator2D {
+    /// The animator on `entity`, or `None` when the node is dead or has none.
+    /// A declared script declares `write` for [`Animator2D`].
+    pub fn of<'a>(
+        ctx: &'a mut acacia_script_host::ctx::ScriptCtx<'_>,
+        entity: acacia_ecs::Entity,
+    ) -> Option<&'a mut Self> {
+        ctx.get_on_mut::<Self>(entity)
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/animator/mod.rs"]
 mod tests;

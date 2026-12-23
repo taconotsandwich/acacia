@@ -9,6 +9,7 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	current_frame	self|fallible	s
 acacia-animation2d	Acacia.Engine	method	Animator2D	current_playback	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	is_playing	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	just_finished	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	of	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	pause	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	progress	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	query_playback	self	script

@@ -6,6 +6,7 @@ version = 4
 name = "acacia"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation3d",
  "acacia-app",
  "acacia-asset",
@@ -33,6 +34,24 @@ dependencies = [
  "cc",
  "serde",
  "thiserror",
+]
+
+[[package]]
+name = "acacia-animation2d"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-events",
+ "acacia-inspection",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-render2d",
+ "acacia-script-host",
+ "serde",
+ "uuid",
 ]
 
 [[package]]

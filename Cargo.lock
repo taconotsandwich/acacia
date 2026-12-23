@@ -96,6 +96,7 @@ dependencies = [
 name = "acacia-animation2d"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-app",
  "acacia-binary",
  "acacia-core",
@@ -105,6 +106,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render2d",
+ "acacia-script-host",
  "glam 0.34.2",
  "serde",
  "toml",

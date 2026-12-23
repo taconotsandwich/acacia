@@ -11,7 +11,9 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 - Owns the clip, its stored form `StoredSpriteAnimationClip`, and the
   playback helpers that define frame traversal for every reader.
 - Owns `Animator2D` playback: direct and owned plays, results in the
-  shared `acacia_core::playback` table, finish events.
+  shared `acacia_core::playback` table, finish events. With
+  `native-scripts`, `Animator2D::of` finds a node's animator for a Rust
+  script through `ScriptCtx`.
 - Draws nothing: the frame reaches `acacia-render2d`'s collect step
   through its effective-sprite registry, so this crate sits above
   `acacia-render2d` and the dependency stays one-way.
@@ -23,7 +25,7 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `clip` | `SpriteAnimationClip`, `StoredSpriteAnimationClip`, `PlaybackDirection`, `build_frame_offsets`, `playback_frame_at`, `playback_cycle_duration`, `playback_repeat_duration`, `ClipTiming` and `ClipPlaybackCursor`; built without `render` |
-| `animator` | `Animator2D`, `SpritePlayOptions`, `SpriteReplacement`, `Animator2DFinishedEvent`, `animator_2d_tick_system` |
+| `animator` | `Animator2D` (and `Animator2D::of` with `native-scripts`), `SpritePlayOptions`, `SpriteReplacement`, `Animator2DFinishedEvent`, `animator_2d_tick_system` |
 | `loader` | `SpriteAnimationClipLoader`: decodes baked `.acaciadata` records and turns frame ids into sprite handles and dependencies |
 | `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animator_2d_effective_sprite` under `ANIMATOR2D_OVERRIDE_ID`; `register_animator_2d_descriptor` |
 | `inspection` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview` |
@@ -83,7 +85,8 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 
 - `acacia-core`, `acacia-binary`, `acacia-loader`, `acacia-node`,
   `acacia-render2d`; `render` adds `acacia-ecs`, `acacia-events`,
-  `acacia-app`, `acacia-inspection`.
+  `acacia-app`, `acacia-inspection`; `native-scripts` adds
+  `acacia-script-host` for `ScriptCtx`.
 - Dependents: `acacia`, `acacia-runtime`, `acacia-tilemap`,
   `acacia-animation2d-ffi`, `acacia-animation2d-import`,
   `acacia-animation2d-editor`, `acacia-animation3d-editor`,
@@ -97,12 +100,16 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
   `acacia-animation2d-import` and `acacia-tilemap`.
 - `authoring`: authoring support in `acacia-binary`, `acacia-node` and
   `acacia-render2d`; turned on by `acacia-build`.
+- `native-scripts`: `render` and `Animator2D::of`; the `script` feature of
+  `acacia` turns it on.
 
 ## Testing
 
 - `src/tests/` mirrors the modules; `src/tests/animator/playback.rs`
-  holds the playback contract. `tests/integration/main.rs` drives
-  `collect_sprites` through the effective-sprite override.
+  holds the playback contract, and `src/tests/animator/lookup.rs` runs
+  `Animator2D::of` in a `ScriptHarness`, with `native-scripts` on in every
+  test build through the self dev-dependency. `tests/integration/main.rs`
+  drives `collect_sprites` through the effective-sprite override.
 - Steps: `breadth.acacia-animation2d`; the sprite `animation.playback.*`
   and the `animation.assets.*` steps in `.config/just/verify/animation.just`
   and the sprite `animation.inspection.*` steps in

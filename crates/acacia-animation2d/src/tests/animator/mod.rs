@@ -254,4 +254,5 @@ fn animator2d_tick_system_isolates_game_real_and_custom_clocks() {
     assert_eq!(app.world.get_component::<Animator2D>(cutscene_e).unwrap().time(), 0.5);
 }
 
+mod lookup;
 mod playback;
