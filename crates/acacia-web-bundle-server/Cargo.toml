@@ -6,10 +6,12 @@ license = "MPL-2.0"
 publish = false
 
 [dependencies]
-thiserror.workspace = true
-
-[dev-dependencies]
+acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
+serde.workspace = true
+serde_json.workspace = true
 tempfile.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

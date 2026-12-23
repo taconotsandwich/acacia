@@ -92,10 +92,11 @@ const posts = [];
 const written = [];
 const frames = ['{"id":1,"request":"Shutdown"}'];
 globalThis.addEventListener = () => {};
+globalThis.location = {search: ''};
 globalThis.fetch = async (url, options) => {
     if (url === '/__acacia_test/next') return {status: 200, text: async () => frames.shift()};
     // Slower than the answer: only waiting for it keeps the two in order.
-    if (url === '/__acacia_test/console') await new Promise(resolve => setTimeout(resolve, 20));
+    if (url === '/__acacia/console/') await new Promise(resolve => setTimeout(resolve, 20));
     posts.push({url, body: options.body});
     return {status: 204};
 };
@@ -109,7 +110,7 @@ globalThis.__acaciaTestExchange = async request => {
 "#;
     const CHECK: &str = r#"
 const lines = posts
-    .filter(post => post.url === '/__acacia_test/console')
+    .filter(post => post.url === '/__acacia/console/')
     .flatMap(post => JSON.parse(post.body));
 if (lines.length !== 3) throw new Error(`console lines posted before the answer: ${JSON.stringify(lines)}`);
 const [error, warning, info] = lines;
@@ -127,7 +128,7 @@ if (written.length !== 1 || written[0][0] !== 'caught') {
 }
 "#;
     let (_root, mut server, _control, address) = session();
-    let served = ["/__acacia_test/console.js", "/__acacia_test/bridge.js"].map(|script| {
+    let served = ["/__acacia/console.js", "/__acacia_test/bridge.js"].map(|script| {
         let (status, body) = status_and_body(&http(&address, "GET", script, &[]));
         assert_eq!(status, 200, "{script}");
         body
@@ -146,14 +147,14 @@ fn the_console_script_runs_while_the_page_parses_and_before_the_bridge() {
     // A classic script: a module would wait for parsing to end and run in document order with the
     // page's own modules, whose runtime can take its reference to the console first.
     let console = index
-        .find("<script src=\"/__acacia_test/console.js\"></script>")
+        .find("<script src=\"/__acacia/console.js\"></script>")
         .expect("the page loads the console script");
     let bridge = index.find("/__acacia_test/bridge.js").unwrap();
     assert!(console < bridge, "{index}");
-    let script = String::from_utf8(http(address, "GET", "/__acacia_test/console.js", &[])).unwrap();
+    let script = String::from_utf8(http(address, "GET", "/__acacia/console.js", &[])).unwrap();
     assert!(script.starts_with("HTTP/1.1 200"), "{script}");
     assert!(script.contains("Content-Type: text/javascript"), "{script}");
-    assert!(script.contains("__acaciaTestFlushConsole"), "{script}");
+    assert!(script.contains("__acaciaFlushConsole"), "{script}");
     server.close().unwrap();
 }
 
@@ -164,11 +165,11 @@ fn console_lines_are_kept_in_the_order_the_page_posted_them() {
     let (mut server, _control, url) = BrowserServer::start(root.path()).unwrap();
     let address = url.trim_start_matches("http://").trim_end_matches('/');
     let posts: [&[u8]; 2] = [
-        br#"[{"frame":0,"level":"info","message":"first"},{"frame":0,"level":"error","message":"second"}]"#,
-        br#"[{"frame":0,"level":"warning","message":"third"}]"#,
+        br#"[{"level":"info","message":"first"},{"level":"error","message":"second"}]"#,
+        br#"[{"level":"warning","message":"third"}]"#,
     ];
     for post in posts {
-        let response = http(address, "POST", "/__acacia_test/console", post);
+        let response = http(address, "POST", "/__acacia/console/", post);
         assert!(
             response.starts_with(b"HTTP/1.1 204"),
             "{}",
@@ -190,7 +191,7 @@ fn a_console_post_that_is_not_console_lines_is_refused() {
     std::fs::write(root.path().join("index.html"), "<canvas></canvas>").unwrap();
     let (mut server, _control, url) = BrowserServer::start(root.path()).unwrap();
     let address = url.trim_start_matches("http://").trim_end_matches('/');
-    let response = http(address, "POST", "/__acacia_test/console", b"not json");
+    let response = http(address, "POST", "/__acacia/console/", b"not json");
     let response = String::from_utf8(response).unwrap();
     assert!(response.starts_with("HTTP/1.1 400"), "{response}");
     assert!(response.contains("invalid console lines"), "{response}");
@@ -229,6 +230,75 @@ fn console_text_up_to_the_bound_is_kept() {
     );
 }
 
+fn post_console_line(address: &str, text: &str) {
+    let body = format!(r#"[{{"level":"info","message":"{text}"}}]"#);
+    let answer = status_and_body(&http(address, "POST", "/__acacia/console/", body.as_bytes()));
+    assert_eq!(answer, (204, String::new()));
+}
+
+/// The level and the length of each line, since the lines of these tests are long.
+fn levels_and_lengths(lines: &[TestLog]) -> Vec<(&str, usize)> {
+    lines
+        .iter()
+        .map(|line| (line.level.as_str(), line.message.len()))
+        .collect()
+}
+
+#[test]
+fn the_console_bound_holds_for_the_session_however_often_its_lines_are_taken() {
+    let (_root, mut server, _control, address) = session();
+    let half = "x".repeat(MAX_BYTES / 2);
+    for _ in 0..2 {
+        post_console_line(&address, &half);
+        assert_eq!(levels_and_lengths(&server.take_console()), [("info", half.len())]);
+    }
+    post_console_line(&address, "x");
+    assert_eq!(
+        levels_and_messages(&server.take_console()),
+        [("warning", "browser console output truncated at 16 MiB")]
+    );
+    post_console_line(&address, "");
+    assert!(server.take_console().is_empty());
+    server.close().unwrap();
+}
+
+#[test]
+fn console_text_dropped_before_it_was_taken_ends_the_console_of_the_session() {
+    let (_root, mut server, _control, address) = session();
+    let most = "x".repeat(MAX_BYTES - 64);
+    post_console_line(&address, &most);
+    post_console_line(&address, &"y".repeat(65));
+    let lines = server.take_console();
+    assert_eq!(levels_and_lengths(&lines[..1]), [("info", most.len())]);
+    assert_eq!(
+        levels_and_messages(&lines[1..]),
+        [("warning", "browser console output truncated at 16 MiB")]
+    );
+    // There is room for it, but it would hide the gap before it.
+    post_console_line(&address, "x");
+    assert!(server.take_console().is_empty());
+    server.close().unwrap();
+}
+
+#[test]
+fn a_page_posts_its_lines_under_the_name_in_its_address() {
+    const CHECK: &str = r#"
+console.log('text');
+await globalThis.__acaciaFlushConsole();
+if (posts.length !== 1 || posts[0] !== '/__acacia/console/a%20web%2F1') {
+    throw new Error(`the lines were posted to ${JSON.stringify(posts)}`);
+}
+"#;
+    const PAGE: &str = r#"
+const posts = [];
+globalThis.location = {search: '?net.connect=x%26page.name%3Dy&page.name=a%20web%2F1'};
+globalThis.fetch = async url => { posts.push(url); };
+"#;
+    let console = PageConsole::new("page.name", [String::new()]);
+    let script = console.answer("GET", "/__acacia/console.js", b"").unwrap();
+    run_js_module(&[PAGE, &String::from_utf8(script.body).unwrap(), CHECK].concat());
+}
+
 #[test]
 fn a_bundle_without_an_index_is_refused() {
     let root = tempfile::tempdir().unwrap();
@@ -242,8 +312,8 @@ fn each_route_answers_only_its_own_method() {
     for (method, path, status) in [
         ("POST", "/__acacia_test/next", 405),
         ("GET", "/__acacia_test/answer", 404),
-        ("GET", "/__acacia_test/console", 404),
-        ("POST", "/__acacia_test/console.js", 405),
+        ("GET", "/__acacia/console/", 404),
+        ("POST", "/__acacia/console.js", 405),
         ("POST", "/__acacia_test/bridge.js", 405),
     ] {
         let response = status_and_body(&http(&address, method, path, &[]));

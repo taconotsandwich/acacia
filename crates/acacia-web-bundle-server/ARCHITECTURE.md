@@ -2,7 +2,9 @@
 
 Serves a built web bundle to browsers on this computer: one directory on
 127.0.0.1, with the headers a page needs to be cross-origin isolated, and
-with routes its owner adds in front of the files.
+with routes its owner adds in front of the files. Beside the server it has
+two parts for owners that run pages: a headless browser, and what pages
+write to their consoles.
 
 Package: none. Zone: tooling.
 
@@ -11,9 +13,13 @@ Package: none. Zone: tooling.
 - Owns the HTTP of a local bundle server: reading a request, its limits,
   finding a file, content types, response headers, and the threads and
   sockets behind them.
-- Knows nothing of what the routes mean. A test session, an inspect relay
-  or a WebSocket handshake is its owner's, behind `WebBundleRoutes`.
-- Starts no browser and builds no bundle.
+- Knows nothing of what its owner's routes mean. A test session, an inspect
+  relay or a WebSocket handshake is its owner's, behind `WebBundleRoutes`.
+- Owns starting and ending the headless browser that tools run pages in, and
+  reading the console of a page. The server uses neither: an owner opens the
+  browser itself, and a page's console is read only where the owner adds the
+  script and the routes.
+- Opens no page in a window and builds no bundle.
 
 ## Layout
 
@@ -25,6 +31,8 @@ Package: none. Zone: tooling.
 | `request` | Reads a request head and body within the limits |
 | `files` | Turns a request path into a file of the bundle, and content types |
 | `response` | `WebBundleResponse`, the shared headers, sending |
+| `browser` | `HeadlessBrowser`: Chrome for Testing without a window on one page, its command line, its profile and its end |
+| `console` | `PageConsole`: the script a page loads (`console.js`), the routes that take its lines, and the lines that wait for the owner |
 
 ## Key types
 
@@ -37,6 +45,13 @@ Package: none. Zone: tooling.
   it back. Both pass everything on unless written.
 - `ReplayStream`: the stream an upgrade gets. It first gives again what the
   server read, so a WebSocket library sees the handshake from its start.
+- `HeadlessBrowser`: `locate` finds the pinned executable, `open` starts it on
+  a page, `exit_status` tells whether it ended by itself, and `close` or a
+  drop ends it.
+- `PageConsole`: `WebBundleRoutes` made for the names of its pages, and the
+  `SCRIPT_TAG` for the index. A page finds its name in the query parameter
+  the owner chose. `take` gives the lines of one page as a
+  `PageConsoleOutput`, each with a `PageConsoleLevel`.
 
 ## Flow
 
@@ -47,6 +62,10 @@ Package: none. Zone: tooling.
 4. A `GET` or `HEAD` no route answers is looked up in the bundle; any other
    method is 405.
 5. It sends the response, ends its side, and waits for the client to close.
+
+With a `PageConsole`, the page loads `/__acacia/console.js` ahead of its own
+modules. The script wraps the console methods and posts what they are given,
+in order, to `/__acacia/console/<name>`, where it waits to be taken.
 
 ## Invariants and decisions
 
@@ -66,24 +85,48 @@ Package: none. Zone: tooling.
 6. Every response, errors included, has the same headers, and closes the
    connection. `HEAD` gets the headers of `GET`.
 7. A body needs a `Content-Length`; `Transfer-Encoding` is 400.
+8. Every headless browser is a process of its own in a `ProcessContainment`,
+   with a profile that is empty at its start and removed with it. `close`
+   returns once none of its processes is left, or tells what stayed after
+   2 s. A browser that ended by itself takes its helpers with it.
+9. No error of a headless browser names the page it was to open: the query
+   can hold secrets.
+10. A name keeps the lines of pages apart. It proves nothing: whatever
+    reaches the server can post under any name the console was made for.
+11. At most 16 MiB of text of each page waits to be taken. The first line
+    without room and all after it are dropped until then, and `truncated`
+    says so. A post over the body limit is refused, and its lines are lost.
 
 ## Dependencies
 
-- No workspace crate. `thiserror`; `tempfile` in tests.
-- Dependents: `acacia-run`, whose routes are the inspect relay;
-  `acacia-test-runner`, whose routes carry a test session to the page and
-  back; as a dev-dependency, `acacia-audio`, `acacia-browser-test-support`
-  and `acacia-cli`, whose browser tests serve files only.
+- `acacia-chrome-for-testing` (the pinned executable and its flags) and
+  `acacia-process-supervisor` (`ProcessContainment`); `serde` and
+  `serde_json` for the posted lines, `tempfile` for the profile,
+  `thiserror`.
+- No CI tool may reach this crate: `ci_tools_do_not_link_engine_crates` in
+  `acacia-dev-policy` lists the workspace crates those link.
+- Dependents: `acacia-run`, whose routes are the inspect relay of a Web run
+  and the page console of a plan, whose headless pages it opens;
+  `acacia-test-runner`, whose routes carry a test session to its headless
+  page and back; as a dev-dependency, `acacia-audio`,
+  `acacia-browser-test-support` and `acacia-cli`, whose browser tests serve
+  files only.
 
 ## Testing
 
 - `tests/integration` drives the public API over real sockets: `files`
   (paths, content types, headers), `requests` (limits, malformed and partial
   requests), `routes` (answers and upgrades), `lifetime` (start, stop, errors,
-  concurrency).
+  concurrency), `console` (the script, names, levels and the bound), `browser`
+  (arguments, profiles and ends, with a script that stands in for Chrome).
+- `src/tests/browser.rs` covers the command line and the wait for the
+  processes. `acacia-test-runner`'s tests run `console.js` in node, which
+  this crate's step does not have.
 - Steps: `breadth.acacia-web-bundle-server`.
 
 ## Entry points
 
-- `WebBundleServer::start`, called by `acacia-run`'s Web run, by
+- `WebBundleServer::start`, called by `acacia-run`'s Web and plan runs, by
   `acacia-test-runner`'s browser session and by the browser tests.
+- `HeadlessBrowser::open` and `PageConsole::new`, called by `acacia-run`'s
+  plan runs and by `acacia-test-runner`'s browser session.

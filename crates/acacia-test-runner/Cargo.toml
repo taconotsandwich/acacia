@@ -239,7 +239,6 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = 
 acacia-build = { path = "../acacia-build", default-features = false, optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-project = { path = "../acacia-project", optional = true }
-acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
 acacia-download = { path = "../acacia-download" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-paths = { path = "../acacia-paths" }

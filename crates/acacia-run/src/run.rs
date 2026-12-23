@@ -25,6 +25,7 @@ use acacia_build::{BuildProfile, TargetPlatform};
 use acacia_inspection::{ENV_INSPECT_TOKEN, InspectToken, parse_inspect_arg};
 use acacia_process_supervisor::{ProcessContainment, ProcessSpawnError, child_has_exited};
 use acacia_project::{manifest::ProjectManifest, play_plan::InstanceTarget};
+use acacia_web_bundle_server::HeadlessBrowser;
 use wait_timeout::ChildExt;
 
 use crate::error::RunError;
@@ -137,7 +138,8 @@ pub fn cmd_run_server(
 
 /// Run every instance of the project's Play plan `plan` until the plan ends: a
 /// native one as a process of its own on this host, which `target` names, and a
-/// web one as a page in the default browser.
+/// web one as a page in the default browser, or in a browser of its own without
+/// a window if its view is headless.
 pub fn cmd_run_plan(
     project_dir: &Path,
     profile: BuildProfile,
@@ -149,6 +151,7 @@ pub fn cmd_run_plan(
 ) -> Result<(), RunError> {
     let smoke = smoke_duration(smoke_seconds)?;
     let plan = plan::resolve_plan(&ProjectManifest::load(project_dir)?, plan)?;
+    let headless_browser = plan::headless_browser(&plan, HeadlessBrowser::locate)?;
     let launches = plan::build_roles(&plan, |role, runs_on| match (role, runs_on) {
         (RuntimeRole::Client, InstanceTarget::Web) => web::build_bundle(project_dir, profile, &cancellation),
         (RuntimeRole::Client, InstanceTarget::Native) => {
@@ -160,8 +163,15 @@ pub fn cmd_run_plan(
         stdout: &mut io::stdout(),
         stderr: &mut io::stderr(),
     };
-    let open_page = &browser::open_page;
-    plan::supervisor::supervise(&launches, open_page, smoke, &cancellation, SERVER_SHUTDOWN, output)
+    plan::supervisor::supervise(
+        &launches,
+        &browser::open_page,
+        headless_browser.as_deref(),
+        smoke,
+        &cancellation,
+        SERVER_SHUTDOWN,
+        output,
+    )
 }
 
 /// Build the server of `target`, until the run is cancelled, and find its

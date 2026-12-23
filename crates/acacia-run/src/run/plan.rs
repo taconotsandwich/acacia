@@ -9,6 +9,7 @@ use acacia_project::{
     manifest::{ManifestError, ProjectManifest},
     play_plan::{InstanceTarget, InstanceView, LaunchReference, ReferenceSource, ResolvedInstance, ResolvedPlan},
 };
+use acacia_web_bundle_server::HeadlessBrowserError;
 
 use super::browser::launch_query;
 use crate::error::RunError;
@@ -17,6 +18,10 @@ pub(super) mod supervisor;
 
 /// The launch value that names the world a game starts in.
 const WORLD_STARTUP: &str = "world.startup";
+
+/// The launch value that holds the name of an instance. A page has it in the
+/// query of its address.
+const INSTANCE_NAME: &str = "instance.name";
 
 /// The session value that holds the origin of the server of the pages, such as
 /// `http://127.0.0.1:41233`. It exists only in a plan with a web instance.
@@ -55,10 +60,9 @@ pub(super) fn resolve_plan(manifest: &ProjectManifest, name: &str) -> Result<Res
 /// Refuse an instance that this run could not start once the plan is built.
 fn check_instance(plan: &ResolvedPlan, instance: &ResolvedInstance) -> Result<(), RunError> {
     let name = || instance.name().to_owned();
-    if !instance.role().is_server() && instance.view() == InstanceView::Headless {
+    if !is_web(instance) && !instance.role().is_server() && instance.view() == InstanceView::Headless {
         return Err(RunError::PlanHeadlessClient { instance: name() });
     }
-    let is_page = |name: &str| plan.instances().iter().any(|page| is_web(page) && page.name() == name);
     let session = if plan.instances().iter().any(is_web) {
         page_session(String::new())
     } else {
@@ -66,16 +70,8 @@ fn check_instance(plan: &ResolvedPlan, instance: &ResolvedInstance) -> Result<()
     };
     let (missing, values) = missing_references(instance, &Published::new(), &session);
     for LaunchReference { source, key } in missing {
-        match source {
-            ReferenceSource::Session => return Err(RunError::PlanSessionReference { instance: name(), key }),
-            ReferenceSource::Instance(source) if is_page(&source) => {
-                return Err(RunError::PlanWebReference {
-                    instance: name(),
-                    web_instance: source,
-                    key,
-                });
-            }
-            ReferenceSource::Instance(_) => {}
+        if let ReferenceSource::Session = source {
+            return Err(RunError::PlanSessionReference { instance: name(), key });
         }
     }
     if !is_web(instance) {
@@ -101,6 +97,26 @@ fn check_instance(plan: &ResolvedPlan, instance: &ResolvedInstance) -> Result<()
 
 fn is_web(instance: &ResolvedInstance) -> bool {
     instance.target() == InstanceTarget::Web
+}
+
+/// Whether `instance` is a page in a window of the default browser, which
+/// tells nobody when it is closed.
+fn is_page_in_window(instance: &ResolvedInstance) -> bool {
+    is_web(instance) && instance.view() == InstanceView::Window
+}
+
+/// The browser that the headless pages of `plan` run in, which `locate` finds,
+/// or `None` for a plan without one.
+pub(super) fn headless_browser(
+    plan: &ResolvedPlan,
+    locate: impl FnOnce() -> Result<PathBuf, HeadlessBrowserError>,
+) -> Result<Option<PathBuf>, RunError> {
+    let is_headless_page = |instance| is_web(instance) && !is_page_in_window(instance);
+    if plan.instances().iter().any(is_headless_page) {
+        Ok(Some(locate()?))
+    } else {
+        Ok(None)
+    }
 }
 
 /// The session values of a plan whose pages come from `origin`.

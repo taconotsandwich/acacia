@@ -7,7 +7,10 @@ use std::{
 };
 
 use acacia_test::TestLog;
-use acacia_web_bundle_server::{WebBundleResponse, WebBundleRoutes, WebBundleServer, WebBundleServerOptions};
+use acacia_web_bundle_server::{
+    PageConsole, PageConsoleLevel, PageConsoleLine, WebBundleResponse, WebBundleRoutes, WebBundleServer,
+    WebBundleServerOptions,
+};
 
 use super::error;
 
@@ -16,40 +19,60 @@ const MAX_BYTES: usize = 16 * 1024 * 1024;
 const REQUEST_WAIT: Duration = Duration::from_millis(200);
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(1);
 
-/// Loads [`CONSOLE`] and [`BRIDGE`] at the end of the bundle's page.
-const SCRIPTS: &str = "<script src=\"/__acacia_test/console.js\"></script>\
-    <script type=\"module\" src=\"/__acacia_test/bridge.js\"></script>";
+/// Loads [`BRIDGE`] at the end of the bundle's page.
+const BRIDGE_TAG: &str = "<script type=\"module\" src=\"/__acacia_test/bridge.js\"></script>";
 
-/// Runs while the page parses, ahead of its module scripts, so a runtime that keeps its own
-/// reference to a console method keeps this one. A worker's console is not seen, and lines still
-/// waiting when the page stops running are lost.
-const CONSOLE: &str = include_str!("console.js");
+/// A session serves one page, whose address names it by no parameter.
+const PAGE: &str = "";
 
 /// Hands each request to the worker in the page, and posts back what it answers.
 const BRIDGE: &str = include_str!("bridge.js");
 
-/// What the page wrote to its console, in order, up to [`MAX_BYTES`] of text.
+/// What the page wrote to its console in a whole session, in order, up to [`MAX_BYTES`] of text.
 #[derive(Default)]
 struct Console {
     lines: Vec<TestLog>,
     bytes: usize,
+    truncated: bool,
 }
 
 impl Console {
     fn keep(&mut self, lines: Vec<TestLog>) {
         for line in lines {
-            let within_bound = self.bytes <= MAX_BYTES;
-            self.bytes = self.bytes.saturating_add(line.message.len());
-            if self.bytes <= MAX_BYTES {
+            if self.truncated {
+                return;
+            }
+            self.bytes += line.message.len();
+            if self.bytes > MAX_BYTES {
+                self.truncate();
+            } else {
                 self.lines.push(line);
-            } else if within_bound {
-                self.lines.push(TestLog {
-                    frame: 0,
-                    level: "warning".to_owned(),
-                    message: "browser console output truncated at 16 MiB".to_owned(),
-                });
             }
         }
+    }
+
+    /// Ends the console of the session here, with a warning that says so.
+    fn truncate(&mut self) {
+        if !std::mem::replace(&mut self.truncated, true) {
+            self.lines.push(TestLog {
+                frame: 0,
+                level: "warning".to_owned(),
+                message: "browser console output truncated at 16 MiB".to_owned(),
+            });
+        }
+    }
+}
+
+fn test_log(line: PageConsoleLine) -> TestLog {
+    let level = match line.level {
+        PageConsoleLevel::Info => "info",
+        PageConsoleLevel::Warning => "warning",
+        PageConsoleLevel::Error => "error",
+    };
+    TestLog {
+        frame: 0,
+        level: level.to_owned(),
+        message: line.message,
     }
 }
 
@@ -58,6 +81,7 @@ impl Console {
 pub(super) struct BrowserServer {
     http: WebBundleServer,
     session: Arc<Session>,
+    console: Mutex<Console>,
     control: TcpStream,
 }
 
@@ -78,22 +102,34 @@ impl BrowserServer {
                 pending: Vec::new(),
             }),
             answers: Mutex::new(control.try_clone().map_err(error)?),
-            console: Mutex::default(),
+            console: PageConsole::new("page", [PAGE.to_owned()]),
             state: Mutex::new(State::Running),
         });
         let options = WebBundleServerOptions {
-            index_suffix: SCRIPTS.to_owned(),
+            index_suffix: [PageConsole::SCRIPT_TAG, BRIDGE_TAG].concat(),
             routes: Some(Arc::clone(&session) as Arc<dyn WebBundleRoutes>),
             ..Default::default()
         };
         let http = WebBundleServer::start(root, options).map_err(error)?;
         let url = http.url();
-        Ok((Self { http, session, control }, client, url))
+        let server = Self {
+            http,
+            session,
+            console: Mutex::default(),
+            control,
+        };
+        Ok((server, client, url))
     }
 
     /// What the page has written to its console since the last call.
     pub(super) fn take_console(&self) -> Vec<TestLog> {
-        std::mem::take(&mut lock(&self.session.console).lines)
+        let written = self.session.console.take(PAGE);
+        let mut console = lock(&self.console);
+        console.keep(written.lines.into_iter().map(test_log).collect());
+        if written.truncated {
+            console.truncate();
+        }
+        std::mem::take(&mut console.lines)
     }
 
     /// Ends the session and stops the server, whatever the page still holds open. Gives the
@@ -128,7 +164,7 @@ struct Session {
     requests: Mutex<Requests>,
     /// Apart from `requests`, so that an answer gets through while the page waits for a request.
     answers: Mutex<TcpStream>,
-    console: Mutex<Console>,
+    console: PageConsole,
     state: Mutex<State>,
 }
 
@@ -137,10 +173,8 @@ impl WebBundleRoutes for Session {
         match (method, path) {
             ("GET", "/__acacia_test/next") => Some(self.next_request()),
             ("POST", "/__acacia_test/answer") => Some(self.pass_answer(body)),
-            ("POST", "/__acacia_test/console") => Some(self.keep_console(body)),
-            ("GET", "/__acacia_test/console.js") => Some(response(200, "text/javascript", CONSOLE)),
             ("GET", "/__acacia_test/bridge.js") => Some(response(200, "text/javascript", BRIDGE)),
-            _ => None,
+            _ => self.console.answer(method, path, body),
         }
     }
 }
@@ -161,16 +195,6 @@ impl Session {
         match self.check().and_then(|()| answers.write_all(&line).map_err(error)) {
             Ok(()) => response(204, "text/plain", ""),
             Err(error) => self.fail(error),
-        }
-    }
-
-    fn keep_console(&self, body: &[u8]) -> WebBundleResponse {
-        match serde_json::from_slice(body) {
-            Ok(lines) => {
-                lock(&self.console).keep(lines);
-                response(204, "text/plain", "")
-            }
-            Err(_) => response(400, "text/plain", "invalid console lines"),
         }
     }
 

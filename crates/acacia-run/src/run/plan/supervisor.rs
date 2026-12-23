@@ -1,11 +1,14 @@
 //! Runs the instances of a plan together: starts each one once what it refers
-//! to is published, a native one as a process and a web one as a page in the
-//! browser, shows what the processes print, and ends them all with the run.
+//! to is published, a native one as a process and a web one as a page in a
+//! browser, shows what they print, and ends them all with the run.
 
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
+    mem,
+    path::Path,
     process::{Command, ExitStatus, Stdio},
     sync::{
+        Arc,
         atomic::AtomicBool,
         mpsc::{Receiver, SyncSender, sync_channel},
     },
@@ -14,18 +17,24 @@ use std::{
 };
 
 use acacia_app::engine::PublishedValue;
-use acacia_project::play_plan::ReferenceSource;
-use acacia_web_bundle_server::WebBundleServer;
+use acacia_project::play_plan::{InstanceView, ReferenceSource};
+use acacia_web_bundle_server::{
+    HeadlessBrowser, PageConsole, PageConsoleLevel, WebBundleRoutes, WebBundleServer, WebBundleServerOptions,
+};
 
-use super::{InstanceLaunch, Published, Session, environment, is_web, missing_references, page_query, page_session};
+use super::{
+    INSTANCE_NAME, InstanceLaunch, Published, Session, environment, is_page_in_window, is_web, missing_references,
+    page_query, page_session,
+};
 use crate::{
     error::{InstanceExit, RunError},
-    run::{CANCELLATION_POLL, RunningProcess, browser::PageOpener, check_cancellation, web::start_server},
+    run::{CANCELLATION_POLL, RunningProcess, browser::PageOpener, check_cancellation},
 };
 
 /// How long the last output of an instance is waited for once its process is
 /// gone. Only a descendant that left the containment holds a stream open for
-/// longer.
+/// longer. Nothing tells which console lines of a page were its last, so the
+/// wait for those of a headless browser always takes this long.
 const OUTPUT_GRACE: Duration = Duration::from_secs(1);
 
 /// How many lines wait to be shown before the instances that print them wait
@@ -70,9 +79,11 @@ struct StreamEvent {
 enum State {
     Waiting,
     Running(RunningProcess),
-    /// The page of a web instance was opened. Nothing tells when it is closed,
-    /// so it counts as running until the run ends.
+    /// The page of a web instance was opened in a window. Nothing tells when
+    /// it is closed, so it counts as running until the run ends.
     Opened(PageOpener),
+    /// The page of a web instance runs in a browser of its own.
+    Headless(HeadlessBrowser),
     /// The process is gone; `until` ends the wait for its last output.
     Draining {
         status: ExitStatus,
@@ -88,6 +99,10 @@ struct Instance<'a> {
     state: State,
     /// How many of its two streams are still read.
     open_streams: usize,
+    /// The query of the address of its page, which holds its launch values.
+    query: String,
+    /// Whether the run has told that it lost console lines of its page.
+    lost_lines: bool,
 }
 
 impl Instance<'_> {
@@ -110,16 +125,43 @@ impl Instance<'_> {
                 instance: self.name().to_owned(),
                 status,
             }),
-            State::Waiting | State::Running(_) | State::Opened(_) | State::Stopped => None,
+            State::Waiting | State::Running(_) | State::Opened(_) | State::Headless(_) | State::Stopped => None,
         }
+    }
+}
+
+/// What the web instances of a plan share.
+struct Pages {
+    server: WebBundleServer,
+    /// What each page writes to its console, under the name of its instance.
+    console: Arc<PageConsole>,
+}
+
+impl Pages {
+    /// Serve the pages of the web instances, if there are any. All of them come
+    /// from one bundle.
+    fn serve(launches: &[InstanceLaunch<'_>]) -> Result<Option<Self>, RunError> {
+        let web = || launches.iter().filter(|launch| is_web(launch.instance));
+        let Some(launch) = web().next() else {
+            return Ok(None);
+        };
+        let names = web().map(|launch| launch.instance.name().to_owned());
+        let console = Arc::new(PageConsole::new(INSTANCE_NAME, names));
+        let options = WebBundleServerOptions {
+            index_suffix: PageConsole::SCRIPT_TAG.to_owned(),
+            routes: Some(Arc::clone(&console) as Arc<dyn WebBundleRoutes>),
+            ..Default::default()
+        };
+        let server = WebBundleServer::start(&launch.product, options)?;
+        Ok(Some(Self { server, console }))
     }
 }
 
 struct Supervisor<'plan, 'output> {
     instances: Vec<Instance<'plan>>,
-    /// Serves the pages of the web instances, if the plan has any.
-    pages: Option<WebBundleServer>,
+    pages: Option<Pages>,
     open_page: OpenPage<'plan>,
+    headless_browser: Option<&'plan Path>,
     session: Session,
     published: Published,
     output: Output<'output>,
@@ -130,22 +172,23 @@ struct Supervisor<'plan, 'output> {
 }
 
 /// Run the instances until the plan ends, `smoke` is over or the run is
-/// cancelled. None of the processes runs any more afterwards: a player is
-/// terminated, and so is a server that does not end within `server_shutdown`
-/// once asked. A page stays open in the browser, but its server is gone.
+/// cancelled. None of the processes runs any more afterwards: a player or a
+/// headless browser is terminated, and so is a server that does not end within
+/// `server_shutdown` once asked. A page in a window stays open, but its server
+/// is gone.
+///
+/// `headless_browser` is the executable that a headless page runs in, which a
+/// plan with one needs.
 pub(in crate::run) fn supervise<'a>(
     launches: &'a [InstanceLaunch<'a>],
     open_page: OpenPage<'a>,
+    headless_browser: Option<&'a Path>,
     smoke: Option<Duration>,
     cancellation: &AtomicBool,
     server_shutdown: Duration,
     output: Output<'_>,
 ) -> Result<(), RunError> {
-    let pages = launches
-        .iter()
-        .find(|launch| is_web(launch.instance))
-        .map(|launch| start_server(&launch.product, None, None))
-        .transpose()?;
+    let pages = Pages::serve(launches)?;
     let (sender, events) = sync_channel(LINE_QUEUE);
     let mut supervisor = Supervisor {
         instances: launches
@@ -154,13 +197,16 @@ pub(in crate::run) fn supervise<'a>(
                 launch,
                 state: State::Waiting,
                 open_streams: 0,
+                query: String::new(),
+                lost_lines: false,
             })
             .collect(),
         session: pages.as_ref().map_or_else(Session::new, |pages| {
-            page_session(format!("http://{}", pages.address()))
+            page_session(format!("http://{}", pages.server.address()))
         }),
         pages,
         open_page,
+        headless_browser,
         published: Published::new(),
         output,
         sender,
@@ -223,11 +269,22 @@ impl Supervisor<'_, '_> {
                 continue;
             };
             if let Some(pages) = self.pages.as_ref().filter(|_| is_web(resolved)) {
-                let address = format!("{}{}", pages.url(), page_query(resolved, values)?);
-                let opener = (self.open_page)(&address).map_err(|source| instance.page_error(source))?;
-                instance.state = State::Opened(opener);
-                self.output
-                    .show(Stream::Stderr, resolved.name(), "opened in the browser")?;
+                instance.query = page_query(resolved, values)?;
+                let address = format!("{}{}", pages.server.url(), instance.query);
+                let (state, opened) = match resolved.view() {
+                    InstanceView::Window => ((self.open_page)(&address).map(State::Opened), "opened in the browser"),
+                    InstanceView::Headless => {
+                        let executable = self.headless_browser.expect("a headless page has its browser");
+                        (
+                            HeadlessBrowser::open(executable, &address)
+                                .map(State::Headless)
+                                .map_err(RunError::from),
+                            "opened in a headless browser",
+                        )
+                    }
+                };
+                instance.state = state.map_err(|source| instance.page_error(source))?;
+                self.output.show(Stream::Stderr, resolved.name(), opened)?;
                 continue;
             }
             let executable = &instance.launch.product;
@@ -265,52 +322,86 @@ impl Supervisor<'_, '_> {
         Ok(())
     }
 
-    /// Show what the instances printed, after waiting for it up to `wait`.
-    /// Every line that is taken is handled, whether or not one before it could
-    /// be shown.
+    /// Show what the instances printed, after waiting up to `wait` for a
+    /// process to print. Every line that is taken is handled, whether or not
+    /// one before it could be shown.
     fn take_output(&mut self, wait: Duration) -> io::Result<()> {
-        let Ok(first) = self.events.recv_timeout(wait) else {
-            return Ok(());
-        };
-        let mut events = vec![first];
+        let mut events: Vec<StreamEvent> = self.events.recv_timeout(wait).into_iter().collect();
         events.extend(self.events.try_iter().take(LINE_QUEUE));
         let mut shown = Ok(());
         for event in events {
-            shown = shown.and(self.take_event(event));
+            shown = shown.and(match event.line {
+                Some(line) => self.take_line(event.index, event.stream, &line),
+                None => {
+                    self.instances[event.index].open_streams -= 1;
+                    Ok(())
+                }
+            });
+        }
+        shown.and(self.take_consoles())
+    }
+
+    /// Show what the pages wrote to their consoles, line by line as if a
+    /// process had printed it.
+    fn take_consoles(&mut self) -> io::Result<()> {
+        let mut shown = Ok(());
+        for index in 0..self.instances.len() {
+            let Some(pages) = &self.pages else { break };
+            let instance = &mut self.instances[index];
+            let written = pages.console.take(instance.name());
+            let first_loss = written.truncated && !mem::replace(&mut instance.lost_lines, true);
+            for line in written.lines {
+                let stream = match line.level {
+                    PageConsoleLevel::Info => Stream::Stdout,
+                    PageConsoleLevel::Warning | PageConsoleLevel::Error => Stream::Stderr,
+                };
+                // A stack trace names the address of the page for a script in
+                // the page itself.
+                let message = line.message.replace(&self.instances[index].query, "");
+                for text in message.split('\n') {
+                    let text = text.strip_suffix('\r').unwrap_or(text);
+                    shown = shown.and(self.take_line(index, stream, text));
+                }
+            }
+            if first_loss {
+                let text = "wrote to its console faster than it could be shown; some lines are missing";
+                shown = shown.and(self.output.show(Stream::Stderr, self.instances[index].name(), text));
+            }
         }
         shown
     }
 
-    fn take_event(&mut self, event: StreamEvent) -> io::Result<()> {
-        let instance = &mut self.instances[event.index];
-        let Some(line) = event.line else {
-            instance.open_streams -= 1;
-            return Ok(());
-        };
-        let name = instance.name();
-        if let Some(PublishedValue { key, value }) = PublishedValue::parse_line(&line) {
+    /// Show a line of the instance at `index`, or keep the value it publishes
+    /// and show its key.
+    fn take_line(&mut self, index: usize, stream: Stream, line: &str) -> io::Result<()> {
+        let name = self.instances[index].name();
+        if let Some(PublishedValue { key, value }) = PublishedValue::parse_line(line) {
             self.published
                 .entry(name.to_owned())
                 .or_default()
                 .insert(key.as_str().to_owned(), value);
-            return self.output.show(event.stream, name, &format!("published {key}"));
+            return self.output.show(stream, name, &format!("published {key}"));
         }
-        self.output.show(event.stream, name, &line)
+        self.output.show(stream, name, line)
     }
 
     /// Take note of the instances that ended. Whether the plan ended with them:
-    /// a page never ends, so only the native instances count.
+    /// a page in a window never ends, so only the others count.
     fn settle_exits(&mut self) -> Result<bool, RunError> {
         for index in 0..self.instances.len() {
             let instance = &mut self.instances[index];
-            if let State::Running(process) = &mut instance.state
-                && let Some(status) = process.exit_status()?
-            {
+            let exited = match &mut instance.state {
+                State::Running(process) => process.exit_status()?,
+                State::Headless(browser) => browser.exit_status()?,
+                _ => None,
+            };
+            if let Some(status) = exited {
                 let until = Instant::now() + OUTPUT_GRACE;
                 instance.state = State::Draining { status, until };
             }
+            let streams_ended = !is_web(instance.launch.instance) && instance.open_streams == 0;
             if let State::Draining { status, until } = instance.state
-                && (instance.open_streams == 0 || Instant::now() >= until)
+                && (streams_ended || Instant::now() >= until)
             {
                 instance.state = State::Ended(status);
                 let text = format!("ended with {status}");
@@ -319,12 +410,12 @@ impl Supervisor<'_, '_> {
             }
         }
         let ended = |instance: &&Instance| matches!(instance.state, State::Ended(_));
-        let mut native = self
+        let mut ending = self
             .instances
             .iter()
-            .filter(|instance| !is_web(instance.launch.instance))
+            .filter(|instance| !is_page_in_window(instance.launch.instance))
             .peekable();
-        let all_ended = native.peek().is_some() && native.all(|instance| ended(&instance));
+        let all_ended = ending.peek().is_some() && ending.all(|instance| ended(&instance));
         Ok(all_ended
             || self
                 .instances
@@ -397,7 +488,7 @@ impl Supervisor<'_, '_> {
                 State::Running(server) if instance.launch.instance.role().is_server() => {
                     let _ = server.containment.request_stop();
                 }
-                State::Running(_) => instance.state = State::Stopped,
+                State::Running(_) | State::Headless(_) => instance.state = State::Stopped,
                 _ => {}
             }
         }
@@ -416,6 +507,11 @@ impl Supervisor<'_, '_> {
             let left = output_end.saturating_duration_since(Instant::now());
             let _ = self.take_output(left.min(CANCELLATION_POLL));
         }
+        // No page writes any more once its server is gone.
+        if let Some(pages) = &mut self.pages {
+            pages.server.stop();
+        }
+        let _ = self.take_consoles();
     }
 
     /// Whether a server that was asked to end still runs.

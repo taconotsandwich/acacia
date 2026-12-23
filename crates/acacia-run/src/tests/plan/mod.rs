@@ -59,37 +59,61 @@ fn a_plan_that_does_not_resolve_is_refused_by_its_name() {
 }
 
 #[test]
-fn a_headless_client_is_refused_by_its_name() {
+fn a_headless_native_client_is_refused_by_its_name() {
     let server = "name = 'server'\nrole = 'server'";
-    for target in ["native", "web"] {
-        let error = resolved(&[server, &format!("name = 'bot'\nview = 'headless'\ntarget = '{target}'")]).unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "instance 'bot' is a headless client, and `acacia run --plan` starts a client only with a window; \
-             remove view 'headless'"
-        );
-    }
+    let error = resolved(&[server, "name = 'bot'\nview = 'headless'"]).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "instance 'bot' is a headless native client, and `acacia run --plan` starts a native client only with a \
+         window; remove view 'headless'"
+    );
     let accepted = plan(&[
         server,
         "name = 'client'\nview = 'window'",
         "name = 'browser'\ntarget = 'web'",
+        "name = 'bot'\ntarget = 'web'\nview = 'headless'",
     ]);
     let names: Vec<&str> = accepted.instances().iter().map(ResolvedInstance::name).collect();
-    assert_eq!(names, ["server", "client", "browser"]);
+    assert_eq!(names, ["server", "client", "browser", "bot"]);
+}
+
+#[test]
+fn the_headless_browser_is_looked_for_only_by_a_plan_with_a_headless_page() {
+    let without = plan(&[
+        "name = 'server'\nrole = 'server'",
+        "name = 'client'",
+        "name = 'browser'\ntarget = 'web'",
+    ]);
+    let browser = headless_browser(&without, || panic!("no page of the plan is headless")).unwrap();
+    assert_eq!(browser, None);
+
+    let with = plan(&[
+        "name = 'browser'\ntarget = 'web'",
+        "name = 'bot'\ntarget = 'web'\nview = 'headless'",
+    ]);
+    let browser = headless_browser(&with, || Ok("chrome".into())).unwrap();
+    assert_eq!(browser, Some("chrome".into()));
+    let missing = || {
+        Err(HeadlessBrowserError::Close {
+            failures: vec!["no browser".into()],
+        })
+    };
+    let error = headless_browser(&with, missing).unwrap_err();
+    assert!(matches!(error, RunError::HeadlessBrowser(_)), "{error:?}");
+    assert_eq!(error.to_string(), "no browser");
 }
 
 #[test]
 fn an_essential_web_instance_is_refused_by_its_name() {
-    let error = resolved(&[
-        "name = 'client'\nessential = true",
-        "name = 'browser'\ntarget = 'web'\nessential = true",
-    ])
-    .unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "instance 'browser' is essential and runs on the web, where `acacia` cannot see that its page was closed; \
-         remove `essential`"
-    );
+    for view in ["window", "headless"] {
+        let browser = format!("name = 'browser'\ntarget = 'web'\nview = '{view}'\nessential = true");
+        let error = resolved(&["name = 'client'\nessential = true", &browser]).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "instance 'browser' is essential and runs on the web, where `acacia` cannot see that a page in a window \
+             was closed; remove `essential`"
+        );
+    }
 }
 
 #[test]
@@ -113,17 +137,12 @@ fn a_web_instance_that_names_its_world_is_refused_with_the_setting() {
 }
 
 #[test]
-fn a_reference_to_a_web_instance_is_refused_whatever_refers_to_it() {
+fn any_instance_may_refer_to_what_a_web_instance_publishes() {
     let browser = "name = 'browser'\ntarget = 'web'\ncount = 2";
     let launch = "launch = { 'game.peers' = '{server:game.id}{browser-2:game.id}' }";
     for target in ["native", "web"] {
         let client = format!("name = 'client'\ntarget = '{target}'\n{launch}");
-        let error = resolved(&["name = 'server'\nrole = 'server'", browser, &client]).unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "instance 'client' refers to '{browser-2:game.id}', and `acacia` cannot read what a web instance \
-             publishes; refer to a native instance, or write the value itself"
-        );
+        plan(&["name = 'server'\nrole = 'server'", browser, &client]);
     }
 }
 

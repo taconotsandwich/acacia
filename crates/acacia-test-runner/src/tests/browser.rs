@@ -1,36 +1,7 @@
 use super::*;
-use acacia_chrome_for_testing::Missing;
 use std::io::{Read, Write};
 use std::net::TcpStream;
-
-#[test]
-fn the_browser_launches_off_the_keychain() {
-    let arguments = arguments(Path::new("profile"), "http://127.0.0.1:1/".into());
-    for flag in CREDENTIAL_ISOLATION_ARGS {
-        assert!(
-            arguments.iter().any(|argument| argument == flag),
-            "{flag} is missing from {arguments:?}"
-        );
-    }
-}
-
-#[test]
-fn the_browser_launches_webgpu_on_the_host_gpu() {
-    let arguments = arguments(Path::new("profile"), "http://127.0.0.1:1/".into());
-    for flag in HARDWARE_WEBGPU_ARGS {
-        assert!(
-            arguments.iter().any(|argument| argument == flag),
-            "{flag} is missing from {arguments:?}"
-        );
-    }
-}
-
-#[test]
-fn an_unset_browser_path_is_reported_by_name() {
-    let message = browser_executable(None).unwrap_err();
-    assert_eq!(message, Missing::NotConfigured.to_string());
-    assert!(message.starts_with(PATH_ENV), "{message}");
-}
+use std::time::Duration;
 
 #[test]
 fn the_bridge_outlives_a_connection_the_browser_drops_unused() {
@@ -53,34 +24,58 @@ fn the_bridge_outlives_a_connection_the_browser_drops_unused() {
     server.close().unwrap();
 }
 
+/// A lease whose browser is a script that runs until it is ended, with its
+/// process id, and whose session has failed.
+#[cfg(unix)]
+fn failed_lease(root: &Path) -> (BrowserLease, u32) {
+    let script = root.join("chrome");
+    let runs = "#!/bin/sh\necho $$ > \"$0.new\" && mv \"$0.new\" \"$0.id\"\nsleep 600\n";
+    acacia_process_supervisor::write_executable(&script, runs.as_bytes()).unwrap();
+    std::fs::write(root.join("index.html"), "<canvas></canvas>").unwrap();
+    let (server, control, url) = BrowserServer::start(root).unwrap();
+    drop(control);
+    let mut page = TcpStream::connect(url.trim_start_matches("http://").trim_end_matches('/')).unwrap();
+    page.write_all(b"GET /__acacia_test/next HTTP/1.1\r\n\r\n").unwrap();
+    page.read_to_end(&mut Vec::new()).unwrap();
+    let browser = HeadlessBrowser::open(&script, &url).unwrap();
+    let started = Instant::now();
+    let id = loop {
+        if let Ok(id) = std::fs::read_to_string(root.join("chrome.id")) {
+            break id.trim().parse().unwrap();
+        }
+        assert!(started.elapsed() < Duration::from_secs(60), "the script never started");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    (BrowserLease { browser, server }, id)
+}
+
 #[cfg(unix)]
 #[test]
-fn closing_waits_for_the_containment_to_drain() {
+fn closing_a_lease_ends_its_browser_and_tells_why_its_session_failed() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut lease, browser) = failed_lease(root.path());
+    assert!(acacia_process_supervisor::process_is_running(browser).unwrap());
+    assert_eq!(lease.close(), Err("browser test control channel closed".to_owned()));
+    assert!(!acacia_process_supervisor::process_is_running(browser).unwrap());
+    assert_eq!(lease.close(), Ok(()));
+}
+
+#[cfg(unix)]
+#[test]
+fn closing_a_lease_tells_the_failure_of_its_browser_and_of_its_session() {
     use std::os::unix::process::CommandExt;
 
     let root = tempfile::tempdir().unwrap();
-    std::fs::write(root.path().join("index.html"), "<canvas></canvas>").unwrap();
-    let (server, _control, _url) = BrowserServer::start(root.path()).unwrap();
-    let (child, containment) = ProcessContainment::spawn(Command::new("sleep").arg("30")).unwrap();
-    // A helper the kill reaches with the browser, whose exit its new parent
-    // collects only later, as the container's init does.
-    let mut helper = Command::new("sleep")
-        .arg("30")
-        .process_group(i32::try_from(child.id()).unwrap())
+    let (mut lease, browser) = failed_lease(root.path());
+    // It is in the browser's group, and nothing reaps it before the close ends.
+    let mut helper = std::process::Command::new("sleep")
+        .arg("600")
+        .process_group(i32::try_from(browser).unwrap())
         .spawn()
         .unwrap();
-    let reaper = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(300));
-        helper.wait().unwrap();
-    });
-    let mut lease = BrowserLease {
-        child,
-        containment,
-        server,
-        _profile: tempfile::tempdir().unwrap(),
-        closed: false,
-    };
-    let closed = lease.close();
-    reaper.join().unwrap();
-    closed.unwrap();
+    assert_eq!(
+        lease.close(),
+        Err("browser process containment remained populated; browser test control channel closed".to_owned())
+    );
+    helper.wait().unwrap();
 }

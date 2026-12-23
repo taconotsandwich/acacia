@@ -286,6 +286,67 @@ fn a_plan_run_refuses_what_it_cannot_run_before_it_builds() {
     }
 }
 
+/// An environment variable names the browser, so this process has to start with
+/// it: the test runs itself again.
+#[test]
+fn a_plan_with_a_headless_page_is_refused_without_its_browser_before_it_builds() {
+    const PROBE: &str = "ACACIA_TEST_PLAN_BROWSER_PROBE";
+    const BROWSER: &str = "ACACIA_CHROME_FOR_TESTING_PATH";
+    let project = tempfile::tempdir().unwrap();
+    let Ok(refusal) = std::env::var(PROBE) else {
+        #[cfg(unix)]
+        let _guard = lock_script_spawn_test();
+        for (browser, refusal) in [
+            (None, "is not set; install Chrome for Testing "),
+            (
+                Some(project.path().join("missing")),
+                "does not name Chrome for Testing ",
+            ),
+        ] {
+            let mut again = Command::new(std::env::current_exe().unwrap());
+            again
+                .arg("--exact")
+                .arg("run::tests::a_plan_with_a_headless_page_is_refused_without_its_browser_before_it_builds")
+                .env(PROBE, refusal)
+                .env_remove(BROWSER)
+                .envs(browser.map(|browser| (BROWSER, browser)));
+            let output = again.output().unwrap();
+            let text = String::from_utf8_lossy(&output.stdout);
+            assert!(output.status.success() && text.contains("1 passed"), "{text}");
+        }
+        return;
+    };
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = 'plans'\n[engine.packages]\nenabled = []\n\
+         [[plans.headless.instance]]\nname = 'client'\n\
+         [[plans.headless.instance]]\nname = 'bot'\ntarget = 'web'\nview = 'headless'\n\
+         [[plans.window.instance]]\nname = 'browser'\ntarget = 'web'\n",
+    )
+    .unwrap();
+    // The build of a cancelled run is the first to notice.
+    let run = |plan| {
+        cmd_run_plan(
+            project.path(),
+            BuildProfile::Dev,
+            TargetPlatform::detect_host(),
+            plan,
+            EnvOverrides::default(),
+            None,
+            Arc::new(AtomicBool::new(true)),
+        )
+        .unwrap_err()
+    };
+    let error = run("headless");
+    assert!(matches!(error, RunError::HeadlessBrowser(_)), "{error}");
+    assert!(
+        error.to_string().starts_with(&format!("{BROWSER} {refusal}")),
+        "{error}"
+    );
+    let error = run("window");
+    assert!(matches!(error, RunError::Build(BuildError::Process(_))), "{error}");
+}
+
 #[test]
 fn a_launched_app_keeps_running_until_its_time_is_over_or_the_run_is_cancelled() {
     let started = Instant::now();
