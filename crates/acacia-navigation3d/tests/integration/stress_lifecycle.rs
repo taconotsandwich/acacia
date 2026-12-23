@@ -158,9 +158,8 @@ fn drop_bake_handle_mid_bake_does_not_panic() {
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings3D::default();
     let handle = acacia_navigation3d::engine::builder_bake_async(&builder, &agent, &settings);
-    // Drop the handle immediately. The background thread is still running;
-    // when it tries to send into the channel the receiver will be gone and
-    // the send returns Err -- which is silently ignored by the worker.
+    // Drop the handle immediately. A bake still queued is skipped; one
+    // already running finishes and its result is dropped.
     drop(handle);
     // Give the worker a moment to wind down.
     thread::sleep(Duration::from_millis(100));

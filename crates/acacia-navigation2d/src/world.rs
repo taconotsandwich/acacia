@@ -2,8 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::thread::JoinHandle;
 
+use acacia_core::{JobHandle, WorkerPool};
 use acacia_ecs::{Resource, World};
 use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::NavAreaId;
@@ -18,8 +18,11 @@ use crate::query::{NavMeshHit2D, NavMeshQuery2D};
 use crate::settings::NavigationSettings2D;
 use crate::systems::ObservedObstacle2D;
 
+/// The most threads one world finds paths on.
+const MAX_PATH_WORKERS: usize = 4;
+
 /// Every loaded 2D navmesh with its query, keyed by agent type.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct NavigationWorld2D {
     queries: HashMap<NavAgentTypeId, NavMeshQuery2D>,
     base_meshes: HashMap<NavAgentTypeId, Arc<NavMesh2D>>,
@@ -31,6 +34,23 @@ pub struct NavigationWorld2D {
     generations: HashMap<NavAgentTypeId, u32>,
     /// The costs synced last, copied into each navmesh loaded later.
     pub(crate) area_costs: NavAreaCosts,
+    /// Where [`Self::find_path_async`] finds paths.
+    path_workers: WorkerPool,
+}
+
+impl Default for NavigationWorld2D {
+    fn default() -> Self {
+        Self {
+            queries: HashMap::new(),
+            base_meshes: HashMap::new(),
+            carved_footprints: HashMap::new(),
+            auto_baked: HashSet::new(),
+            obstacles: HashMap::new(),
+            generations: HashMap::new(),
+            area_costs: NavAreaCosts::default(),
+            path_workers: WorkerPool::new("acacia-navigation2d-path", MAX_PATH_WORKERS),
+        }
+    }
 }
 
 impl Resource for NavigationWorld2D {}
@@ -245,13 +265,18 @@ impl NavigationWorld2D {
     }
 
     /// [`Self::find_path`] on a worker thread. The handle resolves at once
-    /// to an empty path when no navmesh is loaded for `agent_type_id`.
+    /// to an empty path when no navmesh is loaded for `agent_type_id`, and to
+    /// the path found here when no worker thread can start.
     pub fn find_path_async(&self, start: Vec2, goal: Vec2, agent_type_id: NavAgentTypeId) -> PathHandle2D {
-        let Some(query) = self.query(agent_type_id).cloned() else {
+        let Some(query) = self.query(agent_type_id) else {
             return PathHandle2D::ready_empty();
         };
-        PathHandle2D {
-            state: PathState::Pending(std::thread::spawn(move || query.find_path(start, goal))),
+        let worker_query = query.clone();
+        match self.path_workers.spawn(move || worker_query.find_path(start, goal)) {
+            Some(job) => PathHandle2D {
+                state: PathState::Pending(job),
+            },
+            None => PathHandle2D::ready(query.find_path(start, goal)),
         }
     }
 
@@ -298,7 +323,7 @@ pub struct PathHandle2D {
 enum PathState {
     /// The path, until it is taken.
     Ready(Option<NavPath2D>),
-    Pending(JoinHandle<NavPath2D>),
+    Pending(JobHandle<NavPath2D>),
 }
 
 impl PathHandle2D {
@@ -318,11 +343,11 @@ impl PathHandle2D {
     pub fn is_complete(&self) -> bool {
         match &self.state {
             PathState::Ready(path) => path.is_some(),
-            PathState::Pending(worker) => worker.is_finished(),
+            PathState::Pending(job) => job.is_finished(),
         }
     }
 
-    /// The path once it is found, taken once. A worker that panicked yields
+    /// The path once it is found, taken once. A query that panicked yields
     /// an empty path.
     pub fn try_take(&mut self) -> Option<NavPath2D> {
         if !self.is_complete() {
@@ -330,7 +355,7 @@ impl PathHandle2D {
         }
         match std::mem::replace(&mut self.state, PathState::Ready(None)) {
             PathState::Ready(path) => path,
-            PathState::Pending(worker) => Some(worker.join().unwrap_or_else(|_| NavPath2D::empty())),
+            PathState::Pending(job) => Some(job.wait().unwrap_or_else(|_| NavPath2D::empty())),
         }
     }
 
@@ -340,7 +365,7 @@ impl PathHandle2D {
     pub(crate) fn wait(self) -> NavPath2D {
         match self.state {
             PathState::Ready(path) => path.unwrap_or_else(NavPath2D::empty),
-            PathState::Pending(worker) => worker.join().unwrap_or_else(|_| NavPath2D::empty()),
+            PathState::Pending(job) => job.wait().unwrap_or_else(|_| NavPath2D::empty()),
         }
     }
 }

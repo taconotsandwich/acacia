@@ -84,6 +84,8 @@ Package: `acacia-navigation2d`. Zone: runtime.
    a `NodeComponentRegistry` when the app has none.
 6. `authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`).
+7. `find_path_async` searches on the world's own `WorkerPool`, whose
+   threads the first query starts; with no thread it answers at once.
 
 ## Dependencies
 

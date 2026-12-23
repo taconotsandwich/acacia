@@ -99,6 +99,25 @@ fn async_paths_match_sync_paths_and_are_taken_once() {
 }
 
 #[test]
+fn async_paths_share_a_few_worker_threads() {
+    let mut world = NavigationWorld2D::new();
+    world.load_nav_mesh(NavAgentTypeId(0), two_squares(0));
+    let expected = world.find_path(START, GOAL, NavAgentTypeId(0));
+
+    let handles: Vec<PathHandle2D> = (0..16)
+        .map(|_| world.find_path_async(START, GOAL, NavAgentTypeId(0)))
+        .collect();
+    let workers = world.path_workers.worker_count();
+    assert!(
+        (1..=MAX_PATH_WORKERS).contains(&workers),
+        "{workers} threads for 16 queries"
+    );
+    for handle in handles {
+        assert_eq!(handle.wait(), expected);
+    }
+}
+
+#[test]
 fn ready_handles_hold_their_path() {
     let mut handle = PathHandle2D::ready(NavPath2D::from_waypoints(vec![START, GOAL], GOAL));
 

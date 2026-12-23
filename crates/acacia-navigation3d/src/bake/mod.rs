@@ -34,6 +34,7 @@ pub(crate) use area_modifiers::apply_area_modifiers;
 pub use incremental::rebake_region;
 pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
 
+use acacia_core::{JobHandle, WorkerPool};
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area::NavAreaId;
 use glam::{Quat, Vec3};
@@ -46,6 +47,13 @@ use crate::obstacle::ObstacleShape3D;
 use crate::off_mesh_link::OffMeshLink;
 use crate::settings::NavigationBakeDefaults;
 use acacia_ecs::Active;
+
+/// The most threads async bakes run on.
+const MAX_BAKE_WORKERS: usize = 4;
+
+/// The threads [`NavMeshBuilder3D::bake_async`] bakes on. The builder is a
+/// value cloned into each bake, so the pool belongs to no one builder.
+static BAKE_WORKERS: WorkerPool = WorkerPool::new("acacia-navigation3d-bake", MAX_BAKE_WORKERS);
 
 /// Input surface geometry for baking. Triangles defined by `vertices` /
 /// `indices`. Optional area override applies a non-default area type to the
@@ -189,7 +197,6 @@ pub enum BakeError3D {
 
 /// Handle returned by [`NavMeshBuilder3D::bake_async`]. Polled for completion.
 ///
-/// Internally a `flume::bounded(1)` receiver populated by the worker thread.
 /// A cached "ready" slot is used when the caller has already taken the
 /// result.
 pub struct BakeHandle {
@@ -199,8 +206,8 @@ pub struct BakeHandle {
 enum BakeHandleState {
     /// Result already available (synchronous fast path or post-take).
     Ready(Option<Box<Result<NavMesh3D, BakeError3D>>>),
-    /// Background worker pending; channel resolves to the final result.
-    Pending(flume::Receiver<Result<NavMesh3D, BakeError3D>>),
+    /// Background worker pending; the job resolves to the final result.
+    Pending(JobHandle<Result<NavMesh3D, BakeError3D>>),
 }
 
 impl BakeHandle {
@@ -211,10 +218,10 @@ impl BakeHandle {
         }
     }
 
-    /// Construct a handle backed by a worker receiver.
-    pub(crate) fn from_receiver(rx: flume::Receiver<Result<NavMesh3D, BakeError3D>>) -> Self {
+    /// Construct a handle for a bake a worker is running.
+    fn pending(job: JobHandle<Result<NavMesh3D, BakeError3D>>) -> Self {
         Self {
-            state: BakeHandleState::Pending(rx),
+            state: BakeHandleState::Pending(job),
         }
     }
 
@@ -223,28 +230,19 @@ impl BakeHandle {
         match &self.state {
             BakeHandleState::Ready(Some(_)) => true,
             BakeHandleState::Ready(None) => false,
-            BakeHandleState::Pending(rx) => !rx.is_empty() || rx.is_disconnected(),
+            BakeHandleState::Pending(job) => job.is_finished(),
         }
     }
 
     /// Take the result if it is ready. Returns `None` while the handle is
     /// still pending or has already been consumed.
     pub fn try_take(&mut self) -> Option<Result<NavMesh3D, BakeError3D>> {
-        match &mut self.state {
-            BakeHandleState::Ready(slot) => slot.take().map(|result| *result),
-            BakeHandleState::Pending(rx) => match rx.try_recv() {
-                Ok(result) => {
-                    self.state = BakeHandleState::Ready(None);
-                    Some(result)
-                }
-                Err(flume::TryRecvError::Empty) => None,
-                Err(flume::TryRecvError::Disconnected) => {
-                    self.state = BakeHandleState::Ready(None);
-                    Some(Err(BakeError3D::InternalError(
-                        "bake worker thread terminated without producing a result".into(),
-                    )))
-                }
-            },
+        if !self.is_complete() {
+            return None;
+        }
+        match std::mem::replace(&mut self.state, BakeHandleState::Ready(None)) {
+            BakeHandleState::Ready(slot) => slot.map(|result| *result),
+            BakeHandleState::Pending(job) => Some(job.wait().unwrap_or_else(|_| Err(panicked()))),
         }
     }
 
@@ -256,11 +254,14 @@ impl BakeHandle {
                     "bake handle consumed before completion".into(),
                 ))
             }),
-            BakeHandleState::Pending(rx) => rx
-                .recv()
-                .unwrap_or_else(|_| Err(BakeError3D::InternalError("bake worker channel disconnected".into()))),
+            BakeHandleState::Pending(job) => job.wait().unwrap_or_else(|_| Err(panicked())),
         }
     }
+}
+
+/// What a bake that panicked on its worker answers.
+fn panicked() -> BakeError3D {
+    BakeError3D::InternalError("bake worker panicked without producing a result".into())
 }
 
 /// Collects scene geometry and bake settings, produces a [`NavMesh3D`].
@@ -586,9 +587,9 @@ impl NavMeshBuilder3D {
 
     /// Async bake on a background thread.
     ///
-    /// Clones the builder onto a `std::thread::spawn` worker and returns a
-    /// [`BakeHandle`] backed by a `flume::bounded(1)` channel. Polling cost
-    /// is one channel `try_recv` per call.
+    /// Clones the builder onto one of a few shared bake threads and returns
+    /// a [`BakeHandle`] that polls without blocking. With no thread to run
+    /// on, the bake runs here and the handle holds its result.
     pub(crate) fn bake_async(&self, agent_type: &AgentType, settings: &NavMeshBakeSettings3D) -> BakeHandle {
         // Fast path: empty input is rejected synchronously so callers can
         // observe NoGeometry without spinning up a thread.
@@ -597,17 +598,19 @@ impl NavMeshBuilder3D {
         }
         let builder = self.clone();
         let agent = agent_type.clone();
-        let settings = settings.clone();
-        let (tx, rx) = flume::bounded::<Result<NavMesh3D, BakeError3D>>(1);
-        std::thread::spawn(move || {
-            let result = builder.bake(&agent, &settings);
+        let bake_settings = settings.clone();
+        let job = BAKE_WORKERS.spawn(move || {
+            let result = builder.bake(&agent, &bake_settings);
             // Drop the cloned builder (and its progress callback Arc) before
             // publishing the result so observers that see completion observe
             // the callback released too.
             drop(builder);
-            let _ = tx.send(result);
+            result
         });
-        BakeHandle::from_receiver(rx)
+        match job {
+            Some(job) => BakeHandle::pending(job),
+            None => BakeHandle::ready(self.bake(agent_type, settings)),
+        }
     }
 }
 
