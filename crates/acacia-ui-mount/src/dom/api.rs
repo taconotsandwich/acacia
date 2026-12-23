@@ -18,7 +18,6 @@ use super::ops::{
 };
 use super::refused::log_refused_write;
 use super::style::{get_inline_style_property, remove_inline_style_property, set_inline_style_property};
-use super::topology::{create_element, create_element_into, is_known_element};
 use crate::presentation::{
     apply_presentation_bindings, apply_presentation_collection_diff, clear_presentation_focus, move_presentation_focus,
     presentation_binding, presentation_collection, replace_presentation_collection, set_presentation_binding,
@@ -36,11 +35,7 @@ pub type PushDomOp = fn(Vec<Entity>, DeferredDomOp);
 
 pub(crate) enum DomBackend<'w> {
     Direct(RefCell<&'w mut World>),
-    Deferred {
-        world: WorldAccess<'w>,
-        push: PushDomOp,
-        reserved: RefCell<Vec<Entity>>,
-    },
+    Deferred { world: WorldAccess<'w>, push: PushDomOp },
 }
 
 /// Thin DOM document view over one mounted [`crate::UICanvas`] entity.
@@ -60,11 +55,7 @@ impl<'w> Document<'w> {
     pub(crate) fn from_deferred(world: WorldAccess<'w>, canvas: Entity, push: PushDomOp) -> Self {
         Self {
             canvas,
-            backend: DomBackend::Deferred {
-                world,
-                push,
-                reserved: RefCell::new(Vec::new()),
-            },
+            backend: DomBackend::Deferred { world, push },
         }
     }
 
@@ -148,16 +139,11 @@ impl<'w> Document<'w> {
         self.with_instance(check).unwrap_or(Err(UICommandError::UnknownElement))
     }
 
-    /// Whether this canvas mounts a document, and `element` is in it or is one
-    /// this document has queued the creation of.
+    /// Whether this canvas mounts a document, and `element` is in it.
     pub(crate) fn check_target(&self, element: Option<Entity>) -> Result<(), UICommandError> {
-        let queued = |element| match &self.backend {
-            DomBackend::Direct(_) => false,
-            DomBackend::Deferred { reserved, .. } => reserved.borrow().contains(&element),
-        };
         self.with_instance(|world, state| match element {
-            Some(element) if !queued(element) => state.resolve(world, element).map(drop).map_err(Into::into),
-            _ => Ok(()),
+            Some(element) => state.resolve(world, element).map(drop).map_err(Into::into),
+            None => Ok(()),
         })
         .unwrap_or(Err(UICommandError::UnknownElement))
     }
@@ -243,37 +229,6 @@ impl<'w> Document<'w> {
             .with_instance(|world, state| hit_test_canvas_from_window(world, state, [x, y]))
             .flatten()?;
         Some(Element { doc: self, entity })
-    }
-
-    /// Create a detached UI element of tag `tag_name` owned by this document.
-    pub fn create_element(&self, tag_name: &str) -> Result<Element<'_, 'w>, UICommandError> {
-        let canvas = self.canvas;
-        let tag = tag_name.to_owned();
-        match &self.backend {
-            DomBackend::Direct(world) => {
-                let entity = create_element(&mut world.borrow_mut(), canvas, &tag)?;
-                Ok(Element { doc: self, entity })
-            }
-            DomBackend::Deferred { world, push, reserved } => {
-                if !self.is_mounted() {
-                    return Err(UICommandError::UnknownElement);
-                }
-                if !is_known_element(world.world(), &tag) {
-                    return Err(UICommandError::TopologyMutation);
-                }
-                let entity = world.reserve_entity();
-                reserved.borrow_mut().push(entity);
-                push(
-                    vec![entity],
-                    Box::new(move |world| {
-                        if let Err(error) = create_element_into(world, canvas, entity, &tag) {
-                            log_refused_write(world, "create_element", canvas, None, error);
-                        }
-                    }),
-                );
-                Ok(Element { doc: self, entity })
-            }
-        }
     }
 
     /// Intern a CSS custom state name for `:state(...)` matching.

@@ -7,9 +7,7 @@ use acacia_ecs::World;
 use acacia_ui_api::UICommandError;
 use acacia_ui_layout::DirtyFlags;
 
-use crate::components::{
-    UIElement, UILayoutState, attach_ui_runtime_components, spawn_ui_element, spawn_ui_element_into,
-};
+use crate::components::{UIElement, UILayoutState, attach_ui_runtime_components, spawn_ui_element};
 use crate::ecs_dom::{collect_pre_order, ui_parent};
 use crate::packages::UIPackageRegistry;
 use crate::{MountedUIInstance, UIDocumentStore};
@@ -33,24 +31,6 @@ pub fn create_element(world: &mut World, canvas: Entity, tag: &str) -> Result<En
         let entity = spawn_ui_element(world, UIElement::new(canvas, tag.to_ascii_lowercase()));
         state.detached_elements.push(entity);
         entity
-    })
-    .ok_or(UICommandError::UnknownElement)
-}
-
-/// Materialize a detached UI element onto a pre-reserved entity for `canvas`.
-pub fn create_element_into(
-    world: &mut World,
-    canvas: Entity,
-    reserved: Entity,
-    tag: &str,
-) -> Result<Entity, UICommandError> {
-    if !is_known_element(world, tag) {
-        return Err(UICommandError::TopologyMutation);
-    }
-    UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-        spawn_ui_element_into(world, reserved, UIElement::new(canvas, tag.to_ascii_lowercase()));
-        state.detached_elements.push(reserved);
-        reserved
     })
     .ok_or(UICommandError::UnknownElement)
 }
@@ -126,56 +106,23 @@ pub fn remove_element(world: &mut World, canvas: Entity, element: Entity) -> Res
 pub fn clone_node(world: &mut World, canvas: Entity, element: Entity, deep: bool) -> Result<Entity, UICommandError> {
     UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
         let source = state.resolve(world, element).map_err(UICommandError::from)?;
-        clone_resolved(world, state, source, None, deep)
+        let Some(el_clone) = world.get::<UIElement>(source).map(|el| el.clone()) else {
+            return Err(UICommandError::TopologyMutation);
+        };
+        let root = if deep {
+            let cloned = world
+                .clone_entity_recursive(source, None)
+                .ok_or(UICommandError::UnknownElement)?;
+            let nodes = collect_pre_order(world, cloned);
+            attach_ui_runtime_components(world, &nodes);
+            cloned
+        } else {
+            spawn_ui_element(world, el_clone)
+        };
+        state.detached_elements.push(root);
+        Ok(root)
     })
     .unwrap_or(Err(UICommandError::UnknownElement))
-}
-
-/// Clone `element` onto a pre-reserved `reserved` root entity for `canvas`.
-pub fn clone_node_into(
-    world: &mut World,
-    canvas: Entity,
-    element: Entity,
-    reserved: Entity,
-    deep: bool,
-) -> Result<Entity, UICommandError> {
-    UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-        let source = state.resolve(world, element).map_err(UICommandError::from)?;
-        clone_resolved(world, state, source, Some(reserved), deep)
-    })
-    .unwrap_or(Err(UICommandError::UnknownElement))
-}
-
-fn clone_resolved(
-    world: &mut World,
-    state: &mut MountedUIInstance,
-    source: Entity,
-    reserved: Option<Entity>,
-    deep: bool,
-) -> Result<Entity, UICommandError> {
-    let Some(el_clone) = world.get::<UIElement>(source).map(|el| el.clone()) else {
-        return Err(UICommandError::TopologyMutation);
-    };
-    let root = if deep {
-        let cloned = match reserved {
-            Some(target) => world.clone_entity_recursive_into(source, target),
-            None => world.clone_entity_recursive(source, None),
-        }
-        .ok_or(UICommandError::UnknownElement)?;
-        let nodes = collect_pre_order(world, cloned);
-        attach_ui_runtime_components(world, &nodes);
-        cloned
-    } else {
-        match reserved {
-            Some(target) => {
-                spawn_ui_element_into(world, target, el_clone);
-                target
-            }
-            None => spawn_ui_element(world, el_clone),
-        }
-    };
-    state.detached_elements.push(root);
-    Ok(root)
 }
 
 fn is_ancestor_of(world: &World, root: Entity, candidate_ancestor: Entity, node: Entity) -> bool {

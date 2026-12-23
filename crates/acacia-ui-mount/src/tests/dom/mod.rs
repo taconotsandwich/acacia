@@ -14,7 +14,7 @@ use acacia_ui_api::{
 
 use crate::dom::DeferredDomOp;
 use crate::engine::{document_deferred, document_from_world};
-use crate::{MountedUIInstance, UIDocumentStore, UIPackageDescriptor, UIPackageRegistry};
+use crate::{MountedUIInstance, UIDocumentStore};
 
 mod deferred;
 mod visibility;
@@ -48,115 +48,37 @@ fn mount_world(markup: &str) -> (World, Entity) {
 }
 
 #[test]
-fn create_append_query_and_remove_elements() {
+fn queries_find_an_element_by_what_a_script_writes_on_it() {
     let (mut world, canvas) = mount_world(MARKUP);
     let doc = document_from_world(&mut world, canvas);
     assert!(doc.is_mounted());
     assert!(doc.document_instance().is_some());
 
-    // Unknown and document-frame tags are refused.
-    assert_eq!(
-        doc.create_element("not-a-tag").err(),
-        Some(UICommandError::TopologyMutation)
-    );
-    assert_eq!(doc.create_element("html").err(), Some(UICommandError::TopologyMutation));
-    assert_eq!(doc.create_element("body").err(), Some(UICommandError::TopologyMutation));
-    assert_eq!(
-        doc.create_element("template").err(),
-        Some(UICommandError::TopologyMutation)
-    );
-
     let panel = doc.get_element_by_id("root-panel").expect("panel exists");
-    let item = doc.create_element("DIV").expect("known core tag");
-    assert_eq!(item.tag_name(), "div");
-    assert!(item.parent_element().is_none());
+    let label = doc.get_element_by_id("label").expect("label exists");
+    assert_eq!(label.tag_name(), "span");
+    assert_eq!(label.parent_element().map(|e| e.entity()), Some(panel.entity()));
 
-    item.set_attribute("id", "dyn-item").expect("set id");
-    item.set_attribute("data-role", "card").expect("set custom attr");
-    item.class_list().add("dynamic").expect("add class");
-    item.set_text_content("created").expect("set dynamic text");
+    label.set_attribute("data-role", "card").expect("set custom attr");
+    label.class_list().add("written").expect("add class");
+    label.set_text_content("written").expect("set text");
 
-    // Self-append and root-append are refused.
-    assert_eq!(item.append(&item), Err(UICommandError::TopologyMutation));
-    let root = doc.root().expect("root exists");
-    assert_eq!(panel.append(&root), Err(UICommandError::TopologyMutation));
-
-    panel.append(&item).expect("append detached child");
-    assert_eq!(item.parent_element().map(|e| e.entity()), Some(panel.entity()));
-
-    // Cycle append is refused.
-    assert_eq!(item.append(&panel), Err(UICommandError::TopologyMutation));
-
-    // Query methods find the dynamically attached element.
-    assert_eq!(
-        doc.get_element_by_id("dyn-item").map(|e| e.entity()),
-        Some(item.entity())
-    );
-    assert_eq!(doc.query_selector(".dynamic").map(|e| e.entity()), Some(item.entity()));
+    assert_eq!(doc.query_selector(".written").map(|e| e.entity()), Some(label.entity()));
     assert_eq!(
         panel
             .query_selector_all("[data-role=\"card\"]")
             .iter()
             .map(crate::Element::entity)
             .collect::<Vec<_>>(),
-        vec![item.entity()]
+        vec![label.entity()]
     );
-    assert_eq!(item.id(), "dyn-item");
-    assert_eq!(item.text_content(), "created");
-    assert_eq!(item.get_attribute("data-role").as_deref(), Some("card"));
-    assert!(item.has_attribute("data-role"));
-
-    // Root cannot be removed; dynamic child can be removed and despawned.
-    assert_eq!(root.remove(), Err(UICommandError::TopologyMutation));
-    item.remove().expect("remove dynamic child");
-    assert!(doc.get_element_by_id("dyn-item").is_none());
-    assert!(doc.get_element(item.entity()).is_none());
-}
-
-#[test]
-fn create_element_accepts_package_registered_tags() {
-    let (mut world, canvas) = mount_world(MARKUP);
-    let mut registry = UIPackageRegistry::new();
-    registry.register(UIPackageDescriptor {
-        owner: "test-pkg".to_owned(),
-        schema_version: 0,
-        runtime_extension: None,
-        elements: vec!["x-custom-widget".to_owned()],
-    });
-    world.insert_resource(registry);
-
-    let doc = document_from_world(&mut world, canvas);
-    let el = doc.create_element("x-custom-widget").expect("package tag allowed");
-    assert_eq!(el.tag_name(), "x-custom-widget");
-}
-
-#[test]
-fn clone_node_shallow_and_deep() {
-    let (mut world, canvas) = mount_world(MARKUP);
-    let doc = document_from_world(&mut world, canvas);
-    let panel = doc.get_element_by_id("root-panel").expect("panel");
-
-    let parent = doc.create_element("div").expect("div");
-    parent.class_list().add("card").expect("class");
-    let child = doc.create_element("span").expect("span");
-    child.set_text_content("inside").expect("text");
-    parent.append(&child).expect("append child");
-    panel.append(&parent).expect("append parent");
-
-    let shallow = parent.clone_node(false).expect("shallow clone");
-    assert!(shallow.class_list().contains("card"));
-    assert!(shallow.parent_element().is_none());
-    assert!(shallow.query_selector("span").is_none());
-
-    let deep = parent.clone_node(true).expect("deep clone");
-    assert!(deep.class_list().contains("card"));
-    assert!(deep.parent_element().is_none());
-    let cloned_span = deep.query_selector("span").expect("cloned child span");
-    assert_ne!(cloned_span.entity(), child.entity());
-    assert_eq!(cloned_span.text_content(), "inside");
-
-    panel.append(&deep).expect("append deep clone");
-    assert_eq!(panel.query_selector_all(".card").len(), 2);
+    assert_eq!(label.id(), "label");
+    assert_eq!(label.text_content(), "written");
+    assert_eq!(label.get_attribute("data-role").as_deref(), Some("card"));
+    assert!(label.has_attribute("data-role"));
+    label.remove_attribute("data-role").expect("remove custom attr");
+    assert!(!label.has_attribute("data-role"));
+    assert!(panel.query_selector("[data-role]").is_none());
 }
 
 #[test]
@@ -346,7 +268,7 @@ fn dispatch_event_captures_targets_bubbles_and_cancels() {
 }
 
 #[test]
-fn deferred_document_reserves_entities_and_applies_on_flush() {
+fn deferred_document_queues_writes_and_applies_them_on_flush() {
     thread_local! {
         static OPS: RefCell<Vec<DeferredDomOp>> = const { RefCell::new(Vec::new()) };
     }
@@ -356,13 +278,14 @@ fn deferred_document_reserves_entities_and_applies_on_flush() {
 
     let (mut world, canvas) = mount_world(MARKUP);
     let log = Arc::new(Mutex::new(Vec::new()));
-    let (created_entity, listener_id) = {
+    let (label_entity, listener_id) = {
         let access = WorldAccess::from_shared(&world);
         let doc = document_deferred(access, canvas, push);
-        let panel = doc.get_element_by_id("root-panel").expect("panel");
-        let item = doc.create_element("span").expect("create span");
-        item.set_attribute("id", "deferred-span").expect("set id");
-        item.set_text_content("from-script").expect("set text");
+        let label = doc.get_element_by_id("label").expect("label");
+        label.set_attribute("data-from", "script").expect("set attribute");
+        label.set_text_content("from-script").expect("set text");
+        assert_eq!(label.text_content(), "hello", "a queued write waits for the flush");
+        assert!(!label.has_attribute("data-from"));
         let listener = acacia_ui_api::engine::ui_listener(Arc::new(RecordingListener {
             log: Arc::clone(&log),
             prevent_default: false,
@@ -373,29 +296,27 @@ fn deferred_document_reserves_entities_and_applies_on_flush() {
             passive: false,
             once: false,
         };
-        let listener_id = item
+        let listener_id = label
             .add_event_listener("deferred-ping", opts, listener)
-            .expect("register listener on reserved element");
-        panel.append(&item).expect("append");
-        (item.entity(), listener_id)
+            .expect("register listener on a mounted element");
+        (label.entity(), listener_id)
     };
 
     let queued: Vec<DeferredDomOp> = OPS.with(|ops| ops.borrow_mut().drain(..).collect());
-    assert!(!queued.is_empty());
+    assert_eq!(queued.len(), 2);
     for op in queued {
         op(&mut world);
     }
 
     let doc = document_from_world(&mut world, canvas);
-    let resolved = doc.get_element_by_id("deferred-span").expect("deferred span exists");
-    assert_eq!(resolved.entity(), created_entity);
+    let resolved = doc.get_element(label_entity).expect("label is live");
+    assert_eq!(resolved.get_attribute("data-from").as_deref(), Some("script"));
     assert_eq!(resolved.text_content(), "from-script");
-    assert_eq!(resolved.tag_name(), "span");
     let mut ping = UIEvent::new("deferred-ping", false, false);
     assert_eq!(resolved.dispatch_event(&mut ping), Ok(true));
     assert_eq!(
         *log.lock().unwrap(),
-        vec![(created_entity, UIDispatchPhase::Target, "deferred-ping".to_owned())]
+        vec![(label_entity, UIDispatchPhase::Target, "deferred-ping".to_owned())]
     );
     assert!(resolved.remove_event_listener(listener_id));
 }
@@ -422,11 +343,8 @@ fn a_listener_without_an_event_type_is_refused() {
 
     let doc = document_deferred(WorldAccess::from_shared(&world), canvas, push);
     let mounted = doc.get_element_by_id("btn").expect("btn");
-    let queued = doc.create_element("span").expect("create span");
-    for element in [mounted, queued] {
-        assert_eq!(
-            element.add_event_listener("", options, listener()),
-            Err(UICommandError::EmptyEventType)
-        );
-    }
+    assert_eq!(
+        mounted.add_event_listener("", options, listener()),
+        Err(UICommandError::EmptyEventType)
+    );
 }

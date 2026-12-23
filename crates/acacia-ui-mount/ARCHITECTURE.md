@@ -53,9 +53,9 @@ Package: `acacia-ui`. Zone: runtime.
 1. A UI `NodeAsset` (`UINodeDocument`) is shared and immutable; only
    `MountedUIInstance` mutates, so canvases mounting one document stay
    independent.
-2. DOM topology mutations (`create_element`, `append`, `remove`, `clone_node`)
-   operate directly on mounted ECS entities and attach/despawn runtime
-   components; refusals come from the closed `UICommandError` set.
+2. `Document` and `Element` author no element: a script changes what a
+   document shows through bindings and collections. `dom::topology` mutates
+   mounted ECS entities for the C ABI; refusals come from `UICommandError`.
 3. Missing packages, schema versions or extensions refuse mount whole
    (`UIPackageRefusal`). A canvas given another document mounts it afresh;
    each mount spawns fresh ECS entities, so earlier-mount handles are refused.

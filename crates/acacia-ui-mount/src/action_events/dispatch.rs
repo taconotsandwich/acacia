@@ -273,6 +273,9 @@ impl MountedUIInstance {
 
     /// Install `callback` for DOM `event_type` on a live element using shared
     /// [`World`] access when [`EventListeners`] is already installed.
+    ///
+    /// Mounting a document installs [`EventListeners`], so a world without it
+    /// mounts no element.
     pub fn add_event_listener_in_world(
         &self,
         world: &World,
@@ -282,7 +285,18 @@ impl MountedUIInstance {
         callback: Arc<dyn UIListenerCallback>,
     ) -> Result<UIListenerId, UICommandError> {
         let entity = self.resolve(world, element)?;
-        add_reserved_event_listener_in_world(world, self.canvas, entity, event_type, options, callback)
+        if event_type.is_empty() {
+            return Err(UICommandError::EmptyEventType);
+        }
+        let Some(mut listeners) = world.resources().borrow_mut::<EventListeners>() else {
+            return Err(UICommandError::UnknownElement);
+        };
+        let wrapped: Arc<dyn EntityEventCallback> = Arc::new(UIEntityListenerCallback {
+            canvas: self.canvas,
+            inner: callback,
+        });
+        let id = listeners.add(entity, event_type, to_event_options(options), 0, wrapped);
+        Ok(to_ui_listener_id(id))
     }
 
     /// Remove `listener` from `element` in `world`'s [`EventListeners`].
@@ -298,45 +312,14 @@ impl MountedUIInstance {
         let Ok(entity) = self.resolve(world, element) else {
             return false;
         };
-        remove_reserved_event_listener_in_world(world, entity, listener)
+        let Some(id) = to_listener_id(listener) else {
+            return false;
+        };
+        world
+            .resources()
+            .borrow_mut::<EventListeners>()
+            .is_some_and(|mut listeners| listeners.remove(entity, id))
     }
-}
-
-/// Install `callback` on `entity`, an element of the mounted `canvas` that may
-/// still be queued, using shared [`World`] access.
-///
-/// Mounting a document installs [`EventListeners`], so a world without it
-/// mounts no element.
-pub(crate) fn add_reserved_event_listener_in_world(
-    world: &World,
-    canvas: Entity,
-    entity: Entity,
-    event_type: &str,
-    options: UIListenerOptions,
-    callback: Arc<dyn UIListenerCallback>,
-) -> Result<UIListenerId, UICommandError> {
-    if event_type.is_empty() {
-        return Err(UICommandError::EmptyEventType);
-    }
-    let Some(mut listeners) = world.resources().borrow_mut::<EventListeners>() else {
-        return Err(UICommandError::UnknownElement);
-    };
-    let wrapped: Arc<dyn EntityEventCallback> = Arc::new(UIEntityListenerCallback {
-        canvas,
-        inner: callback,
-    });
-    let id = listeners.add(entity, event_type, to_event_options(options), 0, wrapped);
-    Ok(to_ui_listener_id(id))
-}
-
-pub(crate) fn remove_reserved_event_listener_in_world(world: &World, entity: Entity, listener: UIListenerId) -> bool {
-    let Some(id) = to_listener_id(listener) else {
-        return false;
-    };
-    world
-        .resources()
-        .borrow_mut::<EventListeners>()
-        .is_some_and(|mut listeners| listeners.remove(entity, id))
 }
 
 impl MountedUIInstance {

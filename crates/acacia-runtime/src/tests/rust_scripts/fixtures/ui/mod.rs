@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
-use acacia_ui_api::UIBindingId;
+use acacia_ui_api::{UIBindingId, UIValue};
 
 // The mounted driver's test runs under `test-support`.
 #[cfg(feature = "test-support")]
@@ -28,7 +28,7 @@ static DECLARED_COMPLETED: AtomicUsize = AtomicUsize::new(0);
 static DRIVER_UPDATES: AtomicUsize = AtomicUsize::new(0);
 static DRIVER_COMPLETED: AtomicUsize = AtomicUsize::new(0);
 static DRIVER_MOUNTED: AtomicBool = AtomicBool::new(true);
-static DRIVER_CREATE_ERROR: AtomicU32 = AtomicU32::new(NONE);
+static DRIVER_WRITE_ERROR: AtomicU32 = AtomicU32::new(NONE);
 static DRIVER_BINDING_ERROR: AtomicU32 = AtomicU32::new(NONE);
 
 /// Declared-access script attempting to reach `cx.ui_document`, which requires
@@ -61,12 +61,15 @@ impl Update for Driver {
         assert!(doc.document_instance().is_none());
         assert!(doc.root().is_none());
         assert!(doc.get_element(target).is_none());
-        let create_err = doc.create_element("div").err().map_or(NONE, |error| error.to_u32());
+        let write_err = doc
+            .set_binding(UIBindingId::from_name("caption"), UIValue::Text("text".into()))
+            .err()
+            .map_or(NONE, |error| error.to_u32());
         let binding_err = doc
             .get_binding(UIBindingId::from_name("caption"))
             .err()
             .map_or(NONE, |error| error.to_u32());
-        DRIVER_CREATE_ERROR.store(create_err, Ordering::SeqCst);
+        DRIVER_WRITE_ERROR.store(write_err, Ordering::SeqCst);
         DRIVER_BINDING_ERROR.store(binding_err, Ordering::SeqCst);
         DRIVER_COMPLETED.fetch_add(1, Ordering::SeqCst);
     }
@@ -97,9 +100,9 @@ pub(crate) fn script_ui_plugin_driver_mounted() -> bool {
     DRIVER_MOUNTED.load(Ordering::SeqCst)
 }
 
-/// Refusal code from `create_element` on the unmounted canvas.
-pub(crate) fn script_ui_plugin_driver_create_error() -> u32 {
-    DRIVER_CREATE_ERROR.load(Ordering::SeqCst)
+/// Refusal code from `set_binding` on the unmounted canvas.
+pub(crate) fn script_ui_plugin_driver_write_error() -> u32 {
+    DRIVER_WRITE_ERROR.load(Ordering::SeqCst)
 }
 
 /// Refusal code from `get_binding` on the unmounted canvas.
@@ -117,6 +120,6 @@ pub(crate) fn script_ui_plugin_reset() {
     DRIVER_UPDATES.store(0, Ordering::SeqCst);
     DRIVER_COMPLETED.store(0, Ordering::SeqCst);
     DRIVER_MOUNTED.store(true, Ordering::SeqCst);
-    DRIVER_CREATE_ERROR.store(NONE, Ordering::SeqCst);
+    DRIVER_WRITE_ERROR.store(NONE, Ordering::SeqCst);
     DRIVER_BINDING_ERROR.store(NONE, Ordering::SeqCst);
 }

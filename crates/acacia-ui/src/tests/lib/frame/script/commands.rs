@@ -137,12 +137,17 @@ fn a_handle_from_an_earlier_mount_is_refused_as_stale_not_as_unknown() {
         );
     }
 
+    assert_eq!(
+        UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
+            acacia_ui_mount::dom::ops::set_text_content(world, state, stale, "after")
+        }),
+        Some(Err(UICommandError::StaleGeneration)),
+        "a write to an element that is gone is refused as stale"
+    );
+
     let doc = document_from_world(&mut world, canvas);
     assert!(doc.get_element(Entity::PLACEHOLDER).is_none());
     assert!(doc.get_element(stale).is_none());
-    let temp = doc.create_element("span").unwrap();
-    temp.remove().unwrap();
-    assert_eq!(temp.set_text_content("after"), Err(UICommandError::StaleGeneration));
 }
 
 #[test]
