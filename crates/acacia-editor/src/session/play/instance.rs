@@ -12,14 +12,17 @@ use crate::play::{
 
 use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};
 use super::game_window::GameWindow;
-use super::input::PlayInputView;
+use super::input::{HeldInput, PlayInputView};
 use super::world::PlayWorld;
-use super::{GameViewSetup, SessionPlayError, overlay_live_transforms};
+use super::{GameStart, GameViewSetup, PlayInstanceStatus, SessionPlayError, overlay_live_transforms};
 
 /// One running game of Play. The first one is there outside Play too, since
 /// its backend also renders frames and bakes navmeshes for the editor.
 #[derive(Debug, Default)]
 pub(super) struct PlayInstance {
+    name: String,
+    /// Whether Play ends when this game does.
+    essential: bool,
     pub(super) state: PlaySessionState,
     pub(super) backend: Option<Box<dyn PlayModeBackend + Send>>,
     /// The mode last sent to a backend that runs the game on a loop of its
@@ -32,6 +35,8 @@ pub(super) struct PlayInstance {
     /// The editor's copy of the running world.
     pub(super) world: PlayWorld,
     pub(super) input: PlayInputView,
+    /// What the game holds of the input the editor sent it.
+    pub(super) held: HeldInput,
     /// The frame the game last reported it reached.
     pub(super) frame: u64,
     /// What the game last asked its window for.
@@ -47,6 +52,54 @@ pub(super) struct PlayInstance {
 }
 
 impl PlayInstance {
+    pub(super) fn with_backend(backend: Box<dyn PlayModeBackend + Send>) -> Self {
+        Self {
+            backend: Some(backend),
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub(super) fn is_essential(&self) -> bool {
+        self.essential
+    }
+
+    pub(super) fn status(&self) -> PlayInstanceStatus {
+        PlayInstanceStatus {
+            name: self.name.clone(),
+            state: self.state,
+            frame: self.frame,
+        }
+    }
+
+    /// Whether the game runs, held still by a pause included.
+    pub(super) fn is_running(&self) -> bool {
+        matches!(self.state, PlaySessionState::Playing | PlaySessionState::Paused)
+    }
+
+    /// Whether there is anything of the game to stop.
+    pub(super) fn can_stop(&self) -> bool {
+        self.state.can_stop() || self.has_active_backend()
+    }
+
+    pub(super) fn presents_frames(&self) -> bool {
+        self.frames.is_some()
+    }
+
+    /// Whether a game without the focus still hears of the Game View: one
+    /// that draws frames for it, or that heard of it before.
+    pub(super) fn follows_game_view(&self) -> bool {
+        self.is_running() && (self.presents_frames() || self.viewport_sent.is_some())
+    }
+
+    /// Whether the game could not use the textures shared with it.
+    pub(super) fn refused_textures(&self) -> bool {
+        self.sharing.refused()
+    }
+
     pub(super) fn has_active_backend(&self) -> bool {
         self.backend.as_ref().is_some_and(|backend| backend.is_active())
     }
@@ -67,8 +120,11 @@ impl PlayInstance {
     }
 
     /// Hold nothing of the game before, as one that is about to enter.
-    pub(super) fn start_over(&mut self) {
+    pub(super) fn start_over(&mut self, game: &GameStart) {
+        self.name.clone_from(&game.name);
+        self.essential = game.essential;
         self.state = PlaySessionState::Starting;
+        self.held = HeldInput::default();
         self.key_labels_sent = false;
         self.own_loop = None;
         self.frames = None;
@@ -447,6 +503,18 @@ impl PlayInstance {
         std::mem::take(&mut self.failed_loads)
     }
 
+    pub(super) fn keep_failed_loads(&mut self, loads: Vec<PlayFailedLoad>) {
+        self.failed_loads.extend(loads);
+    }
+
+    /// Hand what the panels asked of this game to `next`, which they show
+    /// from now on. Nothing reads this game's world and input any more, so
+    /// it is asked for neither.
+    pub(super) fn hand_panels_to(&mut self, next: &mut Self) {
+        self.world.hand_panels_to(&mut next.world);
+        self.input.hand_panel_to(&mut next.input);
+    }
+
     pub(super) fn refresh_imports(&mut self) -> Result<(), SessionPlayError> {
         self.backend_mut()?
             .refresh_imports()
@@ -455,7 +523,7 @@ impl PlayInstance {
 
     /// The state the game is in once `outcome` came of entering or stepping
     /// it.
-    pub(super) fn finish_step<T>(
+    fn finish_step<T>(
         &mut self,
         outcome: Result<T, PlayError>,
         success_state: PlaySessionState,
@@ -470,14 +538,15 @@ impl PlayInstance {
         outcome
     }
 
-    /// The state a failure leaves the game in: one whose backend still runs
-    /// waits for Play to stop it.
-    fn failed_state(&self) -> PlaySessionState {
-        if self.has_active_backend() {
-            PlaySessionState::Stopping
-        } else {
-            PlaySessionState::Failed
+    /// Give up on a game that was to enter and did not get to.
+    pub(super) fn fail_unless_entered(&mut self) {
+        if self.state == PlaySessionState::Starting {
+            self.state = self.failed_state();
         }
+    }
+
+    fn failed_state(&self) -> PlaySessionState {
+        state_after_failure(self.has_active_backend())
     }
 
     /// Keep the load an error names as one that did not decode.
@@ -485,6 +554,16 @@ impl PlayInstance {
         if let PlayError::Undecodable { load, .. } = error {
             self.failed_loads.push(load.clone());
         }
+    }
+}
+
+/// The state a failure leaves a game, or Play as a whole, in: while a
+/// backend still runs, it waits for Play to stop it.
+pub(super) fn state_after_failure(backend_active: bool) -> PlaySessionState {
+    if backend_active {
+        PlaySessionState::Stopping
+    } else {
+        PlaySessionState::Failed
     }
 }
 

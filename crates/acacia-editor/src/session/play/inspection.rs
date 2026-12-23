@@ -54,16 +54,16 @@ impl InspectionTransport for EditorSession {
 impl EditorSession {
     /// The running Play session, for a request to name. `None` outside Play.
     pub fn play_inspection_session(&self) -> Option<PlaySessionId> {
-        self.play.instance.session()
+        self.play.focused().session()
     }
 
     /// Ask the running Play session for a domain's snapshot.
     pub fn inspect_play(&mut self, request: InspectionRequest) -> InspectionReply {
-        self.play.instance.capture(request)
+        self.play.focused_mut().capture(request)
     }
 
     /// Hand a domain of the running Play session a command.
     pub fn command_play(&mut self, request: InspectionRequest) -> InspectionReply {
-        self.play.instance.command(request)
+        self.play.focused_mut().command(request)
     }
 }

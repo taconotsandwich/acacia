@@ -36,7 +36,7 @@ impl EditorSession {
     /// The authored world before an action, while a game runs that what the
     /// action changes must reach.
     fn world_before_action(&self) -> Option<WorldBeforeAction> {
-        self.play_backend_active().then(|| {
+        self.play.focused().has_active_backend().then(|| {
             WorldBeforeAction(
                 authored_nodes(&self.workspace.state)
                     .map(|node| (node.id, node))
@@ -68,7 +68,7 @@ impl EditorSession {
             };
             let named = named.clone().filter(|_| Some(node.id) == id);
             for edit in live_edits(named, old, node) {
-                if let Err(error) = self.play.instance.apply_node(node, &edit) {
+                if let Err(error) = self.play.focused_mut().apply_node(node, &edit) {
                     failures.push(format!("Live edit skipped: {error}"));
                 }
             }

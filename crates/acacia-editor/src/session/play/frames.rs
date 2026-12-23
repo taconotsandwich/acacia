@@ -139,6 +139,11 @@ impl FrameSharing {
         }
     }
 
+    /// Whether the session could not use the textures shared with it.
+    pub(super) fn refused(&self) -> bool {
+        self.refused
+    }
+
     /// The console line saying why frames go through memory, once.
     pub(super) fn take_report(&mut self) -> Option<PlayLog> {
         self.unreported.take().map(|reason| {

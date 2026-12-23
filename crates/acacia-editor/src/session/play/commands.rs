@@ -11,7 +11,7 @@ use crate::{
     state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot},
 };
 
-use super::{FrameSlotExporter, PlayFrame, PlayStatus, SessionPlayError};
+use super::{FrameSlotExporter, GameStart, PlayFrame, PlayInstanceStatus, PlayStatus, SessionPlayError};
 
 impl EditorSession {
     pub fn install_play_backend<B>(&mut self, backend: B) -> Result<(), SessionPlayError>
@@ -68,8 +68,17 @@ impl EditorSession {
         let world = self
             .to_node_file()
             .map_err(|error| PlayError::backend(format!("Failed to serialize world document for play: {error}")))?;
+        self.enter_games(&[GameStart {
+            name: "client".to_owned(),
+            essential: true,
+            world,
+        }])
+    }
+
+    /// Enter Play with `games`, in their order.
+    pub(super) fn enter_games(&mut self, games: &[GameStart]) -> Result<EditorCommandResult, PlayError> {
         let project_root = PathBuf::from(self.project_path());
-        let logs = self.play.enter(&world, &project_root)?;
+        let logs = self.play.enter(games, &project_root)?;
         self.forward_play_logs(logs);
         self.sync_previews_with_play();
         self.sync_profiler_target_with_play();
@@ -99,8 +108,10 @@ impl EditorSession {
     }
 
     pub fn step_play_mode(&mut self, frames: u32) -> Result<EditorCommandResult, SessionPlayError> {
+        let shown = self.play.focused_index();
         let (logs, outcome) = self.play.step(frames);
         self.forward_play_logs(logs);
+        self.show_focused_game(shown);
         self.sync_previews_with_play();
         self.sync_profiler_target_with_play();
         outcome?;
@@ -117,14 +128,49 @@ impl EditorSession {
         result
     }
 
+    /// The games of Play in the order they started, those that ended
+    /// included. There is none outside Play.
+    pub fn play_instances(&self) -> Vec<PlayInstanceStatus> {
+        self.play.instance_statuses()
+    }
+
+    /// The index in [`play_instances`](Self::play_instances) of the game the
+    /// Game View and the panels show, and that input and edits go to. It is
+    /// `None` outside Play.
+    pub fn focused_play_instance(&self) -> Option<usize> {
+        self.play_session_state()
+            .is_active()
+            .then_some(self.play.focused_index())
+    }
+
+    /// Give the running game `index` of
+    /// [`play_instances`](Self::play_instances) the focus. The game before it
+    /// lets go of every key and button it holds.
+    pub fn focus_play_instance(&mut self, index: usize) -> Result<(), SessionPlayError> {
+        let shown = self.play.focused_index();
+        let outcome = self.play.focus(index);
+        self.show_focused_game(shown);
+        outcome
+    }
+
+    /// Show the focused game once it is another one than `shown`, the game
+    /// the panels showed. A node selected in that game's world is not in
+    /// this one's.
+    fn show_focused_game(&mut self, shown: usize) {
+        if self.play.focused_index() != shown {
+            self.workspace.state.forget_running_nodes();
+            self.publish_snapshot();
+        }
+    }
+
     pub fn play_snapshot(&self) -> Result<acacia_node::NodeFile, SessionPlayError> {
-        self.play.instance.snapshot()
+        self.play.focused().snapshot()
     }
 
     /// The whole running world with its UI canvases, read from the session
     /// now, for a surface that draws it outside a tick.
     pub fn play_frame(&mut self) -> Result<PlayFrame, SessionPlayError> {
-        let (frame, changed) = self.play.instance.fetch_frame()?;
+        let (frame, changed) = self.play.focused_mut().fetch_frame()?;
         if changed {
             self.publish_snapshot();
         }
@@ -136,39 +182,39 @@ impl EditorSession {
     /// that draws the world its transforms and UI canvases. `None` while
     /// none of them is shown, and the session is then not asked for it.
     pub fn set_play_world_view(&mut self, view: Option<PlayWorldView>) {
-        self.play.instance.set_world_view(view);
+        self.play.focused_mut().set_world_view(view);
     }
 
     /// Bring the running world up to date for a panel that reads what the
     /// editor does not hold, while the session does not advance, and say
     /// whether the world the editor holds changed.
     pub fn sync_play_world(&mut self) -> Result<bool, SessionPlayError> {
-        self.play.instance.sync_world()
+        self.play.focused_mut().sync_world()
     }
 
     /// The running world as the editor holds it, for a surface that draws
     /// it, once the editor holds one.
     pub fn play_live_frame(&self) -> Option<PlayFrame> {
-        self.play.instance.live_frame()
+        self.play.focused().live_frame()
     }
 
     /// The cursor the game asks its window for, while the game runs, which
     /// the Game View holds for it while it has the keyboard.
     pub fn play_cursor(&self) -> Option<PlayCursor> {
-        self.play.instance.cursor()
+        self.play.focused().cursor()
     }
 
     /// Whether the game takes text, and where it composes, while the game
     /// runs, which the Game View asks of its window for it while it has the
     /// keyboard.
     pub fn play_text_input(&self) -> Option<PlayTextInput> {
-        self.play.instance.text_input()
+        self.play.focused().text_input()
     }
 
     /// The camera a session that draws its own frames draws with, as it
     /// last described it.
     pub fn play_camera_status(&self) -> Option<&str> {
-        self.play.instance.camera_status()
+        self.play.focused().camera_status()
     }
 
     /// Show the running world in `snapshot`: the Hierarchy lists its nodes,
@@ -178,11 +224,11 @@ impl EditorSession {
             snapshot.can_undo = false;
             snapshot.can_redo = false;
         }
-        snapshot.play_nodes = self.play.instance.live_nodes();
+        snapshot.play_nodes = self.play.focused().live_nodes();
         if snapshot.inspector_target_type != "node" {
             return;
         }
-        if let Some(node) = self.play.instance.inspected_live_node(&snapshot.inspector_target_id) {
+        if let Some(node) = self.play.focused().inspected_live_node(&snapshot.inspector_target_id) {
             self.workspace.state.show_live_node(snapshot, node);
         }
     }
@@ -190,14 +236,14 @@ impl EditorSession {
     /// Whether the session runs on a loop of its own, as the play child does,
     /// which moves the game on whether or not a view draws it.
     pub fn play_has_own_loop(&self) -> bool {
-        self.play.instance.has_own_loop()
+        self.play.has_own_loop()
     }
 
     /// The ring holding the newest frame the play session presented, which
     /// is what the Game View shows of Play. It is `None` while no session
     /// presents frames, and the Game View then shows none.
     pub fn play_frames(&self) -> Option<&FrameRing> {
-        self.play.instance.frames()
+        self.play.focused().frames()
     }
 
     /// Let the rings Play presents into keep their frames in GPU textures
@@ -212,7 +258,7 @@ impl EditorSession {
     /// in Play is drawn at too. It is `None` while no session presents
     /// frames.
     pub fn play_frame_size(&self) -> Option<(u32, u32)> {
-        self.play.instance.frame_size()
+        self.play.focused().frame_size()
     }
 
     /// Step the session, at `viewport` when the Game View has a new one.
@@ -238,7 +284,7 @@ impl EditorSession {
     }
 
     pub fn play_input_state(&self) -> Result<PlayInputState, SessionPlayError> {
-        self.play.instance.input_state()
+        self.play.focused().input_state()
     }
 
     pub fn send_play_command(
@@ -247,7 +293,7 @@ impl EditorSession {
         field: &str,
         value: &str,
     ) -> Result<EditorCommandResult, SessionPlayError> {
-        self.play.instance.send_command(script, field, value)?;
+        self.play.focused_mut().send_command(script, field, value)?;
         self.publish_snapshot();
         Ok(EditorCommandResult::succeeded(
             format!("Sent command to {script}.{field}."),
@@ -268,7 +314,7 @@ impl EditorSession {
         for key in keys {
             crate::package::check_play_key(key)?;
         }
-        self.play.instance.send_input(PlayInput::Keys(keys.to_vec()))?;
+        self.play.focused_mut().send_input(PlayInput::Keys(keys.to_vec()))?;
         let message = if keys.is_empty() {
             "Released all keys.".to_string()
         } else {
@@ -280,14 +326,14 @@ impl EditorSession {
     /// Send the text associated with a press in the same input message.
     pub fn send_play_key_text(&mut self, key: &str, text: &str) -> Result<(), SessionPlayError> {
         crate::package::check_play_key(key)?;
-        self.play.instance.send_input(PlayInput::KeyText {
+        self.play.focused_mut().send_input(PlayInput::KeyText {
             key: key.to_owned(),
             text: text.to_owned(),
         })
     }
 
     pub fn send_play_text(&mut self, text: &str) -> Result<EditorCommandResult, SessionPlayError> {
-        self.play.instance.send_input(PlayInput::Text(text.to_owned()))?;
+        self.play.focused_mut().send_input(PlayInput::Text(text.to_owned()))?;
         Ok(EditorCommandResult::succeeded(
             format!("Queued text: {text}"),
             "editor",
@@ -301,7 +347,7 @@ impl EditorSession {
         y: f32,
         buttons: &[String],
     ) -> Result<EditorCommandResult, SessionPlayError> {
-        self.play.instance.send_input(PlayInput::Pointer {
+        self.play.focused_mut().send_input(PlayInput::Pointer {
             x,
             y,
             buttons: buttons.to_vec(),
@@ -317,7 +363,7 @@ impl EditorSession {
     /// Tell the game the wheel moved by `delta` this frame. The wheel turns
     /// many times a second, so this reports nothing back to show.
     pub fn send_play_scroll(&mut self, delta: [f32; 2]) -> Result<(), SessionPlayError> {
-        self.play.instance.send_input(PlayInput::Scroll {
+        self.play.focused_mut().send_input(PlayInput::Scroll {
             x: delta[0],
             y: delta[1],
         })
@@ -326,7 +372,7 @@ impl EditorSession {
     /// Tell the game the mouse moved by `delta` this frame while it held the
     /// cursor. Like the wheel, this reports nothing back to show.
     pub fn send_play_mouse_motion(&mut self, delta: [f32; 2]) -> Result<(), SessionPlayError> {
-        self.play.instance.send_input(PlayInput::MouseMotion {
+        self.play.focused_mut().send_input(PlayInput::MouseMotion {
             x: delta[0],
             y: delta[1],
         })
@@ -336,14 +382,14 @@ impl EditorSession {
     /// composition changes with every key, so this reports nothing back to
     /// show.
     pub fn send_play_composition(&mut self, step: PlayComposition) -> Result<(), SessionPlayError> {
-        self.play.instance.send_input(PlayInput::Composition(step))
+        self.play.focused_mut().send_input(PlayInput::Composition(step))
     }
 
     /// Free the game's cursor, as Shift+Escape in the Game View does. The
     /// game reads its cursor as free until it asks for another, so a game
     /// that locks it again on a click works as it does in a build.
     pub fn free_play_cursor(&mut self) -> Result<(), SessionPlayError> {
-        self.play.instance.free_cursor()
+        self.play.focused_mut().free_cursor()
     }
 
     /// Tell the game one gamepad control changed. Pads change many times a
@@ -354,7 +400,7 @@ impl EditorSession {
         control: &str,
         value: PlayGamepadValue,
     ) -> Result<(), SessionPlayError> {
-        self.play.instance.send_input(PlayInput::Gamepad {
+        self.play.focused_mut().send_input(PlayInput::Gamepad {
             pad,
             control: control.to_owned(),
             value,
@@ -367,13 +413,13 @@ impl EditorSession {
         width: u32,
         height: u32,
     ) -> Result<RenderedFrame, SessionPlayError> {
-        self.play.instance.backend()?;
+        self.play.focused().backend()?;
         let mut world = self
             .to_node_file()
             .map_err(|error| SessionPlayError::SerializeWorldForRender(Box::new(error)))?;
         let project_root = PathBuf::from(self.project_path());
         self.play
-            .instance
+            .focused_mut()
             .render_frame(&mut world, &project_root, width, height, output)
     }
 
@@ -383,18 +429,18 @@ impl EditorSession {
         indices: &[u32],
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, SessionPlayError> {
-        self.play.instance.bake_nav_mesh(vertices, indices, params)
+        self.play.focused_mut().bake_nav_mesh(vertices, indices, params)
     }
 
     pub fn apply_live_node_edit(&mut self, node_id: &str, edit: &LiveNodeEdit) -> Result<bool, SessionPlayError> {
-        if !self.play_backend_active() {
+        if !self.play.focused().has_active_backend() {
             return Ok(false);
         }
         let node = self
             .node_data_for_live_edit(node_id)
             .map_err(|error| SessionPlayError::LiveEditNodeLookup(Box::new(error)))?;
         self.play
-            .instance
+            .focused_mut()
             .apply_node(&node, edit)
             .map_err(|error| SessionPlayError::LiveEditApplyFailed(Box::new(error)))?;
         Ok(true)
@@ -411,7 +457,7 @@ impl EditorSession {
     /// to decode.
     pub fn take_failed_loads(&mut self) -> Vec<acacia_asset::FailedLoad> {
         let mut taken = self.editor_state().take_failed_loads();
-        taken.extend(self.play.instance.take_failed_loads().into_iter().filter_map(|load| {
+        taken.extend(self.play.take_failed_loads().into_iter().filter_map(|load| {
             Some(acacia_asset::FailedLoad {
                 asset_id: load.asset_id,
                 object_sha256: load.object_sha256.parse().ok()?,
@@ -428,7 +474,7 @@ impl EditorSession {
         if !self.play_backend_active() {
             return Ok(false);
         }
-        self.play.instance.refresh_imports()?;
+        self.play.refresh_imports()?;
         Ok(true)
     }
 

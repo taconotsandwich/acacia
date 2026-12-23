@@ -1,6 +1,7 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::play::{PlayError, PlayInput, PlayInputMirror, PlayInputQuery, PlayInputState, PlaySessionState};
+use crate::play::{PlayError, PlayGamepadValue, PlayInput, PlayInputMirror, PlayInputQuery, PlayInputState};
 use crate::session::EditorSession;
 
 use super::GameViewSetup;
@@ -27,31 +28,94 @@ impl PlayInputView {
         self.error = None;
         self.trace_paused = false;
     }
+
+    /// Hand the panel that shows this input to `next`, with the pause of
+    /// its trace.
+    pub(super) fn hand_panel_to(&mut self, next: &mut Self) {
+        next.visible = std::mem::take(&mut self.visible);
+        next.trace_paused = std::mem::take(&mut self.trace_paused);
+    }
+}
+
+/// The keys, buttons and sticks a game holds, as the editor sent them. A key
+/// or button stays down until the editor says otherwise.
+#[derive(Debug, Default)]
+pub(super) struct HeldInput {
+    keys: bool,
+    /// Where the pointer is while a button of it is down.
+    pointer: Option<(f32, f32)>,
+    /// The gamepad controls away from their rest, by pad and name, with what
+    /// puts each back.
+    gamepads: BTreeMap<(u32, String), PlayGamepadValue>,
+}
+
+impl HeldInput {
+    fn follow(&mut self, input: &PlayInput) {
+        match input {
+            PlayInput::Keys(keys) => self.keys = !keys.is_empty(),
+            PlayInput::KeyText { .. } => self.keys = true,
+            PlayInput::Pointer { x, y, buttons } => self.pointer = (!buttons.is_empty()).then_some((*x, *y)),
+            PlayInput::Gamepad { pad, control, value } => {
+                let rest = match value {
+                    PlayGamepadValue::Button(_) => PlayGamepadValue::Button(false),
+                    PlayGamepadValue::Axis(_) => PlayGamepadValue::Axis(0.0),
+                };
+                let control = (*pad, control.clone());
+                if *value == rest {
+                    self.gamepads.remove(&control);
+                } else {
+                    self.gamepads.insert(control, rest);
+                }
+            }
+            PlayInput::KeyLabels(_)
+            | PlayInput::Text(_)
+            | PlayInput::Scroll { .. }
+            | PlayInput::MouseMotion { .. }
+            | PlayInput::Composition(_)
+            | PlayInput::FreeCursor => {}
+        }
+    }
+
+    /// The input that lets go of everything held.
+    fn releases(&self) -> Vec<PlayInput> {
+        let keys = self.keys.then(|| PlayInput::Keys(Vec::new()));
+        let pointer = self.pointer.map(|(x, y)| PlayInput::Pointer {
+            x,
+            y,
+            buttons: Vec::new(),
+        });
+        let gamepads = self.gamepads.iter().map(|((pad, control), rest)| PlayInput::Gamepad {
+            pad: *pad,
+            control: control.clone(),
+            value: *rest,
+        });
+        keys.into_iter().chain(pointer).chain(gamepads).collect()
+    }
 }
 
 impl EditorSession {
     pub fn set_play_input_view(&mut self, visible: bool) {
-        self.play.instance.input.visible = visible;
+        self.play.focused_mut().input.visible = visible;
     }
 
     pub fn set_play_input_trace_paused(&mut self, paused: bool) {
-        self.play.instance.input.trace_paused = paused;
+        self.play.focused_mut().input.trace_paused = paused;
     }
 
     pub fn play_input_trace_paused(&self) -> bool {
-        self.play.instance.input.trace_paused
+        self.play.focused().input.trace_paused
     }
 
     pub fn sync_play_input(&mut self) -> bool {
-        self.play.instance.sync_input()
+        self.play.focused_mut().sync_input()
     }
 
     pub fn play_input_snapshot(&self) -> Arc<PlayInputState> {
-        Arc::clone(&self.play.instance.input.state)
+        Arc::clone(&self.play.focused().input.state)
     }
 
     pub fn play_input_error(&self) -> Option<&str> {
-        self.play.instance.input.error.as_deref()
+        self.play.focused().input.error.as_deref()
     }
 }
 
@@ -59,7 +123,7 @@ impl PlayInstance {
     /// Fetch input only while its panel is visible. Inspection failures are
     /// displayed in that panel and do not stop the running game.
     pub(super) fn sync_input(&mut self) -> bool {
-        if !self.input.visible || !matches!(self.state, PlaySessionState::Playing | PlaySessionState::Paused) {
+        if !self.input.visible || !self.is_running() {
             return false;
         }
         let Some(backend) = self.backend.as_mut() else {
@@ -109,9 +173,20 @@ impl PlayInstance {
     }
 
     pub(super) fn send_input(&mut self, input: PlayInput) -> Result<(), SessionPlayError> {
+        self.held.follow(&input);
         let backend = self.backend_mut()?;
         backend
             .send_input(input)
             .map_err(|error| SessionPlayError::SendInputFailed(Box::new(error)))
+    }
+
+    /// Let go of every key, button and stick the game holds, and say whether
+    /// one of them did not take it.
+    pub(super) fn release_held_input(&mut self) -> Result<(), SessionPlayError> {
+        let mut outcome = Ok(());
+        for release in self.held.releases() {
+            outcome = outcome.and(self.send_input(release));
+        }
+        outcome
     }
 }

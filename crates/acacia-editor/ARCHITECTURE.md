@@ -33,7 +33,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, domain errors (`SessionPlayError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
+| `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, the games of Play (`PlayInstanceStatus`), domain errors (`SessionPlayError`, `PlayInstanceError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes` (`ManagedToolQueryError`), `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle`, `ToolActivationError` |
 | `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`RouteWorker` runs a Project route in an `acacia` process; `resolve_acacia_binary` finds that program), scripts, settings tables, the edit journal |
@@ -82,13 +82,13 @@ Package: `acacia-editor`. Zone: tooling.
 7. Previews have owners, and the session tears them down when a document
    closes, an asset is replaced, the project switches or Play starts or
    stops. Preview ids are never reused.
-8. `PlaySessionState` belongs to the session alone. `PlayInstance` holds the
-   backend and all the editor knows of the game it runs, `PlayDomain` what is
-   no game's own. Play builds run outside IPC deadlines and include
-   feature-specific images for projects without Rust scripts. The loads Play
-   failed to decode, from each enter, step, poll, frame and refusal, and those
-   editor code reports (`EditorState::report_failed_load`) reach the host's
-   import service through `take_failed_loads`.
+8. `PlaySessionState` belongs to the session alone. `PlayDomain` holds Play as
+   a whole, each `PlayInstance` one game and its backend. Every game pauses,
+   steps, reloads and stops; input and edits go to the focused one. Play ends
+   with an essential game or the last. Play builds run outside IPC deadlines
+   and include feature-specific images for projects without Rust scripts. Loads
+   a game or editor code (`EditorState::report_failed_load`) reports as failed
+   reach the host's import service through `take_failed_loads`.
 9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or
    packed local NuGet source) with the source generator and weaver of
    `acacia_paths::ManagedToolSource`, which only a checkout builds, against the

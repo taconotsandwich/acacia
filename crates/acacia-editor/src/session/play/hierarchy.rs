@@ -43,7 +43,7 @@ impl EditorSession {
         if ids.is_empty() {
             return EditorCommandResult::no_op("No nodes deleted.", "world nodes", Vec::new());
         }
-        match self.play.instance.delete_nodes(&ids) {
+        match self.play.focused_mut().delete_nodes(&ids) {
             Ok(()) => self.play_hierarchy_applied("Deleted running nodes.", &[]),
             Err(error) => self.play_hierarchy_failed("Delete", error),
         }
@@ -60,7 +60,7 @@ impl EditorSession {
                 Vec::new(),
             );
         }
-        match self.play.instance.duplicate_nodes(&ids) {
+        match self.play.focused_mut().duplicate_nodes(&ids) {
             Ok(copies) => {
                 let copies: Vec<String> = copies.into_iter().map(|id| id.to_string()).collect();
                 let result = self.play_hierarchy_applied("Duplicated running nodes.", &copies);
@@ -71,8 +71,8 @@ impl EditorSession {
     }
 
     fn play_hierarchy_applied(&mut self, message: &str, selected: &[String]) -> EditorCommandResult {
-        let running = match self.play.instance.refresh_world() {
-            Ok(_) => self.play.instance.live_nodes().unwrap_or_default(),
+        let running = match self.play.focused_mut().refresh_world() {
+            Ok(_) => self.play.focused().live_nodes().unwrap_or_default(),
             Err(error) => {
                 self.push_console_entry(ConsoleEntry::warn(error.to_string(), "play"));
                 Default::default()

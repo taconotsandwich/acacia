@@ -266,6 +266,15 @@ pub trait PlayModeBackend: std::fmt::Debug {
         Err(InspectionUnavailable::Unsupported)
     }
 
+    /// Make a backend of the same kind, with no session, that runs one more
+    /// game beside this one's.
+    ///
+    /// The default implementation answers `None`: the backend runs one game
+    /// only.
+    fn new_instance(&self) -> Option<Box<dyn PlayModeBackend + Send>> {
+        None
+    }
+
     /// Whether a play session is currently active.
     fn is_active(&self) -> bool;
 

@@ -81,6 +81,13 @@ impl PlayWorld {
             self.generation += 1;
         }
     }
+
+    /// Hand what the panels read of this world to `next`, the world they show
+    /// from now on, whose generation is one that no surface drew yet.
+    pub(super) fn hand_panels_to(&mut self, next: &mut Self) {
+        next.view = self.view.take();
+        next.generation = next.generation.max(self.generation) + 1;
+    }
 }
 
 impl PlayInstance {
@@ -94,11 +101,7 @@ impl PlayInstance {
     /// changed. A session that advances, its own loop running included, does
     /// this as it steps.
     pub(super) fn sync_world(&mut self) -> Result<bool, SessionPlayError> {
-        if !matches!(
-            self.state,
-            crate::play::PlaySessionState::Playing | crate::play::PlaySessionState::Paused
-        ) || !self.world.wants_fetch()
-        {
+        if !self.is_running() || !self.world.wants_fetch() {
             return Ok(false);
         }
         let query = self.world.query().expect("a view wants the world");

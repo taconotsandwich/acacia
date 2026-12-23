@@ -88,8 +88,8 @@ use extensions::ExtensionDomain;
 use jobs::JobDomain;
 pub use jobs::{EditorJobId, EditorJobKind, EditorJobSnapshot, EditorJobStatus, RunJobSnapshot};
 use play::PlayDomain;
-pub use play::{FrameSlotExportError, PlayKeyError, SessionPlayError};
-pub use play::{FrameSlotExporter, PlayFrame, PlayKeyCheck, PlayStatus, overlay_live_transforms};
+pub use play::{FrameSlotExportError, PlayInstanceError, PlayKeyError, SessionPlayError};
+pub use play::{FrameSlotExporter, PlayFrame, PlayInstanceStatus, PlayKeyCheck, PlayStatus, overlay_live_transforms};
 use preview_sessions::PreviewDomain;
 pub use preview_sessions::{
     PreviewDisposition, PreviewEvent, PreviewHooks, PreviewOwner, PreviewOwnerId, PreviewPrompt, PreviewSubject,

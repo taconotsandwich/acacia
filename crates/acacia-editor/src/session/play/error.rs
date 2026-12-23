@@ -26,6 +26,16 @@ impl PlayKeyError {
     }
 }
 
+/// The failure of one game of Play, while Play has more than one.
+#[derive(Debug, thiserror::Error)]
+#[error("{name}: {source}")]
+pub struct PlayInstanceError {
+    /// The name of the game that failed.
+    pub name: String,
+    #[source]
+    pub source: SessionPlayError,
+}
+
 /// Failure controlling or interacting with a play session from [`EditorSession`](crate::session::EditorSession).
 #[derive(Debug, thiserror::Error)]
 pub enum SessionPlayError {
@@ -49,6 +59,11 @@ pub enum SessionPlayError {
     CannotResume,
     #[error("Play mode can only step while it is playing or paused.")]
     CannotStep,
+    #[error("Play has no running game at index {0}.")]
+    NoRunningInstance(usize),
+    /// Some of the games of Play failed. The others did what was asked.
+    #[error("{}", .0.iter().map(ToString::to_string).collect::<Vec<_>>().join("; "))]
+    InstancesFailed(Vec<PlayInstanceError>),
     #[error("Pause failed: {0}")]
     PauseFailed(#[source] Box<PlayError>),
     #[error("Resume failed: {0}")]
