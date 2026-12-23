@@ -28,6 +28,10 @@ acacia-tree = { path = "../acacia-tree", default-features = false }
 # (`acacia::__private::script`). Only a crate that turns it on links the
 # script API, which Play and player builds link into the engine.
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin"], optional = true }
+# The project test SDK and `ScriptHarness`, behind the hand-managed
+# `test-harness` feature: `acacia::testing`, and the support module
+# `#[acacia_test]` expands through (`acacia::__private::testing`).
+acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
 glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 # The editor plugin API, behind the hand-managed `editor` feature:
@@ -104,8 +108,9 @@ profiler = [
 # standard-library features and turns on `acacia-zone` and nothing else, so a
 # game's plugin resolves its dimensions as the host does; `script` turns on the script API, so a crate
 # that only exports C functions links none and loads as a library;
-# `test-harness` turns on `acacia::test_harness`, which a game names in its
-# `[dev-dependencies]` alone, so no player build carries it; `editor-assets`
+# `test-harness` turns on `acacia::testing`, which a game turns on in its
+# `[dev-dependencies]` and its `acacia-tests` feature alone, so no player
+# build carries it; `editor-assets`
 # turns on the importer API in `acacia::editor::assets` and the native
 # importer ABI in `acacia::plugin`, and `editor` the editor API in
 # `acacia::editor`, neither of them the script API; a dimension feature turns
@@ -164,7 +169,7 @@ script = [
     "acacia-particles3d?/native-scripts",
     "acacia-terrain-runtime?/native-scripts",
 ]
-test-harness = ["std", "script", "acacia-script-rs?/test-harness"]
+test-harness = ["std", "script", "dep:acacia-test"]
 editor-assets = ["std", "acacia-asset/authoring", "acacia-dylib/native-importer"]
 editor = ["std", "dep:acacia-editor-rs", "acacia-editor-rs?/graph"]
 audio-analysis = ["acacia-audio?/analysis"]

@@ -120,7 +120,7 @@ Package: `acacia-core`. Zone: runtime.
   `acacia-dylib`, `linkme`. `acacia-script-rs` forwards it; editor crates,
   `acacia-runtime`'s `scripting-rs` and the unit tests turn it on.
 - `test-harness` (adds `plugin`): `test_harness` with `std`, for games'
-  dev-dependencies through `acacia-script-rs` and for the unit tests.
+  tests through `acacia-test`'s `native` and for the unit tests.
 - `assets` (adds `acacia-loader`, `acacia-scripting-ffi`): the local asset
   seam arm, from `acacia-runtime`'s `scripting-rs`. `node-components` (adds
   `acacia-node`): attach adds required engine components, for `acacia-boot`.
@@ -147,4 +147,4 @@ Package: `acacia-core`. Zone: runtime.
 ## Entry points
 
 - Boot: `register_linked_native`, `register_script_components`, `resolve_script_access`, `attach_pending_native_scripts`, runners, observers, `install_behavior_systems`; manifest: `render_manifest_from_registry`, `render_manifest_from_registries`.
-- `export`: what the derive output names, through `acacia-script-rs::__private`; `editor`: the declaration types and slices; `test_harness::ScriptHarness`, through `acacia-script-rs::test_harness`.
+- `export`: what the derive output names, through `acacia-script-rs::__private`; `editor`: the declaration types and slices; `test_harness::ScriptHarness`, through `acacia::testing` (`acacia-test`).

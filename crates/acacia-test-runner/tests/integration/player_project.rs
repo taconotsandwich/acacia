@@ -157,7 +157,7 @@ startup_world = "assets/worlds/startup.acacia"
     )
     .unwrap();
     let mut manifest = String::from(
-        "[package]\nname = \"player-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\", \"dep:acacia-ecs\"]\n[dependencies]\n",
+        "[package]\nname = \"player-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"acacia/test-harness\", \"dep:acacia-test\", \"dep:acacia-ecs\"]\n[dependencies]\n",
     );
     for name in ["acacia", "acacia-ecs", "acacia-test"] {
         let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();

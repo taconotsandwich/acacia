@@ -1,6 +1,6 @@
 use acacia::core::SettingOverride;
 use acacia::script::{ScriptCtx, Update, script};
-use acacia::test_harness::ScriptHarness;
+use acacia::testing::{ScriptHarness, ScriptTest, TestContext, TestFailure, TestStep, acacia_test};
 use acacia::zones::{ZoneOverride, ZoneResolveMode};
 
 /// An override type a game declares through the facade's zone module.
@@ -24,6 +24,17 @@ impl Update for Ticker {
     }
 }
 
+/// A case `acacia test` runs in a host; the probe checks it registers.
+#[acacia_test(max_frames = 2, tags = ["probe"])]
+#[derive(Default)]
+struct TickerCase;
+
+impl ScriptTest for TickerCase {
+    fn resume(&mut self, _cx: &mut ScriptCtx<'_>, _test: &mut TestContext) -> Result<TestStep, TestFailure> {
+        Ok(TestStep::Complete)
+    }
+}
+
 fn main() {
     assert_eq!(Rain::schema().type_name, "probe.Rain");
     assert_eq!(Rain::resolve_mode(), ZoneResolveMode::Normalized);
@@ -33,5 +44,6 @@ fn main() {
     harness.update();
     harness.update();
     let frames = harness.script::<Ticker, _>(node, |ticker, _| ticker.frames);
-    println!("acacia-rust-facade-test-harness-ok {frames}");
+    let cases = acacia::__private::testing::TEST_REGISTRATIONS.len();
+    println!("acacia-rust-facade-testing-ok {frames} {cases}");
 }

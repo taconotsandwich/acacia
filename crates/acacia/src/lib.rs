@@ -34,10 +34,13 @@ pub use acacia_loader::script as loader;
 pub use acacia_node::script as node;
 #[cfg(feature = "script")]
 pub use acacia_script_rs::script;
-/// `ScriptHarness`, the world a game's tests attach its scripts to and drive.
-/// A game turns `test-harness` on in its `[dev-dependencies]` alone.
+/// `Acacia.Testing`: the project test SDK `#[acacia_test]` cases are written
+/// against, which `acacia test` runs in a host, and `ScriptHarness`, the world
+/// a plain `cargo test` attaches scripts to and drives. A game turns
+/// `test-harness` on in its `[dev-dependencies]` and its `acacia-tests`
+/// feature alone, so no player build carries it.
 #[cfg(feature = "test-harness")]
-pub use acacia_script_rs::test_harness;
+pub use acacia_test::script as testing;
 pub use acacia_tree::script as tree;
 
 /// What the engine's macros expand through in a game, which names no engine
@@ -50,6 +53,8 @@ pub mod __private {
     pub use acacia_net::__private as net;
     #[cfg(feature = "script")]
     pub use acacia_script_rs::__private as script;
+    #[cfg(feature = "test-harness")]
+    pub use acacia_test::__private as testing;
     #[cfg(feature = "std")]
     pub use acacia_zone::__private as zone;
 }

@@ -1,10 +1,11 @@
-//! `test_harness::ScriptHarness` over `#[script]` types, the way a game's
-//! own tests use it: the linked scripts register themselves, a script attaches
-//! from its `#[field]`s, and a declared script runs beside an exclusive one.
+//! `ScriptHarness` over `#[script]` types, the way a game's own tests use it
+//! through `acacia::testing`: the linked scripts register themselves, a
+//! script attaches from its `#[field]`s, and a declared script runs beside an
+//! exclusive one over its declared view.
 
 use acacia_ecs::{Component, ComponentClone, Resource};
+use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{OnDestroy, ScriptCtx, Start, Update, script};
-use acacia_script_rs::test_harness::ScriptHarness;
 
 /// A component the script below turns.
 struct Heading(f32);

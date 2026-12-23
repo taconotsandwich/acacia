@@ -7,7 +7,14 @@ publish = false
 
 [features]
 default = []
-native = ["dep:acacia-test-derive", "dep:acacia-script-rs", "dep:acacia-script-host", "dep:linkme", "dep:acacia-ecs"]
+native = [
+    "dep:acacia-test-derive",
+    "dep:acacia-script-rs",
+    "dep:acacia-script-host",
+    "acacia-script-host/test-harness",
+    "dep:linkme",
+    "dep:acacia-ecs",
+]
 
 [dependencies]
 acacia-test-derive = { path = "../acacia-test-derive", optional = true }

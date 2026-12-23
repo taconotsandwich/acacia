@@ -30,14 +30,6 @@
 
 pub mod script;
 
-/// The world a game's tests attach its scripts to and drive, outside `script`
-/// because no script names it. A game turns the `test-harness` feature on in
-/// its `[dev-dependencies]`.
-#[cfg(feature = "test-harness")]
-pub mod test_harness {
-    pub use acacia_script_host::test_harness::ScriptHarness;
-}
-
 // What the code the macros generate names. An implementation detail of the
 // derive crates: every path they emit goes through this module, which a game
 // reaches as `acacia::__private::script`, so it depends on the facade alone.
