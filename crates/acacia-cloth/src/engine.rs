@@ -87,6 +87,14 @@ pub fn apply_set_external_acceleration(target: &mut Cloth, value: Vec3) {
     target.external_acceleration = value;
 }
 
+pub fn check_set_gravity(_current: &Cloth, value: Vec3) -> Result<Vec3, ClothConfigError> {
+    check_finite_vec3("gravity", value)
+}
+
+pub fn apply_set_gravity(target: &mut Cloth, value: Vec3) {
+    target.gravity = value;
+}
+
 pub fn apply_set_use_gravity(target: &mut Cloth, value: bool) {
     target.use_gravity = value;
 }

@@ -3953,6 +3953,7 @@ acacia_status_code acacia_cloth_set_stretch_stiffness(acacia_entity entity, floa
 acacia_status_code acacia_cloth_set_bend_stiffness(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_damping(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_external_acceleration(acacia_entity entity, float x, float y, float z);
+acacia_status_code acacia_cloth_set_gravity(acacia_entity entity, float x, float y, float z);
 acacia_status_code acacia_cloth_set_use_gravity(acacia_entity entity, uint8_t use_gravity);
 acacia_status_code acacia_cloth_set_friction(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_self_collision_distance(acacia_entity entity, float value);

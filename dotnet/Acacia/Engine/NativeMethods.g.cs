@@ -19894,6 +19894,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Set the gravity vector applied to the cloth while gravity is on.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_gravity")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_set_gravity_native(Entity entity, float x, float y, float z);
+
+    internal static StatusCode acacia_cloth_set_gravity(Entity entity, float x, float y, float z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_gravity_native(entity, x, y, z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_gravity_native(entity, x, y, z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_gravity", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set whether gravity is applied to the cloth.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_use_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

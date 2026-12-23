@@ -37,6 +37,17 @@ params = [
 doc = "Set the external acceleration vector applied to the cloth."
 
 [[functions]]
+name = "acacia_cloth_set_gravity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+]
+doc = "Set the gravity vector applied to the cloth while gravity is on."
+
+[[functions]]
 name = "acacia_cloth_set_use_gravity"
 returns = "StatusCode"
 params = [

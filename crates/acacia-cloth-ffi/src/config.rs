@@ -69,6 +69,23 @@ pub extern "C" fn acacia_cloth_set_external_acceleration(entity: FfiEntity, x: f
     })
 }
 
+/// Set the gravity vector applied to the cloth while `use_gravity` is on.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_cloth_set_gravity(entity: FfiEntity, x: f32, y: f32, z: f32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let value = Vec3::new(x, y, z);
+        if let Err(err) = engine::check_set_gravity(&Cloth::default(), value) {
+            return reject_error(err);
+        }
+        write_cloth(
+            entity,
+            |cloth| engine::check_set_gravity(cloth, value),
+            engine::apply_set_gravity,
+        )
+    })
+}
+
 /// Set whether gravity is applied to the cloth.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

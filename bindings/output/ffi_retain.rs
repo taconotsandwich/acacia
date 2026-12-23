@@ -1668,6 +1668,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_friction();
         #[cfg(feature = "acacia-cloth")]
+        fn acacia_cloth_set_gravity();
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_self_collision_distance();
         #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_solver_frequency();
@@ -5908,6 +5910,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_cloth_set_external_acceleration as *const () as usize);
     #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_friction as *const () as usize);
+    #[cfg(feature = "acacia-cloth")]
+    black_box(acacia_cloth_set_gravity as *const () as usize);
     #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_self_collision_distance as *const () as usize);
     #[cfg(feature = "acacia-cloth")]

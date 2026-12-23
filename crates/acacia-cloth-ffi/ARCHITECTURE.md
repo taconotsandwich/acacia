@@ -24,7 +24,7 @@ Package: `acacia-cloth`. Zone: runtime.
 
 ## Key types
 
-- `DOMAIN_FFI_EXPORTS`: the `cloth` table, thirteen exports.
+- `DOMAIN_FFI_EXPORTS`: the `cloth` table, fourteen exports.
 
 ## Invariants and decisions
 
@@ -47,7 +47,7 @@ Package: `acacia-cloth`. Zone: runtime.
 ## Testing
 
 - `tests/integration/main.rs`: rejection before world access, collider
-  removal, dead colliders, and
+  removal, dead colliders, a gravity write landing on the component, and
   `domain_table_registers_every_no_mangle_export`.
 - Steps: `breadth.acacia-cloth-ffi`, `fast.bindgen-consistency`.
 

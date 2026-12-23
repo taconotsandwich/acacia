@@ -5,9 +5,9 @@
 //! out-of-range or non-finite argument is refused ahead of any component
 //! lookup. The collider entry points additionally take a reference to the
 //! entity that carries the shape, so two tests install a world and hold what
-//! that reference does to the list. One further test holds the domain FFI
-//! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
-//! declares.
+//! that reference does to the list. One test holds that a valid gravity write
+//! lands, and one holds the domain FFI contract: the export table names every
+//! `#[unsafe(no_mangle)]` item this crate declares.
 
 use std::path::Path;
 
@@ -16,8 +16,8 @@ use acacia_cloth_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_cloth_add_capsule_collider, acacia_cloth_add_sphere_collider,
     acacia_cloth_clear_colliders, acacia_cloth_remove_collider, acacia_cloth_set_bend_stiffness,
     acacia_cloth_set_damping, acacia_cloth_set_external_acceleration, acacia_cloth_set_friction,
-    acacia_cloth_set_self_collision_distance, acacia_cloth_set_solver_frequency, acacia_cloth_set_stretch_stiffness,
-    acacia_cloth_set_world_collision_distance,
+    acacia_cloth_set_gravity, acacia_cloth_set_self_collision_distance, acacia_cloth_set_solver_frequency,
+    acacia_cloth_set_stretch_stiffness, acacia_cloth_set_world_collision_distance,
 };
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -25,6 +25,7 @@ use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::access::{ffi_entity, read_world};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
+use glam::Vec3;
 
 #[test]
 fn cloth_ffi_rejects_invalid_values_before_world_access() {
@@ -45,6 +46,10 @@ fn cloth_ffi_rejects_invalid_values_before_world_access() {
     );
     assert_eq!(
         acacia_cloth_set_friction(entity, f32::NEG_INFINITY),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_cloth_set_gravity(entity, f32::NAN, -9.81, 0.0),
         StatusCode::InvalidArgument
     );
     assert_eq!(
@@ -137,6 +142,25 @@ fn cloth_refuses_a_collider_reference_to_a_dead_entity() {
             StatusCode::EntityDead
         );
         assert!(referenced_entities(cloth).is_empty());
+    })
+    .expect("no world is bound");
+}
+
+/// A valid gravity write lands on the component the solver reads.
+#[test]
+fn cloth_gravity_write_lands_on_the_component() {
+    let mut world = World::new();
+    world.register_component::<Cloth>("Cloth");
+    let cloth = world.spawn();
+    world.add_component(cloth, Cloth::default());
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_cloth_set_gravity(ffi_entity(cloth), 0.0, -1.62, 0.5),
+            StatusCode::Ok
+        );
+        let gravity = read_world(|world| world.get_component::<Cloth>(cloth).expect("the cloth is alive").gravity)
+            .expect("a world pointer is installed");
+        assert_eq!(gravity, Vec3::new(0.0, -1.62, 0.5));
     })
     .expect("no world is bound");
 }
