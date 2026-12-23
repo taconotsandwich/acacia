@@ -2,14 +2,13 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportTarget, RuntimeRole, TextureFormatOverride};
 use acacia_engine_packages::{
-    PLATFORM_BUILD_PACKAGE, ResolvedEnginePackages, host_platform_package_id, platform_build_target,
-    platform_build_targets, resolve_engine_packages,
+    PLATFORM_BUILD_PACKAGE, ResolvedEnginePackages, engine_packages_for_role, host_platform_package_id,
+    platform_build_target, platform_build_targets, resolve_engine_packages,
 };
 use acacia_loader::StartupWorldPaths;
 use acacia_project::manifest::{BuildHostKind, BuildHostProfile, HostSelection, ImportCacheRetry, ProjectManifest};
 
 use super::paths::BuildPaths;
-use super::runtime::runtime_engine_package_ids_for_build;
 use crate::error::{AssetBuildError, BuildError};
 use crate::platform::{BuildProfile, ManagedHostMode, ResolvedBuildTarget, TargetPlatform};
 
@@ -173,7 +172,7 @@ impl BuildContext {
             engine_packages
         };
         super::node_validation::validate_compiled_build_packages(engine_packages.enabled().iter().map(String::as_str))?;
-        let runtime_packages = runtime_engine_package_ids_for_build(&engine_packages, role);
+        let runtime_packages = engine_packages_for_role(&engine_packages, role.is_server());
         let product_name = if role.is_server() {
             format!("{}Server", manifest.project.name)
         } else {

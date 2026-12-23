@@ -642,12 +642,12 @@ fn catalog_settings_providers_give_each_role_the_settings_it_always_staged() {
         }
         for (key, packages) in CATALOG_SETTINGS_PROVIDER_ROWS {
             let from_catalog: Vec<&str> = super::runtime_manifest::declaring_packages(key)
-                .filter(|package| super::runtime::engine_package_runs_in_role(package, role))
+                .filter(|package| acacia_engine_packages::engine_package_runs_in_role(package, role.is_server()))
                 .collect();
             let from_rows: Vec<&str> = packages
                 .iter()
                 .copied()
-                .filter(|package| super::runtime::engine_package_runs_in_role(package, role))
+                .filter(|package| acacia_engine_packages::engine_package_runs_in_role(package, role.is_server()))
                 .collect();
             assert_eq!(from_catalog, from_rows, "owners of {key} differ for {role:?}");
         }

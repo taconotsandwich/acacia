@@ -52,6 +52,34 @@ pub fn server_runtime_cargo_features_for_package(id: &str) -> &'static [&'static
     package_spec(id).map(|spec| spec.server_runtime_features).unwrap_or(&[])
 }
 
+/// Whether a product ships `id`'s runtime code when the package is enabled.
+/// With `server` the product is a dedicated server, otherwise a player. It
+/// ships the package when the catalog gives it runtime features for that role
+/// (`server_runtime_features` or `runtime_features`), or for neither role.
+pub fn engine_package_runs_in_role(id: &str, server: bool) -> bool {
+    let client_features = runtime_cargo_features_for_package(id);
+    let server_features = server_runtime_cargo_features_for_package(id);
+    if client_features.is_empty() && server_features.is_empty() {
+        true
+    } else if server {
+        !server_features.is_empty()
+    } else {
+        !client_features.is_empty()
+    }
+}
+
+/// The enabled packages whose runtime code ships in a product for the role
+/// `server` selects as in [`engine_package_runs_in_role`], in the order of
+/// [`ResolvedEnginePackages::enabled`].
+pub fn engine_packages_for_role(packages: &ResolvedEnginePackages, server: bool) -> Vec<String> {
+    packages
+        .enabled()
+        .iter()
+        .filter(|package| engine_package_runs_in_role(package, server))
+        .cloned()
+        .collect()
+}
+
 pub fn editor_cargo_features_for_package(id: &str) -> &'static [&'static str] {
     cargo_features_for_package(CargoFeatureContext::EditorApp, id)
 }

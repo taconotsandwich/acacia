@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::RuntimeRole;
+use acacia_engine_packages::engine_packages_for_role;
 use acacia_paths::ManagedToolSource;
 use acacia_project::{
     manifest::ProjectManifest,
@@ -14,7 +15,6 @@ use acacia_scripting_build::{
 use super::BuildError;
 use super::dotnet_command::build_failure;
 use super::managed::managed_build_defines;
-use super::runtime::runtime_engine_package_ids_for_build;
 
 /// Inputs for `acacia internal prepare-sdk`, invoked on demand by `Acacia.Sdk`
 /// when a caller (such as plain `dotnet build` or an IDE) did not pre-supply
@@ -73,7 +73,7 @@ pub(super) fn prepare_sdk_from(
         let defines = if options.editor {
             managed_build_defines(Some(packages.enabled()), role)
         } else {
-            managed_build_defines(Some(&runtime_engine_package_ids_for_build(&packages, role)), role)
+            managed_build_defines(Some(&engine_packages_for_role(&packages, role.is_server())), role)
         };
         let entry = resolve_entry_csproj(
             &project_dir.join("assets/scripts/csharp"),

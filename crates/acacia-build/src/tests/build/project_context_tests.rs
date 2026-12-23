@@ -450,8 +450,8 @@ fn platform_build_validation_requires_concrete_platform_package() {
     );
 
     let video_packages = acacia_engine_packages::resolve_engine_packages(["acacia-video"]).unwrap();
-    let client_video = runtime_engine_package_ids_for_build(&video_packages, RuntimeRole::Client);
-    let server_video = runtime_engine_package_ids_for_build(&video_packages, RuntimeRole::Server);
+    let client_video = acacia_engine_packages::engine_packages_for_role(&video_packages, false);
+    let server_video = acacia_engine_packages::engine_packages_for_role(&video_packages, true);
     let host = TargetPlatform::detect_native_host().unwrap();
     validate_engine_package_target_support(host, &client_video).unwrap();
     let err = validate_engine_package_target_support(TargetPlatform::Web, &client_video).unwrap_err();

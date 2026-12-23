@@ -133,36 +133,6 @@ pub(super) fn snapshot_host_runtime_artifact(
     Ok(snapshot)
 }
 
-/// The enabled engine packages whose runtime code ships in a product for
-/// `role`, in `packages` order.
-pub(super) fn runtime_engine_package_ids_for_build(
-    packages: &ResolvedEnginePackages,
-    role: RuntimeRole,
-) -> Vec<String> {
-    packages
-        .enabled()
-        .iter()
-        .filter(|package| engine_package_runs_in_role(package, role))
-        .cloned()
-        .collect()
-}
-
-/// Whether a product for `role` ships `package`'s runtime code when the
-/// package is enabled: the catalog gives the package runtime features for
-/// that role (`server_runtime_features` for a dedicated server,
-/// `runtime_features` otherwise), or gives it none for either role.
-pub(super) fn engine_package_runs_in_role(package: &str, role: RuntimeRole) -> bool {
-    let client_features = runtime_cargo_features_for_package(package);
-    let server_features = server_runtime_cargo_features_for_package(package);
-    if client_features.is_empty() && server_features.is_empty() {
-        true
-    } else if role.is_server() {
-        !server_features.is_empty()
-    } else {
-        !client_features.is_empty()
-    }
-}
-
 pub(super) fn runtime_cargo_features_for_build(
     packages: &ResolvedEnginePackages,
     role: RuntimeRole,
