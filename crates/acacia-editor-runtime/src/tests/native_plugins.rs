@@ -174,10 +174,10 @@ fn published_document(project: &Path, crate_dir: &Path) -> std::path::PathBuf {
 /// Cargo resolves the fixture's own source and dependencies. The script
 /// metadata comes from its publishing image.
 fn stage_published_plugin(project: &Path, name: &str) -> std::path::PathBuf {
-    let publisher = build_fixture_binary(name, "script-plugin-emit");
+    let publisher = build_fixture_binary("acacia-dylib", name, "script-plugin-emit");
     acacia_project::cargo_workspace::write_default(project, &[&format!("plugins/{name}")]).unwrap();
     let crate_dir = project.join("plugins").join(name);
-    stage_fixture_manifest(name, &crate_dir);
+    stage_fixture_manifest("acacia-dylib", name, &crate_dir);
     let document = published_document(project, &crate_dir);
     let output = std::process::Command::new(&publisher)
         .arg(&document)
@@ -311,15 +311,20 @@ fn native_plugin_dylib_path_uses_library_name() {
 }
 
 /// A project that declares a built native plugin loads it into the live play
-/// session (the plain fixture is script-less, so it stays in the registry), logs
-/// the load, and - after Stop - loads it again on replay into the fresh session.
-/// The fixture names the importer plugin API, so the project declares it as the
-/// importer plugin it is.
+/// session (the fixture is script-less, so it stays in the registry), logs the
+/// load, and - after Stop - loads it again on replay into the fresh session.
+/// The fixture is a game's importer plugin: it names only the `acacia` facade
+/// and declares its importer with `#[asset_importer]`, so the project declares
+/// it as the importer plugin it is.
 #[cfg(feature = "native-play")]
 #[test]
 fn enter_loads_built_native_plugin_and_replays() {
+    const PACKAGE: &str = "native-importer-workflow";
+    // `#[asset_importer]` exports the plugin under its crate's name.
+    const PLUGIN: &str = "native_importer_workflow";
+
     let project = tempfile::tempdir().unwrap();
-    let (fixture_dir, built_dylib) = build_dylib_fixture(project.path(), "test-plugin");
+    let (fixture_dir, built_dylib) = build_dylib_fixture(project.path(), "acacia-import", PACKAGE);
     write_test_manifest(
         project.path(),
         &[],
@@ -339,7 +344,7 @@ fn enter_loads_built_native_plugin_and_replays() {
         result
             .logs
             .iter()
-            .any(|log| log.message.contains("native plugin 'test-plugin'")),
+            .any(|log| log.message.contains(&format!("native plugin '{PACKAGE}'"))),
         "entering play must log the loaded native plugin, got {:?}",
         result.logs
     );
@@ -351,7 +356,7 @@ fn enter_loads_built_native_plugin_and_replays() {
                 .world
                 .get_resource::<acacia_app::app::DylibRegistry>()
                 .expect("a native-plugin play session has a dylib registry")
-                .is_loaded("test_plugin"),
+                .is_loaded(PLUGIN),
             "the built native plugin must be loaded into the live play session"
         );
     }
@@ -370,7 +375,7 @@ fn enter_loads_built_native_plugin_and_replays() {
             .world
             .get_resource::<acacia_app::app::DylibRegistry>()
             .expect("registry present on replay")
-            .is_loaded("test_plugin"),
+            .is_loaded(PLUGIN),
         "replay must reload the native plugin into the fresh session"
     );
 }
