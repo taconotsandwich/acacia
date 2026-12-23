@@ -32,7 +32,10 @@ fn asset() -> AuthoredMaterialAsset {
             samplers: Vec::new(),
             passes: Vec::new(),
         }),
-        Arc::new(Shader::new(VariantKey::new("project://test", BTreeSet::new()))),
+        Arc::new(acacia_shader::engine::new_shader(VariantKey::new(
+            "project://test",
+            BTreeSet::new(),
+        ))),
         Vec::new(),
     )
 }
@@ -79,7 +82,10 @@ fn override_asset() -> (AuthoredMaterialAsset, AssetRef<Texture>, AssetRef<Textu
             samplers: Vec::new(),
             passes: Vec::new(),
         }),
-        Arc::new(Shader::new(VariantKey::new("project://override-test", BTreeSet::new()))),
+        Arc::new(acacia_shader::engine::new_shader(VariantKey::new(
+            "project://override-test",
+            BTreeSet::new(),
+        ))),
         vec![None],
     );
     (asset, original_texture, replacement_texture)

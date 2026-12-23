@@ -11,6 +11,7 @@ use crate::api::ShaderArtifactPackage;
 use crate::bind_group_store::BindGroupStore;
 use crate::buffer_store::BufferStore;
 use crate::device::GpuDevice;
+use crate::dropped_handles::DroppedHandles;
 use crate::error::GpuError;
 use crate::handle::{GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId};
 use crate::pipeline_cache::PipelineCache;
@@ -229,6 +230,9 @@ pub enum ComputeDispatchError {
     #[error("invalid compute kernel index")]
     InvalidKernelIndex,
 
+    #[error("dispatch workgroup counts must be positive")]
+    EmptyGroupCount,
+
     #[error("missing compute buffer binding '{name}'")]
     MissingBufferBinding { name: String },
 
@@ -266,9 +270,23 @@ pub enum ComputeDispatchError {
     Gpu(#[from] GpuError),
 }
 
+/// Why a compute shader parameter could not be set.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ComputeParameterError {
+    #[error("invalid compute shader handle")]
+    InvalidShaderHandle,
+
+    #[error("compute shader has no parameter '{name}' of that size")]
+    ParameterNotFound { name: String },
+
+    #[error("compute shader parameter values must be finite")]
+    NonFiniteValue,
+}
+
 /// Registry for compute shaders, backed by a generational slot map.
 pub struct ComputeShaderRegistry {
     shaders: SlotMap<ComputeShaderEntry>,
+    dropped: DroppedHandles<ComputeShaderEntry>,
 }
 
 impl Resource for ComputeShaderRegistry {}
@@ -277,6 +295,7 @@ impl ComputeShaderRegistry {
     pub fn new() -> Self {
         Self {
             shaders: SlotMap::new("compute_shader"),
+            dropped: DroppedHandles::new(),
         }
     }
 
@@ -284,14 +303,27 @@ impl ComputeShaderRegistry {
         self.insert_entry(package, None)
     }
 
+    /// Create `package`'s shader module and register the package with it.
     pub fn load_package(
         &mut self,
         package: ComputeShaderPackage,
         gpu: &GpuDevice,
         shader_modules: &mut ShaderModuleStore,
     ) -> Result<ComputeShaderHandle, GpuError> {
-        let module = shader_modules.create(gpu, "compute_shader", package.shader())?;
-        Ok(self.insert_entry(package, Some(module)))
+        let module = create_compute_shader_module(&package, gpu, shader_modules)?;
+        Ok(self.register_loaded_package(package, module))
+    }
+
+    /// Register `package` with `module`, the shader module
+    /// [`create_compute_shader_module`] made for it: the second half of
+    /// [`Self::load_package`], for callers that cannot lend the registry and
+    /// the module store at once.
+    pub fn register_loaded_package(
+        &mut self,
+        package: ComputeShaderPackage,
+        module: GpuShaderModuleId,
+    ) -> ComputeShaderHandle {
+        self.insert_entry(package, Some(module))
     }
 
     fn insert_entry(
@@ -338,64 +370,81 @@ impl ComputeShaderRegistry {
         self.shaders.insert(entry)
     }
 
+    /// The list an owner that cannot reach the registry pushes its shader's
+    /// handle onto as it drops; `GpuComputePlugin` destroys those shaders
+    /// after the frame's dispatches.
+    pub fn dropped_handles(&self) -> DroppedHandles<ComputeShaderEntry> {
+        self.dropped.clone()
+    }
+
     /// Find a kernel index by entry point name.
     pub fn find_kernel(&self, handle: ComputeShaderHandle, name: &str) -> Option<usize> {
         let entry = self.shaders.get(handle).ok()?;
         entry.kernels.iter().position(|k| k.name == name)
     }
 
-    /// Set a scalar float parameter by name.
-    pub fn set_float(&mut self, handle: ComputeShaderHandle, name: &str, value: f32) -> bool {
-        let entry = match self.shaders.get_mut(handle) {
-            Ok(e) => e,
-            Err(_) => return false,
-        };
-        if let Some(&(offset, size)) = entry.uniforms.get(name)
-            && size >= 4
-            && offset + 4 <= entry.uniform_data.len()
-        {
-            entry.uniform_data[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
-            entry.uniform_dirty = true;
-            return true;
+    /// Set the scalar float parameter `name`, which must be finite.
+    pub fn set_float(
+        &mut self,
+        handle: ComputeShaderHandle,
+        name: &str,
+        value: f32,
+    ) -> Result<(), ComputeParameterError> {
+        if !value.is_finite() {
+            return Err(ComputeParameterError::NonFiniteValue);
         }
-        false
+        self.write_uniform(handle, name, &value.to_le_bytes())
     }
 
-    /// Set a scalar int parameter by name.
-    pub fn set_int(&mut self, handle: ComputeShaderHandle, name: &str, value: i32) -> bool {
-        let entry = match self.shaders.get_mut(handle) {
-            Ok(e) => e,
-            Err(_) => return false,
-        };
-        if let Some(&(offset, size)) = entry.uniforms.get(name)
-            && size >= 4
-            && offset + 4 <= entry.uniform_data.len()
-        {
-            entry.uniform_data[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
-            entry.uniform_dirty = true;
-            return true;
-        }
-        false
+    /// Set the scalar int parameter `name`.
+    pub fn set_int(
+        &mut self,
+        handle: ComputeShaderHandle,
+        name: &str,
+        value: i32,
+    ) -> Result<(), ComputeParameterError> {
+        self.write_uniform(handle, name, &value.to_le_bytes())
     }
 
-    /// Set a vec4 parameter by name.
-    pub fn set_vector(&mut self, handle: ComputeShaderHandle, name: &str, value: [f32; 4]) -> bool {
-        let entry = match self.shaders.get_mut(handle) {
-            Ok(e) => e,
-            Err(_) => return false,
-        };
-        if let Some(&(offset, size)) = entry.uniforms.get(name)
-            && size >= 16
-            && offset + 16 <= entry.uniform_data.len()
-        {
-            for (i, &v) in value.iter().enumerate() {
-                let start = offset + i * 4;
-                entry.uniform_data[start..start + 4].copy_from_slice(&v.to_le_bytes());
-            }
-            entry.uniform_dirty = true;
-            return true;
+    /// Set the vec4 parameter `name`, whose components must be finite.
+    pub fn set_vector(
+        &mut self,
+        handle: ComputeShaderHandle,
+        name: &str,
+        value: [f32; 4],
+    ) -> Result<(), ComputeParameterError> {
+        if !value.iter().all(|component| component.is_finite()) {
+            return Err(ComputeParameterError::NonFiniteValue);
         }
-        false
+        let mut bytes = [0u8; 16];
+        for (chunk, component) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(value) {
+            chunk.copy_from_slice(&component.to_le_bytes());
+        }
+        self.write_uniform(handle, name, &bytes)
+    }
+
+    /// Write `bytes` at the start of uniform `name`, which must hold at least
+    /// that many bytes inside the uniform data.
+    fn write_uniform(
+        &mut self,
+        handle: ComputeShaderHandle,
+        name: &str,
+        bytes: &[u8],
+    ) -> Result<(), ComputeParameterError> {
+        let entry = self
+            .shaders
+            .get_mut(handle)
+            .map_err(|_| ComputeParameterError::InvalidShaderHandle)?;
+        let Some(&(offset, size)) = entry.uniforms.get(name) else {
+            return Err(ComputeParameterError::ParameterNotFound { name: name.to_string() });
+        };
+        let end = offset + bytes.len();
+        if size < bytes.len() || end > entry.uniform_data.len() {
+            return Err(ComputeParameterError::ParameterNotFound { name: name.to_string() });
+        }
+        entry.uniform_data[offset..end].copy_from_slice(bytes);
+        entry.uniform_dirty = true;
+        Ok(())
     }
 
     /// Destroy a compute shader, returning true if it existed.
@@ -484,12 +533,35 @@ impl ComputeShaderRegistry {
     pub fn kernel_count(&self, handle: ComputeShaderHandle) -> usize {
         self.shaders.get(handle).map(|e| e.kernels.len()).unwrap_or(0)
     }
+
+    /// Checks that `handle` is a live shader with kernel `kernel_index`, as
+    /// every dispatch must be before it is queued.
+    pub fn check_kernel(&self, handle: ComputeShaderHandle, kernel_index: usize) -> Result<(), ComputeDispatchError> {
+        let entry = self
+            .shaders
+            .get(handle)
+            .map_err(|_| ComputeDispatchError::InvalidShaderHandle)?;
+        if kernel_index >= entry.kernels.len() {
+            return Err(ComputeDispatchError::InvalidKernelIndex);
+        }
+        Ok(())
+    }
 }
 
 impl Default for ComputeShaderRegistry {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Create the GPU shader module of `package`: the first half of
+/// [`ComputeShaderRegistry::load_package`].
+pub fn create_compute_shader_module(
+    package: &ComputeShaderPackage,
+    gpu: &GpuDevice,
+    shader_modules: &mut ShaderModuleStore,
+) -> Result<GpuShaderModuleId, GpuError> {
+    shader_modules.create(gpu, "compute_shader", package.shader())
 }
 
 #[allow(clippy::too_many_arguments)]

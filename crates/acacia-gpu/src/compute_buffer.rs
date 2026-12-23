@@ -2,10 +2,16 @@ use acacia_ecs::Resource;
 
 use crate::buffer_store::BufferStore;
 use crate::device::GpuDevice;
+use crate::dropped_handles::DroppedHandles;
 use acacia_rhi::{BufferUsages, Handle};
 
 use crate::handle::GpuBufferId;
 use crate::slot_map::SlotMap;
+
+/// The most bytes one compute buffer holds: the largest byte length a C#
+/// `ComputeBuffer` can describe, so a script cannot ask for an allocation
+/// that aborts the process.
+pub const MAX_COMPUTE_BUFFER_BYTES: usize = i32::MAX as usize;
 
 /// Buffer type for compute buffers.
 #[repr(u8)]
@@ -38,6 +44,7 @@ pub type ComputeBufferHandle = Handle<ComputeBufferEntry>;
 /// Registry for compute buffers, backed by a generational slot map.
 pub struct ComputeBufferRegistry {
     buffers: SlotMap<ComputeBufferEntry>,
+    dropped: DroppedHandles<ComputeBufferEntry>,
 }
 
 impl Resource for ComputeBufferRegistry {}
@@ -46,16 +53,20 @@ impl ComputeBufferRegistry {
     pub fn new() -> Self {
         Self {
             buffers: SlotMap::new("compute_buffer"),
+            dropped: DroppedHandles::new(),
         }
     }
 
     /// Create a new compute buffer with `count` elements of `stride` bytes each.
-    /// Returns `None` if count or stride is zero.
+    /// Returns `None` if count or stride is zero, or if the buffer would hold
+    /// more than [`MAX_COMPUTE_BUFFER_BYTES`].
     pub fn create(&mut self, count: u32, stride: u32, buffer_type: ComputeBufferType) -> Option<ComputeBufferHandle> {
         if count == 0 || stride == 0 {
             return None;
         }
-        let size = (count as usize) * (stride as usize);
+        let size = usize::try_from(u64::from(count) * u64::from(stride))
+            .ok()
+            .filter(|&size| size <= MAX_COMPUTE_BUFFER_BYTES)?;
         let entry = ComputeBufferEntry {
             data: vec![0u8; size],
             count,
@@ -65,6 +76,13 @@ impl ComputeBufferRegistry {
             dirty: false,
         };
         Some(self.buffers.insert(entry))
+    }
+
+    /// The list an owner that cannot reach the registry pushes its buffer's
+    /// handle onto as it drops; `GpuComputePlugin` destroys those buffers
+    /// after the frame's dispatches.
+    pub fn dropped_handles(&self) -> DroppedHandles<ComputeBufferEntry> {
+        self.dropped.clone()
     }
 
     /// Destroy a compute buffer, returning true if it existed.

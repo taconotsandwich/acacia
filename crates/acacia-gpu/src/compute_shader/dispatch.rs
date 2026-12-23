@@ -38,13 +38,23 @@ pub enum ComputeDispatchSize {
     Indirect { buffer: ComputeBufferHandle, offset: u64 },
 }
 
+impl ComputeDispatchSize {
+    /// Fixed counts along X, Y and Z, each of which must be positive.
+    pub fn groups(counts: [u32; 3]) -> Result<Self, ComputeDispatchError> {
+        if counts.contains(&0) {
+            return Err(ComputeDispatchError::EmptyGroupCount);
+        }
+        Ok(Self::Groups(counts))
+    }
+}
+
 /// Bytes one indirect dispatch reads: the X, Y and Z workgroup counts.
 pub const INDIRECT_DISPATCH_ARGS_SIZE: u64 = 12;
 
 /// Checks that `offset` names the three workgroup counts of an indirect
 /// dispatch inside the `IndirectArguments` buffer `buffer`.
 ///
-/// The FFI checks this when it queues a dispatch, and the dispatch system
+/// Callers check this when they queue a dispatch, and the dispatch system
 /// again when it runs one, since the buffer may change in between.
 pub fn check_indirect_arguments(
     buffers: &ComputeBufferRegistry,

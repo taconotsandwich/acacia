@@ -192,7 +192,7 @@ fn populate_assets(server: &mut AssetServer, fixture: &MaterialFixture) {
     server.register_loader(MaterialShaderLoader);
     server.register_loader(MaterialInstanceLoader);
 
-    let wgsl_bytes = fixture.wgsl_asset.encode().unwrap();
+    let wgsl_bytes = acacia_shader::engine::encode_shader(&fixture.wgsl_asset).unwrap();
     let shader_bytes = binary_value::encode(&to_value(&fixture.shader_asset).unwrap()).unwrap();
 
     let red_id = AssetId::new();

@@ -183,6 +183,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-cloth-ffi"
         | "acacia-collections"
         | "acacia-collections-ffi"
+        | "acacia-compute"
         | "acacia-compute-ffi"
         | "acacia-console"
         | "acacia-core"

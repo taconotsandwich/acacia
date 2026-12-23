@@ -313,19 +313,20 @@ fn load_stage2_project_library(
                 .ok_or(ShaderBuildError::MissingCompiledShaderOutput {
                     asset_id: compiled.asset_id,
                 })?;
-            let shader =
-                acacia_shader::Shader::decode(&bytes).map_err(|source| ShaderBuildError::DecodeCompiledShader {
+            let shader = acacia_shader::engine::decode_shader(&bytes).map_err(|source| {
+                ShaderBuildError::DecodeCompiledShader {
                     asset_id: compiled.asset_id,
                     source,
-                })?;
-            if shader.compute().is_some() {
+                }
+            })?;
+            if acacia_shader::engine::shader_compute(&shader).is_some() {
                 let path = store
                     .registry()
                     .lookup(compiled.asset_id)
                     .map(|entry| entry.key().path_without_scheme())
                     .unwrap_or("<unknown>");
                 return Err(ShaderBuildError::ComputeRequiresPackage {
-                    shader: shader.key().shader.clone(),
+                    shader: acacia_shader::engine::shader_key(&shader).shader.clone(),
                     path: path.to_owned(),
                 }
                 .into());

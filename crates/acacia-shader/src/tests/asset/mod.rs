@@ -9,11 +9,11 @@ fn fixture() -> Shader {
     let key = VariantKey::new("project://shader", BTreeSet::new());
     #[cfg(not(feature = "compute"))]
     {
-        Shader::new(key)
+        crate::engine::new_shader(key)
     }
     #[cfg(feature = "compute")]
     {
-        Shader::with_compute(
+        crate::engine::new_shader_with_compute(
             key,
             ComputeShaderMetadata::new(
                 vec![ComputeKernelDescriptor {
@@ -39,32 +39,35 @@ fn fixture() -> Shader {
 #[test]
 fn baked_shader_asset_round_trips() {
     let asset = fixture();
-    assert_eq!(Shader::decode(&asset.encode().unwrap()).unwrap(), asset);
+    assert_eq!(
+        crate::engine::decode_shader(&crate::engine::encode_shader(&asset).unwrap()).unwrap(),
+        asset
+    );
 }
 
 #[test]
 fn decoder_rejects_unsupported_version() {
-    let mut encoded = fixture().encode().unwrap();
+    let mut encoded = crate::engine::encode_shader(&fixture()).unwrap();
     let version = crate::SHADER_ASSET_VERSION;
     let unsupported = version + 1;
     encoded[4..8].copy_from_slice(&unsupported.to_le_bytes());
     assert_eq!(
-        Shader::decode(&encoded).unwrap_err().to_string(),
+        crate::engine::decode_shader(&encoded).unwrap_err().to_string(),
         format!("invalid baked shader asset: shader asset: unsupported version {unsupported}; expected {version}")
     );
 }
 
 #[test]
 fn raw_wgsl_is_not_a_baked_shader_asset() {
-    assert!(Shader::decode(b"@compute fn main() {}").is_err());
+    assert!(crate::engine::decode_shader(b"@compute fn main() {}").is_err());
 }
 
 #[cfg(not(feature = "compute"))]
 #[test]
 fn base_decoder_rejects_compute_metadata() {
-    let mut encoded = fixture().encode().unwrap();
+    let mut encoded = crate::engine::encode_shader(&fixture()).unwrap();
     *encoded.last_mut().unwrap() = 1;
-    let error = Shader::decode(&encoded).unwrap_err();
+    let error = crate::engine::decode_shader(&encoded).unwrap_err();
     assert!(error.to_string().contains("compute capability"));
 }
 

@@ -271,6 +271,7 @@ members = [
     "crates/acacia-light2d-ffi",
     "crates/acacia-collections",
     "crates/acacia-collections-ffi",
+    "crates/acacia-compute",
     "crates/acacia-compute-ffi",
     "crates/acacia-navigation",
     "crates/acacia-navigation-ffi",

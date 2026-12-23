@@ -309,7 +309,7 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
         entry::<MaterialInstance>(instance_id, "assets/materials/blue.acaciadata"),
     ]));
     // Each after what it depends on, so each load completes in one pass.
-    server.load_from_bytes::<Shader>(shader_id, &shader.encode().unwrap());
+    server.load_from_bytes::<Shader>(shader_id, &acacia_shader::engine::encode_shader(&shader).unwrap());
     server.load_from_bytes::<MaterialShader>(material_shader_id, &baked(&material_shader));
     server.process_dependencies();
     server.load_from_bytes::<MaterialInstance>(instance_id, &baked(&instance));

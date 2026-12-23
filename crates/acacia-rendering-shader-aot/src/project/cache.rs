@@ -21,7 +21,7 @@ use acacia_core::{AssetId, ShaderBackend};
 use acacia_gpu::ShaderArtifactPackage;
 use acacia_render::material::{MATERIAL_INSTANCE_SCHEMA, MATERIAL_SHADER_SCHEMA, MaterialInstance, MaterialShader};
 use acacia_rhi::BackendId;
-use acacia_shader::{Shader, ShaderLibrary, VariantKey};
+use acacia_shader::{ShaderLibrary, VariantKey};
 use acacia_shader_aot::{compiler_fingerprint, project_shader_abi_digest, sha256_hash_field};
 use sha2::{Digest, Sha256};
 
@@ -315,8 +315,8 @@ fn decode_shader_unit(
             if !cursor.is_empty() {
                 return None;
             }
-            let shader = Shader::decode(&shader_bytes).ok()?;
-            if shader.key() != expected_variant {
+            let shader = acacia_shader::engine::decode_shader(&shader_bytes).ok()?;
+            if acacia_shader::engine::shader_key(&shader) != expected_variant {
                 return None;
             }
             let library = ShaderLibrary::decode(library_bytes).ok()?;

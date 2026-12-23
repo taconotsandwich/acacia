@@ -14,7 +14,11 @@ Package: `acacia-compute`. Zone: runtime.
   with fixed workgroup counts or counts read from an `IndirectArguments`
   buffer.
 - Holds no GPU logic: the registries, queue and dispatch system belong to
-  `acacia-gpu` and are installed by its `GpuComputePlugin`.
+  `acacia-gpu` and are installed by its `GpuComputePlugin`. The exports
+  validate through the `acacia-gpu` functions the Rust twins in
+  `acacia-compute` call: the registry's parameter writes and
+  `check_kernel`, `ComputeDispatchSize::groups` and
+  `check_indirect_arguments`; their errors become `set_last_error` text.
 
 ## Layout
 
@@ -35,7 +39,8 @@ Package: `acacia-compute`. Zone: runtime.
 2. A dispatch is queued, never run in the call; `acacia-gpu` drains the
    queue in `PreRender` before `FrustumCull`. Both dispatch exports check
    the kernel through one `queue_dispatch`; the indirect one also runs
-   `check_indirect_arguments` on its buffer and offset.
+   `check_indirect_arguments` on its buffer and offset. A negative count
+   reads as zero, which `ComputeDispatchSize::groups` refuses.
 3. A buffer read syncs from the GPU first when a device is present;
    buffer and readback reads copy as much as fits.
 4. A readback request without `GpuDevice` and `BufferStore`/`TextureStore`,
@@ -44,7 +49,8 @@ Package: `acacia-compute`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-gpu` and `acacia-shader` (`compute`), `acacia-rhi`,
+- `acacia-gpu` and `acacia-shader` (`compute`; `instantiate` builds the
+  package with `acacia_shader::engine::shader_compute_package`), `acacia-rhi`,
   `acacia-rendering-ffi`, `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-ecs`. Dependents: `acacia-runtime`.
 

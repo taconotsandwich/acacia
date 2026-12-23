@@ -133,8 +133,8 @@ fn scalar_and_vector_uniform_mutation_uses_baked_offsets() {
     let mut registry = ComputeShaderRegistry::new();
 
     let scalar = registry.register_package(uniform_package(fields[..2].to_vec()));
-    assert!(registry.set_float(scalar, "multiplier", 2.5));
-    assert!(registry.set_int(scalar, "count", 42));
+    assert_eq!(registry.set_float(scalar, "multiplier", 2.5), Ok(()));
+    assert_eq!(registry.set_int(scalar, "count", 42), Ok(()));
     let entry = registry.get(scalar).unwrap();
     assert_eq!(
         f32::from_le_bytes(entry.uniform_data[..4].try_into().unwrap()),
@@ -146,11 +146,93 @@ fn scalar_and_vector_uniform_mutation_uses_baked_offsets() {
     );
 
     let vector = registry.register_package(uniform_package(vec![fields[2].clone()]));
-    assert!(registry.set_vector(vector, "color", [1.0, 0.5, 0.25, 1.0]));
+    assert_eq!(registry.set_vector(vector, "color", [1.0, 0.5, 0.25, 1.0]), Ok(()));
     let data = &registry.get(vector).unwrap().uniform_data;
     assert_eq!(f32::from_le_bytes(data[..4].try_into().unwrap()), 1.0);
     assert_eq!(f32::from_le_bytes(data[12..16].try_into().unwrap()), 1.0);
-    assert!(!registry.set_float(vector, "missing", 1.0));
+    assert_eq!(
+        registry.set_float(vector, "missing", 1.0),
+        Err(ComputeParameterError::ParameterNotFound {
+            name: "missing".to_string()
+        })
+    );
+}
+
+#[test]
+fn parameter_setters_reject_non_finite_values_short_fields_and_stale_handles() {
+    let fields = vec![ComputeUniformField {
+        name: "scalar".to_string(),
+        offset: 0,
+        size: 4,
+    }];
+    let mut registry = ComputeShaderRegistry::new();
+    let handle = registry.register_package(uniform_package(fields));
+    let before = registry.get(handle).unwrap().uniform_data.clone();
+
+    assert_eq!(
+        registry.set_float(handle, "scalar", f32::NAN),
+        Err(ComputeParameterError::NonFiniteValue)
+    );
+    assert_eq!(
+        registry.set_vector(handle, "scalar", [0.0, f32::INFINITY, 0.0, 0.0]),
+        Err(ComputeParameterError::NonFiniteValue)
+    );
+    let too_small = Err(ComputeParameterError::ParameterNotFound {
+        name: "scalar".to_string(),
+    });
+    assert_eq!(registry.set_vector(handle, "scalar", [1.0; 4]), too_small);
+    assert_eq!(registry.get(handle).unwrap().uniform_data, before);
+
+    assert!(registry.destroy(handle));
+    assert_eq!(
+        registry.set_int(handle, "scalar", 1),
+        Err(ComputeParameterError::InvalidShaderHandle)
+    );
+}
+
+#[test]
+fn check_kernel_accepts_only_live_shaders_and_their_kernel_indices() {
+    let mut registry = ComputeShaderRegistry::new();
+    let handle = registry.register_package(empty_package("main", [1, 1, 1]));
+
+    assert!(registry.check_kernel(handle, 0).is_ok());
+    assert!(matches!(
+        registry.check_kernel(handle, 1),
+        Err(ComputeDispatchError::InvalidKernelIndex)
+    ));
+    assert!(registry.destroy(handle));
+    assert!(matches!(
+        registry.check_kernel(handle, 0),
+        Err(ComputeDispatchError::InvalidShaderHandle)
+    ));
+}
+
+#[test]
+fn register_loaded_package_keeps_the_module_create_compute_shader_module_made() {
+    let Some(gpu) = crate::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut modules = ShaderModuleStore::new();
+    let mut registry = ComputeShaderRegistry::new();
+    let package = empty_package("main", [1, 1, 1]);
+    let module = create_compute_shader_module(&package, &gpu, &mut modules).expect("module");
+
+    let handle = registry.register_loaded_package(package, module);
+
+    assert_eq!(registry.get(handle).unwrap().module, Some(module));
+    assert_eq!(registry.find_kernel(handle, "main"), Some(0));
+}
+
+#[test]
+fn dropped_handles_share_one_list_per_registry() {
+    let mut registry = ComputeShaderRegistry::new();
+    let handle = registry.register_package(empty_package("main", [1, 1, 1]));
+
+    registry.dropped_handles().push(handle);
+
+    assert_eq!(registry.dropped_handles().take(), vec![handle]);
+    assert!(registry.dropped_handles().take().is_empty());
+    assert!(ComputeShaderRegistry::new().dropped_handles().take().is_empty());
 }
 
 #[test]

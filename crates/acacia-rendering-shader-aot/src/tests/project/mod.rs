@@ -7,7 +7,7 @@ use std::fs;
 use acacia_core::{AssetId, ShaderBackend};
 use acacia_render::material::{MaterialInstance, MaterialShader};
 use acacia_rhi::BackendId;
-use acacia_shader::{Shader, VariantKey};
+use acacia_shader::VariantKey;
 use acacia_shader_aot::{ProjectShaderSource, compile_prepared_variant, compose_project_shader, prepare_variant};
 
 use crate::{
@@ -86,9 +86,15 @@ fn end_to_end_compile_populates_cache_and_second_call_compiles_nothing() {
         panic!("surface shader must be Ready");
     };
     assert!(shader_deps.is_empty());
-    let decoded_shader = Shader::decode(shader_bytes).unwrap();
-    assert_eq!(decoded_shader.key().shader, format!("project://{surface_id}"));
-    let package = first.shader_library.package(decoded_shader.key()).unwrap();
+    let decoded_shader = acacia_shader::engine::decode_shader(shader_bytes).unwrap();
+    assert_eq!(
+        acacia_shader::engine::shader_key(&decoded_shader).shader,
+        format!("project://{surface_id}")
+    );
+    let package = first
+        .shader_library
+        .package(acacia_shader::engine::shader_key(&decoded_shader))
+        .unwrap();
     assert!(package.artifact(BackendId::WGPU).is_some());
     assert!(package.artifact(BackendId::VULKAN).is_some());
     assert_eq!(first.shader_library.len(), 1);

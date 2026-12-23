@@ -2253,6 +2253,35 @@ acacia-collections	Acacia.Engine	struct	SpatialMapConfig2D		pub_fields=bounds,ma
 acacia-collections	Acacia.Engine	struct	SpatialMapConfig3D		pub_fields=bounds,max_leaf_elements,max_depth	script
 acacia-collections	Acacia.Engine	variant	OverflowPolicy	Error	unit	script
 acacia-collections	Acacia.Engine	variant	OverflowPolicy	OverwriteOldest	unit	script
+acacia-compute	Acacia.Engine	data_enum	ComputeBufferError			script
+acacia-compute	Acacia.Engine	data_enum	ComputeShaderError			script
+acacia-compute	Acacia.Engine	method	ComputeBuffer	buffer_type	self	script
+acacia-compute	Acacia.Engine	method	ComputeBuffer	byte_length	self	script
+acacia-compute	Acacia.Engine	method	ComputeBuffer	count	self	script
+acacia-compute	Acacia.Engine	method	ComputeBuffer	new	ctx|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeBuffer	set_data	self|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeBuffer	stride	self	script
+acacia-compute	Acacia.Engine	method	ComputeShader	dispatch	self|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeShader	dispatch_indirect	self|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeShader	find_kernel	self|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeShader	new	ctx|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeShader	set_buffer	self|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeShader	set_float	self|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeShader	set_int	self|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeShader	set_vector	self|fallible	script
+acacia-compute	Acacia.Engine	struct	ComputeBuffer			script
+acacia-compute	Acacia.Engine	struct	ComputeShader			script
+acacia-compute	Acacia.Engine	variant	ComputeBufferError	DataRejected	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeBufferError	InvalidSize	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeBufferError	MissingResource	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	ComputePackage	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	Dispatch	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	InvalidShaderHandle	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	MissingResource	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	NonFiniteValue	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	ParameterNotFound	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	ShaderAsset	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	ShaderModule	data	script
 acacia-core	Acacia.Engine	const	Aabb3D	EMPTY		script
 acacia-core	Acacia.Engine	const	Aabb3D	ZERO		script
 acacia-core	Acacia.Engine	const	Asset	TYPE_NAME		script
@@ -8362,6 +8391,7 @@ acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Complete	unit	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Continue	unit	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Instantiate	data	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Wait	data	script
+acacia-shader	Acacia.Engine	struct	Shader			script
 acacia-terrain	Acacia.Engine	data_enum	TerrainError			script
 acacia-terrain	Acacia.Engine	enum	ShapeCornerKind			script
 acacia-terrain	Acacia.Engine	field	ShapePointStyle	corner		script

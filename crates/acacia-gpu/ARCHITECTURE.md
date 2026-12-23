@@ -31,7 +31,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; on macOS `GpuDevice::import_nv12_surface` pairs a decoder surface's own R8/RG8 plane textures in one immutable slot, sampled in place; exported texture memory |
 | `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`, `request_gpu_texture`), script `AsyncGpuReadback`/`GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
 | `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry`, and `RenderTextureRegistry`; internal `GraphicsRuntimeInfo` |
-| `compute_shader`, `compute_buffer` | With `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry`; `compute_shader::dispatch` holds `ComputeDispatchQueue` of `PendingDispatch`es sized by `ComputeDispatchSize` (fixed or indirect workgroup counts), `check_indirect_arguments`, `execute_compute_dispatches`, and `record_compute_dispatch_into_pass` for `RenderGraph` compute passes |
+| `compute_shader`, `compute_buffer`, `dropped_handles` | With `compute`: `ComputeShaderRegistry` (parameter writes, `check_kernel`, `load_package` and its halves `create_compute_shader_module` and `register_loaded_package`), `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`), and the `DroppedHandles` list of each; `compute_shader::dispatch` holds `ComputeDispatchQueue` of `PendingDispatch`es sized by `ComputeDispatchSize` (`groups` checks fixed counts; or indirect), `check_indirect_arguments`, `execute_compute_dispatches`, and `record_compute_dispatch_into_pass` for `RenderGraph` compute passes |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
 | `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only state (`RenderTextureState`, `RuntimeTextureState`) and RHI/u8/depth/storage format conversions |
 | `test_helpers` | Hidden: the process-wide test device (`try_init_gpu`), `ACACIA_REQUIRE_GPU`, probe classification, exit teardown |
@@ -40,8 +40,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `GpuDevice`: a cloneable ECS resource over one `RhiDevice`. Clones share the device, its latest
   submission, completion progress and device-lost flag; `GpuDeviceId` is the same for every clone.
-- `Buffer`, `Texture` and the other `api` objects: clones share one RHI
-  handle, destroyed by `destroy` or the last drop. Equality is identity.
+- `Buffer`, `Texture` and the other `api` objects: clones share one RHI handle, destroyed by `destroy` or
+  the last drop. Equality is identity.
 - `CommandBuffer`: one `CommandPacket` plus the objects its commands
   reference, held until `submit` has handed the packet to the backend.
 - `GraphicsConfig`: the backend preference, `AdapterSelection` and `BackendRequirements` a device opens with.
@@ -55,11 +55,9 @@ Package: `acacia-rendering`. Zone: runtime.
    preference, device class and fact quality, then opens the first that
    succeeds. Every attempt lands in `SelectionDiagnostics`; when none
    opens the result is `GpuError::NoAdapter`.
-2. Submitting: a `CommandEncoder` records; `finish` gives a
-   `CommandBuffer`. `submit` sends one packet, `submit_ordered` several in
-   one `OrderedSubmission`. A frame marked by
-   `schedule_present_with_submission` presents in the first submission
-   that references its texture.
+2. Submitting: a `CommandEncoder` records; `finish` gives a `CommandBuffer`. `submit` sends one packet,
+   `submit_ordered` several in one `OrderedSubmission`. A frame marked by
+   `schedule_present_with_submission` presents in the first submission that references its texture.
 3. Each frame under `GpuPlugin`: `Phase::PreRender` evicts pooled objects
    idle for three frames; `flush_frame_uploads_system` submits the
    `FrameUploadBatch` in `Phase::Render`.
@@ -93,16 +91,18 @@ Package: `acacia-rendering`. Zone: runtime.
 8. `ReadbackRegistry::attach_texture` submits its copy before returning,
    so the texture can be presented right after; only the wait runs on an
    `acacia-gpu-readback` thread. Without threads the request fails.
-9. `GraphicsRuntimeInfo` holds no device or command handle: callers
-   reading it cannot submit work.
-10. A surface in linear color space keeps an sRGB swapchain format; gamma
-    takes the same layout without sRGB.
+9. `GraphicsRuntimeInfo` holds no device or command handle: callers reading it cannot submit work.
+10. A surface in linear color space keeps an sRGB swapchain format; gamma takes the same layout without sRGB.
 11. An indirect dispatch reads its three `u32` workgroup counts from an `IndirectArguments` compute buffer
-    at a 4-byte aligned offset. `check_indirect_arguments` runs when the FFI queues it and again when
+    at a 4-byte aligned offset. `check_indirect_arguments` runs when a caller queues it and again when
     `execute_compute_dispatches` runs it, since the buffer may be destroyed in between; a failed dispatch
-    leaves the ones after it queued.
+    leaves the ones after it queued. The C ABI and the Rust twins in `acacia-compute` validate parameters
+    and dispatches through these same registry and queue functions.
 12. The script `GpuReadbackRequest` frees its data when dropped; its bytes come as an iterator or, with
     `get_data_into`, in a vector the caller reuses.
+13. An owner that cannot reach the world when it drops, a Rust script's compute shader or buffer, pushes
+    its handle on the registry's `DroppedHandles`; `GpuComputePlugin` destroys those entries in
+    `ComputeRelease`, ordered after `ComputeDispatch`, so dispatches queued before the drop still run.
 
 ## Dependencies
 
@@ -118,7 +118,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `submit-validation` (default): enables the backends' `submit-validation`.
 - `compute`: the compute modules and `GpuComputePlugin`; turned on by
-  `acacia-shader`, `acacia-runtime` and `acacia`.
+  `acacia-shader`, `acacia-compute`, `acacia-runtime` and `acacia`.
 - `wgpu-alternative`: links `acacia-rhi-wgpu` beside the native backend so `GraphicsConfig::backend` can
   pick either at run time. Inert where wgpu is the only backend.
 - `wgpu`: also makes wgpu the default backend. Features unify across a

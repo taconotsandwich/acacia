@@ -129,6 +129,7 @@ _lint-runtime *args:
         -p acacia-cloth-ffi \
         -p acacia-collections \
         -p acacia-collections-ffi \
+        -p acacia-compute \
         -p acacia-compute-ffi \
         -p acacia-console \
         -p acacia-core \

@@ -82,13 +82,13 @@ fn fixture() -> (Shader, Arc<ShaderLibrary>) {
         0,
     )
     .unwrap();
-    (Shader::with_compute(key, metadata), library)
+    (acacia_shader::engine::new_shader_with_compute(key, metadata), library)
 }
 
 #[test]
 fn baked_asset_round_trips_through_registered_loader() {
     let (asset, library) = fixture();
-    let encoded = asset.encode().unwrap();
+    let encoded = acacia_shader::engine::encode_shader(&asset).unwrap();
     assert_eq!(&encoded[..4], b"ACSA");
     assert!(!encoded.windows(b"@compute".len()).any(|window| window == b"@compute"));
 
@@ -107,7 +107,7 @@ fn baked_asset_round_trips_through_registered_loader() {
 #[test]
 fn baked_asset_instantiates_compute_package_from_same_library_key() {
     let (asset, library) = fixture();
-    let package: ComputeShaderPackage = asset.compute_package(&library).unwrap();
+    let package: ComputeShaderPackage = acacia_shader::engine::shader_compute_package(&asset, &library).unwrap();
 
     assert_eq!(package.kernels()[0].name, "main");
     assert_eq!(package.kernels()[0].workgroup_size, [8, 1, 1]);

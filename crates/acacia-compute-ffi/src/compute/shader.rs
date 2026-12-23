@@ -10,6 +10,7 @@ use acacia_rhi::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
+use acacia_shader::engine::shader_compute_package;
 use acacia_shader::{Shader, ShaderVariantCache};
 
 use acacia_scripting_core::assets::loaded_asset;
@@ -49,7 +50,7 @@ pub extern "C" fn acacia_compute_shader_instantiate(asset_handle: u64, out_handl
                     set_last_error("baked shader library missing");
                     return StatusCode::InternalError;
                 };
-                match asset.compute_package(cache.library()) {
+                match shader_compute_package(&asset, cache.library()) {
                     Ok(package) => package,
                     Err(error) => {
                         set_last_error(&error.to_string());
@@ -172,34 +173,32 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
 }
 
 /// Queue `size` for kernel `kernel_index` of compute shader `handle`, after
-/// checking the kernel exists. Both dispatch exports end here.
+/// the checks every dispatch passes. Both dispatch exports end here.
 fn queue_dispatch(handle: u64, kernel_index: i32, size: ComputeDispatchSize) -> StatusCode {
-    if kernel_index < 0 {
+    let Ok(kernel_index) = usize::try_from(kernel_index) else {
         set_last_error("negative kernel index");
         return StatusCode::InvalidArgument;
-    }
+    };
 
     match with_world_mut(|world| {
         let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-        let kernel_count = world.resource::<ComputeShaderRegistry>().kernel_count(h);
-        if kernel_count == 0 {
-            set_last_error("invalid shader handle");
-            return StatusCode::InvalidArgument;
-        }
-        if (kernel_index as usize) >= kernel_count {
-            set_last_error("kernel index out of range");
-            return StatusCode::InvalidArgument;
-        }
-        if let ComputeDispatchSize::Indirect { buffer, offset } = size
-            && let Err(error) = check_indirect_arguments(&world.resource::<ComputeBufferRegistry>(), buffer, offset)
-        {
+        let checked = world
+            .resource::<ComputeShaderRegistry>()
+            .check_kernel(h, kernel_index)
+            .and_then(|()| match size {
+                ComputeDispatchSize::Indirect { buffer, offset } => {
+                    check_indirect_arguments(&world.resource::<ComputeBufferRegistry>(), buffer, offset)
+                }
+                ComputeDispatchSize::Groups(_) => Ok(()),
+            });
+        if let Err(error) = checked {
             set_last_error(&error.to_string());
             return StatusCode::InvalidArgument;
         }
 
         world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
             shader_handle: h,
-            kernel_index: kernel_index as usize,
+            kernel_index,
             size,
         });
         StatusCode::Ok
@@ -217,15 +216,14 @@ fn queue_dispatch(handle: u64, kernel_index: i32, size: ComputeDispatchSize) -> 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_dispatch(handle: u64, kernel_index: i32, x: i32, y: i32, z: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if x <= 0 || y <= 0 || z <= 0 {
-            set_last_error("dispatch group counts must be positive");
-            return StatusCode::InvalidArgument;
+        let counts = [x, y, z].map(|count| u32::try_from(count).unwrap_or(0));
+        match ComputeDispatchSize::groups(counts) {
+            Ok(size) => queue_dispatch(handle, kernel_index, size),
+            Err(error) => {
+                set_last_error(&error.to_string());
+                StatusCode::InvalidArgument
+            }
         }
-        queue_dispatch(
-            handle,
-            kernel_index,
-            ComputeDispatchSize::Groups([x as u32, y as u32, z as u32]),
-        )
     })
 }
 

@@ -45,7 +45,10 @@ impl MaterialRenderGraphExecutor {
 
         let lit_pipeline = world.get_resource::<LitPipelineRes>()?;
         let shader_cache = world.get_resource::<ShaderVariantCache>()?;
-        let shader_package = shader_cache.library().package(asset.shader_asset.key()).ok()?;
+        let shader_package = shader_cache
+            .library()
+            .package(acacia_shader::engine::shader_key(&asset.shader_asset))
+            .ok()?;
         let shader_module = res
             .gpu
             .create_shader_module(&ShaderModuleDescriptor {

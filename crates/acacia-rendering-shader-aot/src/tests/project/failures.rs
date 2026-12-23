@@ -1,6 +1,6 @@
 use acacia_core::{AssetId, ShaderBackend};
 use acacia_process_supervisor::ProcessRunErrorKind;
-use acacia_shader::{Shader, VariantKey};
+use acacia_shader::VariantKey;
 use acacia_shader_aot::ShaderLibraryBuildError;
 
 #[cfg(not(target_os = "macos"))]
@@ -473,7 +473,7 @@ fn compute_shaders_are_rejected_when_disallowed_even_after_caching() {
     let CompiledAssetOutput::Ready { bytes, .. } = allowed.outputs.get(&compute_id).unwrap() else {
         panic!("compute shader must be Ready when allow_compute = true");
     };
-    assert!(Shader::decode(bytes).unwrap().compute().is_some());
+    assert!(acacia_shader::engine::shader_compute(&acacia_shader::engine::decode_shader(bytes).unwrap()).is_some());
 
     // Rejected in strict mode when allow_compute = false (even though cached on disk!).
     let strict_err = compile_project_materials(&ProjectMaterialCompileRequest {

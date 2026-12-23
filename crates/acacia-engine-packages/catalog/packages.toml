@@ -139,12 +139,12 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-rendering"]
-crates = ["acacia-compute-ffi"]
+crates = ["acacia-compute", "acacia-compute-ffi"]
 runtime_features = ["acacia-compute"]
 editor_features = ["editor-package-acacia-compute"]
 runtime_feature_entries = ["acacia-rendering", "acacia-gpu/compute", "acacia-shader/compute", "dep:acacia-compute-ffi"]
 facade_features = ["acacia-compute"]
-facade_feature_entries = ["acacia-rendering", "acacia-gpu/compute"]
+facade_feature_entries = ["acacia-rendering", "acacia-gpu/compute", "dep:acacia-compute", "dep:acacia-shader"]
 
 [[packages]]
 id = "acacia-window"
