@@ -31,8 +31,9 @@ Package: `acacia-physics`. Zone: runtime.
 ## Key types
 
 - `RapierCore`: the Rapier sets, pipeline, broad and narrow phase, the
-  entity maps, and the active collision and trigger pair sets that events
-  are diffed against. `dim2::RapierCore` and `dim3::RapierCore` are two
+  entity maps, the active collision and trigger pair sets that events
+  are diffed against, and each moving body's velocity as the last step
+  began. `dim2::RapierCore` and `dim3::RapierCore` are two
   expansions of one definition.
 
 ## Flow
@@ -42,11 +43,13 @@ Package: `acacia-physics`. Zone: runtime.
 2. `cleanup_dead_live` removes every tracked entity absent from the
    `PhysicsLiveEntities` the dimension crate collected, reporting an Exit
    for each active pair that involved it.
-3. `step_pipeline` steps Rapier with the given gravity.
+3. `step_pipeline` records the linear velocity of every awake, non-fixed
+   body, then steps Rapier with the given gravity.
 4. `collect_events` walks the narrow phase's contact and intersection
    pairs, compares them with the active sets to produce Enter or Stay,
    and reports pairs that ended as Exit; the backend builds its event
-   type through the closures it passes.
+   type through the closures it passes. A collision's relative velocity
+   is the second entity's recorded velocity minus the first's.
 
 ## Invariants and decisions
 
@@ -63,6 +66,11 @@ Package: `acacia-physics`. Zone: runtime.
    dropped, so a despawn ends every contact a reader saw begin.
 5. Cleanup and event passes reuse scratch sets kept on `RapierCore`
    instead of allocating them every step.
+6. Relative velocity comes from the velocities recorded before the step,
+   not from the bodies after it: the solver has already stopped bodies
+   that met, so it would read how they left, not how fast they hit. A
+   collider without a body, and a sleeping or fixed body, counts as
+   still.
 
 ## Dependencies
 
@@ -83,7 +91,8 @@ Package: `acacia-physics`. Zone: runtime.
 ## Testing
 
 - `src/tests/mod.rs`: the entity helpers always; `dim2_tests` and
-  `dim3_tests` (cleanup, events, scratch reuse, depenetration) only with
+  `dim3_tests` (cleanup, events, relative velocity, scratch reuse,
+  depenetration) only with
   `2d` and `3d`.
 - Steps: `breadth.acacia-physics-rapier`. The proof macros run through
   the rapier backends in `kani.classification`.

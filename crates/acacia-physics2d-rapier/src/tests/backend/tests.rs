@@ -103,6 +103,7 @@ fn event_drain_iterators_reuse_pending_event_capacity() {
                 SmallVec::new(),
                 0.0,
                 0.0,
+                Vec2::ZERO,
             ));
         backend.pending_trigger_events.push(TriggerEvent2D {
             entity_a: a,
@@ -168,6 +169,7 @@ fn event_vector_drains_reuse_pending_event_capacity() {
                 SmallVec::new(),
                 0.0,
                 0.0,
+                Vec2::ZERO,
             ));
         backend.pending_trigger_events.push(TriggerEvent2D {
             entity_a: a,

@@ -1,9 +1,12 @@
 //! Kinematic character controller components, motion buffer, and swept-slide solver.
 
+use core::ops::{Deref, DerefMut};
+
 use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ecs::component::{Component, ComponentClone, EnableableComponent, MapEntities};
 use bitflags::bitflags;
+use glam::{Vec2, Vec3};
 use hashbrown::HashMap;
 use serde::{Deserialize, Serialize};
 
@@ -94,7 +97,8 @@ impl<V: PhysicsVector> MapEntities for CharacterController<V> {
     }
 }
 
-/// Per-frame queued character displacements aggregated before motion resolution.
+/// Per-frame queued character displacements aggregated before motion
+/// resolution. Each dimension wraps it in a resource type of its own.
 pub struct CharacterMotionBuffer<V: PhysicsVector> {
     pub motions: Vec<(Entity, V)>,
     pub motion_map: HashMap<Entity, V>,
@@ -143,7 +147,67 @@ impl<V: PhysicsVector> CharacterMotionBuffer<V> {
     }
 }
 
-impl<V: PhysicsVector> Resource for CharacterMotionBuffer<V> {}
+// A resource type per dimension rather than an alias of the shared buffer,
+// so a script reaches each by its own name.
+macro_rules! motion_buffer {
+    ($name:ident, $vector:ty, $doc:literal) => {
+        #[doc = $doc]
+        #[derive(Default)]
+        pub struct $name(CharacterMotionBuffer<$vector>);
+
+        impl $name {
+            pub fn new() -> Self {
+                Self::default()
+            }
+        }
+
+        impl Deref for $name {
+            type Target = CharacterMotionBuffer<$vector>;
+
+            fn deref(&self) -> &Self::Target {
+                &self.0
+            }
+        }
+
+        impl DerefMut for $name {
+            fn deref_mut(&mut self) -> &mut Self::Target {
+                &mut self.0
+            }
+        }
+
+        impl Resource for $name {}
+    };
+}
+
+motion_buffer!(
+    CharacterMotionBuffer2D,
+    Vec2,
+    "The 2D character motions queued for the next update."
+);
+motion_buffer!(
+    CharacterMotionBuffer3D,
+    Vec3,
+    "The 3D character motions queued for the next update."
+);
+
+/// Why a character controller script call was refused.
+#[cfg(feature = "native-scripts")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum CharacterControllerError {
+    /// The named value has a component that is NaN or infinite.
+    #[error("{0} must contain only finite values")]
+    NotFinite(&'static str),
+    /// The node is dead.
+    #[error("the node is dead")]
+    DeadNode,
+    /// The app has no character motion buffer of the call's dimension, or does
+    /// not expose it to scripts.
+    #[error("the character motion buffer is not in this app")]
+    MissingMotionBuffer,
+}
+
+#[cfg(feature = "native-scripts")]
+mod script_world;
 
 /// Hit record returned by a backend character shapecast query.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -31,6 +31,9 @@ fn push_collision_3d(queue: &mut EngineEventQueue, ev: &CollisionEvent3D) {
     draft.f32_1 = ev.total_tangent_impulse.x;
     draft.f32_2 = ev.total_tangent_impulse.y;
     draft.f32_3 = ev.total_tangent_impulse.z;
+    draft.f32_4 = ev.relative_velocity.x;
+    draft.f32_5 = ev.relative_velocity.y;
+    draft.f32_6 = ev.relative_velocity.z;
     if ev.contacts().is_empty() {
         queue.push(draft);
         return;
@@ -102,3 +105,7 @@ pub fn physics_publish_events_3d(
         joint_broken_writer.send(ev);
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/systems/publish/mod.rs"]
+mod tests;

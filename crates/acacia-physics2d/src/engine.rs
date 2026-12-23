@@ -5,7 +5,7 @@
 
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_physics_core::RigidbodyError;
-use glam::BVec2;
+use glam::{BVec2, Vec2};
 use smallvec::SmallVec;
 
 use crate::components::{Interpolation, Rigidbody2D};
@@ -104,6 +104,7 @@ pub fn collision_event_2d(
     contacts: SmallVec<[ContactPoint2D; 4]>,
     total_normal_impulse: f32,
     total_tangent_impulse: f32,
+    relative_velocity: Vec2,
 ) -> CollisionEvent2D {
     CollisionEvent2D::from_parts(
         entity_a,
@@ -112,5 +113,6 @@ pub fn collision_event_2d(
         contacts,
         total_normal_impulse,
         total_tangent_impulse,
+        relative_velocity,
     )
 }

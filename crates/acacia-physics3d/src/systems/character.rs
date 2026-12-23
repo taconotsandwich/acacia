@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, Deactivated, IncludeInactive, Transform3D};
 use acacia_physics_core::{
-    CharacterHit, CharacterMotionBuffer, CharacterWorldQuery, CollisionFlags, PhysicsLayerMask,
+    CharacterHit, CharacterMotionBuffer3D, CharacterWorldQuery, CollisionFlags, PhysicsLayerMask,
     clear_deactivated_controller_state, resolve_character_motion, update_character_controller_state,
 };
 use glam::{Quat, Vec3};
@@ -12,8 +12,6 @@ use crate::queries::{PhysicsQueryFilter3D, QueryShape3D};
 use crate::resources::PhysicsWorld3D;
 
 pub use acacia_physics_core::MAX_DEPENETRATION_PER_FRAME;
-
-pub type CharacterMotionBuffer3D = CharacterMotionBuffer<Vec3>;
 
 #[doc(hidden)]
 pub fn shape_to_query(shape: &CharacterShape3D) -> QueryShape3D {

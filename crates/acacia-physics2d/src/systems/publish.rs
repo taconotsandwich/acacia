@@ -30,6 +30,8 @@ fn push_collision_2d(queue: &mut EngineEventQueue, ev: &CollisionEvent2D) {
     draft.u32_1 = ev.contacts().len() as u32;
     draft.f32_0 = ev.total_normal_impulse;
     draft.f32_1 = ev.total_tangent_impulse;
+    draft.f32_2 = ev.relative_velocity.x;
+    draft.f32_3 = ev.relative_velocity.y;
     if ev.contacts().is_empty() {
         queue.push(draft);
         return;
@@ -148,3 +150,7 @@ pub fn publish_2d_exclusive(world: &mut World) {
         world.send_event(ev);
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/systems/publish/mod.rs"]
+mod tests;

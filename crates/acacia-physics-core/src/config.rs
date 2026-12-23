@@ -6,7 +6,7 @@ use acacia_binary::Value;
 use acacia_ecs::{FixedTimestep, Resource, World};
 use serde::Deserialize;
 
-/// Validation error returned by `Rigidbody2D` and `Rigidbody3D` setters.
+/// Why a `Rigidbody2D` or `Rigidbody3D` setter or script call was refused.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 pub enum RigidbodyError {
     #[error("gravity_scale must be finite and non-negative, got {0}")]
@@ -17,6 +17,19 @@ pub enum RigidbodyError {
     InvalidAngularDamping(f32),
     #[error("mass_override must be finite and positive, got {0}")]
     InvalidMassOverride(f32),
+    /// The node is dead or has no rigidbody.
+    #[error("the node is dead or has no rigidbody")]
+    MissingRigidbody,
+    /// The app has no physics world, or does not expose the physics resource
+    /// the call needs to scripts.
+    #[error("the physics world is not in this app")]
+    MissingPhysicsWorld,
+    /// The named value has a component that is NaN or infinite.
+    #[error("{0} must contain only finite values")]
+    NotFinite(&'static str),
+    /// The named rotation is the zero quaternion, which turns nothing.
+    #[error("{0} must not be the zero quaternion")]
+    ZeroRotation(&'static str),
 }
 
 /// Validate fields shared by 2D and 3D physics configuration resources.

@@ -14,6 +14,7 @@ use acacia_physics3d::{
 
 mod enablement;
 mod forces;
+mod kinematic_moves;
 mod publish_events;
 mod unbuilt_bodies;
 mod writeback;

@@ -391,40 +391,14 @@ internal static class EngineEventDispatcher
         {
             case EngineEventId.Physics2DCollision:
             {
-                var contacts =
-                    evt.U321 == 0
-                        ? Array.Empty<global::Acacia.Engine.Physics2D.ContactPoint2D>()
-                        : DecodeContacts2D(payload, checked((int)evt.U321));
-                var phase = (PhysicsEventPhase)checked((byte)evt.U320);
-                Node? nodeA = TryLiveNode(evt.SourceEntity);
-                Node? nodeB = TryLiveNode(evt.TargetEntity);
-                if (nodeA is not null)
+                var (forSource, forTarget) = Collisions2D(in evt, payload);
+                if (forSource is { } source)
                 {
-                    Events.SendTo(
-                        nodeA,
-                        new global::Acacia.Engine.Physics2D.CollisionEvent2D(
-                            nodeA,
-                            nodeB,
-                            contacts,
-                            evt.F320,
-                            evt.F321,
-                            phase
-                        )
-                    );
+                    Events.SendTo(source.Receiver, source);
                 }
-                if (nodeB is not null)
+                if (forTarget is { } target)
                 {
-                    Events.SendTo(
-                        nodeB,
-                        new global::Acacia.Engine.Physics2D.CollisionEvent2D(
-                            nodeB,
-                            nodeA,
-                            contacts,
-                            evt.F320,
-                            evt.F321,
-                            phase
-                        )
-                    );
+                    Events.SendTo(target.Receiver, target);
                 }
                 break;
             }
@@ -467,26 +441,14 @@ internal static class EngineEventDispatcher
         {
             case EngineEventId.Physics3DCollision:
             {
-                var contacts =
-                    evt.U321 == 0
-                        ? Array.Empty<global::Acacia.Engine.Physics3D.ContactPoint3D>()
-                        : DecodeContacts3D(payload, checked((int)evt.U321));
-                var phase = (PhysicsEventPhase)checked((byte)evt.U320);
-                Node? nodeA = TryLiveNode(evt.SourceEntity);
-                Node? nodeB = TryLiveNode(evt.TargetEntity);
-                if (nodeA is not null)
+                var (forSource, forTarget) = Collisions3D(in evt, payload);
+                if (forSource is { } source)
                 {
-                    Events.SendTo(
-                        nodeA,
-                        new global::Acacia.Engine.Physics3D.CollisionEvent3D(nodeA, nodeB, contacts, evt.F320, phase)
-                    );
+                    Events.SendTo(source.Receiver, source);
                 }
-                if (nodeB is not null)
+                if (forTarget is { } target)
                 {
-                    Events.SendTo(
-                        nodeB,
-                        new global::Acacia.Engine.Physics3D.CollisionEvent3D(nodeB, nodeA, contacts, evt.F320, phase)
-                    );
+                    Events.SendTo(target.Receiver, target);
                 }
                 break;
             }
@@ -698,6 +660,50 @@ internal static class EngineEventDispatcher
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+    /// <summary>
+    /// A 2D collision as each of its nodes receives it: the source node's event, then the
+    /// target node's. Either is null when its node is gone. The engine sends the target's
+    /// velocity relative to the source, so the target receives it negated.
+    /// </summary>
+    internal static (
+        global::Acacia.Engine.Physics2D.CollisionEvent2D? ForSource,
+        global::Acacia.Engine.Physics2D.CollisionEvent2D? ForTarget
+    ) Collisions2D(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
+    {
+        var contacts =
+            evt.U321 == 0
+                ? Array.Empty<global::Acacia.Engine.Physics2D.ContactPoint2D>()
+                : DecodeContacts2D(payload, checked((int)evt.U321));
+        var phase = (PhysicsEventPhase)checked((byte)evt.U320);
+        var relativeVelocity = new System.Numerics.Vector2(evt.F322, evt.F323);
+        Node? source = TryLiveNode(evt.SourceEntity);
+        Node? target = TryLiveNode(evt.TargetEntity);
+        return (
+            source is null
+                ? null
+                : new global::Acacia.Engine.Physics2D.CollisionEvent2D(
+                    source,
+                    target,
+                    contacts,
+                    evt.F320,
+                    evt.F321,
+                    relativeVelocity,
+                    phase
+                ),
+            target is null
+                ? null
+                : new global::Acacia.Engine.Physics2D.CollisionEvent2D(
+                    target,
+                    source,
+                    contacts,
+                    evt.F320,
+                    evt.F321,
+                    -relativeVelocity,
+                    phase
+                )
+        );
+    }
+
     private static global::Acacia.Engine.Physics2D.ContactPoint2D[] DecodeContacts2D(
         ReadOnlySpan<byte> payload,
         int count
@@ -718,6 +724,51 @@ internal static class EngineEventDispatcher
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+    /// <summary>
+    /// A 3D collision as each of its nodes receives it: the source node's event, then the
+    /// target node's. Either is null when its node is gone. The engine sends the target's
+    /// velocity relative to the source, so the target receives it negated.
+    /// </summary>
+    internal static (
+        global::Acacia.Engine.Physics3D.CollisionEvent3D? ForSource,
+        global::Acacia.Engine.Physics3D.CollisionEvent3D? ForTarget
+    ) Collisions3D(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
+    {
+        var contacts =
+            evt.U321 == 0
+                ? Array.Empty<global::Acacia.Engine.Physics3D.ContactPoint3D>()
+                : DecodeContacts3D(payload, checked((int)evt.U321));
+        var phase = (PhysicsEventPhase)checked((byte)evt.U320);
+        var tangentImpulse = new System.Numerics.Vector3(evt.F321, evt.F322, evt.F323);
+        var relativeVelocity = new System.Numerics.Vector3(evt.F324, evt.F325, evt.F326);
+        Node? source = TryLiveNode(evt.SourceEntity);
+        Node? target = TryLiveNode(evt.TargetEntity);
+        return (
+            source is null
+                ? null
+                : new global::Acacia.Engine.Physics3D.CollisionEvent3D(
+                    source,
+                    target,
+                    contacts,
+                    evt.F320,
+                    tangentImpulse,
+                    relativeVelocity,
+                    phase
+                ),
+            target is null
+                ? null
+                : new global::Acacia.Engine.Physics3D.CollisionEvent3D(
+                    target,
+                    source,
+                    contacts,
+                    evt.F320,
+                    tangentImpulse,
+                    -relativeVelocity,
+                    phase
+                )
+        );
+    }
+
     private static global::Acacia.Engine.Physics3D.ContactPoint3D[] DecodeContacts3D(
         ReadOnlySpan<byte> payload,
         int count

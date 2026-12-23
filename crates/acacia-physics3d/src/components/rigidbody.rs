@@ -144,6 +144,9 @@ impl Default for Rigidbody3D {
     }
 }
 
+#[cfg(feature = "native-scripts")]
+mod script_world;
+
 #[cfg(test)]
 #[path = "../tests/components/rigidbody/mod.rs"]
 mod tests;

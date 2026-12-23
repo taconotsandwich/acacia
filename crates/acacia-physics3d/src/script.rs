@@ -1,5 +1,6 @@
 //! Script-facing API re-exports.
 
+pub use crate::CharacterController3D;
 pub use crate::Collider3D;
 pub use crate::CollisionEvent3D;
 pub use crate::ContactPoint3D;
@@ -13,3 +14,7 @@ pub use crate::QueryShape3D;
 pub use crate::QueryTriggerMode3D;
 pub use crate::Rigidbody3D;
 pub use crate::TriggerEvent3D;
+#[cfg(feature = "native-scripts")]
+pub use acacia_physics_core::character::CharacterControllerError;
+#[cfg(feature = "native-scripts")]
+pub use acacia_physics_core::config::RigidbodyError;

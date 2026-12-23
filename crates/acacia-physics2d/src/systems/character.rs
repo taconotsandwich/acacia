@@ -5,7 +5,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, Deactivated, IncludeInactive, Transform2D};
 use acacia_physics_core::{
-    CharacterHit, CharacterMotionBuffer, CharacterWorldQuery, CollisionFlags, PhysicsLayerMask,
+    CharacterHit, CharacterMotionBuffer2D, CharacterWorldQuery, CollisionFlags, PhysicsLayerMask,
     clear_deactivated_controller_state, resolve_character_motion, update_character_controller_state,
 };
 use glam::Vec2;
@@ -13,8 +13,6 @@ use glam::Vec2;
 use crate::components::{CharacterController2D, CharacterShape2D, Rigidbody2D, WorldId2D};
 use crate::queries::{PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
-
-pub type CharacterMotionBuffer2D = CharacterMotionBuffer<Vec2>;
 
 #[doc(hidden)]
 pub fn shape_to_query(shape: &CharacterShape2D) -> QueryShape2D {

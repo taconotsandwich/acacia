@@ -15,6 +15,7 @@ fn collision_event_with_contacts() {
         }]),
         5.0,
         Vec3::ZERO,
+        Vec3::ZERO,
     );
     assert_eq!(e.contacts().len(), 1);
 }

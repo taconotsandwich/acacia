@@ -21,9 +21,9 @@ pub mod writeback;
 
 pub use backend::PhysicsLiveEntities;
 pub use character::{
-    CharacterController, CharacterHit, CharacterMotionBuffer, CharacterShape, CharacterWorldQuery, CollisionFlags,
-    MAX_DEPENETRATION_PER_FRAME, clear_deactivated_controller_state, resolve_character_motion,
-    update_character_controller_state,
+    CharacterController, CharacterHit, CharacterMotionBuffer, CharacterMotionBuffer2D, CharacterMotionBuffer3D,
+    CharacterShape, CharacterWorldQuery, CollisionFlags, MAX_DEPENETRATION_PER_FRAME,
+    clear_deactivated_controller_state, resolve_character_motion, update_character_controller_state,
 };
 pub use collider::ColliderProps;
 pub use config::gravity_to_value_array;

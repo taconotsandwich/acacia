@@ -32,9 +32,8 @@ pub use resources::{
     SimulationMode2D, register_physics_2d_inspection,
 };
 pub use systems::{
-    CharacterMotionBuffer2D, PhysicsSyncScratch2D, character_clear_deactivated_2d, character_move_2d,
-    joint_break_check_2d, joint_sync_2d, physics_cleanup_2d, physics_publish_events_2d, physics_step_2d,
-    physics_sync_2d, physics_writeback_2d,
+    PhysicsSyncScratch2D, character_clear_deactivated_2d, character_move_2d, joint_break_check_2d, joint_sync_2d,
+    physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d, physics_writeback_2d,
 };
 
 pub mod script;

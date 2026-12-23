@@ -197,6 +197,7 @@ impl PhysicsBackend3D for RapierBackend3D {
                     SmallVec::new(),
                     0.0,
                     Vec3::ZERO,
+                    Vec3::ZERO,
                 ));
             },
             |entity_a, entity_b| {

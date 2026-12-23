@@ -257,6 +257,7 @@ fn event_vector_drains_reuse_pending_event_capacity() {
                 SmallVec::new(),
                 0.0,
                 Vec3::ZERO,
+                Vec3::ZERO,
             ));
         backend.pending_trigger_events.push(TriggerEvent3D {
             entity_a: a,

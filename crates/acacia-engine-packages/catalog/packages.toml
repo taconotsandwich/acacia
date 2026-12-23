@@ -509,7 +509,7 @@ crates = ["acacia-physics-core", "acacia-physics-rapier"]
 runtime_features = ["acacia-physics"]
 server_runtime_features = ["acacia-physics"]
 editor_features = ["editor-package-acacia-physics"]
-runtime_feature_entries = []
+runtime_feature_entries = ["dep:acacia-physics-core"]
 facade_features = []
 facade_feature_entries = []
 

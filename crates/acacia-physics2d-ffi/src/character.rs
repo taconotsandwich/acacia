@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_ffi_abi::Out;
+use acacia_physics_core::CharacterMotionBuffer2D;
 use acacia_physics2d::components::CharacterController2D;
-use acacia_physics2d::systems::CharacterMotionBuffer2D;
 use acacia_scripting_core::checked_write;
 use acacia_scripting_core::ffi::access::{read_component_out, with_alive_resource_mut};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};

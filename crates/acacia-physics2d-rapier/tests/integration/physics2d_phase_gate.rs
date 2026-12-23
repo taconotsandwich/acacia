@@ -13,11 +13,11 @@ use acacia_app::App;
 use acacia_core::{BodyType, CombineMode, Entity, PhysicsEventPhase};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_node::NodePlugin;
-use acacia_physics_core::PhysicsMaterial;
+use acacia_physics_core::{CharacterMotionBuffer2D, PhysicsMaterial};
 use acacia_physics2d::{
-    CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D, ColliderProps2D, CollisionEvent2D,
-    ForceBuffer2D, Interpolation, Joint2D, JointBrokenEvent2D, JointType2D, PhysicsWorlds2D, PrevWorldTransform2D,
-    Rigidbody2D, TriggerEvent2D, WorldId2D,
+    CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D, CollisionEvent2D, ForceBuffer2D,
+    Interpolation, Joint2D, JointBrokenEvent2D, JointType2D, PhysicsWorlds2D, PrevWorldTransform2D, Rigidbody2D,
+    TriggerEvent2D, WorldId2D,
 };
 use acacia_physics2d_rapier::{PhysicsPlugin2D, RapierBackend2D};
 use glam::Vec2;

@@ -12,6 +12,10 @@ authoring = [
     "acacia-app/authoring",
     "acacia-binary/authoring",
 ]
+# The `CharacterController2D` and `CharacterController3D` call of Rust scripts
+# that queues a move through the script context. `native-scripts` of
+# `acacia-physics2d` and `acacia-physics3d` turns it on.
+native-scripts = ["dep:acacia-script-host"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -20,6 +24,7 @@ acacia-binary = { path = "../acacia-binary", default-features = false, features 
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-inspection = { path = "../acacia-inspection" }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 bitflags.workspace = true
 glam.workspace = true
 hashbrown.workspace = true
@@ -33,6 +38,10 @@ web-time = "=1.1.0"
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+# The script call's tests run a script context in a `ScriptHarness`; the self
+# edge turns `native-scripts` on for test builds.
+acacia-physics-core = { path = ".", features = ["native-scripts"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
 serde_json.workspace = true
 toml = { workspace = true, features = ["parse"] }
 

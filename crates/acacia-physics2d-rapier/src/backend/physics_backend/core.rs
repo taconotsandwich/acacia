@@ -128,6 +128,7 @@ impl PhysicsBackend2D for RapierBackend2D {
                     SmallVec::new(),
                     0.0,
                     0.0,
+                    Vec2::ZERO,
                 ));
             },
             |entity_a, entity_b| {
@@ -153,6 +154,7 @@ impl PhysicsBackend2D for RapierBackend2D {
                     SmallVec::new(),
                     0.0,
                     0.0,
+                    Vec2::ZERO,
                 ));
             },
             |entity_a, entity_b| {

@@ -20,10 +20,18 @@ public readonly struct CollisionEvent3D
     /// <summary>The contact points of the collision.</summary>
     public ReadOnlyMemory<ContactPoint3D> Contacts { get; }
 
+    /// <summary>
+    /// The linear velocity of the other node's body minus the receiver's, as the physics step that reported the
+    /// collision began: how fast the other node moves as seen from the receiver. A node without a body counts as
+    /// still, and the exit of a pair whose body was removed carries zero.
+    /// </summary>
     public Vector3 RelativeVelocity { get; }
 
     /// <summary>The total normal impulse applied to resolve the collision.</summary>
     public float TotalNormalImpulse { get; }
+
+    /// <summary>The total tangent impulse applied to resolve the collision.</summary>
+    public Vector3 TotalTangentImpulse { get; }
 
     /// <summary>The phase of the collision event.</summary>
     public PhysicsEventPhase Phase { get; }
@@ -33,8 +41,9 @@ public readonly struct CollisionEvent3D
         Node? other,
         ReadOnlyMemory<ContactPoint3D> contacts,
         float totalNormalImpulse,
-        PhysicsEventPhase phase,
-        Vector3 relativeVelocity = default
+        Vector3 totalTangentImpulse,
+        Vector3 relativeVelocity,
+        PhysicsEventPhase phase
     )
     {
         Receiver = receiver;
@@ -45,6 +54,7 @@ public readonly struct CollisionEvent3D
         Contacts = contacts;
         RelativeVelocity = relativeVelocity;
         TotalNormalImpulse = totalNormalImpulse;
+        TotalTangentImpulse = totalTangentImpulse;
         Phase = phase;
     }
 }

@@ -23,11 +23,12 @@ Package: `acacia-physics3d`. Zone: runtime.
 |---|---|
 | `backend` | `PhysicsBackend3D`, the object-safe backend contract |
 | `components` | `Rigidbody3D`, `Collider3D` (sphere, box, capsule, cylinder, cone, convex hull, mesh, heightfield), `ColliderProps3D`, `Joint3D` with `JointType3D` and `JointAxesMask`, `CharacterController3D` |
+| `components::rigidbody::script_world` | With `native-scripts`, the `Rigidbody3D` calls of Rust scripts: velocities, forces, kinematic moves, mass, center of mass, sleep |
 | `events` | `CollisionEvent3D`, `TriggerEvent3D`, `JointBrokenEvent3D`, `ContactPoint3D` |
 | `queries` | `PhysicsQueryFilter3D`, `QueryTriggerMode3D`, `QueryShape3D`, `PhysicsHit3D`, `PhysicsOverlap3D` |
 | `resources` | `PhysicsWorld3D`, `PhysicsSettings3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |
 | `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
-| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody3D`, field-offset probes, and the `CollisionEvent3D` backend constructor |
+| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody3D`, what an unbuilt body reads as its mass and center of mass, field-offset probes, and the `CollisionEvent3D` backend constructor |
 | `node_descriptors` | `register_rigidbody_descriptor_3d`, `register_collider_descriptor_3d`, `register_collider_props_descriptor_3d`, `register_character_controller_descriptor_3d` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -38,8 +39,9 @@ Package: `acacia-physics3d`. Zone: runtime.
   queries and events). A backend's own handles never cross it.
 - `PhysicsWorld3D`: the one 3D world, a facade over
   `Box<dyn PhysicsBackend3D>` built with `from_backend`. It holds the
-  pending joint-broken events and what was asked of bodies the backend has
-  not built (velocities, kinematic targets, sleep); `step` takes the whole
+  pending joint-broken events, what was asked of bodies the backend has
+  not built (velocities, kinematic targets, sleep) and the kinematic
+  targets of built bodies until the next sync; `step` takes the whole
   `PhysicsSettings3D`.
 - `PhysicsSettings3D`: the `physics3d` settings table (gravity, fixed
   timestep, solver iterations, velocity cap, sleep thresholds, CCD,
@@ -55,8 +57,9 @@ Package: `acacia-physics3d`. Zone: runtime.
    creates or updates bodies, attaches each child collider to the nearest
    ancestor body found with `resolve_owning_body_by`, and makes a static
    body for a collider with no ancestor body. A body built here starts with
-   what was kept for it. `joint_sync_3d` inserts active joints and removes
-   deactivated ones.
+   what was kept for it, and a built body is asked again for the kinematic
+   target set since the last sync. `joint_sync_3d` inserts active joints
+   and removes deactivated ones.
 3. `physics_step_3d` applies `ForceBuffer3D` and steps the world at the
    configured fixed delta.
 4. `joint_break_check_3d` breaks joints past their force or torque
@@ -89,13 +92,27 @@ Package: `acacia-physics3d`. Zone: runtime.
    while the entity's rigidbody is disabled.
 7. `authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`).
+8. `CollisionEvent3D::relative_velocity` is `entity_b`'s body velocity
+   minus `entity_a`'s as the step began. The engine event carries it in
+   `f32_4..6` after the normal and tangent impulses; C# gives each
+   receiver the other node's velocity relative to its own.
+9. A Rust script's `Rigidbody3D` call writes `PhysicsWorld3D` or
+   `ForceBuffer3D` at once, through `ScriptCtx`, and refuses with
+   `RigidbodyError` what the C ABI refuses. `ForceBuffer3D` is a type of
+   its own, not an alias of the shared buffer, because a script reaches a
+   resource by its bare type name and the 2D buffer would share it.
+10. The sync sets each active body's pose from its transform every step,
+    dropping the kinematic target a backend holds, so `PhysicsWorld3D`
+    keeps a built body's `move_position` and `move_rotation` and asks
+    again once after the sync, from the pose a transform write gave it.
 
 ## Dependencies
 
 - `acacia-physics-core` (generic components, character solver, config
   checks, inspection), `acacia-core`, `acacia-ecs`, `acacia-events`,
   `acacia-app` (settings), `acacia-node` and `acacia-api-desc`
-  (descriptors), `acacia-binary`.
+  (descriptors), `acacia-binary`; `acacia-script-host` with
+  `native-scripts`.
 - Dependents: `acacia-physics3d-rapier`, `acacia-physics3d-ffi`,
   `acacia-animation3d`, `acacia-animation3d-ffi`, `acacia-particles3d`,
   `acacia-tilemap`, `acacia-terrain`, `acacia-water`,
@@ -109,12 +126,17 @@ Package: `acacia-physics3d`. Zone: runtime.
   implements `AuthoringSettingsProvider` for `PhysicsSettings3D`. Turned
   on by the `editor-host` feature of `acacia-runtime` and by
   `acacia-editor-manifest`.
+- `native-scripts`: the `Rigidbody3D` script calls, and the
+  `CharacterController3D` one of `acacia-physics-core`. Turned on by the
+  `script` feature of `acacia`.
 
 ## Testing
 
 - Unit tests under `src/tests/` (components, events, node descriptors,
-  queries, settings, debug, world, character, step, writeback) run without
-  a real backend. Backend-driven tests live in `acacia-physics3d-rapier`.
+  queries, settings, debug, world, character, step, writeback, publish)
+  run without a real backend; the rigidbody script calls run in a
+  `ScriptHarness` over a backend that keeps hand-built bodies.
+  Backend-driven tests live in `acacia-physics3d-rapier`.
 - Steps: `physics.3d-api`, `isolation.editor-runtime-3d-check`,
   `tilemap.tilemap3d-physics`, `tilemap.tilemap3d-collision`,
   `fast.runtime-plugin-dylib-scripts`.
@@ -125,4 +147,4 @@ Package: `acacia-physics3d`. Zone: runtime.
   `acacia-physics3d-rapier`.
 - The four descriptor functions listed under Layout, for a node
   component registry.
-- `script`: opt-in script surface re-exporting 3D physics components, events, `ContactPoint3D`, `PhysicsLayerMask`, queries and debug flags.
+- `script`: opt-in script surface re-exporting 3D physics components, events, `ContactPoint3D`, `PhysicsLayerMask`, queries and debug flags, and with `native-scripts` `RigidbodyError` and `CharacterControllerError`.

@@ -3,10 +3,9 @@ use crate::ffi_types::FfiRigidbody3D;
 use acacia_core::Entity;
 use acacia_ecs::transform3d::Transform3D;
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_physics3d::engine::{apply_set_rigidbody_3d, check_set_rigidbody_3d};
+use acacia_physics3d::engine::{apply_set_rigidbody_3d, check_set_rigidbody_3d, unbuilt_center_of_mass, unbuilt_mass};
 use acacia_scripting_core::ffi::access::with_alive_entity;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, checked_write, report};
-use glam::Vec3;
 
 mod access;
 use access::{MISSING_RIGIDBODY, RIGIDBODY_OVERLAY_KEY, read_body, rebuild_body, require_rigidbody};
@@ -87,7 +86,7 @@ pub extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity, out: Out<'_, f3
         let entity = Entity::from(entity);
         let mass = read_body(entity, |_| None, |physics| physics.mass(entity)).and_then(|mass| match mass {
             Some(mass) => Ok(mass),
-            None => require_rigidbody(entity).map(|rigidbody| rigidbody.mass_override().unwrap_or(1.0)),
+            None => require_rigidbody(entity).map(|rigidbody| unbuilt_mass(&rigidbody)),
         });
         match mass {
             Ok(mass) => {
@@ -112,9 +111,9 @@ pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(entity: FfiEntity, out: 
         let center = read_body(entity, |_| None, |physics| physics.center_of_mass(entity)).and_then(|center| {
             let Some(center) = center else {
                 return with_alive_entity(entity, |world, entity| {
-                    Ok(world
-                        .get_component::<Transform3D>(entity)
-                        .map_or(Vec3::ZERO, |transform| transform.local_position()))
+                    Ok(unbuilt_center_of_mass(
+                        world.get_component::<Transform3D>(entity).as_deref(),
+                    ))
                 });
             };
             Ok(center)
