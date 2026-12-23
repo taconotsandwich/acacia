@@ -165,6 +165,10 @@ pub struct ComponentDescriptor {
     /// The node dimension this component requires. Builtin descriptors classify
     /// this explicitly at construction so omitting it is a compile error.
     pub dimension: ComponentDimension,
+    /// The roles whose games this component belongs to. A build for another
+    /// role leaves it off the nodes that carry it.
+    #[cfg_attr(feature = "authoring", serde(default, skip_serializing_if = "is_any_role"))]
+    pub role: RoleScope,
     #[cfg_attr(feature = "authoring", serde(default, skip_serializing_if = "Vec::is_empty"))]
     pub required: Vec<DescriptorRef>,
     /// The component groups this component is a member of. A group is a key
@@ -205,6 +209,7 @@ impl ComponentDescriptor {
             #[cfg(feature = "authoring")]
             selection_base: false,
             dimension,
+            role: RoleScope::Any,
             required: Vec::new(),
             groups: Vec::new(),
             layout_hash: None,
@@ -309,6 +314,11 @@ impl ComponentDescriptor {
 #[cfg(feature = "authoring")]
 fn is_zero(value: &i32) -> bool {
     *value == 0
+}
+
+#[cfg(feature = "authoring")]
+fn is_any_role(role: &RoleScope) -> bool {
+    *role == RoleScope::Any
 }
 
 /// Why `path` is not a normalized project asset path (`assets/` then one or

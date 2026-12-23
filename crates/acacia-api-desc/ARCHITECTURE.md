@@ -33,7 +33,7 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Key types
 
-- `ComponentDescriptor`: a component's id, key, name, dimension,
+- `ComponentDescriptor`: a component's id, key, name, dimension, role,
   required components, groups, layout hash, fields and enablement. With
   `authoring` it adds presentation: display name, category,
   classification, menu order, help URL, icon, selection base.
@@ -43,7 +43,7 @@ Package: `acacia-core`. Zone: runtime.
 - `ComponentDimension`: `Any`, `Requires2D` or `Requires3D`; only `Any`
   attaches to a general node.
 - `RoleScope`: `Any`, `Client` or `Server`, the roles of a game that a
-  node belongs to; `includes` answers for one role.
+  node or a component belongs to; `includes` answers for one role.
 
 ## Invariants and decisions
 

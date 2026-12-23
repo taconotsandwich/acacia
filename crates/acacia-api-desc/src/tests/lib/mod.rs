@@ -140,6 +140,27 @@ fn dimension_round_trips_through_json() {
 }
 
 #[test]
+fn a_descriptor_belongs_to_both_roles_unless_it_says_otherwise() {
+    assert_eq!(transform_descriptor().role, RoleScope::Any);
+}
+
+#[test]
+#[cfg(feature = "authoring")]
+fn a_descriptor_is_written_with_its_role_only_when_it_has_one() {
+    let mut descriptor = transform_descriptor();
+    let json = serde_json::to_value(&descriptor).unwrap();
+    assert!(json.get("role").is_none(), "{json}");
+    assert_eq!(serde_json::from_value::<ComponentDescriptor>(json).unwrap(), descriptor);
+
+    for (role, text) in [(RoleScope::Client, "client"), (RoleScope::Server, "server")] {
+        descriptor.role = role;
+        let json = serde_json::to_value(&descriptor).unwrap();
+        assert_eq!(json["role"], text);
+        assert_eq!(serde_json::from_value::<ComponentDescriptor>(json).unwrap(), descriptor);
+    }
+}
+
+#[test]
 fn a_role_scope_includes_a_role_when_it_covers_all_of_it() {
     use RoleScope::{Any, Client, Server};
 

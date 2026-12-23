@@ -73,14 +73,15 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
 ///
 /// From the struct's field list this generates the component's
 /// `ComponentDescriptor` — stable key, schema and display names, category,
-/// classification, dimension, and one `FieldDescriptor` per authored field in
-/// declaration order — together with the encoder, the decoder and the
+/// classification, dimension, role, and one `FieldDescriptor` per authored field
+/// in declaration order — together with the encoder, the decoder and the
 /// default-value factory. Leaf conversions come from the field type's own
 /// `acacia_node::DescriptorField` implementation.
 ///
 /// The container spells `key` (required, the UUIDv5 seed for the descriptor id
 /// and every field id), `category` (required), and optionally `name`,
-/// `display`, `classification` and `dimension`. A field spells `rename`,
+/// `display`, `classification`, `dimension` and `role`, the one role (`Client`
+/// or `Server`) whose games the component belongs to. A field spells `rename`,
 /// `display`, `default`, `skip`, `attribute` and `group`.
 ///
 /// A field that occupies more than one authored key — a colour flattened into

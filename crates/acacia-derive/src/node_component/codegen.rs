@@ -78,6 +78,7 @@ fn emit_descriptor(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenSt
     let category = &container.category;
     let classification = &container.classification;
     let dimension = &container.dimension;
+    let role = &container.role;
     let icon = container.icon.as_ref().map(|icon| quote!(.with_icon(#icon)));
 
     let pushes = fields.iter().filter(|field| !field.skip).map(|field| {
@@ -117,7 +118,6 @@ fn emit_descriptor(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenSt
     });
 
     quote! {
-        #[allow(unused_mut)]
         let mut descriptor = ::acacia_node::node_component::__derive::component_descriptor!(
             ::acacia_node::node_component::__derive::desc::DescriptorKey::new(#key)
                 .expect("derived descriptor key is well formed"),
@@ -127,6 +127,7 @@ fn emit_descriptor(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenSt
             ::acacia_node::node_component::__derive::desc::ComponentClassification::#classification(),
             ::acacia_node::node_component::__derive::desc::ComponentDimension::#dimension,
         );
+        descriptor.role = ::acacia_node::node_component::__derive::desc::RoleScope::#role;
         #(#pushes)*
         descriptor #icon
     }

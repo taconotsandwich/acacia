@@ -2,9 +2,9 @@
 //!
 //! The vocabulary is exactly what the hand-written descriptors demonstrate a
 //! need for: a container spells its stable key, schema name, display name,
-//! category, classification and dimension; a field spells its wire name, its
-//! display name, its missing-key default, whether it is authored at all, and
-//! any inspector attribute markers.
+//! category, classification, dimension and role; a field spells its wire name,
+//! its display name, its missing-key default, whether it is authored at all,
+//! and any inspector attribute markers.
 
 use syn::spanned::Spanned;
 use syn::{Attribute, Data, DeriveInput, Expr, Field, Fields, Ident, LitStr, Path, Result};
@@ -31,6 +31,8 @@ pub struct ContainerAttrs {
     pub category: Expr,
     pub classification: Ident,
     pub dimension: Ident,
+    /// The `RoleScope` variant.
+    pub role: Ident,
     pub icon: Option<Expr>,
 }
 
@@ -85,9 +87,14 @@ pub fn parse_container(input: &DeriveInput) -> Result<ContainerAttrs> {
         .dimension
         .pop()
         .map_or_else(|| Ident::new("Any", input.ident.span()), |ident| ident.0);
+    let role = options
+        .role
+        .pop()
+        .map_or_else(|| Ident::new("Any", input.ident.span()), |ident| ident.0);
 
     check_classification(&classification)?;
     check_dimension(&dimension)?;
+    check_role(&role)?;
 
     Ok(ContainerAttrs {
         key,
@@ -96,6 +103,7 @@ pub fn parse_container(input: &DeriveInput) -> Result<ContainerAttrs> {
         category: category.0,
         classification,
         dimension,
+        role,
         icon: options.icon.pop().map(|icon| icon.0),
     })
 }
@@ -196,6 +204,16 @@ fn check_dimension(dimension: &Ident) -> Result<()> {
         other => Err(syn::Error::new(
             dimension.span(),
             format!("unsupported dimension '{other}'; expected Any, Requires2D or Requires3D"),
+        )),
+    }
+}
+
+fn check_role(role: &Ident) -> Result<()> {
+    match role.to_string().as_str() {
+        "Any" | "Client" | "Server" => Ok(()),
+        other => Err(syn::Error::new(
+            role.span(),
+            format!("unsupported role '{other}'; expected Any, Client or Server"),
         )),
     }
 }

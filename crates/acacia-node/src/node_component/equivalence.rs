@@ -35,6 +35,7 @@ pub fn descriptor_report(descriptor: &ComponentDescriptor) -> String {
     let _ = writeln!(report, "category {:?}", descriptor.category);
     let _ = writeln!(report, "classification {:?}", descriptor.classification);
     let _ = writeln!(report, "dimension {:?}", descriptor.dimension);
+    let _ = writeln!(report, "role {:?}", descriptor.role);
     let _ = writeln!(report, "required {}", descriptor.required.len());
     let _ = writeln!(report, "layout_hash {:?}", descriptor.layout_hash);
     write_fields(&mut report, &descriptor.key, &descriptor.fields, "");

@@ -21,6 +21,8 @@ pub(super) struct ContainerOptions {
     #[darling(multiple)]
     pub dimension: Vec<Bare<Ident>>,
     #[darling(multiple)]
+    pub role: Vec<Bare<Ident>>,
+    #[darling(multiple)]
     pub icon: Vec<PreservedStrExpr>,
 }
 
