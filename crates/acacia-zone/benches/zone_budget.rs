@@ -70,7 +70,7 @@ fn run(criterion: &mut Criterion<Instructions>) {
         });
     });
 
-    let mut buf_256 = ZoneQueryBuffer::new(workload::ZONES);
+    let mut buf_256 = ZoneQueryBuffer::new(workload::ZONES).unwrap();
     criterion_case!(group, "zone.query-into-resolve-256.3d", |bencher| {
         bencher.iter(|| {
             for point in POINTS_3D {
@@ -153,7 +153,7 @@ fn run(criterion: &mut Criterion<Instructions>) {
     let snap_sparse_3d = acacia_zone::engine::snapshot_3d(&sparse_3d);
     let (sparse_2d, sb2) = sparse_world_2d();
     let snap_sparse_2d = acacia_zone::engine::snapshot_2d(&sparse_2d);
-    let mut buf_sparse = ZoneQueryBuffer::new(32);
+    let mut buf_sparse = ZoneQueryBuffer::new(32).unwrap();
 
     criterion_case!(group, "zone.sparse-4096.3d", |bencher| {
         bencher.iter(|| {

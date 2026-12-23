@@ -363,12 +363,10 @@ pub extern "C" fn acacia_zone_query_buffer_create(capacity: u32, out: Out<'_, u6
             Err(_) => return status(Err(invalid("query buffer capacity exceeds platform range"))),
         };
         with_query_host(|_, host| {
+            let buffer = ZoneQueryBuffer::new(capacity)?;
             let handle = insert_handle(
                 &mut host.buffers,
-                ZoneBufferSlot {
-                    buffer: ZoneQueryBuffer::new(capacity),
-                    leased: false,
-                },
+                ZoneBufferSlot { buffer, leased: false },
                 "zone query buffer",
             )?;
             out.write(handle);
@@ -393,8 +391,7 @@ pub extern "C" fn acacia_zone_query_buffer_reserve(buffer: u64, capacity: u32) -
                     "cannot resize zone query buffer while an active query leases it",
                 ));
             }
-            slot.buffer.reserve(capacity);
-            Ok(())
+            slot.buffer.reserve(capacity)
         })
     })
 }

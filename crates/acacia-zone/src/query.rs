@@ -85,18 +85,12 @@ pub struct ZoneQueryBuffer {
 }
 
 impl ZoneQueryBuffer {
-    /// Allocates query scratch space for at least `capacity` raw zone hits.
-    pub fn new(capacity: usize) -> Self {
-        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-        {
-            Self {
-                hits: Vec::with_capacity(capacity),
-            }
-        }
-        #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-        {
-            Self { min_capacity: capacity }
-        }
+    /// Allocates query scratch space for at least `capacity` raw zone hits,
+    /// failing as [`Self::reserve`] fails.
+    pub fn new(capacity: usize) -> Result<Self, ZoneError> {
+        let mut buffer = Self::default();
+        buffer.reserve(capacity)?;
+        Ok(buffer)
     }
 
     /// Returns the number of zone hits the buffer can hold without reallocating.
@@ -112,18 +106,28 @@ impl ZoneQueryBuffer {
     }
 
     /// Ensures the buffer can hold at least `capacity` raw zone hits.
-    pub fn reserve(&mut self, capacity: usize) {
+    ///
+    /// Scripts choose the capacity, so the space is reserved fallibly: an
+    /// allocator that refuses fails with [`crate::ZoneErrorCode::InvalidValue`] and
+    /// leaves the buffer as it was, instead of aborting.
+    pub fn reserve(&mut self, capacity: usize) -> Result<(), ZoneError> {
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         {
             let len = self.hits.len();
             if capacity > self.hits.capacity() {
-                self.hits.reserve_exact(capacity - len);
+                self.hits.try_reserve_exact(capacity - len).map_err(|_| {
+                    ZoneError::new(
+                        ZoneErrorCode::InvalidValue,
+                        format!("a query buffer for {capacity} zone hits needs more memory than could be allocated"),
+                    )
+                })?;
             }
         }
         #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
         {
             self.min_capacity = self.min_capacity.max(capacity);
         }
+        Ok(())
     }
 
     /// Borrows this buffer's already-evaluated 2D hits without rescanning.

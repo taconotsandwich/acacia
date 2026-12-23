@@ -2,6 +2,8 @@
 use std::mem::size_of;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_benchmark_support::refusing_allocations_over;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::AssetId;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::SettingSchema;
@@ -10,6 +12,8 @@ use acacia_ffi_abi::Out;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_scripting_core::FfiZoneHit;
 use acacia_scripting_core::StatusCode;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_zone::ZoneOverrideRegistry;
@@ -117,6 +121,38 @@ fn query_buffer_create_reserve_info_and_release_work_without_dimensions() {
             acacia_zone_query_buffer_info(buf, Out::from(&mut cap)),
             StatusCode::InvalidHandle
         );
+    })
+    .expect("world bound");
+}
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn query_buffer_capacities_the_allocator_refuses_fail_and_keep_the_buffer() {
+    const REFUSED: u32 = 1 << 20;
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_zone_prepare(), StatusCode::Ok);
+
+        let mut buf = 0_u64;
+        let created = refusing_allocations_over(REFUSED as usize, || {
+            acacia_zone_query_buffer_create(REFUSED, Out::from(&mut buf))
+        });
+        assert_eq!(created, StatusCode::InvalidArgument);
+        assert!(peek_last_error().contains("InvalidValue"), "{}", peek_last_error());
+        assert_eq!(buf, 0);
+
+        assert_eq!(acacia_zone_query_buffer_create(2, Out::from(&mut buf)), StatusCode::Ok);
+        let reserved = refusing_allocations_over(REFUSED as usize, || acacia_zone_query_buffer_reserve(buf, REFUSED));
+        assert_eq!(reserved, StatusCode::InvalidArgument);
+        assert!(peek_last_error().contains("InvalidValue"), "{}", peek_last_error());
+        let mut cap = 0_u32;
+        assert_eq!(acacia_zone_query_buffer_info(buf, Out::from(&mut cap)), StatusCode::Ok);
+        assert_eq!(cap, 2);
+
+        assert_eq!(acacia_zone_query_buffer_reserve(buf, 16), StatusCode::Ok);
+        assert_eq!(acacia_zone_query_buffer_info(buf, Out::from(&mut cap)), StatusCode::Ok);
+        assert!(cap >= 16);
+        assert_eq!(acacia_zone_query_buffer_release(buf), StatusCode::Ok);
     })
     .expect("world bound");
 }

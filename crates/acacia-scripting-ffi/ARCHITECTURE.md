@@ -106,6 +106,7 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
     package matchers handle the shared material request.
 14. `acacia_node_load` uses the shared `load_registered_node_file`.
 15. No launch value export puts a value, which can be a secret, in an error.
+16. A zone query buffer capacity the allocator refuses is `InvalidArgument` with the zone error.
 
 ## Dependencies
 
@@ -127,18 +128,16 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; `tests/integration/main.rs` runs
-  `production_script_invariants` and `script_spawn`; the
-  `dispatch_index` bench drives the sequential runners.
-- Curve and spline exports compare against `acacia-curve`. Asset tests
-  register the sole global `TextureInfo` query (first wins) and get a group
-  error from a catalog entry with no loader.
-- Steps: `breadth.acacia-scripting-ffi`,
-  `animation.scheduling.feedback.after-managed` (runs
+- `src/tests/` mirrors the modules, on the `acacia-benchmark-support` counting allocator so a
+  zone query buffer test can refuse a capacity; `tests/integration/main.rs` runs
+  `production_script_invariants` and `script_spawn`; the `dispatch_index` bench drives the
+  sequential runners.
+- Curve and spline exports compare against `acacia-curve`. Asset tests register the sole global
+  `TextureInfo` query (first wins) and get a group error from a catalog entry with no loader.
+- Steps: `breadth.acacia-scripting-ffi`, `animation.scheduling.feedback.after-managed` (runs
   `animation_runs_after_managed_callbacks_across_reconciliation`),
-  `isolation.node-spawn-2d-only-tests`, `net.script-clock-dispatch`,
-  `net.node-commands-native`, `net.node-commands-managed`,
-  `net.script-rpc-ffi`, `net.script-packet-ffi`, `net.node-asset-ffi`,
+  `isolation.node-spawn-2d-only-tests`, `net.script-clock-dispatch`, `net.node-commands-native`,
+  `net.node-commands-managed`, `net.script-rpc-ffi`, `net.script-packet-ffi`, `net.node-asset-ffi`,
   `formal.reachability.benchmark-workloads`.
 
 ## Entry points

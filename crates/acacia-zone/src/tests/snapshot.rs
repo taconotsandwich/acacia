@@ -340,17 +340,33 @@ fn query_buffer_enforces_capacity_and_never_reallocates() {
     prepare_zones(&mut world);
     let snap = crate::engine::snapshot_3d(&world);
 
-    let mut small = ZoneQueryBuffer::new(2);
+    let mut small = ZoneQueryBuffer::new(2).unwrap();
     assert_eq!(small.capacity(), 2);
     let err = snap.query_into(Vec3::ZERO, ZoneLayerMask::ALL, &mut small).unwrap_err();
     assert_eq!(err.code, ZoneErrorCode::InsufficientCapacity);
     assert_eq!(small.capacity(), 2);
 
-    small.reserve(3);
+    small.reserve(3).unwrap();
     assert!(small.capacity() >= 3);
     let query = snap.query_into(Vec3::ZERO, ZoneLayerMask::ALL, &mut small).unwrap();
     assert_eq!(query.contributions(&mix, None).unwrap().len(), 3);
     assert_eq!(query.snapshot_revision(), snap.revision());
+}
+
+#[test]
+fn query_buffer_sizes_the_allocator_refuses_fail_and_keep_the_buffer() {
+    const REFUSED: usize = 1 << 20;
+    for capacity in [usize::MAX, REFUSED] {
+        let created = acacia_benchmark_support::refusing_allocations_over(REFUSED, || ZoneQueryBuffer::new(capacity));
+        assert_eq!(created.unwrap_err().code, ZoneErrorCode::InvalidValue, "{capacity}");
+
+        let mut buffer = ZoneQueryBuffer::new(2).unwrap();
+        let reserved = acacia_benchmark_support::refusing_allocations_over(REFUSED, || buffer.reserve(capacity));
+        assert_eq!(reserved.unwrap_err().code, ZoneErrorCode::InvalidValue, "{capacity}");
+        assert_eq!(buffer.capacity(), 2, "{capacity}");
+        buffer.reserve(4).unwrap();
+        assert!(buffer.capacity() >= 4, "{capacity}");
+    }
 }
 
 #[test]
