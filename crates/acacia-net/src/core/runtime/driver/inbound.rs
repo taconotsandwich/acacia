@@ -139,7 +139,7 @@ impl NetDriver {
                         }
                         None => {
                             self.record_stats(|stats| stats.unknown_message_ids += 1);
-                            // W10 #15: name the likely cause -- the receiver
+                            // Name the likely cause -- the receiver
                             // never called `NetPlugin::recv::<T>()` /
                             // `register_recv` / `OnMessage<T>`, so neither a
                             // typed decoder nor a raw inbox is registered for

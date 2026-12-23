@@ -156,7 +156,7 @@ impl Plugin for AuthorityPlugin {
                 let dt = world.get_resource::<Time>().map_or(dt, |time| time.delta_secs());
                 run_validation(world, dt, max_speed, max_velocity, max_health);
             });
-            // Per-connection cleanup on disconnect (W4.5 B2): when a client
+            // Per-connection cleanup on disconnect: when a client
             // disconnects, forget baselines for entities they owned. Without
             // this, `ValidationBaseline` retains entries indefinitely for
             // entities still carrying `NetworkOwner(stale_conn)`.
