@@ -20,7 +20,7 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
         app.world
             .get_component_mut::<Camera3D>(camera3d)
             .unwrap()
-            .set_culling_mask(0);
+            .set_culling_mask(acacia_app::RenderLayerMask::new(0));
         let mut textures = acacia_gpu::RenderTextureRegistry::new();
         let target = textures
             .create_with_gpu(

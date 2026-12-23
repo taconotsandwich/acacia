@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::{Aabb3D, AssetId, Color, Frustum, NodePose3D};
 use acacia_ecs::Resource;
 use glam::{Mat4, Quat, Vec2, Vec3};
@@ -99,7 +100,7 @@ impl Gizmos3D {
     }
 
     /// Push a camera culling layer mask override.
-    pub fn with_layer_mask(&mut self, layer_mask: u32) -> GizmoScope3D<'_, Self> {
+    pub fn with_layer_mask(&mut self, layer_mask: RenderLayerMask) -> GizmoScope3D<'_, Self> {
         let style = self.recorder.current_style().with_layer_mask(layer_mask);
         GizmoScope3D::style(self, style)
     }
@@ -325,7 +326,7 @@ impl Gizmos3D {
                 &GizmoBatchTransform {
                     matrix: mat * pose_mat,
                     tint: Some(style.color),
-                    layer_override: Some(style.layer_mask),
+                    layer_override: Some(style.layer_mask.value()),
                     is_2d_override: Some(false),
                     ..Default::default()
                 },

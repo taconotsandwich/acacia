@@ -1,5 +1,6 @@
 use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, Not};
 
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Color};
 use acacia_gpu::TextureFormat;
 use glam::Mat4;
@@ -523,7 +524,7 @@ impl BlurDesc {
 pub struct RendererListDesc {
     pass_tag: MaterialPassTag,
     sort_criteria: RenderSortCriteria,
-    culling_mask: Option<u32>,
+    culling_mask: Option<RenderLayerMask>,
     override_material: Option<AssetId>,
     override_material_pass_index: u32,
     override_state: Option<RenderStateBlock>,
@@ -557,7 +558,7 @@ impl RendererListDesc {
 
     /// Override the active camera's layer culling mask.
     #[must_use]
-    pub fn with_culling_mask(mut self, culling_mask: u32) -> Self {
+    pub fn with_culling_mask(mut self, culling_mask: RenderLayerMask) -> Self {
         self.culling_mask = Some(culling_mask);
         self
     }
@@ -612,7 +613,7 @@ impl RendererListDesc {
         self.sort_criteria
     }
 
-    pub fn culling_mask(&self) -> Option<u32> {
+    pub fn culling_mask(&self) -> Option<RenderLayerMask> {
         self.culling_mask
     }
 

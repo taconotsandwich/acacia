@@ -32,7 +32,9 @@ fn prepared_sprites_sum_every_output_of_the_frame() {
         let camera = renderer.app.world.spawn();
         renderer.app.world.add_component(
             camera,
-            Camera3D::default().with_priority(priority).with_culling_mask(layers.0),
+            Camera3D::default()
+                .with_priority(priority)
+                .with_culling_mask(layers.0.into()),
         );
         renderer.app.world.add_component(camera, WorldTransform3D::default());
         cameras.push(camera);
@@ -51,7 +53,7 @@ fn prepared_sprites_sum_every_output_of_the_frame() {
         .world
         .get_component_mut::<Camera3D>(cameras[1])
         .unwrap()
-        .set_culling_mask(acacia_ecs::RenderLayers::DEFAULT.0 | second_layer.0);
+        .set_culling_mask((acacia_ecs::RenderLayers::DEFAULT.0 | second_layer.0).into());
     renderer.render_runtime();
     let stats = renderer.debug_stats();
     assert_eq!(stats.prepared_sprites, 5);

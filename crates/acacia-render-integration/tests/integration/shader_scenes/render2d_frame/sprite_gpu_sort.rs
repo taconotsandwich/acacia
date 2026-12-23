@@ -100,8 +100,10 @@ fn gpu_cull_sort_and_pack_matches_cpu_reference_order_on_readback() {
     app.world.insert_resource(IsometricProjection::from_angle_degrees(30.0));
 
     let camera = app.world.spawn();
-    app.world
-        .add_component(camera, Camera2D::default().with_culling_mask(RenderLayers::DEFAULT.0));
+    app.world.add_component(
+        camera,
+        Camera2D::default().with_culling_mask(acacia_app::RenderLayerMask::new(RenderLayers::DEFAULT.0)),
+    );
     app.world.add_component(camera, WorldTransform2D::default());
 
     let atlas_red = atlas_with_alpha(&mut app, &gpu, [255, 0, 0, 255], SpriteAlphaEncoding::Premultiplied);

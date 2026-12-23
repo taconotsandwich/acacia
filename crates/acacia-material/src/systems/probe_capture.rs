@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::RenderLayerMask;
 use acacia_ecs::{Resource, World};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{CurrentRenderCamera, CurrentRenderZones, CurrentViewHistory, RenderFrame};
@@ -101,7 +102,7 @@ pub(crate) fn plan_probe_face(
             near: 0.05,
             far: 1000.0,
         })
-        .with_culling_mask(culling_mask)
+        .with_culling_mask(RenderLayerMask::new(culling_mask))
         .with_target_texture(0);
     let settings = ActiveCameraSettings {
         viewport: CameraViewport::FULL,
@@ -113,7 +114,7 @@ pub(crate) fn plan_probe_face(
         pre_exposure: 1.0,
         target_texture: None,
         renderer: None,
-        culling_mask,
+        culling_mask: RenderLayerMask::new(culling_mask),
     };
     let zone_query = acacia_zone::engine::query_zones_3d(world, position, acacia_zone::ZoneLayerMask::ALL)
         .ok()

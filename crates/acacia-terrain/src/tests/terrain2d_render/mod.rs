@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::RenderLayerMask;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, ScreenSize, Sprite};
@@ -106,7 +107,7 @@ fn one_draw_item_per_terrain2d() {
 
     let camera = RenderCamera2D {
         entity: app.world.spawn(),
-        camera: Camera2D::default().with_culling_mask(RenderLayers::DEFAULT.0),
+        camera: Camera2D::default().with_culling_mask(RenderLayerMask::new(RenderLayers::DEFAULT.0)),
         transform: WorldTransform2D::default(),
     };
     app.world.add_component(camera.entity, camera.camera);
@@ -129,7 +130,7 @@ fn one_draw_item_per_terrain2d() {
     }
 
     let layer_camera = RenderCamera2D {
-        camera: camera.camera.with_culling_mask(1 << 2),
+        camera: camera.camera.with_culling_mask(RenderLayerMask::new(1 << 2)),
         ..camera
     };
     prepare_terrain_camera(&mut app.world, &layer_camera);

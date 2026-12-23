@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use glam::{Mat4, Vec3};
@@ -14,15 +15,15 @@ fn culling_params_defaults_and_builders() {
     let default_params = CullingParams::new(view, proj);
     assert_eq!(default_params.view_matrix(), view);
     assert_eq!(default_params.projection_matrix(), proj);
-    assert_eq!(default_params.culling_mask(), u32::MAX);
+    assert_eq!(default_params.culling_mask(), RenderLayerMask::ALL);
     assert_eq!(default_params.kind(), None);
     assert_eq!(default_params.camera_entity(), None);
 
     let custom = default_params
-        .with_culling_mask(0b101)
+        .with_culling_mask(RenderLayerMask::new(0b101))
         .with_kind(CameraSourceKind::Camera3D)
         .with_camera_entity(cam);
-    assert_eq!(custom.culling_mask(), 0b101);
+    assert_eq!(custom.culling_mask(), RenderLayerMask::new(0b101));
     assert_eq!(custom.kind(), Some(CameraSourceKind::Camera3D));
     assert_eq!(custom.camera_entity(), Some(cam));
 }
@@ -31,7 +32,7 @@ fn culling_params_defaults_and_builders() {
 fn culling_results_deduplicates_sorts_and_queries_visibility() {
     let view = Mat4::IDENTITY;
     let proj = Mat4::IDENTITY;
-    let params = CullingParams::new(view, proj).with_culling_mask(0b1100);
+    let params = CullingParams::new(view, proj).with_culling_mask(RenderLayerMask::new(0b1100));
     let e1 = Entity::new(10, 1);
     let e2 = Entity::new(3, 2);
     let e3 = Entity::new(10, 1);
@@ -46,7 +47,7 @@ fn culling_results_deduplicates_sorts_and_queries_visibility() {
     assert!(culling_results_contains_index(&results, 10));
     assert!(culling_results_contains_index(&results, 3));
     assert!(!culling_results_contains_index(&results, 99));
-    assert_eq!(results.culling_mask(), 0b1100);
+    assert_eq!(results.culling_mask(), RenderLayerMask::new(0b1100));
     assert_eq!(results.view_matrix(), view);
     assert_eq!(results.projection_matrix(), proj);
 }
@@ -54,7 +55,7 @@ fn culling_results_deduplicates_sorts_and_queries_visibility() {
 #[test]
 fn camera_renderers_runs_registered_kind_cullers_and_rejects_non_finite_matrices() {
     fn cull_3d(_: &World, params: &CullingParams) -> Vec<Entity> {
-        if params.culling_mask() & 1 != 0 {
+        if params.culling_mask().value() & 1 != 0 {
             vec![Entity::new(30, 1)]
         } else {
             Vec::new()
@@ -62,7 +63,7 @@ fn camera_renderers_runs_registered_kind_cullers_and_rejects_non_finite_matrices
     }
 
     fn cull_2d(_: &World, params: &CullingParams) -> Vec<Entity> {
-        if params.culling_mask() & 2 != 0 {
+        if params.culling_mask().value() & 2 != 0 {
             vec![Entity::new(20, 1)]
         } else {
             Vec::new()
@@ -85,7 +86,7 @@ fn camera_renderers_runs_registered_kind_cullers_and_rejects_non_finite_matrices
 
     let only_layer_2 = renderers.cull(
         &world,
-        &CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY).with_culling_mask(2),
+        &CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY).with_culling_mask(RenderLayerMask::new(2)),
     );
     assert_eq!(only_layer_2.visible_entities(), &[Entity::new(20, 1)]);
 
@@ -95,7 +96,7 @@ fn camera_renderers_runs_registered_kind_cullers_and_rejects_non_finite_matrices
 
 #[test]
 fn renderer_list_desc_stores_culling_results() {
-    let params = CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY).with_culling_mask(0xF);
+    let params = CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY).with_culling_mask(RenderLayerMask::new(0xF));
     let results = culling_results_from_visible(vec![Entity::new(4, 1)], &params);
     let desc =
         crate::RendererListDesc::new(crate::material::MaterialPassTag::OPAQUE).with_culling_results(results.clone());

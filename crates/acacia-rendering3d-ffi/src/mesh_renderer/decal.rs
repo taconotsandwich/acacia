@@ -21,7 +21,7 @@ impl From<Decal> for FfiDecal {
         FfiDecal {
             material: *decal.material().value().as_bytes(),
             priority: decal.priority(),
-            layer_mask: decal.layer_mask(),
+            layer_mask: decal.layer_mask().value(),
             channels: decal.channels().bits(),
         }
     }
@@ -32,7 +32,7 @@ impl From<FfiDecal> for Decal {
         Decal::default()
             .with_material(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material)))
             .with_priority(ffi.priority)
-            .with_layer_mask(ffi.layer_mask)
+            .with_layer_mask(ffi.layer_mask.into())
             .with_channels(DecalChannels::from_bits(ffi.channels))
     }
 }

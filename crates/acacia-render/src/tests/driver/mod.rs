@@ -1,3 +1,5 @@
+use acacia_app::RenderLayerMask;
+
 use super::*;
 
 mod cameras;
@@ -258,7 +260,7 @@ fn each_output_is_prepared_for_its_camera_before_its_graph_is_built() {
         RenderOutputDescriptor {
             camera_entity: Some(camera),
             kind: Some(CameraSourceKind::Camera3D),
-            culling_mask: 0b10,
+            culling_mask: RenderLayerMask::new(0b10),
             ..Default::default()
         },
         RenderOutputDescriptor::default(),

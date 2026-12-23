@@ -81,7 +81,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
 /// Perform 2D frustum and render-layer visibility culling against `world` for
 /// script [`CullingParams`].
 pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
-    let culling_mask = params.culling_mask();
+    let culling_mask = params.culling_mask().value();
     if culling_mask == 0 || !params.view_matrix().is_finite() || !params.projection_matrix().is_finite() {
         return Vec::new();
     }

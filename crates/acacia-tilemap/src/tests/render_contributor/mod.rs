@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::Rect;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{RenderLayers, WorldTransform2D};
@@ -90,7 +91,7 @@ fn a_camera_job_prepares_only_the_tilemaps_on_its_culling_mask() {
     for (mask, expected) in [(u32::MAX, 1), (RenderLayers::DEFAULT.0, 0), (1 << 2, 1)] {
         let job = RenderCamera2D {
             entity: world.spawn(),
-            camera: Camera2D::default().with_culling_mask(mask),
+            camera: Camera2D::default().with_culling_mask(RenderLayerMask::new(mask)),
             transform: transform(0.0),
         };
         prepare_tilemap_camera_job(&mut world, &job);

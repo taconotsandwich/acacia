@@ -177,7 +177,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_event_get_camera(
             out_kind.write(kind);
             out_pixel_width.write(camera.pixel_width());
             out_pixel_height.write(camera.pixel_height());
-            out_culling_mask.write(camera.culling_mask());
+            out_culling_mask.write(camera.culling_mask().value());
             out_clear_mode.write(clear_mode);
             out_flags.write(flags);
             // SAFETY: caller guarantees `out_viewport` (4 floats) and `out_renderer_id` (16 bytes).

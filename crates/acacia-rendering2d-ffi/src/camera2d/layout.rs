@@ -96,7 +96,7 @@ pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
         viewport_height: viewport[3],
         target_texture: camera.target_texture(),
         zone_anchor: camera.zone_anchor().map_or(FfiEntity(0), FfiEntity::from),
-        culling_mask: camera.culling_mask(),
+        culling_mask: camera.culling_mask().value(),
         zone_layers: camera.zone_layers(),
         priority: camera.priority(),
         clear_mode: camera_2d_clear_mode_raw(camera),

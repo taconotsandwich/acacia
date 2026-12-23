@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::camera::AcaciaRenderer2DId;
@@ -130,7 +131,7 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
             .with_target_texture(None)
             .with_renderer(Some(renderer))
             .with_kind(Some(CameraSourceKind::Camera2D))
-            .with_culling_mask(u32::MAX)
+            .with_culling_mask(RenderLayerMask::ALL)
             .with_zone_query(Some(expected_query))
             .with_zone_anchor(None)
             .with_capture(false)

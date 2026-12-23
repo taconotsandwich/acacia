@@ -269,7 +269,7 @@ fn ffi_camera_from_parts(
             acacia_scripting_core::types::FfiEntity(0),
             acacia_scripting_core::types::FfiEntity::from,
         ),
-        culling_mask: cam.culling_mask(),
+        culling_mask: cam.culling_mask().value(),
         lens_blade_count: lens.blade_count,
         zone_layers: cam.zone_layers(),
         projection_type,
@@ -425,7 +425,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
             width: viewport_width,
             height: viewport_height,
         })
-        .with_culling_mask(ffi.culling_mask)
+        .with_culling_mask(ffi.culling_mask.into())
         .with_zone_layers(ffi.zone_layers)
         .with_target_texture(ffi.target_texture)
         .with_zone_anchor((ffi.zone_anchor.0 != 0).then(|| acacia_core::Entity::from(ffi.zone_anchor)));

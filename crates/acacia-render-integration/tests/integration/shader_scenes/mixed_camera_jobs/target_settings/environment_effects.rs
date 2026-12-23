@@ -18,7 +18,7 @@ fn check_camera_effects(gpu: &GpuDevice, path: Option<RenderingPath>) {
         camera.set_priority(0);
         camera.set_clear_mode(CameraClearMode::Sky);
         camera.set_clear_color([0.0, 0.0, 0.0, 1.0]);
-        camera.set_culling_mask(0);
+        camera.set_culling_mask(acacia_app::RenderLayerMask::new(0));
         camera.set_viewport(CameraViewport {
             x: 0.0,
             y: 0.0,

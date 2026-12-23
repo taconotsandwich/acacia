@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, FilterMode, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{RenderLayers, World};
@@ -120,7 +121,8 @@ fn script_cull_2d_entities_filters_by_frustum_visibility_and_layers() {
         &ScreenSize::new(200, 200),
         &PixelsPerUnit::default(),
     );
-    let params = acacia_render::CullingParams::new(glam::Mat4::IDENTITY, vp).with_culling_mask(0b0001);
+    let params =
+        acacia_render::CullingParams::new(glam::Mat4::IDENTITY, vp).with_culling_mask(RenderLayerMask::new(0b0001));
     let visible = cull_2d_entities(&world, &params);
     assert_eq!(visible, vec![inside]);
 

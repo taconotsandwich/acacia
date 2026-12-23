@@ -218,12 +218,14 @@ fn each_camera2d_draws_only_the_layers_in_its_culling_mask() {
     // Both cameras see the whole tile; only the first draws its layer.
     spawn_camera(
         &mut app,
-        camera(0, [0.0, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, RED).with_culling_mask(1 << 2),
+        camera(0, [0.0, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, RED)
+            .with_culling_mask(acacia_app::RenderLayerMask::new(1 << 2)),
         Vec2::ZERO,
     );
     spawn_camera(
         &mut app,
-        camera(1, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL).with_culling_mask(RenderLayers::DEFAULT.0),
+        camera(1, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL)
+            .with_culling_mask(acacia_app::RenderLayerMask::new(RenderLayers::DEFAULT.0)),
         Vec2::ZERO,
     );
 
@@ -263,7 +265,7 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
     spawn_camera(
         &mut app,
         camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, RED)
-            .with_culling_mask(1 << 2)
+            .with_culling_mask(acacia_app::RenderLayerMask::new(1 << 2))
             .with_target_texture(target.value()),
         Vec2::new(40.0, 0.0),
     );
@@ -277,7 +279,8 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
     // layer.
     spawn_camera(
         &mut app,
-        camera(2, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL).with_culling_mask(RenderLayers::DEFAULT.0),
+        camera(2, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL)
+            .with_culling_mask(acacia_app::RenderLayerMask::new(RenderLayers::DEFAULT.0)),
         Vec2::ZERO,
     );
 

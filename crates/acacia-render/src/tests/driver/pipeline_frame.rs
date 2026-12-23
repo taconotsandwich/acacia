@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex};
 
+use acacia_app::RenderLayerMask;
 use acacia_core::Color;
 
 use super::*;
@@ -432,10 +433,10 @@ fn custom_pipeline_culls_world_through_frame() {
 
     fn mock_culler(_: &World, params: &CullingParams) -> Vec<Entity> {
         let mut out = Vec::new();
-        if params.culling_mask() & 0b01 != 0 {
+        if params.culling_mask().value() & 0b01 != 0 {
             out.push(Entity::new(101, 1));
         }
-        if params.culling_mask() & 0b10 != 0 {
+        if params.culling_mask().value() & 0b10 != 0 {
             out.push(Entity::new(202, 1));
         }
         out
@@ -449,7 +450,7 @@ fn custom_pipeline_culls_world_through_frame() {
         fn render(&mut self, frame: &mut AcaciaRenderPipelineFrame<'_>) {
             let results = frame.cull(
                 CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY)
-                    .with_culling_mask(0b01)
+                    .with_culling_mask(RenderLayerMask::new(0b01))
                     .with_kind(CameraSourceKind::Camera3D),
             );
             *self.observed.lock().unwrap() = results.visible_entities().to_vec();

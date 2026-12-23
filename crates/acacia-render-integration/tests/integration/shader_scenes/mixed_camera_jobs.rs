@@ -414,7 +414,7 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .set_culling_mask(0b01);
+        .set_culling_mask(acacia_app::RenderLayerMask::new(0b01));
     check(
         &mut app,
         "a Camera3D not seeing layer 1",
@@ -423,7 +423,7 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .set_culling_mask(u32::MAX);
+        .set_culling_mask(acacia_app::RenderLayerMask::ALL);
     // A Camera2D looking at nothing changes neither what the Camera3D draws
     // nor, since it does not clear, the image.
     let camera2d = app.world.spawn();

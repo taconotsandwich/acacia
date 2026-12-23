@@ -1,5 +1,6 @@
 use super::*;
 use crate::overlays::overlay_get_camera_2d;
+use acacia_app::RenderLayerMask;
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
@@ -327,7 +328,7 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
             height: 0.625,
         })
         .with_target_texture(0xfeed)
-        .with_culling_mask(0b1100)
+        .with_culling_mask(RenderLayerMask::new(0b1100))
         .with_zone_layers(0b0011)
         .with_priority(-3)
         .with_clear_mode(acacia_render::CameraClearMode::DepthOnly)

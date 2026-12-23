@@ -2,6 +2,7 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Color, CompareFunction, FrontFace, MaterialPipelineKind};
 use acacia_ecs::World;
 use acacia_gpu::api::{
@@ -215,7 +216,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
             ctx.pass().set_stencil_reference(reference);
         }
 
-        let culling_mask = invocation.desc.culling_mask();
+        let culling_mask = invocation.desc.culling_mask().map(RenderLayerMask::value);
         let culling_results = invocation.desc.culling_results();
         let sort_criteria = invocation.desc.sort_criteria();
         let override_state = invocation.desc.override_state();

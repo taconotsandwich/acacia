@@ -52,7 +52,7 @@ fn push_segment_raw(ctx: &mut TessellateTarget<'_>, a: Vec3, b: Vec3, arc_range:
         width_px: ctx.style.line_width_px.max(0.25),
         dash_period_px: ctx.style.dash_period_px.max(1.0),
         style_flags: flags,
-        layer_mask: ctx.style.layer_mask,
+        layer_mask: ctx.style.layer_mask.value(),
     });
 }
 
@@ -64,7 +64,7 @@ fn push_triangle_raw(ctx: &mut TessellateTarget<'_>, verts: [Vec3; 3], rgba: [f3
         p2: [p2.x, p2.y, p2.z, 1.0],
         color: rgba,
         style_flags: flags,
-        layer_mask: ctx.style.layer_mask,
+        layer_mask: ctx.style.layer_mask.value(),
         _pad0: 0,
         _pad1: 0,
     });
@@ -91,7 +91,7 @@ pub(crate) fn push_marker(
         color: rgba,
         shape: shape as u32,
         style_flags: pack_style_flags(ctx.style, ctx.is_2d),
-        layer_mask: ctx.style.layer_mask,
+        layer_mask: ctx.style.layer_mask.value(),
         _pad: 0,
     });
 }
@@ -706,7 +706,7 @@ pub(crate) fn push_icon(ctx: &mut TessellateTarget<'_>, position: Vec3, asset_id
         size_px: size_px.max(1.0),
         color: ctx.style.resolve_color(tint),
         depth_mode: ctx.style.depth_mode,
-        layer_mask: ctx.style.layer_mask,
+        layer_mask: ctx.style.layer_mask.value(),
         is_2d: ctx.is_2d,
     });
 }
@@ -724,7 +724,7 @@ pub(crate) fn push_label(
         color: ctx.style.resolve_color(color),
         font_size_px: font_size_px.max(6.0),
         depth_mode: ctx.style.depth_mode,
-        layer_mask: ctx.style.layer_mask,
+        layer_mask: ctx.style.layer_mask.value(),
         is_2d: ctx.is_2d,
     });
 }

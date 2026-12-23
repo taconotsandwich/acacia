@@ -89,7 +89,7 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
                 CameraClearMode::SolidColor,
                 [0.0, 0.0, 0.0, 1.0],
             );
-            view.set_culling_mask(1 << index);
+            view.set_culling_mask(acacia_app::RenderLayerMask::new(1 << index));
             view.set_target_texture(camera_target);
             spawn_camera(&mut app, view, Vec2::new(x, 0.0));
             let mut effect = ParticleEffect::default();
@@ -186,7 +186,7 @@ fn assert_dimension_viewports(on_gpu: bool) {
             .world
             .get_component_mut::<acacia_render3d::Camera3D>(camera3d)
             .unwrap();
-        camera.set_culling_mask(1);
+        camera.set_culling_mask(acacia_app::RenderLayerMask::new(1));
         camera.set_clear_color([0.0, 0.0, 0.0, 1.0]);
     }
     app.add_resource(acacia_app::Time::new());
@@ -195,7 +195,7 @@ fn assert_dimension_viewports(on_gpu: bool) {
     app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
     app.add_plugin(acacia_particles2d::ParticleRenderPlugin2D);
     let mut view = camera(0, [0.5, 0.0, 0.5, 1.0], CameraClearMode::DontClear, [0.0; 4]);
-    view.set_culling_mask(2);
+    view.set_culling_mask(acacia_app::RenderLayerMask::new(2));
     spawn_camera(&mut app, view, Vec2::new(64.0, 0.0));
     for in_2d in [false, true] {
         let mut effect = ParticleEffect::default();

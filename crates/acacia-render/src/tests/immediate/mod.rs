@@ -1,4 +1,4 @@
-use acacia_app::App;
+use acacia_app::{App, RenderLayerMask};
 use acacia_core::Color as CoreColor;
 use acacia_ecs::World;
 use acacia_gizmos::{GizmoConfigStore, GizmoDepthMode, GizmoRenderFrame, Gizmos2D, Gizmos3D};
@@ -136,19 +136,19 @@ fn gizmo_render_frame_splits_occluded_and_filters_by_camera_mask() {
     });
     let mut g3 = Gizmos3D::new();
     {
-        let mut g3 = g3.with_layer_mask(0b0010);
+        let mut g3 = g3.with_layer_mask(RenderLayerMask::new(0b0010));
         let mut g3 = g3.with_depth_mode(GizmoDepthMode::Occluded(0.3));
         g3.line(Vec3::ZERO, Vec3::X, CoreColor::RED);
         let mut g3 = g3.with_depth_mode(GizmoDepthMode::Overlay);
         g3.line(Vec3::ZERO, Vec3::Y, CoreColor::GREEN);
     }
     {
-        let mut g3 = g3.with_layer_mask(0b0001);
+        let mut g3 = g3.with_layer_mask(RenderLayerMask::new(0b0001));
         g3.line(Vec3::ZERO, Vec3::Z, CoreColor::BLUE);
     }
     let mut g2 = Gizmos2D::new();
     {
-        let mut g2 = g2.with_layer_mask(0b0010);
+        let mut g2 = g2.with_layer_mask(RenderLayerMask::new(0b0010));
         g2.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
     }
     world.insert_resource(collect_frame(&g2, &g3));

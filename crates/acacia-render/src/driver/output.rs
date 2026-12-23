@@ -1,4 +1,5 @@
 use crate::{CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView};
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Entity};
 
 /// One output a frame renders: a camera's view into the frame target or a
@@ -22,7 +23,7 @@ pub struct RenderOutputDescriptor {
     pub(crate) view: Option<CurrentRenderView>,
     pub(crate) renderer: Option<AssetId>,
     pub(crate) kind: Option<CameraSourceKind>,
-    pub(crate) culling_mask: u32,
+    pub(crate) culling_mask: RenderLayerMask,
     pub(crate) zone_query: Option<acacia_zone::ZoneQuery>,
     pub(crate) zone_anchor: Option<Entity>,
     pub(crate) capture: bool,
@@ -47,7 +48,7 @@ impl RenderOutputDescriptor {
             view,
             renderer: None,
             kind: None,
-            culling_mask: u32::MAX,
+            culling_mask: RenderLayerMask::ALL,
             zone_query: None,
             zone_anchor: None,
             capture: false,
@@ -120,7 +121,7 @@ impl RenderOutputDescriptor {
     }
 
     /// The layers the camera sees.
-    pub fn culling_mask(&self) -> u32 {
+    pub fn culling_mask(&self) -> RenderLayerMask {
         self.culling_mask
     }
 
@@ -210,7 +211,7 @@ impl RenderOutputDescriptor {
     }
 
     /// The layers the camera sees.
-    pub fn with_culling_mask(mut self, culling_mask: u32) -> Self {
+    pub fn with_culling_mask(mut self, culling_mask: RenderLayerMask) -> Self {
         self.culling_mask = culling_mask;
         self
     }

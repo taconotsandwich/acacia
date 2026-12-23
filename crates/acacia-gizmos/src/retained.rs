@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Color, NodePose2D, NodePose3D};
 use acacia_ecs::Component;
 use glam::{Affine2, Mat4, Vec2, Vec3};
@@ -383,7 +384,7 @@ pub struct GizmoRenderer2D {
     pub(crate) tint: Color,
     pub(crate) enabled: bool,
     pub(crate) group: GizmoGroup,
-    pub(crate) layer_mask: u32,
+    pub(crate) layer_mask: RenderLayerMask,
 }
 
 impl Default for GizmoRenderer2D {
@@ -393,7 +394,7 @@ impl Default for GizmoRenderer2D {
             tint: Color::WHITE,
             enabled: true,
             group: GizmoGroup::GENERAL,
-            layer_mask: u32::MAX,
+            layer_mask: RenderLayerMask::ALL,
         }
     }
 }
@@ -459,16 +460,16 @@ impl GizmoRenderer2D {
         self
     }
 
-    pub fn layer_mask(&self) -> u32 {
+    pub fn layer_mask(&self) -> RenderLayerMask {
         self.layer_mask
     }
 
-    pub fn set_layer_mask(&mut self, layer_mask: u32) {
+    pub fn set_layer_mask(&mut self, layer_mask: RenderLayerMask) {
         self.layer_mask = layer_mask;
     }
 
     #[must_use]
-    pub fn with_layer_mask(mut self, layer_mask: u32) -> Self {
+    pub fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
         self.layer_mask = layer_mask;
         self
     }
@@ -481,7 +482,7 @@ pub struct GizmoRenderer3D {
     pub(crate) tint: Color,
     pub(crate) enabled: bool,
     pub(crate) group: GizmoGroup,
-    pub(crate) layer_mask: u32,
+    pub(crate) layer_mask: RenderLayerMask,
 }
 
 impl Default for GizmoRenderer3D {
@@ -491,7 +492,7 @@ impl Default for GizmoRenderer3D {
             tint: Color::WHITE,
             enabled: true,
             group: GizmoGroup::GENERAL,
-            layer_mask: u32::MAX,
+            layer_mask: RenderLayerMask::ALL,
         }
     }
 }
@@ -557,16 +558,16 @@ impl GizmoRenderer3D {
         self
     }
 
-    pub fn layer_mask(&self) -> u32 {
+    pub fn layer_mask(&self) -> RenderLayerMask {
         self.layer_mask
     }
 
-    pub fn set_layer_mask(&mut self, layer_mask: u32) {
+    pub fn set_layer_mask(&mut self, layer_mask: RenderLayerMask) {
         self.layer_mask = layer_mask;
     }
 
     #[must_use]
-    pub fn with_layer_mask(mut self, layer_mask: u32) -> Self {
+    pub fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
         self.layer_mask = layer_mask;
         self
     }

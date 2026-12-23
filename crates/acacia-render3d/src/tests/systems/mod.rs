@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::{Aabb3D, AssetId, AssetState};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_loader::{AssetServer, Handle};
@@ -434,7 +435,7 @@ fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
         &app.world,
         &CullingParams::new(view, proj)
             .with_kind(CameraSourceKind::Camera3D)
-            .with_culling_mask(0b0001),
+            .with_culling_mask(RenderLayerMask::new(0b0001)),
     );
     assert!(layer0_only.is_visible(visible_mesh));
     assert!(!layer0_only.is_visible(masked_billboard));

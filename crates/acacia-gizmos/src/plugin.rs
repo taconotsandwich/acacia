@@ -130,7 +130,7 @@ fn collect_renderers_2d(world: &mut World, config: &GizmoConfigStore, out: &mut 
                 tint: Some(renderer.tint),
                 line_width_scale: config.global_line_width_scale,
                 group: config.group(renderer.group),
-                layer_override: Some(renderer.layer_mask),
+                layer_override: Some(renderer.layer_mask.value()),
                 is_2d_override: Some(true),
             },
         );
@@ -151,7 +151,7 @@ fn collect_renderers_3d(world: &mut World, config: &GizmoConfigStore, out: &mut 
                 tint: Some(renderer.tint),
                 line_width_scale: config.global_line_width_scale,
                 group: config.group(renderer.group),
-                layer_override: Some(renderer.layer_mask),
+                layer_override: Some(renderer.layer_mask.value()),
                 is_2d_override: Some(false),
             },
         );

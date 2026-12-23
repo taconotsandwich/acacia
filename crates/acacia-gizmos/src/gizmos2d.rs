@@ -1,5 +1,6 @@
 use core::f32::consts::TAU;
 
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Color, NodePose2D, Rect};
 use acacia_ecs::Resource;
 use glam::{Affine2, Vec2, Vec3};
@@ -101,7 +102,7 @@ impl Gizmos2D {
     }
 
     /// Push a camera culling layer mask override.
-    pub fn with_layer_mask(&mut self, layer_mask: u32) -> GizmoScope2D<'_, Self> {
+    pub fn with_layer_mask(&mut self, layer_mask: RenderLayerMask) -> GizmoScope2D<'_, Self> {
         let style = self.recorder.current_style().with_layer_mask(layer_mask);
         GizmoScope2D::style(self, style)
     }
@@ -306,7 +307,7 @@ impl Gizmos2D {
                 &GizmoBatchTransform {
                     matrix: mat * pose_mat,
                     tint: Some(style.color),
-                    layer_override: Some(style.layer_mask),
+                    layer_override: Some(style.layer_mask.value()),
                     is_2d_override: Some(true),
                     ..Default::default()
                 },

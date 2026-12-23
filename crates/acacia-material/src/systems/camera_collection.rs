@@ -181,7 +181,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                     .get_component::<RenderLayers>(entity)
                     .map(|layers| *layers)
                     .unwrap_or_default();
-                if !entity_layers.intersects(job.camera.culling_mask()) {
+                if !entity_layers.intersects(job.camera.culling_mask().value()) {
                     continue;
                 }
                 let radius = acacia_render3d::billboard_bounding_radius(renderer.size(), transform.scale());
@@ -203,7 +203,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                             .get_component::<RenderLayers>(*entity)
                             .map(|layers| *layers)
                             .unwrap_or_default()
-                            .intersects(job.camera.culling_mask())
+                            .intersects(job.camera.culling_mask().value())
                 })
                 .collect();
             let cull = match frustum.as_ref() {
