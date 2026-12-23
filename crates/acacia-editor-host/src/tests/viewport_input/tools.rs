@@ -217,6 +217,20 @@ fn escape_and_focus_loss_deactivate_the_extension_tool() {
 }
 
 #[test]
+fn a_tool_that_handles_escape_stays_active() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let tools = Tools::install();
+    assert!(tools.activate("fixture.tool.escape").is_success());
+    assert!(tools.services.sync_active_tool());
+    assert_eq!(tools.drain(), "");
+
+    tools.services.escape_world_view();
+    assert_eq!(tools.active_tool().as_str(), "fixture.tool.escape");
+    assert!(!tools.services.sync_active_tool());
+    assert_eq!(tools.drain(), "escape:key:Escape\n");
+}
+
+#[test]
 fn ignored_pointer_falls_through_to_selection() {
     let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = Tools::install();

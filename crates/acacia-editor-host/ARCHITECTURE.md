@@ -35,8 +35,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `builds`, `script_build`, `play_builds` | `BuildService` and its workers, the `BuildRoles` a build or a check of the builds is about, `RouteRunner` (`builds::route_runner`) running a Project route in an `acacia` process among them; the play build gate |
 | `play_runtime`, `play_presentation`, `play_input` | Play actions, Game View presentation, device forwarding |
 | `render_coordinator`, `world_view`, `scene_view_mode` | Surface scheduling, readback, World View surfaces (`take_render_pipeline_diagnostics` drained to `"rendering"` console warnings on tick) and their imports (`WorldViewImportStore`, keeping failed decodes, node instances via `canonicalize_project_node_file`), 2D/3D scene mode |
-| `viewport_contract`, `viewport_input`, `viewport_preview`, `viewport_startup` | Viewport surface contract, input, previews and startup |
-| `thumbnails`, `model_thumbnails`, `model_meshes`, `model_assets` | Asset previews and model data for tools |
+| `viewport_contract`, `viewport_input`, `viewport_preview`, `viewport_startup`, `thumbnails`, `model_thumbnails`, `model_meshes`, `model_assets` | Viewport surface contract, input, previews and startup; asset previews and model data for tools |
 | `import_watcher`, `lighting_bakes`, `navigation_bakes` | Auto-import (propagating Stage 2 downstream material changes and syncing root `CompiledAssetDiagnostic`s), failed-load retry from source (`EditorServices::request_failed_load_retry`, `EditorSession::take_failed_loads`, `RenderCoordinator::take_failed_loads`, once per object a session), and bakes, as background jobs; `EditorServices::start_asset_import` and `start_stale_asset_import` import on the watcher's worker, at once only without one |
 | `managed_editor`, `editor_events`, `extension_hooks` | Editor code loading, declarations, gizmos, tools, graph extensions, hooks and events |
 | `agentic` | The run jobs and their board: `run` submissions, and one run for each session job the editor UI, C# or the editor itself started (`agentic::jobs::adopt`), with that job's label, progress, message and end, and a `job.progress` event each time progress or message changes while it runs; a `run` step follows the work its route starts (`live_routes::RouteWork`) and ends with its result, while other code that calls the route (`RouteCaller::Code`) gets the run job's id at once; the session shows every one in the Tasks panel (`EditorSession::run_jobs`) under the id `observe` takes; the board, the bounds of results and the job records are `acacia-editor-protocol`'s `jobs`, which `agentic::board` feeds from the session; an `acacia` worker writes the record of the run whose id it is handed; `agentic::builtin` answers the built-in tools (cancel, artifact, status and close) from the board; `acacia-editor-protocol`'s `Access` says what the caller of a `run` reaches |
@@ -101,7 +100,8 @@ Package: `acacia-editor`. Zone: tooling.
 12. Light drags preview and commit once via `set_node_component_field`.
     Extension (`DragMode::Extension`) and gizmo (`gizmo_moved`) drags go to
     their `ViewportGestureProvider` (`WorldViewGesture`). Escape reverts a
-    light or gizmo; other buttons do nothing meanwhile.
+    light or gizmo; other buttons do nothing meanwhile. A declared tool that
+    takes Escape stays active; one that ignores it leaves for Select.
 13. Left press on empty space or with Select picks on release; past
     `CLICK_SLOP` it marquees `WorldView::nodes_in_rect` via `select_nodes`
     (Shift adds, Command/Control removes; Escape drops the marquee).
