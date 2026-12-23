@@ -68,7 +68,7 @@ impl EditorSession {
             };
             let named = named.clone().filter(|_| Some(node.id) == id);
             for edit in live_edits(named, old, node) {
-                if let Err(error) = self.play.apply_node(node, &edit) {
+                if let Err(error) = self.play.instance.apply_node(node, &edit) {
                     failures.push(format!("Live edit skipped: {error}"));
                 }
             }

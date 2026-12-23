@@ -4,7 +4,7 @@
 
 use crate::play::{PlayCursor, PlayInput, PlayModeBackend, PlayProgress, PlaySessionState, PlayTextInput};
 
-use super::PlayDomain;
+use super::instance::PlayInstance;
 
 /// What the game last asked its window for.
 #[derive(Debug, Default)]
@@ -31,7 +31,7 @@ impl GameWindow {
     }
 }
 
-impl PlayDomain {
+impl PlayInstance {
     /// The cursor the game asks its window for, while the game runs. A
     /// paused game gives the editor its cursor back until it resumes, as
     /// Unity's paused Game View does.
@@ -46,7 +46,7 @@ impl PlayDomain {
     }
 
     fn running(&self) -> bool {
-        self.session_state == PlaySessionState::Playing
+        self.state == PlaySessionState::Playing
     }
 
     /// Free the game's cursor. The game's window holds the free one from

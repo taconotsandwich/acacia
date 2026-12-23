@@ -14,7 +14,7 @@ use crate::state::{EditorState, EditorStateError, Node};
 impl EditorSession {
     /// The running world's nodes, while the editor holds them.
     pub(in crate::session) fn play_world_nodes(&self) -> Option<Arc<Vec<Node>>> {
-        self.play.live_nodes()
+        self.play.instance.live_nodes()
     }
 
     /// Whether an edit to `id` must resolve through the running world. The
@@ -55,16 +55,19 @@ impl EditorSession {
         named: Option<LiveNodeEdit>,
         write: impl FnOnce(&mut EditorState) -> Result<(), EditorStateError>,
     ) -> Result<(), String> {
-        if !self.play.is_runtime_active() {
+        if !self.play.instance.has_active_backend() {
             return Err("no play session is active".to_string());
         }
-        let node = self.play.node_for_edit(id)?;
+        let node = self.play.instance.node_for_edit(id)?;
         let mut state = self.workspace.state.for_running_node(node);
         let before = state.node_data_for_live_edit(id).map_err(|error| error.to_string())?;
         write(&mut state).map_err(|error| error.to_string())?;
         let after = state.node_data_for_live_edit(id).map_err(|error| error.to_string())?;
         for edit in live_edits(named, &before, &after) {
-            self.play.apply_node(&after, &edit).map_err(|error| error.to_string())?;
+            self.play
+                .instance
+                .apply_node(&after, &edit)
+                .map_err(|error| error.to_string())?;
         }
         Ok(())
     }

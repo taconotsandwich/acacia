@@ -3,7 +3,9 @@ use std::sync::Arc;
 use crate::play::{PlayError, PlayInput, PlayInputMirror, PlayInputQuery, PlayInputState, PlaySessionState};
 use crate::session::EditorSession;
 
+use super::GameViewSetup;
 use super::error::{PlayKeyError, SessionPlayError};
+use super::instance::PlayInstance;
 
 /// The checks of the key names the editor sends a play session: each linked
 /// package that reads keys checks the names it knows.
@@ -29,35 +31,35 @@ impl PlayInputView {
 
 impl EditorSession {
     pub fn set_play_input_view(&mut self, visible: bool) {
-        self.play.input.visible = visible;
+        self.play.instance.input.visible = visible;
     }
 
     pub fn set_play_input_trace_paused(&mut self, paused: bool) {
-        self.play.input.trace_paused = paused;
+        self.play.instance.input.trace_paused = paused;
     }
 
     pub fn play_input_trace_paused(&self) -> bool {
-        self.play.input.trace_paused
+        self.play.instance.input.trace_paused
     }
 
     pub fn sync_play_input(&mut self) -> bool {
-        self.play.sync_input()
+        self.play.instance.sync_input()
     }
 
     pub fn play_input_snapshot(&self) -> Arc<PlayInputState> {
-        Arc::clone(&self.play.input.state)
+        Arc::clone(&self.play.instance.input.state)
     }
 
     pub fn play_input_error(&self) -> Option<&str> {
-        self.play.input.error.as_deref()
+        self.play.instance.input.error.as_deref()
     }
 }
 
-impl super::PlayDomain {
+impl PlayInstance {
     /// Fetch input only while its panel is visible. Inspection failures are
     /// displayed in that panel and do not stop the running game.
     pub(super) fn sync_input(&mut self) -> bool {
-        if !self.input.visible || !matches!(self.session_state, PlaySessionState::Playing | PlaySessionState::Paused) {
+        if !self.input.visible || !matches!(self.state, PlaySessionState::Playing | PlaySessionState::Paused) {
             return false;
         }
         let Some(backend) = self.backend.as_mut() else {
@@ -84,26 +86,12 @@ impl super::PlayDomain {
             }
         }
     }
-}
 
-impl super::PlayDomain {
-    pub(super) fn set_key_labels(&mut self, labels: Vec<(String, String)>) -> Result<(), SessionPlayError> {
-        if self.key_labels.as_ref() != Some(&labels) {
-            self.key_labels = Some(labels);
-            self.key_labels_sent = false;
-        }
-        if self.session_state.is_active() {
-            self.send_key_labels()
-                .map_err(|error| SessionPlayError::Backend(Box::new(error)))?;
-        }
-        Ok(())
-    }
-
-    pub(super) fn send_key_labels(&mut self) -> Result<(), PlayError> {
+    pub(super) fn send_key_labels(&mut self, game_view: &GameViewSetup) -> Result<(), PlayError> {
         if self.key_labels_sent {
             return Ok(());
         }
-        if let Some(labels) = &self.key_labels {
+        if let Some(labels) = &game_view.key_labels {
             self.backend
                 .as_mut()
                 .expect("play backend is installed")

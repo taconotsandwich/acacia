@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_node::NodeData;
 
-use crate::play::{PlayModeBackend, PlayRunMode, PlaySessionState, PlayUICanvasSnapshot, PlayViewport};
+use crate::play::{PlaySessionState, PlayUICanvasSnapshot, PlayViewport};
 
 mod commands;
 mod domain;
@@ -13,6 +13,7 @@ mod game_window;
 mod hierarchy;
 mod input;
 mod inspection;
+mod instance;
 mod live_edits;
 mod running_node;
 mod world;
@@ -42,37 +43,22 @@ pub struct PlayStatus {
     pub frame: u64,
 }
 
+/// What the Game View gives every game of Play.
+#[derive(Debug, Default)]
+struct GameViewSetup {
+    viewport: PlayViewport,
+    key_labels: Option<Vec<(String, String)>>,
+    /// Makes the textures a session's rings keep their frames in.
+    frame_exporter: Option<Arc<dyn FrameSlotExporter>>,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct PlayDomain {
-    session_state: PlaySessionState,
-    backend: Option<Box<dyn PlayModeBackend + Send>>,
-    /// The mode last sent to a backend that runs the game on a loop of its
-    /// own, or `None` while the session is advanced by stepping it.
-    own_loop: Option<PlayRunMode>,
-    viewport: PlayViewport,
-    /// Whether the session holds `viewport` already, so an unchanged one is
-    /// not sent again.
-    viewport_sent: bool,
-    key_labels: Option<Vec<(String, String)>>,
-    key_labels_sent: bool,
-    /// The editor's copy of the running world.
-    world: world::PlayWorld,
-    input: input::PlayInputView,
-    /// The frame the game last reported it reached.
-    frame: u64,
-    /// What the game last asked its window for.
-    game_window: game_window::GameWindow,
-    /// The rings the backend presents its frames into, or `None` while it
-    /// presents none and the Game View shows nothing of Play.
-    frames: Option<frames::PlayFrames>,
-    /// Whether the rings made for the session keep their frames on the GPU.
-    sharing: frames::FrameSharing,
+    instance: instance::PlayInstance,
+    game_view: GameViewSetup,
     console_error_pause_enabled: bool,
     console_collapse_enabled: bool,
     console_clear_on_play: bool,
-    /// Imported assets the game failed to decode, taken after each step and
-    /// held until the host hands them to its import service.
-    failed_loads: Vec<crate::play::PlayFailedLoad>,
 }
 
 pub fn overlay_live_transforms(authored: &mut acacia_node::NodeFile, live: &acacia_node::NodeFile) {
