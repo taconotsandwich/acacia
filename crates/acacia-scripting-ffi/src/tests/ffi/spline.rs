@@ -144,6 +144,29 @@ fn a_2d_spline_refuses_bad_points_and_arguments() {
 }
 
 #[test]
+fn package_abis_read_2d_spline_points_through_the_shared_codec() {
+    let point = SplinePoint2D {
+        position: Vec2::new(1.0, 2.0),
+        in_tangent: Vec2::new(-0.5, 0.0),
+        out_tangent: Vec2::new(0.5, 0.25),
+        mode: SplineTangentMode::Broken,
+    };
+    let wire = FfiSplinePoint2D::encode(&point);
+    assert_eq!(wire.mode, 3);
+    assert_eq!(wire.decode(), Ok(point));
+    let points = corner();
+    // SAFETY: `points` holds `points.len()` readable values.
+    let spline = unsafe { read_spline2d(points.as_ptr(), points.len() as u32, 1) }.unwrap();
+    assert!(spline.closed());
+    assert_eq!(spline.points()[2].position, Vec2::new(3.0, 4.0));
+    let unknown = [FfiSplinePoint2D { mode: 4, ..points[0] }];
+    // SAFETY: `unknown` holds one readable value.
+    let refused = unsafe { read_spline2d(unknown.as_ptr(), 1, 0) };
+    assert_eq!(refused.err(), Some(StatusCode::InvalidArgument));
+    assert_eq!(peek_last_error(), "invalid spline tangent mode");
+}
+
+#[test]
 fn a_2d_spline_finds_its_closest_point_or_says_it_has_none() {
     let points = corner();
     let mut found = 9;

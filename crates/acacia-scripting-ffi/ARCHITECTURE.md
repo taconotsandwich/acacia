@@ -13,7 +13,9 @@ Package: `acacia-core`. Zone: runtime.
 - Exports the core C ABI: script registration, attach, fields and packet
   exchange; nodes, node assets, assets, data assets, zones, curves,
   splines (stateless over managed points, plus a node's spline component
-  copied out), layers, launch values, debug logging and profiler scopes.
+  copied out; `ffi::spline` lends domain `-ffi` crates its 2D point wire
+  codec and `read_spline2d`), layers, launch values, debug logging and
+  profiler scopes.
 - Fires script teardown, clone and activity callbacks from ECS observers;
   gives domain `-ffi` crates hook registries and a deferred domain command
   buffer without depending on them (cycle). `acacia-script-cs` hosts .NET.
@@ -109,9 +111,8 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
 
 - `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-script-fields` and
   `acacia-script-time` (managed dispatch, fields, clock), `acacia-ecs`,
-  `acacia-app`, `acacia-node`, `acacia-loader`, `acacia-zone`,
-  `acacia-curve`, `acacia-binary`, `acacia-core` and smaller
-  `acacia-*` crates.
+  `acacia-app`, `acacia-node`, `acacia-loader`, `acacia-zone`, `acacia-curve`,
+  `acacia-binary`, `acacia-core` and smaller `acacia-*` crates.
 - Dependents: `acacia-script-cs`, `acacia-script-host`, `acacia-editor-runtime`
   and nearly every domain `-ffi` crate.
 
@@ -142,8 +143,7 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
 
 ## Entry points
 
-- `ScriptingPlugin` and `reconcile_managed_lifecycle_graph`, both through
-  `acacia-script-cs`.
+- `ScriptingPlugin` and `reconcile_managed_lifecycle_graph`, through `acacia-script-cs`.
 - The `register_*` functions in `package_hooks`, `register_domain_command`
   and `push_domain_command`, for domain `-ffi` crates.
 - The C exports, kept linked by `acacia-runtime` through

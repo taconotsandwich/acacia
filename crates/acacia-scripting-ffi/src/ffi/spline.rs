@@ -106,7 +106,9 @@ fn decode_mode(raw: u8) -> Result<SplineTangentMode, StatusCode> {
 }
 
 impl FfiSplinePoint2D {
-    fn decode(self) -> Result<SplinePoint2D, StatusCode> {
+    /// The point this wire value carries; an unknown tangent mode is refused with the
+    /// last error set.
+    pub fn decode(self) -> Result<SplinePoint2D, StatusCode> {
         Ok(SplinePoint2D {
             position: self.position,
             in_tangent: self.in_tangent,
@@ -115,7 +117,8 @@ impl FfiSplinePoint2D {
         })
     }
 
-    fn encode(point: &SplinePoint2D) -> Self {
+    /// The wire value of `point`.
+    pub fn encode(point: &SplinePoint2D) -> Self {
         Self {
             position: point.position,
             in_tangent: point.in_tangent,
@@ -163,9 +166,12 @@ unsafe fn read_points<R: Copy, P>(
     raw.iter().map(|point| decode(*point)).collect()
 }
 
+/// The 2D spline through `count` wire points, closed when `closed` is nonzero; refused
+/// with the last error set when a point is invalid.
+///
 /// # Safety
 /// `points` addresses `count` readable values when `count > 0`.
-unsafe fn spline2d(points: *const FfiSplinePoint2D, count: u32, closed: u8) -> Result<Spline2D, StatusCode> {
+pub unsafe fn read_spline2d(points: *const FfiSplinePoint2D, count: u32, closed: u8) -> Result<Spline2D, StatusCode> {
     // SAFETY: forwarded caller contract.
     let points = unsafe { read_points(points, count, FfiSplinePoint2D::decode) }?;
     Spline2D::default()
@@ -265,7 +271,7 @@ fn read_spline<C: acacia_ecs::Component + Clone>(entity: FfiEntity, missing: &st
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_spline2d_validate(points: *const FfiSplinePoint2D, count: u32) -> StatusCode {
     // SAFETY: forwarded caller contract.
-    guard(|| status(unsafe { spline2d(points, count, 0) }.map(drop)))
+    guard(|| status(unsafe { read_spline2d(points, count, 0) }.map(drop)))
 }
 
 /// The length of a 2D spline.
@@ -284,7 +290,7 @@ pub unsafe extern "C" fn acacia_spline2d_length(
         status((|| {
             required("out_length", &out_length)?;
             // SAFETY: forwarded caller contract.
-            let spline = unsafe { spline2d(points, count, closed) }?;
+            let spline = unsafe { read_spline2d(points, count, closed) }?;
             out_length.write(spline.length());
             Ok(())
         })())
@@ -311,7 +317,7 @@ pub unsafe extern "C" fn acacia_spline2d_sample(
             required("out_sample", &out_sample)?;
             finite("at", at)?;
             // SAFETY: forwarded caller contract.
-            let spline = unsafe { spline2d(points, count, closed) }?;
+            let spline = unsafe { read_spline2d(points, count, closed) }?;
             out_sample.write(if by_distance != 0 {
                 FfiSplineSample2D {
                     position: spline.position_at_distance(at),
@@ -352,7 +358,7 @@ pub unsafe extern "C" fn acacia_spline2d_closest_point(
             finite("position.x", position.x)?;
             finite("position.y", position.y)?;
             // SAFETY: forwarded caller contract.
-            let spline = unsafe { spline2d(points, count, closed) }?;
+            let spline = unsafe { read_spline2d(points, count, closed) }?;
             let nearest = spline.closest_point(position);
             out_found.write(u8::from(nearest.is_some()));
             if let Some(nearest) = nearest {
@@ -390,7 +396,7 @@ pub unsafe extern "C" fn acacia_spline2d_split(
             required("out_count", &out_count)?;
             finite("fraction", fraction)?;
             // SAFETY: forwarded caller contract.
-            let spline = unsafe { spline2d(points, count, closed) }?;
+            let spline = unsafe { read_spline2d(points, count, closed) }?;
             let split = spline.split(fraction);
             let points = split.as_ref().map_or(&[][..], Spline2D::points);
             // SAFETY: forwarded caller contract.
