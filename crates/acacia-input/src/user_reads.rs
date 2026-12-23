@@ -9,6 +9,7 @@ use crate::device::InputDevice;
 use crate::intent_log::InputIntent;
 use crate::mapping::ControlScheme;
 use crate::provider::PlatformUserId;
+use crate::script_session::RUST_SCRIPT_SESSION;
 use crate::{BindingError, Input, InputActionMap, InputBindingSlot, InputUser};
 
 impl Input {
@@ -36,7 +37,8 @@ impl Input {
     }
 
     /// Pushes a context that makes `map` active for the user, above the
-    /// contexts of lower `priority`.
+    /// contexts of lower `priority`, until it is popped or the Rust scripts'
+    /// session ends.
     pub fn push_context(
         &mut self,
         user: InputUser,
@@ -45,12 +47,15 @@ impl Input {
         blocking: InputBlocking,
     ) -> Result<InputContext, InputContextError> {
         let state = self.state.user_mut(user).map_err(|_| InputContextError::UnknownUser)?;
-        state.context_stack.push(InputContextDescriptor {
-            name: map.name().to_owned(),
-            priority,
-            map: map.name().to_owned(),
-            blocking,
-        })
+        state.context_stack.push_for_session(
+            InputContextDescriptor {
+                name: map.name().to_owned(),
+                priority,
+                map: map.name().to_owned(),
+                blocking,
+            },
+            RUST_SCRIPT_SESSION,
+        )
     }
 
     /// Pops the user's context `context`; false when it is no longer on the

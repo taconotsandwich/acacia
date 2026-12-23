@@ -55,6 +55,7 @@ pub mod provider_conformance;
 pub mod provider_gilrs;
 #[cfg(feature = "action-maps")]
 pub mod rebind;
+mod script_session;
 #[cfg(feature = "action-maps")]
 pub mod snapshot;
 #[cfg(feature = "action-maps")]

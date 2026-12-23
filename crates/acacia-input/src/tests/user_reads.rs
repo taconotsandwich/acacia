@@ -26,7 +26,7 @@ fn a_pushed_context_is_active_until_popped() {
     assert_eq!(context.descriptor.map, "Gameplay");
     assert_eq!(context.descriptor.priority, 3);
     assert_eq!(context.descriptor.blocking, InputBlocking::All);
-    assert_eq!(context.session, None);
+    assert_eq!(context.session, Some(RUST_SCRIPT_SESSION));
     assert!(input.context_is_active(user, &context));
     assert!(input.pop_context(user, &context));
     assert!(!input.context_is_active(user, &context));

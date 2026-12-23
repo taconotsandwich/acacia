@@ -45,7 +45,8 @@ pub struct ContextPolicy {
 pub struct InputContext {
     pub id: u32,
     pub(crate) descriptor: InputContextDescriptor,
-    /// The script session that pushed this context, or `None` for a native push.
+    /// The script session that pushed this context, or `None` for one the
+    /// engine pushed.
     pub session: Option<u64>,
     pub(crate) system_role: Option<SystemContextRole>,
     pub(crate) policy: ContextPolicy,

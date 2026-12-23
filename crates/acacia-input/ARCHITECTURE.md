@@ -12,13 +12,11 @@ Package: `acacia-input`. Zone: runtime.
   engine-side input state) and `InputPlugin`: providers, the interner,
   device layouts, raw state, users, action maps and the events they produce.
 - Resolves bindings, composites, processors, interactions, contexts and
-  control schemes into per-user actions; records them in an intent log.
-- Runs rebinding, binding overrides, device pairing, haptics, fixed-step
-  frames and frame snapshots.
-- Provides surface gesture recognition, UI action arbitration and prompt
-  resolution, and window cursor resolution over `WindowFramesFeed` and
-  `CursorState`. Play input accepts unidentified key transitions reported
-  by the window.
+  control schemes into per-user actions recorded in an intent log; runs
+  rebinding, overrides, pairing, haptics, fixed-step frames and snapshots.
+- Provides surface gesture recognition, UI action arbitration, prompt and
+  window cursor resolution over `WindowFramesFeed` and `CursorState`; play
+  input accepts unidentified key transitions the window reports.
 - Ships the gilrs gamepad provider and the built-in device layouts.
 
 ## Layout
@@ -30,7 +28,7 @@ Package: `acacia-input`. Zone: runtime.
 | `devices`, `raw_control`, `layouts` | Per-device raw state folded into `raw_state`; reading a control path's value; `builtin_layouts` from `layouts/*.acaciadata` |
 | `mapping`, `processor`, `interaction` | `ActionMapSet` of maps, actions, bindings and schemes and their resolution, with `HeldButtons`; value processors; Press, Hold, Tap, SlowTap, MultiTap and Threshold |
 | `config`, `project_input`, `settings` | `InputConfig` from input assets; the project `[input]` table; `InputSettings` |
-| `context`, `accessibility`, `users`, `user_reads`, `intent_log`, `snapshot` | `ContextStack`; accessibility modes; per-user state, and what a script reads and pushes for a user (account, scheme, devices, contexts, trace, binding names and glyphs); the `IntentLog`; `FrameInput` capture and inject |
+| `context`, `accessibility`, `users`, `user_reads`, `script_session`, `intent_log`, `snapshot` | `ContextStack`; accessibility modes; per-user state, and what a script reads and pushes for a user (account, scheme, devices, contexts, trace, binding names and glyphs); `RUST_SCRIPT_SESSION` and `end_script_session`; the `IntentLog`; `FrameInput` capture and inject |
 | `rebind`, `fixed`, `controls`, `action_reads` | Interactive rebinding and overrides; fixed-step frame history; the handle types `#[controls]` emits, each naming one user (the primary one when generated), and what a script reads from them: value, phase, history and bindings |
 | `injection` | `InputQueue`, the handle to a queued provider that play sessions and tests fill from `PendingInput`; injected-control validators |
 | `gesture`, `multi_tap`, `ui_bridge`, `ui_actions`, `text_edit_keys`, `text_session` | Tap, pan and pinch recognition (a cancelled contact ends without a tap) and per-window gameplay pan/pinch queues; click counts within the platform's double-click limits; UI context claims, cursor resolution, keyboard arbitration, intent polling and prompt lookup; the default "UI" map; keys a text claim keeps; the text input sessions both script languages open, which claim text, block gameplay keys and give the window claim (`text_input_claim`) |
@@ -51,8 +49,8 @@ Package: `acacia-input`. Zone: runtime.
   binding overrides, interaction state and intent log.
 - `InputQueue`, `PendingInput`: the handle to an injection provider and
   the held-state description play sessions apply to it each frame.
-- `FixedInput`: each user's frame of one map at a fixed step.
-- `InputPollError`: why an event or injected frame was rejected.
+- `FixedInput`: each user's frame of one map at a fixed step;
+  `InputPollError`: why an event or injected frame was rejected.
 
 ## Flow
 
@@ -60,14 +58,13 @@ Package: `acacia-input`. Zone: runtime.
 providers out of `PendingInputProviders`, then `poll_tick`:
 
 1. Polls every provider for raw and text events and, for devices in
-   action mode, provider actions.
-2. Drops malformed events into `rejected_events`, advances the frame and
-   clears per-frame edges.
-3. Syncs devices against the providers, sending connect and disconnect
+   action mode, provider actions; drops malformed events into
+   `rejected_events`, advances the frame and clears per-frame edges.
+2. Syncs devices against the providers, sending connect and disconnect
    events, and drops events from devices no provider lists.
-4. Detects each user's scheme and active maps, then applies each event to
-   its device, folds devices into `raw_state` and samples user bindings.
-5. Completes each user's frame: interactions, phases, the intent log.
+3. Detects each user's scheme and active maps, applies each event to its
+   device, folds devices into `raw_state` and samples user bindings.
+4. Completes each user's frame: interactions, phases, the intent log.
 
 Then it runs gameplay gestures (when UI has not claimed pointer gestures),
 publishes engine events, resolves window cursors into `CursorState` when
@@ -103,6 +100,9 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 11. A control a rebind captured drives no action until it is pressed again,
    and `InputState::ui_captured_controls` names it to the UI, which reads
    the window feed, until it is let go.
+12. A script's contexts and text sessions carry its session's tag, a C#
+   generation from 1 or `RUST_SCRIPT_SESSION`; `end_script_session` ends
+   one session's and leaves the others.
 
 ## Dependencies
 
@@ -147,4 +147,4 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 - `InputPlugin`, which `acacia-runtime` installs, `INPUT_POLL_SET`, and `input_poll`.
 - `InputQueue::install` for injection; `INPUT_ACTION_MAP_ASSET_TYPE`, the type name of an input map asset, which the catalog lists.
 - `script`: opt-in script surface re-exporting the `controls` attribute macro, `Input`, input action, map, context, rebind, override, gesture (`GesturePhase`, `PanGesture`, `PinchGesture`), text input session, error and settings types, `ActionId`, `MapId`, `ControlId`, `InputDeviceId`, `InputUser` and `Key`.
-- `engine`: cross-crate engine plumbing (`InputState`, context/scheme/rebind/override accessors); `__private`: every item `#[controls]` expands to, which the facade re-exports as `acacia::__private::input`.
+- `engine`: cross-crate engine plumbing (`InputState`, `RUST_SCRIPT_SESSION`, context/scheme/rebind/override accessors); `__private`: every item `#[controls]` expands to, which the facade re-exports as `acacia::__private::input`.
