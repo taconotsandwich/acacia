@@ -45,6 +45,16 @@ fn parses_managed_node_declarations() {
 }
 
 #[test]
+fn a_failed_retirement_carries_the_managed_error() {
+    assert!(retired(0, || unreachable!("a retirement that succeeded has no error")).is_ok());
+    let managed = "System.InvalidOperationException: Routes are still cancelling; retry retirement after they settle";
+    assert_eq!(
+        retired(-2, || managed.to_owned()).unwrap_err().to_string(),
+        format!("managed editor bootstrap returned code -2: {managed}")
+    );
+}
+
+#[test]
 fn rejects_unknown_node_dimension() {
     let declarations = ManagedEditorDeclarations {
         routes: Vec::new(),
