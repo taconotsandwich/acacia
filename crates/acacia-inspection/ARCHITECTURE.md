@@ -86,16 +86,22 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
 4. The remote server accepts raw TCP and WebSocket on one port, telling
    them apart by the first bytes. A client must send `ClientHello` with
    `PROTOCOL_VERSION` and the 256-bit token within the handshake timeout;
-   anything else gets `AuthRejected`. The client also requires
-   `PROTOCOL_VERSION` in `ServerHello`. Tokens compare in constant
-   time, zero on drop and print redacted.
-5. Frames are postcard payloads behind a four-byte big-endian length,
+   anything else gets `AuthRejected`. The client requires
+   `PROTOCOL_VERSION` in every `ServerHello`, through one check, and a
+   hello without it refuses the client for good. Tokens compare in
+   constant time, zero on drop and print redacted.
+5. The client's session follows the peer. A `ServerHello` after the
+   handshake, as a relay sends when the player behind it is replaced,
+   that names another session becomes the client's `session` before the
+   requests in flight to the old one end with `SessionEnded`; one that
+   names the same session changes nothing.
+6. Frames are postcard payloads behind a four-byte big-endian length,
    capped at `MAX_HANDSHAKE_FRAME_BYTES` before authentication and
    `MAX_FRAME_BYTES` after. A full request queue answers
    `ProviderFailed` instead of growing.
-6. `RemoteInspectConfig::from_env` returns `None` without a listen
+7. `RemoteInspectConfig::from_env` returns `None` without a listen
    address, so remote inspection is inert unless configured.
-7. The crate forbids `unsafe` code. Providers live in the world they
+8. The crate forbids `unsafe` code. Providers live in the world they
    inspect, so two apps in one process never see each other's domains.
 
 ## Dependencies
@@ -127,7 +133,8 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
   and command through a transport, and the default transport.
 - `src/tests/remote.rs` (with `remote`): token parsing and verification,
   frame reassembly and limits, TCP and WebSocket round trips, rejected
-  tokens and stale sessions, and a stalled peer.
+  tokens and stale sessions, a stalled peer, and a later `ServerHello`
+  that changes the session, repeats it or is refused.
 - `src/tests/profiler_provider.rs` (with `profiler`): the profiler plugin and
   provider end to end.
 - `breadth.acacia-inspection` runs the default features, so the remote

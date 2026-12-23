@@ -151,6 +151,11 @@ impl SharedClientState {
 }
 
 /// Authenticated remote inspection client implementing [`InspectionTransport`].
+///
+/// Its session follows the peer: a later `ServerHello` that names another
+/// session, as a relay sends when the page behind it reloads, replaces the
+/// session, and requests in flight to the old one end with
+/// [`InspectionUnavailable::SessionEnded`].
 pub struct RemoteInspectionClient {
     shared: Arc<SharedClientState>,
     cmd_tx: Sender<ClientCommand>,
@@ -319,6 +324,14 @@ enum DialOutcome {
     Failed(String),
 }
 
+/// Why a connection ended other than by the client stopping.
+enum ConnectionLost {
+    /// The connection broke.
+    Broken(String),
+    /// The peer sent a `ServerHello` that fails `check_server_hello`.
+    Refused(String),
+}
+
 fn run_client_worker(
     endpoint: RemoteEndpoint,
     token: InspectToken,
@@ -333,18 +346,21 @@ fn run_client_worker(
             DialOutcome::Stopped => return,
             DialOutcome::Connected { stream, session } => {
                 shared.set_state(ConnectionStatus::Connected, Some(session), None);
-                if let Err(err) = pump_connected(stream, &options, &shared, &cmd_rx) {
-                    if !shared.stop.load(Ordering::Relaxed) {
-                        shared.set_state(ConnectionStatus::Disconnected, None, Some(err));
+                match pump_connected(stream, session, &options, &shared, &cmd_rx) {
+                    Ok(()) => shared.set_state(ConnectionStatus::Disconnected, None, None),
+                    Err(ConnectionLost::Broken(err)) => {
+                        if !shared.stop.load(Ordering::Relaxed) {
+                            shared.set_state(ConnectionStatus::Disconnected, None, Some(err));
+                        }
                     }
-                } else {
-                    shared.set_state(ConnectionStatus::Disconnected, None, None);
+                    Err(ConnectionLost::Refused(reason)) => {
+                        refuse(&shared, &cmd_rx, reason);
+                        return;
+                    }
                 }
             }
             DialOutcome::AuthRejected(reason) => {
-                drain_queued_errors(&cmd_rx, &reason);
-                shared.auth_refused.store(true, Ordering::Relaxed);
-                shared.set_state(ConnectionStatus::Refused, None, Some(reason));
+                refuse(&shared, &cmd_rx, reason);
                 return;
             }
             DialOutcome::ConnectionRefused(reason) => {
@@ -403,10 +419,10 @@ fn dial_and_handshake(
                 protocol_version,
                 session,
             })) => {
-                if protocol_version != PROTOCOL_VERSION {
-                    return DialOutcome::AuthRejected(format!("unsupported protocol version {protocol_version}"));
-                }
-                return DialOutcome::Connected { stream, session };
+                return match check_server_hello(protocol_version, session) {
+                    Ok(session) => DialOutcome::Connected { stream, session },
+                    Err(reason) => DialOutcome::AuthRejected(reason),
+                };
             }
             Ok(Some(WireMessage::AuthRejected { reason })) => {
                 return DialOutcome::AuthRejected(reason);
@@ -426,6 +442,27 @@ fn dial_and_handshake(
             Err(err) => return DialOutcome::Failed(err.to_string()),
         }
     }
+}
+
+/// The session a `ServerHello` names, if the client takes its protocol
+/// version. Every `ServerHello` passes this check: the one that ends the
+/// handshake, and any later one, which a relay sends when the player behind it
+/// is replaced.
+fn check_server_hello(protocol_version: u16, session: PlaySessionId) -> Result<PlaySessionId, String> {
+    if protocol_version == PROTOCOL_VERSION {
+        Ok(session)
+    } else {
+        Err(format!("unsupported protocol version {protocol_version}"))
+    }
+}
+
+/// Marks the client refused and fails its queued requests with `reason`, when
+/// the peer refused the client's hello or the client refused the peer's. The
+/// worker returns after it, so no reconnect follows.
+fn refuse(shared: &SharedClientState, cmd_rx: &Receiver<ClientCommand>, reason: String) {
+    drain_queued_errors(cmd_rx, &reason);
+    shared.auth_refused.store(true, Ordering::Relaxed);
+    shared.set_state(ConnectionStatus::Refused, None, Some(reason));
 }
 
 fn open_wire_stream(endpoint: &RemoteEndpoint, timeout: Duration) -> Result<WireStream, RemoteWireError> {
@@ -483,12 +520,15 @@ struct InFlight {
     reply_tx: Sender<InspectionReply>,
 }
 
+/// Relays requests and replies on a connection whose handshake opened
+/// `session`, until the connection ends.
 fn pump_connected(
     mut stream: WireStream,
+    mut session: PlaySessionId,
     options: &RemoteClientOptions,
     shared: &SharedClientState,
     cmd_rx: &Receiver<ClientCommand>,
-) -> Result<(), String> {
+) -> Result<(), ConnectionLost> {
     let mut in_flight: HashMap<u64, InFlight> = HashMap::new();
     let mut last_activity = Instant::now();
     let mut last_ping_sent = None::<Instant>;
@@ -508,7 +548,7 @@ fn pump_connected(
                         let detail = err.to_string();
                         let _ = reply_tx.send(Err(InspectionUnavailable::SessionEnded { detail: detail.clone() }));
                         fail_in_flight(&mut in_flight, &detail);
-                        return Err(detail);
+                        return Err(ConnectionLost::Broken(detail));
                     }
                     in_flight.insert(
                         seq,
@@ -524,7 +564,7 @@ fn pump_connected(
                         let detail = err.to_string();
                         let _ = reply_tx.send(Err(InspectionUnavailable::SessionEnded { detail: detail.clone() }));
                         fail_in_flight(&mut in_flight, &detail);
-                        return Err(detail);
+                        return Err(ConnectionLost::Broken(detail));
                     }
                     in_flight.insert(
                         seq,
@@ -558,14 +598,41 @@ fn pump_connected(
             }
             Ok(Some(WireMessage::Ping { seq })) => {
                 last_activity = Instant::now();
-                stream.send(&WireMessage::Pong { seq }).map_err(|e| e.to_string())?;
+                stream
+                    .send(&WireMessage::Pong { seq })
+                    .map_err(|e| ConnectionLost::Broken(e.to_string()))?;
+            }
+            Ok(Some(WireMessage::ServerHello {
+                protocol_version,
+                session: next,
+            })) => {
+                last_activity = Instant::now();
+                last_ping_sent = None;
+                let next = match check_server_hello(protocol_version, next) {
+                    Ok(next) => next,
+                    Err(reason) => {
+                        fail_in_flight(&mut in_flight, &reason);
+                        return Err(ConnectionLost::Refused(reason));
+                    }
+                };
+                if next == session {
+                    shared.set_status_only(ConnectionStatus::Connected);
+                } else {
+                    // The session is published before the requests to the old
+                    // one fail, so a caller that sees the failure reads the
+                    // session that replaced it.
+                    shared.set_state(ConnectionStatus::Connected, Some(next), None);
+                    let reason = format!("play session {session} was replaced by play session {next}");
+                    fail_in_flight(&mut in_flight, &reason);
+                    session = next;
+                }
             }
             Ok(Some(_)) => {}
             Ok(None) => {}
             Err(err) => {
                 let detail = err.to_string();
                 fail_in_flight(&mut in_flight, &detail);
-                return Err(detail);
+                return Err(ConnectionLost::Broken(detail));
             }
         }
 
@@ -586,7 +653,7 @@ fn pump_connected(
             if let Err(err) = stream.send(&WireMessage::Ping { seq }) {
                 let detail = err.to_string();
                 fail_in_flight(&mut in_flight, &detail);
-                return Err(detail);
+                return Err(ConnectionLost::Broken(detail));
             }
             last_ping_sent = Some(now);
         }
