@@ -2,13 +2,12 @@ use super::*;
 
 pub const MAX_FRAME_BYTES: usize = crate::core::limits::MAX_TRANSPORT_FRAME_BYTES;
 
-/// W10 M3: capacity of the per-transport inbound flume channel. Sized for
+/// Capacity of the per-transport inbound flume channel. Sized for
 /// roughly three seconds of headroom at a 60 Hz engine tick with 50 inbound
 /// messages per frame (3 * 60 * 50 = 9000). The channel sits between the
 /// async reader tasks and the synchronous `poll` drain on the engine
-/// thread; an unbounded channel here let a slow or stalled engine
-/// accumulate frames without limit and was flagged as M3 in the W9
-/// security review. On overflow the sender drops the frame and emits a
+/// thread; its bound keeps a slow or stalled engine from accumulating
+/// frames without limit. On overflow the sender drops the frame and emits a
 /// per-connection rate-limited `tracing::warn`; the QUIC stream itself
 /// stays open so the peer is never silently disconnected.
 pub const INBOUND_QUEUE_CAPACITY: usize = 9000;
@@ -59,7 +58,7 @@ pub(super) const AUTH_ACK_BYTES: usize = 6;
 pub(super) const AUTH_ACK_ACCEPTED: u8 = 0;
 pub(super) const AUTH_ACK_REJECTED: u8 = 1;
 
-/// W10 M3: minimum interval between "inbound channel full" warnings per
+/// Minimum interval between "inbound channel full" warnings per
 /// connection. Without rate limiting an overloaded engine could burn the
 /// log with one warning per dropped frame.
 pub(super) const INBOUND_OVERFLOW_WARN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);

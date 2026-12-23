@@ -1,6 +1,6 @@
-// W4c end-to-end networking integration tests.
+// End-to-end networking integration tests.
 //
-// Exercises the W4b FFI + W4c source-generator + W4c managed API pipeline
+// Exercises the FFI, source-generator and managed API pipeline
 // end-to-end. The "full pipeline" tests (in-process ping/pong over real
 // QUIC, two-process ping/pong, NetEvent surface) require the native
 // `acacia_net` cdylib to be loadable from the test process. That cdylib
@@ -32,13 +32,13 @@ namespace Acacia.Engine.Tests;
 public sealed partial class NetworkingIntegrationTests
 {
     /// <summary>
-    /// W8.5 fix A6: the engine ships <c>Acacia.Engine.Networking.NetMessageAttribute</c>
+    /// The engine ships <c>Acacia.Engine.Networking.NetMessageAttribute</c>
     /// etc. canonically. A consumer assembly should use the engine-owned
     /// attributes, and the source generator should attach to those canonical
     /// symbols.
     /// </summary>
     [Fact]
-    public void W85_A6_EngineShipsNetworkingAttributes()
+    public void EngineShipsNetworkingAttributes()
     {
         // Resolve every attribute by name from the engine assembly.
         var engineAssembly = typeof(NetSession).Assembly;
@@ -119,13 +119,12 @@ public sealed partial class NetworkingIntegrationTests
     }
 
     /// <summary>
-    /// W8.5 fix A8: <see cref="NetworkIdentity.IsOwner"/> consults
-    /// <see cref="Network.LocalClientId"/> on clients instead of always
-    /// returning false. A missing native network runtime now fails fast
-    /// instead of being treated as <see cref="ConnectionId.None"/>.
+    /// <see cref="NetworkIdentity.IsOwner"/> consults
+    /// <see cref="Network.LocalClientId"/> on clients. With no native
+    /// network runtime, no identity is owned and no session is created.
     /// </summary>
     [Fact]
-    public void W85_A8_NetworkIdentity_IsOwner_UsesLocalClientId()
+    public void NetworkIdentity_IsOwner_UsesLocalClientId()
     {
         SessionManager.ResetDefault(null);
         Assert.Equal(ConnectionId.None, Network.LocalClientId);
@@ -139,21 +138,13 @@ public sealed partial class NetworkingIntegrationTests
     }
 
     // -----------------------------------------------------------------------
-    // W10 regression tests (fix #10 + #13).
+    // Local-client-id cache and standalone teardown.
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// W10 fix #10: <see cref="Network.LocalClientId"/> is cached on the
-    /// active <see cref="NetSession"/>. The previous implementation issued
-    /// an FFI call on every read; <see cref="NetworkIdentity.IsOwner"/>
-    /// hit it twice per check, so a hot replication tick blew through the
-    /// boundary twice per replicated entity.
-    ///
-    /// <para>This test pins the cache invariant via behavior rather than
-    /// instrumentation: 100 sequential reads must return the same value
-    /// and must not throw. Counting FFI calls precisely would require an
-    /// instrumentation hook the native side does not expose; we accept
-    /// the looser invariant and document the limitation here.</para>
+    /// <see cref="Network.LocalClientId"/> is cached on the active
+    /// <see cref="NetSession"/>. With no native runtime it reads
+    /// <see cref="ConnectionId.None"/> without creating a session.
     /// </summary>
     [Fact]
     public void LocalClientId_NoRuntime_ReturnsNoneWithoutCreatingSession()
@@ -165,14 +156,13 @@ public sealed partial class NetworkingIntegrationTests
     }
 
     /// <summary>
-    /// W10 fix #13: <see cref="NetSession.Dispose"/> pumps the event
+    /// <see cref="NetSession.Dispose"/> pumps the event
     /// buffer one more time before destroying a standalone handle, then
     /// enumerates the FFI's connection snapshot and issues a graceful
-    /// <c>acacia_net_disconnect</c> on each remaining peer. Pre-W10 the
-    /// disconnect path only walked the managed <c>_connections</c> mirror,
-    /// so peers whose Connected event landed after the most recent pump
-    /// were hard-dropped by the native teardown (remote sees timeout
-    /// instead of graceful close).
+    /// <c>acacia_net_disconnect</c> on each remaining peer. A peer whose
+    /// Connected event landed after the most recent pump, and so is missing
+    /// from the managed <c>_connections</c> mirror, still gets a graceful
+    /// close instead of a timeout.
     ///
     /// <para>Smoke-level: we construct a standalone session and dispose
     /// immediately; the disposal path must run end-to-end without

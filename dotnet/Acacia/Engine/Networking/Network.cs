@@ -6,7 +6,7 @@
 //
 // NativeAOT compliance: no reflection, no MakeGenericType, no DynamicMethod.
 // Generic methods like `Send<T>` are allowed because the C# source generator
-// (sibling W4c agent) emits concrete instantiations at user call sites.
+// emits concrete instantiations at user call sites.
 
 namespace Acacia.Engine.Networking;
 
@@ -172,20 +172,18 @@ public static partial class Network
         where T : struct, INetMessage => SessionManager.Default.OnMessage(handler);
 
     /// <summary>
-    /// W8.5 fix A8: the connection id the local app's "own client" appears
+    /// The connection id the local app's "own client" appears
     /// under to the runtime. Returns <see cref="ConnectionId.None"/> on the
     /// server (the server does not have a peer link to itself) or before
     /// the first connection completes.
     /// </summary>
     /// <remarks>
-    /// <para>Pre-W8.5 the C# side could not answer "is this entity owned by the
-    /// local client?" on clients because the local id was not surfaced
-    /// through the FFI. <see cref="NetworkIdentity.IsOwner"/> now consults
-    /// this value via a cached read.</para>
-    /// <para>W10 fix #10: this property is cached on the active
+    /// <para><see cref="NetworkIdentity.IsOwner"/> consults this value to
+    /// tell whether the local client owns an entity.</para>
+    /// <para>This property is cached on the active
     /// <see cref="NetSession"/> and invalidated on Connected/Disconnected
     /// events and across Start/Stop boundaries, so a hot
-    /// <see cref="NetworkIdentity.IsOwner"/> check no longer crosses the
+    /// <see cref="NetworkIdentity.IsOwner"/> check does not cross the
     /// FFI on every replicated entity per tick.</para>
     /// </remarks>
     public static ConnectionId LocalClientId =>

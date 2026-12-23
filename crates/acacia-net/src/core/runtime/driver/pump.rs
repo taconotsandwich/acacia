@@ -28,7 +28,7 @@ impl NetDriver {
             return false;
         }
 
-        // W9 S-H4: TTL-evict stale cancellation markers so a buggy
+        // TTL-evict stale cancellation markers so a buggy
         // caller looping `cancel_connect(random_id)` cannot grow the
         // set without bound.
         self.cancelled_connects
@@ -127,7 +127,7 @@ impl NetDriver {
                 }
                 NetCommand::Connect { eng_id, addr } => {
                     self.record_stats(|stats| stats.connect_commands += 1);
-                    // W8.5 fix A5: drop the connect entirely if cancelled
+                    // Drop the connect entirely if cancelled
                     // before the network thread even got to it.
                     if self.cancelled_connects.remove(&eng_id).is_some() {
                         continue;
@@ -157,7 +157,7 @@ impl NetDriver {
                 }
                 NetCommand::CancelConnect(eng_id) => {
                     self.record_stats(|stats| stats.cancel_connect_commands += 1);
-                    // W8.5 fix A5: cancel a pending connect.
+                    // Cancel a pending connect.
                     //
                     // Case 1: the connect command has not yet been processed
                     //         by this driver (the command sits in the queue
@@ -272,7 +272,7 @@ impl NetDriver {
                             (e, true)
                         }
                     };
-                    // W8.5 fix A5: if the connect was cancelled while in
+                    // If the connect was cancelled while in
                     // flight, tear it down immediately. The caller does
                     // not get a Connected event; the engine-side id is
                     // not exposed as a "live" connection.

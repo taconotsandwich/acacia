@@ -454,15 +454,15 @@ fn late_open_receiver_delivers_messages_without_an_ecs_inbox_resource() {
 }
 
 // ---------------------------------------------------------------------------
-// W8.5 fix A5: `NetSession::cancel_connect` aborts an in-flight `connect()`.
+// `NetSession::cancel_connect` aborts an in-flight `connect()`.
 //
-// Before W8.5, parallel reconnect loops (one `NetSession::connect` per second
-// while disconnected) accumulated multiple parallel pending dials. When
-// the peer eventually came back, all of them succeeded and the consumer
-// got N copies of every broadcast message. Cancellation lets a
-// re-dial supersede the previous attempt before the transport completes.
+// A reconnect loop (one `NetSession::connect` per second while
+// disconnected) would otherwise leave parallel pending dials. When the peer
+// came back, all of them would succeed and the consumer would get N copies
+// of every broadcast message. Cancellation lets a re-dial supersede the
+// previous attempt before the transport completes.
 //
-// This regression test issues 100 sequential `connect()` calls to a
+// This test issues 100 sequential `connect()` calls to a
 // loopback fabric, cancels each one before the next, and asserts that at
 // most one connection ever becomes live on the server.
 // ---------------------------------------------------------------------------

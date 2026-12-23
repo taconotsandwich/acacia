@@ -114,12 +114,12 @@ namespace Acacia.Engine.Networking
         // integers and lengths, zigzagged signed integers, fixed little-endian floats,
         // and varint enum discriminants.
         // The supported type-set is intentionally narrow -- the simple types the
-        // W4c source generator emits for typed messages: integers (u8..u64, i8..i64),
+        // source generator emits for typed messages: integers (u8..u64, i8..i64),
         // floats (f32, f64), bool, string, byte[]/T[], structs (in-order field
         // concatenation, no length prefix), enums (varint discriminant + payload),
         // Option<T> (1-byte tag + inline payload).
         // Anything richer (HashMap, BTreeMap, fixed arrays, etc.) is intentionally
-        // out of scope for W4c; the generator emits a clear compile-time diagnostic
+        // out of scope; the generator emits a clear compile-time diagnostic
         // when it encounters a field type it can't serialise.
         // Incremental postcard-compatible writer for the supported primitive set.
         private byte[] _buffer;

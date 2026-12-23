@@ -217,7 +217,7 @@ fn faulty_loopback_delays_by_local_polls() {
     assert_eq!(received, Some(Bytes::from_static(b"late")));
 }
 
-/// Regression test for B8 (W4.5): when one local endpoint has two
+/// When one local endpoint has two
 /// concurrent connections to the same remote, `send` must route each
 /// payload to the correct *paired* remote conn id rather than picking
 /// nondeterministically by stored peer address.

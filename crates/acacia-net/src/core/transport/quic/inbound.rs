@@ -40,7 +40,7 @@ impl QueuedInboundEvent {
     }
 }
 
-/// W10 M3: shared "last warned" timestamp per connection. Drivers and
+/// Shared "last warned" timestamp per connection. Drivers and
 /// stream readers clone the `Arc` so all overflow logs against a single
 /// connection share a single rate-limit window.
 pub(super) type LastWarn = Arc<Mutex<Option<Instant>>>;

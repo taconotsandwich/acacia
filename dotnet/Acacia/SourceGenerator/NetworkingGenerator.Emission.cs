@@ -106,9 +106,9 @@ namespace Acacia.SourceGenerator
                     byte target = 255;
                     if (r.RpcTargetExpression != null)
                     {
-                        // The expression is "Namespace.RpcTarget.All" etc; we extract the trailing
-                        // identifier to choose a discriminant for the table -- without a stable enum
-                        // contract we conservatively emit 255 and let the static-API agent resolve.
+                        // The expression is "Namespace.RpcTarget.All" etc; the trailing identifier
+                        // chooses the table's discriminant, and a name that is not an RpcTarget
+                        // variant keeps 255.
                         string trail = r.RpcTargetExpression;
                         int dot = trail.LastIndexOf('.');
                         string suffix = dot >= 0 ? trail.Substring(dot + 1) : trail;

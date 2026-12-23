@@ -33,8 +33,7 @@ struct EndpointInbox {
     conns: HashMap<LoopbackConnId, SocketAddr>,
     /// `local_conn_id -> peer_conn_id` map this endpoint *owns*. Populated
     /// at `do_connect` time on both sides so the accept-side `poll` can
-    /// drain authoritative pair info instead of guessing. See B8 in W4.5
-    /// review.
+    /// drain authoritative pair info instead of guessing.
     peer_conn_for: HashMap<LoopbackConnId, LoopbackConnId>,
 }
 
@@ -96,10 +95,9 @@ pub struct LoopbackTransport {
     local_conn_to_peer: HashMap<LoopbackConnId, SocketAddr>,
     /// `local_conn_id -> peer_conn_id` reverse map. Established at
     /// `do_connect` (initiator side) and on the accept side at `poll` time
-    /// when the connection-pair handshake is mirrored. Replaces the
-    /// "any conn whose stored peer addr matches us" lookup that aliased
-    /// when one local endpoint had multiple concurrent connections to the
-    /// same remote (B8 in W4.5 review).
+    /// when the connection-pair handshake is mirrored, so one endpoint
+    /// with several connections to the same remote pairs each with its
+    /// own peer instead of matching on the peer address.
     peer_conn_for: HashMap<LoopbackConnId, LoopbackConnId>,
 }
 
@@ -159,8 +157,7 @@ impl Transport for LoopbackTransport {
         // Drain events and refresh the (conn -> peer addr) map. Without
         // mirroring Connected events into `local_conn_to_peer`, only the
         // initiator endpoint can `send`; the accepting side fails with
-        // `UnknownConnection`. This was latent through W3 because no W3
-        // test exercised server -> client sends over loopback.
+        // `UnknownConnection`.
         //
         // Also pull the inbox's `peer_conn_for` snapshot. The initiator
         // populated *both* endpoints' inboxes at `do_connect`, so the

@@ -14,7 +14,7 @@ namespace Acacia.Engine.Networking;
 public sealed partial class NetSession
 {
     /// <summary>
-    /// W10 fix #13: pre-teardown drain. Pumps the event buffer once so any
+    /// Pre-teardown drain. Pumps the event buffer once so any
     /// pending Connected/Disconnected lands in the managed mirror, then
     /// asks the FFI for its connection snapshot and issues
     /// <c>acacia_net_disconnect</c> on each known peer. Used only from

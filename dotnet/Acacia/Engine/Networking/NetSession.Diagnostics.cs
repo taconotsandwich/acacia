@@ -167,13 +167,13 @@ public sealed partial class NetSession
     }
 
     // -----------------------------------------------------------------------
-    // W10 fix #10: cached local-client-id reader.
+    // Cached local-client-id reader.
     //
-    // Pre-W10 every `Network.LocalClientId` read crossed the managed/native
-    // boundary, and `NetworkIdentity.IsOwner` issued the read twice (once
-    // for the IsValid guard, once for the comparison). On a hot replication
-    // tick the FFI cost dominated. The pump now publishes the value and
-    // invalidates it from a small set of lifecycle hooks:
+    // `NetworkIdentity.IsOwner` reads `Network.LocalClientId` twice (once
+    // for the IsValid guard, once for the comparison) for every replicated
+    // entity each tick, so the value is cached rather than read across the
+    // managed/native boundary. The pump publishes it and invalidates it from
+    // a small set of lifecycle hooks:
     //   * `StartServer` succeeds  -> set to ConnectionId.None (servers have no peer link to themselves)
     //   * `StartClient` is called -> unpublish until the handshake completes
     //   * Connected event         -> publish after the upstream link is visible

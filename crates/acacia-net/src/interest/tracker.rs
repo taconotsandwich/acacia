@@ -217,7 +217,7 @@ mod scripting;
 pub use scripting::InterestError;
 
 // ---------------------------------------------------------------------------
-// Three-phase update plan / outcome types (W10 correctness #8)
+// Three-phase update plan / outcome types
 // ---------------------------------------------------------------------------
 
 /// One `Custom` predicate evaluation queued by [`InterestTracker::plan_update`]

@@ -6,7 +6,7 @@
 //
 // NativeAOT compliance: no reflection, no MakeGenericType, no DynamicMethod.
 // Generic methods like `Send<T>` are allowed because the C# source generator
-// (sibling W4c agent) emits concrete instantiations at user call sites.
+// emits concrete instantiations at user call sites.
 
 namespace Acacia.Engine.Networking;
 

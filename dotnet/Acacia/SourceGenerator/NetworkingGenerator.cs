@@ -218,12 +218,11 @@ namespace Acacia.SourceGenerator
                     }
                 }
 
-                // W8.5 fix A11: only emit `NetworkRegistration.g.cs` when the
-                // consuming assembly actually declares networking surface. Without
-                // this gate the generator emitted the same `NetworkRegistration`
-                // class into *every* consumer (including ones that already
-                // referenced `Acacia.Engine`), producing CS0436 type-conflict
-                // warnings at every assembly boundary.
+                // Only emit `NetworkRegistration.g.cs` when the consuming
+                // assembly declares networking surface. Emitting it into every
+                // consumer, including ones that reference `Acacia.Engine`, would
+                // define the same `NetworkRegistration` class at every assembly
+                // boundary and raise CS0436 type-conflict warnings.
                 List<NetMessageInfo> validMessages = new List<NetMessageInfo>();
                 foreach (NetMessageInfo message in messages)
                 {

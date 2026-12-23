@@ -325,7 +325,7 @@ impl NetSession {
     /// (the actual handshake completes asynchronously and surfaces as
     /// `NetEvent::Connected`).
     ///
-    /// **Idempotency (W9 C-B3):** if a previous `connect(addr)` issued
+    /// **Idempotency:** if a previous `connect(addr)` issued
     /// the same `addr` has not yet resolved (no `Connected` /
     /// `Disconnected` / `Error` event observed for the connection), this
     /// returns the previously-issued `ConnectionId`. This prevents
@@ -338,7 +338,7 @@ impl NetSession {
                 "cannot connect while network session is stopping".into(),
             ));
         }
-        // W9 C-B3: check the pending-dial map first.
+        // Check the pending-dial map first.
         {
             let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(existing) = st.pending_dials.get(&addr) {
@@ -380,17 +380,16 @@ impl NetSession {
         self.runtime.send(NetCommand::SetLinkConditions(conditions))
     }
 
-    /// W8.5 fix A5: cancel a pending `connect`. If the handshake has not
+    /// Cancel a pending `connect`. If the handshake has not
     /// yet completed the in-flight attempt is dropped; if it has, this is
     /// equivalent to `disconnect`.
     ///
-    /// W9 C-B3: `connect(addr)` is now idempotent — repeated calls return
-    /// the same `ConnectionId` while a dial is in flight. Reconnect
-    /// loops therefore no longer accumulate parallel dials; explicit
+    /// `connect(addr)` returns the same `ConnectionId` while a dial is in
+    /// flight, so reconnect loops do not accumulate parallel dials;
     /// `cancel_connect` is only needed to abandon a dial without
     /// transitioning through the connected state.
     ///
-    /// W10 #12: returns `Result` so the caller can distinguish "cancel
+    /// Returns `Result` so the caller can distinguish "cancel
     /// posted" from "command queue closed". The dedup-map entry is
     /// always dropped first regardless of queue state.
     pub fn cancel_connect(&self, conn: ConnectionId) -> Result<(), NetError> {

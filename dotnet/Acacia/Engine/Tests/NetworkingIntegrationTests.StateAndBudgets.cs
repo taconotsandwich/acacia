@@ -1,6 +1,6 @@
-// W4c end-to-end networking integration tests.
+// End-to-end networking integration tests.
 //
-// Exercises the W4b FFI + W4c source-generator + W4c managed API pipeline
+// Exercises the FFI, source-generator and managed API pipeline
 // end-to-end. The "full pipeline" tests (in-process ping/pong over real
 // QUIC, two-process ping/pong, NetEvent surface) require the native
 // `acacia_net` cdylib to be loadable from the test process. That cdylib

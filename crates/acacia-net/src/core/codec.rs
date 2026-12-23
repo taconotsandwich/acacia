@@ -268,7 +268,7 @@ pub fn try_decode_frame(buf: &mut Bytes) -> Result<Option<DecodedFrame>, NetErro
     let type_id_raw = peek.get_u64();
     let payload_len = peek.get_u32() as usize;
 
-    // W10 M5: receiver-side cap on the declared `payload_len` header. The
+    // Receiver-side cap on the declared `payload_len` header. The
     // encoder already refuses to emit oversize frames, but a hostile peer
     // on a custom transport could ship a header claiming any length up to
     // `u32::MAX`. Reject before we allocate or split bytes.
