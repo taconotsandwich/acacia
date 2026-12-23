@@ -340,7 +340,8 @@ fn a_plan_that_cannot_run_is_refused_in_the_same_words_without_one_of_its_games(
     );
     let session = "name = 'client'\nlaunch = { 'game.token' = '{session:token}' }";
     let world = "name = 'client'\nworld = 'assets/a.acacia'\nlaunch = { 'world.startup' = 'assets/a.acacia' }";
-    for client in ["name = 'client'\nview = 'headless'", session, world] {
+    let essential = "name = 'client'\ntarget = 'web'\nessential = true";
+    for client in [session, world, essential] {
         let instances = ["name = 'server'\nrole = 'server'", client];
         let refused = resolved(&instances).unwrap_err().to_string();
         for replaced in ["server", "client"] {
