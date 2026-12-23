@@ -145,6 +145,8 @@ mod tests;
 mod devices;
 pub mod layouts;
 #[cfg(feature = "action-maps")]
+mod user_reads;
+#[cfg(feature = "action-maps")]
 pub mod users;
 #[cfg(feature = "action-maps")]
 pub use users::InputUserError;

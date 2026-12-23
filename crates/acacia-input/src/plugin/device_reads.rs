@@ -132,6 +132,29 @@ impl InputState {
         }
     }
 
+    /// The platform account of the first device `user` holds that has one.
+    #[cfg(feature = "action-maps")]
+    pub fn user_platform_user(&self, user: crate::InputUser) -> Option<crate::provider::PlatformUserId> {
+        self.user(user)
+            .ok()?
+            .paired_devices()
+            .find_map(|device| self.device_description(device)?.platform_user)
+    }
+
+    /// The name the slot's bound device shows for its control.
+    #[cfg(feature = "action-maps")]
+    pub fn binding_display_name(&self, slot: &crate::InputBindingSlot) -> Result<String, crate::BindingError> {
+        let path = self.binding_path(slot)?;
+        Ok(self.control_display_name(self.binding_device(slot)?, path))
+    }
+
+    /// The texture the slot's bound device shows for its control.
+    #[cfg(feature = "action-maps")]
+    pub fn binding_glyph(&self, slot: &crate::InputBindingSlot) -> Option<acacia_core::AssetId> {
+        let device = self.binding_device(slot).ok()??;
+        self.providers.glyph(device, self.binding_path(slot).ok()?)
+    }
+
     /// The schema hash of a custom value type; 0 for a built-in kind.
     pub fn control_schema_hash(&self, value_type: &crate::InputValueKind) -> u64 {
         #[cfg(feature = "action-maps")]

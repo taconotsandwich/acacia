@@ -25,16 +25,11 @@ pub extern "C" fn acacia_input_device_platform_user(device_id: u32) -> u64 {
 pub extern "C" fn acacia_input_user_platform_user(user_index: i32) -> u64 {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index), 0, {
-            super::user_access::read_user(user_index, |input, user| {
-                user.paired_devices()
-                    .find_map(|id| {
-                        input
-                            .providers
-                            .devices()
-                            .iter()
-                            .find(|device| device.id == id)
-                            .and_then(|device| device.platform_user)
-                    })
+            crate::read_input(|input| {
+                u32::try_from(user_index)
+                    .ok()
+                    .and_then(acacia_input::InputUser::from_index)
+                    .and_then(|user| input.user_platform_user(user))
                     .map_or(0, |user| user.value())
             })
             .unwrap_or(0)

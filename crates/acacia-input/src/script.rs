@@ -35,6 +35,8 @@ pub use crate::Keyboard;
 pub use crate::KeyboardDevice;
 pub use crate::PanGesture;
 pub use crate::PinchGesture;
+#[cfg(feature = "action-maps")]
+pub use crate::context::InputContextError;
 pub use crate::device::{InputDevice, InputDeviceChange, InputDeviceChangeKind, InputDeviceLayout, InputLayouts};
 pub use crate::device_control::{InputControl, InputControlPath, InputUsage, InputUsages};
 pub use crate::gamepad::{GamepadAxis, GamepadButton, GamepadDevice};
@@ -43,6 +45,8 @@ pub use crate::intent_log::InputIntent;
 #[cfg(feature = "action-maps")]
 pub use crate::mapping::ControlScheme;
 pub use crate::mouse::{Mouse, MouseButton, MouseDevice};
+#[cfg(feature = "action-maps")]
+pub use crate::plugin::ControlSchemeChanged;
 #[cfg(feature = "action-maps")]
 pub use crate::plugin::{ActionEvent, InputActionEvent};
 #[cfg(feature = "action-maps")]

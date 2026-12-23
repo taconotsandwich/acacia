@@ -65,9 +65,9 @@ pub extern "C" fn acacia_input_binding_glyph(key: In<'_, FfiInputBindingKey>, ou
             }
             crate::read_input(|input| {
                 let slot = resolve(input, key).ok()?;
-                let device = input.binding_device(&slot).ok()??;
-                let path = input.binding_path(&slot).ok()?;
-                Some(glyph(input, device, path, out_glyph))
+                let glyph = input.binding_glyph(&slot)?;
+                out_glyph.write(*glyph.value().as_bytes());
+                Some(1)
             })
             .ok()
             .flatten()
