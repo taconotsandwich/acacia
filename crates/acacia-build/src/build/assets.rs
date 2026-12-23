@@ -56,32 +56,48 @@ pub(super) fn project_import_service_for_build(ctx: &BuildContext) -> Result<Pro
 /// Open the build's import service with `worker` as the import worker
 /// executable, or the one beside the running tool when `None`.
 ///
-/// A strict build fails on a source bound to an importer it lacks, so it
-/// hosts the project's managed importers; a no_std build tolerates unbound
-/// sources and hosts none.
+/// The service opens without the project's managed importers. A strict build
+/// fails on a source bound to an importer it lacks, so when the project's
+/// import settings bind one that catalog cannot import, the build opens it
+/// again hosting the project's managed importers. A no_std build tolerates
+/// unbound sources and hosts none.
 pub(super) fn project_import_service_with_worker(
     ctx: &BuildContext,
     worker: Option<PathBuf>,
 ) -> Result<ProjectImportService, BuildError> {
     let target = ctx.import_target()?;
     let validation = registry_validation_mode(ctx);
-    let managed_importers = match validation {
-        RegistryValidationMode::Strict => project_managed_importers(ctx)?,
-        RegistryValidationMode::TolerateUnbound => None,
+    let open = |managed_importers: Option<acacia_import::ManagedImporterRuntime>| {
+        ProjectImportService::open_with_managed_importers(
+            &ctx.project_dir,
+            ctx.role,
+            &target,
+            validation,
+            acacia_import::ImportPreparationControl {
+                deadline: ctx.process_deadline,
+                canceled: ctx.process_cancellation.clone().unwrap_or_default(),
+                worker: worker.clone(),
+                cache_retry: ctx.import_cache_retry,
+            },
+            managed_importers,
+        )
     };
-    Ok(ProjectImportService::open_with_managed_importers(
-        &ctx.project_dir,
-        ctx.role,
-        &target,
-        validation,
-        acacia_import::ImportPreparationControl {
-            deadline: ctx.process_deadline,
-            canceled: ctx.process_cancellation.clone().unwrap_or_default(),
-            worker,
-            cache_retry: ctx.import_cache_retry,
-        },
-        managed_importers,
-    )?)
+    let service = open(None)?;
+    if validation == RegistryValidationMode::TolerateUnbound || !binds_unhosted_importers(ctx, &service)? {
+        return Ok(service);
+    }
+    service.shutdown()?;
+    Ok(open(project_managed_importers(ctx)?)?)
+}
+
+/// Whether the project's import settings bind a source the catalog of
+/// `service`, which holds no managed importer, cannot import.
+fn binds_unhosted_importers(ctx: &BuildContext, service: &ProjectImportService) -> Result<bool, BuildError> {
+    let store = ProjectImportStore::open(&ctx.project_dir)?;
+    let unbound = service
+        .catalog_snapshot()?
+        .validate_registry_for_target(store.registry(), service.target(), true)?;
+    Ok(!unbound.is_empty())
 }
 
 pub(super) fn step_import(ctx: &BuildContext, import_service: &ProjectImportService) -> Result<(), BuildError> {

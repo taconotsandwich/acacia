@@ -1,8 +1,9 @@
 //! The project's C# importers for the build's import worker.
 //!
 //! A player's own script build compiles the player flavour of the scripts,
-//! which leaves every `[AssetImporter]` out, so the import step compiles the
-//! editor flavour first, into a folder and assembly list of the build's own.
+//! which leaves every `[AssetImporter]` out, so an import step whose sources
+//! need one compiles the editor flavour first, into a folder and assembly
+//! list of the build's own.
 //! It compiles against the whole engine's editor build and the `Acacia.Editor`
 //! of the build's managed tool source: a filtered `Acacia.Editor` carries the
 //! importer API and the worker's bootstrap only when the package set holds

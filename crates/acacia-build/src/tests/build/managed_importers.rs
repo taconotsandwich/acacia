@@ -74,3 +74,36 @@ fn client_and_server_builds_import_through_the_projects_managed_importers() {
         assert_eq!(output, "table input imported", "{role:?}");
     }
 }
+
+#[test]
+fn a_strict_build_whose_assets_bind_no_managed_importer_needs_no_editor_assembly() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = dunce::canonicalize(directory.path()).unwrap();
+    std::fs::write(
+        root.join("acacia.toml"),
+        "[project]\nname = \"plain-scripts\"\n[engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
+    )
+    .unwrap();
+    let csproj = acacia_project::scaffold::ensure_csproj(&root, "plain-scripts").unwrap();
+    std::fs::write(csproj.with_file_name("Mover.cs"), "public sealed class Mover { }\n").unwrap();
+    let engine_dir = root.join("prebuilt-engine");
+    std::fs::create_dir_all(&engine_dir).unwrap();
+    std::fs::write(engine_dir.join("Acacia.Engine.dll"), b"engine").unwrap();
+    let mut ctx = BuildContext::new(
+        &root,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    ctx.managed_tool_source = acacia_paths::ManagedToolSource::EngineDir(engine_dir);
+
+    let service = assets::project_import_service_with_worker(&ctx, Some(fixture_import_worker_path()))
+        .unwrap_or_else(|error| panic!("the build could not open its import service: {error}"));
+    let imported = assets::step_import(&ctx, &service);
+    service.shutdown().unwrap();
+
+    imported.unwrap_or_else(|error| panic!("the build did not import: {error}"));
+}
