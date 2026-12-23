@@ -255,15 +255,28 @@ pub(super) fn collect_mesh_entity(
         return;
     };
 
-    let selected_mesh = input.mesh_filter.lod_mesh(lod.level);
+    // A vertex override holds deformed vertices of the primary mesh (static
+    // morphs, cloth), so an entity with one draws the primary mesh's indices
+    // at every level and never draws another level over them.
+    let vertex_buffer_override = res.vertex_overrides.and_then(|o| o.get(input.entity));
+    let selected_mesh = match vertex_buffer_override {
+        Some(_) => input.mesh_filter.mesh(),
+        None => input.mesh_filter.lod_mesh(lod.level),
+    };
     let bounds_mesh = selected_mesh.get().or_else(|| input.mesh_filter.mesh().get());
     let Some(bounds_mesh) = bounds_mesh else {
         table.clear_crossfade(input.entity);
         return;
     };
     let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds(), input.transform);
-    let Some(gpu_mesh) = resolve_lod_gpu_mesh(input.mesh_filter, lod.level, res.mesh_gpu_store, res.gpu, res.buffers)
-    else {
+    let gpu_mesh = match vertex_buffer_override {
+        Some(_) => res
+            .mesh_gpu_store
+            .get_or_upload(selected_mesh, res.gpu, res.buffers)
+            .cloned(),
+        None => resolve_lod_gpu_mesh(input.mesh_filter, lod.level, res.mesh_gpu_store, res.gpu, res.buffers),
+    };
+    let Some(gpu_mesh) = gpu_mesh else {
         table.clear_crossfade(input.entity);
         return;
     };
@@ -273,10 +286,7 @@ pub(super) fn collect_mesh_entity(
         input.transform.position(),
     );
     let moving = table.is_moving(slot);
-    let vertex_buffer_override = res.vertex_overrides.and_then(|o| o.get(input.entity));
     res.live_materials.insert(input.renderer.material());
-    // Deformed vertices belong to the current level's mesh, so an entity with
-    // a vertex override never draws another level over them.
     let incoming = if input.visible && vertex_buffer_override.is_none() && dithers_lod(&prepared) {
         incoming_lod(res, input.mesh_filter, input.transform, lod).and_then(|incoming| {
             table

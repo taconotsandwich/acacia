@@ -99,12 +99,12 @@ Package: `acacia-rendering3d`. Zone: runtime.
    formats or sample counts before anything binds them this frame.
 9. `shader-authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`). The crate forbids `unsafe`.
-10. Crossfading meshes (`LodCrossfade` non-zero) on lit, stylized or PBR
-    materials draw their current level from a primary `InstanceTable` slot
-    (`+factor`) and the next coarser level from a secondary slot (`-factor`)
-    via `lod_dither_discard`; only the current level casts shadows. Unlit,
-    authored, deformed, skinned, billboard and static draws draw one level.
-    Billboards orient per view in vertex shaders from `InstanceTable` flags.
+10. Crossfading meshes (`LodCrossfade` non-zero) on lit, stylized or PBR materials draw their current
+    level from a primary `InstanceTable` slot (`+factor`) and the next coarser level from a secondary
+    slot (`-factor`) via `lod_dither_discard`; only the current level casts shadows. Unlit, authored,
+    deformed, skinned, billboard and static draws draw one level; a mesh with a vertex override (static
+    morphs, cloth) draws its primary mesh, whose vertices the override deforms. Billboards orient per
+    view in vertex shaders from `InstanceTable` flags.
 11. A script's `draw_mesh` instances bind as one `InstanceData` storage buffer, so the executor skips a
     count past `max_storage_buffer_binding_size` with a `RenderGraphError::InvalidInstanceCount` warning
     before allocating and reserves the records fallibly; `acacia-render` does not know the record size.

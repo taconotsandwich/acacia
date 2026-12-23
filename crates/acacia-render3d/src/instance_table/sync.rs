@@ -14,6 +14,7 @@ use glam::{Mat4, Vec2, Vec3};
 
 use super::InstanceTable;
 use crate::components::{BillboardRenderer, MeshFilter, MeshRenderer};
+use crate::gpu_mesh::MeshVertexOverrideStore;
 use crate::instance_buffer::{
     INSTANCE_FLAG_BILLBOARD, billboard_bounding_radius, billboard_extents, billboard_instance_matrix, hash_material_id,
 };
@@ -192,7 +193,16 @@ fn entity_bounding_sphere(
             .map(|mesh| render_bounding_sphere(&mesh.bounds(), transform, Some(skinned)))
             .unwrap_or((transform.position(), 0.0));
     }
-    let selected = mesh_filter.lod_mesh(lod_level);
+    // A vertex override deforms the primary mesh's vertices, which the
+    // entity then draws at every level.
+    let overridden = world
+        .get_resource::<MeshVertexOverrideStore>()
+        .is_some_and(|overrides| overrides.get(entity).is_some());
+    let selected = if overridden {
+        &mesh_filter.mesh
+    } else {
+        mesh_filter.lod_mesh(lod_level)
+    };
     selected
         .get()
         .or_else(|| mesh_filter.mesh.get())

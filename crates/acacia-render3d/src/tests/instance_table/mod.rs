@@ -716,6 +716,64 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
 }
 
 #[test]
+fn a_vertex_override_keeps_the_primary_mesh_bounds_at_every_level() {
+    use crate::components::MeshFilter;
+    use crate::gpu_mesh::MeshVertexOverrideStore;
+    use acacia_core::Aabb3D;
+    use acacia_gpu::GpuBufferId;
+    use acacia_loader::Handle;
+    use acacia_mesh::Mesh;
+
+    let mesh_with_bounds = |min: Vec3, max: Vec3| -> Handle<Mesh> {
+        let handle = Handle::new(AssetId::new());
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(
+            &handle,
+            acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
+                positions: vec![min.to_array(), max.to_array()],
+                bounds: Aabb3D::new(min, max),
+                ..Default::default()
+            }),
+        );
+        handle
+    };
+    let mut world = world();
+    world.register_component::<MeshFilter>("MeshFilter");
+    let primary = mesh_with_bounds(Vec3::splat(-1.0), Vec3::splat(1.0));
+    let level = mesh_with_bounds(Vec3::ZERO, Vec3::splat(4.0));
+    let spawn_at_level_one = |world: &mut World| {
+        let entity = spawn_mesh(world, at(Vec3::ZERO));
+        world.insert(
+            entity,
+            MeshFilter {
+                mesh: primary.clone(),
+                lod_meshes: vec![level.clone()],
+            },
+        );
+        world.insert(entity, LodIndex(1));
+        entity
+    };
+    let overridden = spawn_at_level_one(&mut world);
+    let plain = spawn_at_level_one(&mut world);
+    let mut overrides = MeshVertexOverrideStore::new();
+    overrides.insert(overridden, GpuBufferId::PLACEHOLDER);
+    world.insert_resource(overrides);
+
+    frame(&mut world);
+    let t = table(&world);
+    let sphere = |entity: Entity| {
+        let record = t.record(t.slot_of(entity).unwrap());
+        (record.bounds_center, record.bounds_radius)
+    };
+    assert_eq!(
+        sphere(overridden),
+        ([0.0; 3], Vec3::splat(1.0).length()),
+        "the override's primary mesh, which the entity draws"
+    );
+    assert_eq!(sphere(plain), ([2.0; 3], Vec3::splat(2.0).length()), "the level's mesh");
+}
+
+#[test]
 fn initialize_gpu_rebinds_changed_layout_and_propagates_errors() {
     use acacia_gpu::{BindGroupStore, BufferStore, GpuBindGroupLayoutId};
 
