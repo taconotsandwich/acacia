@@ -51,7 +51,7 @@ use crate::replication::{
 #[cfg(feature = "script-bridge")]
 use crate::rpc::{RpcTarget, ScriptRpcError, ScriptRpcExecution, ScriptRpcInbox, script_commands::ScriptRpcRequest};
 
-#[cfg(feature = "interest")]
+#[cfg(feature = "replication")]
 pub use crate::interest::visibility::InterestVisibility;
 
 /// Seal supertrait holding the derive-generated wire identity and compression

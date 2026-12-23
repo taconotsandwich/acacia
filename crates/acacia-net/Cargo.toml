@@ -12,19 +12,14 @@ publish = false
 name = "acacia_net"
 
 [features]
-# Game-layer modules.
-default = ["replication", "native-script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic", "websocket"]
-replication = []
-script-replication = ["replication", "prediction", "interpolation", "authority", "rpc", "dep:acacia-node", "acacia-node/managed-scripting", "dep:acacia-loader", "acacia-binary/std", "dep:acacia-script-time", "dep:acacia-scripting-core", "dep:acacia-script-fields", "acacia-scripting-core/managed", "acacia-script-fields/managed"]
-native-script-replication = ["script-replication", "dep:acacia-script-host"]
-prediction = []
-# Interpolation smooths replicated script fields, so it implies `replication`.
-interpolation = ["replication"]
-interest = ["script-replication"]
-authority = []
+default = ["native-script-replication", "quic", "websocket"]
+# The game layer, everything above the session core: the replication of
+# scripts, RPCs, prediction, interpolation, interest and authority.
+replication = ["dep:acacia-node", "acacia-node/managed-scripting", "dep:acacia-loader", "acacia-binary/std", "dep:acacia-script-time", "dep:acacia-scripting-core", "dep:acacia-script-fields", "acacia-scripting-core/managed", "acacia-script-fields/managed"]
+# Adds Rust scripts to it, and the attributes that declare their RPCs.
+native-script-replication = ["replication", "dep:acacia-script-host"]
 dimension-2d = ["acacia-ecs/dimension-2d", "acacia-node?/dimension-2d", "acacia-scripting-core?/dimension-2d", "acacia-script-fields?/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d", "acacia-node?/dimension-3d", "acacia-scripting-core?/dimension-3d", "acacia-script-fields?/dimension-3d"]
-rpc = []
 
 # QUIC/TLS transport (quinn + rustls + rcgen + webpki-roots + tokio), on by
 # default. Disabling it drops the entire QUIC networking + crypto dependency
@@ -40,10 +35,10 @@ compress = ["dep:lz4_flex"]
 # The engine plumbing `acacia-net-ffi` builds the C ABI for the C# bridge on.
 # The browser uses it for its ECS-IR bridge while its wire transport remains
 # managed WebSocket.
-script-bridge = ["script-replication", "interest"]
+script-bridge = ["replication"]
 
-# acacia-net itself is server-side primary so the feature is a no-op
-# here today; we declare it so the workspace propagation works.
+# Gates nothing: a server and a client build the same code. The `server`
+# feature of `acacia-runtime` forwards to it.
 server = []
 
 # W9 S-C1: opt-in "trust any TLS cert" verifier. OFF by default. The
@@ -138,7 +133,7 @@ required-features = ["native-script-replication"]
 [[bench]]
 name = "authority_validation"
 harness = false
-required-features = ["authority"]
+required-features = ["replication"]
 
 [lints]
 workspace = true

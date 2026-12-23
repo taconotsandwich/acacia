@@ -12,7 +12,6 @@ pub(crate) struct SendState<'a> {
     pub bridge: &'a ReplicationBridgeSession,
     pub status: Option<acacia_ecs::Borrow<'a, EcsIrReplicationStatus>>,
     pub identity: Option<NetworkIdentity>,
-    #[cfg(feature = "interest")]
     pub interest: Option<acacia_ecs::Borrow<'a, crate::interest::InterestTracker>>,
 }
 
@@ -22,7 +21,6 @@ impl<'a> SendState<'a> {
             bridge,
             status: world.get_resource::<EcsIrReplicationStatus>(),
             identity: network_identity(world, entity),
-            #[cfg(feature = "interest")]
             interest: world.get_resource::<crate::interest::InterestTracker>(),
         }
     }
@@ -34,17 +32,9 @@ impl<'a> SendState<'a> {
     }
 
     pub(crate) fn entity_visible(&self, peer: ConnectionId, entity: Entity) -> bool {
-        #[cfg(feature = "interest")]
-        {
-            self.interest
-                .as_ref()
-                .is_none_or(|tracker| tracker.client_set(peer).any(|visible| visible == entity))
-        }
-        #[cfg(not(feature = "interest"))]
-        {
-            let _ = (peer, entity);
-            true
-        }
+        self.interest
+            .as_ref()
+            .is_none_or(|tracker| tracker.client_set(peer).any(|visible| visible == entity))
     }
 
     pub(crate) fn still_targeted(&self, peer: ConnectionId, entity: Entity, target: Option<RpcTarget>) -> bool {
@@ -52,19 +42,10 @@ impl<'a> SendState<'a> {
             None | Some(RpcTarget::All | RpcTarget::Single(_)) => true,
             Some(RpcTarget::Owner) => self.identity.is_some_and(|identity| identity.owner == Some(peer)),
             Some(RpcTarget::Others) => self.identity.is_some_and(|identity| identity.owner != Some(peer)),
-            Some(RpcTarget::Observers) => {
-                #[cfg(feature = "interest")]
-                {
-                    self.interest
-                        .as_ref()
-                        .is_some_and(|tracker| tracker.client_set(peer).any(|visible| visible == entity))
-                }
-                #[cfg(not(feature = "interest"))]
-                {
-                    let _ = (peer, entity);
-                    false
-                }
-            }
+            Some(RpcTarget::Observers) => self
+                .interest
+                .as_ref()
+                .is_some_and(|tracker| tracker.client_set(peer).any(|visible| visible == entity)),
         }
     }
 

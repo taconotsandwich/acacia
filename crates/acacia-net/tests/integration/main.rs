@@ -1,27 +1,17 @@
 //! The crate's one integration test binary.
 
-#[cfg(feature = "authority")]
+#[cfg(feature = "replication")]
 mod authority;
-#[cfg(all(
-    feature = "authority",
-    feature = "interest",
-    feature = "native-script-replication",
-    feature = "replication"
-))]
+#[cfg(feature = "native-script-replication")]
 mod cross_module;
 #[cfg(feature = "native-script-replication")]
 mod native_replication;
 mod net_core;
-#[cfg(all(feature = "interest", feature = "native-script-replication"))]
+#[cfg(feature = "native-script-replication")]
 mod rpc;
-#[cfg(all(
-    feature = "authority",
-    feature = "interest",
-    feature = "native-script-replication",
-    feature = "replication"
-))]
+#[cfg(feature = "native-script-replication")]
 mod schedule_ordering;
 #[cfg(feature = "native-script-replication")]
 mod script_support;
-#[cfg(all(feature = "authority", feature = "interest", feature = "native-script-replication"))]
+#[cfg(feature = "native-script-replication")]
 mod w45_review;

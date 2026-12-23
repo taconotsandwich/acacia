@@ -42,22 +42,22 @@ mod driver;
 mod handle;
 mod helpers;
 mod owner;
-#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 mod raw_inbox;
 
 #[cfg(feature = "tap")]
 use budgets::TypedWireBudget;
 use driver::SimulatedLink;
 pub(crate) use owner::create;
-#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 use raw_inbox::RawInboxBudget;
-#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 pub(crate) use raw_inbox::{RawInboxBuffer, RawInboxQueue};
 
-#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 pub(crate) type RawInboxEntry = (ConnectionId, ChannelKind, Vec<u8>);
 
-#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 #[derive(Default)]
 pub(crate) struct RawInboxPush {
     pub(crate) stored: bool,
@@ -170,11 +170,11 @@ pub(crate) struct RuntimeShared {
     /// frame payload into the matching raw queue *in addition* to (or
     /// instead of, depending on which is registered) the typed decoder.
     /// Decoupling avoids forcing Rust-side monomorphisation for C# types.
-    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+    #[cfg(feature = "replication")]
     pub(crate) raw_inboxes: Mutex<HashMap<MessageTypeId, RawInboxQueue>>,
     command_bytes: AtomicUsize,
     typed_inbox_bytes: Arc<AtomicUsize>,
-    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+    #[cfg(feature = "replication")]
     raw_inbox_budget: Arc<RawInboxBudget>,
     /// Engine-facing lifecycle queue drained into ECS events in EarlyUpdate.
     pub(crate) event_buffer: Mutex<VecDeque<NetEvent>>,

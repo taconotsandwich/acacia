@@ -85,7 +85,7 @@ impl NetDriver {
                     // when one is present so a Rust system observing the
                     // same type continues to work (rare in practice;
                     // useful for tests that probe both surfaces).
-                    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+                    #[cfg(feature = "replication")]
                     let raw_inbox = self
                         .shared
                         .raw_inboxes
@@ -93,11 +93,11 @@ impl NetDriver {
                         .unwrap_or_else(|e| e.into_inner())
                         .get(&frame.header.type_id)
                         .cloned();
-                    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+                    #[cfg(feature = "replication")]
                     let raw_routed = raw_inbox.is_some();
-                    #[cfg(not(any(feature = "script-bridge", feature = "script-replication")))]
+                    #[cfg(not(feature = "replication"))]
                     let raw_routed = false;
-                    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+                    #[cfg(feature = "replication")]
                     if let Some(queue) = raw_inbox {
                         let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
                         let outcome = q.push(from, channel, &frame.payload);

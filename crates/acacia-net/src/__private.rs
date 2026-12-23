@@ -9,14 +9,12 @@ pub use crate::core::wire::{
 };
 pub use crate::engine::NetMessageEngine;
 
-#[cfg(all(feature = "rpc", feature = "script-replication"))]
-pub use crate::rpc::RpcContext;
-#[cfg(feature = "rpc")]
-pub use crate::rpc::RpcTarget;
 #[cfg(feature = "native-script-replication")]
 pub use crate::rpc::generated::{
     contract_path, decode_arguments, encode_arguments, method_id_bytes, script_type_id, send as send_script_rpc,
 };
+#[cfg(feature = "replication")]
+pub use crate::rpc::{RpcContext, RpcTarget};
 
 pub fn writer_with_struct<T>(
     writer: &mut NetWriter<'_>,

@@ -1,7 +1,6 @@
 use super::dependencies::removal_baseline;
 use super::*;
 
-#[cfg(feature = "interest")]
 #[test]
 fn interest_leave_and_reentry_despawn_then_full_spawn_with_stable_identity() {
     let mut fixture = fixture();
@@ -100,7 +99,6 @@ fn interest_leave_and_reentry_despawn_then_full_spawn_with_stable_identity() {
     assert_eq!(server.last_emit_work.peer_snapshot_candidates_walked, 0);
 }
 
-#[cfg(feature = "interest")]
 #[test]
 fn interest_tracker_replacement_cannot_reuse_a_stale_membership_revision() {
     let mut fixture = fixture();

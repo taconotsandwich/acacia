@@ -14,43 +14,26 @@
 //!   runs.
 //! - `generated` is what the expansion of `#[network_methods]` calls to send and to read arguments.
 
+pub(crate) mod admission;
+pub(crate) mod budget;
+pub(crate) mod dispatch;
+pub(crate) mod entity;
+mod entity_dispatch;
+pub(crate) mod entity_send;
 #[cfg(feature = "native-script-replication")]
 pub mod generated;
-mod target;
-
-#[cfg(feature = "script-replication")]
-pub(crate) mod admission;
-#[cfg(feature = "script-replication")]
-pub(crate) mod budget;
-#[cfg(feature = "script-replication")]
-pub(crate) mod dispatch;
-#[cfg(feature = "script-replication")]
-pub(crate) mod entity;
-#[cfg(feature = "script-replication")]
-mod entity_dispatch;
-#[cfg(feature = "script-replication")]
-pub(crate) mod entity_send;
-#[cfg(feature = "script-replication")]
+mod input;
+pub(crate) mod prediction;
 pub(crate) mod registration;
-#[cfg(feature = "script-replication")]
 #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
 pub(crate) mod script_commands;
-#[cfg(feature = "script-replication")]
+mod target;
+
 pub use entity::{
     MAX_SCRIPT_RPC_PAYLOAD_BYTES, RpcContext, RpcPhase, ScriptRpcCall, ScriptRpcDirection, ScriptRpcError,
     ScriptRpcInbox, ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcWireError,
 };
-#[cfg(feature = "script-replication")]
 pub use entity_dispatch::take_script_rpc;
-#[cfg(feature = "script-replication")]
 pub use entity_send::queue_script_rpc;
-
-pub use target::RpcTarget;
-
-#[cfg(feature = "script-replication")]
-mod input;
-#[cfg(feature = "script-replication")]
 pub use input::ScriptRpcExecution;
-
-#[cfg(feature = "script-replication")]
-pub(crate) mod prediction;
+pub use target::RpcTarget;

@@ -73,7 +73,6 @@ impl<I> InputBuffer<I> {
         self.frames.iter()
     }
 
-    #[cfg(feature = "script-replication")]
     pub(crate) fn iter_mut(&mut self) -> impl Iterator<Item = &mut InputFrame<I>> {
         self.frames.iter_mut()
     }

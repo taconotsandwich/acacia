@@ -117,7 +117,6 @@ fn entity_rpc_waits_for_backpressured_spawn_and_preserves_call_order() {
     assert!(calls[0].sequence() < calls[1].sequence());
 }
 
-#[cfg(feature = "interest")]
 #[test]
 fn entity_rpc_explicit_target_outside_interest_is_rejected() {
     let (mut server, _, entity, _) = replicated_pair();

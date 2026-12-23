@@ -8,7 +8,6 @@ use acacia_script_fields::field_map::{
     reflection::canonical_network_schema_id, reflection::canonical_script_layout_fingerprint,
 };
 use acacia_scripting_core::script_packet::wire::OwnerKey;
-#[cfg(feature = "interest")]
 use glam::Vec3;
 use {
     acacia_script_fields::{GCHandle, ReferenceId, ScriptReferenceTable},
@@ -30,7 +29,6 @@ use super::server::EcsIrServerReplication;
 use super::{MAX_ECS_IR_SERVER_RETAINED_ENTITIES, MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS};
 use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 use crate::core::net::{ConnectionId, SessionRole};
-#[cfg(feature = "interest")]
 use crate::interest::{InterestConfig, InterestTracker};
 use crate::replication::bridge::{
     MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, ReplicationBridgeError,
