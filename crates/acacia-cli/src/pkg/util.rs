@@ -54,19 +54,3 @@ pub(super) fn relock_package(lockfile: &mut Lockfile, graph: &ResolvedGraph, nam
         lockfile.packages.extend(lockfile_entry(entry));
     }
 }
-
-pub(super) fn to_pascal_case(s: &str) -> String {
-    s.split(['-', '_', ' '])
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(first) => {
-                    let upper: String = first.to_uppercase().collect();
-                    upper + chars.as_str()
-                }
-            }
-        })
-        .collect()
-}

@@ -14,3 +14,4 @@ pub mod manifest;
 pub mod registry;
 pub mod resolved;
 pub mod resolver;
+pub mod scaffold;

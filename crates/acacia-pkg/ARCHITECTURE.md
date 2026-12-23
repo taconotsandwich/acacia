@@ -14,6 +14,7 @@ Package: none. Zone: tooling.
   cache and each project's checkout tree (`project_packages_dir`).
 - Owns the package boundary rules: package assets merge under `pkg://`
   keys, and package C# scripts compile from the package's own project.
+- Makes a new package's files (`scaffold`) for `acacia pkg new`.
 - Holds no command-line surface and writes no project manifest: the
   `acacia pkg` commands in `acacia-cli` edit `acacia.toml` and
   `packages.lock` and call this crate.
@@ -34,6 +35,7 @@ Package: none. Zone: tooling.
 | `local_overrides` | `LocalOverrides`: machine-local package paths per project |
 | `control`, `error` | `PackageControl` (deadline, cancellation, process runs, file locks); `PkgError` |
 | `asset_merge`, `csharp` | `merge_package_assets`, `validate_cross_boundary_refs`; `resolve_package_script_projects` and `package_assembly_name` |
+| `scaffold` | `create_package`: a new package's manifest, asset and world folders, C# project named by `package_assembly_name`, `.gitignore` and git repository, and the `global.json` SDK pin its caller hands in, as `acacia-project` owns those versions. It checks the name on its own (`PkgError::InvalidPackageName`) and never writes into a folder that exists (`PkgError::DirectoryExists`) |
 
 ## Key types
 
@@ -100,9 +102,9 @@ Package: none. Zone: tooling.
    never a Windows device name such as `NUL` or `nul.txt`. It is checked
    wherever a name enters: manifests check their own and their
    dependencies' names, `Lockfile::from_toml` every entry's name and
-   dependencies, and every `Checkout` and `GitCache` method the name it is
-   given, before it builds a path or takes a lock. So every path built
-   from a name stays under its root. A commit reaches `git archive` and
+   dependencies, every `Checkout` and `GitCache` method the name it is
+   given, and `create_package` the new package's, before it builds a path
+   or takes a lock. So every path built from a name stays under its root. A commit reaches `git archive` and
    `git show` as a revision, so `Lockfile::from_toml`, `Checkout::checkout`
    and `GitCache::read_file_at_commit` accept only a full SHA of 40 or 64
    hex digits (`is_full_commit_sha`).
@@ -123,7 +125,7 @@ Package: none. Zone: tooling.
 
 - `src/tests/` mirrors the modules. The `checkout` and
   `git_version_provider` tests build bare repositories with the `git`
-  binary; `src/tests/git_cache/control.rs` (Unix) and
+  binary, and the `scaffold` tests let it make a package's repository; `src/tests/git_cache/control.rs` (Unix) and
   `src/tests/checkout/control.rs` cover cancellation, lock budgets and
   failed publishes. `insta` snapshots pin the lockfile and merged catalog
   keys.

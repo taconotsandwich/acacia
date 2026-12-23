@@ -49,6 +49,27 @@ fn cmd_pkg_new_creates_scaffold() {
 }
 
 #[test]
+fn cmd_pkg_new_refuses_a_folder_that_exists_and_a_dot_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let taken = dir.path().join("taken");
+    std::fs::create_dir(&taken).unwrap();
+    assert!(matches!(
+        cmd_pkg_new(taken.to_str().unwrap()),
+        Err(CliError::DirectoryAlreadyExists { path }) if path == taken
+    ));
+    assert!(std::fs::read_dir(&taken).unwrap().next().is_none());
+    for name in [".", ".."] {
+        assert!(
+            matches!(
+                cmd_pkg_new(name),
+                Err(CliError::InvalidPackageName { kind: "package name", name: refused, .. }) if refused == name
+            ),
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn cmd_pkg_new_rejects_invalid_package_name() {
     let dir = tempfile::tempdir().unwrap();
     let pkg_path = dir.path().join("bad package");
@@ -318,14 +339,6 @@ fn convert_raw_deps_rejects_invalid_registry_range() {
         convert_raw_deps(&raw),
         Err(CliError::RegistryDependencyInvalidVersion { ref name, .. }) if name == "pixel-fx"
     ));
-}
-
-#[test]
-fn to_pascal_case_converts() {
-    assert_eq!(to_pascal_case("pixel-fx"), "PixelFx");
-    assert_eq!(to_pascal_case("ui-toolkit"), "UiToolkit");
-    assert_eq!(to_pascal_case("simple"), "Simple");
-    assert_eq!(to_pascal_case("my_cool_package"), "MyCoolPackage");
 }
 
 #[test]

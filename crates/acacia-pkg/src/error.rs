@@ -70,6 +70,9 @@ pub enum PkgError {
     #[error("commit `{commit}` of package `{name}` is not a full SHA of 40 or 64 hex digits")]
     InvalidCommit { name: String, commit: String },
 
+    #[error("directory {} already exists", path.display())]
+    DirectoryExists { path: PathBuf },
+
     #[error(transparent)]
     IO(#[from] std::io::Error),
 }
