@@ -155,6 +155,7 @@ acacia-app	Acacia.Engine	enum	FrameRenderMode			script
 acacia-app	Acacia.Engine	enum	FrameUpdateMode			script
 acacia-app	Acacia.Engine	enum	WindowMode			script
 acacia-app	Acacia.Engine	field	ApplicationFocusEvent	focused		script
+acacia-app	Acacia.Engine	field	ApplicationSuspendEvent	suspended		script
 acacia-app	Acacia.Engine	field	ClockState	delta_secs		script
 acacia-app	Acacia.Engine	field	ClockState	elapsed_secs		script
 acacia-app	Acacia.Engine	field	ClockState	paused		script
@@ -204,7 +205,9 @@ acacia-app	Acacia.Engine	method	Time	unscaled_delta_secs	self	script
 acacia-app	Acacia.Engine	method	Time	unscaled_total_secs	self	script
 acacia-app	Acacia.Engine	struct	AppExit			script
 acacia-app	Acacia.Engine	struct	ApplicationFocusEvent		pub_fields=focused	script
+acacia-app	Acacia.Engine	struct	ApplicationLowMemoryEvent			script
 acacia-app	Acacia.Engine	struct	ApplicationQuitEvent			script
+acacia-app	Acacia.Engine	struct	ApplicationSuspendEvent		pub_fields=suspended	script
 acacia-app	Acacia.Engine	struct	ClockState		pub_fields=scale,paused,delta_secs,elapsed_secs	script
 acacia-app	Acacia.Engine	struct	CollisionSettings			script
 acacia-app	Acacia.Engine	struct	LaunchValues			script

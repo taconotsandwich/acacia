@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_app::{
-    App, AppExit, ApplicationFocus, ApplicationSignal, ApplicationSignalCursor, FrameDemand, FrameExecution, FrameWork,
-    PlayerSettings, WebRenderScaleMode,
+    App, AppExit, ApplicationFocus, ApplicationLifecycle, ApplicationSignal, ApplicationSignalCursor, FrameDemand,
+    FrameExecution, FrameWork, PlayerSettings, WebRenderScaleMode,
 };
 use acacia_ecs::World;
 use acacia_input_core::control_path::{ControlPathInterner, InputDeviceId};
@@ -17,7 +17,7 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowDescriptor, WindowS
 use winit::dpi::PhysicalSize;
 use winit::window::Theme;
 
-use super::app_state::sync_application_focus;
+use super::app_state::{report_application_lifecycle, sync_application_focus};
 use super::frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size, web_render_scale_from_values};
 #[cfg(not(target_arch = "wasm32"))]
 use super::frame_timing::{idle_control_flow, native_frame_due, native_frame_interval};
@@ -226,16 +226,22 @@ fn moving_focus_between_two_windows_of_this_application_signals_nothing() {
     let mut cursor = ApplicationSignalCursor::new();
 
     set_window_focus(&mut world, primary, true);
-    assert_eq!(cursor.poll_world(&world), [Some(ApplicationSignal::FocusGained), None]);
+    assert_eq!(
+        cursor.poll_world(&world),
+        [None, Some(ApplicationSignal::FocusGained), None, None]
+    );
 
     // Both halves of the move land in one frame, so the cursor samples the
     // aggregate only after it has settled back to focused.
     set_window_focus(&mut world, primary, false);
     set_window_focus(&mut world, second, true);
-    assert_eq!(cursor.poll_world(&world), [None, None]);
+    assert_eq!(cursor.poll_world(&world), [None; 4]);
 
     set_window_focus(&mut world, second, false);
-    assert_eq!(cursor.poll_world(&world), [Some(ApplicationSignal::FocusLost), None]);
+    assert_eq!(
+        cursor.poll_world(&world),
+        [None, Some(ApplicationSignal::FocusLost), None, None]
+    );
 }
 
 #[test]
@@ -243,13 +249,47 @@ fn closing_the_last_focused_window_loses_application_focus() {
     let (mut world, _primary, second) = world_with_two_windows();
     let mut cursor = ApplicationSignalCursor::new();
     set_window_focus(&mut world, second, true);
-    assert_eq!(cursor.poll_world(&world), [Some(ApplicationSignal::FocusGained), None]);
+    assert_eq!(
+        cursor.poll_world(&world),
+        [None, Some(ApplicationSignal::FocusGained), None, None]
+    );
 
     world.resource_mut::<Windows>().remove(second);
     sync_application_focus(&mut world);
 
     assert!(!application_focused(&world));
-    assert_eq!(cursor.poll_world(&world), [Some(ApplicationSignal::FocusLost), None]);
+    assert_eq!(
+        cursor.poll_world(&world),
+        [None, Some(ApplicationSignal::FocusLost), None, None]
+    );
+}
+
+#[test]
+fn a_lifecycle_report_records_the_change_and_asks_for_a_frame() {
+    let mut world = World::new();
+    world.insert_resource(FrameDemand::default());
+    let mut cursor = ApplicationSignalCursor::new();
+    cursor.poll_world(&world);
+
+    report_application_lifecycle(&mut world, |lifecycle| lifecycle.set_suspended(true));
+    assert!(world.resource::<ApplicationLifecycle>().suspended());
+    assert!(world.resource::<FrameDemand>().has_update_work());
+    assert_eq!(
+        cursor.poll_world(&world),
+        [None, Some(ApplicationSignal::Suspended), None, None]
+    );
+
+    report_application_lifecycle(&mut world, ApplicationLifecycle::warn_low_memory);
+    report_application_lifecycle(&mut world, |lifecycle| lifecycle.set_suspended(false));
+    assert_eq!(
+        cursor.poll_world(&world),
+        [
+            Some(ApplicationSignal::Resumed),
+            None,
+            Some(ApplicationSignal::LowMemory),
+            None
+        ]
+    );
 }
 
 #[test]

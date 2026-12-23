@@ -8,6 +8,9 @@ internal static class EngineEventId
     internal const ushort AppQuit = 0x0000;
     internal const ushort AppFocusGained = 0x0001;
     internal const ushort AppFocusLost = 0x0002;
+    internal const ushort AppSuspended = 0x0003;
+    internal const ushort AppResumed = 0x0004;
+    internal const ushort AppLowMemory = 0x0005;
 
     // Input (0x0100..=0x01FF)
     internal const ushort InputAction = 0x0100;

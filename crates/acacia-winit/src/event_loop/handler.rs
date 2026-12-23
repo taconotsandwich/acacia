@@ -1,6 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 
+use acacia_app::ApplicationLifecycle;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_app::FrameDemand;
 use acacia_gpu::device::GpuDevice;
@@ -17,6 +18,7 @@ use winit::keyboard::PhysicalKey;
 use winit::platform::web::WindowExtWebSys;
 use winit::window::WindowId as WinitWindowId;
 
+use super::app_state::report_application_lifecycle;
 use super::input::{
     ALTGR_REPORTS_CTRL_ALT, is_command_chord, keycode_to_control_name, pointer_left_window_event, wheel_window_event,
 };
@@ -137,6 +139,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             return;
         }
         self.pointer_conventions.refresh(event_loop);
+        report_application_lifecycle(&mut self.app.world, |lifecycle| lifecycle.set_suspended(false));
         // winit reports aggregate UIApplication notifications on iOS. Only the
         // scene delegate owns that platform's window/surface lifecycle.
         #[cfg(target_os = "ios")]
@@ -148,6 +151,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         #[cfg(not(target_os = "ios"))]
         self.suspend_primary_window();
+        report_application_lifecycle(&mut self.app.world, |lifecycle| lifecycle.set_suspended(true));
+    }
+
+    fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
+        report_application_lifecycle(&mut self.app.world, ApplicationLifecycle::warn_low_memory);
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, window_id: WinitWindowId, event: WindowEvent) {

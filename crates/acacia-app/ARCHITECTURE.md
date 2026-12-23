@@ -26,10 +26,9 @@ Package: `acacia-core`. Zone: runtime.
 - Owns `LaunchValues`, the text settings a process is started with and the
   values it publishes, and the only writer and reader of the line a
   published value travels on.
-- Owns `AppExit`, the shutdown hooks, `ApplicationFocus` and the
-  `ApplicationSignalCursor` that turns focus and exit into edges.
-- Holds no domain logic; render, input, audio and the rest arrive as
-  plugins from other crates.
+- Owns `AppExit`, the shutdown hooks, `ApplicationFocus`, `ApplicationLifecycle`
+  and the `ApplicationSignalCursor` that turns them and exit into edges.
+- Holds no domain logic: render, input, audio and the rest are plugins.
 
 ## Layout
 
@@ -78,8 +77,8 @@ of which registers systems and resources. Settings load with
 `load_all_settings` from the project's settings directories. Each frame,
 `run_frame` begins the event queue frame and runs the schedule; the time
 system in `EarlyUpdate` advances `Time` unless the host already advanced
-it; then focus and exit edges are published as events. On exit the host
-calls `shutdown`.
+it; then the application signals are published as events. On exit the
+host calls `shutdown`.
 
 ## Invariants and decisions
 
@@ -93,7 +92,8 @@ calls `shutdown`.
    the same scope and prepared first, and nothing is applied if any
    step fails. A duplicate provider key panics at registration.
 4. The first `AppExit` request sets the exit code; later requests leave
-   it. The signal cursor reports quit once, and a focus loss before it.
+   it. The signal cursor reports quit once and last, focus loss before
+   suspension, and resume before focus gain.
 5. Shutdown hooks run once in reverse registration order, each under
    `catch_unwind`; failures are collected, and the result is cached for
    later calls.

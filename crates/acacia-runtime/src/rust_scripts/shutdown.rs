@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_app::{App, ApplicationFocus, ApplicationSignal, ApplicationSignalCursor};
+use acacia_app::{App, ApplicationFocus, ApplicationLifecycle, ApplicationSignal, ApplicationSignalCursor};
 use acacia_ecs::{Resource, World};
 use acacia_script_host::{
     application::run_native_application_signal, mask::Callback, registry::NativeScriptRegistry,
@@ -33,10 +33,13 @@ pub(super) fn install_application_lifecycle(app: &mut App, registry: Arc<NativeS
 fn dispatch_signals(world: &mut World, registry: &NativeScriptRegistry, shutting_down: bool) {
     let mut cursor = world.resource::<NativeApplicationCursor>().0;
     let signals = if shutting_down {
-        let focused = world
+        let focus = world
             .get_resource::<ApplicationFocus>()
-            .is_some_and(|focus| focus.focused());
-        cursor.poll(focused, true)
+            .map_or_else(Default::default, |focus| *focus);
+        let lifecycle = world
+            .get_resource::<ApplicationLifecycle>()
+            .map_or_else(Default::default, |lifecycle| *lifecycle);
+        cursor.poll(focus, lifecycle, true)
     } else {
         cursor.poll_world(world)
     };
@@ -46,6 +49,9 @@ fn dispatch_signals(world: &mut World, registry: &NativeScriptRegistry, shutting
         let callback = match signal {
             ApplicationSignal::FocusGained => Callback::OnApplicationFocusGained,
             ApplicationSignal::FocusLost => Callback::OnApplicationFocusLost,
+            ApplicationSignal::Suspended => Callback::OnApplicationSuspended,
+            ApplicationSignal::Resumed => Callback::OnApplicationResumed,
+            ApplicationSignal::LowMemory => Callback::OnLowMemory,
             ApplicationSignal::Quit => Callback::OnApplicationQuit,
         };
         run_native_application_signal(world, registry, callback);

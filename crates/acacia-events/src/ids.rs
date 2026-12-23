@@ -122,6 +122,9 @@ impl EventId {
     pub const APP_QUIT: Self = Self(EventBlock::CORE);
     pub const APP_FOCUS_GAINED: Self = Self(EventBlock::CORE + 1);
     pub const APP_FOCUS_LOST: Self = Self(EventBlock::CORE + 2);
+    pub const APP_SUSPENDED: Self = Self(EventBlock::CORE + 3);
+    pub const APP_RESUMED: Self = Self(EventBlock::CORE + 4);
+    pub const APP_LOW_MEMORY: Self = Self(EventBlock::CORE + 5);
 
     // ------------------------------------------------------------------
     // 0x0100..=0x01FF: Input

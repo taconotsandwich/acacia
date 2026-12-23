@@ -169,6 +169,9 @@ fn install_lifecycle_systems(app: &mut App, handle: &Arc<NativeScriptRegistry>) 
                 let callback = match signal {
                     ApplicationSignal::FocusGained => Callback::OnApplicationFocusGained,
                     ApplicationSignal::FocusLost => Callback::OnApplicationFocusLost,
+                    ApplicationSignal::Suspended => Callback::OnApplicationSuspended,
+                    ApplicationSignal::Resumed => Callback::OnApplicationResumed,
+                    ApplicationSignal::LowMemory => Callback::OnLowMemory,
                     ApplicationSignal::Quit => Callback::OnApplicationQuit,
                 };
                 run_native_application_signal(world, &signals, callback);

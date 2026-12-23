@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 #[cfg(target_arch = "wasm32")]
 use std::{cell::Cell, rc::Rc};
 
-use acacia_app::{ApplicationFocus, FrameDemand, FrameExecution, PlayerSettings};
+use acacia_app::{ApplicationFocus, ApplicationLifecycle, FrameDemand, FrameExecution, PlayerSettings};
 use acacia_ecs::World;
 #[cfg(target_arch = "wasm32")]
 use acacia_gpu::surface::Surface;
@@ -472,6 +472,20 @@ pub(super) fn sync_application_focus(world: &mut World) {
         let mut focus = ApplicationFocus::default();
         focus.set_focused(focused);
         world.insert_resource(focus);
+    }
+}
+
+/// Record what the platform said about the application's lifecycle: `change`
+/// edits the [`ApplicationLifecycle`] resource, inserted first if the app has
+/// none. A frame is requested so the scripting hosts deliver the change while
+/// the platform still lets the application run, though nothing is drawn.
+pub(super) fn report_application_lifecycle(world: &mut World, change: impl FnOnce(&mut ApplicationLifecycle)) {
+    if world.get_resource::<ApplicationLifecycle>().is_none() {
+        world.insert_resource(ApplicationLifecycle::default());
+    }
+    change(world.resource_mut::<ApplicationLifecycle>());
+    if let Some(demand) = world.get_resource::<FrameDemand>() {
+        demand.request_frame();
     }
 }
 

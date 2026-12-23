@@ -96,7 +96,9 @@
     <Compile Include="EngineEventId.cs" />
     <Compile Include="EngineEventPhase.cs" />
     <Compile Include="ApplicationFocusEvent.cs" />
+    <Compile Include="ApplicationLowMemoryEvent.cs" />
     <Compile Include="ApplicationQuitEvent.cs" />
+    <Compile Include="ApplicationSuspendEvent.cs" />
     <Compile Include="Physics3D/CollisionEvent3D.cs" />
     <Compile Include="Physics/CombineMode.cs" />
     <Compile Include="Physics2D/ContactPoint2D.cs" />

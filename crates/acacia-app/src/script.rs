@@ -14,4 +14,6 @@ pub use crate::TagSettings;
 pub use crate::Time;
 pub use crate::WindowMode;
 pub use crate::app::ApplicationFocusEvent;
+pub use crate::app::ApplicationLowMemoryEvent;
 pub use crate::app::ApplicationQuitEvent;
+pub use crate::app::ApplicationSuspendEvent;

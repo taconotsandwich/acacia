@@ -85,8 +85,8 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
    script host, so both see one time driver.
 7. One despawn observer fires `OnDisable` and `OnDestroy` for every
    despawn path, including timer-delayed `tick_delayed_destroys`.
-8. `OnApplicationQuit` fires once, at PostRender, so every script has run
-   Start, and always before `OnDisable` and `OnDestroy`.
+8. Application signals fire at PostRender, so every script has run Start;
+   `OnApplicationQuit` fires once, before `OnDisable` and `OnDestroy`.
 9. A cloned entity's scripts are deep copies with managed handles
    neutralized, staged through `PendingScriptFields`, so a clone never
    aliases a live managed instance.

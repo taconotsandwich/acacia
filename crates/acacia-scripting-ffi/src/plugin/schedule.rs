@@ -71,6 +71,15 @@ fn install_application_signals(app: &mut App) {
                     ScriptDispatchControl::ApplicationFocusLost,
                     CallbackMask::CB_APPLICATION_FOCUS_LOST,
                 ),
+                ApplicationSignal::Suspended => (
+                    ScriptDispatchControl::ApplicationSuspended,
+                    CallbackMask::CB_APPLICATION_SUSPENDED,
+                ),
+                ApplicationSignal::Resumed => (
+                    ScriptDispatchControl::ApplicationResumed,
+                    CallbackMask::CB_APPLICATION_RESUMED,
+                ),
+                ApplicationSignal::LowMemory => (ScriptDispatchControl::LowMemory, CallbackMask::CB_LOW_MEMORY),
                 ApplicationSignal::Quit => (
                     ScriptDispatchControl::ApplicationQuit,
                     CallbackMask::CB_APPLICATION_QUIT,
