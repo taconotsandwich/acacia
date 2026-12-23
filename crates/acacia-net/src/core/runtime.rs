@@ -64,6 +64,9 @@ pub(crate) struct RawInboxPush {
     pub(crate) stored: bool,
     pub(crate) messages_dropped: u64,
     pub(crate) bytes_dropped: u64,
+    /// Peers a lossless inbox overflowed for: a refused sender, or a peer whose
+    /// records gave way for another's. Each is disconnected.
+    pub(crate) disconnect: Vec<ConnectionId>,
 }
 
 #[cfg(all(test, feature = "tap"))]
@@ -74,7 +77,10 @@ use budgets::{
     try_reserve_bytes,
 };
 #[cfg(all(test, feature = "script-bridge"))]
-use budgets::{RAW_INBOX_BYTE_CAPACITY_PER_PEER, RAW_INBOX_GLOBAL_BYTE_CAPACITY, RAW_INBOX_QUEUE_CAPACITY_PER_PEER};
+use budgets::{
+    INBOX_QUEUE_CAPACITY, RAW_INBOX_BYTE_CAPACITY_PER_PEER, RAW_INBOX_GLOBAL_BYTE_CAPACITY,
+    RAW_INBOX_QUEUE_CAPACITY_PER_PEER,
+};
 #[cfg(test)]
 use helpers::bound_event_detail;
 #[cfg(all(test, feature = "tap"))]
