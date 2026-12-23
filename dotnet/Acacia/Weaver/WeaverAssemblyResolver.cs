@@ -3,45 +3,57 @@ using Mono.Cecil;
 namespace Acacia.Weaver;
 
 /// <summary>
-/// A Cecil assembly resolver fed exclusively by explicit reference paths.
+/// A Cecil assembly resolver that reads the files the C# compiler read.
 /// </summary>
 /// <remarks>
-/// Directory probing (the default resolver's habit of walking the target's own
-/// folder and the GAC) is deliberately avoided: the build passes the exact
-/// <c>@(ReferencePath)</c> set the compiler used, so the weaver resolves against
-/// the same assemblies the C# compiler saw and nothing else. Each reference's
-/// containing directory is registered as a search directory, and the target
-/// assembly's own directory is added so a self-referencing module resolves.
+/// The build passes the exact <c>@(ReferencePath)</c> set the compiler used. An
+/// assembly named by that set resolves to the listed file, whatever other file of
+/// the same name lies beside the target or beside another reference. The assembly
+/// being woven comes first, so its references to itself never reach a referenced
+/// copy of it. The folders of those files are searched only for an assembly the
+/// set does not name, such as a dependency of a prebuilt library that the compiler
+/// did not need.
 /// </remarks>
 public sealed class WeaverAssemblyResolver : DefaultAssemblyResolver
 {
-    public WeaverAssemblyResolver(string targetDirectory, IEnumerable<string> referencePaths)
+    private readonly Dictionary<string, string> filesByAssemblyName = new(StringComparer.OrdinalIgnoreCase);
+
+    public WeaverAssemblyResolver(string targetPath, IEnumerable<string> referencePaths)
     {
         // DefaultAssemblyResolver seeds itself with the base directory; drop it so
-        // resolution is governed only by the directories we add below.
+        // resolution is governed only by the files we add below.
         foreach (var directory in GetSearchDirectories())
         {
             RemoveSearchDirectory(directory);
         }
 
-        var seen = new HashSet<string>();
-        AddDirectory(targetDirectory, seen);
+        var directories = new HashSet<string>();
+        AddFile(targetPath, directories);
         foreach (var reference in referencePaths)
         {
-            var directory = Path.GetDirectoryName(Path.GetFullPath(reference));
-            if (!string.IsNullOrEmpty(directory))
-            {
-                AddDirectory(directory, seen);
-            }
+            AddFile(reference, directories);
         }
     }
 
-    private void AddDirectory(string directory, HashSet<string> seen)
+    public override AssemblyDefinition Resolve(AssemblyNameReference name, ReaderParameters parameters)
     {
-        var full = Path.GetFullPath(directory);
-        if (Directory.Exists(full) && seen.Add(full))
+        if (!filesByAssemblyName.TryGetValue(name.Name, out var file))
         {
-            AddSearchDirectory(full);
+            return base.Resolve(name, parameters);
+        }
+
+        parameters.AssemblyResolver ??= this;
+        return AssemblyDefinition.ReadAssembly(file, parameters);
+    }
+
+    private void AddFile(string path, HashSet<string> directories)
+    {
+        var full = Path.GetFullPath(path);
+        filesByAssemblyName.TryAdd(Path.GetFileNameWithoutExtension(full), full);
+        var directory = Path.GetDirectoryName(full);
+        if (Directory.Exists(directory) && directories.Add(directory))
+        {
+            AddSearchDirectory(directory);
         }
     }
 }

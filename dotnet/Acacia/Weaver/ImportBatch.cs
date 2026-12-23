@@ -102,8 +102,7 @@ public static class ImportBatch
     /// </summary>
     private static ImportCandidateKind Classify(string path, IReadOnlyList<string> references)
     {
-        string directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
-        using var resolver = new WeaverAssemblyResolver(directory, references);
+        using var resolver = new WeaverAssemblyResolver(path, references);
         var readerParameters = new ReaderParameters
         {
             ReadingMode = ReadingMode.Deferred,
