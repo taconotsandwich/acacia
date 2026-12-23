@@ -34,6 +34,12 @@ namespace Acacia.SourceGenerator
                 return new SerializableFieldInfo(fieldName, codeTypeName, category);
             }
 
+            // An engine mask is stored and described as its uint.
+            if (IsU32MaskType(typeSymbol))
+            {
+                return new SerializableFieldInfo(fieldName, codeTypeName, "uint");
+            }
+
             // Enum
             if (typeSymbol.TypeKind == TypeKind.Enum && typeSymbol is INamedTypeSymbol enumType)
             {
@@ -365,6 +371,8 @@ namespace Acacia.SourceGenerator
         {
             if (SerializableFieldCategories.TryGetValue(fullTypeName, out string? category))
                 return category;
+            if (IsU32MaskType(typeSymbol))
+                return "uint";
             if (typeSymbol.TypeKind == TypeKind.Enum)
                 return "enum";
             if (typeSymbol is INamedTypeSymbol nt && GeneratorTypes.InheritsFrom(nt, "AcaciaDataAsset"))
@@ -454,6 +462,8 @@ namespace Acacia.SourceGenerator
         {
             if (SerializableFieldCategories.ContainsKey(fullTypeName))
                 return true;
+            if (IsU32MaskType(typeSymbol))
+                return true;
             if (typeSymbol.TypeKind == TypeKind.Enum)
                 return true;
             if (typeSymbol is INamedTypeSymbol nt && GeneratorTypes.InheritsFrom(nt, "AcaciaDataAsset"))
@@ -479,6 +489,16 @@ namespace Acacia.SourceGenerator
             return typeSymbol is INamedTypeSymbol named && GeneratorTypes.IsExactEngineType(named, "Node");
         }
 
+        /// <summary>
+        /// True when the type is an engine mask that a field stores as its <c>uint</c>
+        /// (<see cref="ScriptFieldTagContract.IsU32MaskTypeName"/>): the same slot, tag,
+        /// descriptor and defaults as a <c>uint</c> field.
+        /// </summary>
+        private static bool IsU32MaskType(ITypeSymbol typeSymbol) =>
+            typeSymbol is INamedTypeSymbol { TypeKind: TypeKind.Struct } named
+            && named.ContainingAssembly?.Name == "Acacia.Engine"
+            && ScriptFieldTagContract.IsU32MaskTypeName(named.ClrName());
+
         private static bool IsFixedNativeField(IFieldSymbol field)
         {
             if (TryGetAssetRefType(field.Type, out _, out _))
@@ -490,7 +510,7 @@ namespace Acacia.SourceGenerator
             if (field.Type is INamedTypeSymbol componentType && GeneratorTypes.InheritsFrom(componentType, "Component"))
                 return true;
 
-            if (field.Type.TypeKind == TypeKind.Enum)
+            if (field.Type.TypeKind == TypeKind.Enum || IsU32MaskType(field.Type))
                 return true;
 
             string fullTypeName = field.Type.ClrName();

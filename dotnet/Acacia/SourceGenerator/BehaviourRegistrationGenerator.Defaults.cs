@@ -375,7 +375,7 @@ namespace Acacia.SourceGenerator
                 return "null";
             }
 
-            if (type.TypeKind == TypeKind.Enum)
+            if (type.TypeKind == TypeKind.Enum || IsU32MaskType(type))
                 return "0";
 
             switch (type.SpecialType)
@@ -462,6 +462,9 @@ namespace Acacia.SourceGenerator
             }
 
             if (TrySerializeKnownNumericsValue(operation, targetType, out json))
+                return true;
+
+            if (TrySerializeMaskValue(operation, targetType, out json))
                 return true;
 
             if (

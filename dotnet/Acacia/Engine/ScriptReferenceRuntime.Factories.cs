@@ -380,6 +380,8 @@ public static partial class ScriptReferenceRuntime
                 $"Serialized type tag {serializedTypeTag} cannot be read through boxed fixed storage."
             ),
         };
-        return managedType.IsEnum ? Enum.ToObject(managedType, value) : value;
+        return managedType.IsEnum ? Enum.ToObject(managedType, value)
+            : U32MaskFields.IsMaskType(managedType) ? U32MaskFields.FromBits(managedType, (uint)value)
+            : value;
     }
 }

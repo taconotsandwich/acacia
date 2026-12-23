@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Acacia.Engine.Serialization;
 using static Acacia.Engine.Serialization.ScriptReferenceWireEncoding;
 
 namespace Acacia.Engine;
@@ -51,7 +52,10 @@ public static partial class ScriptReferenceRuntime
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(managedType);
-        object normalized = managedType.IsEnum ? Convert.ChangeType(value, Enum.GetUnderlyingType(managedType)) : value;
+        object normalized =
+            managedType.IsEnum ? Convert.ChangeType(value, Enum.GetUnderlyingType(managedType))
+            : U32MaskFields.IsMaskType(managedType) ? U32MaskFields.ToBits(value)
+            : value;
         switch (serializedTypeTag)
         {
             case FixedTagF32:

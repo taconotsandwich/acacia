@@ -387,6 +387,7 @@
     <Compile Include="Serialization/IScriptCollectionWireComparer.cs" />
     <Compile Include="Serialization/ScriptCollectionCodec.cs" />
     <Compile Include="Serialization/ScriptCollectionComparer.cs" />
+    <Compile Include="Serialization/U32MaskFields.cs" />
     <Compile Include="CompilerServices/ScriptSerializer.cs" />
     <Compile Include="CompilerServices/StoredValueReaders.cs" />
     <Compile Include="CompilerServices/TreeReader.cs" />

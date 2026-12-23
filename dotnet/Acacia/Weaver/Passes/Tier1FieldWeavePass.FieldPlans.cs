@@ -102,6 +102,16 @@ public sealed partial class Tier1FieldWeavePass
             return underlying is null ? null : ScalarTagForType(underlying.FieldType);
         }
 
+        // An engine mask is one uint, so its bytes move under the uint tag as an enum's do.
+        if (
+            resolved is { IsValueType: true }
+            && ScriptFieldTagContract.IsU32MaskTypeName(resolved.FullName)
+            && string.Equals(resolved.Module.Assembly.Name.Name, EngineAssemblyName, StringComparison.Ordinal)
+        )
+        {
+            return ScriptFieldTagContract.U32;
+        }
+
         return type.FullName switch
         {
             "System.Single" => 0,

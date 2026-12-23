@@ -121,7 +121,10 @@ internal sealed partial class ScriptCollectionCodec<T>
             throw new InvalidOperationException(
                 $"Reference collection tag {tag} requires a reference-specialized shim factory."
             );
-        Type actualType = typeof(T).IsEnum ? Enum.GetUnderlyingType(typeof(T)) : typeof(T);
+        Type actualType =
+            typeof(T).IsEnum ? Enum.GetUnderlyingType(typeof(T))
+            : U32MaskFields.IsMaskType(typeof(T)) ? typeof(uint)
+            : typeof(T);
         Type expectedType = ClrTypeForTag(tag);
         if (actualType != expectedType)
             throw new InvalidOperationException(
