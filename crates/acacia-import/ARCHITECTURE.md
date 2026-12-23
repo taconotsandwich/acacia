@@ -130,17 +130,17 @@ Commit writes one generation and morph bindings.
 
 ## Testing
 
-- `src/tests/` covers planning, claims, batch graphs, progress, scheduling,
-  cache and retry, state, Stage 2, worker lifecycle, catalog scoping,
-  service, failed loads, built-in importers, the authoring registry, watcher
-  and rename detection.
+- `src/tests/` covers planning, claims, batch graphs, progress, scheduling, cache
+  and retry, state, Stage 2, worker lifecycle, catalog scoping, service, failed
+  loads, built-in importers, the authoring registry, watcher and rename detection.
 - `tests/integration/` runs `acacia-import-worker` end-to-end: worker
-  contracts, package importers (`import_*`), `tests/fixtures/import_model_parity/`.
+  contracts, package importers (`import_*`), `tests/fixtures/import_model_parity/`
+  and the game importer plugin `tests/fixtures/native-importer-workflow/`,
+  which `acacia-editor-runtime` tests also load into Play.
 - Steps: `breadth.acacia-import` (`import-worker-fixtures`),
   `breadth.acacia-import.shader-compiler`, `import.graph-pipeline`,
-  `import.model-parity`, `import.sprite`, `import.terrain`,
-  `import.ui-documents`, `isolation.import-default-check`,
-  `isolation.editor-only-lint`.
+  `import.model-parity`, `import.sprite`, `import.terrain`, `import.ui-documents`,
+  `isolation.import-default-check`, `isolation.editor-only-lint`.
 
 ## Entry points
 
