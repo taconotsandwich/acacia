@@ -88,6 +88,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-navigation-core-editor"
         | "acacia-navigation2d-editor"
         | "acacia-navigation3d-editor"
+        | "acacia-net-editor"
         | "acacia-obj"
         | "acacia-package-editor-fixture"
         | "acacia-persistence-editor"

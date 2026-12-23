@@ -13,6 +13,8 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
         feature = "editor-package-acacia-navigation3d"
     ))]
     acacia_navigation_core_editor::register(_registry);
+    #[cfg(feature = "editor-package-acacia-networking")]
+    acacia_net_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     acacia_rendering2d_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-rendering3d")]

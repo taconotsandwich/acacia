@@ -733,11 +733,14 @@ description = "Sessions, transports, replication-facing APIs, and network diagno
 kind = "optional"
 domain = "feature"
 requires = ["acacia-core"]
-crates = ["acacia-net", "acacia-net-derive", "acacia-net-ffi", "acacia-net-cdylib"]
+crates = ["acacia-net", "acacia-net-derive", "acacia-net-editor", "acacia-net-ffi", "acacia-net-cdylib"]
+editor_crates = ["acacia-net-editor"]
 runtime_features = ["acacia-networking"]
 server_runtime_features = ["acacia-networking"]
 editor_features = ["editor-package-acacia-networking"]
 runtime_feature_entries = ["dep:acacia-net", "acacia-net/replication", "dep:acacia-net-ffi"]
+editor_cli_feature_entries = ["dep:acacia-net-editor", "acacia-net-editor/host"]
+editor_app_feature_entries = ["acacia-net-editor/host"]
 facade_features = ["acacia-networking"]
 facade_feature_entries = ["dep:acacia-net", "acacia-script-rs?/replication"]
 

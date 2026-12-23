@@ -120,6 +120,7 @@ default	-	-	acacia-navigation3d	-	-	1200	none	none
 default	-	-	acacia-navigation3d-editor	test|-p|acacia-navigation3d-editor|--features|world-view	-	600	none	none
 default	-	-	acacia-navigation3d-ffi	test|-p|acacia-navigation3d-ffi|--features|test-fixtures	-	1200	none	none
 default	-	-	acacia-net	test|-p|acacia-net|--features|script-bridge	-	1200	none	none
+default	-	-	acacia-net-editor	test|-p|acacia-net-editor|--features|host	-	600	none	none
 default	-	-	acacia-node	test|-p|acacia-node|--features|authoring	-	600	none	none
 default	-	-	acacia-obj	test|-p|acacia-obj|--no-default-features|--features|mesh	-	600	none	none
 default	-	-	acacia-paths	-	-	300	none	none

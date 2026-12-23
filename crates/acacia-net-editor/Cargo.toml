@@ -1,0 +1,32 @@
+[package]
+name = "acacia-net-editor"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+
+[features]
+default = []
+host = [
+    "dep:acacia-asset",
+    "dep:acacia-editor",
+    "dep:acacia-project",
+]
+
+[dependencies]
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-asset = { path = "../acacia-asset", default-features = false, optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-project = { path = "../acacia-project", optional = true }
+
+[dev-dependencies]
+acacia-engine-packages = { path = "../acacia-engine-packages" }
+tempfile.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["host"]
+
+[lints]
+workspace = true

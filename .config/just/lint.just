@@ -450,6 +450,7 @@ _lint-editor *args:
         -p acacia-navigation-core-editor \
         -p acacia-navigation2d-editor \
         -p acacia-navigation3d-editor \
+        -p acacia-net-editor \
         -p acacia-package-editor-fixture \
         -p acacia-persistence-editor \
         -p acacia-physics2d-editor \
@@ -482,6 +483,7 @@ _lint-editor *args:
         --features acacia-audio-session-editor/tweening \
         --features acacia-audio-workspace-editor/shell \
         --features acacia-behavior-editor/runtime \
+        --features acacia-net-editor/host \
         --features acacia-persistence-editor/runtime \
         --features acacia-rendering2d-editor/runtime \
         --features acacia-rendering3d-editor/project-tests \

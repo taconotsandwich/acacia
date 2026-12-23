@@ -184,6 +184,7 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-persistence-editor",
     "acacia-video-editor",
     "acacia-navigation-core-editor",
+    "acacia-net-editor",
     "acacia-input-editor",
     "acacia-window-editor",
     "acacia-zone-editor",
