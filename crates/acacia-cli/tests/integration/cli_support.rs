@@ -1,3 +1,8 @@
+#[cfg(unix)]
+use std::{
+    ffi::OsString,
+    process::{Command, ExitStatus, Stdio},
+};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -22,6 +27,51 @@ pub(super) fn recorded_job(project: &Path) -> Option<Job> {
         .collect::<Vec<_>>();
     assert!(sessions.len() <= 1, "{sessions:?}");
     JobStore::read(project, JobId::new(sessions.first()?, 1).as_str())
+}
+
+/// Run `command` until `ready`, then send it up to `signals` Ctrl-C until it ends.
+#[cfg(unix)]
+pub(super) fn interrupted(command: &mut Command, mut signals: usize, ready: &dyn Fn() -> bool) -> ExitStatus {
+    use std::os::unix::process::CommandExt;
+
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            return status;
+        }
+        assert!(Instant::now() < deadline, "Ctrl-C did not end {command:?}");
+        if signals > 0 && ready() {
+            signals -= 1;
+            // SAFETY: `kill` is given the id of a child this test owns and has not reaped.
+            assert_eq!(unsafe { libc::kill(child.id() as i32, libc::SIGINT) }, 0);
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// A `PATH` whose `cargo` and `rustc` leave their process id in the file
+/// `started` in `directory`, then outlast any test.
+#[cfg(unix)]
+pub(super) fn tools_that_never_end(directory: &Path) -> OsString {
+    use std::os::unix::fs::PermissionsExt;
+
+    for tool in ["cargo", "rustc"] {
+        let tool = directory.join(tool);
+        fs::write(
+            &tool,
+            "#!/bin/sh\necho $$ > \"${0%/*}/part\"\nmv \"${0%/*}/part\" \"${0%/*}/started\"\nexec /bin/sleep 60\n",
+        )
+        .unwrap();
+        fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let inherited = std::env::var_os("PATH").unwrap();
+    std::env::join_paths(std::iter::once(directory.to_path_buf()).chain(std::env::split_paths(&inherited))).unwrap()
 }
 
 pub(super) fn decode_hex(encoded: &str) -> Vec<u8> {

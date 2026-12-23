@@ -15,7 +15,9 @@ pub use error::EditorCliError;
 pub use host::serve_headless;
 pub use interface::{EditorAction, cmd_editor};
 
-fn initialize_editor_registry() {
+/// Load the route registry with the authoring routes of the engine packages in
+/// this build.
+pub fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(package_editors::register);
 }
 

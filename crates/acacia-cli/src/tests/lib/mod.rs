@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+pub(crate) mod open_editor;
+
 /// `value` as a reader of its JSON text gets it, whose floats can differ from
 /// the written ones in their last bit. A value read from a file equals this one.
 pub(crate) fn read_back(value: &serde_json::Value) -> serde_json::Value {

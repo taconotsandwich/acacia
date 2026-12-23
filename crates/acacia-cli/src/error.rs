@@ -22,7 +22,7 @@ pub enum CliError {
     Mcp(#[from] acacia_editor_mcp::McpServerError),
 
     #[cfg(feature = "acacia-agent")]
-    #[error("select an editor with --project or --socket")]
+    #[error("select a project with --project, or an editor with --socket")]
     McpTargetMissing,
 
     #[cfg(feature = "acacia-agent")]
@@ -120,11 +120,44 @@ pub enum CliError {
     #[error("cancelled")]
     Cancelled,
 
+    /// The router, or the process a run was sent to, does not take the run.
+    #[error(transparent)]
+    RouteRefused(#[from] acacia_scripting_tools::RouteError),
+
+    #[error(transparent)]
+    EditorClient(Box<acacia_editor_client::EditorClientError>),
+
+    /// A route failed whose error only its message is left of: another process
+    /// ran it, or its owner answers with a message.
+    #[error("{message}")]
+    RouteFailed { message: String },
+
+    #[error("job '{job}' is done, and its result was too large to keep")]
+    ResultLost { job: acacia_editor_protocol::jobs::JobId },
+
     #[error("the acacia command line serves no route '{api}'")]
     RouteNotServed { api: String },
 
+    #[cfg(feature = "build")]
     #[error(transparent)]
     RouteArguments(#[from] acacia_editor_protocol::routes::RouteArgumentError),
+
+    #[error("the arguments of a run take at most {} MiB", acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES >> 20)]
+    ArgumentsTooLarge,
+
+    #[error("cannot read the arguments in {}: {source}", .path.display())]
+    ArgumentsFile {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error("cannot enter project '{}': {source}", .path.display())]
+    ProjectFolder {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
 
     #[error("this route needs a project")]
     ProjectRequired,
@@ -326,6 +359,12 @@ impl From<acacia_import_cli::ImportCliError> for CliError {
 impl From<acacia_project::scaffold::ProjectError> for CliError {
     fn from(error: acacia_project::scaffold::ProjectError) -> Self {
         Self::Project(Box::new(error))
+    }
+}
+
+impl From<acacia_editor_client::EditorClientError> for CliError {
+    fn from(error: acacia_editor_client::EditorClientError) -> Self {
+        Self::EditorClient(Box::new(error))
     }
 }
 

@@ -37,7 +37,7 @@ pub(crate) fn run_of_session_job(services: &EditorServices, job: EditorJobId) ->
 fn adopt(services: &EditorServices, jobs: &mut Jobs, job: &EditorJobSnapshot) -> String {
     jobs.next += 1;
     let sequence = jobs.next;
-    let id = JobId::new(services.agentic_board.events().id(), sequence).to_string();
+    let id = JobId::new(services.agentic_board.jobs.events().id(), sequence).to_string();
     let mut run = Run {
         adopted: true,
         queued_at_ms: job.queued_at_ms,
@@ -46,7 +46,7 @@ fn adopt(services: &EditorServices, jobs: &mut Jobs, job: &EditorJobSnapshot) ->
     run.follow(job.id);
     run.show_followed(job);
     services.session().borrow_mut().add_run_job(run.shown());
-    services.agentic_board.post(run.posted(), run.project.as_deref());
+    services.agentic_board.jobs.post(run.posted(), run.project.as_deref());
     services.background().hand_over_run(job.id, &id);
     jobs.runs.insert(sequence, run);
     id

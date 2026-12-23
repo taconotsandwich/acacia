@@ -2,7 +2,10 @@
 //! its project loads.
 
 use super::*;
-use acacia_editor_protocol::routes::{BuiltinRoute, Route, RouteSpec};
+use acacia_editor_protocol::{
+    EditorHostValue,
+    routes::{BuiltinRoute, Route, RouteSpec},
+};
 
 /// The built-in tool named `api`, when any thread can answer it.
 fn off_thread_route(api: &str) -> Option<(&'static RouteSpec, BuiltinRoute)> {
@@ -49,9 +52,11 @@ impl Question {
         request: &EditorHostRequest,
     ) -> Result<Value, RouteError> {
         match self {
-            Self::Observe => board.observe(decode(request)?, open_project(snapshot).as_deref()),
+            Self::Observe => board
+                .jobs
+                .observe(decode_arguments(request)?, open_project(snapshot).as_deref()),
             Self::Run(spec, route) => {
-                let args: RunArguments = decode(request)?;
+                let args: RunArguments = decode_arguments(request)?;
                 if let Some(refusal) = Access::of(&args).refusal(&route_descriptor(spec)) {
                     return Err(refusal);
                 }
@@ -61,12 +66,12 @@ impl Question {
                 Ok(match route {
                     BuiltinRoute::JobsCancel => value,
                     BuiltinRoute::JobsReadArtifact | BuiltinRoute::Status | BuiltinRoute::Close => {
-                        already_over(spec.api, value)
+                        json!(Job::already_over(spec.api, value))
                     }
                 })
             }
             Self::Route(spec, route) => {
-                let args = decode(request)?;
+                let args: Value = decode_arguments(request)?;
                 check_arguments(spec, &args)?;
                 answer(board, snapshot, route, args)
             }
@@ -93,7 +98,9 @@ fn answer(
 ) -> Result<Value, RouteError> {
     let project = open_project(snapshot);
     match route {
-        BuiltinRoute::JobsCancel => board.cancel(args["jobId"].as_str().unwrap_or_default(), project.as_deref()),
+        BuiltinRoute::JobsCancel => board
+            .jobs
+            .cancel(args["jobId"].as_str().unwrap_or_default(), project.as_deref()),
         BuiltinRoute::JobsReadArtifact => JobStore::read_artifact(project.as_deref(), args),
         BuiltinRoute::Status => Ok(board.status(snapshot)),
         BuiltinRoute::Close => {
@@ -105,24 +112,4 @@ fn answer(
 
 pub(super) fn open_project(snapshot: &EditorPanelSnapshot) -> Option<PathBuf> {
     (!snapshot.project_path.is_empty()).then(|| PathBuf::from(&snapshot.project_path))
-}
-
-/// The answer of a tool that belongs to no run: nothing to wait for or observe.
-fn already_over(id: &str, value: Value) -> Value {
-    let now_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64;
-    json!(Job {
-        job_id: JobId::from_text(id),
-        label: id.to_owned(),
-        status: JobStatus::Succeeded,
-        progress_percent: 100,
-        message: format!("Completed {id}."),
-        cancellation_requested: false,
-        result: Some(json!({"value":value})),
-        queued_at_ms: now_ms,
-        started_at_ms: Some(now_ms),
-        duration_ms: Some(0.0),
-    })
 }

@@ -17,7 +17,7 @@ use crate::error::CliError;
 
 /// The arguments of the test list and test run routes; the list route takes
 /// the selection and the format only.
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct TestArguments {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -88,6 +88,21 @@ impl TestArguments {
             update_baselines: self.update_baselines.unwrap_or_default(),
             ..TestRunRequest::new(project)
         }
+    }
+
+    /// These arguments for an editor. It finds every path from any working
+    /// directory, and prints nothing: a format would print to its Console.
+    pub(super) fn for_editor(&self) -> io::Result<Self> {
+        let absolute = |path: &Option<PathBuf>| path.as_ref().map(std::path::absolute).transpose();
+        Ok(Self {
+            artifact_root: absolute(&self.artifact_root)?,
+            contracts: absolute(&self.contracts)?,
+            coverage_report: absolute(&self.coverage_report)?,
+            json_report: absolute(&self.json_report)?,
+            junit_report: absolute(&self.junit_report)?,
+            format: None,
+            ..self.clone()
+        })
     }
 
     /// What the call prints as it goes: standard output when it names a format,

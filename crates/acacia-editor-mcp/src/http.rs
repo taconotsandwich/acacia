@@ -3,12 +3,11 @@
 //! another machine can reach, and what stdio over a locally launched child
 //! process cannot offer at all.
 //!
-//! Every HTTP session shares one [`EditorMcpServer`]: there is one host behind
-//! this process, and concurrent agents' calls each hold a connection of their
-//! own to it while they are in flight.
+//! Every HTTP session shares one [`ToolHost`], so a client that connects again
+//! still finds the jobs an earlier session started.
 //!
-//! Whoever reaches this endpoint controls the editor, so a listener bound
-//! anywhere but loopback requires `Authorization: Bearer <token>` on every
+//! Whoever reaches this endpoint controls the editor and runs builds on this
+//! machine, so a listener bound anywhere but loopback requires `Authorization: Bearer <token>` on every
 //! request: the token supplied in [`HttpOptions::token`], or a fresh one written
 //! to a file only this user can read. A loopback listener requires a token only
 //! when one was supplied.
@@ -44,8 +43,7 @@ use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 use tower::ServiceExt;
 
-use crate::server::EditorMcpServer;
-use acacia_editor_client::EditorClient;
+use crate::{host::ToolHost, server::EditorMcpServer};
 
 /// Where the transport binds when no address is asked for: loopback, port 8422.
 /// It hands whoever reaches it full control of a live editor, so it stays on the
@@ -197,13 +195,13 @@ impl std::error::Error for HttpTransportError {
 /// Bind the transport, settle the bearer tokens its bound address needs, and
 /// serve until the listener fails. Binding first means a port of 0 names the
 /// token file after the port it actually got.
-pub async fn serve(options: HttpOptions, client: EditorClient) -> Result<(), HttpTransportError> {
+pub async fn serve(options: HttpOptions, host: Arc<dyn ToolHost>) -> Result<(), HttpTransportError> {
     let listener = bind(options.address).await?;
     let bound = listener.local_addr().map_err(HttpTransportError::LocalAddr)?;
     let supplied = |token: Option<String>| token.filter(|token| !token.is_empty());
     let dir = acacia_paths::runtime::ensure_runtime_dir().map_err(HttpTransportError::RuntimeDir)?;
     let access = access_for(bound, supplied(options.token), supplied(options.read_only_token), &dir)?;
-    serve_on(listener, client, access, options.tls).await
+    serve_on(listener, host, access, options.tls).await
 }
 
 /// The tokens a listener at `address` requires.
@@ -277,10 +275,10 @@ pub async fn bind(address: SocketAddr) -> Result<TcpListener, HttpTransportError
         .map_err(|source| HttpTransportError::Bind { address, source })
 }
 
-/// Serve MCP on an already bound listener, for the host `client` targets.
+/// Serve MCP on an already bound listener, with the answers of `host`.
 pub async fn serve_on(
     listener: TcpListener,
-    client: EditorClient,
+    host: Arc<dyn ToolHost>,
     access: Access,
     tls: Option<TlsFiles>,
 ) -> Result<(), HttpTransportError> {
@@ -289,7 +287,7 @@ pub async fn serve_on(
     let acceptor = tls.as_ref().map(tls_acceptor).transpose()?;
     let scheme = if acceptor.is_some() { "https" } else { "http" };
     eprintln!("acacia-editor-mcp: serving MCP on {scheme}://{address}{MCP_PATH}");
-    let router = router(client, address, scheme, access);
+    let router = router(host, address, scheme, access);
     match acceptor {
         Some(acceptor) => serve_tls(listener, acceptor, router).await,
         None => axum::serve(listener, router).await.map_err(HttpTransportError::Serve),
@@ -345,7 +343,7 @@ async fn serve_tls(listener: TcpListener, acceptor: TlsAcceptor, router: Router)
     }
 }
 
-fn router(client: EditorClient, address: SocketAddr, scheme: &str, access: Access) -> Router {
+fn router(host: Arc<dyn ToolHost>, address: SocketAddr, scheme: &str, access: Access) -> Router {
     let mount = |server: EditorMcpServer| {
         let service: StreamableHttpService<EditorMcpServer, LocalSessionManager> = StreamableHttpService::new(
             move || Ok(server.clone()),
@@ -356,8 +354,8 @@ fn router(client: EditorClient, address: SocketAddr, scheme: &str, access: Acces
     };
     let read_only = access
         .read_only
-        .map(|token| (token, mount(EditorMcpServer::read_only(client.fork()))));
-    let router = mount(EditorMcpServer::new(client));
+        .map(|token| (token, mount(EditorMcpServer::read_only(Arc::clone(&host)))));
+    let router = mount(EditorMcpServer::new(host));
     match access.full {
         Some(full) => router.layer(middleware::from_fn_with_state(Gate { full, read_only }, require_token)),
         None => router,

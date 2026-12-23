@@ -89,7 +89,7 @@ async fn timed_out_edits_release_the_connection_without_replay() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");
     let (mut events, shell) = stalled_editor(&path);
-    let (mut client, _) = McpClient::connect(EditorClient::new(path)).await;
+    let (mut client, _) = McpClient::connect(editor::on(&path)).await;
     client
         .send(&send_tool(100, api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE))
         .await;
@@ -121,7 +121,7 @@ async fn cancellation_drops_every_edit_in_flight() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");
     let (mut events, shell) = stalled_editor(&path);
-    let (mut client, _) = McpClient::connect(EditorClient::new(path)).await;
+    let (mut client, _) = McpClient::connect(editor::on(&path)).await;
     let create = api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE.to_owned();
     let select = api::EDITOR_SESSION_SELECTION_SET.to_owned();
     client.send(&send_tool(100, &create)).await;

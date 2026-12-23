@@ -4,7 +4,10 @@ use serde_json::json;
 
 use acacia_scripting_tools::RouteError;
 
-use super::{AgenticCall, Caller, ListArguments, MAX_MESSAGE_BYTES, RunArguments, SessionRegistration};
+use super::{
+    AgenticCall, Caller, DEFAULT_RUN_MAX_BYTES, ListArguments, MAX_MESSAGE_BYTES, MAX_RUN_MAX_BYTES, MIN_RUN_MAX_BYTES,
+    ObserveArguments, RunArguments, SessionRegistration,
+};
 
 #[test]
 fn message_byte_limit_is_sixteen_mebibytes() {
@@ -93,16 +96,14 @@ fn run_arguments_resolve_single_operation_and_batch_calls() {
 }
 
 #[test]
-fn a_client_caller_is_the_default_and_stays_off_the_wire() {
+fn what_a_caller_left_out_stays_off_the_wire_and_a_client_caller_is_the_default() {
+    assert_eq!(serde_json::to_value(ListArguments::default()).unwrap(), json!({}));
+    assert_eq!(serde_json::to_value(RunArguments::default()).unwrap(), json!({}));
+    assert_eq!(serde_json::to_value(ObserveArguments::default()).unwrap(), json!({}));
+    let guarded = json!({"operation":"x","maxBytes":4096,"atomic":true,"expectRevision":0,"readOnly":true});
+    let run: RunArguments = serde_json::from_value(guarded.clone()).unwrap();
+    assert_eq!(serde_json::to_value(run).unwrap(), guarded);
     assert_eq!(Caller::default(), Caller::Client);
-    assert_eq!(
-        serde_json::to_value(ListArguments::default()).unwrap().get("caller"),
-        None
-    );
-    assert_eq!(
-        serde_json::to_value(RunArguments::default()).unwrap().get("caller"),
-        None
-    );
     let list: ListArguments = serde_json::from_value(json!({"caller":"client"})).unwrap();
     assert_eq!(list.caller, Caller::Client);
 }
@@ -159,4 +160,22 @@ fn list_tools_narrows_by_query_and_pages() {
     assert!(list(json!({"operation": "Alpha.Two", "schema": true})).unwrap()["tools"][0]["inputSchema"].is_object());
     assert_eq!(list(json!({"operation": "Nope"})).unwrap_err().message, "Nope");
     assert_eq!(list(json!({"limit": 0})).unwrap_err().code, "invalid_arguments");
+}
+
+#[test]
+fn the_text_budget_of_a_run_is_in_bounds() {
+    let budget = |max_bytes| {
+        RunArguments {
+            max_bytes,
+            ..Default::default()
+        }
+        .bounded_max_bytes()
+    };
+    assert_eq!(budget(None), Ok(DEFAULT_RUN_MAX_BYTES));
+    for bytes in [MIN_RUN_MAX_BYTES, MAX_RUN_MAX_BYTES] {
+        assert_eq!(budget(Some(bytes)), Ok(bytes));
+    }
+    for bytes in [MIN_RUN_MAX_BYTES - 1, MAX_RUN_MAX_BYTES + 1] {
+        assert_eq!(budget(Some(bytes)).unwrap_err().code, "invalid_arguments");
+    }
 }

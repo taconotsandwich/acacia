@@ -1,81 +1,85 @@
 # acacia-editor-mcp
 
-A Model Context Protocol server that lets an agent drive a running editor
-or a headless authoring session. It forwards each tool call to the
-control socket of the one editor it targets. `acacia mcp` serves it.
+A Model Context Protocol server that lets an agent work on a project, in
+its open editor and without one. It hands each tool call to the host it
+was given, which knows where the call's route runs. `acacia mcp` serves
+it.
 
 Package: `acacia-agent`. Zone: tooling.
 
 ## Responsibilities
 
-- `serve` finds the one editor its `McpOptions` name, by its socket or by
-  the project it has open, through `resolve_target`, then serves it.
+- `serve` answers MCP clients with what a `ToolHost` answers, over the
+  `Transport` it is given: the pipes of one stdio client, or streamable
+  HTTP at `/mcp` with `HttpOptions`, optionally behind TLS.
 - Serves the tools `list`, `run` and `observe` defined by
-  `agentic::editor_tool_definitions`, each mapped to the host call of
-  the same name.
-- Serves MCP over stdio by default, or over streamable HTTP at `/mcp`
-  when given `HttpOptions`, optionally behind TLS.
+  `agentic::editor_tool_definitions`, each a `ToolCall` with checked
+  arguments.
 - Guards the HTTP transport with bearer tokens: a full token and an
   optional read-only token.
-- Reads no command line and no environment: `acacia-cli`'s `mcp` module
-  fills the options.
+- Runs no route and looks for no editor, and reads no command line and
+  no environment: `acacia-cli`'s `mcp` module holds the host, over the
+  router of its command line, and fills the options.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| crate root | `McpOptions`, `serve`: the runtime, target resolution, and the stdio transport |
+| crate root | `Transport`, `serve`: the runtime and the stdio transport |
+| `host` | `ToolHost`, the trait the server is handed, with `HostError` |
 | `error` | `McpServerError` |
 | `server` | `EditorMcpServer`, the `rmcp` handler, and `REQUEST_TIMEOUT` |
-| `tools` | `tool_list`, `build_request`, `ToolRequestError`, `call_tool` and image extraction |
+| `tools` | `tool_list`, `ToolCall`, `ToolRequestError`, `call_tool` and image extraction |
 | `http` | `HttpOptions`, `TlsFiles`, `DEFAULT_HTTP_ADDRESS`, `serve`, `bind`, `serve_on`, `access_for`, `Access`, `HttpToken`, `HttpTransportError`, the token gate and the TLS accept loop |
 
 ## Key types
 
-- `McpOptions`: the target and the transport of one server;
-  `HttpOptions` holds the address, TLS files and tokens.
-- `EditorMcpServer`: one handler over one targeted `EditorClient`.
-  Clones share that client; each call forks a connection of its own, so
-  calls in flight run side by side.
+- `ToolHost`: answers a `ToolCall` with the `EditorHostResponse` an
+  editor would give. A refusal is such an answer; a `HostError` says that
+  nobody answered.
+- `EditorMcpServer`: one handler over one shared `ToolHost`, whose clones
+  answer calls in flight side by side.
 - `Access`: the full and read-only tokens a listener requires.
 
 ## Invariants and decisions
 
-1. A missing target is an error, never a guess.
+1. The server blocks its one thread on nothing: a host's answer is a
+   future, and work that takes long is a job the host answers at once.
 2. A tool call is cut off after `REQUEST_TIMEOUT` (35 seconds, longer
    than the longest `observe` wait) or on cancellation. Both are
    checked before the operation, and an interrupted call is reported as
    uncertain and never replayed.
-3. Editor failures and terminal job states other than success come back
-   as tool error results, not protocol errors. Each `pngBase64` field
-   becomes an image content block.
+3. Failures and terminal job states other than success come back as tool
+   error results, not protocol errors. Each `pngBase64` field becomes an
+   image content block.
 4. `DEFAULT_HTTP_ADDRESS` is loopback, port 8422. Off loopback a token
    is always required: the supplied one, or a random one written to a
    file only this user can read. `serve` refuses plain HTTP off loopback
    unless `allow_plain` is set.
 5. A read-only token reaches a server of its own that marks every run
-   `readOnly`, and the session decides what counts as reading.
-6. Every `list` and `run` the server forwards states `Caller::Agent`, so the
-   editor lists and runs only the routes marked for agents; a caller cannot
-   state otherwise.
-7. The editor registry is initialized empty: this process names no
-   routes of its own.
+   `readOnly`. Whoever runs the route refuses it unless it is a query,
+   whatever its scope.
+6. Every `list` and `run` states `Caller::Agent`, so only the routes
+   marked for agents are listed and run; a client cannot state otherwise.
+7. `serve` installs an empty editor registry unless its process has
+   installed one: this crate names no routes of its own.
 
 ## Dependencies
 
-- `acacia-editor-client`, `acacia-editor-protocol`, `acacia-paths`,
-  `rmcp`, `axum`, `hyper`, `tokio-rustls`, `rustls`, `tokio`.
+- `acacia-editor-protocol`, `acacia-paths`, `rmcp`, `axum`, `hyper`,
+  `tokio-rustls`, `rustls`, `tokio`; `acacia-editor-client` for tests.
 - Dependent: `acacia-cli`, behind its `acacia-agent` feature.
 
 ## Testing
 
-- `src/tests/`: what `serve` refuses, request building, tool results and
-  token access, against test hosts.
+- `src/tests/`: what `serve` refuses, the check of a call, tool results
+  and token access, against test hosts.
 - `acacia-cli`'s `tests/integration/mcp.rs` runs the server as a process,
-  over stdio and HTTP; its `editor_sessions/agent_tasks.rs` runs agent
-  tasks against a real headless session.
+  over stdio and HTTP; its `editor_sessions/agent_routes.rs` runs routes
+  of each scope with each kind of editor open, and
+  `editor_sessions/agent_tasks.rs` agent tasks in a real headless session.
 - Step: `fast.editor-mcp-tests`.
 
 ## Entry points
 
-- `serve` with an `McpOptions`.
+- `serve` with a `ToolHost` and a `Transport`.

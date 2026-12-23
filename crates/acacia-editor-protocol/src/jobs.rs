@@ -1,5 +1,8 @@
+pub mod board;
+pub mod events;
 pub mod output;
 
+use crate::startup::unix_now_ms;
 use acacia_file_lock::FileLock;
 use acacia_scripting_tools::RouteError;
 use serde::{Deserialize, Serialize};
@@ -118,6 +121,36 @@ pub struct Job {
     pub started_at_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<f64>,
+}
+
+impl Job {
+    /// The job of an answer that belongs to no run: it is over, and nothing can
+    /// observe it, so the name of its `route` is id enough.
+    pub fn already_over(route: &str, value: Value) -> Self {
+        let now_ms = unix_now_ms();
+        Self {
+            job_id: JobId::from_text(route),
+            label: route.to_owned(),
+            status: JobStatus::Succeeded,
+            progress_percent: 100,
+            message: format!("Completed {route}."),
+            cancellation_requested: false,
+            result: Some(json!({"value":value})),
+            queued_at_ms: now_ms,
+            started_at_ms: Some(now_ms),
+            duration_ms: Some(0.0),
+        }
+    }
+}
+
+/// What a run of `operations`, one after another, is called.
+pub fn run_label<'a>(mut operations: impl ExactSizeIterator<Item = &'a str>) -> String {
+    let more = operations.len().saturating_sub(1);
+    let first = operations.next().unwrap_or_default();
+    match more {
+        0 => first.to_owned(),
+        more => format!("{first} and {more} more"),
+    }
 }
 
 /// A name for a session, unlike that of any other.

@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::LazyLock;
 
+mod answer;
 mod catalog;
+pub use answer::{Access, check_arguments, decode_arguments, refusal_of, response};
 pub use catalog::route_descriptor;
 
 pub const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
@@ -266,7 +268,7 @@ pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
         AgenticToolDefinition {
             name: "list",
             description: concat!(
-                "Search the selected host's loaded operations. Request one operation with schema=true ",
+                "Search the operations a call can reach. Request one operation with schema=true ",
                 "for typed inputs and outputs. Results are paginated and include registryFingerprint."
             ),
             schema: list_schema,
@@ -284,15 +286,24 @@ pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
     ]
 }
 
+/// Whether an argument has the value it takes when it is left out, so a call
+/// passed on says what its caller said.
+fn is_unset<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ListArguments {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub operation: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_unset")]
     pub schema: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_unset")]
     pub offset: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<usize>,
     #[serde(default, skip_serializing_if = "Caller::is_client")]
     pub caller: Caller,
@@ -301,26 +312,43 @@ pub struct ListArguments {
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RunArguments {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub operation: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub args: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub batch: Option<Vec<AgenticCall>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max_bytes: Option<usize>,
     /// Run every step in one tick as one undo step, and take them all back if
     /// one fails.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_unset")]
     pub atomic: bool,
     /// Start only if the world is at this revision, the one `world.changed`
     /// reports, so an edit based on an old read cannot land on newer work.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub expect_revision: Option<u64>,
     /// Refuse anything but queries. A server sends this for a caller it gave
     /// read-only access, so the session decides by each tool's own kind.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_unset")]
     pub read_only: bool,
     #[serde(default, skip_serializing_if = "Caller::is_client")]
     pub caller: Caller,
 }
 
 impl RunArguments {
+    /// The text budget of the result, once it is known to be in bounds.
+    pub fn bounded_max_bytes(&self) -> Result<usize, RouteError> {
+        let max_bytes = self.max_bytes.unwrap_or(DEFAULT_RUN_MAX_BYTES);
+        if !(MIN_RUN_MAX_BYTES..=MAX_RUN_MAX_BYTES).contains(&max_bytes) {
+            return Err(RouteError::new(
+                "invalid_arguments",
+                format!("maxBytes must be {MIN_RUN_MAX_BYTES}–{MAX_RUN_MAX_BYTES}"),
+            ));
+        }
+        Ok(max_bytes)
+    }
+
     pub fn calls(self) -> Result<Vec<AgenticCall>, RouteError> {
         let calls = match (self.operation, self.args, self.batch) {
             (Some(operation), args, None) => vec![AgenticCall {
@@ -348,10 +376,15 @@ impl RunArguments {
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ObserveArguments {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub job_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub topic: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub wait_ms: Option<u64>,
 }
 

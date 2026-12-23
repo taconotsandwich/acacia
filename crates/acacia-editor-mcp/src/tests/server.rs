@@ -6,6 +6,8 @@ use serde_json::json;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 
+use crate::tests::editor;
+
 fn tool_call(name: &str, arguments: Value) -> CallToolRequestParams {
     CallToolRequestParams::new(name.to_owned()).with_arguments(arguments.as_object().unwrap().clone())
 }
@@ -30,7 +32,7 @@ async fn invalid_tool_arguments_are_rejected_while_the_editor_is_busy() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");
     let listener = UnixListener::bind(&path).unwrap();
-    let server = EditorMcpServer::new(EditorClient::new(path));
+    let server = EditorMcpServer::new(editor::on(&path));
     let (server_end, client_end) = tokio::io::duplex(1 << 16);
     let (running, client) = tokio::join!(server.clone().serve(server_end), ().serve(client_end));
     let running = running.unwrap();
@@ -87,7 +89,7 @@ async fn invalid_tool_arguments_are_rejected_while_the_editor_is_busy() {
 
 #[tokio::test]
 async fn precancelled_edits_do_not_contact_the_editor() {
-    let server = EditorMcpServer::new(EditorClient::new("/unused.sock".into()));
+    let server = EditorMcpServer::new(editor::missing());
     let (server_end, client_end) = tokio::io::duplex(1 << 16);
     let (running, client) = tokio::join!(server.clone().serve(server_end), ().serve(client_end));
     let running = running.unwrap();
@@ -136,7 +138,7 @@ async fn a_call_does_not_wait_for_another_call_in_flight() {
         reply(&mut other, json!("second")).await;
         reply(&mut held, json!("first")).await;
     });
-    let server = EditorMcpServer::new(EditorClient::new(path));
+    let server = EditorMcpServer::new(editor::on(&path));
     let (server_end, client_end) = tokio::io::duplex(1 << 16);
     let (running, client) = tokio::join!(server.clone().serve(server_end), ().serve(client_end));
     let running = running.unwrap();
@@ -213,7 +215,7 @@ async fn waiting_observation_does_not_hold_the_mutation_connection() {
             });
         }
     });
-    let server = EditorMcpServer::new(EditorClient::new(path));
+    let server = EditorMcpServer::new(editor::on(&path));
     let (a, b) = tokio::io::duplex(1 << 16);
     let (running, client) = tokio::join!(server.clone().serve(a), ().serve(b));
     let running = running.unwrap();
@@ -248,8 +250,8 @@ async fn waiting_observation_does_not_hold_the_mutation_connection() {
     let _ = editor.await;
 }
 
-/// The editor decides what an agent reaches, and only from the caller each
-/// `list` and `run` states, so this server states it however the call came.
+/// Whoever runs a route decides what an agent reaches, and only from the caller
+/// each `list` and `run` states, so this server states it however the call came.
 #[tokio::test]
 async fn list_and_run_state_an_agent_caller_and_observe_does_not() {
     for read_only in [false, true] {
@@ -270,11 +272,11 @@ async fn list_and_run_state_an_agent_caller_and_observe_does_not() {
             }
             seen
         });
-        let proxy = EditorClient::new(path);
+        let host = editor::on(&path);
         let server = if read_only {
-            EditorMcpServer::read_only(proxy)
+            EditorMcpServer::read_only(host)
         } else {
-            EditorMcpServer::new(proxy)
+            EditorMcpServer::new(host)
         };
         let (server_end, client_end) = tokio::io::duplex(1 << 16);
         let (running, client) = tokio::join!(server.clone().serve(server_end), ().serve(client_end));

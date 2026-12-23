@@ -1,5 +1,6 @@
 use super::*;
 use acacia_editor::{session::EditorSession, state::EditorState};
+use acacia_editor_protocol::EditorHostValue;
 use acacia_editor_rs::{
     EditorContext, LinkedEditorSession, LinkedEditors,
     routes::{RouteError, route},
@@ -16,7 +17,6 @@ pub(crate) mod baking;
 mod following;
 mod importing;
 mod job_records;
-mod jobs_limit;
 mod off_thread;
 mod offscreen;
 mod scopes;

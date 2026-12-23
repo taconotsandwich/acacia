@@ -18,11 +18,11 @@ Package: none. Zone: runtime.
 - Merges the `EditorRegistry`'s route groups into `ROUTE_GROUPS` in a fixed order.
 - Defines the three agentic tools, their arguments and limits, and the part of
   an `Acacia.Editor.Session.Status` answer that names the session.
-- Owns the job model, the bounds of a result and the on-disk job store
-  (`jobs`), whose records outlive the session that wrote them.
-- Holds the one lock an editor takes on its project and the record that
-  names the editor (`editor_lock`): `.acacia/editor/editor.lock` and
-  `.acacia/editor/editor.json` in the project.
+- Owns the job model, the bounds of a result, the board that shows a session's
+  jobs and their events, and the on-disk job store (`jobs`), whose records
+  outlive the session that wrote them.
+- Holds the one lock an editor takes on its project and the record that names
+  the editor (`editor_lock`): `editor.lock` and `editor.json` in `.acacia/editor/`.
 - Holds the data types both sides of the editor share: asset changes and
   previews, build profiles and targets, editor event kinds, field paths, viewport
   tool and gizmo shapes, and `GizmoIconComponent`, the registry entry by which a
@@ -42,8 +42,8 @@ Package: none. Zone: runtime.
 | `routes` | `RouteSpec`, `RouteKind`, `Route`, `RouteRequirement`, `RefreshTarget`, `RouteArgumentError`, `route_specs`, `route_spec`, `route_ids`, `route_gates`, `registry_fingerprint`, argument validation |
 | `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed_editor.rs` holds the routes C# editor code serves; `ROUTE_GROUPS` |
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
-| `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `SessionRegistration`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
-| `jobs` | `Job`, `JobId`, `JobStatus`, `JobStore`: a session's job records and result artifacts under `.acacia/editor/jobs/<session>/`, which `JobStore::of_worker` writes for a session another process holds; `new_session_id`, `duration_ms`; `jobs::output` cuts a message or a result to its byte limit and spills the whole result to an artifact |
+| `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `SessionRegistration`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor; `src/agentic/answer.rs` is what every process that answers a `run` shares: what its caller reaches (`Access`), the check of a call's arguments and the shape of a refusal |
+| `jobs` | `Job`, `JobId`, `JobStatus`, `JobStore`: a session's job records and result artifacts under `.acacia/editor/jobs/<session>/`, which `JobStore::of_worker` writes for a session another process holds; `new_session_id`, `run_label`, `duration_ms`; `jobs::board` holds `JobBoard`, the jobs of one session as `observe` shows them, with their records and how many a session keeps; `jobs::events` its `EventLog`; `jobs::output` cuts a message or a result to its byte limit and spills the whole result to an artifact, `StepResults` for the steps of one run |
 | `callback` | Two-phase byte exchange helpers for managed editor callbacks |
 | `editor_lock` | `EditorLock`, `EditorPresence`, `EditorRecord`, `EditorEndpoint`, `HostMode`, `find_editor`, `ensure_closed`, `EditorLockError` |
 | `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types; `build` holds the profiles (`BuildProfileId::new` names target, configuration and role, `build_profile_parts` reads them back), `DirectBuildRequest`, `PlayerBuildCall`, the `LightingBakeReport` and the `BuildReport` with its output and executable paths |
@@ -58,16 +58,15 @@ Package: none. Zone: runtime.
 - `RouteSpec::agent` and `off_thread`, no part of `descriptor`: whether an agent
   may list and run the route (all but the undo operation scopes), and whether
   any thread can answer it (the built-in tools alone).
-- `Caller`: who a `list` or `run` call speaks for: `Client`, the default, stays
-  off the wire; `Agent` needs a host built with the `acacia-agent` feature.
+- `Caller`: who a `list` or `run` speaks for: `Client`, the default, or `Agent`,
+  which needs a host built with the `acacia-agent` feature.
 - `RouteSpec::scope`: the `RouteScope` of `acacia-scripting-tools` a route acts
   on. An editor serves a route only when it serves its scope, which `list`
   gives. `route_group!` names the type through `__private`, so a package editor
   crate declares its routes without depending on that crate.
 - `Route`: which route a spec declares, for the code that serves it to
-  match. It names no server: each host lists and runs the routes it has a
-  handler for. The `acacia` command line does a `ProjectRoute`, for an editor as
-  its worker. `agentic_route_specs` lists the transport's verbs (`AgenticRoute`).
+  match. It names no server: each host runs the routes it has a handler for.
+  `agentic_route_specs` lists the transport's verbs (`AgenticRoute`).
 - `EditorRegistry`: a type-keyed set of lists, installed once per process,
   through which package editor crates contribute `PackageRouteGroup`
   entries and other extensions.
@@ -77,6 +76,8 @@ Package: none. Zone: runtime.
   progress and message. `JobStore` writes records whole and holds `alive.lock`
   for the session's life; a job it left unfinished reads `Interrupted`. Opening
   a store forgets ended sessions past the 16 newest that are older than a day.
+- `JobBoard`: takes its locks in the order jobs, records, events, so a job's
+  end is on disk before anyone sees it.
 - `EditorPresence`: the lock an editor process holds as it opens,
   replaces and closes its project, and the endpoint its record names.
   `find_editor` answers who holds a project's lock (`OpenEditor`).
@@ -134,10 +135,9 @@ Package: none. Zone: runtime.
 
 - `src/tests/`: registry, undoable routes, envelope helpers, asset, build,
   callback, event, field path, viewport and agentic session types; the job
-  store and the bounds of a result; who gets a project's editor lock and
-  what its record says; the control transport; the launcher lock and
-  `focus`; the startup files, snapshot updates and durations, and when the
-  report writes.
+  board and store and the bounds of a result; who gets a project's editor lock
+  and what its record says; the control transport; the launcher lock and
+  `focus`; the startup files, snapshot updates and durations and their writing.
 - `tests/integration/`: wire shapes, value accessors, route names, kinds,
   groups, result types, similar-name hints, the fingerprint, the registry
   contract, and source scans that keep route literals and wire types here.

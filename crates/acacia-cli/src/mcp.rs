@@ -1,29 +1,38 @@
-//! The command line and the environment of the MCP server in [`acacia_editor_mcp`].
+//! The command line and the environment of the MCP server in [`acacia_editor_mcp`],
+//! and the answers it serves.
 
 use std::ffi::OsString;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{PathBuf, absolute};
+use std::sync::Arc;
 
-use acacia_editor_mcp::{DEFAULT_HTTP_ADDRESS, HttpOptions, McpOptions, TlsFiles};
+use acacia_editor_client::EditorClient;
+use acacia_editor_mcp::{DEFAULT_HTTP_ADDRESS, HttpOptions, TlsFiles, Transport};
+use acacia_launcher::store::LauncherStore;
 use clap::Args;
 
-use crate::error::CliError;
+use crate::{error::CliError, route_commands, routes};
+use host::RouteHost;
+use jobs::HostedJobs;
 
-/// Which editor to serve, and how agents reach it.
+mod host;
+mod jobs;
+
+/// Which project to serve, and how agents reach the server.
 ///
 /// The bearer tokens of the HTTP transport come from the environment alone, so
 /// they never show in a process listing: `ACACIA_EDITOR_MCP_HTTP_TOKEN` grants
 /// full control and `ACACIA_EDITOR_MCP_HTTP_READ_TOKEN` grants reading only.
 #[derive(Debug, Args)]
 pub struct McpArgs {
-    /// Project whose open editor to reach, windowed or headless. When neither
-    /// this nor --socket is given, ACACIA_EDITOR_MCP_PROJECT and
-    /// ACACIA_EDITOR_MCP_SOCKET are used.
+    /// Project to work on, in the editor that has it open and in this process
+    /// when none has. When neither this nor --socket is given,
+    /// ACACIA_EDITOR_MCP_PROJECT and ACACIA_EDITOR_MCP_SOCKET are used.
     #[arg(long, value_name = "PATH")]
     project: Option<PathBuf>,
 
-    /// Editor control socket to reach; with --project, the editor behind it must
-    /// have that project open.
+    /// Control socket of the one editor to reach, whichever project is open
+    /// there; with --project, it must be that one.
     #[arg(long, value_name = "PATH")]
     socket: Option<PathBuf>,
 
@@ -91,15 +100,69 @@ impl McpEnvironment {
     }
 }
 
-/// Serve MCP until the client hangs up (stdio) or the listener fails (HTTP).
-pub fn cmd_mcp(args: McpArgs) -> Result<(), CliError> {
+/// What one server serves, and how it is reached.
+struct ServerOptions {
+    /// The socket of the one editor to use; without one, whichever has `project`
+    /// open answers.
+    socket: Option<PathBuf>,
+    project: Option<PathBuf>,
+    /// Selects the streamable HTTP transport; `None` keeps stdio.
+    http: Option<HttpOptions>,
+}
+
+/// Serve MCP until the client hangs up (stdio), the listener fails (HTTP) or a
+/// signal ends this process. The jobs it runs end with it. Launcher routes act on
+/// `launcher`.
+pub fn cmd_mcp(launcher: LauncherStore, args: McpArgs) -> Result<(), CliError> {
     let environment = McpEnvironment::read(|name| std::env::var_os(name));
-    acacia_editor_mcp::serve(server_options(args, environment)?).map_err(Into::into)
+    let mut options = server_options(args, environment)?;
+    options.resolve_files()?;
+    routes::load_registry();
+    let project = options.project.as_deref().map(route_commands::enter).transpose()?;
+    let jobs = Arc::new(HostedJobs::of(project.clone()));
+    let ending = Arc::clone(&jobs);
+    ctrlc::set_handler(move || {
+        ending.close();
+        std::process::exit(CliError::Cancelled.exit_code().into());
+    })
+    .map_err(|source| CliError::InterruptHandler { source })?;
+    let host = RouteHost {
+        editor: options
+            .socket
+            .map(|socket| EditorClient::targeted(socket, project.clone())),
+        project,
+        launcher,
+        jobs: Arc::clone(&jobs),
+    };
+    let transport = match options.http {
+        Some(http) => Transport::Http(http),
+        // The routes this process runs print, and the client reads its answers
+        // on the same stream.
+        None => Transport::Stdio {
+            input: acacia_process_supervisor::take_stdin()?,
+            output: acacia_process_supervisor::take_stdout()?,
+        },
+    };
+    let served = acacia_editor_mcp::serve(Arc::new(host), transport);
+    jobs.close();
+    served.map_err(Into::into)
+}
+
+impl ServerOptions {
+    /// Name the files from the root, as the server works in the project folder.
+    fn resolve_files(&mut self) -> Result<(), CliError> {
+        let tls = self.http.as_mut().and_then(|http| http.tls.as_mut());
+        let tls = tls.into_iter().flat_map(|tls| [&mut tls.cert, &mut tls.key]);
+        for path in self.socket.iter_mut().chain(tls) {
+            *path = absolute(&*path)?;
+        }
+        Ok(())
+    }
 }
 
 /// The command line names the editor before the environment does: when it gives a
 /// project or a socket, the environment's are ignored.
-fn server_options(args: McpArgs, environment: McpEnvironment) -> Result<McpOptions, CliError> {
+fn server_options(args: McpArgs, environment: McpEnvironment) -> Result<ServerOptions, CliError> {
     let address = match args.http {
         Some(address) => Some(address.unwrap_or(DEFAULT_HTTP_ADDRESS)),
         None => environment.http_address()?,
@@ -119,7 +182,7 @@ fn server_options(args: McpArgs, environment: McpEnvironment) -> Result<McpOptio
     if address.is_none() && tls.is_some() {
         return Err(CliError::McpTlsWithoutHttp);
     }
-    Ok(McpOptions {
+    Ok(ServerOptions {
         socket,
         project,
         http: address.map(|address| HttpOptions {

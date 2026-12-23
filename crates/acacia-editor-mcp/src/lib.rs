@@ -1,81 +1,76 @@
-//! A Model Context Protocol (MCP) server that lets an agent drive a RUNNING
-//! Acacia editor or a headless authoring session.
+//! A Model Context Protocol (MCP) server that lets an agent work on an Acacia
+//! project, in a running editor and beside it.
 //!
-//! It serves MCP through the Rust SDK (`rmcp`) and forwards each tool call to
-//! the control socket of the one editor it was told to reach. So against a live
-//! editor, tool calls land on the same `EditorSession` the window renders --
-//! edits repaint the window, a rendered frame is the on-screen pixels, and play
+//! It serves MCP through the Rust SDK (`rmcp`) and hands each tool call to the
+//! [`ToolHost`] it was given, which knows where the call's route runs. So with a
+//! live editor open, edits land on the same `EditorSession` the window renders:
+//! they repaint the window, a rendered frame is the on-screen pixels, and play
 //! drives the visible simulation.
 //!
-//! Two transports serve the same handler. Stdio is the default and is what a
-//! locally launched agent gets; [`McpOptions::http`] serves the streamable HTTP
-//! transport instead, which is the one an agent on another machine can reach at
-//! all.
+//! Two transports serve the same handler. [`Transport::Stdio`] is what a locally
+//! launched agent gets; [`Transport::Http`] serves the streamable HTTP transport
+//! instead, which is the one an agent on another machine can reach at all.
 
 #![forbid(unsafe_code)]
 
 mod error;
+mod host;
 mod http;
 mod server;
 mod tools;
 
-use std::path::PathBuf;
+use std::fs::File;
+use std::sync::Arc;
 
-use acacia_editor_client::{EditorClient, resolve_target};
 use rmcp::ServiceExt;
 
 pub use error::McpServerError;
+pub use host::{HostError, ToolHost};
 pub use http::{DEFAULT_HTTP_ADDRESS, HttpOptions, HttpTransportError, TlsFiles};
+pub use tools::ToolCall;
 
 use server::EditorMcpServer;
 
-/// What one server serves, and how it is reached.
-pub struct McpOptions {
-    /// The socket to use outright; without one, `project` finds the editor.
-    pub socket: Option<PathBuf>,
-    /// The project that the editor of every tool call must have open.
-    pub project: Option<PathBuf>,
-    /// Selects the streamable HTTP transport; `None` keeps stdio.
-    pub http: Option<HttpOptions>,
+/// How agents reach a server.
+pub enum Transport {
+    /// One agent, the one that launched this process, over a pair of pipes. They
+    /// carry nothing but the protocol, so whoever starts the server takes them
+    /// from the process's standard streams first when a host prints on those.
+    Stdio { input: File, output: File },
+    /// Every agent that can reach the address, over streamable HTTP.
+    Http(HttpOptions),
 }
 
-/// Serve until the client hangs up (stdio) or the listener fails (HTTP). A
-/// current-thread runtime is enough for either: every tool call is asynchronous
-/// down to the editor socket, so a call in flight parks its task rather than a
-/// thread, and both the SDK's service loop and the HTTP accept loop are tasks
-/// on this one thread (see `EditorMcpServer`).
-pub fn serve(options: McpOptions) -> Result<(), McpServerError> {
+/// Serve the answers of `host` until the client hangs up (stdio) or the listener
+/// fails (HTTP). A current-thread runtime is enough for either: every tool call
+/// is asynchronous down to its host, so a call in flight parks its task rather
+/// than a thread, and both the SDK's service loop and the HTTP accept loop are
+/// tasks on this one thread (see `EditorMcpServer`).
+pub fn serve(host: Arc<dyn ToolHost>, transport: Transport) -> Result<(), McpServerError> {
     initialize_editor_registry();
-    if let Some(http) = &options.http {
-        http.refuse_plain_off_loopback()?;
+    if let Transport::Http(options) = &transport {
+        options.refuse_plain_off_loopback()?;
     }
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(McpServerError::BuildRuntime)?
-        .block_on(run(options))
+        .block_on(run(host, transport))
 }
 
-async fn run(options: McpOptions) -> Result<(), McpServerError> {
-    let started = std::time::Instant::now();
-    tracing::info!(target: "acacia::mcp", "mcp startup resolving target");
-    let client = resolve_target(options.socket, options.project).map_err(McpServerError::ResolveTarget)?;
-    tracing::info!(
-        target: "acacia::mcp",
-        elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
-        "mcp target resolved"
-    );
-    match options.http {
-        Some(http) => Ok(http::serve(http, client).await?),
-        None => serve_stdio(client).await,
+async fn run(host: Arc<dyn ToolHost>, transport: Transport) -> Result<(), McpServerError> {
+    tracing::info!(target: "acacia::mcp", "mcp server starting");
+    match transport {
+        Transport::Http(options) => Ok(http::serve(options, host).await?),
+        Transport::Stdio { input, output } => serve_stdio(host, input, output).await,
     }
 }
 
-/// Serve one stdio client -- the agent that launched this process -- until it
-/// closes the pipe.
-async fn serve_stdio(client: EditorClient) -> Result<(), McpServerError> {
-    let running = EditorMcpServer::new(client)
-        .serve(rmcp::transport::io::stdio())
+/// Serve one stdio client until it closes the pipe.
+async fn serve_stdio(host: Arc<dyn ToolHost>, input: File, output: File) -> Result<(), McpServerError> {
+    let pipes = (tokio::fs::File::from_std(input), tokio::fs::File::from_std(output));
+    let running = EditorMcpServer::new(host)
+        .serve(pipes)
         .await
         .map_err(|source| McpServerError::Initialize(Box::new(source)))?;
     running.waiting().await.map_err(McpServerError::ServiceTask)?;

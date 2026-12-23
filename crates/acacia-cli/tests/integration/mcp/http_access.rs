@@ -209,6 +209,20 @@ async fn a_tls_listener_answers_over_tls_and_nothing_else() {
     process.stop().await;
 }
 
+/// What `tool` answers a client of its own that brings `token`.
+async fn answered(uri: &str, token: &str, tool: &'static str, arguments: serde_json::Value) -> serde_json::Value {
+    let transport = StreamableHttpClientTransport::from_config(
+        StreamableHttpClientTransportConfig::with_uri(uri.to_owned()).auth_header(token),
+    );
+    let client = ClientConfig::default()
+        .with_protocol_version(ProtocolVersion::V_2025_06_18)
+        .serve_with_lifecycle(transport, ClientLifecycleMode::Initialize);
+    let client = timeout(DEADLINE, client).await.unwrap().unwrap();
+    let call = CallToolRequestParams::new(tool).with_arguments(arguments.as_object().unwrap().clone());
+    let reply = timeout(DEADLINE, client.call_tool(call)).await.unwrap().unwrap();
+    serde_json::to_value(reply).unwrap()
+}
+
 #[tokio::test]
 async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
     let dir = tempfile::tempdir().unwrap();
@@ -237,28 +251,7 @@ async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
     }
 
     let asked_with = async |token: &str, arguments: serde_json::Value| {
-        let client = timeout(
-            DEADLINE,
-            ClientConfig::default()
-                .with_protocol_version(ProtocolVersion::V_2025_06_18)
-                .serve_with_lifecycle(
-                    StreamableHttpClientTransport::from_config(
-                        StreamableHttpClientTransportConfig::with_uri(uri.clone()).auth_header(token),
-                    ),
-                    ClientLifecycleMode::Initialize,
-                ),
-        )
-        .await
-        .unwrap()
-        .unwrap();
-        let reply = timeout(
-            DEADLINE,
-            client.call_tool(CallToolRequestParams::new("run").with_arguments(arguments.as_object().unwrap().clone())),
-        )
-        .await
-        .unwrap()
-        .unwrap();
-        let reply = serde_json::to_value(reply).unwrap();
+        let reply = answered(&uri, token, "run", arguments).await;
         tool_value(&reply)["request"]["arguments"].clone()
     };
     let run = json!({"operation":api::EDITOR_SESSION_SNAPSHOT});
@@ -273,5 +266,40 @@ async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
         "a caller cannot talk its way out of it"
     );
     assert!(asked_with("full-secret", run).await.get("readOnly").is_none());
+    process.stop().await;
+}
+
+#[tokio::test]
+async fn a_read_only_token_queries_the_project_and_changes_nothing() {
+    let project = tempfile::tempdir().unwrap();
+    let manifest = project.path().join("acacia.toml");
+    let written = "[project]\nname = 'read'\n[engine.packages]\nenabled = []\n";
+    std::fs::write(&manifest, written).unwrap();
+    std::fs::create_dir(project.path().join("assets")).unwrap();
+    let child = McpProcess::command()
+        .arg("--project")
+        .arg(project.path())
+        .arg("--http=127.0.0.1:0")
+        .env("ACACIA_EDITOR_MCP_HTTP_READ_TOKEN", "read-secret")
+        .env("ACACIA_EDITOR_MCP_HTTP_TOKEN", "full-secret")
+        .spawn()
+        .unwrap();
+    let mut process = McpProcess { child };
+    let (uri, _) = http_announcement(&mut process).await;
+    let run = json!({"operation":api::PROJECT_PACKAGES_LIST});
+    let job = tool_value(&answered(&uri, "read-secret", "run", run).await);
+    let look = json!({"jobId":job["jobId"],"topic":"job.completed","waitMs":10_000});
+    let page = tool_value(&answered(&uri, "read-secret", "observe", look).await);
+    assert_eq!(page["job"]["status"], "succeeded", "{page}");
+
+    let cancel = json!({"operation":api::EDITOR_SESSION_JOBS_CANCEL,"args":{"jobId":job["jobId"]}});
+    let enable = json!({"operation":api::PROJECT_ENGINE_PACKAGES_SET_ENABLED,"args":{"enabled":["acacia-ui"]}});
+    for command in [enable, cancel] {
+        let refused = answered(&uri, "read-secret", "run", command.clone()).await;
+        assert_eq!(refused["isError"], true, "{command}");
+        let text = refused["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("read_only"), "{text}");
+    }
+    assert_eq!(std::fs::read_to_string(&manifest).unwrap(), written);
     process.stop().await;
 }

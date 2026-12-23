@@ -1,6 +1,8 @@
 mod capture;
 mod command;
 mod line_channel;
+#[cfg(unix)]
+mod standard_streams;
 #[cfg(feature = "trace")]
 mod trace;
 mod trace_env;
@@ -14,6 +16,8 @@ pub use command::{
 pub use line_channel::{
     LineChannel, LineChannelCleanup, LineChannelCleanupError, LineChannelError, MAX_LINE_FRAME_BYTES,
 };
+#[cfg(unix)]
+pub use standard_streams::{take_stdin, take_stdout};
 #[cfg(feature = "trace")]
 pub use trace::{TraceConfig, TraceGuard, TraceWriterLayer, finalize_trace, init_process_logging};
 pub use trace_env::{TRACE_EPOCH_NS_ENV, TRACE_OUT_ENV, propagate_trace_env};

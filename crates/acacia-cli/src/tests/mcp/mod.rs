@@ -14,7 +14,7 @@ struct Mcp {
 
 /// What `acacia mcp` serves for these arguments and environment variables, or
 /// why it refuses.
-fn options(list: &[&str], environment: &[(&str, &str)]) -> Result<McpOptions, String> {
+fn options(list: &[&str], environment: &[(&str, &str)]) -> Result<ServerOptions, String> {
     let mcp = Mcp::try_parse_from([&["mcp"], list].concat()).map_err(|error| error.to_string())?;
     let environment = McpEnvironment::read(|name| {
         let (_, value) = environment.iter().find(|(variable, _)| *variable == name)?;
@@ -24,7 +24,7 @@ fn options(list: &[&str], environment: &[(&str, &str)]) -> Result<McpOptions, St
 }
 
 /// [`options`] for the editor on a socket.
-fn on_socket(list: &[&str], environment: &[(&str, &str)]) -> Result<McpOptions, String> {
+fn on_socket(list: &[&str], environment: &[(&str, &str)]) -> Result<ServerOptions, String> {
     options(&[&["--socket=/editor.sock"], list].concat(), environment)
 }
 
@@ -34,7 +34,7 @@ fn http_address(list: &[&str], environment: &[(&str, &str)]) -> Option<SocketAdd
 }
 
 #[test]
-fn the_editor_is_named_by_its_project_alone_and_never_guessed() {
+fn the_project_is_named_and_never_guessed() {
     let error = options(&[], &[]).err().unwrap();
     assert!(error.contains("--project") && error.contains("--socket"), "{error}");
     let options = options(&["--project=./game", "--http=127.0.0.1:0"], &[]).unwrap();

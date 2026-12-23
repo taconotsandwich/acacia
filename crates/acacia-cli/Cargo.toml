@@ -28,7 +28,9 @@ acacia-launcher = { path = "../acacia-launcher" }
 acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
 acacia-editor-cli = { path = "../acacia-editor-cli", default-features = false, optional = true }
 acacia-editor-mcp = { path = "../acacia-editor-mcp", optional = true }
+acacia-editor-client = { path = "../acacia-editor-client" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }

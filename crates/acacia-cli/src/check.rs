@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     error::CliError,
     manifest::ProjectManifest,
-    routes::{self, RouteCall, RouteReport},
+    routes::{self, RouteCall, RouteReport, path_for_worker},
     validate_node::{NodeValidator, find_enclosing_project_root, project_enabled_packages},
     watch::{Input, project_inputs, rerun_on_change},
 };
@@ -40,7 +40,7 @@ pub struct CheckArgs {
 }
 
 /// The arguments of the check route.
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct CheckArguments {
     path: Option<PathBuf>,
@@ -92,8 +92,34 @@ pub fn cmd_check(args: CheckArgs) -> Result<(), CliError> {
             arguments.path = Some(path);
         }
     }
-    routes::run_in_foreground(api::PROJECT_CHECK, project.as_deref(), serde_json::to_value(arguments)?)?
-        .finish(|value| print_report(&serde_json::from_value(value)?, json))
+    let for_editor = match &project {
+        Some(project) => arguments.clone().for_worker(project)?,
+        None => arguments.clone(),
+    };
+    routes::run_in_foreground_with(
+        api::PROJECT_CHECK,
+        project.as_deref(),
+        serde_json::to_value(arguments)?,
+        serde_json::to_value(for_editor)?,
+    )?
+    .finish(|value| print_report(&serde_json::from_value(value)?, json))
+}
+
+impl CheckArguments {
+    /// These arguments for a worker in `project`. Diagnostics of one file still
+    /// name it as it was typed.
+    fn for_worker(self, project: &Path) -> std::io::Result<Self> {
+        let of_worker = |path: Option<PathBuf>| path.map(|path| path_for_worker(project, &path)).transpose();
+        let typed = self.path.as_ref().filter(|path| !path.is_dir());
+        let path_label = self.path_label.or_else(|| typed.map(|path| path.display().to_string()));
+        Ok(Self {
+            path: of_worker(self.path)?,
+            path_label,
+            dlc: of_worker(self.dlc)?,
+            against: of_worker(self.against)?,
+            source: self.source,
+        })
+    }
 }
 
 fn print_report(report: &CheckReport, json: bool) -> Result<(), CliError> {

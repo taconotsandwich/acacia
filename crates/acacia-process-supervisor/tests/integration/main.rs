@@ -1,5 +1,6 @@
 #![cfg(unix)]
 
+mod standard_streams;
 #[cfg(feature = "trace")]
 mod trace;
 

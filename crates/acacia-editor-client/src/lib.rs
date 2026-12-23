@@ -16,10 +16,12 @@
 
 use std::path::{Path, PathBuf};
 mod error;
+mod observe;
 mod target;
 pub use error::EditorClientError;
-pub use target::resolve_target;
+pub use observe::ObserveWait;
 use target::Target;
+pub use target::{ask_open_editor, resolve_target};
 
 use acacia_editor_protocol::{
     agentic::SessionRegistration, decode_response, encode_request, routes::RouteKind, EditorHostRequest,
@@ -27,6 +29,12 @@ use acacia_editor_protocol::{
 };
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
+
+/// Run `future` to its end on this thread, for a caller that has no runtime.
+pub fn block_on<T>(future: impl std::future::Future<Output = T>) -> std::io::Result<T> {
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    Ok(runtime.block_on(future))
+}
 
 pub struct EditorClient {
     socket_path: PathBuf,
@@ -67,10 +75,6 @@ impl EditorClient {
             user: self.user,
         }
     }
-    pub fn disconnect(&mut self) {
-        self.conn = None;
-    }
-
     pub fn socket_path(&self) -> &Path {
         &self.socket_path
     }
@@ -87,14 +91,7 @@ impl EditorClient {
         if route == Some(acacia_editor_protocol::routes::AgenticRoute::Observe) {
             let mut args: acacia_editor_protocol::agentic::ObserveArguments =
                 serde_json::from_value(arguments).map_err(EditorClientError::Json)?;
-            let wait = args.wait_ms.take().unwrap_or(0);
-            if wait > acacia_editor_protocol::agentic::MAX_OBSERVE_WAIT_MS {
-                return Err(EditorClientError::ObserveWaitTooLong {
-                    wait_ms: wait,
-                    max_wait_ms: acacia_editor_protocol::agentic::MAX_OBSERVE_WAIT_MS,
-                });
-            }
-            let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(wait);
+            let wait = ObserveWait::take_from(&mut args)?;
             loop {
                 let request = acacia_editor_protocol::agentic::request(
                     api,
@@ -102,21 +99,9 @@ impl EditorClient {
                 )
                 .map_err(EditorClientError::Json)?;
                 let response = self.request(&request).await?;
-                let value = serde_json::to_value(&response.value).map_err(EditorClientError::Json)?;
-                if !response.is_success()
-                    || acacia_editor_protocol::jobs::JobStatus::of_page(&value)
-                        .is_some_and(|status| status.is_terminal())
-                    || value["gap"] == true
-                    || value["events"].as_array().is_some_and(|events| !events.is_empty())
-                    || tokio::time::Instant::now() >= deadline
-                {
+                if wait.ends_with(&mut args, &response).await? {
                     return Ok(response);
                 }
-                args.cursor = value["cursor"].as_str().map(str::to_owned);
-                tokio::time::sleep_until(
-                    deadline.min(tokio::time::Instant::now() + std::time::Duration::from_millis(100)),
-                )
-                .await;
             }
         }
         let request = acacia_editor_protocol::agentic::request(api, arguments).map_err(EditorClientError::Json)?;

@@ -4,18 +4,22 @@ use std::{
     fs,
     io::{BufRead, BufReader, Write},
     os::unix::net::UnixListener,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Output, Stdio},
     sync::{Arc, Mutex},
     time::Duration,
 };
 use wait_timeout::ChildExt;
 
+#[cfg(feature = "acacia-agent")]
+mod agent_routes;
 #[cfg(all(feature = "acacia-agent", feature = "acacia-navigation3d"))]
 mod agent_tasks;
+mod any_route;
 #[cfg(feature = "build")]
 mod project_routes;
 mod reviewed;
+mod routing;
 
 /// Hosts load the managed editor on the pinned SDK, so the first one started
 /// would spend its command's budget downloading it.
@@ -238,6 +242,61 @@ fn windowed_editor(project: &Path, endpoint: Value) -> (FileLock, Value) {
     (window, record)
 }
 
+/// A stand-in for the windowed editor of a project that answers on its socket.
+struct Window {
+    _lock: FileLock,
+    received: Arc<Mutex<Vec<Value>>>,
+}
+
+impl Window {
+    /// Open `project`, and answer each run with a job that succeeded with what
+    /// `value` makes of the run's arguments.
+    fn open(project: &Path, value: fn(&Value) -> Value) -> Self {
+        let socket = project.join("window.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let registration = json!({ "session": "window", "mode": "live", "project": project });
+        let received = Arc::new(Mutex::new(Vec::new()));
+        let requests = received.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = BufReader::new(stream.unwrap());
+                let mut line = String::new();
+                while stream.read_line(&mut line).unwrap() > 0 {
+                    let mut request: Value = serde_json::from_str(&line).unwrap();
+                    line.clear();
+                    let run = request["arguments"].take();
+                    // A client that does not know the session yet names none.
+                    let value = if request["target"].is_null() {
+                        registration.clone()
+                    } else {
+                        value(&run)
+                    };
+                    requests.lock().unwrap().push(run);
+                    let job = json!({
+                        "jobId": "window:1",
+                        "label": "Fixture",
+                        "status": "succeeded",
+                        "progressPercent": 100,
+                        "message": "",
+                        "cancellationRequested": false,
+                        "result": { "value": value }
+                    });
+                    let reply = json!({ "value": job, "error": null, "message": "", "refreshHints": [] });
+                    writeln!(stream.get_mut(), "{reply}").unwrap();
+                }
+            }
+        });
+        let (lock, _) = windowed_editor(project, json!({ "session": "window", "socket": socket }));
+        Self { _lock: lock, received }
+    }
+
+    /// The arguments of every run so far, the questions which session this is
+    /// among them.
+    fn received(&self) -> Vec<Value> {
+        self.received.lock().unwrap().clone()
+    }
+}
+
 #[test]
 fn headless_hosts_refuse_a_project_that_a_windowed_editor_has_open() {
     let temp = tempfile::tempdir().unwrap();
@@ -277,38 +336,7 @@ fn commands_reach_a_windowed_editor_from_its_project_and_never_stop_it() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
     project_fixture(project);
-    let socket = project.join("window.sock");
-    let listener = UnixListener::bind(&socket).unwrap();
-    let registration = json!({ "session": "window", "mode": "live", "project": project });
-    let received = Arc::new(Mutex::new(Vec::new()));
-    let requests = received.clone();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let mut stream = BufReader::new(stream.unwrap());
-            let mut line = String::new();
-            while stream.read_line(&mut line).unwrap() > 0 {
-                let request: Value = serde_json::from_str(&line).unwrap();
-                line.clear();
-                let mut value = json!({
-                    "jobId": "window:1",
-                    "label": "Fixture",
-                    "status": "succeeded",
-                    "progressPercent": 100,
-                    "message": "",
-                    "cancellationRequested": false
-                });
-                // A client that does not know the session yet names none.
-                if request["target"].is_null() {
-                    value["result"] = json!({ "value": registration });
-                }
-                let operation = request["arguments"]["operation"].as_str().unwrap().to_owned();
-                requests.lock().unwrap().push(operation);
-                let reply = json!({ "value": value, "error": null, "message": "", "refreshHints": [] });
-                writeln!(stream.get_mut(), "{reply}").unwrap();
-            }
-        }
-    });
-    let (_window, _) = windowed_editor(project, json!({ "session": "window", "socket": socket }));
+    let window = Window::open(project, |_| Value::Null);
 
     let status = ["run", "Acacia.Editor.Session.Status"];
     for command in [
@@ -322,11 +350,11 @@ fn commands_reach_a_windowed_editor_from_its_project_and_never_stop_it() {
     assert!(!refused.status.success());
     let stderr = String::from_utf8(refused.stderr).unwrap();
     assert!(stderr.contains("session.stop stops a headless session"), "{stderr}");
-    let received = received.lock().unwrap();
+    let received = window.received();
     assert!(
         received
             .iter()
-            .all(|operation| operation == "Acacia.Editor.Session.Status"),
+            .all(|run| run["operation"] == "Acacia.Editor.Session.Status"),
         "{received:?}"
     );
 }
@@ -722,7 +750,7 @@ fn headless_runs_and_batches_print_warnings_on_stderr_while_stdout_stays_json() 
     let parsed: Value = serde_json::from_str(&single_stdout).expect("single stdout parses as JSON");
     assert_eq!(parsed["status"], "succeeded", "{parsed}");
     assert!(
-        single_stderr.contains("Cannot record an editor job"),
+        single_stderr.contains("Cannot record a job"),
         "expected warning on stderr: {single_stderr}"
     );
     assert!(
@@ -746,7 +774,7 @@ fn headless_runs_and_batches_print_warnings_on_stderr_while_stdout_stays_json() 
     let parsed_batch: Value = serde_json::from_str(&batch_stdout).expect("batch stdout parses as JSON");
     assert_eq!(parsed_batch["status"], "succeeded", "{parsed_batch}");
     assert!(
-        batch_stderr.contains("Cannot record an editor job"),
+        batch_stderr.contains("Cannot record a job"),
         "expected batch warning on stderr: {batch_stderr}"
     );
     let entries = parsed_batch["result"]["results"][1]["value"]
@@ -757,7 +785,7 @@ fn headless_runs_and_batches_print_warnings_on_stderr_while_stdout_stays_json() 
             entry["level"] == "Warn"
                 && entry["message"]
                     .as_str()
-                    .is_some_and(|message| message.contains("Cannot record an editor job"))
+                    .is_some_and(|message| message.contains("Cannot record a job"))
         }),
         "tracing warning missing from headless batch console entries: {entries:?}"
     );
@@ -820,7 +848,7 @@ fn persistent_session_log_is_named_after_host_pid_and_captures_warnings_and_cons
             entry["level"] == "Warn"
                 && entry["message"]
                     .as_str()
-                    .is_some_and(|message| message.contains("Cannot record an editor job"))
+                    .is_some_and(|message| message.contains("Cannot record a job"))
         }),
         "tracing warning missing from persistent session console entries: {entries:?}"
     );
@@ -833,7 +861,7 @@ fn persistent_session_log_is_named_after_host_pid_and_captures_warnings_and_cons
         expected_log.display()
     );
     assert!(
-        host_log.contains("Cannot record an editor job"),
+        host_log.contains("Cannot record a job"),
         "expected warning in {}: {host_log}",
         expected_log.display()
     );

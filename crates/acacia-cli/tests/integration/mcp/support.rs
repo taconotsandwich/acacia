@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use acacia_editor_protocol::routes::api;
+use acacia_editor_protocol::{jobs::JobStatus, routes::api};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixListener;
@@ -84,6 +84,8 @@ async fn serve_connection(
         let request: Value = serde_json::from_str(&line).unwrap();
         let value = if request["arguments"]["operation"] == api::EDITOR_SESSION_STATUS {
             json!({ "result": { "value": { "mode": "live", "session": identity, "project": project } } })
+        } else if request["api"] == api::AGENTIC_LIST {
+            json!({"tools":[],"nextOffset":null})
         } else if request["arguments"]["operation"] == "fixture.async" {
             json!({"jobId":"fixture:1","status":"queued","cancellationRequested":false})
         } else if request["api"] == "observe" && request["arguments"]["jobId"] == "fixture:1" {
@@ -134,6 +136,15 @@ impl McpProcess {
         if let Some(token) = read_token {
             command.env("ACACIA_EDITOR_MCP_HTTP_READ_TOKEN", token);
         }
+        Self {
+            child: command.spawn().unwrap(),
+        }
+    }
+
+    /// A stdio server on `project`.
+    pub fn on_project(project: &Path) -> Self {
+        let mut command = Self::command();
+        command.arg("--project").arg(project);
         Self {
             child: command.spawn().unwrap(),
         }
@@ -257,12 +268,69 @@ impl StdioClient {
 
     pub async fn shutdown(mut self) {
         drop(self.writer.take());
-        let status = timeout(DEADLINE, self.process.child.wait())
-            .await
-            .expect("stdio process did not exit after stdin EOF")
-            .unwrap();
+        let status = self.exited().await;
         assert!(status.success(), "{status}");
     }
+
+    /// Send the server `signal`, and wait for the end that makes.
+    pub async fn signal(mut self, signal: i32) -> ExitStatus {
+        let server = self.process.child.id().expect("the server ended by itself");
+        // SAFETY: `kill` is given the id of a child this test owns and has not reaped.
+        assert_eq!(unsafe { libc::kill(server as i32, signal) }, 0);
+        self.exited().await
+    }
+
+    async fn exited(&mut self) -> ExitStatus {
+        timeout(DEADLINE, self.process.child.wait())
+            .await
+            .expect("stdio process did not exit")
+            .unwrap()
+    }
+}
+
+/// One `run` call, waited for: the operation's value, or the failure text.
+#[cfg(feature = "editor")]
+pub async fn call(client: &mut StdioClient, operation: &str, args: Value) -> Result<Value, String> {
+    let mut job = tool_outcome(client, "run", json!({ "operation": operation, "args": args })).await?;
+    if !status(&job).is_terminal() {
+        job = ended(client, &job["jobId"]).await;
+    }
+    if status(&job) == JobStatus::Succeeded {
+        Ok(job["result"]["value"].take())
+    } else {
+        Err(job.to_string())
+    }
+}
+
+/// The job `id` once it is over, however it ended.
+pub async fn ended(client: &mut StdioClient, id: &Value) -> Value {
+    let started = Instant::now();
+    loop {
+        // A page about a job that failed is an error with that page as its text.
+        let page = tool_outcome(client, "observe", json!({ "jobId": id, "waitMs": 1000 })).await;
+        let mut page = page.unwrap_or_else(|text| serde_json::from_str(&text).unwrap_or_else(|_| panic!("{text}")));
+        if status(&page["job"]).is_terminal() {
+            return page["job"].take();
+        }
+        assert!(started.elapsed() < DEADLINE, "never finished: {page}");
+    }
+}
+
+pub fn status(job: &Value) -> JobStatus {
+    serde_json::from_value(job["status"].clone()).unwrap_or_else(|error| panic!("{error}: {job}"))
+}
+
+/// What a tool answers, or the text of its error.
+pub async fn tool_outcome(client: &mut StdioClient, tool: &str, arguments: Value) -> Result<Value, String> {
+    let reply = client
+        .request("tools/call", json!({ "name": tool, "arguments": arguments }))
+        .await;
+    let result = &reply["result"];
+    let text = result["content"][0]["text"].as_str().unwrap_or_default();
+    if result["isError"] == true {
+        return Err(text.to_owned());
+    }
+    serde_json::from_str(text).map_err(|error| format!("{error}: {reply}"))
 }
 
 pub fn tool_value(result: &Value) -> Value {

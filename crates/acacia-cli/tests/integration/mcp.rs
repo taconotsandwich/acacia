@@ -1,6 +1,7 @@
 //! `acacia mcp` as a client sees it: one process per server, over stdio and
 //! HTTP, in front of a stand-in for an editor's control socket.
 
+mod hosted_jobs;
 mod http_access;
 pub mod support;
 
@@ -14,7 +15,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpStream, UnixListener};
 use tokio::time::timeout;
 
-use support::{DEADLINE, EditorSocket, McpProcess, PNG, StdioClient, tool_value};
+use support::{DEADLINE, EditorSocket, McpProcess, PNG, StdioClient, tool_outcome, tool_value};
 
 #[tokio::test]
 async fn a_new_mcp_connection_observes_retained_job_results_images_and_failures() {
@@ -60,13 +61,6 @@ async fn the_open_editor_is_reached_from_its_project_alone() {
     for mode in [HostMode::Live, HostMode::Headless] {
         let dir = tempfile::tempdir().unwrap();
         let project = dir.path();
-        let start = || {
-            let mut command = McpProcess::command();
-            command.arg("--project").arg(project);
-            McpProcess {
-                child: command.spawn().unwrap(),
-            }
-        };
         let socket = project.join("editor.sock");
         let _editor = EditorSocket::start_on_project(&socket, project);
         let presence = EditorPresence::open(project, mode).unwrap();
@@ -76,23 +70,17 @@ async fn the_open_editor_is_reached_from_its_project_alone() {
                 socket,
             }))
             .unwrap();
-        let mut client = StdioClient::over(start()).await;
-        let listed = client
-            .request("tools/call", json!({"name": "list", "arguments": {}}))
-            .await;
-        assert_eq!(tool_value(&listed["result"])["request"]["api"], api::AGENTIC_LIST);
-        client.shutdown().await;
+        let mut client = StdioClient::over(McpProcess::on_project(project)).await;
+        let snapshot = json!({"operation": api::EDITOR_SESSION_SNAPSHOT});
+        let reached = tool_outcome(&mut client, "run", snapshot.clone()).await.unwrap();
+        assert_eq!(reached["request"]["api"], api::AGENTIC_RUN);
 
         let record = std::fs::read(record_path(project)).unwrap();
         drop(presence);
         std::fs::write(record_path(project), record).unwrap();
-        let refused = timeout(DEADLINE, start().child.wait_with_output())
-            .await
-            .expect("MCP process waits for an editor that is gone")
-            .unwrap();
-        assert!(!refused.status.success());
-        let stderr = String::from_utf8(refused.stderr).unwrap();
-        assert!(stderr.contains("No editor has project"), "{stderr}");
+        let refused = tool_outcome(&mut client, "run", snapshot).await.unwrap_err();
+        assert!(refused.contains(api::LAUNCHER_EDITOR_START), "{refused}");
+        client.shutdown().await;
     }
 }
 
@@ -441,7 +429,7 @@ async fn rust_log_writes_to_stderr_without_corrupting_mcp_stdio() {
     let mut stderr_text = String::new();
     stderr.read_to_string(&mut stderr_text).await.unwrap();
     assert!(
-        stderr_text.contains("mcp startup resolving target"),
+        stderr_text.contains("mcp server starting"),
         "expected info log on stderr under RUST_LOG=info: {stderr_text}"
     );
 }
