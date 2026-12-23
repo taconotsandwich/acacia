@@ -1,5 +1,5 @@
 use crate::editor::{Args, named_argument};
-use crate::paths::SCRIPT_API;
+use crate::paths::EDITOR_API;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Expr, ImplItem, parse::Parser};
@@ -100,15 +100,15 @@ fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStrea
     };
     Ok(quote! {
         #input #declaration
-        impl ::acacia_editor_rs::DeclaredEditorWindow for #ty { const ID: &'static str = #id; }
+        impl #EDITOR_API::DeclaredEditorWindow for #ty { const ID: &'static str = #id; }
         const _: () = {
-            #[#SCRIPT_API::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_WINDOW_FACTORIES)]
-            #[linkme(crate = #SCRIPT_API::linkme)]
-            static FACTORY: ::acacia_editor_rs::__private::WindowFactory = ::acacia_editor_rs::__private::WindowFactory {
+            #[#EDITOR_API::linkme::distributed_slice(#EDITOR_API::EDITOR_WINDOW_FACTORIES)]
+            #[linkme(crate = #EDITOR_API::linkme)]
+            static FACTORY: #EDITOR_API::WindowFactory = #EDITOR_API::WindowFactory {
                 id: #id, plugin: ::core::env!("CARGO_CRATE_NAME"), type_name: ::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)),
-                has_update: <#ty as ::acacia_editor_rs::EditorWindow>::HAS_UPDATE,
+                has_update: <#ty as #EDITOR_API::EditorWindow>::HAS_UPDATE,
                 type_id: ::core::any::TypeId::of::<#ty>,
-                create: ::acacia_editor_rs::__private::create_window::<#ty>,
+                create: #EDITOR_API::create_window::<#ty>,
             };
         };
     })

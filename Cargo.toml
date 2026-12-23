@@ -301,6 +301,7 @@ members = [
     "crates/acacia-net-ffi",
     "crates/acacia-net-cdylib",
     "crates/acacia-net-derive",
+    "crates/acacia-macro-paths",
     "crates/acacia-script-rs-derive",
     "crates/acacia-physics-integration",
     "crates/acacia-world-view-integration",

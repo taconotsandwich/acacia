@@ -636,6 +636,7 @@ dependencies = [
 name = "acacia-derive"
 version = "0.1.0"
 dependencies = [
+ "acacia-macro-paths",
  "darling",
  "proc-macro2",
  "quote",
@@ -851,6 +852,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-macro-paths"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "toml",
+]
+
+[[package]]
 name = "acacia-mesh"
 version = "0.1.0"
 dependencies = [
@@ -911,6 +921,7 @@ dependencies = [
 name = "acacia-net-derive"
 version = "0.1.0"
 dependencies = [
+ "acacia-macro-paths",
  "proc-macro2",
  "quote",
  "syn 3.0.9",
@@ -1214,6 +1225,7 @@ name = "acacia-script-rs-derive"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
+ "acacia-macro-paths",
  "acacia-script-manifest",
  "acacia-scripting-tools",
  "proc-macro2",

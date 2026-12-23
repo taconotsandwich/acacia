@@ -39,8 +39,8 @@ pub mod test_harness {
 }
 
 // What the code the macros generate names. An implementation detail of the
-// derive crates: every path they emit goes through this module, so a game
-// needs a dependency on this crate only.
+// derive crates: every path they emit goes through this module, which a game
+// reaches as `acacia::__private::script`, so it depends on the facade alone.
 #[cfg(feature = "plugin")]
 #[doc(hidden)]
 pub mod __private {

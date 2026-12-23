@@ -3,14 +3,16 @@
 //! Covers C ABI symbol spelling from `crates/*/api/*.toml` descriptors,
 //! 2D/3D spelling in crate and module names, absence of `#[deprecated]`,
 //! vague error variants, `#[doc(hidden)]` on script items outside
-//! `pub mod __private`, and generating and checking freshness of
-//! `.config/rust-public-api.tsv` via `cargo-public-api`.
+//! `pub mod __private`, the facade's by-name modules carrying every item of
+//! the `script` modules they draw from, and generating and checking
+//! freshness of `.config/rust-public-api.tsv` via `cargo-public-api`.
 
 mod acronym;
 pub mod c_abi;
 pub mod deprecated;
 pub mod derive_attributes;
 pub mod dimension_names;
+pub mod facade_modules;
 pub mod rust_public_api;
 pub mod script_crates;
 pub mod script_module;
@@ -85,6 +87,7 @@ pub fn run_all_rules(root: &Path) -> Result<Vec<RuleReport>, String> {
     let vague_err_violations = vague_error_variant::check_workspace(root)?;
     let script_crates = script_module::discover_script_crates(root)?;
     let doc_hidden_violations = script_surface_audit::doc_hidden::check_doc_hidden_workspace(root, &script_crates)?;
+    let facade_violations = facade_modules::check_workspace(root, &script_crates)?;
     Ok(vec![
         RuleReport::new(acronym::RULE_ID, acronym::check_workspace(root)?),
         RuleReport::new(c_abi::RULE_ID, c_abi_violations),
@@ -92,5 +95,6 @@ pub fn run_all_rules(root: &Path) -> Result<Vec<RuleReport>, String> {
         RuleReport::new(deprecated::RULE_ID, dep_violations),
         RuleReport::new(vague_error_variant::RULE_ID, vague_err_violations),
         RuleReport::new(script_surface_audit::RULE_DOC_HIDDEN, doc_hidden_violations),
+        RuleReport::new(facade_modules::RULE_ID, facade_violations),
     ])
 }

@@ -67,7 +67,6 @@ acacia-net = { path = "../acacia-net", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
-acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
@@ -92,7 +91,7 @@ acacia-terrain2d = [
 ]
 profiler = [
     "std",
-    "dep:acacia-profiler",
+    "acacia-script-rs?/profiler",
     "acacia-app/profiler",
     "acacia-ecs/profiler",
     "acacia-render?/profiler",

@@ -38,9 +38,10 @@ None.
 
 1. Generated code names absolute paths and reaches helpers through each
    crate's hidden `__derive` or `__private` module, so the macros need
-   no runtime crate. `ZoneOverride` names `::acacia::__private::zone`
+   no runtime crate. `ZoneOverride` names `<facade>::__private::zone`
    in a crate whose manifest depends on the `acacia` facade (a game),
-   `::acacia_zone::__private` in any other.
+   under the name it gives it, `::acacia_zone::__private` in any other,
+   as `acacia_macro_paths::private_root` decides.
 2. `NodeComponent` requires a `key`, the UUIDv5 seed of the descriptor
    id and every field id, and a `category`.
 3. `ZoneOverride` requires a struct with named fields, a `type_name` and
@@ -52,7 +53,8 @@ None.
 
 ## Dependencies
 
-- External only: `darling`, `syn`, `quote`, `proc-macro2`.
+- `acacia-macro-paths` for the `ZoneOverride` root. External: `darling`,
+  `syn`, `quote`, `proc-macro2`.
 - `dependency_contract` (`ui_api_depends_only_on_shared_descriptors`)
   limits `acacia-ui-api`'s first-party closure, which reaches this crate
   through `acacia-ecs`, to a set that includes it.
@@ -63,7 +65,7 @@ None.
 ## Testing
 
 - `src/tests/`: `component` expansion and errors, `native_export`
-  expansion, `node_component` parsing and the `paths` facade check;
+  expansion, `node_component` parsing and the `paths` root;
   `tests/integration/main.rs`: `Component` derives against a stand-in
   `acacia_ecs`.
 - `breadth.acacia-derive`.

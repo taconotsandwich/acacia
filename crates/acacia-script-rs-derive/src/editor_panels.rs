@@ -1,4 +1,4 @@
-use crate::paths::SCRIPT_API;
+use crate::paths::EDITOR_API;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::parse::Parser;
@@ -22,13 +22,13 @@ fn registration(attr: TokenStream, item: &TokenStream, overlay: bool) -> syn::Re
         quote!(create_settings_page::<#ty>)
     };
     let factory = quote! {
-        #[#SCRIPT_API::linkme::distributed_slice(
-            ::acacia_editor_rs::__private::EDITOR_PANEL_FACTORIES
+        #[#EDITOR_API::linkme::distributed_slice(
+            #EDITOR_API::EDITOR_PANEL_FACTORIES
         )]
-        #[linkme(crate = #SCRIPT_API::linkme)]
-        static FACTORY: ::acacia_editor_rs::__private::PanelFactory = ::acacia_editor_rs::__private::PanelFactory {
+        #[linkme(crate = #EDITOR_API::linkme)]
+        static FACTORY: #EDITOR_API::PanelFactory = #EDITOR_API::PanelFactory {
             declaration: &__ACACIA_EDITOR_DECLARATION,
-            create: ::acacia_editor_rs::__private::#create,
+            create: #EDITOR_API::#create,
         };
     };
     let args = crate::editor::Args::parse_terminated.parse2(attr.clone())?;

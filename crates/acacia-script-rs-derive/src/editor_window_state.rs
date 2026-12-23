@@ -1,3 +1,4 @@
+use crate::paths::EDITOR_API;
 use quote::{quote, quote_spanned};
 use syn::ImplItem;
 
@@ -25,7 +26,7 @@ pub(crate) fn window_fields(input: &mut syn::ItemImpl, fields: Vec<syn::Ident>) 
             ::std::vec::Vec<u8>,
             ::std::boxed::Box<dyn ::std::error::Error + ::core::marker::Send + ::core::marker::Sync>,
         > {
-            ::acacia_editor_rs::__private::capture_window(|__acacia_writer, __acacia_table| {
+            #EDITOR_API::capture_window(|__acacia_writer, __acacia_table| {
                 #(#writes)*
                 ::core::result::Result::Ok(())
             })
@@ -40,7 +41,7 @@ pub(crate) fn window_fields(input: &mut syn::ItemImpl, fields: Vec<syn::Ident>) 
             (),
             ::std::boxed::Box<dyn ::std::error::Error + ::core::marker::Send + ::core::marker::Sync>,
         > {
-            ::acacia_editor_rs::__private::restore_window(
+            #EDITOR_API::restore_window(
                 self,
                 bytes,
                 &[#(#names),*],
