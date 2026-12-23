@@ -42,8 +42,7 @@ expression: value
         "assets"
       ],
       "requirements": [
-        "open-project",
-        "acacia-ui"
+        "open-project"
       ],
       "result": "command result",
       "scope": "session"
@@ -85,8 +84,7 @@ expression: value
         "assets"
       ],
       "requirements": [
-        "open-project",
-        "acacia-ui"
+        "open-project"
       ],
       "result": "command result",
       "scope": "session"

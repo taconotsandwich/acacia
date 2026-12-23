@@ -284,8 +284,7 @@ expression: value
         "assets"
       ],
       "requirements": [
-        "open-project",
-        "acacia-ui"
+        "open-project"
       ],
       "result": "string path",
       "scope": "session"
