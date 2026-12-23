@@ -37,8 +37,6 @@ pub use crate::native::TestUIWindow;
 #[cfg(feature = "native")]
 pub use crate::native::TestValue;
 #[cfg(feature = "native")]
-pub use acacia_ecs::Event;
-#[cfg(feature = "native")]
 pub use acacia_test_derive::acacia_test;
 #[cfg(feature = "native")]
 pub use acacia_test_derive::after_each;
