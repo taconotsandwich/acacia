@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::net_serializable::NetWriter;
 use crate::replication::schema::{SchemaGeneration, ScriptReplicationSchema, ScriptSchemaRow};
 
 fn id(value: u64) -> NetworkEntityId {
@@ -142,15 +143,49 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
     snapshot.extend_from_slice(&u32::MAX.to_le_bytes());
     assert_eq!(decode_ecs_ir_message(&snapshot), Err(EcsIrWireError::StructuralLimit));
 
-    let mut script = Vec::from([b'A', b'C', b'I', b'R', ECS_IR_WIRE_VERSION, 3, 0, 0]);
-    script.extend_from_slice(&1_u64.to_le_bytes());
-    script.extend_from_slice(&[0; 16]);
-    script.extend_from_slice(&0_u32.to_le_bytes());
-    script.extend_from_slice(&0_u32.to_le_bytes());
-    script.extend_from_slice(&0_u32.to_le_bytes());
-    script.extend_from_slice(&1_u32.to_le_bytes());
-    script.extend_from_slice(&u32::MAX.to_le_bytes());
-    assert_eq!(decode_ecs_ir_message(&script), Err(EcsIrWireError::PayloadLimit));
+    let oversized = u32::try_from(MAX_APPLICATION_PAYLOAD_BYTES).unwrap() + 1;
+    for length in [oversized, u32::MAX] {
+        let mut script = Vec::new();
+        NetWriter::new(&mut script).write_u32(length);
+        assert_eq!(decode_scripts(1, &script), Err(EcsIrWireError::PayloadLimit));
+    }
+}
+
+/// Decodes a snapshot that says it holds `count` scripts and ends in `scripts`.
+fn decode_scripts(count: u32, scripts: &[u8]) -> Result<EcsIrMessage, EcsIrWireError> {
+    let mut bytes = Vec::from([b'A', b'C', b'I', b'R', ECS_IR_WIRE_VERSION, 3, 0, 0]);
+    bytes.extend_from_slice(&1_u64.to_le_bytes());
+    bytes.extend_from_slice(&[0; 16]);
+    for count in [0, 0, 0, count] {
+        bytes.extend_from_slice(&count.to_le_bytes());
+    }
+    bytes.extend_from_slice(scripts);
+    decode_ecs_ir_message(&bytes)
+}
+
+#[test]
+fn decoder_refuses_script_lengths_the_message_does_not_hold() {
+    for (count, scripts) in [
+        (4, &[1, 5, 1, 5, 1, 5, 1][..]),
+        (1, &[]),
+        (1, &[0x80, 0x80]),
+        (1, &[3, 5, 5]),
+    ] {
+        assert_eq!(decode_scripts(count, scripts), Err(EcsIrWireError::Truncated));
+    }
+    assert_eq!(decode_scripts(1, &[0xff; 11]), Err(EcsIrWireError::LengthOverflow));
+    assert_eq!(decode_scripts(1, &[0, 0]), Err(EcsIrWireError::EmptyScriptSnapshot));
+}
+
+#[test]
+fn a_script_sits_in_its_message_behind_a_varint_length() {
+    let batch = |scripts| {
+        let batch = EcsIrSnapshotBatch::new(NonZeroU64::MIN, Default::default(), vec![], vec![], vec![], scripts);
+        encode_ecs_ir_message(&EcsIrMessage::Snapshot(batch.unwrap())).unwrap()
+    };
+    let empty = batch(vec![]).len();
+    assert_eq!(batch(vec![vec![5; 127]]).len(), empty + 1 + 127);
+    assert_eq!(batch(vec![vec![5; 128], vec![6]]).len(), empty + 2 + 128 + 2);
 }
 
 #[test]

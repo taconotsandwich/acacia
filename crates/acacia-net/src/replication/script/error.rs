@@ -4,7 +4,6 @@ use thiserror::Error;
 
 use super::super::schema::SchemaHandshakeError;
 use super::catalog::ScriptFieldStorage;
-use super::snapshot::SCRIPT_SNAPSHOT_VERSION;
 use super::{MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, MAX_SCRIPT_SNAPSHOT_BYTES};
 
 pub(super) fn nonzero_u64(value: u64, field: &'static str) -> Result<NonZeroU64, ScriptReplicationError> {
@@ -55,20 +54,14 @@ pub enum ScriptReplicationError {
     NonCanonicalFieldOrder { previous: NonZeroU32, current: NonZeroU32 },
     #[error("script snapshots are not in canonical order at index {index}")]
     NonCanonicalSnapshotOrder { index: usize },
-    #[error("invalid script snapshot magic")]
-    InvalidSnapshotMagic,
-    #[error("script snapshot: unsupported version {version}; expected {SCRIPT_SNAPSHOT_VERSION}")]
-    UnsupportedSnapshotVersion { version: u16 },
-    #[error("script snapshot flags contain reserved bits: {flags:#06x}")]
-    ReservedSnapshotFlags { flags: u16 },
-    #[error("script field storage tag {value} is invalid")]
-    InvalidFieldStorage { value: u8 },
+    #[error("script snapshot names a type at position {position}, past the agreed schema")]
+    UnknownScriptPosition { position: u64 },
+    #[error("script snapshot marks a field at position {position}, past the last field of its type")]
+    UnknownFieldPosition { position: usize },
+    #[error("script snapshot has an invalid varint at byte {offset}")]
+    InvalidSnapshotVarint { offset: usize },
     #[error("script field replication policy bits are invalid: {bits:#04x}")]
     InvalidReplicationPolicy { bits: u8 },
-    #[error("script field reserved bits are nonzero: {bits:#06x}")]
-    ReservedFieldBits { bits: u16 },
-    #[error("script reference attachment flag and byte count disagree")]
-    ReferenceAttachmentFlagMismatch,
     #[error("script snapshot is truncated at byte {offset}; needs {needed} more bytes")]
     TruncatedSnapshot { offset: usize, needed: usize },
     #[error("script snapshot has {count} trailing bytes")]

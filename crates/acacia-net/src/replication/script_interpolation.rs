@@ -1,9 +1,10 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
+use super::script::LocalSnapshotBatch;
 use super::script_state::ScriptState;
 use super::{
-    EcsIrReplicationStatus, EcsIrSnapshotBatch, NetworkEntityId, NetworkEntityMappings, ReplicationBridgeSession,
-    network_identity, network_time,
+    EcsIrReplicationStatus, NetworkEntityId, NetworkEntityMappings, ReplicationBridgeSession, network_identity,
+    network_time,
 };
 use crate::core::net::{ConnectionId, SessionRole};
 use crate::interpolation::InterpolationConfig;
@@ -117,7 +118,7 @@ impl ScriptInterpolation {
     }
 }
 
-pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &EcsIrSnapshotBatch) {
+pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &LocalSnapshotBatch<'_>) {
     let Some(session) = world
         .get_resource::<ReplicationBridgeSession>()
         .map(|bridge| bridge.status())
@@ -131,15 +132,6 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
         return;
     };
     interpolation.synchronize(session.generation);
-    let snapshots = batch
-        .scripts()
-        .iter()
-        .map(|bytes| super::script::decode_script_snapshot(bytes).expect("committed snapshot was validated"))
-        .collect::<Vec<_>>();
-    let replaced = snapshots
-        .iter()
-        .map(|snapshot| (snapshot.entity(), snapshot.script_type_id()))
-        .collect::<HashSet<_>>();
     let invalid = interpolation
         .tracks
         .iter()
@@ -161,19 +153,23 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
         .collect::<Vec<_>>();
     for key in invalid {
         let track = interpolation.tracks.get(&key).unwrap();
-        if !replaced.contains(&(track.network, track.script)) {
+        let tracked = (track.network, track.script);
+        let replaced = batch
+            .script_keys()
+            .binary_search_by_key(&tracked, |key| (key.entity(), key.script_type_id()));
+        if replaced.is_err() {
             track.restore(world);
         }
         interpolation.remove(key);
     }
-    for snapshot in snapshots {
+    for applied in batch.script_keys() {
         let Some(entity) = world
             .get_resource::<NetworkEntityMappings>()
-            .and_then(|mappings| mappings.resolve(peer, snapshot.entity()))
+            .and_then(|mappings| mappings.resolve(peer, applied.entity()))
         else {
             continue;
         };
-        let script = snapshot.script_type_id();
+        let script = applied.script_type_id();
         let key = (entity, script);
         let Some(identity) = network_identity(world, entity) else {
             continue;

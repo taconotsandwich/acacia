@@ -187,12 +187,12 @@ fn drain_snapshot_batches(bridge: &ReplicationBridgeSession) -> Vec<(ConnectionI
     snapshots
 }
 
-fn snapshot_keys(batch: &EcsIrSnapshotBatch) -> Vec<EcsIrScriptKey> {
+fn snapshot_keys(catalog: &ScriptReplicationCatalog, batch: &EcsIrSnapshotBatch) -> Vec<EcsIrScriptKey> {
     batch
         .scripts()
         .iter()
         .map(|encoded| {
-            let snapshot = decode_script_snapshot(encoded).unwrap();
+            let snapshot = decode_script_snapshot(catalog, encoded).unwrap();
             EcsIrScriptKey::new(snapshot.entity(), snapshot.script_type_id()).unwrap()
         })
         .collect()
@@ -237,7 +237,7 @@ fn run_saturated_phase(
         let result = server.emit(&mut fixture.world, &fixture.catalog, peers, bridge, mutations);
         assert_retained_counts(server);
         for (peer, batch) in drain_snapshot_batches(bridge) {
-            let keys = snapshot_keys(&batch);
+            let keys = snapshot_keys(&fixture.catalog, &batch);
             assert!(keys.windows(2).all(|pair| pair[0] < pair[1]));
             if !keys.is_empty() {
                 progress_order.push(peer);

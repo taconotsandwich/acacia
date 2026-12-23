@@ -15,20 +15,9 @@ use super::registration::ScriptReplicationTypes;
 use super::requirements::{compile_required_compositions, required_composition_node};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-#[repr(u8)]
 pub enum ScriptFieldStorage {
-    Fixed = 0,
-    Dynamic = 1,
-}
-
-impl ScriptFieldStorage {
-    pub(super) const fn from_wire(value: u8) -> Option<Self> {
-        match value {
-            0 => Some(Self::Fixed),
-            1 => Some(Self::Dynamic),
-            _ => None,
-        }
-    }
+    Fixed,
+    Dynamic,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -112,6 +101,11 @@ impl ScriptRecordSchema {
             .binary_search_by_key(&field_id, ScriptFieldSchema::field_id)
             .ok()
             .map(|index| &self.fields[index])
+    }
+
+    /// Whether a snapshot of this type carries a reference attachment.
+    pub(super) fn has_references(&self) -> bool {
+        self.fields.iter().any(|field| field.contains_reference_ordinals)
     }
 }
 
@@ -295,7 +289,7 @@ pub fn discover_script_replication_catalog(
 
     let wire =
         super::wire_contract::WireContracts::compile(field_map, &runtime_types, &records, &replicated_requirements)?;
-    let rows = wire.rows();
+    let rows = wire.schema_rows();
     let reference_schema_digest = field_map
         .reference_schema()
         .replicated_network_digest(|type_id, field_name| {

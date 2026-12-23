@@ -25,6 +25,7 @@ pub use registration::{ScriptReplicationType, ScriptReplicationTypes};
 pub use snapshot::{
     ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, decode_script_snapshot, encode_script_snapshot,
 };
+pub(crate) use wire_contract::LocalSnapshotBatch;
 pub use world::discover_world_script_replication_catalog;
 pub(crate) use world::{script_field_map_identity, script_registration_revision};
 

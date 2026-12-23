@@ -1,11 +1,25 @@
+use super::super::wire_contract::{WireContracts, WireRecord};
 use super::*;
 
-fn reference_catalog() -> ScriptReplicationCatalog {
+pub(super) fn reference_catalog() -> ScriptReplicationCatalog {
     let layout_id = NonZeroU64::new(22).unwrap();
     let network_schema_id = NonZeroU64::new(33).unwrap();
     let field_id = NonZeroU32::new(1).unwrap();
     ScriptReplicationCatalog {
-        wire: Default::default(),
+        wire: WireContracts {
+            records: BTreeMap::from([(
+                SCRIPT_TYPE_ID,
+                WireRecord {
+                    position: 0,
+                    type_id: SCRIPT_TYPE_ID,
+                    layout_id: layout_id.get(),
+                    schema_id: network_schema_id.get(),
+                    fields: vec![field_id],
+                },
+            )]),
+            local_types: BTreeMap::from([(SCRIPT_TYPE_ID, SCRIPT_TYPE_ID)]),
+            rows: vec![SCRIPT_TYPE_ID],
+        },
         registration_revision: 8,
         schema: ScriptReplicationSchema::try_new(
             vec![ScriptSchemaRow::new(
@@ -39,9 +53,8 @@ fn reference_catalog() -> ScriptReplicationCatalog {
     }
 }
 
-#[test]
-fn detached_references_require_attachment_and_resolve_into_one_atomic_storage_plan() {
-    let catalog = reference_catalog();
+/// A script of [`reference_catalog`] with its reference and attachment.
+pub(super) fn reference_snapshot() -> ScriptSnapshot {
     let ordinal_field = ScriptFieldRecord::try_new(
         1,
         ScriptFieldStorage::Fixed,
@@ -50,7 +63,7 @@ fn detached_references_require_attachment_and_resolve_into_one_atomic_storage_pl
     )
     .unwrap();
     let attachment = ScriptReferenceAttachment::try_new(vec![1, 2, 3]).unwrap();
-    let snapshot = ScriptSnapshot::try_new(
+    ScriptSnapshot::try_new(
         NetworkEntityId::new(9).unwrap(),
         SCRIPT_TYPE_ID,
         22,
@@ -58,9 +71,15 @@ fn detached_references_require_attachment_and_resolve_into_one_atomic_storage_pl
         vec![ordinal_field],
         Some(attachment),
     )
-    .unwrap();
-    let encoded = encode_script_snapshot(&snapshot).unwrap();
-    let prepared = prepare_script_snapshot(&catalog, decode_script_snapshot(&encoded).unwrap()).unwrap();
+    .unwrap()
+}
+
+#[test]
+fn detached_references_require_attachment_and_resolve_into_one_atomic_storage_plan() {
+    let catalog = reference_catalog();
+    let snapshot = reference_snapshot();
+    let encoded = encode_script_snapshot(&catalog, &snapshot).unwrap();
+    let prepared = prepare_script_snapshot(&catalog, decode_script_snapshot(&catalog, &encoded).unwrap()).unwrap();
     assert!(prepared.references().is_some());
     let mut untouched = vec![7; 8];
     assert_eq!(

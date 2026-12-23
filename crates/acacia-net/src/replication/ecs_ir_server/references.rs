@@ -267,7 +267,7 @@ pub(super) fn materialize_script_snapshot(
         dynamic_fields,
         detached,
     )?;
-    Ok(encode_script_snapshot(&snapshot)?)
+    Ok(encode_script_snapshot(catalog, &snapshot)?)
 }
 
 fn collect_reference_field_records(

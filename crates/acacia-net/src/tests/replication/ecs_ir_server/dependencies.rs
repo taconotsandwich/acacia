@@ -152,14 +152,14 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
     let (_, EcsIrMessage::Snapshot(first)) = take_message(&bridge) else {
         panic!("expected prerequisite snapshot")
     };
-    assert_eq!(snapshot_keys(&first), [prerequisite]);
+    assert_eq!(snapshot_keys(&catalog, &first), [prerequisite]);
     assert_eq!(first.time(), time);
 
     flush_chunk(peer, &mut baseline, &mut pending, &bridge, &mut report, &catalog).unwrap();
     let (_, EcsIrMessage::Snapshot(second)) = take_message(&bridge) else {
         panic!("expected dependent snapshot")
     };
-    assert_eq!(snapshot_keys(&second), [dependent]);
+    assert_eq!(snapshot_keys(&catalog, &second), [dependent]);
     assert_eq!(second.time(), time);
     assert_eq!(second.sequence(), NonZeroU64::new(2).unwrap());
 }
@@ -282,7 +282,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
     let (_, EcsIrMessage::Snapshot(add_batch)) = take_message(&add_bridge) else {
         panic!("expected atomic addition batch")
     };
-    assert_eq!(snapshot_keys(&add_batch), [add_dependent, add_prerequisite]);
+    assert_eq!(snapshot_keys(&catalog, &add_batch), [add_dependent, add_prerequisite]);
 
     let remove_prerequisite = EcsIrScriptKey::new(entity, 1).unwrap();
     let remove_dependent = EcsIrScriptKey::new(entity, 2).unwrap();
@@ -557,5 +557,5 @@ fn chunk_snapshot(catalog: &ScriptReplicationCatalog, key: EcsIrScriptKey) -> Ve
         None,
     )
     .unwrap();
-    crate::replication::script::encode_script_snapshot(&snapshot).unwrap()
+    crate::replication::script::encode_script_snapshot(catalog, &snapshot).unwrap()
 }

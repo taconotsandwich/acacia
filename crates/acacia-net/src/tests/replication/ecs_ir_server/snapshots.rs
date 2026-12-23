@@ -29,7 +29,7 @@ fn initial_state_is_retained_before_baseline_and_ack_progress() {
     assert_eq!(batch.sequence(), NonZeroU64::MIN);
     assert_eq!(batch.spawns().len(), 1);
     assert_eq!(batch.scripts().len(), 1);
-    let script = decode_script_snapshot(&batch.scripts()[0]).unwrap();
+    let script = decode_script_snapshot(&fixture.catalog, &batch.scripts()[0]).unwrap();
     assert_eq!(script.script_type_id(), SCRIPT_TYPE_ID);
     assert_eq!(script.entity(), batch.spawns()[0]);
     assert_eq!(script.fields()[0].bytes(), &120i32.to_le_bytes());
@@ -317,7 +317,11 @@ fn dirty_subset_uses_cached_ranks_without_per_peer_full_order_scans() {
     assert_eq!(server.last_emit_work.snapshot_materializations, 1);
     let batches = drain_snapshot_batches(&bridge);
     assert_eq!(batches.len(), peers.len());
-    assert!(batches.iter().all(|(_, batch)| snapshot_keys(batch).len() == 1));
+    assert!(
+        batches
+            .iter()
+            .all(|(_, batch)| snapshot_keys(&fixture.catalog, batch).len() == 1)
+    );
 }
 
 #[test]

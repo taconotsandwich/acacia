@@ -3,15 +3,16 @@ use std::num::{NonZeroU32, NonZeroU64};
 use acacia_scripting_core::script_packet::{MAX_DYNAMIC_FIELD_BYTES, MAX_FIXED_BLOB_BYTES};
 
 use super::super::entity::NetworkEntityId;
-use super::catalog::ScriptFieldStorage;
+use super::apply::matching_schema;
+use super::catalog::{ScriptFieldStorage, ScriptReplicationCatalog};
 use super::error::{ScriptReplicationError, nonzero_u64};
 use super::{MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, MAX_SCRIPT_SNAPSHOT_BYTES};
+use crate::core::net_serializable::{NetReader, NetWriter};
 
-const SCRIPT_SNAPSHOT_MAGIC: [u8; 4] = *b"ACSR";
-pub(super) const SCRIPT_SNAPSHOT_VERSION: u16 = 0;
-const SCRIPT_SNAPSHOT_FLAG_REFERENCE_ATTACHMENT: u16 = 1;
-const SCRIPT_SNAPSHOT_HEADER_BYTES: usize = 48;
-const SCRIPT_FIELD_HEADER_BYTES: usize = 12;
+/// Fields to a byte of the presence mask.
+const MASK_BITS: usize = u8::BITS as usize;
+/// Room for the entity, the type, a short mask and a few lengths.
+const ENCODED_KEY_CAPACITY: usize = 16;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ScriptFieldRecord {
@@ -128,7 +129,7 @@ impl ScriptSnapshot {
             fields,
             reference_attachment,
         };
-        snapshot.encoded_len()?;
+        snapshot.payload_len()?;
         Ok(snapshot)
     }
 
@@ -156,21 +157,23 @@ impl ScriptSnapshot {
         self.reference_attachment.as_ref()
     }
 
-    fn encoded_len(&self) -> Result<usize, ScriptReplicationError> {
-        let fields_len = self.fields.iter().try_fold(0usize, |total, field| {
-            total
-                .checked_add(SCRIPT_FIELD_HEADER_BYTES)
-                .and_then(|total| total.checked_add(field.bytes.len()))
-                .ok_or(ScriptReplicationError::SnapshotBytesLimit { actual: usize::MAX })
-        })?;
-        let reference_len = self
-            .reference_attachment
-            .as_ref()
-            .map_or(0, |attachment| attachment.bytes.len());
-        let total = SCRIPT_SNAPSHOT_HEADER_BYTES
-            .checked_add(fields_len)
-            .and_then(|total| total.checked_add(reference_len))
-            .ok_or(ScriptReplicationError::SnapshotBytesLimit { actual: usize::MAX })?;
+    /// The field of local id `field_id`, when the snapshot holds it.
+    pub(super) fn field(&self, field_id: NonZeroU32) -> Option<&ScriptFieldRecord> {
+        self.fields
+            .binary_search_by_key(&field_id, ScriptFieldRecord::field_id)
+            .ok()
+            .map(|index| &self.fields[index])
+    }
+
+    /// The bytes of the fields and the attachment, within what a script may take.
+    fn payload_len(&self) -> Result<usize, ScriptReplicationError> {
+        let attachment = self.reference_attachment.as_ref().map(ScriptReferenceAttachment::bytes);
+        let total = self
+            .fields
+            .iter()
+            .map(ScriptFieldRecord::bytes)
+            .chain(attachment)
+            .fold(0usize, |total, bytes| total.saturating_add(bytes.len()));
         if total > MAX_SCRIPT_SNAPSHOT_BYTES {
             return Err(ScriptReplicationError::SnapshotBytesLimit { actual: total });
         }
@@ -195,115 +198,94 @@ pub(super) fn validate_field_order(fields: &[ScriptFieldRecord]) -> Result<(), S
     Ok(())
 }
 
-pub fn encode_script_snapshot(snapshot: &ScriptSnapshot) -> Result<Vec<u8>, ScriptReplicationError> {
-    let encoded_len = snapshot.encoded_len()?;
-    let mut output = Vec::with_capacity(encoded_len);
-    output.extend_from_slice(&SCRIPT_SNAPSHOT_MAGIC);
-    output.extend_from_slice(&SCRIPT_SNAPSHOT_VERSION.to_le_bytes());
-    let flags = if snapshot.reference_attachment.is_some() {
-        SCRIPT_SNAPSHOT_FLAG_REFERENCE_ATTACHMENT
-    } else {
-        0
-    };
-    output.extend_from_slice(&flags.to_le_bytes());
-    output.extend_from_slice(&snapshot.entity.value().to_le_bytes());
-    output.extend_from_slice(&snapshot.script_type_id.get().to_le_bytes());
-    output.extend_from_slice(&snapshot.layout_id.get().to_le_bytes());
-    output.extend_from_slice(&snapshot.network_schema_id.get().to_le_bytes());
-    output.extend_from_slice(&(snapshot.fields.len() as u32).to_le_bytes());
-    let attachment_len = snapshot
-        .reference_attachment
-        .as_ref()
-        .map_or(0, |attachment| attachment.bytes.len());
-    output.extend_from_slice(&(attachment_len as u32).to_le_bytes());
-    for field in &snapshot.fields {
-        output.extend_from_slice(&field.field_id.get().to_le_bytes());
-        output.push(field.storage as u8);
-        output.push(field.policy.wire_bits());
-        output.extend_from_slice(&0u16.to_le_bytes());
-        output.extend_from_slice(&(field.bytes.len() as u32).to_le_bytes());
-        output.extend_from_slice(&field.bytes);
+/// Encodes `snapshot` for a batch. It names its type by position in the agreed
+/// schema and marks the fields it holds in a bit mask, in the order of that
+/// type's row, so only a catalog of the same schema can read the bytes.
+pub fn encode_script_snapshot(
+    catalog: &ScriptReplicationCatalog,
+    snapshot: &ScriptSnapshot,
+) -> Result<Vec<u8>, ScriptReplicationError> {
+    matching_schema(catalog, snapshot)?;
+    let contract = &catalog.wire.records[&snapshot.script_type_id()];
+    let mut output = Vec::with_capacity(snapshot.payload_len()? + ENCODED_KEY_CAPACITY);
+    let mut writer = NetWriter::new(&mut output);
+    writer.write_u64(snapshot.entity.value());
+    writer.write_u64(contract.position);
+    for fields in contract.fields.chunks(MASK_BITS) {
+        let mask = fields.iter().enumerate().fold(0, |mask, (bit, field_id)| {
+            mask | u8::from(snapshot.field(*field_id).is_some()) << bit
+        });
+        writer.write_u8(mask);
+    }
+    for field in contract.fields.iter().filter_map(|field_id| snapshot.field(*field_id)) {
+        match field.storage {
+            ScriptFieldStorage::Fixed => writer.write_raw(&field.bytes),
+            ScriptFieldStorage::Dynamic => writer.write_bytes(&field.bytes),
+        }
     }
     if let Some(attachment) = &snapshot.reference_attachment {
-        output.extend_from_slice(&attachment.bytes);
+        writer.write_bytes(&attachment.bytes);
     }
-    debug_assert_eq!(output.len(), encoded_len);
+    if output.len() > MAX_SCRIPT_SNAPSHOT_BYTES {
+        return Err(ScriptReplicationError::SnapshotBytesLimit { actual: output.len() });
+    }
     Ok(output)
 }
 
-pub fn decode_script_snapshot(bytes: &[u8]) -> Result<ScriptSnapshot, ScriptReplicationError> {
+/// Decodes the bytes [`encode_script_snapshot`] wrote, in local identities.
+/// Every replicated field of the type must be present.
+pub fn decode_script_snapshot(
+    catalog: &ScriptReplicationCatalog,
+    bytes: &[u8],
+) -> Result<ScriptSnapshot, ScriptReplicationError> {
     if bytes.len() > MAX_SCRIPT_SNAPSHOT_BYTES {
         return Err(ScriptReplicationError::SnapshotBytesLimit { actual: bytes.len() });
     }
     let mut reader = SnapshotReader::new(bytes);
-    if reader.take(4)? != SCRIPT_SNAPSHOT_MAGIC {
-        return Err(ScriptReplicationError::InvalidSnapshotMagic);
+    let (entity, position) = reader.read_key()?;
+    let local_type = catalog.wire.local_type_at(position)?;
+    let schema = &catalog.records[&local_type];
+    let contract = &catalog.wire.records[&local_type];
+
+    let mask = reader.take(contract.fields.len().div_ceil(MASK_BITS))?;
+    let is_present = |position: usize| mask[position / MASK_BITS] >> (position % MASK_BITS) & 1 != 0;
+    if let Some(position) = (contract.fields.len()..mask.len() * MASK_BITS).find(|position| is_present(*position)) {
+        return Err(ScriptReplicationError::UnknownFieldPosition { position });
     }
-    let version = reader.read_u16()?;
-    if version != SCRIPT_SNAPSHOT_VERSION {
-        return Err(ScriptReplicationError::UnsupportedSnapshotVersion { version });
-    }
-    let flags = reader.read_u16()?;
-    if flags & !SCRIPT_SNAPSHOT_FLAG_REFERENCE_ATTACHMENT != 0 {
-        return Err(ScriptReplicationError::ReservedSnapshotFlags { flags });
-    }
-    let entity = NetworkEntityId::new(reader.read_u64()?).ok_or(ScriptReplicationError::ZeroIdentity {
-        field: "network entity ID",
-    })?;
-    let script_type_id = reader.read_u64()?;
-    let layout_id = reader.read_u64()?;
-    let network_schema_id = reader.read_u64()?;
-    let field_count = reader.read_u32()? as usize;
-    if field_count > MAX_SCRIPT_FIELDS_PER_SNAPSHOT {
-        return Err(ScriptReplicationError::FieldCountLimit { actual: field_count });
-    }
-    let attachment_len = reader.read_u32()? as usize;
-    if attachment_len > MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES {
-        return Err(ScriptReplicationError::ReferenceAttachmentLimit { actual: attachment_len });
-    }
-    let has_attachment = flags & SCRIPT_SNAPSHOT_FLAG_REFERENCE_ATTACHMENT != 0;
-    if has_attachment != (attachment_len != 0) {
-        return Err(ScriptReplicationError::ReferenceAttachmentFlagMismatch);
+    if let Some(position) = (0..contract.fields.len()).find(|position| !is_present(*position)) {
+        return Err(ScriptReplicationError::MissingField {
+            field_id: contract.fields[position],
+        });
     }
 
-    let mut fields = Vec::with_capacity(field_count);
-    for _ in 0..field_count {
-        let field_id = reader.read_u32()?;
-        let storage_raw = reader.read_u8()?;
-        let storage = ScriptFieldStorage::from_wire(storage_raw)
-            .ok_or(ScriptReplicationError::InvalidFieldStorage { value: storage_raw })?;
-        let policy = reader.read_u8()?;
-        if !matches!(policy, 1 | 3 | 5 | 7) {
-            return Err(ScriptReplicationError::InvalidReplicationPolicy { bits: policy });
-        }
-        let reserved = reader.read_u16()?;
-        if reserved != 0 {
-            return Err(ScriptReplicationError::ReservedFieldBits { bits: reserved });
-        }
-        let field_len = reader.read_u32()? as usize;
-        let maximum = match storage {
-            ScriptFieldStorage::Fixed => MAX_FIXED_BLOB_BYTES,
-            ScriptFieldStorage::Dynamic => MAX_DYNAMIC_FIELD_BYTES,
+    let mut fields = Vec::with_capacity(contract.fields.len());
+    for &field_id in &contract.fields {
+        let field = schema
+            .field(field_id)
+            .expect("a contract names the fields of its schema");
+        let field_bytes = match field.fixed_size {
+            Some(size) => reader.take(size)?,
+            None => reader.read_sized(MAX_DYNAMIC_FIELD_BYTES, |actual| {
+                ScriptReplicationError::FieldBytesLimit {
+                    field_id,
+                    actual,
+                    maximum: MAX_DYNAMIC_FIELD_BYTES,
+                }
+            })?,
         };
-        if field_len > maximum {
-            return Err(ScriptReplicationError::FieldBytesLimit {
-                field_id: NonZeroU32::new(field_id).unwrap_or(NonZeroU32::MIN),
-                actual: field_len,
-                maximum,
-            });
-        }
-        let field_bytes = reader.take(field_len)?.to_vec();
-        fields.push(ScriptFieldRecord::try_new(
+        fields.push(ScriptFieldRecord {
             field_id,
-            storage,
-            acacia_script_fields::ReplicationPolicy::from_wire_bits(policy).expect("validated replicated policy"),
-            field_bytes,
-        )?);
+            storage: field.storage,
+            policy: field.policy,
+            bytes: field_bytes.to_vec(),
+        });
     }
-    let reference_attachment = if has_attachment {
-        Some(ScriptReferenceAttachment::try_new(
-            reader.take(attachment_len)?.to_vec(),
-        )?)
+    fields.sort_unstable_by_key(ScriptFieldRecord::field_id);
+    let reference_attachment = if schema.has_references() {
+        let attachment = reader.read_sized(MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, |actual| {
+            ScriptReplicationError::ReferenceAttachmentLimit { actual }
+        })?;
+        Some(ScriptReferenceAttachment::try_new(attachment.to_vec())?)
     } else {
         None
     };
@@ -314,60 +296,76 @@ pub fn decode_script_snapshot(bytes: &[u8]) -> Result<ScriptSnapshot, ScriptRepl
     }
     ScriptSnapshot::try_new(
         entity,
-        script_type_id,
-        layout_id,
-        network_schema_id,
+        local_type,
+        schema.layout_id.get(),
+        schema.network_schema_id.get(),
         fields,
         reference_attachment,
     )
 }
 
+/// The entity of an encoded snapshot and the position of its type in the
+/// agreed schema, which order the scripts of a batch.
+pub(super) fn read_script_key(bytes: &[u8]) -> Result<(NetworkEntityId, u64), ScriptReplicationError> {
+    SnapshotReader::new(bytes).read_key()
+}
+
+/// Reads a script with the crate's wire helpers and names each failure.
 struct SnapshotReader<'a> {
-    bytes: &'a [u8],
-    offset: usize,
+    reader: NetReader<'a>,
+    length: usize,
 }
 
 impl<'a> SnapshotReader<'a> {
-    const fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, offset: 0 }
+    fn new(bytes: &'a [u8]) -> Self {
+        Self {
+            reader: NetReader::new(bytes),
+            length: bytes.len(),
+        }
+    }
+
+    fn remaining(&self) -> usize {
+        self.reader.remaining()
+    }
+
+    fn read_key(&mut self) -> Result<(NetworkEntityId, u64), ScriptReplicationError> {
+        let entity = NetworkEntityId::new(self.read_varint()?).ok_or(ScriptReplicationError::ZeroIdentity {
+            field: "network entity ID",
+        })?;
+        Ok((entity, self.read_varint()?))
+    }
+
+    fn read_varint(&mut self) -> Result<u64, ScriptReplicationError> {
+        let offset = self.length - self.remaining();
+        self.reader.read_u64().map_err(|_| {
+            if self.reader.truncated {
+                ScriptReplicationError::TruncatedSnapshot {
+                    offset: self.length,
+                    needed: 1,
+                }
+            } else {
+                ScriptReplicationError::InvalidSnapshotVarint { offset }
+            }
+        })
+    }
+
+    /// The bytes behind a varint length, once the length is within `maximum`.
+    fn read_sized(
+        &mut self,
+        maximum: usize,
+        limit: impl FnOnce(usize) -> ScriptReplicationError,
+    ) -> Result<&'a [u8], ScriptReplicationError> {
+        let length = usize::try_from(self.read_varint()?).unwrap_or(usize::MAX);
+        if length > maximum {
+            return Err(limit(length));
+        }
+        self.take(length)
     }
 
     fn take(&mut self, count: usize) -> Result<&'a [u8], ScriptReplicationError> {
-        let end = self
-            .offset
-            .checked_add(count)
-            .ok_or(ScriptReplicationError::TruncatedSnapshot {
-                offset: self.offset,
-                needed: count,
-            })?;
-        let value = self
-            .bytes
-            .get(self.offset..end)
-            .ok_or(ScriptReplicationError::TruncatedSnapshot {
-                offset: self.offset,
-                needed: count,
-            })?;
-        self.offset = end;
-        Ok(value)
-    }
-
-    fn read_u8(&mut self) -> Result<u8, ScriptReplicationError> {
-        Ok(self.take(1)?[0])
-    }
-
-    fn read_u16(&mut self) -> Result<u16, ScriptReplicationError> {
-        Ok(u16::from_le_bytes(self.take(2)?.try_into().expect("two-byte slice")))
-    }
-
-    fn read_u32(&mut self) -> Result<u32, ScriptReplicationError> {
-        Ok(u32::from_le_bytes(self.take(4)?.try_into().expect("four-byte slice")))
-    }
-
-    fn read_u64(&mut self) -> Result<u64, ScriptReplicationError> {
-        Ok(u64::from_le_bytes(self.take(8)?.try_into().expect("eight-byte slice")))
-    }
-
-    const fn remaining(&self) -> usize {
-        self.bytes.len() - self.offset
+        let offset = self.length - self.remaining();
+        self.reader
+            .take(count)
+            .map_err(|_| ScriptReplicationError::TruncatedSnapshot { offset, needed: count })
     }
 }

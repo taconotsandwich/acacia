@@ -109,7 +109,7 @@ impl Fixture {
             if spawn { vec![self.network_id] } else { Vec::new() },
             Vec::new(),
             Vec::new(),
-            vec![encode_script_snapshot(&snapshot).unwrap()],
+            vec![encode_script_snapshot(&self.catalog, &snapshot).unwrap()],
         )
         .unwrap();
         self.catalog.encode_network_batch(&batch).unwrap()
@@ -274,7 +274,7 @@ impl RequiredFixture {
             vec![self.network_id],
             Vec::new(),
             Vec::new(),
-            vec![encode_script_snapshot(&snapshot).unwrap()],
+            vec![encode_script_snapshot(&self.catalog, &snapshot).unwrap()],
         )
         .unwrap();
         self.catalog.encode_network_batch(&batch).unwrap()

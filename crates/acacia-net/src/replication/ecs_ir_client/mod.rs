@@ -91,7 +91,7 @@ impl EcsIrClientReplication {
                 "authority snapshot time moved backwards",
             ));
         }
-        let local_batch = catalog.decode_network_batch(batch).map_err(|error| match error {
+        let (local_batch, scripts) = catalog.decode_network_batch(batch).map_err(|error| match error {
             super::script::ScriptReplicationError::NonCanonicalSnapshotOrder { index } => {
                 EcsIrClientApplyError::NonCanonicalScriptOrder { index }
             }
@@ -117,7 +117,7 @@ impl EcsIrClientReplication {
         } else {
             None
         };
-        let instances = self.assets.prepare(world, peer, batch)?;
+        let instances = self.assets.prepare(world, peer, batch.nodes())?;
         let sequence = batch.sequence();
         world.try_defer_component_hooks(move |world| {
             let mut staged = assets::StagedNodes::new(world, peer, instances)?;
@@ -132,7 +132,7 @@ impl EcsIrClientReplication {
                 catalog,
                 schema,
                 batch,
-                &staged.entities,
+                scripts,
                 ClientReplicationState {
                     references: ClientReferenceMappingState {
                         peer: self.reference_mappings.get(&peer),
@@ -142,14 +142,15 @@ impl EcsIrClientReplication {
                         peer: self.script_ownership.get(&peer),
                         total: self.owned_script_count,
                     },
+                    hydrated: &staged.entities,
                 },
             )?;
             preflight_commit_batch(world, peer, &plan)?;
-            super::input_progress::validate_client(world, peer, catalog, batch)?;
+            super::input_progress::validate_client(world, peer, batch)?;
             let storage_publication = prepare_storage_publication(world, [(peer, &plan)])?;
             let ack = run_once_in_dispatch_scope(world, move |world| {
                 preflight_commit_batch(world, peer, &plan)?;
-                super::input_progress::validate_client(world, peer, catalog, batch)?;
+                super::input_progress::validate_client(world, peer, batch)?;
                 let storage_token = storage_publication.begin(world)?;
                 let committed = plan.take_client_commit();
                 self.publish_commit(peer, committed);

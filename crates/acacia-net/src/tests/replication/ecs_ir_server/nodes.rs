@@ -60,7 +60,8 @@ fn a_replicated_child_emits_its_unscripted_asset_root_and_initial_fields_togethe
             .parent,
         Some(root_id)
     );
-    assert_eq!(decode_script_snapshot(&batch.scripts()[0]).unwrap().entity(), child_id);
+    let script = decode_script_snapshot(&fixture.catalog, &batch.scripts()[0]).unwrap();
+    assert_eq!(script.entity(), child_id);
 }
 
 #[test]

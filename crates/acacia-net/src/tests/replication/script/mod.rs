@@ -19,6 +19,7 @@ use super::*;
 mod catalog;
 mod references;
 mod snapshot;
+mod wire;
 
 const SCRIPT_TYPE_ID: u64 = 0x1020_3040_5060_7080;
 

@@ -5,11 +5,11 @@ use acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback;
 
 use crate::core::net::ConnectionId;
 
-use super::super::ecs_ir_wire::{EcsIrScriptKey, EcsIrSnapshotBatch};
+use super::super::ecs_ir_wire::EcsIrScriptKey;
 use super::super::entity::{
     InboundEntityLeaseState, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, NetworkEntityId, NetworkEntityMappings,
 };
-use super::super::script::{ScriptReplicationCatalog, decode_script_snapshot, prepare_script_snapshot};
+use super::super::script::{LocalSnapshotBatch, ScriptReplicationCatalog, ScriptSnapshot, prepare_script_snapshot};
 use super::super::script_reference::NetworkReferenceMap;
 use super::entity::{ensure_alive, preflight_entity_teardown, prepare_entity};
 use super::plan::{
@@ -229,8 +229,8 @@ pub(super) fn prepare_batch(
     peer: ConnectionId,
     catalog: &ScriptReplicationCatalog,
     schema: &CompiledClientSchema,
-    batch: &EcsIrSnapshotBatch,
-    hydrated: &BTreeMap<NetworkEntityId, acacia_core::Entity>,
+    batch: &LocalSnapshotBatch<'_>,
+    scripts: Vec<ScriptSnapshot>,
     state: ClientReplicationState<'_>,
 ) -> Result<BatchPlan, EcsIrClientApplyError> {
     let metadata = &schema.metadata;
@@ -238,6 +238,7 @@ pub(super) fn prepare_batch(
     let ClientReplicationState {
         references: reference_state,
         ownership: ownership_state,
+        hydrated,
     } = state;
     let ClientReferenceMappingState {
         peer: current_reference_mappings,
@@ -253,15 +254,8 @@ pub(super) fn prepare_batch(
     let spawned = batch.spawns().iter().copied().collect::<BTreeSet<_>>();
     let despawned = batch.despawns().iter().copied().collect::<BTreeSet<_>>();
 
-    let mut incoming = Vec::with_capacity(batch.scripts().len());
-    let mut previous_key = None;
-    for (index, encoded) in batch.scripts().iter().enumerate() {
-        let snapshot = decode_script_snapshot(encoded)?;
-        let key = EcsIrScriptKey::new(snapshot.entity(), snapshot.script_type_id())
-            .expect("decoded script identities are nonzero");
-        if previous_key.is_some_and(|previous| previous >= key) {
-            return Err(EcsIrClientApplyError::NonCanonicalScriptOrder { index });
-        }
+    let mut incoming = Vec::with_capacity(scripts.len());
+    for (&key, snapshot) in batch.script_keys().iter().zip(scripts) {
         if despawned.contains(&key.entity()) {
             return Err(EcsIrClientApplyError::StateForDespawn(key.entity()));
         }
@@ -271,7 +265,6 @@ pub(super) fn prepare_batch(
                 script_type_id: key.script_type_id(),
             });
         }
-        previous_key = Some(key);
         incoming.push(PreparedIncoming {
             key,
             apply: prepare_script_snapshot(catalog, snapshot)?,

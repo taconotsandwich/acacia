@@ -1,7 +1,6 @@
 use super::{Cursor, EcsIrScriptKey, EcsIrSnapshotBatch, EcsIrWireError};
 use crate::core::net::ConnectionId;
 use crate::prediction::InputSeq;
-use std::collections::BTreeSet;
 
 /// The input confirmed by the complete script state in this same snapshot batch.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -51,22 +50,15 @@ impl EcsIrInputAck {
     }
 }
 
+/// Checks what a batch shows of its acknowledgments without its schema: their
+/// number, their order, and no script that the batch takes away. Whether each
+/// has a script in the batch shows once the scripts are read.
 pub(super) fn validate(batch: &EcsIrSnapshotBatch, acks: &[EcsIrInputAck]) -> Result<(), EcsIrWireError> {
     if acks.len() > batch.scripts.len() {
         return Err(EcsIrWireError::InvalidInputAck);
     }
-    if acks.is_empty() {
-        return Ok(());
-    }
-    let mut scripts = BTreeSet::new();
-    for bytes in &batch.scripts {
-        let snapshot =
-            crate::replication::script::decode_script_snapshot(bytes).map_err(|_| EcsIrWireError::InvalidInputAck)?;
-        scripts.insert(EcsIrScriptKey::new(snapshot.entity(), snapshot.script_type_id())?);
-    }
     for (index, ack) in acks.iter().enumerate() {
         if (index > 0 && acks[index - 1].key >= ack.key)
-            || !scripts.contains(&ack.key)
             || batch.despawns.binary_search(&ack.key.entity()).is_ok()
             || batch.removed_scripts.binary_search(&ack.key).is_ok()
         {
