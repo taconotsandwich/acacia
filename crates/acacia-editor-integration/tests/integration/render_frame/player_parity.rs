@@ -55,6 +55,7 @@ const TEXELS: [[u8; 4]; 4] = [
 
 /// One yellow panel in the top left corner, clear of the sprite.
 const HUD_MARKUP: &str = r##"
+        <!DOCTYPE html>
         <html>
           <head>
             <style>
